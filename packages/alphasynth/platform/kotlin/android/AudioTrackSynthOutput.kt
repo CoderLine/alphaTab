@@ -28,7 +28,7 @@ import kotlin.math.min
  */
 @kotlin.contracts.ExperimentalContracts
 @kotlin.ExperimentalUnsignedTypes
-public class AudioTrackSynthOutput(
+internal class AudioTrackSynthOutput(
     private val sink: SpscAudioSink,
     sampleRate: Int,
     private val quantumFrames: Int = 512
@@ -130,7 +130,7 @@ public class AudioTrackSynthOutput(
 }
 
 /** The latency arithmetic of [AudioTrackSynthOutput]. */
-public object AudioTrackLatency {
+internal object AudioTrackLatency {
     /**
      * Frames pulled from the sink that the device has not presented at [nowNanos]: [framesRead]
      * minus the presented frames extrapolated from a timestamp ([presentedFrames] at

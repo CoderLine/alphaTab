@@ -19,7 +19,7 @@ namespace AlphaTab.AlphaSynth.Platform
     /// before <see cref="OnMessage"/> is assigned are kept and delivered on assignment.
     /// The audio device reads <see cref="Sink"/>; this class does not open a device.
     /// </remarks>
-    public sealed class ManagedThreadSynthOutput : ISynthOutput, ISynthOutputDevices, IDisposable
+    internal sealed class ManagedThreadSynthOutput : ISynthOutput, ISynthOutputDevices, IDisposable
     {
         private readonly Action<Action> _postToMain;
         private readonly List<AlphaSynthWorkerMessage> _pending = new();

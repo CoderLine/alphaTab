@@ -13,15 +13,34 @@ interface Emitter {
 }
 
 /**
+ * The sources transpiled together with alphaTab's project: alphaSynth's engine and player and their
+ * tests, as `alphaTab.alphaSynth.*`. The engine and player are internal to alphaTab's assembly and
+ * module.
+ */
+const alphaTabSourceRoots: SourceRoot[] = [
+    ['src/core', 'src/alphaSynth/core'],
+    ['src/player', 'src/alphaSynth/player'],
+    ['test/core', 'test/alphaSynth/core'],
+    ['test/player', 'test/alphaSynth/player'],
+    ['test/test-helpers', 'test/alphaSynth/test-helpers']
+].map(([dir, projectPath]) => ({
+    dir: path.join(packagesDir, 'alphasynth', dir),
+    projectPath,
+    tsconfig: path.join(packagesDir, 'alphasynth', 'tsconfig.json'),
+    internal: dir.startsWith('src/')
+}));
+
+/**
  * Transpiles a TypeScript project with the given emitters. Without `--project` on the command line,
- * the project is alphaTab's.
+ * the project is alphaTab's together with {@link alphaTabSourceRoots}.
  */
 export default function (emitters: Emitter[], handleErrors: boolean) {
     console.log(`Parsing using typescript ${ts.version}...`);
     const commandLine = ts.parseCommandLine(ts.sys.args);
-    const sourceRoots: SourceRoot[] = [];
+    let sourceRoots: SourceRoot[] = [];
     if (!commandLine.options.project) {
         commandLine.options.project = path.resolve(packagesDir, 'alphatab/tsconfig.json');
+        sourceRoots = alphaTabSourceRoots;
     }
 
     let reportDiagnostic = createDiagnosticReporter(false, console);

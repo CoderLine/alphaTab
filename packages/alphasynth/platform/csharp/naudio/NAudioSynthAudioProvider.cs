@@ -15,7 +15,7 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
     /// <c>outputLatencyMilliseconds</c>: the sink then holds position reports back until the device
     /// has played the reported frames. NAudio calls <see cref="Read"/> on its playback thread.
     /// </remarks>
-    public sealed class NAudioSynthAudioProvider : ISampleProvider
+    internal sealed class NAudioSynthAudioProvider : ISampleProvider
     {
         private readonly SpscAudioSink _sink;
 

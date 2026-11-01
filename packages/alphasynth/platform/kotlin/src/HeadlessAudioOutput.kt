@@ -18,7 +18,7 @@ import java.util.concurrent.locks.LockSupport
  */
 @kotlin.contracts.ExperimentalContracts
 @kotlin.ExperimentalUnsignedTypes
-public class HeadlessAudioOutput(
+internal class HeadlessAudioOutput(
     private val sink: SpscAudioSink,
     private val sampleRate: Double,
     private val quantumFrames: Int

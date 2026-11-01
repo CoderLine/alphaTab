@@ -28,7 +28,7 @@ namespace AlphaTab.AlphaSynth.Platform
     /// thrown by the handler are reported through <see cref="Error"/> and do not stop the thread.
     /// </para>
     /// </remarks>
-    public sealed class ManagedThreadSynthWorker : SynthWorkerOutput, IDisposable
+    internal sealed class ManagedThreadSynthWorker : SynthWorkerOutput, IDisposable
     {
         private readonly Action<AlphaSynthWorkerMessage> _sendToMain;
         private readonly ConcurrentQueue<AlphaSynthWorkerMessage> _messages = new();

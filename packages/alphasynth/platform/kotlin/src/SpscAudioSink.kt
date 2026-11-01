@@ -33,7 +33,7 @@ import kotlin.math.min
  */
 @kotlin.contracts.ExperimentalContracts
 @kotlin.ExperimentalUnsignedTypes
-public class SpscAudioSink(sampleRate: Double, bufferTimeMilliseconds: Double) : ISynthAudioSink {
+internal class SpscAudioSink(sampleRate: Double, bufferTimeMilliseconds: Double) : ISynthAudioSink {
     public companion object {
         /** Report slots between the audio thread and the synthesis thread. */
         public const val REPORT_CAPACITY: Int = 256

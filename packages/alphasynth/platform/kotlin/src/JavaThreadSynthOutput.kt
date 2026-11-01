@@ -23,7 +23,7 @@ import alphaTab.core.ecmaScript.ArrayBuffer
  */
 @kotlin.contracts.ExperimentalContracts
 @kotlin.ExperimentalUnsignedTypes
-public class JavaThreadSynthOutput(
+internal class JavaThreadSynthOutput(
     override val sampleRate: Double,
     bufferTimeMilliseconds: Double,
     private val postToMain: (() -> Unit) -> Unit

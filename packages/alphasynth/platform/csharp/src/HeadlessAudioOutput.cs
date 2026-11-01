@@ -14,7 +14,7 @@ namespace AlphaTab.AlphaSynth.Platform
     /// instead of catching up in a burst. Used by tests and by hosts without an audio device
     /// (servers, CI). The pulled audio can be observed through <see cref="QuantumRendered"/>.
     /// </remarks>
-    public sealed class HeadlessAudioOutput : IDisposable
+    internal sealed class HeadlessAudioOutput : IDisposable
     {
         private readonly SpscAudioSink _sink;
         private readonly double _sampleRate;

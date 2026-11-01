@@ -36,7 +36,7 @@ namespace AlphaTab.AlphaSynth.Platform
     /// blocks and never allocates.
     /// </para>
     /// </remarks>
-    public sealed class SpscAudioSink : ISynthAudioSink
+    internal sealed class SpscAudioSink : ISynthAudioSink
     {
         /// <summary>Report slots between the audio thread and the synthesis thread.</summary>
         public const int ReportCapacity = 256;

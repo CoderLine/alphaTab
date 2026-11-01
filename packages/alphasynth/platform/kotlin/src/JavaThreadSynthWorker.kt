@@ -32,7 +32,7 @@ import java.util.concurrent.locks.LockSupport
  */
 @kotlin.contracts.ExperimentalContracts
 @kotlin.ExperimentalUnsignedTypes
-public class JavaThreadSynthWorker(
+internal class JavaThreadSynthWorker(
     private val sampleRate: Double,
     bufferTimeMilliseconds: Double,
     private val _sendToMain: (AlphaSynthWorkerMessage) -> Unit
