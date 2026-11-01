@@ -1,11 +1,9 @@
 import { spawnSync } from 'node:child_process';
 
 const cwd = new URL('../..', import.meta.url).pathname;
-const atTs = new URL('../../../alphatab/tsconfig.json', import.meta.url).pathname;
 const jobs = [
     ['src/anchor/alphasynth.ts', { FX: '0' }],
     ['src/anchor/spessa.ts', { FX: '0' }],
-    ['src/anchor/alphatab.ts', { TSX_TSCONFIG_PATH: atTs }],
     ['src/anchor/alphasynth.ts', { FX: '1' }],
     ['src/anchor/spessa.ts', { FX: '1' }]
 ];

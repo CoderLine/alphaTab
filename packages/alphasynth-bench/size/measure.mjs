@@ -101,29 +101,6 @@ const sideEffectsFalsePlugin = {
     }
 };
 
-/** Externalises every alphaTab module outside src/synth so only the synth folder itself is bundled. */
-const alphaTabSynthOnlyPlugin = {
-    name: 'alphatab-synth-only',
-    setup(build) {
-        const synthDir = join(ALPHATAB, 'src/synth');
-        build.onResolve({ filter: /.*/ }, async args => {
-            if (args.pluginData?.skip || args.kind === 'entry-point') {
-                return undefined;
-            }
-            const r = await build.resolve(args.path, {
-                kind: args.kind,
-                importer: args.importer,
-                resolveDir: args.resolveDir,
-                pluginData: { skip: true }
-            });
-            if (r.errors.length > 0) {
-                return { errors: r.errors };
-            }
-            return r.path.startsWith(synthDir) ? { path: r.path } : { path: args.path, external: true };
-        });
-    }
-};
-
 async function esbuildOne(
     target,
     { minify, sideEffectsFalse = false, stdin = null, absWorkingDir = BENCH, plugins = [] }
@@ -256,7 +233,10 @@ function existingDist() {
     return { note: 'packages/alphasynth/dist as found on disk (may be stale)', files, total: sumSizes(files) };
 }
 
-/** alphaTab footprint: synth share of the full alphaTab.core bundle, plus synth/** bundled alone. */
+/**
+ * alphaTab footprint: share of the alphasynth modules (packages/alphasynth/src) in the full alphaTab.core bundle,
+ * plus the alphaTab-side player glue (src/synth/**) in the same bundle.
+ */
 async function alphaTabFootprint() {
     if (noAlphaTab || !existsSync(join(ALPHATAB, 'src/alphaTab.core.ts'))) {
         return { skipped: true };
@@ -268,47 +248,36 @@ async function alphaTabFootprint() {
     );
     const output = Object.values(full.metafile.outputs)[0];
     const inputs = Object.entries(output.inputs).map(([p, v]) => ({
-        path: relative(join(ALPHATAB, 'src'), resolve(ALPHATAB, p)).replaceAll('\\', '/'),
+        abs: resolve(ALPHATAB, p),
         bytes: v.bytesInOutput
     }));
     const total = inputs.reduce((a, i) => a + i.bytes, 0);
-    const synthBytes = inputs.filter(i => i.path.startsWith('synth/')).reduce((a, i) => a + i.bytes, 0);
     const fullSizes = sizes(full.text);
-    const synthOnly = await esbuildOne(
-        { name: 'alphatab_synth_only' },
-        {
-            minify: true,
-            plugins: [alphaTabSynthOnlyPlugin],
-            absWorkingDir: ALPHATAB,
-            stdin: {
-                contents: "export * from '@coderline/alphatab/synth/_barrel';",
-                resolveDir: ALPHATAB,
-                sourcefile: 'synth-only.ts',
-                loader: 'ts'
-            }
-        }
-    );
-    const synthOut = Object.values(synthOnly.metafile.outputs)[0];
-    const synthGroups = {};
-    for (const [p, v] of Object.entries(synthOut.inputs)) {
-        const rp = relative(join(ALPHATAB, 'src'), resolve(ALPHATAB, p)).replaceAll('\\', '/');
-        const g = groupOf(rp);
-        synthGroups[g] = (synthGroups[g] ?? 0) + v.bytesInOutput;
+    const share = list => {
+        const bytes = list.reduce((a, i) => a + i.bytes, 0);
+        return {
+            minifiedBytes: bytes,
+            fraction: bytes / total,
+            gzipEstimate: Math.round(fullSizes.gzip * (bytes / total)),
+            brotliEstimate: Math.round(fullSizes.brotli * (bytes / total)),
+            sourceFiles: list.filter(i => i.bytes > 0).length
+        };
+    };
+    const alphaSynthInputs = inputs.filter(i => i.abs.startsWith(SRC));
+    const groups = {};
+    for (const i of alphaSynthInputs) {
+        const g = groupOf(relative(SRC, i.abs).replaceAll('\\', '/'));
+        groups[g] = (groups[g] ?? 0) + i.bytes;
     }
+    const glueDir = join(ALPHATAB, 'src/synth');
     return {
         commit: sha,
         method:
-            'esbuild bundle+minify ES2022 of src/alphaTab.core.ts; synth share = sum(metafile bytesInOutput of src/synth/**) / sum(all inputs). ' +
-            'Synth gzip/brotli estimated as share x full-bundle compressed size. Synth-only = bundle of `export * from synth/_barrel` with every module outside src/synth external (compressed standalone).',
+            'esbuild bundle+minify ES2022 of src/alphaTab.core.ts; alphasynth share = sum(metafile bytesInOutput of packages/alphasynth/src/**) / sum(all inputs), ' +
+            'glue share likewise for packages/alphatab/src/synth/**. gzip/brotli estimated as share x full-bundle compressed size.',
         fullBundle: fullSizes,
-        synthShare: {
-            minifiedBytes: synthBytes,
-            fraction: synthBytes / total,
-            gzipEstimate: Math.round(fullSizes.gzip * (synthBytes / total)),
-            brotliEstimate: Math.round(fullSizes.brotli * (synthBytes / total)),
-            sourceFiles: inputs.filter(i => i.path.startsWith('synth/')).length
-        },
-        synthOnly: { ...sizes(synthOnly.text), groups: sortGroups(synthGroups) }
+        alphaSynthShare: { ...share(alphaSynthInputs), groups: sortGroups(groups) },
+        synthGlueShare: share(inputs.filter(i => i.abs.startsWith(glueDir)))
     };
 }
 
@@ -390,11 +359,11 @@ function renderMarkdown(data) {
         }
     }
     L.push('');
-    L.push('## alphaTab current synth footprint');
+    L.push('## alphasynth footprint in alphaTab');
     L.push('');
     const a = data.alphaTab;
     if (a.skipped) {
-        L.push('skipped (alphaTab audit worktree not found or --no-alphatab).');
+        L.push('skipped (packages/alphatab not found or --no-alphatab).');
     } else {
         L.push(`alphaTab \`${a.commit}\`. ${a.method}`);
         L.push('');
@@ -403,22 +372,23 @@ function renderMarkdown(data) {
         L.push(
             `| alphaTab.core full bundle | ${kb(a.fullBundle.bytes)} | ${kb(a.fullBundle.gzip)} | ${kb(a.fullBundle.brotli)} |`
         );
+        const as = a.alphaSynthShare;
+        const glue = a.synthGlueShare;
         L.push(
-            `| src/synth/** share (${(a.synthShare.fraction * 100).toFixed(1)} %, ${a.synthShare.sourceFiles} files; gz/br estimated) | ${kb(a.synthShare.minifiedBytes)} | ~${kb(a.synthShare.gzipEstimate)} | ~${kb(a.synthShare.brotliEstimate)} |`
+            `| alphasynth modules share (${(as.fraction * 100).toFixed(1)} %, ${as.sourceFiles} files; gz/br estimated) | ${kb(as.minifiedBytes)} | ~${kb(as.gzipEstimate)} | ~${kb(as.brotliEstimate)} |`
         );
         L.push(
-            `| synth-only bundle (non-synth external) | ${kb(a.synthOnly.bytes)} | ${kb(a.synthOnly.gzip)} | ${kb(a.synthOnly.brotli)} |`
+            `| src/synth/** glue share (${(glue.fraction * 100).toFixed(1)} %, ${glue.sourceFiles} files; gz/br estimated) | ${kb(glue.minifiedBytes)} | ~${kb(glue.gzipEstimate)} | ~${kb(glue.brotliEstimate)} |`
         );
         for (const n of ['scenario:a-engine-only', 'scenario:b-full-player', 'alphaSynth.worker']) {
             const t = data.targets.find(x => x.name === n);
-            const d = t.esbuild.min.gzip - a.synthOnly.gzip;
             L.push(
-                `| alphasynth ${n} (esbuild) | ${kb(t.esbuild.min.bytes)} | ${kb(t.esbuild.min.gzip)} (${d >= 0 ? '+' : ''}${kb(d)} vs synth-only) | ${kb(t.esbuild.min.brotli)} |`
+                `| alphasynth ${n} (esbuild, standalone) | ${kb(t.esbuild.min.bytes)} | ${kb(t.esbuild.min.gzip)} | ${kb(t.esbuild.min.brotli)} |`
             );
         }
         L.push('');
         L.push(
-            `alphaTab synth-only groups (min KiB): ${Object.entries(a.synthOnly.groups)
+            `alphasynth groups in alphaTab.core (min KiB): ${Object.entries(as.groups)
                 .map(([k, v]) => `${k} ${kb(v)}`)
                 .join(', ')}`
         );
