@@ -2,7 +2,7 @@ export { AlphaSynthBase, AlphaSynth, type IAlphaSynthAudioExporter } from '@code
 export { CircularSampleBuffer } from '@coderline/alphatab/synth/ds/CircularSampleBuffer';
 export { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 export type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
-export type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/BackingTrackPlayer';
+export type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 export { type IAlphaSynth, BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 export { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 export { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
@@ -15,7 +15,7 @@ export { AlphaSynthWebAudioOutputBase } from '@coderline/alphatab/platform/javas
 export { AlphaSynthScriptProcessorOutput } from '@coderline/alphatab/platform/javascript/AlphaSynthScriptProcessorOutput';
 export { AlphaSynthAudioWorkletOutput } from '@coderline/alphatab/platform/javascript/AlphaSynthAudioWorkletOutput';
 export type { IAudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
-export type { IExternalMediaHandler, IExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaPlayer';
+export type { IExternalMediaHandler, IExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 export {
     type IAudioExporter,
     type IAudioExporterWorker,

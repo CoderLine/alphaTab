@@ -7,7 +7,8 @@ import {
 import { Logger } from '@coderline/alphatab/Logger';
 import type { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { WebAudioHelper } from '@coderline/alphatab/platform/javascript/AlphaSynthWebAudioOutputBase';
-import { BackingTrackPlayer, type IBackingTrackSynthOutput } from '@coderline/alphatab/synth/BackingTrackPlayer';
+import { BackingTrackPlayer } from '@coderline/alphatab/synth/BackingTrackPlayer';
+import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 
 /**

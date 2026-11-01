@@ -1,49 +1,14 @@
-import type { EventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import type { EventEmitter } from '@coderline/alphatab/EventEmitter';
 import type { MidiEvent } from '@coderline/alphatab/midi/MidiEvent';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
-import type { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { AlphaSynthBase } from '@coderline/alphatab/synth/AlphaSynth';
 import { Queue } from '@coderline/alphatab/synth/ds/Queue';
 import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioSampleSynthesizer } from '@coderline/alphatab/synth/IAudioSampleSynthesizer';
-import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { Hydra } from '@coderline/alphatab/synth/soundfont/Hydra';
 import type { SynthEvent } from '@coderline/alphatab/synth/synthesis/SynthEvent';
-
-/**
- * A synth output for playing backing tracks.
- * @public
- */
-export interface IBackingTrackSynthOutput extends ISynthOutput {
-    /**
-     * An event fired when the playback time changes. The time is in absolute milliseconds.
-     */
-    readonly timeUpdate: IEventEmitterOfT<number>;
-    /**
-     * The total duration of the backing track in milliseconds.
-     */
-    readonly backingTrackDuration: number;
-    /**
-     * The playback rate at which the output should playback.
-     */
-    playbackRate: number;
-    /**
-     * The volume at which the output should play (0-1)
-     */
-    masterVolume: number;
-    /**
-     * Instructs the output to seek to the given time position.
-     * @param time The absolute time in milliseconds.
-     */
-    seekTo(time: number): void;
-
-    /**
-     * Instructs the output to load the given backing track.
-     * @param backingTrack The backing track to load.
-     */
-    loadBackingTrack(backingTrack: BackingTrack): void;
-}
 
 /**
  * @internal
