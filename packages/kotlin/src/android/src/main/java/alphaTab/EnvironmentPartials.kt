@@ -4,9 +4,7 @@ import alphaTab.collections.DoubleList
 import alphaTab.platform.Json
 import alphaTab.platform.android.AndroidCanvas
 import alphaTab.platform.android.AndroidEnvironment
-import alphaTab.platform.android.JavaThreadAlphaSynthWorker
 import alphaTab.platform.android.JavaThreadAlphaTabRendererWorker
-import alphaTab.platform.worker.IAlphaSynthWorkerMessage
 import alphaTab.platform.worker.IAlphaTabWorkerGlobalScope
 import alphaTab.platform.worker.IAlphaTabWorkerMessage
 import alphaTab.synth.AudioExportOptions
@@ -47,7 +45,6 @@ internal class EnvironmentPartials {
         internal inline fun <reified T> getGlobalWorkerScope(): IAlphaTabWorkerGlobalScope<T> {
             @Suppress("UNCHECKED_CAST")
             return when (T::class) {
-                IAlphaSynthWorkerMessage::class -> JavaThreadAlphaSynthWorker.currentThreadWorker as IAlphaTabWorkerGlobalScope<T>
                 IAlphaTabWorkerMessage::class -> JavaThreadAlphaTabRendererWorker.currentThreadWorker as IAlphaTabWorkerGlobalScope<T>
                 else -> throw UnsupportedOperationException("Unsupported worker scope kind ${T::class::qualifiedName}")
             }

@@ -355,12 +355,6 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
 
     override fun beginInvoke(action: () -> Unit) {
         // post to "own" event loop if running inside worker
-        val synthWorker = JavaThreadAlphaSynthWorker.currentThreadWorker
-        if (synthWorker != null) {
-            synthWorker.postToWorker(action)
-            return
-        }
-
         val renderWorker = JavaThreadAlphaTabRendererWorker.currentThreadWorker
         if (renderWorker != null) {
             renderWorker.postToWorker(action)
