@@ -186,6 +186,8 @@ export class Voice {
     private _evalVersion: number = -1;
     private _evalKey: number = -1;
     private _evalVelocity: number = -1;
+    /** `Channel.isPercussion` the block-rate parameters were last derived with. */
+    private _evalPercussion: boolean = false;
     /**
      * Filter cutoff in absolute cents, combining gen[InitialFilterFc] with the
      * velocity modulator's contribution. Used as the base for per-block filter
@@ -565,7 +567,10 @@ export class Voice {
 
         // Evaluate all modulators against live channel state (CC values, pitch wheel, key, velocity);
         // the key and velocity sources see the gen 46/47 overrides. The result only depends on
-        // controller state, so it is reused until the channel reports a change.
+        // controller state, so it is reused until the channel reports a change. The parameters derived
+        // below read nothing else that can change during a note except `isPercussion` and `mixVolume`
+        // (the NRPN drum and AWE filter state is written through control changes, which bump the
+        // version), so they are kept as well.
         const version = this._channelRef.modulationVersion;
         if (
             version !== this._evalVersion ||
@@ -583,11 +588,15 @@ export class Voice {
             this._evalVersion = version;
             this._evalKey = effectiveKey;
             this._evalVelocity = effectiveVelocity;
+        } else if (this._evalPercussion === this._channelRef.isPercussion) {
+            this._mixVolume = this._channelRef.mixVolume;
+            return;
         }
 
         // ---- Percussion drum parameter overrides (NRPN) ----
         const drumParams = this._channelRef.drumParameters;
         const isDrumChannel = this._channelRef.isPercussion;
+        this._evalPercussion = isDrumChannel;
 
         // ---- Pitch ----
         // Modulator contributions to pitch-shaping generators are included so

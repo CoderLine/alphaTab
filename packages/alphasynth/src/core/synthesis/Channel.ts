@@ -51,7 +51,9 @@ export class Channel {
 
     /**
      * Incremented whenever controller state read by modulator sources changes (CCs, pitch wheel,
-     * pitch wheel sensitivity, channel pressure); voices skip re-evaluating their modulators while it is unchanged.
+     * pitch wheel sensitivity, channel pressure); voices skip re-evaluating their modulators and the
+     * parameters derived from controller state while it is unchanged. Every write to state that
+     * `Voice.updateParameters` reads (CCs, NRPN drum and AWE filter state) must bump it.
      */
     modulationVersion: number = 0;
 

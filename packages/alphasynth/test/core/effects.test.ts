@@ -112,7 +112,7 @@ describe('EffectsTests', () => {
      * DelayVolEnv = -12000 means ~43 samples of silence before attack begins.
      * To get non-zero output we pre-advance the voice by 100 samples.
      */
-    function makeReadyVoice(reverbSend: number, chorusSend: number, delaySendCC94: number = 0): Voice {
+    function makeReadyVoice(reverbSend: number, chorusSend: number, delaySendCC94: number = 0, pan: number = 0): Voice {
         const voice = new Voice();
         const ch = new Channel(0);
         if (delaySendCC94 > 0) {
@@ -124,7 +124,8 @@ describe('EffectsTests', () => {
             100,
             makeRegion([
                 [GeneratorType.ReverbEffectsSend, reverbSend],
-                [GeneratorType.ChorusEffectsSend, chorusSend]
+                [GeneratorType.ChorusEffectsSend, chorusSend],
+                [GeneratorType.Pan, pan]
             ]),
             Sr,
             ch
@@ -948,15 +949,8 @@ describe('EffectsTests', () => {
         });
 
         it('send bus receives panned contributions (pan=+500 routes mostly to right)', () => {
-            // Note: pan is re-evaluated in updateParameters each processBlock call,
-            // so we override the generator and then call processBlock.
-            const voice = makeReadyVoice(0, 1000);
-            voice.region.generators[GeneratorType.Pan] = 500;
-
-            // Re-advance to let updateParameters pick up the new pan value.
-            const discard = new Float32Array(64);
+            const voice = makeReadyVoice(0, 1000, 0, 500);
             const zero = new Float32Array(64);
-            voice.processBlock(discard, discard, zero, zero, zero, zero, zero, zero, 0, 64);
 
             const chorusL = new Float32Array(64);
             const chorusR = new Float32Array(64);
