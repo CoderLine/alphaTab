@@ -88,6 +88,7 @@ export class SynthPlayerFactory {
         }
         const output = outputs.createSilentOutput(SynthPlayerFactory.ExportWorkerSampleRate);
         const player = new SynthPlayer();
+        player.setBankSelectMode(SynthPlayerAdapter.BankSelect);
         player.connect(output);
         return new SynthPlayerAudioExporter(player, output);
     }

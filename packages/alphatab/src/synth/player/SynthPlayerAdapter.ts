@@ -1,3 +1,4 @@
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { ISynthOutput as ISynthEngineOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import { type ILogger as ISynthLogger, Logger as SynthLogger } from '@coderline/alphasynth/player/Logger';
 import type { LogLevel as SynthLogLevel } from '@coderline/alphasynth/player/LogLevel';
@@ -157,6 +158,12 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     /** alphasynth master volume value for a gain of 1.0 (SysEx 14 bit convention). */
     public static readonly MasterVolumeUnity: number = 16383;
 
+    /**
+     * The bank select mode of every alphasynth player and export: track banks are
+     * 14-bit (`MidiFileGenerator` writes CC 0 = bank >> 7 and CC 32 = bank & 0x7F).
+     */
+    public static readonly BankSelect: BankSelectMode = BankSelectMode.Mma;
+
     private readonly _player: SynthPlayer;
     private readonly _synthOutput: ISynthPlayerOutput;
     private readonly _output: ISynthOutput;
@@ -221,6 +228,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             this._output = new SynthPlayerOutputView(synthOutput);
         }
         this._player = new SynthPlayer();
+        this._player.setBankSelectMode(SynthPlayerAdapter.BankSelect);
         this._wirePlayerEvents();
         if (backingTrackOutput) {
             this._wireBackingTrackOutput(backingTrackOutput);

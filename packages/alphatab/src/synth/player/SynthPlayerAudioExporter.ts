@@ -1,4 +1,3 @@
-import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { AudioExporter } from '@coderline/alphasynth/player/AudioExporter';
 import type { AudioExportOptions as SynthAudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
@@ -72,7 +71,8 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
     /**
      * Maps alphaTab's export options to alphasynth's: track transpositions are
      * added to the song transposition, sync points are passed only with
-     * `useSyncPoints`, effects match the live engine defaults.
+     * `useSyncPoints`, effects match the live engine defaults, banks are 14-bit
+     * as on the live player ({@link SynthPlayerAdapter.BankSelect}).
      */
     public static buildOptions(
         options: AudioExportOptions,
@@ -113,7 +113,7 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
             reverbType: SynthPlayerAudioExporter._defaultReverbType,
             chorusType: SynthPlayerAudioExporter._defaultChorusType,
             masterTuning: 0,
-            bankSelectMode: BankSelectMode.Gs,
+            bankSelectMode: SynthPlayerAdapter.BankSelect,
             syncPoints: options.useSyncPoints ? SynthMidiConverter.convertSyncPoints(syncPoints) : []
         };
     }

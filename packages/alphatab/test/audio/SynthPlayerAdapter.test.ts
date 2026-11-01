@@ -724,6 +724,69 @@ describe('SynthPlayerAdapterTests', () => {
         expect(converted).toEqual(expected);
     });
 
+    /**
+     * Semitones (fractional) between the pitch of `samples` (interleaved stereo, left channel of
+     * frames `from..to`) and 441 Hz: the presets of test-data/audio/bank-select.sf2
+     * (program 0) play key 69 at 441 Hz transposed by 0, 3, 5, 7, 10, 12 semitones
+     * for the banks 0, 1, 7, 77, 128, 1000.
+     */
+    function semitonesAbove441(samples: ArrayLike<number>, from: number, to: number): number {
+        let first = -1;
+        let last = -1;
+        let count = 0;
+        for (let i = from + 1; i < to; i++) {
+            const a = samples[(i - 1) * 2];
+            const b = samples[i * 2];
+            if (a < 0 && b >= 0) {
+                const pos = i - 1 + -a / (b - a);
+                if (first < 0) {
+                    first = pos;
+                }
+                last = pos;
+                count++;
+            }
+        }
+        const hz = ((count - 1) * 44100) / (last - first);
+        return (12 * Math.log(hz / 441)) / Math.log(2);
+    }
+
+    async function bankSemitones(bank: number, exported: boolean): Promise<number> {
+        const rig = new SynthAdapterRig(null);
+        await rig.loadSoundFont('test-data/audio/bank-select.sf2');
+        const song = SynthAdapterTestSong.fromTex(`
+            \\track "T1" { instrument 0 bank ${bank} }
+                \\staff { score }
+                A4.1
+        `);
+        rig.load(song);
+        if (exported) {
+            const chunk = await exportFirstChunk(rig, song, false);
+            return semitonesAbove441(chunk.samples, 1000, chunk.samples.length / 2);
+        }
+        rig.output.sink.captureLimit = 44100;
+        rig.adapter.play();
+        rig.output.play(400);
+        return semitonesAbove441(rig.output.sink.captured, 4410, rig.output.sink.captured.length / 2);
+    }
+
+    it('midi-bank-selects-14-bit-preset', async () => {
+        // bank -> semitones of the preset that sounds; GS (CC 0 only) would give
+        // 1 -> 0, 77 -> 0, 128 -> 3 (bank 1), 1000 -> 5 (bank 7)
+        const expected: number[][] = [
+            [0, 0],
+            [1, 3],
+            [77, 7],
+            [128, 10],
+            [1000, 12],
+            // not in the sound font: bank 0, same program
+            [50, 0]
+        ];
+        for (const [bank, semitones] of expected) {
+            expect(await bankSemitones(bank, false), `play bank ${bank}`).toBeCloseTo(semitones, 0);
+            expect(await bankSemitones(bank, true), `export bank ${bank}`).toBeCloseTo(semitones, 0);
+        }
+    });
+
     async function tempoRig(tempo: number): Promise<SynthAdapterRig> {
         const score = ScoreLoader.loadScoreFromBytes(await TestPlatform.loadFile('test-data/audio/small-tempo.xml'));
         expect(score.masterBars[0].tempoAutomations[0].value).toBe(0.111);
