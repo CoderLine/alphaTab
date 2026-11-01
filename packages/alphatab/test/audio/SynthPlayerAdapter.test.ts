@@ -6,12 +6,15 @@ import {
 } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
+import { ControllerType } from '@coderline/alphatab/midi/ControllerType';
 import {
     AlphaTabMetronomeEvent,
     AlphaTabRestEvent,
+    type ControlChangeEvent,
     type MidiEvent,
     MidiEventType,
-    NoteOnEvent
+    NoteOnEvent,
+    TempoChangeEvent
 } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
@@ -31,6 +34,7 @@ import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
 import { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
@@ -666,6 +670,101 @@ describe('SynthPlayerAdapterTests', () => {
         expect(Math.abs(sheet.endTime - 48000)).toBeLessThan(1500);
         expect(Math.abs(synced.endTime - 42000)).toBeLessThan(1500);
         expect(synced.endTick).toBe(sheet.endTick);
+    });
+
+    it('midi-bank', () => {
+        const song = SynthAdapterTestSong.fromTex(`
+            \\track "T1" { instrument 25 bank 77 }
+                C4 D4 E4 F4 | C4 { instrument 27 bank 1000 } D4 E4 F4
+
+            \\track "T1" { instrument 25 bank 50 }
+                C4 D4 E4 F4 | C4 D4 E4 { instrument 27 bank 4000 } F4
+        `);
+
+        // alphaTab banks are 14 bit: MSB (CC 0) and LSB (CC 32) on both channels of a track
+        const generated: string[] = [];
+        for (const e of song.midi.events) {
+            if (e.type === MidiEventType.ControlChange) {
+                const cc = e as ControlChangeEvent;
+                if (
+                    cc.controller === ControllerType.BankSelectCoarse ||
+                    cc.controller === ControllerType.BankSelectFine
+                ) {
+                    generated.push(`${cc.tick}:${cc.channel}:${cc.controller}:${cc.value}`);
+                }
+            }
+        }
+        const expected = [
+            '0:0:0:0',
+            '0:0:32:77',
+            '0:1:0:0',
+            '0:1:32:77',
+            '0:2:0:0',
+            '0:2:32:50',
+            '0:3:0:0',
+            '0:3:32:50',
+            '3840:0:0:7',
+            '3840:0:32:104',
+            '3840:1:0:7',
+            '3840:1:32:104',
+            '5760:2:0:31',
+            '5760:2:32:32',
+            '5760:3:0:31',
+            '5760:3:32:32'
+        ];
+        expect(generated).toEqual(expected);
+
+        // the player receives both bytes of every bank select
+        const converted: string[] = [];
+        for (const e of SynthMidiConverter.fromMidiFile(song.midi).events) {
+            if (e.type === 'controlChange' && (e.cc === 0 || e.cc === 32)) {
+                converted.push(`${e.ticks}:${e.channel}:${e.cc}:${e.value}`);
+            }
+        }
+        expect(converted).toEqual(expected);
+    });
+
+    async function tempoRig(tempo: number): Promise<SynthAdapterRig> {
+        const score = ScoreLoader.loadScoreFromBytes(await TestPlatform.loadFile('test-data/audio/small-tempo.xml'));
+        expect(score.masterBars[0].tempoAutomations[0].value).toBe(0.111);
+        score.masterBars[0].tempoAutomations[0].value = tempo;
+        const song = new SynthAdapterTestSong(score);
+        const tempoChanges = song.midi.events.filter(e => e instanceof TempoChangeEvent);
+        expect(tempoChanges.length).toBe(1);
+        expect((tempoChanges[0] as TempoChangeEvent).beatsPerMinute).toBe(tempo);
+
+        const rig = new SynthAdapterRig(null);
+        await rig.loadSoundFont();
+        rig.load(song);
+        return rig;
+    }
+
+    async function expectPlaythrough(tempo: number) {
+        const rig = await tempoRig(tempo);
+        // tempos below 1 bpm play at 1 bpm: 12 quarters = 720000ms
+        const info = rig.adapter.loadedMidiInfo!;
+        expect(info.endTick).toBe(11520);
+        expect(info.endTime).toBeCloseTo(720000, 6);
+        expect(info.originalTempo).toBe(1);
+
+        // three bars of rests; 16 ticks are 1000ms
+        rig.adapter.play();
+        rig.output.play(1000);
+        expect(rig.adapter.tickPosition).toBeGreaterThan(0);
+        expect(rig.adapter.tickPosition).toBeLessThanOrEqual(16);
+
+        rig.adapter.tickPosition = info.endTick - 16;
+        rig.output.play(3000);
+        expect(rig.finished).toBe(1);
+        expect(rig.adapter.state).toBe(PlayerState.Paused);
+    }
+
+    it('small-tempos', async () => {
+        await expectPlaythrough(0.111);
+    });
+
+    it('zero-tempo', async () => {
+        await expectPlaythrough(0);
     });
 });
 

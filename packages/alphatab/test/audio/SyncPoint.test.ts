@@ -1,46 +1,48 @@
-import { describe, expect, it } from 'vitest';
-import { type IEventEmitterOfT, type IEventEmitter, EventEmitterOfT, EventEmitter } from '@coderline/alphatab/EventEmitter';
+import {
+    EventEmitter,
+    EventEmitterOfT,
+    type IEventEmitter,
+    type IEventEmitterOfT
+} from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
-import type { AlphaTabMetronomeEvent } from '@coderline/alphatab/midi/MidiEvent';
+import { type AlphaTabMetronomeEvent, MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import type { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Settings } from '@coderline/alphatab/Settings';
-import { BackingTrackPlayer } from '@coderline/alphatab/synth/BackingTrackPlayer';
+import {
+    ExternalMediaSynthOutput,
+    type IExternalMediaHandler,
+    type IExternalMediaSynthOutput
+} from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
+import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
-import { ExternalMediaPlayer } from '@coderline/alphatab/synth/ExternalMediaPlayer';
-import type { IExternalMediaHandler, IExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
-import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
-import type { IAudioSampleSynthesizer } from '@coderline/alphatab/synth/IAudioSampleSynthesizer';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
-import { MidiFileSequencer } from '@coderline/alphatab/synth/MidiFileSequencer';
-import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import type { Hydra } from '@coderline/alphatab/synth/soundfont/Hydra';
-import type { SynthEvent } from '@coderline/alphatab/synth/synthesis/SynthEvent';
+import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { FlatMidiEventGenerator } from 'test/audio/FlatMidiEventGenerator';
+import { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { describe, expect, it } from 'vitest';
 
 describe('SyncPointTests', () => {
     it('sync-point-update', async () => {
-        const score = await syncPointTestScore();
+        const rig = await prepareBackingTrackPlayer();
+        rig.player.play();
+        rig.output.runPending();
 
-        const midi = new MidiFile();
-        const handler = new AlphaSynthMidiFileHandler(midi);
-        const generator = new MidiFileGenerator(score, new Settings(), handler);
-        generator.generate();
-
-        const sequencer = new MidiFileSequencer(new EmptyAudioSynthesizer());
-        sequencer.loadMidi(midi);
-        sequencer.mainUpdateSyncPoints(generator.syncPoints);
-
-        expect(
-            sequencer.currentSyncPoints.map(
-                p =>
-                    `${p.masterBarIndex},${p.masterBarOccurence},${p.synthBpm},${p.syncBpm},${p.synthTime},${p.syncTime}`
-            )
-        ).toMatchSnapshot();
+        // the player maps the backing track time of every sync point to the song time and tempo of the sheet;
+        // the last one is the end of the song: the player finishes and returns to the start
+        const mapped: string[] = [];
+        for (const p of rig.syncPoints) {
+            rig.seekMedia(p.syncTime);
+            const position = rig.player.currentPosition;
+            mapped.push(
+                `${p.masterBarIndex},${p.masterBarOccurence},${position.originalTempo},${position.modifiedTempo},${position.currentTime},${p.syncTime}`
+            );
+        }
+        expect(mapped).toMatchSnapshot();
     });
 
     /**
@@ -60,28 +62,20 @@ describe('SyncPointTests', () => {
         const generator = new MidiFileGenerator(score, new Settings(), handler);
         generator.generate();
 
-        const sequencer = new MidiFileSequencer(new EmptyAudioSynthesizer());
-        sequencer.loadMidi(midi);
+        const rig = new SyncPointTestRig(null);
+        rig.player.loadMidiFile(midi);
+        rig.output.runPending();
 
-        sequencer.currentUpdateCurrentTempo(0);
-        expect(sequencer.currentTempo).toBe(90);
-        expect(sequencer.modifiedTempo).toBe(90);
-
-        sequencer.currentUpdateCurrentTempo(1000);
-        expect(sequencer.currentTempo).toBe(90);
-        expect(sequencer.modifiedTempo).toBe(90);
-
-        sequencer.currentUpdateCurrentTempo(2000);
-        expect(sequencer.currentTempo).toBe(90);
-        expect(sequencer.modifiedTempo).toBe(90);
-
-        sequencer.currentUpdateCurrentTempo(3000);
-        expect(sequencer.currentTempo).toBe(120);
-        expect(sequencer.modifiedTempo).toBe(120);
-
-        sequencer.currentUpdateCurrentTempo(4000);
-        expect(sequencer.currentTempo).toBe(120);
-        expect(sequencer.modifiedTempo).toBe(120);
+        // one 4/4 bar at 90 bpm lasts 2666.67ms; MIDI tempos are whole microseconds per beat (666667 for 90 bpm)
+        const times = [0, 1000, 2000, 3000, 4000];
+        const tempos = [90, 90, 90, 120, 120];
+        for (let i = 0; i < times.length; i++) {
+            rig.player.timePosition = times[i];
+            rig.output.runPending();
+            const position = rig.player.currentPosition;
+            expect(position.originalTempo).toBeCloseTo(tempos[i], 3);
+            expect(position.modifiedTempo).toBe(position.originalTempo);
+        }
     });
 
     async function syncPointTestScore() {
@@ -147,7 +141,7 @@ describe('SyncPointTests', () => {
         expect(entries).toMatchSnapshot();
     });
 
-    async function prepareBackingTrackPlayer() {
+    async function prepareBackingTrackPlayer(): Promise<SyncPointTestRig> {
         const score = await syncPointTestScore();
 
         const midi = new MidiFile();
@@ -158,15 +152,22 @@ describe('SyncPointTests', () => {
         const output = new TestBackingTrackOutput();
         output.backingTrackDuration = 42000;
 
-        const player = new BackingTrackPlayer(output, 500);
-        player.loadMidiFile(midi);
-        player.loadBackingTrack(score);
-        player.updateSyncPoints(generator.syncPoints);
+        const rig = new SyncPointTestRig(output);
+        rig.seekMedia = (time: number) => {
+            output.simulateSeek(time);
+            rig.output.runPending();
+        };
+        rig.player.loadMidiFile(midi);
+        rig.player.loadBackingTrack(score);
+        rig.player.updateSyncPoints(generator.syncPoints);
+        rig.output.runPending();
+        rig.seekTimes = output.seekTimes;
+        rig.syncPoints = generator.syncPoints;
 
-        return player;
+        return rig;
     }
 
-    async function prepareExternalMediaPlayer() {
+    async function prepareExternalMediaPlayer(): Promise<SyncPointTestRig> {
         const score = await syncPointTestScore();
 
         const midi = new MidiFile();
@@ -174,188 +175,123 @@ describe('SyncPointTests', () => {
         const generator = new MidiFileGenerator(score, new Settings(), handler);
         generator.generate();
 
-        const player = new ExternalMediaPlayer(500);
-        const mediaHandler = new TestExternalMediaHandler(player.output as IExternalMediaSynthOutput);
+        const output = new ExternalMediaSynthOutput();
+        const mediaHandler = new TestExternalMediaHandler(output);
         mediaHandler.backingTrackDuration = 42000;
-        (player.output as IExternalMediaSynthOutput).handler = mediaHandler;
+        output.handler = mediaHandler;
 
-        player.loadMidiFile(midi);
-        player.loadBackingTrack(score);
-        player.updateSyncPoints(generator.syncPoints);
+        const rig = new SyncPointTestRig(output);
+        rig.seekMedia = (time: number) => {
+            mediaHandler.simulateSeek(time);
+            rig.output.runPending();
+        };
+        rig.player.loadMidiFile(midi);
+        rig.player.loadBackingTrack(score);
+        rig.player.updateSyncPoints(generator.syncPoints);
+        rig.output.runPending();
+        rig.seekTimes = mediaHandler.seekTimes;
+        rig.syncPoints = generator.syncPoints;
 
-        return player;
+        return rig;
+    }
+
+    function recordPositions(rig: SyncPointTestRig): string[] {
+        const events: string[] = [];
+        rig.player.positionChanged.on(e => {
+            events.push(`${e.currentTime},${e.originalTempo},${e.modifiedTempo}`);
+        });
+        return events;
+    }
+
+    function playThroughSong(rig: SyncPointTestRig, endTime: number, step: number) {
+        rig.player.play();
+        rig.output.runPending();
+        let time = 0;
+        while (time <= endTime) {
+            rig.seekMedia(time);
+            time += step;
+        }
+    }
+
+    function seekPlayer(rig: SyncPointTestRig, times: number[]) {
+        for (const time of times) {
+            rig.player.timePosition = time;
+            rig.output.runPending();
+        }
+    }
+
+    function seekMedia(rig: SyncPointTestRig, times: number[]) {
+        for (const time of times) {
+            rig.seekMedia(time);
+        }
     }
 
     it('playback-normal-backing-track', async () => {
-        const player = await prepareBackingTrackPlayer();
-
-        const events: PositionChangedEventArgs[] = [];
-        player.positionChanged.on(e => {
-            events.push(e);
-        });
-        events.shift();
-        player.play();
-
-        (player.output as TestBackingTrackOutput).playThroughSong(0, 42000, 500);
-
-        expect(events.map(e => `${e.currentTime},${e.originalTempo},${e.modifiedTempo}`)).toMatchSnapshot();
+        const rig = await prepareBackingTrackPlayer();
+        const events = recordPositions(rig);
+        playThroughSong(rig, 42000, 500);
+        expect(events).toMatchSnapshot();
     });
 
     it('playback-fast-backing-track', async () => {
-        const player = await prepareBackingTrackPlayer();
-        player.playbackSpeed = 2;
-
-        const events: PositionChangedEventArgs[] = [];
-        player.positionChanged.on(e => {
-            events.push(e);
-        });
-        events.shift();
-        player.play();
-
-        (player.output as TestBackingTrackOutput).playThroughSong(0, 42000, 1000);
-
-        expect(events.map(e => `${e.currentTime},${e.originalTempo},${e.modifiedTempo}`)).toMatchSnapshot();
+        const rig = await prepareBackingTrackPlayer();
+        rig.player.playbackSpeed = 2;
+        const events = recordPositions(rig);
+        playThroughSong(rig, 42000, 1000);
+        expect(events).toMatchSnapshot();
     });
 
     it('seek-normal-backing-track', async () => {
-        const player = await prepareBackingTrackPlayer();
-
-        const events: PositionChangedEventArgs[] = [];
-        player.positionChanged.on(e => {
-            events.push(e);
-        });
-        events.shift();
-
-        // seek on player
-        player.timePosition = 2000;
-        player.timePosition = 5000;
-        player.timePosition = 13000;
-        player.timePosition = 21000;
-
-        // seek on backing track
-        const testOutput = player.output as TestBackingTrackOutput;
-        testOutput.simulateSeek(8000);
-        testOutput.simulateSeek(16000);
-        testOutput.simulateSeek(32000);
-
-        expect(events.map(e => `${e.currentTime},${e.originalTempo},${e.modifiedTempo}`)).toMatchSnapshot();
-        expect(testOutput.seekTimes).toMatchSnapshot();
+        const rig = await prepareBackingTrackPlayer();
+        const events = recordPositions(rig);
+        seekPlayer(rig, [2000, 5000, 13000, 21000]);
+        seekMedia(rig, [8000, 16000, 32000]);
+        expect(events).toMatchSnapshot();
+        expect(rig.seekTimes).toMatchSnapshot();
     });
 
     it('seek-fast-backing-track', async () => {
-        const player = await prepareBackingTrackPlayer();
-        player.playbackSpeed = 2;
-
-        const events: PositionChangedEventArgs[] = [];
-        player.positionChanged.on(e => {
-            events.push(e);
-        });
-        events.shift();
-
-        // seek on player
-        player.timePosition = 4000 / 2;
-        player.timePosition = 10000 / 2;
-        player.timePosition = 26000 / 2;
-        player.timePosition = 42000 / 2;
-
-        // seek on backing track
-        const testOutput = player.output as TestBackingTrackOutput;
-        testOutput.simulateSeek(8000);
-        testOutput.simulateSeek(16000);
-        testOutput.simulateSeek(32000);
-
-        expect(events.map(e => `${e.currentTime},${e.originalTempo},${e.modifiedTempo}`)).toMatchSnapshot();
-        expect(testOutput.seekTimes).toMatchSnapshot();
+        const rig = await prepareBackingTrackPlayer();
+        rig.player.playbackSpeed = 2;
+        const events = recordPositions(rig);
+        seekPlayer(rig, [4000 / 2, 10000 / 2, 26000 / 2, 42000 / 2]);
+        seekMedia(rig, [8000, 16000, 32000]);
+        expect(events).toMatchSnapshot();
+        expect(rig.seekTimes).toMatchSnapshot();
     });
 
     it('playback-normal-external-media', async () => {
-        const player = await prepareExternalMediaPlayer();
-
-        const events: PositionChangedEventArgs[] = [];
-        player.positionChanged.on(e => {
-            events.push(e);
-        });
-        events.shift();
-        player.play();
-
-        ((player.output as IExternalMediaSynthOutput).handler as TestExternalMediaHandler).playThroughSong(
-            0,
-            42000,
-            500
-        );
-
-        expect(events.map(e => `${e.currentTime},${e.originalTempo},${e.modifiedTempo}`)).toMatchSnapshot();
+        const rig = await prepareExternalMediaPlayer();
+        const events = recordPositions(rig);
+        playThroughSong(rig, 42000, 500);
+        expect(events).toMatchSnapshot();
     });
 
     it('playback-fast-external-media', async () => {
-        const player = await prepareExternalMediaPlayer();
-        player.playbackSpeed = 2;
-
-        const events: PositionChangedEventArgs[] = [];
-        player.positionChanged.on(e => {
-            events.push(e);
-        });
-        events.shift();
-        player.play();
-
-        ((player.output as IExternalMediaSynthOutput).handler as TestExternalMediaHandler).playThroughSong(
-            0,
-            42000,
-            1000
-        );
-
-        expect(events.map(e => `${e.currentTime},${e.originalTempo},${e.modifiedTempo}`)).toMatchSnapshot();
+        const rig = await prepareExternalMediaPlayer();
+        rig.player.playbackSpeed = 2;
+        const events = recordPositions(rig);
+        playThroughSong(rig, 42000, 1000);
+        expect(events).toMatchSnapshot();
     });
 
     it('seek-normal-external-media', async () => {
-        const player = await prepareExternalMediaPlayer();
-
-        const events: PositionChangedEventArgs[] = [];
-        player.positionChanged.on(e => {
-            events.push(e);
-        });
-        events.shift();
-
-        // seek on player
-        player.timePosition = 2000;
-        player.timePosition = 5000;
-        player.timePosition = 13000;
-        player.timePosition = 21000;
-
-        // seek on backing track
-        const testOutput = (player.output as IExternalMediaSynthOutput).handler as TestExternalMediaHandler;
-        testOutput.simulateSeek(8000);
-        testOutput.simulateSeek(16000);
-        testOutput.simulateSeek(32000);
-
-        expect(events.map(e => `${e.currentTime},${e.originalTempo},${e.modifiedTempo}`)).toMatchSnapshot();
-        expect(testOutput.seekTimes).toMatchSnapshot();
+        const rig = await prepareExternalMediaPlayer();
+        const events = recordPositions(rig);
+        seekPlayer(rig, [2000, 5000, 13000, 21000]);
+        seekMedia(rig, [8000, 16000, 32000]);
+        expect(events).toMatchSnapshot();
+        expect(rig.seekTimes).toMatchSnapshot();
     });
 
     it('seek-fast-external-media', async () => {
-        const player = await prepareExternalMediaPlayer();
-        player.playbackSpeed = 2;
-
-        const events: PositionChangedEventArgs[] = [];
-        player.positionChanged.on(e => {
-            events.push(e);
-        });
-        events.shift();
-
-        // seek on player
-        player.timePosition = 4000 / 2;
-        player.timePosition = 10000 / 2;
-        player.timePosition = 26000 / 2;
-        player.timePosition = 42000 / 2;
-
-        // seek on backing track
-        const testOutput = (player.output as IExternalMediaSynthOutput).handler as TestExternalMediaHandler;
-        testOutput.simulateSeek(8000);
-        testOutput.simulateSeek(16000);
-        testOutput.simulateSeek(32000);
-
-        expect(events.map(e => `${e.currentTime},${e.originalTempo},${e.modifiedTempo}`)).toMatchSnapshot();
-        expect(testOutput.seekTimes).toMatchSnapshot();
+        const rig = await prepareExternalMediaPlayer();
+        rig.player.playbackSpeed = 2;
+        const events = recordPositions(rig);
+        seekPlayer(rig, [4000 / 2, 10000 / 2, 26000 / 2, 42000 / 2]);
+        seekMedia(rig, [8000, 16000, 32000]);
+        expect(events).toMatchSnapshot();
+        expect(rig.seekTimes).toMatchSnapshot();
     });
 
     /**
@@ -390,23 +326,26 @@ describe('SyncPointTests', () => {
             return generator;
         }
 
-        function expectPlayerInSync(player: IAlphaSynth, seek: (time: number) => void) {
+        function expectPlayerInSync(rig: SyncPointTestRig) {
             const score = createScore();
             const midi = new MidiFile();
             const generator = createGenerator(score, midi);
 
+            const player = rig.player;
             player.loadMidiFile(midi);
             player.loadBackingTrack(score);
             player.updateSyncPoints(generator.syncPoints);
+            rig.output.runPending();
 
             let tick = -1;
             player.positionChanged.on(e => {
                 tick = e.currentTick;
             });
             player.play();
+            rig.output.runPending();
 
             for (let bar = 0; bar < barCount; bar++) {
-                seek(bar * barMillis);
+                rig.seekMedia(bar * barMillis);
                 const expectedTick = bar * ticksPerBar;
                 expect(Math.abs(tick - expectedTick), `bar ${bar}: tick ${tick}`).toBeLessThanOrEqual(1);
             }
@@ -423,61 +362,104 @@ describe('SyncPointTests', () => {
         });
 
         it('external-media-position', () => {
-            const player = new ExternalMediaPlayer(500);
-            const output = player.output as IExternalMediaSynthOutput;
+            const output = new ExternalMediaSynthOutput();
             const mediaHandler = new TestExternalMediaHandler(output);
             mediaHandler.backingTrackDuration = lastSyncTime + barMillis;
             output.handler = mediaHandler;
+            const rig = new SyncPointTestRig(output);
+            rig.seekMedia = (time: number) => {
+                mediaHandler.simulateSeek(time);
+                rig.output.runPending();
+            };
 
-            expectPlayerInSync(player, time => mediaHandler.simulateSeek(time));
+            expectPlayerInSync(rig);
         });
 
         it('backing-track-position', () => {
             const output = new TestBackingTrackOutput();
             output.backingTrackDuration = lastSyncTime + barMillis;
-            const player = new BackingTrackPlayer(output, 500);
+            const rig = new SyncPointTestRig(output);
+            rig.seekMedia = (time: number) => {
+                output.simulateSeek(time);
+                rig.output.runPending();
+            };
 
-            expectPlayerInSync(player, time => output.simulateSeek(time));
+            expectPlayerInSync(rig);
         });
     });
 });
 
-describe('MidiFileSequencerCountInTests', () => {
-    function testCountIn(tex: string, startTime: number, expectedClicks: string, expectedEndTime: number) {
+/**
+ * A {@link SynthPlayerAdapter} on an in-process synthesis worker, following a backing track
+ * or external media.
+ * @internal
+ */
+class SyncPointTestRig {
+    public readonly output: InProcessSynthOutput = new InProcessSynthOutput();
+    public readonly player: SynthPlayerAdapter;
+    /** The media times the player asked the media to seek to. */
+    public seekTimes: number[] = [];
+    /** The sync points of the loaded song. */
+    public syncPoints: BackingTrackSyncPoint[] = [];
+    /** Moves the media to the given time and lets the player handle it. */
+    public seekMedia: (time: number) => void;
+
+    public constructor(media: IBackingTrackSynthOutput | null) {
+        this.player = new SynthPlayerAdapter(this.output, media, 500);
+        this.output.start();
+        this.seekMedia = (_time: number) => {};
+    }
+}
+
+describe('CountInTests', () => {
+    /**
+     * Plays the count-in from `startTime` and the beginning of the song, and checks the metronome
+     * clicks reported: `{played milliseconds}:{numerator}`, the count-in clicks and the first click of the song.
+     */
+    async function testCountIn(tex: string, startTime: number, expectedClicks: string) {
         const score = ScoreLoader.loadAlphaTex(tex);
         const midi = new MidiFile();
         new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi)).generate();
 
-        const synthesizer = new RecordingAudioSynthesizer();
-        const sequencer = new MidiFileSequencer(synthesizer);
-        sequencer.loadMidi(midi);
-        sequencer.mainSeek(startTime);
+        const rig = new SyncPointTestRig(null);
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        rig.player.loadMidiFile(midi);
+        rig.player.timePosition = startTime;
+        rig.output.runPending();
+        rig.player.countInVolume = 1;
+        rig.player.midiEventsPlayedFilter = [MidiEventType.AlphaTabMetronome];
 
-        synthesizer.events = [];
-        sequencer.startCountIn();
-        while (!sequencer.isFinished) {
-            sequencer.fillMidiEventQueue();
+        const clicks: string[] = [];
+        let playedMillis = 0;
+        rig.player.midiEventsPlayed.on(e => {
+            for (const click of e.events) {
+                // reported while the 10ms step containing the click plays
+                const millis = Math.round(playedMillis / 50) * 50;
+                clicks.push(`${millis}:${(click as AlphaTabMetronomeEvent).metronomeNumerator}`);
+            }
+        });
+        rig.player.play();
+        while (playedMillis < 4000) {
+            rig.output.play(10);
+            playedMillis += 10;
         }
 
-        const actualClicks = synthesizer.events
-            .filter(e => e.isMetronome)
-            .map(e => `${Math.round(e.time)}:${(e.event as AlphaTabMetronomeEvent).metronomeNumerator}`);
-        expect(actualClicks.join(' ')).toBe(expectedClicks);
-        expect(Math.round(sequencer.currentEndTime)).toBe(expectedEndTime);
+        const expected = expectedClicks.split(' ');
+        expect(clicks.slice(0, expected.length).join(' ')).toBe(expectedClicks);
     }
 
-    it('bar-start', () => {
-        testCountIn('\\tempo 120 . \\ts 4 4 C4.4*4 | C4.1', 0, '0:0 500:1 1000:2 1500:3', 2000);
+    it('bar-start', async () => {
+        await testCountIn('\\tempo 120 . \\ts 4 4 C4.4*4 | C4.1', 0, '0:0 500:1 1000:2 1500:3 2000:0');
     });
 
-    it('anacrusis', () => {
-        // one full bar, then the counting continues until the pick-up enters on the offbeat of beat 1
-        testCountIn('\\tempo 120 . \\ts 2 4 \\ac C4.8*3 | C4.2', 0, '0:0 500:1 1000:0', 1250);
+    it('anacrusis', async () => {
+        // one full bar, then the counting continues until the pick-up enters on the offbeat of beat 1 (1250ms)
+        await testCountIn('\\tempo 120 . \\ts 2 4 \\ac C4.8*3 | C4.2', 0, '0:0 500:1 1000:0 1500:1');
     });
 
-    it('mid-bar', () => {
+    it('mid-bar', async () => {
         // start on beat 3: one full bar, then beats 1 and 2
-        testCountIn('\\tempo 120 . \\ts 4 4 C4.4*4 | C4.1', 1000, '0:0 500:1 1000:2 1500:3 2000:0 2500:1', 3000);
+        await testCountIn('\\tempo 120 . \\ts 4 4 C4.4*4 | C4.1', 1000, '0:0 500:1 1000:2 1500:3 2000:0 2500:1 3000:2');
     });
 });
 
@@ -489,14 +471,6 @@ class TestBackingTrackOutput implements IBackingTrackSynthOutput {
 
     public simulateSeek(time: number) {
         (this.timeUpdate as EventEmitterOfT<number>).trigger(time);
-    }
-
-    public playThroughSong(startTime: number, endTime: number, step: number) {
-        let time = startTime;
-        while (time <= endTime) {
-            this.simulateSeek(time);
-            time += step;
-        }
     }
 
     public timeUpdate: IEventEmitterOfT<number> = new EventEmitterOfT<number>();
@@ -545,14 +519,6 @@ class TestExternalMediaHandler implements IExternalMediaHandler {
         this._output.updatePosition(time);
     }
 
-    public playThroughSong(startTime: number, endTime: number, step: number) {
-        let time = startTime;
-        while (time <= endTime) {
-            this.simulateSeek(time);
-            time += step;
-        }
-    }
-
     public constructor(output: IExternalMediaSynthOutput) {
         this._output = output;
     }
@@ -565,54 +531,4 @@ class TestExternalMediaHandler implements IExternalMediaHandler {
     }
     play(): void {}
     pause(): void {}
-}
-
-/**
- * @internal
- */
-class EmptyAudioSynthesizer implements IAudioSampleSynthesizer {
-    public masterVolume: number = 0;
-    public metronomeVolume: number = 0;
-    public outSampleRate: number = 44100;
-    public currentTempo: number = 120;
-    public timeSignatureNumerator: number = 4;
-    public timeSignatureDenominator: number = 4;
-    public activeVoiceCount: number = 0;
-    public noteOffAll(_immediate: boolean): void {}
-    public resetSoft(): void {}
-    public resetPresets(): void {}
-    public loadPresets(
-        _hydra: Hydra,
-        _instrumentPrograms: Set<number>,
-        _percussionKeys: Set<number>,
-        _append: boolean
-    ): void {}
-    public setupMetronomeChannel(_metronomeChannel: number, _metronomeVolume: number): void {}
-    public synthesizeSilent(_sampleCount: number): void {}
-    public dispatchEvent(_synthEvent: SynthEvent): void {}
-    public synthesize(_buffer: Float32Array, _bufferPos: number, _ampleCount: number): SynthEvent[] {
-        return [];
-    }
-    public applyTranspositionPitches(_transpositionPitches: Map<number, number>): void {}
-    public setChannelTranspositionPitch(_channel: number, _semitones: number): void {}
-    public channelSetMute(_channel: number, _mute: boolean): void {}
-    public channelSetSolo(_channel: number, _solo: boolean): void {}
-    public resetChannelStates(): void {}
-    public channelSetMixVolume(_channel: number, _volume: number): void {}
-    public hasSamplesForProgram(_program: number): boolean {
-        return true;
-    }
-    public hasSamplesForPercussion(_key: number): boolean {
-        return true;
-    }
-}
-
-/**
- * @internal
- */
-class RecordingAudioSynthesizer extends EmptyAudioSynthesizer {
-    public events: SynthEvent[] = [];
-    public override dispatchEvent(synthEvent: SynthEvent): void {
-        this.events.push(synthEvent);
-    }
 }
