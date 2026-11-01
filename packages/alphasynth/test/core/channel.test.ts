@@ -1,6 +1,6 @@
 import type { IModulator, IRegion } from '@coderline/alphasynth/core/bank/IRegion';
 import type { ISampleData } from '@coderline/alphasynth/core/bank/ISampleData';
-import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { BankSelectMode, GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { Sf2Region } from '@coderline/alphasynth/core/soundfont/Sf2Region';
 import { Channel } from '@coderline/alphasynth/core/synthesis/Channel';
 import { Voice } from '@coderline/alphasynth/core/synthesis/Voice';
@@ -198,26 +198,46 @@ describe('Channel', () => {
             const ch = new Channel(9);
             ch.isPercussion = true;
             ch.handleControlChange(0, 5);
-            expect(ch.bank).toBe(128);
+            expect(ch.getBank(BankSelectMode.Gs)).toBe(128);
         });
 
         it('bank reflects CC0 MSB for melodic channels (SF2 wBank = MSB only)', () => {
             const ch = new Channel(0);
             ch.handleControlChange(0, 2); // MSB = 2
             ch.handleControlChange(32, 3); // LSB = 3 (ignored — SF2 wBank uses MSB only)
-            expect(ch.bank).toBe(2);
+            expect(ch.getBank(BankSelectMode.Gs)).toBe(2);
         });
 
         it('bank defaults to 0 on channel 0', () => {
             const ch = new Channel(0);
-            expect(ch.bank).toBe(0);
+            expect(ch.getBank(BankSelectMode.Gs)).toBe(0);
         });
 
         it('bank reflects CC0=127 as maximum bank number', () => {
             const ch = new Channel(0);
             ch.handleControlChange(0, 127); // MSB = 127
             ch.handleControlChange(32, 127); // LSB = 127 (ignored)
-            expect(ch.bank).toBe(127);
+            expect(ch.getBank(BankSelectMode.Gs)).toBe(127);
+        });
+
+        it('MMA mode combines CC0 and CC32 into a 14-bit bank', () => {
+            const ch = new Channel(0);
+            ch.handleControlChange(0, 7);
+            ch.handleControlChange(32, 104);
+            // 7 × 128 + 104
+            expect(ch.getBank(BankSelectMode.Mma)).toBe(1000);
+            expect(ch.getBank(BankSelectMode.Gs)).toBe(7);
+            ch.handleControlChange(0, 127);
+            ch.handleControlChange(32, 127);
+            expect(ch.getBank(BankSelectMode.Mma)).toBe(16383);
+        });
+
+        it('MMA mode keeps percussion channels on bank 128', () => {
+            const ch = new Channel(9);
+            ch.isPercussion = true;
+            ch.handleControlChange(0, 0);
+            ch.handleControlChange(32, 77);
+            expect(ch.getBank(BankSelectMode.Mma)).toBe(128);
         });
     });
 

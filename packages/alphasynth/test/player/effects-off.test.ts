@@ -1,3 +1,4 @@
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { ISynthesizer } from '@coderline/alphasynth/core/playback/ISynthesizer';
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
@@ -66,6 +67,7 @@ class EffectsOffHelpers {
             reverbType: reverbType,
             chorusType: chorusType,
             masterTuning: 0,
+            bankSelectMode: BankSelectMode.Gs,
             syncPoints: []
         };
     }

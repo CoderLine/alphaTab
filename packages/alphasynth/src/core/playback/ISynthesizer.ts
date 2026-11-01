@@ -1,6 +1,6 @@
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import type { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
-import type { InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { BankSelectMode, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { SoundBankInfo } from '@coderline/alphasynth/core/playback/SoundBankInfo';
 
 /**
@@ -217,6 +217,14 @@ export interface ISynthesizer {
      * @param mode The interpolation mode.
      */
     setInterpolationMode(mode: InterpolationMode): void;
+
+    /**
+     * Selects how CC0 and CC32 of melodic channels combine into the SF2 bank number for notes started
+     * after the call; sounding voices keep their preset. The mode survives GM/GS resets. Default `Gs`.
+     *
+     * @param mode The bank select mode.
+     */
+    setBankSelectMode(mode: BankSelectMode): void;
 
     /**
      * Host-level reverb selection (0–7 = GS reverb type, -1 = off).

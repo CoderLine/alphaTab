@@ -1,7 +1,7 @@
 // biome-ignore-all lint/complexity/useLiteralKeys: bracket notation used to access private fields under test
 import type { IModulator, IRegion } from '@coderline/alphasynth/core/bank/IRegion';
 import type { ISampleData } from '@coderline/alphasynth/core/bank/ISampleData';
-import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { BankSelectMode, GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { Sf2Region } from '@coderline/alphasynth/core/soundfont/Sf2Region';
 import { Channel } from '@coderline/alphasynth/core/synthesis/Channel';
@@ -891,28 +891,28 @@ describe('Synthesizer', () => {
             const synth = new Synthesizer(44100);
             // Don't need a soundbank — just verify the channel's bank property
             expect(synth._channels[9].isPercussion).toBe(true);
-            expect(synth._channels[9].bank).toBe(128);
+            expect(synth._channels[9].getBank(BankSelectMode.Gs)).toBe(128);
             expect(synth._channels[0].isPercussion).toBe(false);
         });
 
         it('setPercussionMode switches a melodic channel to percussion', () => {
             const synth = new Synthesizer(44100);
-            expect(synth._channels[10].bank).not.toBe(128);
+            expect(synth._channels[10].getBank(BankSelectMode.Gs)).not.toBe(128);
             synth.setPercussionMode(10, true);
             expect(synth._channels[10].isPercussion).toBe(true);
-            expect(synth._channels[10].bank).toBe(128);
+            expect(synth._channels[10].getBank(BankSelectMode.Gs)).toBe(128);
         });
 
         it('resetGm restores default percussion assignments', () => {
             const synth = new Synthesizer(44100);
             synth.setPercussionMode(5, true);
-            expect(synth._channels[5].bank).toBe(128);
+            expect(synth._channels[5].getBank(BankSelectMode.Gs)).toBe(128);
             synth.resetGm();
             // Channel 5 should be melodic again, channel 9 still percussion
             expect(synth._channels[5].isPercussion).toBe(false);
-            expect(synth._channels[5].bank).toBe(0);
+            expect(synth._channels[5].getBank(BankSelectMode.Gs)).toBe(0);
             expect(synth._channels[9].isPercussion).toBe(true);
-            expect(synth._channels[9].bank).toBe(128);
+            expect(synth._channels[9].getBank(BankSelectMode.Gs)).toBe(128);
         });
     });
 

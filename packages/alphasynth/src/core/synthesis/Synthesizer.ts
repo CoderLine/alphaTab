@@ -2,7 +2,7 @@ import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVor
 import type { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
 import type { IRegion } from '@coderline/alphasynth/core/bank/IRegion';
 import { SoundBankManager } from '@coderline/alphasynth/core/bank/SoundBankManager';
-import { GeneratorType, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { BankSelectMode, GeneratorType, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { EffectsChain } from '@coderline/alphasynth/core/effects/EffectsChain';
 import { CountInController } from '@coderline/alphasynth/core/metronome/CountInController';
 import { MetronomeGenerator } from '@coderline/alphasynth/core/metronome/MetronomeGenerator';
@@ -97,6 +97,7 @@ export class Synthesizer implements ISynthesizer {
     private readonly _pool: VoicePool;
     /** Interpolation applied to voices started from now on. */
     private _interpolationMode: InterpolationMode = InterpolationMode.Linear;
+    private _bankSelectMode: BankSelectMode = BankSelectMode.Gs;
     private readonly _bankManager: SoundBankManager;
     /**
      * Scratch array reused by `noteOn` for `IPreset.findRegions` output.
@@ -318,7 +319,7 @@ export class Synthesizer implements ISynthesizer {
         }
         const chIdx = channel;
         const ch = this._channels[chIdx];
-        const preset = this._bankManager.findPreset(ch.bank, this._programs[chIdx]);
+        const preset = this._bankManager.findPreset(ch.getBank(this._bankSelectMode), this._programs[chIdx]);
         if (preset === null) {
             return;
         }
@@ -628,6 +629,14 @@ export class Synthesizer implements ISynthesizer {
 
     setInterpolationMode(mode: InterpolationMode): void {
         this._interpolationMode = mode;
+    }
+
+    setBankSelectMode(mode: BankSelectMode): void {
+        this._bankSelectMode = mode;
+    }
+
+    get bankSelectMode(): BankSelectMode {
+        return this._bankSelectMode;
     }
 
     setReverbType(type: number): void {

@@ -1,3 +1,5 @@
+import type { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { Channel } from '@coderline/alphasynth/core/synthesis/Channel';
 import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
 
@@ -20,33 +22,47 @@ export class DecodeRequestPlanner {
      *
      * @param events Events with absolute channel indices.
      * @param portCount Number of 16-channel ports the events address.
+     * @param bankSelectMode How the synthesizer combines CC0 and CC32 into banks.
      */
-    static fromEvents(events: Array<MidiEvent>, portCount: number): Array<SerializedDecodeRequest> {
+    static fromEvents(
+        events: Array<MidiEvent>,
+        portCount: number,
+        bankSelectMode: BankSelectMode
+    ): Array<SerializedDecodeRequest> {
         const channelCount = (portCount < 1 ? 1 : portCount) * 16;
-        const banks = new Int32Array(channelCount);
+        const bankMsb = new Int32Array(channelCount);
+        const bankLsb = new Int32Array(channelCount);
+        const percussion = new Uint8Array(channelCount);
         const programs = new Int32Array(channelCount);
         for (let ch = 9; ch < channelCount; ch += 16) {
-            banks[ch] = DecodeRequestPlanner._percussionBank;
+            percussion[ch] = 1;
         }
         const presets = new Map<number, Set<number> | null>();
         for (const ev of events) {
-            if (ev.type === 'controlChange' && ev.cc === 0) {
-                if (ev.channel >= 0 && ev.channel < channelCount && ev.channel % 16 !== 9) {
-                    banks[ev.channel] = ev.value;
+            if (ev.type === 'controlChange' && (ev.cc === 0 || ev.cc === 32)) {
+                if (ev.channel >= 0 && ev.channel < channelCount) {
+                    if (ev.cc === 0) {
+                        bankMsb[ev.channel] = ev.value;
+                    } else {
+                        bankLsb[ev.channel] = ev.value;
+                    }
                 }
             } else if (ev.type === 'programChange') {
                 if (ev.channel >= 0 && ev.channel < channelCount) {
                     programs[ev.channel] = ev.program;
                 }
             } else if (ev.type === 'percussionMode') {
-                if (ev.mode !== 0 && ev.channel >= 0 && ev.channel < channelCount) {
-                    banks[ev.channel] = DecodeRequestPlanner._percussionBank;
+                if (ev.channel >= 0 && ev.channel < channelCount) {
+                    percussion[ev.channel] = ev.mode !== 0 ? 1 : 0;
                 }
             } else if (ev.type === 'noteOn') {
                 if (ev.velocity <= 0 || ev.channel < 0 || ev.channel >= channelCount) {
                     continue;
                 }
-                const bank = banks[ev.channel];
+                const bank =
+                    percussion[ev.channel] !== 0
+                        ? DecodeRequestPlanner._percussionBank
+                        : Channel.melodicBank(bankSelectMode, bankMsb[ev.channel], bankLsb[ev.channel]);
                 const preset = bank * 256 + programs[ev.channel];
                 if (bank === DecodeRequestPlanner._percussionBank) {
                     let keys = presets.get(preset) ?? null;

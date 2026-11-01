@@ -1,4 +1,4 @@
-import type { InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { BankSelectMode, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { AudioExporter, type AudioExporterTransport } from '@coderline/alphasynth/player/AudioExporter';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
@@ -666,6 +666,15 @@ export class SynthPlayer {
      */
     setInterpolationMode(mode: InterpolationMode): void {
         this._send({ cmd: 'alphasynth.setInterpolationMode', mode });
+    }
+
+    /**
+     * Selects how Bank Select MSB (CC0) and LSB (CC32) combine into the SF2 bank of melodic channels,
+     * for notes started after the call. Default `BankSelectMode.Gs` (CC0 only); MIDI that addresses
+     * banks as 14-bit numbers needs `BankSelectMode.Mma`.
+     */
+    setBankSelectMode(mode: BankSelectMode): void {
+        this._send({ cmd: 'alphasynth.setBankSelectMode', mode });
     }
 
     /** Selects a GS chorus type. @param type -1 = off, 0–7 = named GS chorus type. */

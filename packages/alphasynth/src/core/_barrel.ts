@@ -15,6 +15,7 @@ export type { ISoundBank } from '@coderline/alphasynth/core/bank/ISoundBank';
 export { SynthHelper } from '@coderline/alphasynth/core/core/SynthHelper';
 // Public enums and utilities
 export {
+    BankSelectMode,
     GeneratorType,
     InterpolationMode,
     LoopMode,

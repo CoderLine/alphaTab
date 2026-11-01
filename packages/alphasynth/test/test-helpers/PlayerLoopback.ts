@@ -1,3 +1,4 @@
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
@@ -70,6 +71,7 @@ export class EntryPointHelpers {
             reverbType: 4,
             chorusType: 0,
             masterTuning: 0,
+            bankSelectMode: BankSelectMode.Gs,
             syncPoints: []
         };
     }

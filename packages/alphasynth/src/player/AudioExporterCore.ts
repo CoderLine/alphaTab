@@ -1,6 +1,8 @@
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import type { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { ISynthesizer } from '@coderline/alphasynth/core/playback/ISynthesizer';
+import { Channel } from '@coderline/alphasynth/core/synthesis/Channel';
 import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportChunk';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
@@ -64,6 +66,7 @@ export class AudioExporterCore {
         this._sequencer = new MidiSequencer();
         this._scratch = new Float32Array(AudioExporterCore._blockSize * 2);
         this._synth.portCount = options.portCount > 0 ? options.portCount : 1;
+        this._synth.setBankSelectMode(options.bankSelectMode);
     }
 
     /**
@@ -101,7 +104,13 @@ export class AudioExporterCore {
         };
 
         if (this._vorbisDecoder !== null) {
-            AudioExporterCore._decodeSf3Presets(this._synth, midiFile, midiFile.portCount, this._vorbisDecoder);
+            AudioExporterCore._decodeSf3Presets(
+                this._synth,
+                midiFile,
+                midiFile.portCount,
+                this._options.bankSelectMode,
+                this._vorbisDecoder
+            );
         }
 
         this._sequencer.load(midiFile, this._options.sampleRate);
@@ -323,10 +332,14 @@ export class AudioExporterCore {
         synth: ISynthesizer,
         midiFile: MidiFile,
         portCount: number,
+        bankSelectMode: BankSelectMode,
         decoder: IOggVorbisDecoder
     ): void {
         const channelCount = portCount * 16;
         const banks = new Int32Array(channelCount);
+        const bankMsb = new Int32Array(channelCount);
+        const bankLsb = new Int32Array(channelCount);
+        const percussion = new Uint8Array(channelCount);
         const programs = new Int32Array(channelCount);
         const decoded = new Set<number>();
 
@@ -334,6 +347,7 @@ export class AudioExporterCore {
             const percChannel = port * 16 + 9;
             if (percChannel < channelCount) {
                 banks[percChannel] = 128;
+                percussion[percChannel] = 1;
                 const key = 128 * 256 + 0;
                 if (!decoded.has(key)) {
                     decoded.add(key);
@@ -349,8 +363,15 @@ export class AudioExporterCore {
             if (ev.channel < 0 || ev.channel >= channelCount) {
                 continue;
             }
-            if (ev.type === 'controlChange' && ev.cc === 0) {
-                banks[ev.channel] = ev.value;
+            if (ev.type === 'controlChange' && (ev.cc === 0 || ev.cc === 32)) {
+                if (ev.cc === 0) {
+                    bankMsb[ev.channel] = ev.value;
+                } else {
+                    bankLsb[ev.channel] = ev.value;
+                }
+                if (percussion[ev.channel] === 0) {
+                    banks[ev.channel] = Channel.melodicBank(bankSelectMode, bankMsb[ev.channel], bankLsb[ev.channel]);
+                }
             } else if (ev.type === 'programChange') {
                 programs[ev.channel] = ev.program;
                 const bank = banks[ev.channel];
@@ -364,6 +385,7 @@ export class AudioExporterCore {
                 }
             } else if (ev.type === 'percussionMode' && ev.mode !== 0) {
                 banks[ev.channel] = 128;
+                percussion[ev.channel] = 1;
                 const key = 128 * 256 + programs[ev.channel];
                 if (!decoded.has(key)) {
                     decoded.add(key);

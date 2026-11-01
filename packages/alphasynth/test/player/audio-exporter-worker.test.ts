@@ -1,3 +1,4 @@
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportChunk';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
@@ -87,6 +88,7 @@ class AudioExporterWorkerTestHelpers {
             reverbType: 0,
             chorusType: 0,
             masterTuning: 0,
+            bankSelectMode: BankSelectMode.Gs,
             syncPoints: []
         };
     }

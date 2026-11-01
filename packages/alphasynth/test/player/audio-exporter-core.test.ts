@@ -1,3 +1,4 @@
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/BackingTrackSyncPoint';
@@ -47,6 +48,7 @@ class AudioExporterCoreTestHelpers {
             reverbType: 0,
             chorusType: 0,
             masterTuning: 0,
+            bankSelectMode: BankSelectMode.Gs,
             syncPoints: []
         };
     }

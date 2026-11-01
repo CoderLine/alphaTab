@@ -1,4 +1,4 @@
-import type { InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { BankSelectMode, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportChunk';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/BackingTrackSyncPoint';
@@ -48,6 +48,7 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.setReverbType'; type: number }
     | { cmd: 'alphasynth.setChorusType'; type: number }
     | { cmd: 'alphasynth.setInterpolationMode'; mode: InterpolationMode }
+    | { cmd: 'alphasynth.setBankSelectMode'; mode: BankSelectMode }
     | { cmd: 'alphasynth.setMasterTuning'; cents: number }
     | { cmd: 'alphasynth.applyTranspositionPitches'; pitches: Map<number, number> }
     | { cmd: 'alphasynth.setChannelTranspositionPitch'; channel: number; semitones: number }

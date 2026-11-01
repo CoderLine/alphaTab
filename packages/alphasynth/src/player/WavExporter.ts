@@ -1,5 +1,6 @@
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import { WavWriter } from '@coderline/alphasynth/core/audio/WavWriter';
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { ISynthesizer } from '@coderline/alphasynth/core/playback/ISynthesizer';
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
@@ -79,6 +80,7 @@ export class WavExporter {
             reverbType: 4,
             chorusType: 0,
             masterTuning: 0,
+            bankSelectMode: BankSelectMode.Gs,
             syncPoints: []
         };
 

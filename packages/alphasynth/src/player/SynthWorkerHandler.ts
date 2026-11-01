@@ -489,7 +489,13 @@ export class SynthWorkerHandler {
                     this._output.sendToMain({ cmd: 'alphasynth.bankInfo', bankId: info.bankId, name: info.name });
                     this._output.sendToMain({ cmd: 'alphasynth.bankLoaded' });
                     if (this._midiLoaded) {
-                        this._enqueueDecode(DecodeRequestPlanner.fromEvents(this._savedEvents, this._synth.portCount));
+                        this._enqueueDecode(
+                            DecodeRequestPlanner.fromEvents(
+                                this._savedEvents,
+                                this._synth.portCount,
+                                this._synth.bankSelectMode
+                            )
+                        );
                     }
                 } catch (err) {
                     const message = err instanceof Error ? err.message : String(err);
@@ -581,6 +587,18 @@ export class SynthWorkerHandler {
 
             case 'alphasynth.setInterpolationMode':
                 this._synth.setInterpolationMode(msg.mode);
+                break;
+
+            case 'alphasynth.setBankSelectMode':
+                if (this._synth.bankSelectMode !== msg.mode) {
+                    this._synth.setBankSelectMode(msg.mode);
+                    // The SF3 presets planned at MIDI load were resolved with the previous mode.
+                    if (this._midiLoaded) {
+                        this._enqueueDecode(
+                            DecodeRequestPlanner.fromEvents(this._savedEvents, this._synth.portCount, msg.mode)
+                        );
+                    }
+                }
                 break;
 
             case 'alphasynth.setChorusType':
@@ -1216,7 +1234,7 @@ export class SynthWorkerHandler {
         this._phase = GenerationPhase.Idle;
         this._countInDraining = false;
         this._midiLoaded = true;
-        this._enqueueDecode(DecodeRequestPlanner.fromEvents(events, this._synth.portCount));
+        this._enqueueDecode(DecodeRequestPlanner.fromEvents(events, this._synth.portCount, this._synth.bankSelectMode));
 
         this._mainConverter = this._sequencer.converter;
 
@@ -1701,7 +1719,7 @@ export class SynthWorkerHandler {
 
         // A zero-duration preview (all events at tick 0) is given one tick so that the sequencer reports its end.
         this._loadMidiIntoSequencer(events, tempoMap, timeSigMap, ticksPerBeat, durationTicks > 0 ? durationTicks : 1);
-        this._enqueueDecode(DecodeRequestPlanner.fromEvents(events, this._synth.portCount));
+        this._enqueueDecode(DecodeRequestPlanner.fromEvents(events, this._synth.portCount, this._synth.bankSelectMode));
         this._awaitingDecode = this._decodeQueue.length > 0;
         this._seekSample = 0;
         this._sequencer.play();

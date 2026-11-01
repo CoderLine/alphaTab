@@ -1,6 +1,7 @@
 import type { IOggVorbisDecodeJob } from '@coderline/alphasynth/core/audio/IOggVorbisDecodeJob';
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
 import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
@@ -143,7 +144,7 @@ describe('SF3 decode request planning', () => {
             { ticks: 0, type: 'programChange', channel: 2, program: 5 }
         ];
 
-        const requests = DecodeRequestPlanner.fromEvents(events, 1);
+        const requests = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs);
 
         expect(requests.length).toBe(2);
         expect(requests[0].midiBank).toBe(8);
@@ -152,6 +153,25 @@ describe('SF3 decode request planning', () => {
         expect(requests[1].midiBank).toBe(128);
         expect(requests[1].midiProgram).toBe(0);
         expect(Array.from(requests[1].keys!)).toEqual([36, 38]);
+    });
+
+    it('combines CC0 and CC32 into 14-bit banks in MMA mode, in either order', () => {
+        const events: Array<MidiEvent> = [
+            { ticks: 0, type: 'controlChange', channel: 1, cc: 32, value: 104 },
+            { ticks: 0, type: 'controlChange', channel: 1, cc: 0, value: 7 },
+            { ticks: 0, type: 'noteOn', channel: 1, key: 64, velocity: 90 },
+            { ticks: 0, type: 'controlChange', channel: 2, cc: 0, value: 0 },
+            { ticks: 0, type: 'controlChange', channel: 2, cc: 32, value: 77 },
+            { ticks: 0, type: 'noteOn', channel: 2, key: 64, velocity: 90 },
+            { ticks: 0, type: 'controlChange', channel: 9, cc: 32, value: 77 },
+            { ticks: 0, type: 'noteOn', channel: 9, key: 36, velocity: 90 }
+        ];
+
+        const mma = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Mma);
+        expect(mma.map(r => `${r.midiBank}:${r.midiProgram}`)).toEqual(['1000:0', '77:0', '128:0']);
+
+        const gs = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs);
+        expect(gs.map(r => `${r.midiBank}:${r.midiProgram}`)).toEqual(['7:0', '0:0', '128:0']);
     });
 });
 

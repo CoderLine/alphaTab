@@ -1,11 +1,12 @@
 import { SynthHelper } from '@coderline/alphasynth/core/core/SynthHelper';
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { DrumParameters } from '@coderline/alphasynth/core/synthesis/DrumParameters';
 
 /**
  * Per-channel MIDI state for one of the 16 GM/GS channels.
  *
  * Tracks raw CC values, pitch bend, RPN state, and DAW-level mix controls.
- * The voice engine reads `isSustainOn`, `bank`, `getPitchBendCents()`, and the
+ * The voice engine reads `isSustainOn`, `getBank()`, `getPitchBendCents()`, and the
  * CC values directly; the owning `Synthesizer` is responsible for acting on
  * control changes that affect active voices (e.g. releasing sustained voices
  * when CC64 drops below 64).
@@ -102,7 +103,7 @@ export class Channel {
     transposeSemitones: number = 0;
 
     /**
-     * When true, this channel routes to percussion bank 128 regardless of CC0.
+     * When true, this channel routes to percussion bank 128 regardless of CC0 and CC32.
      * Set by GS SysEx "Use for Rhythm Part" (F0 41 10 42 12 40 1X 15 01/02)
      * or by the default channel 9 assignment.
      */
@@ -129,17 +130,31 @@ export class Channel {
     }
 
     /**
-     * Effective MIDI bank number.
+     * Bank number matched against SF2 `phdr.wBank` for the channel's next note.
      *
      * Percussion channels (channel 9 by default, or any channel switched via
-     * GS SysEx "Use for Rhythm Part") return 128. All other channels return
-     * CC0 (bank select MSB) — SF2 `phdr.wBank` stores the MSB value.
+     * GS SysEx "Use for Rhythm Part") return 128 in every mode; other channels
+     * combine CC0 and CC32 as `mode` defines ({@link Channel.melodicBank}).
      */
-    get bank(): number {
+    getBank(mode: BankSelectMode): number {
         if (this.isPercussion) {
             return 128;
         }
-        return this.ccValues[0] & 0x7f;
+        return Channel.melodicBank(mode, this.ccValues[0], this.ccValues[32]);
+    }
+
+    /**
+     * Bank number of a melodic channel from its Bank Select bytes.
+     *
+     * @param msb Bank Select MSB (CC0, 0–127).
+     * @param lsb Bank Select LSB (CC32, 0–127).
+     * @returns `msb` in GS mode, `msb × 128 + lsb` in MMA mode.
+     */
+    static melodicBank(mode: BankSelectMode, msb: number, lsb: number): number {
+        if (mode === BankSelectMode.Mma) {
+            return ((msb & 0x7f) << 7) | (lsb & 0x7f);
+        }
+        return msb & 0x7f;
     }
 
     /** Pitch wheel position in 14-bit units (0–16383, 8192 = centre); modulator source 14 (SF2 §8.2.1). */
@@ -241,7 +256,7 @@ export class Channel {
      * any derived state.
      *
      * Handled internally:
-     * - CC0 / CC32: bank select MSB / LSB (stored in `ccValues`).
+     * - CC0 / CC32: bank select MSB / LSB (stored in `ccValues`, read by `getBank`).
      * - CC6: Data Entry MSB — applies the current RPN if non-null.
      * - CC64: sustain; callers should check `isSustainOn` after this call.
      * - CC100 / CC101: RPN LSB / MSB (stored; used by CC6 handler).

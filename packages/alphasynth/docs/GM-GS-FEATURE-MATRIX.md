@@ -24,7 +24,8 @@
 
 | CC | Name | Mechanism | Notes |
 |----|------|-----------|-------|
-| CC0 | Bank Select MSB | `Channel.bank` returns CC0 for SF2 lookup | GS variation banks work (e.g., bank 8 + program 80 = Sine Wave) |
+| CC0 | Bank Select MSB | `Channel.getBank` returns CC0 (`Gs`) or CC0 × 128 + CC32 (`Mma`) for SF2 lookup | GS variation banks work (e.g., bank 8 + program 80 = Sine Wave) |
+| CC32 | Bank Select LSB | Low 7 bits of the bank in `BankSelectMode.Mma` | Ignored in `BankSelectMode.Gs` |
 | CC1 | Modulation Wheel | SF2 default modulator #4 → VibLfoToPitch | |
 | CC5 | Portamento Time | Exponential time mapping for pitch glide | CC5=0 instant, CC5=127 ~234 ms. Pre-computed at noteOn. |
 | CC6 | Data Entry MSB | RPN parameter setting | See RPN table below |
@@ -61,7 +62,6 @@
 
 | CC | Name | Status | Reason |
 |----|------|--------|--------|
-| CC32 | Bank Select LSB | **DEFERRED** | SF2 wBank only stores MSB. LSB ignored by design. |
 | CC126 | Mono Mode | **DEFERRED** | Would limit to 1 voice per channel. Very rarely used. |
 | CC127 | Poly Mode | **DEFERRED** | Returns to polyphonic mode (already the default). |
 
@@ -134,12 +134,13 @@ NRPNs use CC99 (MSB) and CC98 (LSB) to select a parameter, then CC6 (Data Entry 
 | Feature | Status | Notes |
 |---------|--------|-------|
 | GM preset lookup | OK | Bank 0, programs 0-127 |
-| GS variation banks | OK | CC0 (MSB) selects bank; exact match then fallback to bank 0 |
+| GS variation banks | OK | CC0 (MSB) selects bank (`BankSelectMode.Gs`, default); exact match then fallback to bank 0 |
+| 14-bit banks (MMA) | OK | `BankSelectMode.Mma`: bank = CC0 × 128 + CC32, bytes independent of order (FluidSynth `mma`); percussion channels stay on bank 128 |
 | Percussion bank | OK | Bank 128 for percussion channels. `findPreset(128, program)` with fallback to `(128, 0)`. |
 | GS drum kit selection | OK | Program change on percussion channel selects kit from SF2 (if present) |
 | Fallback chain (melodic) | OK | `(bank, program)` → `(0, program)` → `(0, 0)` |
 | Fallback chain (percussion) | OK | `(128, program)` → `(128, 0)` |
-| CC32 (Bank LSB) | Ignored | SF2 `phdr.wBank` only stores MSB. By design. |
+| CC32 (Bank LSB) | OK | Ignored in `BankSelectMode.Gs`; the low 7 bits of the bank in `BankSelectMode.Mma` |
 
 ---
 

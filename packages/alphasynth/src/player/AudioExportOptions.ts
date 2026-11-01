@@ -1,3 +1,4 @@
+import type { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/BackingTrackSyncPoint';
 import type { PlaybackRange } from '@coderline/alphasynth/player/SynthPlayer';
 
@@ -101,6 +102,12 @@ export interface AudioExportOptions {
      * offset as the live synth.
      */
     masterTuning: number;
+
+    /**
+     * How the isolated exporter's synthesizer combines CC0 and CC32 into SF2 banks
+     * (`Synthesizer.setBankSelectMode`); callers mirroring the live synth pass its mode.
+     */
+    bankSelectMode: BankSelectMode;
 
     /**
      * Backing-track sync points. When non-empty the export follows the backing

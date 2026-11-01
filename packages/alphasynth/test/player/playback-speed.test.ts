@@ -1,6 +1,6 @@
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import type { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
-import type { InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { BankSelectMode, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { ISynthesizer } from '@coderline/alphasynth/core/playback/ISynthesizer';
 import type { SoundBankInfo } from '@coderline/alphasynth/core/playback/SoundBankInfo';
 import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
@@ -65,6 +65,7 @@ class RecordingSynth implements ISynthesizer {
     setReverbType(_t: number): void {}
     setChorusType(_t: number): void {}
     setInterpolationMode(_m: InterpolationMode): void {}
+    setBankSelectMode(_m: BankSelectMode): void {}
     applyReverbTypeSysEx(_t: number): void {}
     applyChorusTypeSysEx(_t: number): void {}
     programChange(_ch: number, _p: number): void {}

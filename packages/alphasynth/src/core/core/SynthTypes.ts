@@ -215,6 +215,23 @@ export enum InterpolationMode {
 }
 
 /**
+ * How Bank Select MSB (CC0) and LSB (CC32) of a melodic channel combine into the bank number matched
+ * against SF2 `phdr.wBank` (SF2 §7.2). Percussion channels select bank 128 in every mode.
+ *
+ * @public
+ */
+export enum BankSelectMode {
+    /** Roland GS: the bank is CC0; CC32 is ignored (FluidSynth `synth.midi-bank-select = gs`). */
+    Gs = 0,
+    /**
+     * MMA 14-bit: the bank is CC0 × 128 + CC32 (0–16383). Both bytes are kept independently, so their
+     * order does not matter and a byte not sent since the last controller reset counts as 0
+     * (FluidSynth `synth.midi-bank-select = mma`).
+     */
+    Mma = 1
+}
+
+/**
  * Value of `shdr.sampleType` (SF2 §7.10), indicating whether a sample header
  * describes a mono sample or one channel of a stereo pair.
  * The `Rom*` variants flag samples stored in ROM (read-only hardware memory);

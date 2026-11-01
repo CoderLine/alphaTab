@@ -1,6 +1,6 @@
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import type { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
-import type { InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { BankSelectMode, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { ISynthesizer } from '@coderline/alphasynth/core/playback/ISynthesizer';
 import type { SoundBankInfo } from '@coderline/alphasynth/core/playback/SoundBankInfo';
 import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
@@ -148,6 +148,9 @@ class StubSynth implements ISynthesizer {
         /* no-op */
     }
     setInterpolationMode(_mode: InterpolationMode): void {
+        /* no-op */
+    }
+    setBankSelectMode(_mode: BankSelectMode): void {
         /* no-op */
     }
     setChorusType(_type: number): void {
