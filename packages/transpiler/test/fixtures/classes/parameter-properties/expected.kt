@@ -50,7 +50,7 @@ public class ParameterProperties
 {
     /**
      */
-    public fun maybe(x: Double? = 0.0): Double{
+    public fun maybe(x: Double? = null): Double{
         return x ?: 0.0
     }
     

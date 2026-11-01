@@ -95,6 +95,17 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
             `TestGlobals.${state.context.toMethodNameCase('expect')}`,
             expression.expression
         );
+    } else if (
+        ts.isPropertyAccessExpression(expression.expression) &&
+        ts.isIdentifier(expression.expression.expression) &&
+        expression.expression.expression.text === 'expect' &&
+        expression.expression.name.text === 'fail'
+    ) {
+        callExpression.expression = csf.identifier(
+            callExpression,
+            `TestGlobals.${state.context.toMethodNameCase('fail')}`,
+            expression.expression
+        );
     } else {
         callExpression.expression = state.visitExpression(callExpression, expression.expression)!;
     }
@@ -122,6 +133,83 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
     }
 
     return makeTruthy(state, callExpression);
+}
+
+/**
+ * Element types of an `array.filter(predicate)` call whose predicate narrows the element
+ * type (explicit `x is S` or an inferred type predicate): TS types the result as `S[]`
+ * while the runtime `filter` returns the receiver's element type. `undefined` for any
+ * other call.
+ */
+export function getNarrowingFilterTypes(
+    state: AstTransformer,
+    expression: ts.CallExpression
+): { source: ts.Type; narrowed: ts.Type } | undefined {
+    if (
+        expression.typeArguments ||
+        expression.arguments.length !== 1 ||
+        !ts.isPropertyAccessExpression(expression.expression) ||
+        expression.expression.name.text !== 'filter'
+    ) {
+        return undefined;
+    }
+    const checker = state.context.typeChecker;
+    const receiverType = checker.getNonNullableType(checker.getTypeAtLocation(expression.expression.expression));
+    if (!checker.isArrayType(receiverType)) {
+        return undefined;
+    }
+    const signature = checker.getResolvedSignature(expression);
+    if (!signature) {
+        return undefined;
+    }
+    const resultType = checker.getReturnTypeOfSignature(signature);
+    if (!checker.isArrayType(resultType)) {
+        return undefined;
+    }
+    const source = checker.getTypeArguments(receiverType as ts.TypeReference)[0];
+    const narrowed = checker.getTypeArguments(resultType as ts.TypeReference)[0];
+    // nullability-only narrowing (`x => x !== null`) needs no cast
+    if (!source || !narrowed || source === narrowed || checker.getNonNullableType(source) === narrowed) {
+        return undefined;
+    }
+    // a wider target (`const all: Base[] = xs.filter(isDerived)`) keeps the source element type
+    const contextualType = checker.getContextualType(expression);
+    if (contextualType) {
+        const target = checker.getNonNullableType(contextualType);
+        if (
+            !checker.isArrayType(target) ||
+            checker.getTypeArguments(target as ts.TypeReference)[0] !== narrowed
+        ) {
+            return undefined;
+        }
+    }
+    return { source, narrowed };
+}
+
+/**
+ * The value type `T` of a `Promise.reject(reason)` call without explicit type arguments, as TS
+ * inferred it from the expected `Promise<T>`; `undefined` for other calls or `Promise<never>`.
+ */
+export function getPromiseRejectResultType(state: AstTransformer, expression: ts.CallExpression): ts.Type | undefined {
+    if (
+        expression.typeArguments ||
+        !ts.isPropertyAccessExpression(expression.expression) ||
+        expression.expression.name.text !== 'reject' ||
+        !state.context.globals.isPromise(state.context.typeChecker.getTypeAtLocation(expression))
+    ) {
+        return undefined;
+    }
+    const checker = state.context.typeChecker;
+    const receiver = checker.getSymbolAtLocation(expression.expression.expression);
+    if (receiver?.name !== 'Promise') {
+        return undefined;
+    }
+    const resultType = checker.getTypeAtLocation(expression) as ts.TypeReference;
+    const valueType = checker.getTypeArguments(resultType)[0];
+    if (!valueType || valueType.flags & (ts.TypeFlags.Never | ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
+        return undefined;
+    }
+    return valueType;
 }
 
 export function visitNewExpression(state: AstTransformer, parent: cs.Node, expression: ts.NewExpression) {
@@ -487,6 +575,15 @@ export function visitIdentifier(state: AstTransformer, parent: cs.Node, expressi
             }
         }
 
+        if (_isBuiltinClassPassedAsValue(state, expression, identifier.tsSymbol)) {
+            return {
+                parent: parent,
+                nodeType: cs.SyntaxKind.TypeOfExpression,
+                tsNode: expression,
+                expression: identifier
+            } as cs.TypeOfExpression;
+        }
+
         switch (expression.parent.kind) {
             case ts.SyntaxKind.PropertyAccessExpression:
             case ts.SyntaxKind.BinaryExpression:
@@ -518,6 +615,21 @@ export function visitIdentifier(state: AstTransformer, parent: cs.Node, expressi
     }
 
     return state.smartCastLowering.wrapToSmartCast(parent, identifier, expression);
+}
+
+/**
+ * A lib class such as `Int16Array` or `RangeError` (an interface plus a `var` holding its
+ * constructor) passed as a call argument, e.g. `expect(x).toBeInstanceOf(Int16Array)`.
+ * The targets have no constructor values, so it becomes a type reference.
+ */
+function _isBuiltinClassPassedAsValue(state: AstTransformer, expression: ts.Identifier, symbol: ts.Symbol): boolean {
+    if (!ts.isCallExpression(expression.parent) || !expression.parent.arguments.includes(expression)) {
+        return false;
+    }
+    if ((symbol.flags & ts.SymbolFlags.Interface) === 0 || (symbol.flags & ts.SymbolFlags.Variable) === 0) {
+        return false;
+    }
+    return !!symbol.declarations?.every(d => state.context.isDeclaredInDefaultLibrary(d));
 }
 
 function _isTypeShapedAlias(state: AstTransformer, symbol: ts.Symbol): boolean {

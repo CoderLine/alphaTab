@@ -109,6 +109,11 @@ export default class EmitterContextBase {
     public get compilerOptions(): ts.CompilerOptions {
         return this._program.getCompilerOptions();
     }
+
+    /** Whether `node` is declared in one of the TypeScript default library files (`lib.*.d.ts`). */
+    public isDeclaredInDefaultLibrary(node: ts.Node): boolean {
+        return this._program.isSourceFileDefaultLibrary(node.getSourceFile());
+    }
     /** Diagnostics: readonly view of the per-program diagnostic buffer (see Diagnostics region below). */
     public get diagnostics(): readonly ts.Diagnostic[] {
         return this._diagnostics;
@@ -1022,6 +1027,40 @@ export default class EmitterContextBase {
     }
 
     /** Type classification: TS-flag check for `Enum` / `EnumMember`, including unions of literal enum members. */
+    /**
+     * Whether `expr` is emitted as a number: its type is `number`, or it reads a variable,
+     * parameter or property declared as `number` that TS control flow narrowed to enum members
+     * (`if (mode !== E.A && mode !== E.B) return;`).
+     */
+    public isDeclaredAsNumber(expr: ts.Expression): boolean {
+        while (ts.isParenthesizedExpression(expr)) {
+            expr = expr.expression;
+        }
+        const type = this.typeChecker.getTypeAtLocation(expr);
+        if (!this.isEnum(type)) {
+            return (this.typeChecker.getNonNullableType(type).flags & ts.TypeFlags.Number) !== 0;
+        }
+        if (!ts.isIdentifier(expr) && !ts.isPropertyAccessExpression(expr)) {
+            return false;
+        }
+        const symbol = this.typeChecker.getSymbolAtLocation(expr);
+        const declaration = symbol?.valueDeclaration;
+        if (
+            !symbol ||
+            !declaration ||
+            !(
+                ts.isParameter(declaration) ||
+                ts.isVariableDeclaration(declaration) ||
+                ts.isPropertyDeclaration(declaration) ||
+                ts.isPropertySignature(declaration)
+            )
+        ) {
+            return false;
+        }
+        const declared = this.typeChecker.getNonNullableType(this.typeChecker.getTypeOfSymbol(symbol));
+        return !this.isEnum(declared) && (declared.flags & ts.TypeFlags.Number) !== 0;
+    }
+
     public isEnum(tsType: ts.Type) {
         // enums
         if (tsType.symbol && tsType.symbol.flags & ts.SymbolFlags.Enum) {

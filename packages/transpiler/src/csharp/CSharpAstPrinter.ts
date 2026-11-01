@@ -786,6 +786,14 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     protected writeBinaryExpression(expr: cs.BinaryExpression) {
+        if (expr.operator === '>>>') {
+            // LangVersion 10 has no `>>>`; a uint operand makes `>>` a logical shift.
+            this.write('(uint)(');
+            this.writeExpression(expr.left);
+            this.write(') >> ');
+            this.writeExpression(expr.right);
+            return;
+        }
         this.writeExpression(expr.left);
         this.write(' ');
         this.write(expr.operator);

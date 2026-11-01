@@ -49,6 +49,7 @@ public class WriteOnly
     
     public var value: Double
     set(value){
+        var v = value
         this._value = if(v < 0)  0.0 else v
     }
     

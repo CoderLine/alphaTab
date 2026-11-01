@@ -12,7 +12,7 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
 
     public ArrayBuffer Buffer { get; }
 
-    internal Uint8Array(ArrayBuffer buffer) : this(buffer, 0, buffer.Raw.Length)
+    public Uint8Array(ArrayBuffer buffer) : this(buffer, 0, buffer.Raw.Length)
     {
     }
 
@@ -29,7 +29,7 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
     {
     }
 
-    internal Uint8Array(ArrayBuffer buffer, double byteOffset, double byteLength)
+    public Uint8Array(ArrayBuffer buffer, double byteOffset, double byteLength)
     {
         Buffer = buffer;
         ByteOffset = byteOffset;
@@ -42,7 +42,7 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
     }
 
     public Uint8Array(IEnumerable<double> values)
-        : this(values.Select(d => (byte)d).ToArray())
+        : this(values.Select(d => (byte)(long)d).ToArray())
     {
     }
 
@@ -51,19 +51,28 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => Buffer.Raw[(int)ByteOffset + (int)index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Buffer.Raw[(int)ByteOffset + (int)index] = (byte)value;
+        set => Buffer.Raw[(int)ByteOffset + (int)index] = (byte)(long)value;
     }
 
     public Uint8Array Subarray(double begin, double end)
     {
-        return new Uint8Array(Buffer,
-            ByteOffset + begin,
-            (int)(end - begin)
-        );
+        var s = TypedArrayHelper.ResolveIndex(begin, (int)Length);
+        var e = TypedArrayHelper.ResolveIndex(end, (int)Length);
+        return new Uint8Array(Buffer, ByteOffset + s, System.Math.Max(e - s, 0));
     }
 
-    public void Set(Uint8Array subarray, double pos)
+    public Uint8Array Subarray(double begin)
     {
+        return Subarray(begin, Length);
+    }
+
+    public void Set(Uint8Array subarray, double pos = 0)
+    {
+        if (pos < 0 || pos + subarray.Length > Length)
+        {
+            throw new RangeError("offset is out of bounds");
+        }
+
         var buffer = subarray.Buffer.Raw;
         System.Buffer.BlockCopy(buffer, (int)subarray.ByteOffset, Buffer.Raw,
             (int)(ByteOffset + pos), (int)subarray.Length);
@@ -95,13 +104,24 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
         return GetEnumerator();
     }
 
-    public Uint8Array Slice(double startByte, double endByte)
+    public Uint8Array Slice(double start, double end)
     {
-        return new Uint8Array(
-            Buffer,
-            ByteOffset + startByte,
-            endByte - startByte
-        );
+        var s = TypedArrayHelper.ResolveIndex(start, (int)Length);
+        var e = TypedArrayHelper.ResolveIndex(end, (int)Length);
+        var count = System.Math.Max(e - s, 0);
+        var copy = new byte[count];
+        System.Buffer.BlockCopy(Buffer.Raw, (int)ByteOffset + s, copy, 0, count);
+        return new Uint8Array(copy);
+    }
+
+    public Uint8Array Slice(double start)
+    {
+        return Slice(start, Length);
+    }
+
+    public Uint8Array Slice()
+    {
+        return Slice(0, Length);
     }
 
     public void Reverse()
@@ -113,21 +133,35 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
         );
     }
 
-    public void Fill(double value)
+    public Uint8Array Fill(double value, double start, double end)
     {
-        var start = (int)ByteOffset;
-        var length = (int)Length;
+        var s = TypedArrayHelper.ResolveIndex(start, (int)Length);
+        var e = TypedArrayHelper.ResolveIndex(end, (int)Length);
+        var from = (int)ByteOffset + s;
+        var count = System.Math.Max(e - s, 0);
         if (value == 0)
         {
-            System.Array.Clear(Buffer.Raw, start, length);
+            System.Array.Clear(Buffer.Raw, from, count);
         }
         else
         {
-            var b = (byte)value;
-            for (var i = 0; i < length; i++)
+            var b = (byte)(long)value;
+            for (var i = 0; i < count; i++)
             {
-                Buffer.Raw[start + i] = b;
+                Buffer.Raw[from + i] = b;
             }
         }
+
+        return this;
+    }
+
+    public Uint8Array Fill(double value, double start)
+    {
+        return Fill(value, start, Length);
+    }
+
+    public Uint8Array Fill(double value)
+    {
+        return Fill(value, 0, Length);
     }
 }

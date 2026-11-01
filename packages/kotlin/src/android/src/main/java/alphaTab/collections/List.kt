@@ -57,8 +57,9 @@ public class List<T> : Iterable<T> {
         _data.add(item)
     }
 
-    public fun fill(item: T) {
+    public fun fill(item: T): List<T> {
         _data.fill(item)
+        return this
     }
 
     public fun push(vararg items: T) {
@@ -182,6 +183,13 @@ public class List<T> : Iterable<T> {
 
     public fun slice(start: Double): List<T> {
         return List(ArrayListWithRemoveRange(_data.subList(start.toInt(), _data.size)))
+    }
+
+    public fun slice(start: Double, end: Double): List<T> {
+        val size = _data.size
+        val s = if (start < 0) maxOf(size + start.toInt(), 0) else minOf(start.toInt(), size)
+        val e = if (end < 0) maxOf(size + end.toInt(), 0) else minOf(end.toInt(), size)
+        return List(ArrayListWithRemoveRange(_data.subList(s, maxOf(s, e))))
     }
 
     public fun shift(): T {

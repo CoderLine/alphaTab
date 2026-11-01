@@ -52,6 +52,12 @@ public class DoubleList : IDoubleIterable {
         _items[index] = value
     }
 
+    public fun push(vararg items: Double) {
+        for (item in items) {
+            push(item)
+        }
+    }
+
     public fun push(item: Double) {
         val array = _items
         val size = _size
@@ -125,6 +131,14 @@ public class DoubleList : IDoubleIterable {
         return DoubleList(copy, copy.size)
     }
 
+    public fun pop(): Double {
+        if (_size == 0) {
+            return Double.NaN
+        }
+        _size--
+        return _items[_size]
+    }
+
     public fun sort(): DoubleList {
         _items.sort(0, _size)
         return this
@@ -160,11 +174,6 @@ public class DoubleList : IDoubleIterable {
         }
         _size--
         return d
-    }
-
-    public fun pop(): Double {
-        _size--
-        return _items[_size]
     }
 
     public fun spread(): DoubleArray {

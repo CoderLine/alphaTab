@@ -118,6 +118,7 @@ export class DoubleSuffixPass implements IrPass {
                     switch (bin.operator) {
                         case '<<':
                         case '>>':
+                        case '>>>':
                         case '<':
                         case '>':
                         case '<=':
@@ -151,6 +152,7 @@ export class DoubleSuffixPass implements IrPass {
             switch (expr.operator) {
                 case '<<':
                 case '>>':
+                case '>>>':
                 case '&':
                 case '|':
                 case '^':

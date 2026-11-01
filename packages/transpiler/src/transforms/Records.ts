@@ -15,6 +15,13 @@ export function visitObjectLiteralExpression(
     expression: ts.ObjectLiteralExpression
 ) {
     let type = state.context.typeChecker.getContextualType(expression);
+    if (type) {
+        // `cond ? { a: 1 } : null` targets `R | null`; the literal creates an R
+        const nonNullable = state.context.typeChecker.getNonNullableType(type);
+        if (nonNullable !== type && !nonNullable.isUnion()) {
+            type = nonNullable;
+        }
+    }
     let isRecord = type?.symbol?.declarations?.some(d => state.context.isRecord(d)) || _recordCreation > 0;
     const isDiscriminatedUnion =
         type?.symbol?.declarations?.some(d => state.context.isDiscriminatedUnion(d)) ||

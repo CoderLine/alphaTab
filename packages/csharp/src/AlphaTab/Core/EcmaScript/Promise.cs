@@ -13,6 +13,28 @@ internal static class Promise
         await completed;
     }
 
+    public static Task<T> Reject<T>(Error error)
+    {
+        var source = new TaskCompletionSource<T>();
+        source.SetException(error);
+        return source.Task;
+    }
+
+    public static Task Reject(Error error)
+    {
+        return Reject<object?>(error);
+    }
+
+    public static Task<T> Resolve<T>(T value)
+    {
+        return Task.FromResult(value);
+    }
+
+    public static Task Resolve()
+    {
+        return Task.CompletedTask;
+    }
+
     public static PromiseWithResolvers<T> WithResolvers<T>()
     {
         return new PromiseWithResolvers<T>();

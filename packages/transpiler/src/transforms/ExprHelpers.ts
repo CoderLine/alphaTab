@@ -10,6 +10,7 @@ export const _bitwiseAssignmentOperators = new Map<ts.SyntaxKind, string>([
     [ts.SyntaxKind.CaretEqualsToken, '^'],
     [ts.SyntaxKind.LessThanLessThanEqualsToken, '<<'],
     [ts.SyntaxKind.GreaterThanGreaterThanEqualsToken, '>>'],
+    [ts.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken, '>>>'],
     [ts.SyntaxKind.AmpersandEqualsToken, '&'],
     [ts.SyntaxKind.AmpersandAmpersandEqualsToken, '&&']
 ]);
@@ -84,6 +85,30 @@ export function makeInt(state: AstTransformer, expression: cs.Expression, bigInt
     }
 
     return csf.castToPrimitive(expression.parent, targetType, expression);
+}
+
+/**
+ * Converts a bit-operation operand like ECMAScript ToInt32: a `number` operand is cast through
+ * `long` so values outside the int range wrap modulo 2^32 (a direct `(int)` cast saturates).
+ */
+export function makeInt32(state: AstTransformer, expression: cs.Expression, bigIntToLong: boolean): cs.Expression {
+    const converted = makeInt(state, expression, bigIntToLong);
+    if (
+        converted === expression ||
+        !cs.isCastExpression(converted) ||
+        !cs.isPrimitiveTypeNode(converted.type) ||
+        converted.type.type !== cs.PrimitiveType.Int ||
+        !expression.tsNode
+    ) {
+        return converted;
+    }
+    const nodeType = state.context.getType(expression.tsNode);
+    if ((nodeType.flags & ts.TypeFlags.NumberLike) === 0 || (nodeType.flags & ts.TypeFlags.EnumLike) !== 0) {
+        return converted;
+    }
+    const wrapped = csf.castToPrimitive(converted, cs.PrimitiveType.Long, expression);
+    converted.expression = wrapped;
+    return converted;
 }
 
 export function makeTruthy(state: AstTransformer, expression: cs.Node, force: boolean = false): cs.Expression {
@@ -167,8 +192,9 @@ export function mapOperator(operator: ts.SyntaxKind): string {
         case ts.SyntaxKind.LessThanLessThanToken:
             return '<<';
         case ts.SyntaxKind.GreaterThanGreaterThanToken:
-        case ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken:
             return '>>';
+        case ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken:
+            return '>>>';
 
         case ts.SyntaxKind.LessThanToken:
             return '<';

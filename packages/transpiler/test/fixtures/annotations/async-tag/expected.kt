@@ -49,3 +49,36 @@ public class AsyncTag
     public constructor()
 }
 
+@kotlin.contracts.ExperimentalContracts
+@kotlin.ExperimentalUnsignedTypes
+public interface AsyncTagSource
+{
+    suspend fun load(): Double
+    
+}
+
+@kotlin.contracts.ExperimentalContracts
+@kotlin.ExperimentalUnsignedTypes
+public class AsyncTagCaller
+{
+    /**
+     */
+    public suspend fun fromClass(tag: alphaTab.AsyncTag): Double{
+        return (tag.load().await()) + 1.0
+    }
+    
+    /**
+     */
+    public suspend fun fromInterface(source: alphaTab.AsyncTagSource): Double{
+        return (source.load()) + 1.0
+    }
+    
+    /**
+     */
+    public fun pending(tag: alphaTab.AsyncTag): kotlinx.coroutines.Deferred<Double>{
+        return tag.load()
+    }
+    
+    public constructor()
+}
+

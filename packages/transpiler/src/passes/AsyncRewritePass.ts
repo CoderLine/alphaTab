@@ -123,22 +123,31 @@ export class AsyncRewritePass implements IrPass {
             return;
         }
 
+        // the IR parent also covers awaits synthesized by the transform (promise-returning tests)
+        const isAwaited =
+            ts.isAwaitExpression(expression.parent) || (!!invocation.parent && cs.isAwaitExpression(invocation.parent));
+
         const method = context.typeChecker.getSymbolAtLocation(expression.expression);
         if ((method as any)?.parent?.name === TsBuiltin.Promise) {
-            // Calling `.then()` / `.catch()` on a Promise — leave alone.
+            // `.then()` / `.catch()` on a Promise return a `Deferred<T>`
+            if (isAwaited) {
+                this._wrapInAwait(invocation);
+            }
             return;
         }
 
+        // `@async` makes interface signatures `suspend`; a tagged class method with a Promise
+        // body still returns its `Deferred<T>` (see the async-tag fixture).
         const isSuspend =
             method?.valueDeclaration &&
             ((method.valueDeclaration as ts.MethodDeclaration).modifiers?.some(
                 m => m.kind === ts.SyntaxKind.AsyncKeyword
             ) ||
-                hasTag(method.valueDeclaration, JsDocTag.async));
+                (ts.isMethodSignature(method.valueDeclaration) && hasTag(method.valueDeclaration, JsDocTag.async)));
 
-        if (!ts.isAwaitExpression(expression.parent) && isSuspend) {
+        if (!isAwaited && isSuspend) {
             this._wrapInSuspendToDeferred(invocation, context);
-        } else if (ts.isAwaitExpression(expression.parent) && !isSuspend) {
+        } else if (isAwaited && !isSuspend) {
             this._wrapInAwait(invocation);
         }
     }

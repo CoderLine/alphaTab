@@ -50,7 +50,8 @@ export default class KotlinTargetStrategy implements TargetStrategy {
     }
 
     public toNamespaceNameCase(text: string): string {
-        return text;
+        // package segments must be identifiers: `test-helpers` -> `testHelpers`
+        return text.replace(/-+([A-Za-z0-9])?/g, (_m, c: string | undefined) => (c ? c.toUpperCase() : ''));
     }
 
     public toTypeNameCase(text: string): string {

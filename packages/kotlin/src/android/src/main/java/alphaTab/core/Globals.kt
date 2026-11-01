@@ -8,6 +8,7 @@ import alphaTab.collections.MapEntry
 import alphaTab.core.ecmaScript.ArrayBuffer
 import alphaTab.core.ecmaScript.RegExp
 import alphaTab.core.ecmaScript.Set
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -253,6 +254,9 @@ internal class Globals {
     companion object {
         val console = Console()
 
+        const val Infinity: Double = Double.POSITIVE_INFINITY
+        const val NaN: Double = Double.NaN
+
         inline fun setImmediate(action: () -> Unit) {
             action()
         }
@@ -284,14 +288,67 @@ internal fun List<Char>.toCharArray(): CharArray {
     return result
 }
 
+/**
+ * Promise.prototype.then: the returned deferred settles with the callback's result (a returned
+ * deferred is flattened) and fails when the callback throws. A failure of the receiver skips
+ * onFulfilled and reaches onRejected, or the returned deferred when there is none.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal fun <T> Deferred<T>.then(callback: (T) -> Unit): Deferred<T> {
-    this.invokeOnCompletion {
-        if (it == null) {
-            callback(this.getCompleted())
+private fun <T, R> Deferred<T>.chain(
+    onFulfilled: (T, CompletableDeferred<R>) -> Unit,
+    onRejected: ((Throwable, CompletableDeferred<R>) -> Unit)?
+): Deferred<R> {
+    val result = CompletableDeferred<R>()
+    this.invokeOnCompletion { cause ->
+        try {
+            if (cause == null) {
+                onFulfilled(this.getCompleted(), result)
+            } else if (onRejected != null) {
+                onRejected(cause, result)
+            } else {
+                result.completeExceptionally(cause)
+            }
+        } catch (e: Throwable) {
+            result.completeExceptionally(e)
         }
     }
-    return this
+    return result
+}
+
+private fun <R> Deferred<R>.settle(target: CompletableDeferred<R>) {
+    chain<R, Unit>({ v, _ -> target.complete(v) }, { e, _ -> target.completeExceptionally(e) })
+}
+
+internal fun <T, R> Deferred<T>.then(onFulfilled: (T) -> R): Deferred<R> {
+    return chain({ v, r -> r.complete(onFulfilled(v)) }, null)
+}
+
+@JvmName("thenFlatten")
+internal fun <T, R> Deferred<T>.then(onFulfilled: (T) -> Deferred<R>): Deferred<R> {
+    return chain({ v, r -> onFulfilled(v).settle(r) }, null)
+}
+
+internal fun <T, R> Deferred<T>.then(onFulfilled: () -> R): Deferred<R> {
+    return chain({ _, r -> r.complete(onFulfilled()) }, null)
+}
+
+@JvmName("thenFlatten0")
+internal fun <T, R> Deferred<T>.then(onFulfilled: () -> Deferred<R>): Deferred<R> {
+    return chain({ _, r -> onFulfilled().settle(r) }, null)
+}
+
+internal fun <T, R> Deferred<T>.then(
+    onFulfilled: (T) -> R,
+    onRejected: (alphaTab.core.ecmaScript.Error) -> R
+): Deferred<R> {
+    return chain({ v, r -> r.complete(onFulfilled(v)) }, { e, r -> r.complete(onRejected(e)) })
+}
+
+internal fun <T, R> Deferred<T>.then(
+    onFulfilled: () -> R,
+    onRejected: (alphaTab.core.ecmaScript.Error) -> R
+): Deferred<R> {
+    return chain({ _, r -> r.complete(onFulfilled()) }, { e, r -> r.complete(onRejected(e)) })
 }
 
 internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) -> Unit): Deferred<T> {
@@ -304,8 +361,8 @@ internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) ->
 }
 
 @OptIn(ExperimentalUnsignedTypes::class)
-internal val ArrayBuffer.byteLength: Int
-    get() = this.size
+internal val ArrayBuffer.byteLength: Double
+    get() = this.size.toDouble()
 
 internal fun String.repeat(count: Double): String {
     return this.repeat(count.toInt())
@@ -371,6 +428,20 @@ internal inline fun <reified T> List<T>.concat(other: Iterable<T>): List<T> {
     val copy = this.slice()
     copy.push(other)
     return copy
+}
+
+@ExperimentalUnsignedTypes
+internal fun ArrayBuffer.slice(begin: Double): ArrayBuffer {
+    return this.slice(begin, this.size.toDouble())
+}
+
+/** Copies the byte range [begin, end); negative indices count from the end like `ArrayBuffer.prototype.slice`. */
+@ExperimentalUnsignedTypes
+internal fun ArrayBuffer.slice(begin: Double, end: Double): ArrayBuffer {
+    val size = this.size
+    val s = (if (begin < 0) maxOf(size + begin.toInt(), 0) else minOf(begin.toInt(), size))
+    val e = (if (end < 0) maxOf(size + end.toInt(), 0) else minOf(end.toInt(), size))
+    return if (e > s) this.copyOfRange(s, e) else ArrayBuffer(0)
 }
 
 internal inline fun Throwable.cause(): Throwable? {

@@ -20,7 +20,7 @@ internal class Uint16Array : IEnumerable<ushort>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _data[(int) index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => _data[(int) index] = (ushort) value;
+        set => _data[(int) index] = (ushort)(long)value;
     }
 
     public IEnumerator<ushort> GetEnumerator()

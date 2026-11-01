@@ -9,6 +9,7 @@ import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, createVarTypeNode } from '../TransformerHelpers';
+import { getNarrowingFilterTypes } from '../transforms/Calls';
 import * as Members from '../transforms/Members';
 
 export const KotlinLanguage: LanguageDescriptor = {
@@ -138,10 +139,39 @@ export const KotlinLanguage: LanguageDescriptor = {
                         (invocation.expression as cs.MemberAccessExpression).member =
                             t.context.toMethodNameCase('filterNotNull');
                         invocation.arguments = [];
+                        invocation.typeArguments = undefined;
+                        return invocation;
                     }
+                }
+                const narrowing = getNarrowingFilterTypes(t, node);
+                if (narrowing) {
+                    // List.filter<TCast> casts the matches to the narrowed type
+                    invocation.typeArguments = [createLazyTypeRef(t.context, invocation, node, narrowing.narrowed)];
                 }
             }
             return invocation;
+        });
+
+        registry.wrap<ts.NewExpression>(ts.SyntaxKind.NewExpression, (base, t, p, node) => {
+            const created = base(t, p, node);
+            // `new Array(n)` has length n; a Double argument would select the vararg list constructor
+            if (
+                created &&
+                cs.isNewExpression(created) &&
+                ts.isIdentifier(node.expression) &&
+                node.expression.text === 'Array' &&
+                node.arguments?.length === 1 &&
+                created.arguments.length === 1 &&
+                !(
+                    cs.isCastExpression(created.arguments[0]) &&
+                    cs.isPrimitiveTypeNode(created.arguments[0].type) &&
+                    created.arguments[0].type.type === cs.PrimitiveType.Int
+                ) &&
+                (t.context.typeChecker.getTypeAtLocation(node.arguments[0]).flags & ts.TypeFlags.NumberLike) !== 0
+            ) {
+                created.arguments[0] = csf.castToPrimitive(created, cs.PrimitiveType.Int, created.arguments[0]);
+            }
+            return created;
         });
 
         registry.wrap<ts.ArrowFunction>(ts.SyntaxKind.ArrowFunction, (base, t, p, node) =>
@@ -667,6 +697,13 @@ function _getSymbolName(parentSymbol: ts.Symbol, symbol: ts.Symbol): string | nu
             switch (symbol.name) {
                 case 'toString':
                     return 'toInvariantString';
+            }
+            break;
+        case 'Error':
+            switch (symbol.name) {
+                case 'message':
+                    // Throwable.message is nullable; JS errors always carry a string
+                    return 'message.orEmpty()';
             }
             break;
     }

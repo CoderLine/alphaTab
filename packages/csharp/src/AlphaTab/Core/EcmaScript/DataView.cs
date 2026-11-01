@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace AlphaTab.Core.EcmaScript;
 
@@ -8,44 +8,116 @@ internal class DataView
     public double ByteOffset { get; }
     public double ByteLength { get; }
 
-
     public DataView(ArrayBuffer buffer)
     {
         Buffer = buffer;
+        ByteLength = buffer.Raw.Length;
+    }
+
+    public DataView(ArrayBuffer buffer, double byteOffset)
+        : this(buffer, byteOffset, buffer.Raw.Length - byteOffset)
+    {
     }
 
     public DataView(ArrayBuffer buffer, double byteOffset, double byteLength)
     {
+        if (byteOffset < 0 || byteLength < 0 || byteOffset + byteLength > buffer.Raw.Length)
+        {
+            throw new RangeError("Invalid DataView length " + byteLength);
+        }
+
         Buffer = buffer;
         ByteOffset = byteOffset;
         ByteLength = byteLength;
     }
 
-    public double GetInt16(double offset, bool littleEndian)
+    private int Position(double offset, int size)
     {
-        if (littleEndian == BitConverter.IsLittleEndian)
+        if (offset < 0 || offset + size > ByteLength)
         {
-            return BitConverter.ToInt16(Buffer.Raw, (int)(ByteOffset + offset));
+            throw new RangeError("Offset is outside the bounds of the DataView");
         }
 
-        var bytes = new byte[sizeof(short)];
-        System.Buffer.BlockCopy(Buffer.Raw, (int)(ByteOffset + offset), bytes, 0,
-            bytes.Length);
-        System.Array.Reverse(bytes);
-        return BitConverter.ToInt16(bytes, 0);
+        return (int)(ByteOffset + offset);
     }
 
-    public double GetFloat32(double offset, bool littleEndian = true)
+    public double GetInt8(double offset)
     {
-        if (littleEndian == BitConverter.IsLittleEndian)
-        {
-            return BitConverter.ToSingle(Buffer.Raw, (int)(ByteOffset + offset));
-        }
+        return (sbyte)Buffer.Raw[Position(offset, 1)];
+    }
 
-        var bytes = new byte[sizeof(float)];
-        System.Buffer.BlockCopy(Buffer.Raw, (int)(ByteOffset + offset), bytes, 0,
-            bytes.Length);
-        System.Array.Reverse(bytes);
-        return BitConverter.ToSingle(bytes, 0);
+    public double GetUint8(double offset)
+    {
+        return Buffer.Raw[Position(offset, 1)];
+    }
+
+    public double GetInt16(double offset, bool littleEndian = false)
+    {
+        return ByteAccess.ReadInt16(Buffer.Raw, Position(offset, 2), littleEndian);
+    }
+
+    public double GetUint16(double offset, bool littleEndian = false)
+    {
+        return ByteAccess.ReadUInt16(Buffer.Raw, Position(offset, 2), littleEndian);
+    }
+
+    public double GetInt32(double offset, bool littleEndian = false)
+    {
+        return ByteAccess.ReadInt32(Buffer.Raw, Position(offset, 4), littleEndian);
+    }
+
+    public double GetUint32(double offset, bool littleEndian = false)
+    {
+        return ByteAccess.ReadUInt32(Buffer.Raw, Position(offset, 4), littleEndian);
+    }
+
+    public double GetFloat32(double offset, bool littleEndian = false)
+    {
+        return ByteAccess.ReadFloat32(Buffer.Raw, Position(offset, 4), littleEndian);
+    }
+
+    public double GetFloat64(double offset, bool littleEndian = false)
+    {
+        return ByteAccess.ReadFloat64(Buffer.Raw, Position(offset, 8), littleEndian);
+    }
+
+    public void SetInt8(double offset, double value)
+    {
+        Buffer.Raw[Position(offset, 1)] = (byte)(sbyte)(int)value;
+    }
+
+    public void SetUint8(double offset, double value)
+    {
+        Buffer.Raw[Position(offset, 1)] = (byte)(long)value;
+    }
+
+    public void SetInt16(double offset, double value, bool littleEndian = false)
+    {
+        ByteAccess.WriteInt16(Buffer.Raw, Position(offset, 2), (short)(long)value, littleEndian);
+    }
+
+    public void SetUint16(double offset, double value, bool littleEndian = false)
+    {
+        ByteAccess.WriteUInt16(Buffer.Raw, Position(offset, 2), (ushort)(long)value, littleEndian);
+    }
+
+    public void SetInt32(double offset, double value, bool littleEndian = false)
+    {
+        ByteAccess.WriteInt32(Buffer.Raw, Position(offset, 4), (int)(long)value, littleEndian);
+    }
+
+    public void SetUint32(double offset, double value, bool littleEndian = false)
+    {
+        ByteAccess.WriteUInt32(Buffer.Raw, Position(offset, 4), (uint)(long)value, littleEndian);
+    }
+
+    public void SetFloat32(double offset, double value, bool littleEndian = false)
+    {
+        ByteAccess.WriteFloat32(Buffer.Raw, Position(offset, 4), (float)value, littleEndian);
+    }
+
+    public void SetFloat64(double offset, double value, bool littleEndian = false)
+    {
+        ByteAccess.WriteFloat64(Buffer.Raw, Position(offset, 8), value, littleEndian);
     }
 }

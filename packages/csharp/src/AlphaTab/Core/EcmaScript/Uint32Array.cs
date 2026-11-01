@@ -20,7 +20,7 @@ internal class Uint32Array : IEnumerable<uint>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _data[(int) index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => _data[(int) index] = (uint) value;
+        set => _data[(int) index] = (uint)(long)value;
     }
 
     public IEnumerator<uint> GetEnumerator()

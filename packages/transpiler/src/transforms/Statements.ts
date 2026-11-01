@@ -4,6 +4,7 @@ import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { createLazyTypeRef, createVarTypeNode, shouldSkip } from '../TransformerHelpers';
 import { visitFunctionDeclaration } from './Functions';
+import { makeDouble } from './ExprHelpers';
 
 export function visitStatement(state: AstTransformer, parent: cs.Node, s: ts.Statement): cs.Statement | null {
     if (shouldSkip(s, true, state.context.targetTag)) {
@@ -489,6 +490,13 @@ export function visitCaseClause(
     caseClause.expression = state.visitExpression(caseClause, s.expression)!;
     if (!caseClause.expression) {
         return null;
+    }
+    // enum member labels on a numeric switch value compare as numbers
+    if (
+        state.context.isEnum(state.context.typeChecker.getTypeAtLocation(s.expression)) &&
+        state.context.isDeclaredAsNumber((parent.tsNode as ts.SwitchStatement).expression)
+    ) {
+        caseClause.expression = makeDouble(state, caseClause.expression);
     }
 
     for (const c of s.statements) {

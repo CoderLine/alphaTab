@@ -8,6 +8,7 @@ import {
     _bitwiseAssignmentOperators,
     makeDouble,
     makeInt,
+    makeInt32,
     makeMemberAccess,
     mapOperator,
     toInvariantString,
@@ -146,11 +147,20 @@ function _visitBitwiseAssignmentBinaryOp(state: AstTransformer, parent: cs.Node,
         if (!toInt.expression) {
             return null;
         }
+        if (bitOp.operator === '>>>' || !isLeftEnum) {
+            // wrap like ToInt32/ToUint32 instead of saturating for values outside the int range
+            toInt.expression = csf.castToPrimitive(toInt, cs.PrimitiveType.Long, toInt.expression);
+        }
 
-        (bitOp.right as cs.ParenthesizedExpression).expression = state.visitExpression(bitOp.right, expression.right)!;
+        const right = bitOp.right as cs.ParenthesizedExpression;
+        right.expression = state.visitExpression(right, expression.right)!;
 
-        if (!(bitOp.right as cs.ParenthesizedExpression).expression) {
+        if (!right.expression) {
             return null;
+        }
+        if (bitOp.operator === '<<' || bitOp.operator === '>>' || bitOp.operator === '>>>') {
+            right.expression = makeInt(state, right.expression, false);
+            right.expression.parent = right;
         }
     } else {
         (bitOp.left as cs.ParenthesizedExpression).expression = state.visitExpression(assignment, expression.left)!;
@@ -192,8 +202,8 @@ function _visitDefaultBinaryOp(state: AstTransformer, parent: cs.Node, expressio
     const leftType = state.context.typeChecker.getTypeAtLocation(expression.left);
     const rightType = state.context.typeChecker.getTypeAtLocation(expression.right);
 
-    const isLeftEnum = state.context.isEnum(leftType);
-    const isRightEnum = state.context.isEnum(rightType);
+    const isLeftEnum = state.context.isEnum(leftType) && !state.context.isDeclaredAsNumber(expression.left);
+    const isRightEnum = state.context.isEnum(rightType) && !state.context.isDeclaredAsNumber(expression.right);
 
     if (isLeftEnum && isRightEnum) {
         return binaryExpression;
@@ -252,8 +262,15 @@ function _coerceIntegerBitOp(
     bin: cs.BinaryExpression,
     expression: ts.BinaryExpression
 ): cs.Expression {
+    if (expression.operatorToken.kind === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken) {
+        return _coerceUnsignedShift(state, parent, bin);
+    }
+
+    _wrapInt32Literal(bin.left);
+    _wrapInt32Literal(bin.right);
+
     if (!_hasBinaryOperationMakeInt(state, bin.left)) {
-        bin.left = makeInt(state, bin.left, true);
+        bin.left = makeInt32(state, bin.left, true);
     }
 
     if (!_hasBinaryOperationMakeInt(state, bin.right)) {
@@ -268,7 +285,7 @@ function _coerceIntegerBitOp(
                 allowLongOnRight = false;
                 break;
         }
-        bin.right = makeInt(state, bin.right, allowLongOnRight);
+        bin.right = makeInt32(state, bin.right, allowLongOnRight);
     }
 
     let nextParent = parent;
@@ -278,12 +295,107 @@ function _coerceIntegerBitOp(
 
     if (
         nextParent.nodeType !== cs.SyntaxKind.BinaryExpression ||
-        (nextParent as cs.BinaryExpression).operator === '='
+        _realArithmeticOperators.has((nextParent as cs.BinaryExpression).operator) ||
+        _isComparedWithDouble(expression)
     ) {
         return makeDouble(state, bin);
     }
     return bin;
 }
+
+/** `(x & 0xff) === someDouble`: Kotlin has no `Int == Double`; literals and int results stay int. */
+function _isComparedWithDouble(expression: ts.BinaryExpression): boolean {
+    let node: ts.Node = expression;
+    while (ts.isParenthesizedExpression(node.parent)) {
+        node = node.parent;
+    }
+    const comparison = node.parent;
+    if (!ts.isBinaryExpression(comparison) || !_comparisonOperators.has(comparison.operatorToken.kind)) {
+        return false;
+    }
+    let other: ts.Expression = comparison.left === node ? comparison.right : comparison.left;
+    while (ts.isParenthesizedExpression(other)) {
+        other = other.expression;
+    }
+    if (ts.isNumericLiteral(other) || (ts.isPrefixUnaryExpression(other) && ts.isNumericLiteral(other.operand))) {
+        return false;
+    }
+    return !(ts.isBinaryExpression(other) && _integerBitTokens.has(other.operatorToken.kind));
+}
+
+const _comparisonOperators = new Set<ts.SyntaxKind>([
+    ts.SyntaxKind.EqualsEqualsToken,
+    ts.SyntaxKind.EqualsEqualsEqualsToken,
+    ts.SyntaxKind.ExclamationEqualsToken,
+    ts.SyntaxKind.ExclamationEqualsEqualsToken,
+    ts.SyntaxKind.LessThanToken,
+    ts.SyntaxKind.LessThanEqualsToken,
+    ts.SyntaxKind.GreaterThanToken,
+    ts.SyntaxKind.GreaterThanEqualsToken
+]);
+
+const _integerBitTokens = new Set<ts.SyntaxKind>([
+    ts.SyntaxKind.AmpersandToken,
+    ts.SyntaxKind.BarToken,
+    ts.SyntaxKind.CaretToken,
+    ts.SyntaxKind.LessThanLessThanToken,
+    ts.SyntaxKind.GreaterThanGreaterThanToken,
+    ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken
+]);
+
+// int results feeding these become doubles: JS arithmetic on bit-op results is never
+// integer division and `Int - Int` would otherwise stay `Int` in Kotlin
+const _realArithmeticOperators = new Set<string>(['=', '+', '-', '*', '/', '%']);
+
+/**
+ * `a >>> n` (ECMAScript: ToUint32(a) shifted right by `n & 31` without sign extension).
+ * The left operand is truncated through a 64-bit integer so values in [2^31, 2^32) wrap
+ * like ToInt32 instead of saturating. The IR operator `>>>` stays int-typed on the left;
+ * printers emit the unsigned shift (`(uint)(l) >> r` in C#, `l ushr r` in Kotlin).
+ * Inside another bit operation the result is reinterpreted as a signed 32-bit int
+ * (ToInt32, as JS applies to bit-op operands); everywhere else it becomes the
+ * non-negative double JS produces.
+ */
+function _coerceUnsignedShift(state: AstTransformer, parent: cs.Node, bin: cs.BinaryExpression): cs.Expression {
+    if (!_hasBinaryOperationMakeInt(state, bin.left) && !cs.isNumericLiteral(bin.left)) {
+        bin.left = csf.castToPrimitive(
+            bin,
+            cs.PrimitiveType.Int,
+            csf.castToPrimitive(null, cs.PrimitiveType.Long, bin.left)
+        );
+        bin.left.parent = bin;
+    }
+    if (!_hasBinaryOperationMakeInt(state, bin.right)) {
+        bin.right = makeInt(state, bin.right, false);
+    }
+
+    let nextParent = parent;
+    while (cs.isParenthesizedExpression(nextParent)) {
+        nextParent = nextParent.parent!;
+    }
+
+    if (cs.isBinaryExpression(nextParent) && _integerBitOperators.has(nextParent.operator)) {
+        return csf.castToPrimitive(parent, cs.PrimitiveType.Int, bin);
+    }
+    return makeDouble(state, bin);
+}
+
+/**
+ * Bit operations apply ToInt32 to their operands: an integer literal outside the int range
+ * (e.g. the mask `0x80000000`) is rewritten to its wrapped 32-bit value so both targets keep
+ * the operation in `int` (C# would widen to `long`, Kotlin rejects the `Long` operand).
+ */
+function _wrapInt32Literal(expr: cs.Expression): void {
+    if (!cs.isNumericLiteral(expr) || !/^(0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|[0-9]+)$/.test(expr.value)) {
+        return;
+    }
+    const value = Number(expr.value);
+    if (Number.isSafeInteger(value) && (value > 0x7fffffff || value < -0x80000000)) {
+        expr.value = String(value | 0);
+    }
+}
+
+const _integerBitOperators = new Set<string>(['&', '|', '^', '<<', '>>', '>>>']);
 
 function _coerceRealArithmetic(
     state: AstTransformer,
@@ -292,17 +404,40 @@ function _coerceRealArithmetic(
     isLeftEnum: boolean,
     isRightEnum: boolean
 ): void {
-    if (expression.left.kind === ts.SyntaxKind.NumericLiteral || isLeftEnum) {
+    if (_isNumericLiteral(expression.left) || isLeftEnum) {
         bin.left = makeDouble(state, bin.left);
     }
-    if (expression.right.kind === ts.SyntaxKind.NumericLiteral || isRightEnum) {
+    if (_isNumericLiteral(expression.right) || isRightEnum) {
         bin.right = makeDouble(state, bin.right);
     }
+}
+
+/** A numeric literal, optionally signed or parenthesized (`2`, `-2`, `(-2)`): an int literal in C#/Kotlin. */
+function _isNumericLiteral(expression: ts.Expression): boolean {
+    if (ts.isParenthesizedExpression(expression)) {
+        return _isNumericLiteral(expression.expression);
+    }
+    if (
+        ts.isPrefixUnaryExpression(expression) &&
+        (expression.operator === ts.SyntaxKind.MinusToken || expression.operator === ts.SyntaxKind.PlusToken)
+    ) {
+        return _isNumericLiteral(expression.operand);
+    }
+    return expression.kind === ts.SyntaxKind.NumericLiteral;
 }
 
 function _hasBinaryOperationMakeInt(state: AstTransformer, left: cs.Expression): boolean {
     if (cs.isParenthesizedExpression(left)) {
         return _hasBinaryOperationMakeInt(state, left.expression);
+    }
+
+    if (
+        cs.isCastExpression(left) &&
+        cs.isPrimitiveTypeNode(left.type) &&
+        left.type.type === cs.PrimitiveType.Int &&
+        _hasBinaryOperationMakeInt(state, left.expression)
+    ) {
+        return true;
     }
 
     if (left.nodeType !== cs.SyntaxKind.BinaryExpression) {
@@ -346,7 +481,7 @@ export function visitPrefixUnaryExpression(
     }
 
     if (csExpr.operator === '~') {
-        csExpr.operand = makeInt(state, csExpr.operand, true);
+        csExpr.operand = makeInt32(state, csExpr.operand, true);
     }
 
     // ensure number literals assigned to any/unknown

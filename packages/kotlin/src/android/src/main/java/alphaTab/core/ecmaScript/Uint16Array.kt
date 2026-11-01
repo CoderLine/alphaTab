@@ -19,7 +19,7 @@ internal class Uint16Array : Iterable<UShort> {
     }
 
     public inline operator fun set(index: Double, value: Double) {
-        _data[index.toInt()] = value.toInt().toUShort()
+        _data[index.toInt()] = value.toLong().toUShort()
     }
 
     public inline operator fun get(index: Int): Double {
@@ -27,7 +27,7 @@ internal class Uint16Array : Iterable<UShort> {
     }
 
     public inline operator fun set(index: Int, value: Double) {
-        _data[index] = value.toUInt().toUShort()
+        _data[index] = value.toLong().toUShort()
     }
 
     override fun iterator(): Iterator<UShort> {

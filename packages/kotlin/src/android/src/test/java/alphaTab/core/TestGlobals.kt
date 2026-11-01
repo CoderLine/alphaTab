@@ -24,33 +24,51 @@ class assert {
     }
 }
 
+/**
+ * JS value semantics for expectations: numbers of any type and enums compare as doubles, and
+ * `toEqual` compares sequences (including nested ones) element-wise.
+ */
+internal object ExpectValues {
+    fun normalize(value: Any?): Any? = when (value) {
+        is IAlphaTabEnum -> value.value.toDouble()
+        is Double -> if (value == 0.0) 0.0 else value
+        is Number -> value.toDouble()
+        is UByte -> value.toDouble()
+        is UShort -> value.toDouble()
+        is UInt -> value.toDouble()
+        is ULong -> value.toDouble()
+        else -> value
+    }
+
+    private fun asSequence(value: Any?): kotlin.collections.List<Any?>? = when (value) {
+        is alphaTab.collections.DoubleList -> (0 until value.length.toInt()).map { value[it] }
+        is alphaTab.collections.BooleanList -> (0 until value.length.toInt()).map { value[it] }
+        is Iterable<*> -> value.toList()
+        else -> null
+    }
+
+    fun assertDeepEqual(expected: Any?, actual: Any?, message: String?, path: String) {
+        val e = asSequence(expected)
+        val a = asSequence(actual)
+        if (e != null && a != null) {
+            if (e.size != a.size) {
+                Assert.fail(message ?: "$path: sequence length ${a.size}, expected ${e.size}")
+            }
+            for (i in e.indices) {
+                assertDeepEqual(e[i], a[i], message, "$path[$i]")
+            }
+            return
+        }
+        Assert.assertEquals(message ?: path, normalize(expected), normalize(actual))
+    }
+}
+
 class NotExpector<T>(private val actual: T, private val message: String? = null) {
     val be
         get() = this
 
     fun equal(expected: Any?, message: String? = null) {
-        var actualToCheck = actual
-        var expectedTyped: Any? = expected
-
-        if (expected is Int && actualToCheck is Double) {
-            expectedTyped = expected.toDouble();
-        }
-
-        if (expected is Double && actualToCheck is Int) {
-            expectedTyped = expected.toInt();
-        }
-
-        if (expected is Double && expected == 0.0 &&
-            actualToCheck is Double
-        ) {
-            val d = actualToCheck as Double;
-            if (d == -0.0) {
-                @Suppress("UNCHECKED_CAST")
-                actualToCheck = 0.0 as T
-            }
-        }
-
-        Assert.assertNotEquals(this.message ?: message, expectedTyped, actualToCheck as Any?)
+        Assert.assertNotEquals(this.message ?: message, ExpectValues.normalize(expected), ExpectValues.normalize(actual))
     }
 
     fun ok() {
@@ -177,34 +195,33 @@ class NotExpector<T>(private val actual: T, private val message: String? = null)
             expected.isInstance(actual)
         )
     }
+
+    fun toThrow() {
+        toThrow(Throwable::class)
+    }
+
+    fun toThrow(unexpected: KClass<out Throwable>) {
+        val actual = actual
+        if (actual is Function0<*>) {
+            try {
+                actual()
+            } catch (e: Throwable) {
+                if (unexpected.isInstance(e)) {
+                    Assert.fail(message ?: "Expected no ${unexpected.qualifiedName}, but got: ${e.message}")
+                }
+                throw e
+            }
+        } else {
+            Assert.fail("toThrow can only be used with a function")
+        }
+    }
 }
 
 class Expector<T>(private val actual: T, private val message: String? = null) {
     fun not() = NotExpector(actual, message)
 
     fun equal(expected: Any?, message: String? = null) {
-        var actualToCheck = actual
-        var expectedTyped: Any? = expected
-
-        if (expected is Int && actualToCheck is Double) {
-            expectedTyped = expected.toDouble();
-        }
-
-        if (expected is Double && actualToCheck is Int) {
-            expectedTyped = expected.toInt();
-        }
-
-        if (expected is Double && expected == 0.0 &&
-            actualToCheck is Double
-        ) {
-            val d = actualToCheck as Double;
-            if (d == -0.0) {
-                @Suppress("UNCHECKED_CAST")
-                actualToCheck = 0.0 as T
-            }
-        }
-
-        Assert.assertEquals(this.message ?: message, expectedTyped, actualToCheck as Any?)
+        Assert.assertEquals(this.message ?: message, ExpectValues.normalize(expected), ExpectValues.normalize(actual))
     }
 
 
@@ -311,34 +328,7 @@ class Expector<T>(private val actual: T, private val message: String? = null) {
     }
 
     fun toEqual(expected: Any?, message: String? = null) {
-        val a = actual
-        // Sequences compare element-wise; runtime List types don't override equals.
-        if (a is Iterable<*> && expected is Iterable<*>) {
-            val ai = a.iterator()
-            val ei = expected.iterator()
-            var i = 0
-            while (true) {
-                val aHas = ai.hasNext()
-                val eHas = ei.hasNext()
-                if (!aHas && !eHas) {
-                    return
-                }
-                if (aHas != eHas) {
-                    Assert.fail(message ?: this.message ?: "Sequence length mismatch at index $i")
-                    return
-                }
-                val elementMessage = message ?: this.message ?: "Element $i"
-                val expectedElement = ei.next()
-                val actualElement = ai.next()
-                if (expectedElement is Iterable<*> && expectedElement !is String) {
-                    Expector(actualElement, elementMessage).toEqual(expectedElement)
-                } else {
-                    Assert.assertEquals(elementMessage, expectedElement, actualElement)
-                }
-                i++
-            }
-        }
-        equal(expected, message)
+        ExpectValues.assertDeepEqual(expected, actual, message ?: this.message, "value")
     }
 
     fun toBeTruthy() {
@@ -372,8 +362,15 @@ class Expector<T>(private val actual: T, private val message: String? = null) {
         greaterThan(expected, message)
     }
 
-    fun toBeLessThan(expected: Double) {
-        lessThan(expected)
+    fun toBeLessThan(expected: Double, message: String? = null) {
+        if (actual is Number) {
+            Assert.assertTrue(
+                this.message ?: message ?: "Expected $actual to be less than $expected",
+                actual.toDouble() < expected
+            )
+        } else {
+            Assert.fail("lessThan can only be used with numeric operands")
+        }
     }
 
     fun toBeGreaterThanOrEqual(expected: Double, message: String? = null) {
@@ -395,6 +392,10 @@ class Expector<T>(private val actual: T, private val message: String? = null) {
         Assert.assertNull(message, actual)
     }
 
+    fun toBeDefined() {
+        Assert.assertNotNull(message, actual)
+    }
+
     fun toBeUndefined() {
         Assert.assertNull(message, actual)
     }
@@ -412,16 +413,36 @@ class Expector<T>(private val actual: T, private val message: String? = null) {
         if (actual is Function0<*>) {
             try {
                 actual()
-                Assert.fail(message ?: ("Did not throw error " + expected.qualifiedName));
             } catch (e: Throwable) {
-                if (expected::class.isInstance(e::class)) {
-                    return;
+                if (expected.isInstance(e)) {
+                    return
                 }
+                Assert.fail(message ?: "Exception type didn't match: expected ${expected.qualifiedName}, got ${e::class.qualifiedName}")
+                return
             }
 
-            Assert.fail(message ?: "Exception type didn't match");
+            Assert.fail(message ?: ("Did not throw error " + expected.qualifiedName))
         } else {
-            Assert.fail("ToThrowError can only be used with an exception");
+            Assert.fail("ToThrowError can only be used with an exception")
+        }
+    }
+
+    /** Expects the action to throw an error whose message contains [expectedMessage]. */
+    fun toThrow(expectedMessage: String) {
+        val actual = actual
+        if (actual is Function0<*>) {
+            try {
+                actual()
+            } catch (e: Throwable) {
+                Assert.assertTrue(
+                    message ?: "Expected error message containing '$expectedMessage', got '${e.message}'",
+                    (e.message ?: "").contains(expectedMessage)
+                )
+                return
+            }
+            Assert.fail(message ?: "Did not throw an error containing '$expectedMessage'")
+        } else {
+            Assert.fail("ToThrowError can only be used with an exception")
         }
     }
 

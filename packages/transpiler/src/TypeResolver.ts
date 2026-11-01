@@ -51,6 +51,12 @@ export default class TypeResolver {
         typeArguments?: cs.LazyTypeRef[],
         typeNode?: ts.Node
     ): cs.TypeNode | null {
+        // `Readonly<T>` only restricts writes at compile time; the runtime type is T.
+        const readonlyTarget = this._getReadonlyTarget(tsType);
+        if (readonlyTarget) {
+            return this.getTypeFromTsType(node, readonlyTarget);
+        }
+
         let csType: cs.TypeNode | null = this.resolveKnownTypeSymbol(node, tsType, typeArguments);
         if (csType) {
             return csType;
@@ -134,6 +140,18 @@ export default class TypeResolver {
         'Float64Array',
         'DataView'
     ]);
+
+    private _getReadonlyTarget(tsType: ts.Type): ts.Type | undefined {
+        const alias = tsType.aliasSymbol;
+        if (alias?.name !== 'Readonly' || tsType.aliasTypeArguments?.length !== 1) {
+            return undefined;
+        }
+        const declaration = alias.declarations?.[0];
+        if (!declaration || !this._ctx.isDeclaredInDefaultLibrary(declaration)) {
+            return undefined;
+        }
+        return tsType.aliasTypeArguments[0];
+    }
 
     private resolveKnownTypeSymbol(
         node: cs.Node,
@@ -323,6 +341,27 @@ export default class TypeResolver {
         }
 
         const isNullable = this._typeChecker.getNonNullableType(tsType) !== tsType;
+
+        // `Alias | null` flattens into the alias members plus null and loses the alias symbol;
+        // refer to the alias itself instead of picking one of its members.
+        const memberAlias = isNullable ? this._commonTypeAlias(tsType) : undefined;
+        if (memberAlias) {
+            const aliasType = this.getTypeFromTsType(
+                parent,
+                this._typeChecker.getDeclaredTypeOfSymbol(memberAlias),
+                undefined,
+                typeArguments
+            );
+            if (aliasType) {
+                return {
+                    nodeType: cs.SyntaxKind.TypeReference,
+                    parent: parent,
+                    reference: aliasType,
+                    isNullable: true
+                } as cs.TypeReference;
+            }
+        }
+
         let actualType: ts.Type | null = null;
         let fallbackToObject = false;
         for (let t of tsType.types) {
@@ -390,6 +429,29 @@ export default class TypeResolver {
             reference: type,
             isNullable: isNullable
         } as cs.TypeReference;
+    }
+
+    /**
+     * The `@discriminated` type alias, declared in the source file of the first member, whose
+     * union contains every non-nullable member of `tsType` (at least two), or undefined.
+     */
+    private _commonTypeAlias(tsType: ts.UnionType): ts.Symbol | undefined {
+        const members = tsType.types.filter(t => (t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)) === 0);
+        const declaration = members.length > 1 ? members[0].symbol?.declarations?.[0] : undefined;
+        if (!declaration) {
+            return undefined;
+        }
+        for (const statement of declaration.getSourceFile().statements) {
+            if (!ts.isTypeAliasDeclaration(statement) || !this._ctx.isDiscriminatedUnion(statement)) {
+                continue;
+            }
+            const symbol = this._typeChecker.getSymbolAtLocation(statement.name);
+            const aliasType = symbol ? this._typeChecker.getDeclaredTypeOfSymbol(symbol) : undefined;
+            if (aliasType?.isUnion() && members.every(m => aliasType.types.includes(m))) {
+                return symbol;
+            }
+        }
+        return undefined;
     }
 
     private resolveIntersectionType(
@@ -805,8 +867,11 @@ export default class TypeResolver {
                 return null;
             }
 
-            if (!TypeResolver._typedArraySymbolNames.has(pTsType.symbol?.name ?? '')
-                && 'typeArguments' in pTsType && cs.isTypeReference(pType)) {
+            if (
+                !TypeResolver._typedArraySymbolNames.has(pTsType.symbol?.name ?? '') &&
+                'typeArguments' in pTsType &&
+                cs.isTypeReference(pType)
+            ) {
                 const args = this._typeChecker.getTypeArguments(pTsType as ts.TypeReference);
                 if (args.length > 0) {
                     pType.typeArguments = args.map(a => this.getTypeFromTsType(pType, a)!);

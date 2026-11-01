@@ -8,7 +8,7 @@ public class Uint8Array : Iterable<UByte> {
     public val byteOffset: Double
 
     internal constructor(x: Iterable<Double>) {
-        this.buffer = x.map { d -> d.toInt().toUByte() }.toUByteArray()
+        this.buffer = x.map { d -> d.toLong().toUByte() }.toUByteArray()
         this.length = this.buffer.size.toDouble()
         this.byteOffset = 0.0
     }
@@ -28,7 +28,7 @@ public class Uint8Array : Iterable<UByte> {
         this.byteOffset = 0.0
     }
 
-    internal constructor(data: UByteArray, offset: Double = 0.0, length: Double = 0.0) {
+    public constructor(data: UByteArray, offset: Double, length: Double) {
         this.buffer = data
         this.length = length
         this.byteOffset = offset
@@ -43,10 +43,13 @@ public class Uint8Array : Iterable<UByte> {
     }
 
     public inline operator fun set(idx: Int, value: Double) {
-        this.buffer[this.byteOffset.toInt() + idx] = value.toInt().toUByte()
+        this.buffer[this.byteOffset.toInt() + idx] = value.toLong().toUByte()
     }
 
-    internal inline fun set(subarray: Uint8Array, pos: Double) {
+    public fun set(subarray: Uint8Array, pos: Double = 0.0) {
+        if (pos < 0 || pos + subarray.length > length) {
+            throw RangeError("offset is out of bounds")
+        }
         subarray.buffer.copyInto(buffer, (byteOffset + pos).toInt(),
             subarray.byteOffset.toInt(),
             (subarray.byteOffset + subarray.length).toInt())
@@ -57,27 +60,62 @@ public class Uint8Array : Iterable<UByte> {
         return (0 until length.toInt()).map { buffer[offset + it] }.iterator()
     }
 
+    private fun resolve(index: Double): Int {
+        if (index.isNaN()) {
+            return 0
+        }
+        if (index < 0) {
+            return maxOf(index.toInt() + length.toInt(), 0)
+        }
+        return minOf(index, length).toInt()
+    }
+
     internal fun subarray(begin: Double, end: Double): Uint8Array {
+        val s = resolve(begin)
+        val e = resolve(end)
         return Uint8Array(
             buffer,
-            this.byteOffset + begin,
-            end - begin
+            this.byteOffset + s,
+            maxOf(e - s, 0).toDouble()
         )
+    }
+
+    internal fun subarray(begin: Double): Uint8Array {
+        return subarray(begin, length)
     }
 
     internal fun reverse() {
         buffer.reverse(this.byteOffset.toInt(), this.byteOffset.toInt() + this.length.toInt())
     }
 
-    internal fun slice(startByte: Double, endByte: Double): Uint8Array {
-        return Uint8Array(
-            this.buffer,
-            this.byteOffset + startByte,
-            endByte - startByte)
+    internal fun slice(begin: Double, end: Double): Uint8Array {
+        val s = resolve(begin)
+        val e = resolve(end)
+        val from = byteOffset.toInt() + s
+        return Uint8Array(buffer.copyOfRange(from, from + maxOf(e - s, 0)))
     }
 
-    public fun fill(value: Double) {
-        val start = byteOffset.toInt()
-        buffer.fill(value.toInt().toUByte(), start, start + length.toInt())
+    internal fun slice(begin: Double): Uint8Array {
+        return slice(begin, length)
+    }
+
+    internal fun slice(): Uint8Array {
+        return slice(0.0, length)
+    }
+
+    public fun fill(value: Double, start: Double, end: Double): Uint8Array {
+        val s = resolve(start)
+        val e = resolve(end)
+        val from = byteOffset.toInt()
+        buffer.fill(value.toLong().toUByte(), from + s, from + maxOf(e, s))
+        return this
+    }
+
+    public fun fill(value: Double, start: Double): Uint8Array {
+        return fill(value, start, length)
+    }
+
+    public fun fill(value: Double): Uint8Array {
+        return fill(value, 0.0, length)
     }
 }
