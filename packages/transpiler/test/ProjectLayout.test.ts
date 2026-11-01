@@ -1,0 +1,148 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import ts from 'typescript';
+import { afterEach, describe, expect, it } from 'vitest';
+import csharpCreateEmit from '../src/csharp/CSharpEmitter';
+import { ProjectLayout } from '../src/ProjectLayout';
+
+const compilerOptions = {
+    target: 'ES2022',
+    module: 'preserve',
+    moduleResolution: 'bundler',
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    types: [],
+    paths: { 'test/*': ['./test/*'] }
+};
+
+/**
+ * Two projects with the same package-local `test/*` alias: `main` (the transpiled project) and `ext`,
+ * whose `src/engine` and `test/engine` folders are additional source roots.
+ */
+function createWorkspace(root: string) {
+    const write = (file: string, content: string) => {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.writeFileSync(path.join(root, file), content);
+    };
+    for (const project of ['main', 'ext']) {
+        write(`${project}/tsconfig.json`, JSON.stringify({ compilerOptions, include: ['src'] }));
+    }
+    write('main/src/model/Score.ts', '/** @public */\nexport class Score {}\n');
+    write('main/test/helpers/MainHelper.ts', '/** @internal */\nexport class MainHelper {}\n');
+    write('ext/src/engine/Engine.ts', '/** @public */\nexport class Engine {}\n');
+    write('ext/test/helpers/ExtHelper.ts', '/** @internal */\nexport class ExtHelper {}\n');
+    write(
+        'ext/test/engine/EngineProbe.ts',
+        [
+            "import { ExtHelper } from 'test/helpers/ExtHelper';",
+            "import { Engine } from '../../src/engine/Engine';",
+            '/** @internal */',
+            'export class EngineProbe {',
+            '    public helper: ExtHelper = new ExtHelper();',
+            '    public engine: Engine = new Engine();',
+            '}',
+            ''
+        ].join('\n')
+    );
+
+    const layout = new ProjectLayout(path.join(root, 'main'), [
+        {
+            dir: path.join(root, 'ext/src/engine'),
+            projectPath: 'src/ext/engine',
+            tsconfig: path.join(root, 'ext/tsconfig.json')
+        },
+        {
+            dir: path.join(root, 'ext/test/engine'),
+            projectPath: 'test/ext/engine',
+            tsconfig: path.join(root, 'ext/tsconfig.json')
+        },
+        {
+            dir: path.join(root, 'ext/test/helpers'),
+            projectPath: 'test/ext/helpers',
+            tsconfig: path.join(root, 'ext/tsconfig.json')
+        }
+    ]);
+    return layout;
+}
+
+function createProgram(layout: ProjectLayout): ts.Program {
+    const parsed = ts.getParsedCommandLineOfConfigFile(path.join(layout.projectDir, 'tsconfig.json'), undefined, {
+        ...ts.sys,
+        onUnRecoverableConfigFileDiagnostic: d => {
+            throw new Error(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+        }
+    })!;
+    return ts.createProgram({
+        rootNames: parsed.fileNames.concat(layout.sourceRootFiles()),
+        options: parsed.options,
+        host: layout.createCompilerHost(parsed.options)
+    });
+}
+
+describe('ProjectLayout', () => {
+    const roots: string[] = [];
+    const tempWorkspace = () => {
+        const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'alphatab-layout-')));
+        roots.push(root);
+        return root;
+    };
+    afterEach(() => {
+        for (const root of roots.splice(0)) {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('maps source root files to their project path', () => {
+        const root = tempWorkspace();
+        const layout = createWorkspace(root);
+
+        expect(layout.relativePath(path.join(root, 'main/src/model/Score.ts'))).toBe(
+            path.join('src', 'model', 'Score.ts')
+        );
+        expect(layout.relativePath(path.join(root, 'ext/src/engine/Engine.ts'))).toBe(
+            path.join('src', 'ext', 'engine', 'Engine.ts')
+        );
+        expect(layout.namespaceFolders(path.join(root, 'ext/test/engine/EngineProbe.ts'))).toEqual(['ext', 'engine']);
+        expect(layout.namespaceFolders(path.join(root, 'main/src/model/Score.ts'))).toEqual(['model']);
+        expect(layout.sourceRootOf(path.join(root, 'ext/src/Other.ts'))).toBeUndefined();
+        expect(layout.sourceRootFiles().map(f => path.relative(root, f))).toEqual([
+            path.join('ext', 'src', 'engine', 'Engine.ts'),
+            path.join('ext', 'test', 'engine', 'EngineProbe.ts'),
+            path.join('ext', 'test', 'helpers', 'ExtHelper.ts')
+        ]);
+    });
+
+    it('resolves imports of source root files with the compiler options of their own project', () => {
+        const root = tempWorkspace();
+        const program = createProgram(createWorkspace(root));
+
+        const diagnostics = ts
+            .getPreEmitDiagnostics(program)
+            .map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+        expect(diagnostics).toEqual([]);
+        expect(program.getSourceFile(path.join(root, 'ext/test/helpers/ExtHelper.ts'))).toBeDefined();
+        expect(program.getSourceFile(path.join(root, 'main/test/helpers/MainHelper.ts'))).toBeUndefined();
+    });
+
+    it('derives namespaces and output paths from the project path', () => {
+        const root = tempWorkspace();
+        const layout = createWorkspace(root);
+        const program = createProgram(layout);
+        const srcOut = path.join(root, 'out/src');
+        const testOut = path.join(root, 'out/test');
+
+        const diagnostics: ts.Diagnostic[] = [];
+        csharpCreateEmit(srcOut, testOut)(program, diagnostics, layout);
+
+        expect(diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error)).toEqual([]);
+        expect(fs.readFileSync(path.join(srcOut, 'model/Score.cs'), 'utf8')).toContain('namespace AlphaTab.Model');
+        expect(fs.readFileSync(path.join(srcOut, 'ext/engine/Engine.cs'), 'utf8')).toContain(
+            'namespace AlphaTab.Ext.Engine'
+        );
+        const probe = fs.readFileSync(path.join(testOut, 'ext/engine/EngineProbe.cs'), 'utf8');
+        expect(probe).toContain('namespace AlphaTab.Ext.Engine');
+        expect(probe).toContain('AlphaTab.Ext.Helpers.ExtHelper');
+    });
+});

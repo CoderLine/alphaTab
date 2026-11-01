@@ -2,19 +2,26 @@ import path from 'node:path';
 import url from 'node:url';
 import { createDiagnosticReporter } from '@coderline/alphatab-tooling/typescript';
 import ts from 'typescript';
+import { ProjectLayout, type SourceRoot } from './ProjectLayout';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
+const packagesDir = path.resolve(__dirname, '../..');
 
 interface Emitter {
     name: string;
-    emit(program: ts.Program, diagnostics: ts.Diagnostic[]): void;
+    emit(program: ts.Program, diagnostics: ts.Diagnostic[], layout: ProjectLayout): void;
 }
 
+/**
+ * Transpiles a TypeScript project with the given emitters. Without `--project` on the command line,
+ * the project is alphaTab's.
+ */
 export default function (emitters: Emitter[], handleErrors: boolean) {
     console.log(`Parsing using typescript ${ts.version}...`);
     const commandLine = ts.parseCommandLine(ts.sys.args);
+    const sourceRoots: SourceRoot[] = [];
     if (!commandLine.options.project) {
-        commandLine.options.project = path.resolve(__dirname, '../../alphatab/tsconfig.json');
+        commandLine.options.project = path.resolve(packagesDir, 'alphatab/tsconfig.json');
     }
 
     let reportDiagnostic = createDiagnosticReporter(false, console);
@@ -33,9 +40,10 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
         commandLine.watchOptions
     )!;
 
-    parsedCommandLine.fileNames = parsedCommandLine.fileNames.filter(
-        f => (!f.includes('playground') && f.includes('src/')) || f.includes('test/')
-    );
+    const layout = new ProjectLayout(path.dirname(parsedCommandLine.options.configFilePath as string), sourceRoots);
+    parsedCommandLine.fileNames = parsedCommandLine.fileNames
+        .filter(f => (!f.includes('playground') && f.includes('src/')) || f.includes('test/'))
+        .concat(layout.sourceRootFiles());
 
     const pretty = !!ts.sys.writeOutputIsTTY?.();
     if (pretty) {
@@ -46,7 +54,7 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
         rootNames: parsedCommandLine.fileNames,
         options: parsedCommandLine.options,
         projectReferences: parsedCommandLine.projectReferences,
-        host: ts.createCompilerHost(parsedCommandLine.options)
+        host: layout.createCompilerHost(parsedCommandLine.options)
     });
 
     let allDiagnostics: ts.Diagnostic[] = [];
@@ -66,7 +74,7 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
 
     for (const emitter of emitters) {
         console.log(`[${emitter.name}] Emitting...`);
-        emitter.emit(program, allDiagnostics);
+        emitter.emit(program, allDiagnostics, layout);
     }
 
     if (handleErrors) {

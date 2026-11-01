@@ -1,6 +1,7 @@
 import type ts from 'typescript';
 import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
+import type { ProjectLayout } from '../ProjectLayout';
 import { AsyncRewritePass } from '../passes/AsyncRewritePass';
 import { DoubleSuffixPass } from '../passes/DoubleSuffixPass';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
@@ -26,8 +27,14 @@ const KOTLIN_PASSES: readonly IrPass[] = [
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {
-    return (program: ts.Program, diagnostics: ts.Diagnostic[]) => {
-        const context = new KotlinEmitterContext(program, srcOutDir, testOutDir, ctx => new KotlinTargetStrategy(ctx));
+    return (program: ts.Program, diagnostics: ts.Diagnostic[], layout?: ProjectLayout) => {
+        const context = new KotlinEmitterContext(
+            program,
+            srcOutDir,
+            testOutDir,
+            ctx => new KotlinTargetStrategy(ctx),
+            layout
+        );
 
         console.log('[Kotlin] Transforming to Kotlin AST');
         for (const file of program.getRootFileNames().filter(transpileFilter)) {

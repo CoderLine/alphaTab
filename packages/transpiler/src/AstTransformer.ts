@@ -59,10 +59,7 @@ export default class AstTransformer {
         );
 
         const fileName = descriptor.buildFileName(
-            path.relative(
-                path.dirname(context.compilerOptions.configFilePath as string),
-                path.resolve(typeScript.fileName)
-            ),
+            context.layout.relativePath(typeScript.fileName),
             context,
             typeScript.fileName.includes('/test/')
         );
@@ -216,21 +213,7 @@ export default class AstTransformer {
                     }
                 }
             }
-            const folders: string[] = path
-                .dirname(
-                    path.relative(
-                        path.dirname(this.context.compilerOptions.configFilePath as string),
-                        path.resolve(this.typeScriptFile.fileName)
-                    )
-                )
-                .split(path.sep);
-            if (folders.length > 0 && (folders[0] === 'src' || folders[0] === 'test')) {
-                folders.shift();
-            }
-            const namespaceFolders = folders.filter(f => f !== '' && f !== '.');
-            this.csharpFile.namespace.namespace =
-                this.context.toNamespaceNameCase('alphaTab') +
-                namespaceFolders.map(f => `.${this.context.toNamespaceNameCase(f)}`).join('');
+            this.csharpFile.namespace.namespace = this.context.deriveNamespaceForFile(this.typeScriptFile.fileName);
 
             const ns = this.csharpFile.namespace as cs.Node;
             if (defaultExport) {
