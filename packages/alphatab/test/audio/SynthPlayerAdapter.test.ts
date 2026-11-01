@@ -730,7 +730,7 @@ describe('SynthPlayerAdapterTests', () => {
      * (program 0) play key 69 at 441 Hz transposed by 0, 3, 5, 7, 10, 12 semitones
      * for the banks 0, 1, 7, 77, 128, 1000.
      */
-    function semitonesAbove441(samples: ArrayLike<number>, from: number, to: number): number {
+    function semitonesAbove441(samples: Float32Array, from: number, to: number): number {
         let first = -1;
         let last = -1;
         let count = 0;
@@ -766,24 +766,23 @@ describe('SynthPlayerAdapterTests', () => {
         rig.output.sink.captureLimit = 44100;
         rig.adapter.play();
         rig.output.play(400);
-        return semitonesAbove441(rig.output.sink.captured, 4410, rig.output.sink.captured.length / 2);
+        const captured = rig.output.sink.captured;
+        const samples = new Float32Array(captured.length);
+        for (let i = 0; i < captured.length; i++) {
+            samples[i] = captured[i];
+        }
+        return semitonesAbove441(samples, 4410, samples.length / 2);
     }
 
     it('midi-bank-selects-14-bit-preset', async () => {
         // bank -> semitones of the preset that sounds; GS (CC 0 only) would give
         // 1 -> 0, 77 -> 0, 128 -> 3 (bank 1), 1000 -> 5 (bank 7)
-        const expected: number[][] = [
-            [0, 0],
-            [1, 3],
-            [77, 7],
-            [128, 10],
-            [1000, 12],
-            // not in the sound font: bank 0, same program
-            [50, 0]
-        ];
-        for (const [bank, semitones] of expected) {
-            expect(await bankSemitones(bank, false), `play bank ${bank}`).toBeCloseTo(semitones, 0);
-            expect(await bankSemitones(bank, true), `export bank ${bank}`).toBeCloseTo(semitones, 0);
+        // bank 50 is not in the sound font: bank 0, same program
+        const banks: number[] = [0, 1, 77, 128, 1000, 50];
+        const semitones: number[] = [0, 3, 7, 10, 12, 0];
+        for (let i = 0; i < banks.length; i++) {
+            expect(await bankSemitones(banks[i], false), `play bank ${banks[i]}`).toBeCloseTo(semitones[i], 0);
+            expect(await bankSemitones(banks[i], true), `export bank ${banks[i]}`).toBeCloseTo(semitones[i], 0);
         }
     });
 
