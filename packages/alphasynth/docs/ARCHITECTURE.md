@@ -1,0 +1,872 @@
+# alphaSynth 2 — Architecture & Technical Specification
+
+This document describes the synthesizer's design, subsystem responsibilities, data flow, and key implementation decisions. For raw SF2 spec data (generator tables, modulator defaults, binary layouts, formulas) see [docs/reference/](reference/).
+
+---
+
+## Package Structure
+
+The project ships as a single npm workspace package, `@coderline/alphasynth`, organized internally into feature subfolders that mirror the original three-package layout:
+
+| Subfolder | Path | Transpiled | Responsibility |
+|-----------|------|-----------|----------------|
+| `core` | `packages/alphasynth/src/core/` | Yes | Synthesizer engine: SF2 parsing, DSP pipeline, effects, voice pool |
+| `player` | `packages/alphasynth/src/player/` | Yes | MIDI parsing/sequencing, audio-sink interface, worker handler, playback controller |
+| `webaudio` | `packages/alphasynth/src/webaudio/` | No | Web Audio integration: chunk transport (sink/consumer), worker host, AudioWorklet processor, ScriptProcessor fallback, AudioContext facade |
+| native hosts | `packages/alphasynth/platform/{csharp,kotlin}/` | No (hand-written C#/Kotlin) | Thread host for `SynthWorkerHandler`, main-side `ISynthOutput`, SPSC-ring `ISynthAudioSink`, device adapters (NAudio, Android `AudioTrack`), headless output; compiled and tested with the transpiled output by `tools/transpile/run.mjs build\|test` |
+
+Top-level entries (in `packages/alphasynth/src/`):
+
+- `alphaSynth.main.ts` — umbrella public entry (re-exports core + player + webaudio)
+- `alphaSynth.core.ts` — engine-only entry (re-exports core; alphaTab consumes this)
+- `alphaSynth.worker.ts` — standalone Web Worker entry with SF3 support: `SynthWorkerHost.install(self, new VorbisDecoder())` (NOT transpiled)
+- `alphaSynth.worker.sf2.ts` — SF2-only worker entry (`install(self)`, no decoder bundled; ~8 KiB gz smaller); loading an SF3 bank answers `soundFontLoadFailed`
+- `alphaSynth.worklet.ts` — standalone AudioWorklet entry: `SynthProcessor.register('alphasynth-processor')` (NOT transpiled)
+
+Hosts with their own worker/worklet scripts (alphaTab) call `SynthWorkerHost.install(scope, decoder)` (pass `new VorbisDecoder()` for SF3 support, nothing or `null` for SF2-only) and `SynthProcessor.register(name)` themselves; nothing is loaded from a fixed URL.
+
+**Dependency graph (intra-package):** `core ← player ← webaudio` ← `playground`/`packages/comparison` (external workspaces).
+
+### Player Architecture
+
+The player package provides the platform-independent playback layer. All classes are transpilable to C#/Kotlin; it contains no web transport types (no `SharedArrayBuffer`, `Atomics` or `MessagePort`).
+
+**Key classes:**
+
+- **`SynthPlayer`** — Main-thread proxy/bridge. Mirrors worker state for immediate getters, forwards tick-based method calls (`seek(tick)`, `playbackRange`, `isLooping`) and `seekTime(ms)` (listened milliseconds, converted by the worker through the main tempo map at the playback speed) to the worker, and re-emits worker events through public typed event emitters (`ready`, `bankLoaded`, `bankInfo`, `midiLoaded`, `soundFontCountChanged`, `soundFontLoadFailed`, `midiLoadFailed`, `positionChanged`, `stateChanged`, `playbackEnded`, `countInFinished`, `oneTimeFinished`, `previewChanged`, `midiEventsPlayed`, `playbackRangeChanged`). `midiLoaded` carries `loadedMidiInfo` (a `PlaybackPosition` at 0 with end tick, end time and start tempo, alphaTab's `loadedMidiInfo`); `tickPosition`/`timePosition` read the position mirror, which `seek`/`seekTime` update at once. Each event is an `IEventEmitter` / `IEventEmitterOfT<T>` — hosts subscribe via `.on(handler)` (returns a disposer) and receive fan-out delivery to many listeners. Lifecycle events (`ready`, `bankLoaded`, `midiLoaded`, `stateChanged`, `playbackRangeChanged` while a range is set) replay their cached state on late subscribe via `fireOnRegister`. Commands issued before `connect()` are queued and delivered in order on connect, and the output may still be starting when connected (`WebAudioOutput` keeps messages until `init()` created the worker, so `AudioEngine` connects in its constructor); `play()` always forwards and returns a mirror-based prediction of the worker guard, evaluated before the message is sent (a synchronous transport that answers inside `sendMessage` does not change the result) (`false` without a loaded or loading MIDI, or while playing). Exposes `PlaybackPosition` (tick + time) and `PlaybackRange` (startTick/endTick) types. Exposes the raw load-state surface (`isReady`, `isMidiLoaded`, `numberOfSoundFontsLoaded` — playback with zero soundfonts is valid, useful for silent external-clock sync). Exposes playback-state surface (`state: PlayerState`, with the `stateChanged` event's `PlayerStateChangedEventArgs.stopped` flag distinguishing a stop or natural end from a pause). `state`, `stateChanged` and `positionChanged` describe the main song only: a one-time preview is reported by `isPreviewing` / `previewChanged`, as alphaTab emits no state or position events for it. Transposition has alphaTab's two key-shift layers: `applyTranspositionPitches(Map)` (song) and `setChannelTranspositionPitch(channel, semitones)` (live, ignored on channel 9 of every port); see *Transposition*. Also exposes the external-clock API: `playbackMode`, `setPlaybackMode`, `updateExternalTime`, `setExternalRate`, `setBackingTrackDuration`, `externalSeekRequested` (see *External Clock Mode* below; external-clock `positionUpdate` ticks are whole ticks, floored). `PlaybackPosition` / `positionUpdate` carry `originalTempo` (MIDI tempo at the tick, BPM) and `modifiedTempo` (sync-point tempo in external-clock mode with anchors, times the playback speed) for alphaTab's cursor speed. `logLevel` sets `Logger.logLevel` here and in the worker (`alphasynth.setLogLevel`); `Logger`/`ILogger`/`LogLevel` are transpile-clean (no console) and output needs a host-installed `Logger.log` per context (`ConsoleLogger` on the web; the worker host installs it).
+- **`ISynthOutput`** — Platform abstraction for the audio output backend. Web: `WebAudioOutput` (webaudio). C#: `ManagedThreadSynthOutput`; Kotlin: `JavaThreadSynthOutput` (native hosts, see *Native Hosts* below).
+- **`SynthPlayer.destroy()`** sends `alphasynth.destroy` (the handler stops, releases exporters and bank caches, answers `alphasynth.destroyed`) and disconnects from the output; the output's owner releases the thread and device (`AudioEngine.destroy()` on the web).
+- **`SynthWorkerHandler`** — Worker-side orchestrator (matches alphaTab's `AlphaSynth` role). Owns `Synthesizer` and `MidiSequencer`; the optional `IOggVorbisDecoder` is a constructor parameter (default `null`). `init(sink, sampleRate, output)` renders into an `ISynthAudioSink`. Derives playback position from output consumption (`onSamplesPlayed(epoch, totalFrames)` from the host). Handles end-of-song via a two-phase pattern: (1) render loop detects end → ramps to silence over 80ms → stops generating; (2) output drains remaining ramp audio → `onSamplesPlayed` detects all frames consumed → triggers finish/loop.
+- **`ISynthAudioSink`** — Destination for rendered PCM, owned by the platform host: `writableFrames`, `write(samples, frames)`, `commit()`, `flush(fadeFrames) → epoch`. The sink bounds the buffered audio (the target fill); the host calls `requestRender()` when space frees and forwards consumer reports to `onSamplesPlayed`. Web: `PortAudioSink`; native hosts: `SpscAudioSink` (C# and Kotlin), an SPSC ring read by the audio callback.
+- **`SynthWorkerOutput`** — Callback interface injected by the platform layer to provide message sending and scheduling. Web: `SynthWorkerHost` (`Worker.postMessage` / `queueMicrotask` / `setTimeout`). C#: `ManagedThreadSynthWorker`; Kotlin: `JavaThreadSynthWorker` (an event loop on a dedicated thread).
+
+**Render loop.** Each burst renders 128-frame blocks while `sink.writableFrames >= 128`, at most 16 blocks (≈ 3-14 ms CPU) per task so control messages are not held back, then calls `sink.commit()` (a partial chunk is handed over at the end of a burst and before the finish drain) and reschedules itself with `scheduleTimeout` if the sink still has space. After play/seek the sink fills to its target at once; the first chunk leaves after 8 blocks.
+
+**Flush epochs.** Every `sink.flush(fadeFrames)` (seek, stop, play, load, mode switch, one-time start/end: 3 ms fade; pause: 80 ms fade) returns a new epoch and zeroes the handler's frame counters. Reports of any other epoch are ignored, so frames counted before a flush can never move the cursor after it. Periodic `positionUpdate`s are throttled to one per 50 ms of played output.
+
+**Position segments.** Within one epoch, output frames map to song samples piecewise: `songSample = _seekSample + (frames - _baselineFramesPlayed) * speed` for the current segment. Transitions that keep the buffered audio (loop wrap, count-in → song) queue a segment `(startFrame, songSample, kind)` in pre-allocated typed arrays (8 slots); it becomes current when the output reports `startFrame`. Until then the buffered tail is reported as what it is (the range end before a wrap; nothing while count-in audio plays). Activating a loop segment reports `finished`; activating the song-start segment ends the count-in drain.
+
+**Transport semantics (alphaTab `AlphaSynthBase` parity).**
+- `play` is accepted only with a loaded MIDI in `Idle` (after `PauseFade` completes); otherwise ignored without a message. `pause` in `Idle`/`PauseFade` is a no-op.
+- `stop` and the natural end rewind to the playback range start (tick 0 without a range) with a seek-flagged `positionUpdate` and `stateChanged(Paused, stopped=true)`; the natural end sends `finished` first.
+- `setPlaybackRange(start, end)` (`end = 0` clears) seeks to `start` when a MIDI is loaded and answers `playbackRangeChanged`; every seek is clamped into the range.
+- Count-in: see *Metronome → Count-In*. It leads into the current position (after pause, after a seek while stopped, after a seek during the count-in); a pause during the count-in keeps that position.
+- One-time preview: see *One-Time MIDI Preview*. Active main playback is paused, not rejected.
+- `resetChannelStates` clears mute, solo and both transposition layers of every channel; voices, controllers and the position stay.
+- MIDI tempos are clamped to at least 1 BPM (`TickSampleConverter.sanitizeMicrosecondsPerBeat`) in the parser, converter and sequencer.
+
+**Deliberate differences from alphaTab (adapter shims, FX13).** alphasynth2 events are finer-grained; an `IAlphaSynth` adapter maps them:
+- Previews: like alphaTab, no `stateChanged`/`positionUpdate` while a one-time MIDI plays; `previewChanged(true/false)` marks it and the restored main position follows its end. alphaTab's `state` getter reads `Playing` during a preview (its internal state); `SynthPlayer.state` stays the main-song state and `isPreviewing` is set, so the adapter's `state` returns `Playing` while `isPreviewing`.
+- `countInFinished` (no alphaTab equivalent; alphaTab re-emits `stateChanged(Playing)` at the count-in end) is sent when the song is loaded behind the buffered count-in audio; song positions start after that audio played. alphaTab has no position events during the count-in either.
+- A seek during the count-in restarts the count-in towards the new target (alphaTab lets the running count-in finish); the seek is reported with the song tick.
+- `play()` on `SynthPlayer` returns a mirror-based prediction (it can lag by one round trip); the worker applies the authoritative guard. alphaTab's worker API returns `true` unconditionally.
+- Transposition: alphaTab applies the live layer to new percussion notes too and only skips re-pitching sounding percussion voices; alphasynth2 ignores the live layer on percussion channels altogether.
+- Exporter: chunk `currentTick` is the chunk's start tick (time matches alphaTab); the adapter reports `nextTick` as alphaTab's end-of-chunk `currentTick`, and `null` instead of `undefined` at the end. `AudioExportOptions.useSyncPoints` becomes `syncPoints` (adapter passes the score's sync points, or `[]` when the flag is off); with `playbackRange` set, the export clock starts at the range start's backing-track time. Chunk `endTick`/`endTimeMs` are the whole song's end (backing-track end with sync points) whatever the range, as in alphaTab; the range only bounds what is rendered.
+- Logging: alphaTab's `Logger.logLevel` maps to `SynthPlayer.logLevel`; alphaTab's `ILogger` takes variadic details, `ILogger` here takes `(category, msg)`.
+- Backing track: `finished`, loop and range handling run in the worker (see *External Clock Mode*); the adapter applies `externalSeekRequested` through `ExternalMediaBridge` (alphaTab `seekTo`) and still maps the media `ended` event, which stops the player without a `finished` event.
+- `midiEventsPlayed`: batches are in ascending dispatch order (alphaTab reverses each batch) and hold alphasynth2 `MidiEvent` records, which the adapter maps to alphaTab event classes: `AlphaTabMetronomeEvent(tick, counter, durationInTicks)` ↔ `metronomeClick` (`beatInBar`, `durationTicks`; create with `MidiSequencer.metronomeClick`), `AlphaTabRestEvent(channel)` ↔ `userEvent` (`id` 0xf1 = `MidiEventType.AlphaTabRest`, `value` free, e.g. the track). Within a web worker the records arrive as structured-clone copies; on native hosts they are the loaded objects.
+
+**MIDI subsystem:**
+
+- **`MidiParser`** — Parses Standard MIDI Files (format 0/1) into `MidiFile` with tick-based events, tempo map, and time-signature map. Recognizes GM/GS SysEx messages (GM Reset, GS Reset, percussion mode change, master volume, master tuning, master key shift, reverb type, chorus type) and channel pressure. The tick→sample conversion and metronome generation happen in the sequencer, not the parser.
+- **`MidiSequencer`** — Event sequencer with tick-based external interface. On `load(MidiFile, sampleRate)`, converts tick-based `MidiEvent` objects to internal `SynthEvent` objects with sample positions, merges synthetic tempo/time-signature/metronome events, and builds a `TickSampleConverter`. Duration is the sample position of the last event +1 (minimal padding); the worker handler adds the ramp buffer on top for display duration. Dispatches events by sample position internally, tracks `currentTick` alongside `currentSample`, provides `seek(tick)`.
+- **`GmProgramNames`** — Static lookup table for General MIDI program names.
+- **`WavExporter`** — Offline WAV renderer (synchronous, no audio thread needed).
+
+### Worker Protocol (`SynthWorkerProtocol.ts`)
+
+All control communication between `SynthPlayer` and `SynthWorkerHandler` uses a single discriminated union type:
+
+```typescript
+/** @discriminated cmd alphasynth. */
+type AlphaSynthWorkerMessage =
+    | { cmd: 'alphasynth.loadMidi'; events: MidiEvent[]; tempoMap; timeSigMap; ticksPerBeat; durationTicks }
+    | { cmd: 'alphasynth.seek'; tick: number }
+    | { cmd: 'alphasynth.setPlaybackRange'; startTick; endTick }
+    | { cmd: 'alphasynth.setLoopEnabled'; enabled }
+    | { cmd: 'alphasynth.play' } | { cmd: 'alphasynth.pause' } | { cmd: 'alphasynth.stop' }
+    | { cmd: 'alphasynth.positionUpdate'; currentTick; currentTime; endTick; endTime; isSeek }
+    | { cmd: 'alphasynth.stateChanged'; isPlaying; stopped }
+    | { cmd: 'alphasynth.bankLoaded' } | { cmd: 'alphasynth.bankRemoved'; bankId }
+    | { cmd: 'alphasynth.soundFontLoadFailed'; message }
+    | { cmd: 'alphasynth.seekTime'; timeMs } | { cmd: 'alphasynth.setMidiEventsFilter'; mask: Int32Array }
+    | { cmd: 'alphasynth.applyTranspositionPitches'; pitches: Map } | { cmd: 'alphasynth.setChannelTranspositionPitch'; channel; semitones }
+    | { cmd: 'alphasynth.midiLoaded'; endTick; endTime; originalTempo; modifiedTempo } | { cmd: 'alphasynth.midiLoadFailed'; message }
+    | { cmd: 'alphasynth.previewChanged'; isPreviewing } | { cmd: 'alphasynth.midiEventsPlayed'; events: MidiEvent[] }
+    | { cmd: 'alphasynth.finished' }
+    | { cmd: 'alphasynth.destroy' } | { cmd: 'alphasynth.destroyed' }
+    | ... // ~50 total variants
+```
+
+This follows the alphaTab pattern (`AlphaTabWorkerProtocol.ts`). The transpiler generates platform-specific serialization for each variant based on the `@discriminated` annotation.
+
+Setting up the audio transport is not part of this protocol; the web transport has its own web-only messages (`webaudio/WebTransportProtocol.ts`).
+
+### Three-Thread Model (Web Audio)
+
+```
+Main Thread                    Worker Thread                     AudioWorklet Thread
+┌───────────────┐              ┌────────────────────┐            ┌─────────────────────┐
+│ SynthPlayer    │──control────▶│ SynthWorkerHost     │            │ SynthProcessor       │
+│ WebAudioOutput │◀─events──────│  SynthWorkerHandler │──chunks───▶│  PortAudioConsumer   │
+│ (context,node) │              │  PortAudioSink      │◀─returns───│  (queue, fade, epoch)│
+└───────────────┘              └────────────────────┘  (port)    └─────────────────────┘
+```
+
+No `SharedArrayBuffer`: the page needs no cross-origin isolation. `WebAudioOutput` (built from `WebAudioOutputOptions`: `createWorker`, `addWorkletModule`, `processorName`, `context`, `bufferTimeMs`, `outputMode`) creates a `MessageChannel` once and transfers one end to the worker (`alphasynth.transport.initialize`) and the other to the consumer (`alphasynth.transport.connect`); afterwards the main thread only carries control messages, so main-thread jank cannot starve the audio. The sink owns a pool of `ceil(bufferTimeMs / 2 / chunk)` transferable chunks of 1024 frames (≈ 250 ms rendered ahead at the default 500 ms); a chunk returned by the consumer is both the render credit and the position report (`epoch`, frames played). The engine renders at the context rate (a new `AudioContext()` uses the device rate). `outputMode` `Auto` uses the AudioWorklet in secure contexts and falls back to a `ScriptProcessor(4096)` consumer on the main thread (same `PortAudioConsumer`). An owned context is suspended 250 ms after playback pauses/stops while no preview plays, and resumed on play/`activate`. Device selection uses `SynthOutputDevice` records (`deviceId`, `label`, `isDefault` — alphaTab's `ISynthOutputDevice` fields) through `ISynthOutputDevices` (`enumerateOutputDevices`/`getOutputDevice`/`setOutputDevice`, all `@async`; transpiled, so native outputs can implement it): one entry per `groupId`, the default flagged by alphaTab's rules, `setSinkId` where available (`null` = default, which `getOutputDevice` reports as `null`). Messages sent before `init()` are kept and delivered after the transport setup; `destroy()` terminates the worker, disconnects the node and closes an owned context.
+
+Position is output-driven: only frames the consumer has played count; queued and in-flight frames never advance it. The worker computes tick/time position from the reports and sends `positionUpdate` events to the main thread. Playback state changes (`stateChanged`) are sent as dedicated signals on play/pause/stop/finish — not piggybacked on position updates.
+
+**Pause** stops generation at once and flushes with an 80 ms fade that the consumer applies to the audio being heard; the consumer's final report for the faded epoch gives the exact frames played, and the handler seeks the sequencer there (`PauseFade` → `Idle`). A seek during the fade replaces the pause position and the player stays paused.
+
+End-of-song uses a two-phase pattern: (1) the render loop detects the sequencer end or range boundary, starts an 80ms master ramp to silence (`FinishRamp` phase), and stops generating; (2) the output drains the remaining ramp audio (`FinishDrain` phase), and when `onSamplesPlayed` reports all frames consumed, the worker triggers finish (or loops). Duration reported to the UI uses the real MIDI boundaries; the ramp is an internal detail and position is clamped to `[0, endSamples]` in the output-driven position reporting.
+
+See `docs/reference/cross-platform-audio-threading.md` for the equivalent C# and Kotlin threading models.
+
+### Native Hosts (C#, Kotlin/Android)
+
+```
+Main/UI Thread                     Worker Thread                          Audio Thread
+┌────────────────────────┐         ┌──────────────────────────┐           ┌──────────────────────────┐
+│ SynthPlayer             │─Post──▶│ ManagedThreadSynthWorker  │──write──▶ │ device adapter            │
+│ ManagedThreadSynthOutput│◀post-  │ (JavaThreadSynthWorker)   │  [SPSC    │  NAudioSynthAudioProvider │
+│ (JavaThreadSynthOutput) │ ToMain─│  SynthWorkerHandler       │   ring]   │  AudioTrackSynthOutput    │
+└────────────────────────┘         │  SpscAudioSink (producer) │◀─reports─ │  HeadlessAudioOutput      │
+                                   └──────────────────────────┘ + wake    │  SpscAudioSink.read       │
+                                                                          └──────────────────────────┘
+```
+
+The worker thread runs a Web-Worker-like event loop (control messages → microtasks → audio signal → `scheduleTimeout` tasks, idle = blocking wait) and owns the handler; nothing else touches it. `SpscAudioSink` is the native `ISynthAudioSink`: a float ring with volatile absolute frame counters, flushes as an ordered linked list of immutable requests (epoch, write position, fade frames), and a fixed report ring back to the worker. Its consumer reproduces `PortAudioConsumer` exactly: a flush fades the audio about to play (linear, copied out so the ring space frees at once), drops the rest of the old epoch, and reports the faded epoch's final count before the new epoch; underruns are silent and do not count. The audio thread never blocks or allocates; it wakes the worker after each callback that consumed audio. Device adapters pull from the ring and run for the player's lifetime (pause/stop/seek are sink flushes). Positions advance with frames handed to the device; a device that sets `OutputLatencyFrames` (its buffer: configured DirectSound latency, measured `AudioTrack` latency) gets each report of the playing epoch held back until it has pulled that many further frames, so positions follow the audible audio (flush and fade reports stay immediate).
+
+---
+
+## Design Principles
+
+- **Pull-based, synchronous audio.** The host calls `synthesize(output)` to pull frames; there are no push callbacks and no async.
+- **Zero-allocation hot paths.** All buffers required by `synthesize`, `processBlock`, and `updateParameters` are pre-allocated at construction. No heap allocations occur during rendering. On the JS target this also means no floating-point value crosses a call boundary in the render path as an argument or return value (V8 boxes those whenever the call is not inlined): per-block values reach the DSP objects through fields and typed arrays (`BiQuadFilter.cutoffCents/resonanceCB` + `applyParameters`, `VoiceRenderBuffers.pitch`, `Envelope.value` backed by a field). Event paths (`noteOn`, `noteOff`, `controlChange`, `pitchBend`) iterate `VoicePool.activeVoiceAt` instead of allocating callback closures. Guard: `packages/bench/test/alloc-guard.test.ts`.
+- **Control-rate updates.** Modulator sums, pitch (when unmodulated), filter coefficients and the base gain are recalculated once per 64-sample control block (~689 Hz at 44.1 kHz), not per sample; LFOs and the mod envelope advance per block unless a per-sample destination needs them (see Voice DSP).
+- **Table-driven math.** Hot-path conversions (cents→multiplier, centibels→linear, curve shapes) use `MathTables` lookup tables rather than `Math.pow`/`Math.log`.
+- **Strict OOP.** Classes and numeric enums only. No union types, no `any`, no `async`.
+
+---
+
+## Engine Constants
+
+Defined in `packages/alphasynth/src/core/SynthConstants.ts`:
+
+| Constant | Value | Meaning |
+|----------|-------|---------|
+| `ControlBlockSize` | 64 | Samples per control-rate block |
+| `DefaultSampleRate` | 44100 | Default host sample rate in Hz |
+| `DefaultVoicePoolSize` | 128 | Initial voice pool capacity |
+| `VoicePoolGrowthBatch` | 32 | Voices added per pool growth step |
+| `VoicePoolHardMax` | 512 | Absolute voice pool ceiling |
+| `GeneratorCount` | 61 | Generator slots per region (SF2 §8.1.3) |
+| `MidiChannelsPerPort` | 16 | MIDI channels per port (fixed by MIDI spec) |
+| `MinPlaybackSpeed` | 0.125 | Lower clamp for `SynthPlayer.playbackSpeed` (1/8× tempo) |
+| `MaxPlaybackSpeed` | 8.0 | Upper clamp for `SynthPlayer.playbackSpeed` (8× tempo) |
+
+---
+
+## Playback Speed (pitch-preserving time-stretch)
+
+`SynthPlayer.playbackSpeed` (clamped to `[MinPlaybackSpeed, MaxPlaybackSpeed]`, default 1.0) time-scales the MIDI timeline while leaving pitch untouched. Because the synthesizer runs in absolute sample time and only *when* MIDI events fire is affected by speed, no phase-vocoder / WSOLA DSP is needed — envelopes, LFOs, oscillators, and effects process exactly as they do at speed 1.0.
+
+**Single-unit invariant — internal state is in song-samples, reported time is wall-clock.**
+- `MidiSequencer._samplesPerTick` stays in *song-samples per tick* regardless of speed. Tempo-change dispatch recomputes it from the tempo map without a speed divisor.
+- `MidiSequencer._currentSample`, `MidiSequencer._durationSamples`, `SynthWorkerHandler._endSamples`, and `SynthWorkerHandler._seekSample` are *song-samples* (speed-agnostic). Events carry their pre-baked song-sample positions from `_toSynthEvents`.
+- `advance(blockSize)` is the single place speed enters: `_currentSample += blockSize * _playbackSpeed`. Event dispatch (`samplePosition < blockEnd`) and tick accumulation (`songStep / _samplesPerTick`) both fall out correctly without further changes.
+- Reported `currentTime` / `endTime` are wall-clock milliseconds: `songSample / sampleRate * 1000 / _playbackSpeed`. `currentTick` / `endTick` are song-units (unchanged by speed).
+
+**Output-driven position math.** The buffered output is physical audio at the output rate — unaffected by speed. The output-sample formula is:
+
+```
+songSample = _seekSample + (_outputFramesPlayed - _baselineFramesPlayed) * _playbackSpeed
+```
+
+A mid-playback speed change (which MUST NOT flush the ring — a slider drag would dropout) rebases `_baselineFramesPlayed` to the current `_outputFramesPlayed` and anchors `_seekSample` at the song-sample position computed under the *old* speed. The pre-change portion of the ring therefore continues to report in old-speed units until consumed; post-change frames switch cleanly to the new speed's units.
+
+**Rate-discontinuity masking.** A 64-sample master micro-fade (`startMasterRamp(1.0, 64)`) is applied on speed change. At a typical 44.1 kHz host this is ≈ 1.5 ms — below the perceptual threshold for a click but enough to smooth the rate boundary.
+
+**Count-in & loop transitions under non-unity speed.** Both queue a position segment anchored at an absolute `(startFrame, songSample)` pair (the frame where the new audio begins, the resume or loop-start sample), so a speed rebase in between does not move the transition point.
+
+**Voice-pool pressure at slow speeds.** Because envelopes remain in absolute sample time, holding a slower tempo means more voices overlap in wall-clock — a sustained chord at 0.25× holds 4× longer in real seconds. The voice pool grows as needed (up to `VoicePoolHardMax`). Rare practical concern; flagged for awareness.
+
+---
+
+## MIDI Event Subscription (`midiEventsPlayed`)
+
+The synthesis worker reports the MIDI events the output has played, like alphaTab's played-events queue (`AlphaSynth.ts`: events synthesized per buffer, emitted at the position update that passes their time). Whatever the sequencer dispatches is a candidate: main-song events, generated or loaded metronome clicks, count-in clicks, events after a loop restart, one-time preview events (the main song's events are not in the sequencer while a preview plays), and `userEvent`s.
+
+**Filter.** `SynthPlayer.setMidiEventsFilter(mask)` sends an `Int32Array` indexed by `MidiEventTypeCode` (19 codes, one per `MidiEvent.type` tag; `MidiEventTypeCodes.buildFilter` / `buildFilterFromAlphaTabTypes`) to the worker; `clearMidiEventsFilter()` sends an empty one. Without a selected type the render loop records nothing, so the subscription costs nothing when unused.
+
+**Recording and report.** After each `MidiSequencer.advance` of the render loop, the handler walks the dispatched index range (`eventIndex`, `eventAt`) and queues the events whose type passes the mask, tagged with the output frame of their block. On each played-frames report of the current epoch, the queued events the output has reached are sent as one `alphasynth.midiEventsPlayed` batch in dispatch order (ascending tick). A flush (seek, pause, stop, load, preview start/end) drops queued events whose audio will not be heard; alphaTab clears its queue on seek alike. In external-clock mode the events dispatched by an `externalTimeUpdate` are reported at once. The main thread hands each batch to the `midiEventsPlayed` emitter and to the `MidiEventsListener` installed with `setMidiEventsListener`.
+
+**Application events and explicit metronome clicks.** The MIDI model carries two event kinds for hosts:
+- `userEvent` (`channel`, opaque `id` and `value`): never rendered, reported at its tick through `midiEventsPlayed` when its type is selected. alphaTab maps `AlphaTabRest` onto it (`fromAlphaTabType(0xf1)` → `UserEvent`).
+- `metronomeClick` (`key`, `velocity`, `beatInBar`, `durationTicks`): when the loaded events contain clicks (`MidiSequencer.hasMetronomeClicks`), they are the metronome — the sequencer generates no grid from the time-signature map — and the count-in aligns to them (`findMetronomeClick`). alphaTab places `AlphaTabMetronome` events bar by bar, so pick-up bars keep their beat numbers; `MidiSequencer.metronomeClick(tick, beatInBar, durationTicks)` builds one with the default click key and accent velocity.
+
+**alphaTab type mapping.** `MidiEventTypeCodes.fromAlphaTabType(alphaTabType: number)` maps alphaTab's `MidiEventType` values (0x80 = `NoteOn`, 0x90 = `NoteOff`, 0xb0 = `ControlChange`, 0xc0 = `ProgramChange`, 0xe0 = `PitchBend`, 0x51 = `TempoChange`, 0x58 = `TimeSignature`, 0xf2 = `AlphaTabMetronome` → `MetronomeClick`, 0xf1 = `AlphaTabRest` → `UserEvent`, 0x60 = `PerNotePitchBend` → `NoteBend`); other alphaTab-only types (`EndOfTrack`, deprecated `SystemExclusive` / `Meta`) return `-1` and are dropped by `buildFilterFromAlphaTabTypes`.
+
+**Granularity.** Events are tagged with their 128-frame render block and reported at the next played-frames report after it (web: one per 1024-frame chunk), so a batch lags the audio by at most one report interval.
+
+---
+
+## Transposition
+
+Two additive per-channel key-shift layers (alphaTab `TinySoundFont`): the song layer (`SynthPlayer.applyTranspositionPitches(Map)`, replaced as a whole) and the live layer (`setChannelTranspositionPitch(channel, semitones)`). The worker keeps them in a `ChannelTransposition`, which `MidiSequencer` reads at dispatch: the key of every note-on, note-off and per-note bend gets `song + live` added before the synthesizer sees it, so the shifted key also selects the sample zone (a different sample on multi-sampled presets, unlike a cents offset). The live layer is ignored on percussion channels (channel 9 of every port). A change moves the sounding voices of non-percussion channels by the difference (`Synthesizer.shiftVoiceKeys`: the voice key changes, so they re-pitch from the next block in their zone and later note-offs still match). `resetChannelStates` clears both layers; the exporter's `channelTransposition` is the song layer. The core `ISynthesizer.setTranspose` cents offset is not used by the player.
+
+---
+
+## One-Time MIDI Preview (editing context)
+
+`SynthPlayer.playOneTimeMidi(events, tempoMap, timeSigMap, ticksPerBeat, durationTicks)` auditions a short MIDI passage (e.g. click-to-preview a beat from a score editor) on top of the already-loaded main soundbank, then returns the editor cursor to where it was (alphaTab `playOneTimeMidiFile`).
+
+**Main playback.** Active main playback (count-in, playing, finish ramp) is paused first like alphaTab's `pause()`: `stateChanged(Paused, stopped=false)` is sent and the main tick the output had reached (or the tick a count-in leads into) is remembered. A pending pause fade completes with its best known position.
+
+**`GenerationPhase.OneTime = 6`.** On first transition out of `Idle` / main playback:
+1. Capture `_savedMainTick` (main MIDI contents stay held by `_savedEvents` from the original `loadMidi`).
+2. Silence the metronome for the duration of the preview (hard-silent; editing context has no use for it).
+3. Load the preview MIDI through `_loadMidiIntoSequencer` so `_endTicks` / `_endSamples` / `_endTimeMs` reflect the preview bounds; flush the output; emit `previewChanged(true)` (the first preview only). No `stateChanged` and no `positionUpdate` are sent while the preview plays: both describe the main song (alphaTab semantics).
+4. Start the render loop. Loop / range / count-in / finish-ramp branches are all guarded with `_phase !== OneTime` so the preview runs end-to-end without interference.
+
+**Natural end (no finish ramp).** When `_sequencer.advance(...)` reports end during `OneTime`, the render loop writes one final block with the 64-sample micro fade-out applied (prevents a click from `resetForSeek` killing voices), stops generating (`GenerationPhase.OneTimeDrain = 7`) and lets the output play the buffered tail. When the output reports every generated frame, `_restoreMainAfterOneTime` reloads the main MIDI from `_savedEvents`, seeks the sequencer to `_savedMainTick` with CC replay (restoring past program changes, pitch bend, CC state), restores metronome volume, flushes the ring, and emits `oneTimeFinished` + `previewChanged(false)` + a seek-flagged `positionUpdate` carrying `_savedMainTick` and the main `endTick`. Main playback is **not** auto-resumed — the host re-engages playback deliberately.
+
+**Zero duration.** A preview with `durationTicks` 0 (every event at tick 0, e.g. a rest) is loaded with a one-tick duration, so the sequencer reports its end after the first block and the usual `OneTimeDrain` → `oneTimeFinished` path restores the main song.
+
+**Re-entrance.** A second `playOneTime` while already in `OneTime` calls `resetForSeek()` to kill the current preview's voices, keeps the original `_savedMainTick`, and loads the new preview. Only the latest preview's natural end fires `oneTimeFinished`; the first preview is silently replaced.
+
+**Host-cancel.** `alphasynth.stop` during a preview follows the normal stop path (reload main MIDI, rewind to the range start, `previewChanged(false)`, `stateChanged(stopped=true)`). `alphasynth.pause` ends the preview and restores the main MIDI at `_savedMainTick` with `stateChanged(false)` (alphaTab reports that pause) + `previewChanged(false)` + a seek-flagged `positionUpdate`. **No** `oneTimeFinished` fires in either case — that event is reserved for natural end. `play` is ignored while a preview runs (alphaTab state is `Playing`). `alphasynth.seek` / `seekTime` during a preview only replace `_savedMainTick` (clamped into the playback range).
+
+**Playback speed.** Global `_playbackSpeed` applies to the preview exactly as it does to main playback; no special case.
+
+**Out of scope.** Phase 6 external-media sync is explicitly not reachable concurrently with a preview — behaviour there is undefined until that phase lands. Count-in has no one-time variant: the preview's render loop never enters the count-in branch.
+
+---
+
+## Audio Exporter (offline rendering)
+
+alphasynth2 exposes a pull-based chunked offline audio exporter that coexists with live playback. Three layers, all in `packages/alphasynth/src/player/`.
+
+**Layer 1 — `AudioExporterCore` (sync).** Wraps a dedicated `Synthesizer` + `MidiSequencer` with no shared state against the live-playback instance. Lifecycle: `loadSoundBanks(buffers)` → `loadMidi(events, tempoMap, timeSigMap, ticksPerBeat, durationTicks)` → `applyOptions()` → `render(samplesRequested): AudioExportChunk | null` (loops to `null`) → `destroy()`. Block size matches the synthesizer's internal `ControlBlockSize` (64 samples) for sample-accurate event dispatch. `applyOptions()` computes the playback-range sample boundary once so the render loop does not re-evaluate the range per block. `WavExporter` iterates this core into `WavWriter`; the offline WAV renderer and the worker-dispatched exporter share one render path.
+
+**Layer 2 — `SynthWorkerHandler` dispatch.** A `Map<number, AudioExporterCore>` keyed by `exporterId` holds one isolated core per concurrent export. Three handlers — `_handleExporterCreate`, `_handleExporterRender`, `_handleExporterDispose` — respond to `alphasynth.exporter.{create,render,dispose}` messages with `alphasynth.exporter.{created,rendered,error}` replies. try/catch wraps every entry so malformed requests become `exporter.error` replies rather than a dead worker. Per-reply render is capped at `_exporterMaxMillisecondsPerReply = 1000` ms; a longer request is sub-chunked internally and produces several `rendered` replies so concurrent live playback is not starved.
+
+**Layer 3 — `AudioExporter` Promise facade (`@async`).** Main-thread class with `render(milliseconds): Promise<AudioExportChunk | null>` and `destroy(): void`. A second `render` while the first is in flight rejects with `Error('render already in progress')`. An `exporter.error` reply rejects the in-flight Promise; if no render is pending when the error arrives it is stored and the next `render` call rejects with it. No `async`/`await` keywords — Promises are constructed explicitly so the transpiler emits Kotlin `suspend fun` / C# `Task`-returning methods (alphaTab precedent; the `@async` TSDoc tag flags Promise-returning methods for the transpiler).
+
+**Bank-source handling — one policy, two paths.** The exporter's bank bytes come from either the live handler's cache (inherit path) or caller-supplied buffers (supply path). `SynthWorkerHandler._loadedBankBuffers: Array<ArrayBuffer>` is populated in `_handleLoadBank` via a `.slice(0)` clone (the live synth consumes the transferred buffer, the cache retains the clone) and purged in `_handleRemoveBank`. When `options.soundFontBuffers` is empty and `inheritBanks === true`, the handler clones each cached bank for the isolated synth. Caller-supplied buffers (transferred across `postMessage`) always win over inherited ones. If `inheritBanks === true` AND the cache is empty AND no buffers are supplied, the create call produces an `exporter.error`.
+
+**API.** `SynthPlayer` exposes a Promise facade as the primary entry plus the underlying raw protocol calls for hosts that drive the exporter directly:
+
+- `createAudioExporter(options, events, tempoMap, timeSigMap, ticksPerBeat, durationTicks): Promise<AudioExporter>` — `@async` primary entry. Returns an `AudioExporter` whose `render()` Promise yields each chunk.
+- `createAudioExporterCallback(...)`, `renderAudioExporter(id, ms)`, `disposeAudioExporter(id)` — raw protocol entry points for hosts that prefer to own the id and drive the worker directly. Worker replies are demultiplexed internally to the Promise facades; there is no public observation event surface for exporters because each render is a single producer/consumer pair (already covered by the Promise).
+
+New exported `@record` types: `AudioExportOptions`, `AudioExportChunk`. The chunk's `currentTick` / `currentTimeMs` report the START of the rendered region (pre-render position); `nextTick` is the tick after the chunk. alphaTab's `currentTime` is the chunk start too, but its `currentTick` is the end-of-chunk tick — an adapter maps that to `nextTick`. `null` is the terminal-chunk sentinel (not `undefined` — follows the established alphasynth2 nullable-record convention). The six new protocol variants (`alphasynth.exporter.create/render/dispose` + `created/rendered/error`) follow the flat-field shape of `alphasynth.loadMidi`.
+
+**`AudioExportOptions.playbackSpeed`** (Phase 6c) applies the Phase 1 speed machinery per-export by forwarding the value to `AudioExporterCore.applyOptions → sequencer.setPlaybackSpeed`. A 1.5× render produces `native_duration / 1.5` output samples with the song-content-per-sample ratio scaled (pitch shifts ~+7 semitones — no PSOLA). `1.0` preserves Phase 5 behaviour exactly (unit-test-pinned). The render loop derives its range-end check from `sequencer.currentSample` rather than a parallel counter so speed ≠ 1 doesn't drift the exit condition.
+
+---
+
+## External Clock Mode (Phase 6a — backing track / video sync)
+
+`PlaybackMode` (numeric enum in `packages/alphasynth/src/player/PlaybackMode.ts`) selects whether synth time is driven by output-consumed frames (`Synthesized = 0`) or by an external media element such as `<audio>` / `<video>` (`ExternalClockOnly = 1`). A third value `ExternalClockMixed = 2` is reserved for a future simultaneous-playback mode where synthesised MIDI mixes with backing-track audio while still following the external clock; Phase 6a rejects it explicitly.
+
+**Two orthogonal gates on `SynthWorkerHandler`** (deliberately not a single mode boolean, so the future mixed mode is additive rather than a rewrite):
+
+| Gate | Field | Controls |
+|------|-------|----------|
+| Audio generation | `_audioGenerationEnabled` | render loop `synthesize()` + ring-buffer writes; `noteOn` voice allocation |
+| Position source | `_positionSource` (`SequencerOutput` / `ExternalMedia`) | origin of `currentTick` — either output-consumed frames or external-time updates |
+
+`Synthesized` uses `{ true, SequencerOutput }`; `ExternalClockOnly` uses `{ false, ExternalMedia }`; the reserved `ExternalClockMixed` would use `{ true, ExternalMedia }`.
+
+**No `ISynthesizer` change.** Mute is handled at the handler layer: the render loop early-returns when `_audioGenerationEnabled === false`, and sequencer-driven `noteOn` dispatch is gated by `MidiSequencer.setNoteOnEnabled(false)` which suppresses voice allocation while still forwarding every channel-state event (CC, program, pitch-bend, tempo, timesig, resets, metronome) so the synth's channel model stays correct on mode flip or seek.
+
+**External-time update path.**
+- `SynthPlayer.updateExternalTime(timeMs)` → worker `_handleExternalTimeUpdate(timeMs)`.
+- **Small forward delta** (`< 100 ms`) → `MidiSequencer.advance(synth, samples)` so the Phase-2 main-thread dispatcher sees CCs in natural order.
+- **Large forward / backward delta** → `MidiSequencer.seek(tick, synth)` with full CC replay (video-scrub parity).
+- Every update emits a `positionUpdate` with `isSeek` set on the scrub path.
+
+**Identity mapping (Phase 6a, no sync points installed)** — `MidiSequencer.syncTimeToTick(ms)` treats external ms as synth ms and feeds the `TickSampleConverter` directly. Still the default when `updateSyncPoints([])` (or never called).
+
+**Sync-point interpolation (Phase 6b)** — when the host installs a `BackingTrackSyncPoint[]` array via `SynthPlayer.updateSyncPoints(points)`, the sequencer routes all external-clock mapping through `SyncPointMath`, a pure piecewise-linear interpolation helper. Each sync point carries a sync-time / synth-time pair (plus BPM and bar metadata for UI cursor-animation speed that alphaTab's `PositionChangedEventArgs` consumes). For a sync-time lookup `t`:
+
+- Before the first anchor: linearly interpolate from `(0, 0)` to the first sync point so the mapping is continuous at the origin even if the host doesn't supply an explicit `(0, 0)` anchor.
+- Between adjacent anchors `(syncA, synthA)` and `(syncB, synthB)`: `synthT = synthA + (t - syncA) / (syncB - syncA) × (synthB - synthA)`.
+- Past the last anchor: linearly interpolate to the tail boundary `(backingTrackDurationMs, songEndMs)` when `setBackingTrackDuration` was provided; otherwise extrapolate the last segment's slope.
+
+Sync points are defensively sorted by `synthTick` ascending on installation so hosts can supply them in any order. `SyncPointMath` exposes `syncTimeToSynthTimeMs` (forward, used in the handler's `_handleExternalTimeUpdate`) and `synthTimeToSyncTimeMs` (inverse, reserved for host-side lookups). The worker reasons in *synth-time* for all advance / seek decisions, so the sequencer's internal tick/sample math stays independent of the backing-track timeline — only the entry-point conversion uses sync points.
+
+**External-time update hot path under Phase 6b.** `_handleExternalTimeUpdate(timeMs)`:
+1. Maps `prevSyncMs` and `timeMs` through `syncTimeToSynthTimeMs` to get `prevSynthMs` and `synthTimeMs` (true synth-time; sync-point-aware).
+2. `syncDeltaMs = timeMs - prevSyncMs` drives the scrub-vs-continuous decision. The threshold is `100 ms × _playbackSpeed` — the backing track element plays at rate `_playbackSpeed`, so syncDelta ticks up `_playbackSpeed × wall-clock`, and scaling the threshold keeps "user is scrubbing vs watching" detection in user-felt wall-clock terms regardless of speed.
+3. `synthDeltaMs = synthTimeMs - prevSynthMs` drives the `sequencer.advance(samples)` magnitude. Sequencer speed is locked at 1.0 in external mode (see "Playback speed" below) so `samples = synthDelta × sampleRate / 1000` consumes exactly the song-samples the external clock dictates.
+4. `positionUpdate.currentTime = synthTimeMs / _playbackSpeed` — alphaTab parity. User-domain time = true synth-time divided by speed, so UI progress bars measured in wall-clock scale correctly with the backing-track's `playbackRate`. `currentTick` is always the true song-tick — piano-roll / note-highlight UIs anchored on song content move with song content, unaffected by speed.
+5. Phase 6a identity mode at speed=1: `syncTimeToSynthTimeMs(x) === x`, `currentTime === timeMs`, behaviour is byte-for-byte what Phase 6a shipped.
+
+**Playback speed in external mode (alphaTab convention).** The backing-track element's `playbackRate` property (set via `IExternalMediaHandler.setRate` / `ExternalMediaBridge`) is what actually time-stretches the audio. The worker's `_playbackSpeed` field mirrors that value for reported-time scaling and scrub-threshold scaling. On mode transition:
+- **Entering `ExternalClockOnly`** — sequencer speed is forced to 1.0 so `advance(samples)` consumes exactly the synth-samples the external clock asks for. The handler's `_playbackSpeed` remains at the user's last-requested value.
+- **Exiting to `Synthesized`** — sequencer speed is restored to the handler's `_playbackSpeed`, so synthesized playback resumes at the user's rate.
+- **`setPlaybackSpeed` while in external mode** — updates the handler's `_playbackSpeed` (for reporting + threshold), rescales `_endTimeMs`, and emits a fresh `positionUpdate` so the UI sees the new speed immediately. The sequencer is NOT touched.
+
+**Mid-playback `updateSyncPoints` (alphaTab parity).** When the host installs a new sync-point table while external-clock playback is live, the mapping between the current external-clock time and the synth song-tick changes. The worker emits a fresh `positionUpdate` right after `setSyncPoints` (mirroring alphaTab's `this.tickPosition = this.tickPosition;` self-assign in `BackingTrackPlayer.updateSyncPoints`) so editor UIs that tweak sync points see immediate cursor feedback without waiting for the next `timeupdate`. In Synthesized mode the sync-point table is unused, so no re-emit fires.
+
+**Protocol variants (main → worker).**
+- `alphasynth.setPlaybackMode { mode }` — flips the gates and kills voices + flushes the output. **Does not emit `stateChanged`** — mode is orthogonal to play state; the external media bridge's play/pause drives subsequent state transitions. If the host was mid-playback under synthesized mode, they conceptually stay "playing" under the external clock.
+- `alphasynth.externalTimeUpdate { timeMs }`
+- `alphasynth.setExternalRate { rate }` — informational (media stretches itself; worker does not touch `_playbackSpeed` in external mode).
+- `alphasynth.setBackingTrackDuration { durationMs }` — tail boundary for the Phase 6b piecewise-linear map.
+- `alphasynth.externalSeek { timeMs }` (worker → main) — media position to seek to after a worker-initiated move (see *End, loop and range*).
+- `alphasynth.setLogLevel { level }` — worker log threshold.
+- `alphasynth.updateSyncPoints { syncPoints }` — Phase 6b: installs / replaces the `BackingTrackSyncPoint[]` table. Empty array restores Phase 6a identity mapping.
+
+No worker → main additions: `SynthPlayer` drives the external handler directly on `play / pause / seek`.
+
+**End, loop and range in ExternalClockOnly.** There is no render loop, so every `externalTimeUpdate` ends with `_checkExternalFinish` (alphaTab `BackingTrackPlayer.checkForFinish`): while playing, once the external clock's tick reaches the playback range end (or the song end) the worker sends `finished`, then either loops (seek to the range start, seek-flagged `positionUpdate`, playback continues) or stops (`_resetToStopped`, `stateChanged(stopped)`). Seeks, the rewind of a stop and loops also send `alphasynth.externalSeek { timeMs }` — the range-start position mapped through the sync points — which `SynthPlayer.externalSeekRequested` surfaces and `ExternalMediaBridge` applies to the media handler (alphaTab `seekTo`); the bridge also pauses the handler whenever the player leaves the playing state. `_countInVolume` is stored but never acted on; the metronome is silenced; count-in is skipped by `_handlePlay`. A paused player does not finish.
+
+**Web-only host integration.** `packages/alphasynth/src/webaudio/IExternalMediaHandler.ts` wraps an `HTMLAudioElement` / `HTMLVideoElement`. `ExternalMediaBridge` forwards `timeupdate` → `updateExternalTime`, `ratechange` → `setExternalRate`, `ended` → `player.stop()`, and `durationchange` → `setBackingTrackDuration`. `AudioEngine.setExternalMediaHandler(handler | null, media?)` attaches / detaches the bridge and flips the mode. The audio node stays connected across transitions (plays silence while external mode is active).
+
+**Sub-beat precision caveat.** Browser `timeupdate` fires at 4–60 Hz with ~100 ms granularity on some platforms. Hosts needing finer cursor highlighting can synthesise timestamps via `requestAnimationFrame` + `media.currentTime` and call `SynthPlayer.updateExternalTime` directly — the bridge is convenience, not a requirement.
+
+**Sync-point authority.** The 7-field `BackingTrackSyncPoint` record (`synthTick`, `synthTime`, `synthBpm`, `syncTime`, `syncBpm`, `masterBarIndex`, `masterBarOccurence`) matches alphaTab's on-the-wire shape so GPIF / alphaTex hosts can forward points without translation. Only `syncTime` and `synthTime` are consumed by the interpolation math today; `synthBpm` / `syncBpm` are reserved for cursor-animation-speed feedback to the host, and `masterBarIndex` / `masterBarOccurence` are reserved for alphaTab's bar-level cursor (passed through unchanged so a host can echo them back via position callbacks when that phase ships).
+
+**Phase 6c — self-generated backing-track sync demo (playground).** End-to-end verification harness that composes the exporter, external-clock mode, and sync-point interpolation into one round-trip:
+
+1. Split the loaded MIDI at its midpoint tick.
+2. Call `createAudioExporter` twice with disjoint playback ranges and distinct speeds (first half @ 1.5×, second half @ 0.75×). The `AudioExportOptions.playbackSpeed` field forwards into the isolated sequencer so each render produces `range_duration / speed` output frames.
+3. Concatenate the two chunk streams into a single WAV, wrap it in an `<audio>` element.
+4. Install three anchors — `(0, 0, tick=0)`, `(segADurationMs, midSynthMs, tick=midTick)`, `(totalSyncMs, endSynthMs, tick=endTick)` — via `updateSyncPoints` and call `setBackingTrackDuration(totalSyncMs)` so the tail-interval fallback never fires.
+5. `setPlaybackMode(ExternalClockOnly)`, `audio.play()`, and rAF-interpolate `audio.currentTime` into `updateExternalTime` for smooth cursor motion.
+
+The manual verification is audible + visual: segment A sounds faster + higher-pitched (1.5× speed, no pitch preservation); segment B sounds slower + lower-pitched. Piano-roll cursor tracks song content — cursor advances fast through segment A (reaching `midTick` at wall-clock `segADurationMs`), slow through segment B, and each note highlight lines up with the audible note. A slope bug in `SyncPointMath` would surface as cursor drift that differs between segments; a constant offset would drift uniformly. Teardown (toggle-off) pauses the `<audio>`, revokes the ObjectURL, clears sync points, and flips back to `Synthesized` mode.
+
+---
+
+## Enumerations (`packages/alphasynth/src/core/core/SynthTypes.ts`)
+
+- **`GeneratorType`** — 61 slots per SF2 §8.1.3 (0 = `StartAddrsOffset` … 60 = `EndOper`)
+- **`LoopMode`** — `NoLoop = 0`, `Loop = 1`, `LoopUntilRelease = 3`
+- **`EnvelopePhase`** — `Delay | Attack | Hold | Decay | Sustain | Release | Done`
+- **`InterpolationMode`** — `None = 0` (nearest), `Linear = 1` (default), `Cubic = 2` (4-point Catmull-Rom); public, exported from the barrel
+- **`SampleLinkType`** — `MonoSample`, `RightSample`, `LeftSample`, `LinkedSample` (and ROM variants)
+- **`TransformType`** — `Linear = 0`, `AbsoluteValue = 2`
+- **`SoundBankFormat`** — `Sf2 = 0`, `Sf3 = 1`
+
+---
+
+## SF2 Parsing & Region Resolution
+
+### RIFF Parser (`Sf2Reader`)
+
+`Sf2Reader` performs a synchronous, single-pass parse of the entire SF2/SF3 `ArrayBuffer` into a raw hydra (`RawSf2Data`). SF3 is detected from the `sfSampleType` compressed flag (bit 4) of the sample headers; a version-3 file without per-sample flags whose pool starts with `OggS` counts as fully compressed, and a version-2 file whose first sample points happen to spell `OggS` stays SF2. Uncompressed samples inside an SF3 read the PCM pool like SF2. The `sm24` chunk is kept (`RawSf2Data.sm24Data`) only for `ifil` ≥ 2.04, SF2, and a size covering every `smpl` point; the bank then reads samples through `Sf2SampleData24` (`smpl + sm24 / 256`, still on the 16-bit scale) and otherwise keeps the plain 16-bit `Sf2SampleData`. `Sf2Reader.validate` (called by `Sf2SoundBank.load`) rejects structurally unsound files with a descriptive `Error` (SF2 §3.3): missing `ifil`/mandatory hydra chunks, record-size remainders, fewer than two `phdr`/`inst` records, non-monotonic or out-of-range bag/generator/modulator indices, `sampleID` at or beyond the terminal `shdr`. The hydra structs (`RawPresetHeader`, `RawBag`, `RawModulator`, `RawGenerator`, `RawSampleHeader`, `RawInstrumentHeader`) are minimal data classes with no business logic.
+
+### Region Resolver (`Sf2RegionResolver`)
+
+Converts raw hydra data into flat, resolved `Sf2Region` arrays per preset (SF2 §8.5 merge rules):
+
+1. **Generator merge order**: defaults → instrument global zone → instrument local zone → preset global zone (additive offsets) → preset local zone (additive offsets).
+2. **Modulator merge**: see "Modulator Evaluation" below — invalid modulators dropped, instrument modulators replace identical defaults (matched by the (srcOper, destOper, amtSrcOper) triple; the transform is not part of the identity, as FluidSynth `fluid_mod.c:750-757`), preset modulators de-duplicated and added on top, linked chains appended.
+3. **Zone structure** (SF2 §7.3-§7.9): a `keyRange` that is not the first generator and a `velRange` that is neither first nor directly after `keyRange` are ignored; generators after `Instrument`/`SampleID` are ignored; only the first zone may be global, later zones without the terminal generator are dropped; presets without zones are ignored; of presets with identical bank/program the first wins.
+3a. **Samples and stereo**: one region per instrument zone. Left and right zones of a stereo pair are voiced independently from their own `shdr` and generators (pan, key range, tuning come from the font, as FluidSynth); nothing is synthesised from `wSampleLink`. Samples with the ROM bit (15) or unknown `sfSampleType` flags are skipped. Root key: `OverridingRootKey`, else `byOriginalPitch`, where 128-255 mean 60.
+4. **Key/velocity ranges**: stored as `[lo, hi]` pairs on each region; used by `Sf2Preset.findRegions` for O(n) linear scan.
+
+### Bank & Preset Lookup (`SoundBankManager`)
+
+`SoundBankManager` holds a list of loaded `ISoundBank` instances. Lookup precedence: last-loaded bank wins.
+
+**GM fallback chain (melodic):**
+1. `(bank, program)` — exact match
+2. `(0, program)` — bank 0, same program
+3. `(0, 0)` — bank 0, program 0
+
+**Percussion fallback chain (channel 9 or bank 128):**
+1. `(128, program)`
+2. `(128, 0)`
+
+### SF3 Lazy Decoding
+
+SF3 files store samples as OGG/Vorbis streams instead of raw PCM. Each SF3 region's sample is decoded into a `DecodedSampleData` instance. `Sf2SoundBank.decodeSamplesForPreset` iterates matching regions and decodes each unique sample on demand. If a note-on fires before a required sample is decoded, the voice is silently dropped (no crash, no glitch).
+
+**Incremental decode in the worker.** `alphasynth.decodeSamples` only enqueues requests (the metronome preset first, then the requested presets in order). `SynthWorkerHandler._decodeSlice` then runs once per event-loop turn (`scheduleTimeout`) and spends at most `decodePacketsPerSlice` work units (default 48; one unit is one Vorbis audio packet, container parsing costs `VorbisDecodeJob.ContainerCost` and header parsing `SetupCost`, both indivisible) on the head request, so credit-driven rendering and control messages run between slices. `IOggVorbisDecoder.beginDecode` returns an `IOggVorbisDecodeJob` (`step(budget)`, `isDone`, `result`); `decode` is the one-shot wrapper over the same job (`VorbisDecoder`) and `OggVorbisOneShotJob` adapts decoders that cannot resume. `SampleDecodeRequest.maxPackets` bounds a call; the stream in flight is carried across calls in `resumeJob`/`resumeSample` (one stream at a time, `SoundBankManager` stops at the first bank that reports pending work), so a request resumes in the middle of a stream and `pendingStreams === 0` completes it. `maxStreams` remains as a coarser bound. `handler.pendingDecodeRequests` exposes the queue length. **The worker derives the requests itself.** `DecodeRequestPlanner.fromEvents(events, portCount)` (one request per bank/program of a channel that plays a note; percussion presets restricted to the played keys) runs on every `loadMidi`, on every `playOneTime` preview, and on `loadBank` when a MIDI is loaded, so SF3 playback needs no host-built request; `SynthPlayer.decodeSamples(requests)` stays available for extra presets and is idempotent (an already decoded stream is not decoded again). The exporter keeps its own scan (`AudioExporterCore._decodeSf3Presets`, all keys of the percussion preset, so the metronome key is covered). Playback started while requests are pending holds rendering (`_awaitingDecode`; position and state events still flow) until the queue drains, matching the synchronous load of FluidSynth and alphaTab; a decode requested during playback does not hold rendering, and notes of presets still decoding are dropped as above. Without a decoder (`new SynthWorkerHandler()`), SF3 banks are rejected at `loadBank` and decode requests are ignored. Bad Apple (23 presets, desktop node): slices p50 1.4 ms, p99 3.3-3.9 ms, max 6.3-6.6 ms (the indivisible setup of the largest stream), none above 10 ms, total 0.41 s; the handler call itself returns in 0.1 ms. The PCM is bit-identical to the one-shot decode (sha256 over all 1037 FluidR3 SF3 streams unchanged). Lower `decodePacketsPerSlice` on slow devices; every slice costs one `setTimeout(0)` turn.
+
+`SoundBankManager.decodeSamples` is the decode-prefetch entry point used by `WavExporter._decodeSf3Presets` and `SynthWorkerHandler`. It resolves the requested `(bank, program)` through `findPreset` BEFORE broadcasting to each loaded bank, so the prefetch covers whichever preset the matching GM fallback would actually select at `noteOn` — not the literal pair the caller asked for. Without this resolution step, a MIDI file requesting a preset absent from the sound bank (e.g. `(1, 80)` with an SF3 that only has `(0, 80)`) would decode nothing, the runtime fallback to `(0, 80)` would return a preset whose samples are still un-decoded, and every affected note would silently drop at the `isReady()` gate.
+
+`DecodedSampleData.setData()` allocates 4 extra samples beyond the decoded length (zero-padded). This prevents NaN poisoning: the oscillator's Catmull-Rom interpolation reads up to `sampleEnd + 2`, and without padding, out-of-bounds reads return `undefined` → NaN → permanent silence via poisoned reverb/chorus delay lines.
+
+Differences from SF2 sample addressing in SF3:
+- Sample offsets are in bytes (not 16-bit words).
+- Loop points are 0-based relative to the sample start (not absolute pool positions).
+
+### OGG/Vorbis Decoder (`src/audio/ogg/`)
+
+A from-scratch Vorbis I decoder implementing the [Vorbis I specification](https://xiph.org/vorbis/doc/Vorbis_I_spec.html). Each decode is self-contained: it parses the OGG container, processes three Vorbis header packets, then decodes all audio packets into 16-bit signed PCM. `VorbisDecoder.beginDecode()` returns the resumable `VorbisDecodeJob` (the state machine and all decode logic); `decode()` steps one to completion.
+
+**Pipeline per audio packet:**
+
+```
+bitstream → mode/window flags
+         → floor decode (piecewise-linear spectral envelope via Floor1)
+         → residue decode (spectral detail via partition cascade)
+         → floor × residue = spectrum
+         → IMDCT (frequency → time domain)
+         → windowing (asymmetric raised-cosine with flat center)
+         → overlap-add with previous packet
+         → float → Int16 PCM output
+```
+
+**Key components:**
+
+| File | Spec section | Responsibility |
+|------|-------------|----------------|
+| `OggReader` | Appendix A | OGG page demuxing, CRC-32 verification, packet reassembly |
+| `VorbisBitReader` | §2 | LSB-first bit extraction with 24-bit accumulator |
+| `VorbisCodebook` | §3 | Huffman decode (fast table of up to 12 index bits + overflow list), VQ vector lookup |
+| `VorbisFloor1` | §7.2 | Amplitude curve: delta-encoded control points → inverse dB table |
+| `VorbisResidue` | §8.6 | Partition cascade with interleaved classification/data passes |
+| `VorbisMdct` | — | Inverse MDCT via split-radix FFT (ported from stb_vorbis) |
+| `VorbisLookupTables` | §4.3, §9.2 | Block windows, floor inverse dB table, OGG CRC table |
+
+**Implementation notes:**
+- Huffman codewords are assigned in entry-index order per spec §3.2.1 (not length-sorted canonical order).
+- Block windows are pre-computed for all 5 transition types (1 short, 4 long) at decode start.
+- The overlap-add tracks packet start/valid/total indices matching the spec §4.3.1 window boundaries.
+- Floor1 `_renderFloor` must update `lx`/`ly` before breaking out of the segment loop, otherwise the flat fill overwrites the last Bresenham segment.
+- Floor1 `decode()` returns a `slice()` (copy), not `subarray()` (view), to prevent aliasing when the same floor instance serves multiple channels.
+- Ordered codebook parsing reads the 5-bit initial codeword length per spec §3.2.1 (`readBits(5) + 1`).
+- The decoder is synchronous and runs off the audio thread; results are cached in `DecodedSampleData`. Per-sample transient allocation is dominated by the codebook decode tables (~0.4 MB for a typical sample); the fast table index width is capped at 12 bits because a 15-bit table costs 128 KB per codebook, and a typical FluidR3 sample holds ~35 codebooks.
+- SF2 banks keep the whole file resident: `Sf2SampleData` views the `smpl` chunk without copying, and `smpl` is ~100% of a typical file, so copying the pool would not reduce resident memory (FluidR3Mono_GM.sf2: 118.6 MB file, 124 MB buffers). SF3 keeps the compressed file (13.9 MB) plus decoded PCM for the presets requested.
+
+---
+
+## Synthesis Pipeline
+
+### Per-Block Rendering (`Synthesizer.synthesize`)
+
+```
+for each 64-sample block:
+  zero scratch L/R and send buffers
+  for each active voice:
+    voice.processBlock()        ← updateParameters (control rate), then the stages below
+    if voice is done → return to pool
+  sanitize send buses, effects chain processes scratch L/R
+  interleave scratch into output buffer, applying master-gain ramp sample-by-sample
+```
+
+#### Master-Gain Ramp
+
+`Synthesizer` maintains a linear gain ramp state machine (`_masterGain`, `_masterGainStep`, `_masterGainSamplesLeft`) that is applied during the interleave step. The API is:
+
+- `startMasterRamp(target, durationSamples)` — begin a ramp from the current gain to `target` over `durationSamples` samples; `durationSamples = 0` snaps immediately.
+- `isMasterRampComplete` — true when the ramp has reached its target (safe to pause the sequencer).
+
+The ramp is used by `SynthWorkerHandler` in several `GenerationPhase` transitions:
+
+**Pause** (`PauseFade` phase) does not use the master ramp: generation stops, the sink is flushed with an 80 ms consumer-side fade, and when the output reports the frames played through the fade the handler calls `resetForSeek()` then `seek(tick, synth)` to that position (what was actually heard, not the generation position ahead in the sink). The `seek(tick, synth)` form replays past CC / program / pitch-bend / SysEx events so the channel state is preserved across pause-resume (see "Seek Reset" below).
+
+**End-of-song** (`FinishRamp` → `FinishDrain`): when the sequencer finishes or a range boundary is reached, ramp to 0 → when complete, transition to `FinishDrain` — commit the last chunk, stop generating but do NOT flush. The output drains the remaining ramp audio. When `onSamplesPlayed` reports all frames consumed, `_handlePlaybackFinished` fires.
+
+**Loop** (stays in `Playing`): when `_loopEnabled` and the sequencer finishes, the render loop applies a micro fade-out (64 samples ≈ 1.5ms) to the last block, then seamlessly loops — no flush, no master ramp, no phase change.
+
+**One-Time preview** (`OneTime` phase): when the preview sequencer finishes, the render loop applies the same 64-sample micro fade-out (hard cut, no ramp), restores the main MIDI from `_savedEvents`, seeks back to `_savedMainTick` with CC replay, then returns to `Idle`. See the "One-Time MIDI Preview" section below.
+
+**Play**: snap to 1.0 immediately (duration 0).
+
+The fast path (gain = 1.0, no ramp in progress) has no overhead — the inner loop is unchanged.
+
+### Voice DSP (`Voice.processBlock`)
+
+Once per call: `updateParameters`; filter coefficients from `_filterFc` + mod-env/mod-LFO snapshots of the previous block end (recomputed only when cutoff or Q changed); linear ramp of the base gain (`_initialAttCB × _mixVolume`) from the previous call's value; when portamento is idle and the vibrato-LFO, mod-LFO and mod-env pitch depths are 0, one pitch for the whole call.
+
+The samples are then rendered in chunks of at most `ControlBlockSize`, **stage by stage**, each stage writing a whole chunk into `VoiceRenderBuffers` (one instance shared by all voices of a `VoicePool`):
+1. **Envelopes / LFOs.** The volume envelope is rendered per sample (`Envelope.renderBlock`: in-phase runs in tight loops, constant stretches as fills, only the phase-transition sample through `process()`). The mod envelope and the two LFOs are rendered per sample only when a per-sample destination uses them (pitch depth ≠ 0, or mod-LFO tremolo); otherwise `advance(n)` steps them in closed form and only the block-boundary values are read (filter cutoff).
+2. **Pitch** (modulated voices only): base + portamento + bend + vibrato/mod-LFO/mod-env terms per sample into `VoiceRenderBuffers.pitch`.
+3. **Oscillator** (`Oscillator.render`) advances the playhead by `increment` (fractional), computed once per chunk or per sample from the pitch buffer. Linear and cubic interpolation run on locals (`render`, `_renderCubic`; the cubic block is sample-identical to `nextSample`); nearest delegates to `nextSample`. The mode is a host setting (`ISynthesizer.setInterpolationMode`, `SynthPlayer.setInterpolationMode` → `alphasynth.setInterpolationMode`): `Synthesizer` hands it to every voice it starts (sounding voices keep theirs; it survives `reset`). Default `Linear`; measured on the 64-voice bench scene `Cubic` costs about +40 % of the block time (RTF 0.034 → 0.048) and lowers the sine-sweep interpolation spur from -50.7 to -54.9 dB (FluidSynth 4th order -54.5), so hosts opt in. Handles loop boundaries for `Loop` and `LoopUntilRelease` modes (gen 54 uses its two LS bits); while looping, the interpolation partner of the last point before `loopEnd` is `loopStart` (cubic: taps at or beyond `loopEnd` wrap, the tap before `loopStart` wraps after the first pass). A loop shorter than two points plays unlooped. For `LoopUntilRelease`, `isLooping` is cleared on release; playback continues to the natural end.
+4. **BiQuad filter** (`BiQuadFilter.processBlock`) filters the chunk in place. Auto-bypass when cutoff ≥ 0.45 × sample rate and Q ≤ 0 (a resonant filter clamps its cutoff to 0.45 × sample rate instead and keeps running). Coefficients are recomputed at block rate when cutoff or resonance changed, with exact `Math.sin`/`Math.cos` of w0 (no table quantisation; `1 − cos w0 = 2 sin²(w0/2)`), a 5 Hz cutoff floor (FluidSynth `fluid_iir_filter_impl.cpp:338`), and Q = 10^((cB/10 − 3.01)/20) (FluidSynth `fluid_iir_filter.c:62-93`): 0 cB is a Butterworth without hump, requests up to 960 cB resolve peaks of ≈ 93 dB. For Q > 0 the feedforward gain is scaled by 10^(−Q_dB/40) so the DC gain is −Q/2 dB (SF2 §8.1.3 gen 9: 100 cB → −5 dB) and the peak stays Q dB above DC; at Q = 0 the passband is unity as the spec requires. FluidSynth always runs its filter and scales the DC gain by 1/sqrt(q) (`fluid_iir_filter_impl.cpp:88-102`), which is +1.505 dB at Q = 0, 0 dB at 30 cB and −Q/20 dB per cB beyond; single notes therefore render ≈ 1.5 dB below FluidSynth `-g 1.0` at every Q by design (the +1.505 dB offset is FluidSynth's, the Q/2 slope matches) (pinned by `packages/comparison/test/renderers/effects-off-unity.test.ts`).
+5. **Gain and mix.** Sample × volume envelope × ramped base gain (× per-sample tremolo when mod-LFO → volume ≠ 0), equal-power pan, accumulated into scratch L/R and into the reverb/chorus/delay send buses. A send bus is skipped while its send is 0 or (reverb, chorus) while that effect unit is disabled (`Voice.reverbBusActive/chorusBusActive`, set by the `Synthesizer` each block).
+
+In `silentMode` all state advances (envelopes, LFOs, oscillator) but the filter and mix stages are skipped.
+
+### Pitch Increment (`Oscillator`)
+
+```
+rootCents = rootKey * 100 - pitchCorrection
+increment = (origSampleRate / outputSampleRate) * centsToMultiplier(pitchCents - rootCents)
+```
+
+`SynthHelper.centsToMultiplier` truncates the offset toward zero to whole cents and combines two table reads, `MathTables.centsToMultiplier[rem] × MathTables.pow2Signed[octave + 64]` (floored octave, remainder 0…1199; `Math.pow` only beyond ±64 octaves) — no `%`, no recursion.
+
+`pitchCents` is the fully resolved pitch sum from `Voice.updateParameters` (see Modulator section below).
+
+`rootCents` is the sample's actual recorded pitch in absolute cents. `pitchCorrection` (SF2 §7.10,
+an INT8 in the shdr chunk) is the number of cents needed to shift the sample upward into its correct
+pitch — i.e. the sample was recorded that many cents flat of `rootKey`. Subtracting it embeds the
+recording offset into `rootCents`. It belongs **only** in `rootCents` — including it in `pitchCents`
+too would cause it to apply twice, shifting every note sharp by `pitchCorrection` cents.
+
+### DAHDSR Envelopes (`Envelope`)
+
+Two envelopes per voice, both with `value` as a linear level in [0, 1]: **volume** (amplitude factor) and **modulation** (depth factor applied to pitch/filter generators). They are advanced per sample by `Envelope.renderBlock`.
+
+- **Time generators**: `Voice.noteOn` clamps delay and hold to −12000…5000 tc and attack, decay and release to −12000…8000 tc (SF2 §8.1.3); −32768 skips a phase (§8.1.2 gen 35 "no hold"). The release is additionally floored at −7200 tc (~16 ms) to avoid clicks.
+- **Delay / Hold**: sample counter against a precomputed frame count. A key-off during the delay ends the envelope at once (its level is zero).
+- **Attack**: volume attack is a linear ramp in amplitude (convex on a dB scale). The mod-envelope attack is shaped by the SF2 convex curve (`MathTables.convexCurve`, interpolated) as FluidSynth does (`fluid_rvoice.c:367`); release from a running attack starts at the shaped level.
+- **Decay**: linear ramp at a fixed slope, so reaching sustain takes `sustain / full range` of the decay time (SF2 §8.1.2 gen 36). Volume envelope: linear in centibels at 1000 cB (100 dB) per decay time; mod envelope: linear in amplitude at 100 % per decay time.
+- **Release**: linear from the current level at a fixed slope: volume envelope 960 cB (96 dB) per release time, mod envelope 100 % per release time, so releasing from a lower level takes proportionally less time.
+- **Sustain**: volume envelope sustain is in centibels (0 = max volume, clamped to 1440); mod envelope sustain is in 0.1% units (0–1000). The volume envelope ends (`finished`) as soon as the attenuation reaches 960 cB (SF2 §9.1.7, 96 dB jump to zero), so a sustain ≥ 960 cB frees the voice when the decay passes 96 dB and a release ends at 960 cB.
+- **Key scaling**: hold and decay timecents add `(60 − key) × scale` (SF2 §8.1.2 gens 39/40: a scale of 100 makes the time track the keyboard; there is no key scaling for attack/release).
+- **Minimum note length**: `Voice.noteOff` arriving less than 10 ms after the key-on is applied once 10 ms have rendered (FluidSynth default), so note-on/note-off pairs on the same tick still sound.
+- **Fast release**: `Envelope.fastRelease(−2000 tc)` replaces the release time of a voice terminated by an exclusive class (0.315 s per 96 dB, `fluid_voice.c:1404`).
+
+### LFOs (`Lfo`)
+
+Two LFOs per voice: **vibrato** (pitch) and **modulation** (pitch + filter + volume).
+
+- Waveform: **triangle** (not sine). Output range −1…+1.
+- Delay: specified in timecents. While delay is active, output is exactly 0 (using the −32768 sentinel).
+- Rate: specified in absolute cents → Hz via `centsToFrequency`.
+
+### Portamento (Pitch Glide)
+
+Per-voice pitch interpolation engine triggered by CC65 (Portamento On/Off) and timed by CC5 (Portamento Time). Each voice holds five pre-allocated fields: `_portamentoActive`, `_portamentoSourceCents`, `_portamentoTargetCents`, `_portamentoProgress`, and `_portamentoRate`.
+
+**Glide source selection** (in `noteOn`, priority order):
+1. CC84 (Portamento Control) ≥ 0: one-shot source note, consumed after use.
+2. CC65 ≥ 64 and channel has a previous note (`lastPlayedNote`): source = last note.
+3. Otherwise: no portamento.
+
+**Glide rate**: pre-computed at `noteOn` from CC5: `glideTimeSec = 0.001 × 2^(cc5 × 0.062)`. CC5=0 is instant (rate = 1.0). The rate is `1 / (glideTimeSec × sampleRate)` — progress per sample.
+
+**Per-sample update** (pitch stage of `processBlock`): linear interpolation in cents between source and target, advancing `_portamentoProgress` by `_portamentoRate` each sample. When progress ≥ 1.0, glide deactivates. The portamento offset is additive to `_basePitchCents`, layered under pitch bend, LFO, and mod envelope.
+
+**Channel state**: `lastPlayedNote` (updated on each `noteOn`) and `portamentoControlNote` (set by CC84, consumed on next `noteOn`). Both reset by CC121.
+
+### Control-Rate Parameter Update (`Voice.updateParameters`)
+
+Called once per 64-sample block. Computes all generator sums including modulator contributions:
+
+**Pitch (cents):**
+```
+basePitch     = gen[OverridingRootKey or SampleID root] + gen[ScaleTuning] × (key - root) + gen[FineTune] + gen[CoarseTune]*100
+              ← each generator is gen + modContrib, clamped to its range (GeneratorLimits); FineTune includes default
+                modulator #10 (the pitch wheel)
+              ← pitchCorrection is NOT included here; it lives only in rootCents (Oscillator)
+portamento    = interpolated offset from source to target pitch (per-sample, see Portamento below)
+envPitch      = modEnvelope.value × gen[ModEnvToPitch]
+lfoPitch      = modLfo.value × gen[ModLfoToPitch]
+bendPitch     = (none: the wheel arrives through modulator #10 inside basePitch)
+perNote       = channel.noteBendOffset(key) / 8192 × bend range (per-note pitch bend, 0 when none; see Per-note pitch bend)
+transpose     = channel.transpose * 100
+tuning        = channel.tuning
+totalPitch    = basePitch + portamento + envPitch + lfoPitch + perNote + transpose + tuning
+```
+
+**Volume (centibels, positive = quieter):**
+```
+totalVol = gen[InitialAttenuation] * 0.4
+         + modContrib targeting attenuation
+         + modLfo.value × gen[ModLfoToVolume] × −1   ← positive depth: a positive LFO excursion raises the volume
+         + volEnvelope.valueCB
+         + channelMixCB          ← CC7, CC11, mixVolume
+totalVol = max(0, totalVol)      ← clamp (0 = loudest); the tremolo boost is limited to the attenuation headroom
+```
+
+**Filter:**
+```
+cutoffCents = gen[InitialFilterFc]
+            + modContrib targeting filter cutoff
+            + modEnvelope.value × gen[ModEnvToFilterFc]
+            + modLfo.value × gen[ModLfoToFilterFc]
+resonanceCB = gen[InitialFilterQ] + modContrib targeting filter Q
+```
+An AWE32 NRPN (below) replaces `gen[InitialFilterFc]` / `gen[InitialFilterQ]` in these sums while active.
+
+**Effects sends:**
+```
+reverbSend  = clamp(gen[ReverbEffectsSend]  + modContrib, 0, 1000) / 1000
+chorusSend  = clamp(gen[ChorusEffectsSend] + modContrib, 0, 1000) / 1000
+delaySend   = cc[94] / 127
+
+// Percussion channels: NRPN drum send overrides replace the above if set (>= 0)
+if percussion && drumReverbSend >= 0: reverbSend = drumReverbSend / 127
+if percussion && drumChorusSend >= 0: chorusSend = drumChorusSend / 127
+```
+
+---
+
+## Modulator Evaluation (`ModulatorProcessor`)
+
+### Default Modulators
+
+The 10 default modulators (SF2 §8.4) are built once from `ModulatorProcessor.createDefaultModulators` and cloned into every region:
+
+1. Velocity → Initial Attenuation (concave, descending, 960)
+2. Velocity → Filter Cutoff (linear, descending, −2400)
+3. Channel Pressure → Vibrato LFO Pitch Depth (linear, 50)
+4. CC1 (Mod Wheel) → Vibrato LFO Pitch Depth (linear, 50)
+5. CC7 (Volume) → Initial Attenuation (concave, descending, 960)
+6. CC10 (Pan) → Pan (linear, bipolar, **500**)
+7. CC11 (Expression) → Initial Attenuation (concave, descending, 960)
+8. CC91 (Reverb) → Reverb Send (linear, 200)
+9. CC93 (Chorus) → Chorus Send (linear, 200)
+10. Pitch Wheel → Fine Tune (bipolar linear, 12700, amount source = pitch wheel sensitivity): `12700 × (2·bend/16384 − 1) × sensitivity/128` cents; 198.4 cents at full bend with 2 semitones.
+
+**Documented divergence (#6).** SF2 2.04 §8.4.6 prints amount 1000. The pan generator's range is ±500 (0.1 % units), so 1000 would sweep the full range between CC10 = 32 and 96. FluidSynth (`fluid_synth.c:454-457`), the SoundFont-Spec-Test README (CC10 0..127 equal pan −50..+50 %) and the recorded hardware use 500, as does alphasynth.
+
+Modulator #10 is an ordinary modulator: an instrument modulator identical to it (source 0x020E, dest 52, amount source 0x0010) with amount 0 removes pitch bend (§9.5.1); fonts can route the wheel to other generators with source 14. The per-note bend of `noteBend` (see Per-note pitch bend), transpose and channel tuning stay additive on top via `Voice.perNoteBendCents`.
+
+### Sources and Curves (SF2 §8.2, §9.5.3 Table 2)
+
+- A 7-bit source value `v` is normalised by **128**: unipolar `v/128`, descending `(127 − v)/128`, bipolar `2·x − 1` (so CC10 = 64 is exactly the centre; the maximum maps to 127/128, and for bipolar sources 127/128 itself, FluidSynth `fluid_mod.c:383`). The pitch wheel (source 14) is 14-bit (range 16384); its sensitivity (source 16) is the RPN 0 value in semitones (including its cents part) over 128. Sources: 0 none (constant 1), 2 velocity, 3 key, 10 poly pressure (no per-key pressure state, reads 0), 13 channel pressure, 14, 16, CC, 127 link. The key and velocity sources see the gen 46/47 overrides.
+- Concave/convex curves index their 128-entry tables with the integer part of `128·x`, computed on dyadic rationals (exact), mirrored for negative values (`−curve(128·|x|)`) and capped at 127/128 (FluidSynth `fluid_mod.c:360-400`). Switch: unipolar threshold 0.5, bipolar threshold 0.
+- Reserved or illegal sources make the whole modulator ignored (`ModulatorProcessor.isValidSource`, applied when regions are resolved): reserved general controllers, CC 0/6/32/38/98–101/120–127 (CC LSBs 33–63 are accepted, as FluidSynth), curve types above 3, link as an amount source, a link primary source nobody feeds. Unknown destinations are ignored.
+
+### Merge Rules
+
+At region-build time (`Sf2RegionResolver._buildModulators`, SF2 §7.4, §9.5.1):
+- Invalid modulators are dropped first.
+- Instrument-zone modulators (global then local) replace an identical modulator in the list (defaults and earlier instrument modulators); amount 0 removes it.
+- Preset-zone modulators (global then local) are de-duplicated among themselves — a later identical modulator replaces an earlier one, so a local modulator supersedes a global one — and are then **added** on top of the instrument list (they never replace instrument modulators); zero amounts are dropped.
+- Identity is (srcOper, destOper, amtSrcOper); the transform is not part of it (FluidSynth, REQ-A8-40).
+- Linked modulators (§9.5.4): a destination with bit 15 set addresses a modulator of the same zone by index. Chains are validated (target in range and receiving the link, no cycles, receivers have a feeder), ordered feeders first and appended after the replace rules (outside de-duplication) with destinations rewritten to indices of the final list. A receiver's source value is the sum of its feeders' outputs, clamped to [0, 127] and read as a 7-bit source; the spec leaves this normalisation open, and FluidSynth/SpessaSynth do not support links.
+
+`ModulatorProcessor.mergeModulators` is a reference implementation of the instrument-level rules for tests and `SfSpecTestRunner`; the engine does not call it.
+
+### Destinations
+
+`ModulatorProcessor.evaluate` writes the summed contribution of every modulator per generator into `Voice._modContrib` (zero-allocation except for the link scratch of fonts that use links). The result is reused until `Channel.modulationVersion` changes (CC, pitch wheel, channel pressure, controller reset) or key/velocity differ. `Voice._gen(index)` = generator + contribution, clamped to the §8.1.3 range (`GeneratorLimits`: pitch/filter depths ±12000, filter cutoff 1500–13500, sends 0–1000, …).
+
+- Block rate (every control block): pitch (scale tuning, coarse/fine tune), attenuation, pan, effect sends, filter cutoff and Q, LFO/envelope depths to pitch, filter and volume.
+- Note-on: LFO delay and frequency, volume- and modulation-envelope delay/attack/hold/decay/sustain/release, key-number scaling of hold/decay, sample start/end and loop offsets (gens 0–4, 12, 45, 50; the modulated end never exceeds the region's end). FluidSynth also re-applies these when a CC changes mid-note; alphasynth samples them once per note.
+
+### Curve Types
+
+| Type | Description |
+|------|-------------|
+| `Linear` | Direct proportion |
+| `Concave` | `MathTables.concaveCurve[128·x]` — slow start, fast end |
+| `Convex` | `MathTables.convexCurve[128·x]` — fast start, slow end |
+| `Switch` | 0 for x < 0.5, 1 otherwise (bipolar: −1 / +1 around 0) |
+
+Sources can be unipolar (0…1) or bipolar (−1…+1); the sign bit in the source flags controls this.
+
+### Tremolo and fractional pitch
+
+`modLfoToVolume` (gen 13) follows §8.1.3: a positive excursion of a positive depth *raises* the volume (`MathTables.centibelsToBoost`), a negative one attenuates; the boost is limited so the total attenuation never drops below 0 cB (`_lfoVolNeedsClamp`). `SynthHelper.centsToMultiplier` honours fractional cents (whole-cent table × a third-order series for the sub-cent part, error < 1e-14), so modulated and bent pitch is continuous; whole-cent inputs give bit-identical results to the table lookup.
+
+---
+
+## MIDI Channel State (`Channel`)
+
+### GM Default CC Values
+
+| CC | Default | Meaning |
+|----|---------|---------|
+| 7  | 100     | Channel volume |
+| 10 | 64      | Pan (centre) |
+| 11 | 127     | Expression |
+| 71–78 | 64   | Sound control (filter Q, envelope times, vibrato params) — bipolar center |
+| 91 | 40      | Reverb send |
+| 93 | 0       | Chorus send |
+| 100 | 127    | RPN LSB (null) |
+| 101 | 127    | RPN MSB (null) |
+
+### Control Change Handling
+
+- **Bank Select (CC0)**: deferred — takes effect on next `programChange`. Only the MSB (CC0) is used for SF2 bank lookup; CC32 (LSB) is stored but ignored since SF2 `phdr.wBank` stores only the MSB.
+- **RPN (CC100/CC101 + CC6/CC38)**: Data Entry MSB (CC6) and LSB (CC38) are combined for 14-bit RPN values. RPN 0,0: MSB = semitones, LSB = cents (e.g. 2 semitones + 50 cents). RPN 0,1: 14-bit fine tuning centered at 8192, range ±100 cents. RPN 0,2: coarse tuning uses MSB only (LSB ignored per spec).
+- **Sustain (CC64)**: values ≥ 64 = pedal down. On pedal release (< 64), all sustained voices on the channel are immediately released (unless held by sostenuto).
+- **Sostenuto (CC66)**: values ≥ 64 = pedal down. Marks all currently active voices on the channel; those voices are held through `noteOff` until the pedal is released. New notes pressed after the pedal are not held.
+- **Portamento (CC5/CC65/CC84)**: CC65 ≥ 64 enables portamento; new notes glide from `lastPlayedNote`. CC5 sets glide time (0 = instant, 127 = slow). CC84 sets a one-shot glide source consumed on the next `noteOn` (works even with CC65 off). See Portamento section under Synthesis Pipeline.
+- **CC71–78 (Sound Control)**: bipolar offsets (centered at 64) applied to synthesis parameters. CC74 (brightness) and CC71 (resonance) modify filter cutoff/Q per block. CC73/72/75 (attack/release/decay) modify envelope times at note-on. CC76/77/78 (vibrato rate/depth/delay) modify mod LFO parameters at note-on.
+- **NRPN (CC98/CC99 + CC6)**: Non-Registered Parameter Numbers. CC99 (MSB) and CC98 (LSB) select the parameter; when active, CC6/CC38 data entry and CC96/CC97 increment/decrement route to the NRPN instead of the RPN. The channel tracks `_nrpnActive` to determine routing. Selecting CC100/CC101 switches back to RPN mode. AWE32 filter NRPNs (CC99 = 127; CC98 = 21 cutoff, 22 resonance; value = CC38) are held per channel (`Channel.aweFilterFcActive/Cents`, `aweFilterQActive/Cb`; cutoff = 100 Hz × 2^(7646·v/128/1200), Q = 200·v/128 cB, FluidSynth `fluid_synth.c:7818`), read by `Voice.updateParameters` so sounding voices follow, and cleared by Reset All Controllers. GS drum NRPNs (MSB 24/26/28/29/30) store per-note pitch, level, pan, reverb send, and chorus send overrides in `DrumParameters` (see below).
+- **CC120 (All Sound Off)**: kills all voices on the channel instantly.
+- **CC121 (Reset All Controllers)**: resets all CCs to GM defaults (including CC71–78 to 64). Also clears portamento state (`lastPlayedNote`, `portamentoControlNote`) and drum parameter overrides.
+- **CC123 (All Notes Off)**: releases all voices on the channel.
+
+### Drum Parameter Overrides (`DrumParameters`)
+
+Each channel owns a `DrumParameters` instance with five `Int32Array(128)` arrays: pitch, level, pan, reverbSend, and chorusSend. These store per-note overrides set via GS NRPN data entry (CC99/CC98/CC6). Sentinel value -1 means "not set — use default."
+
+Only meaningful on percussion channels. In `Voice.updateParameters`, when the channel is percussion:
+- **Pitch**: `(drumPitch - 64) × 100` cents added to `_basePitchCents`.
+- **Level**: `(127 - drumLevel) × (960/127)` cB added to `_initialAttCB` (0=silent, 127=max).
+- **Pan**: value 1–127 replaces the generator+modulator pan (0=random/use preset default).
+- **Reverb/Chorus send**: value 0–127 replaces the SF2 generator send level (normalised to [0,1]).
+
+All arrays are reset by `Channel.resetControllers()` (CC121 / GS Reset).
+
+### Percussion Mode
+
+Each channel has an `isPercussion` flag that determines bank routing. When true, `Channel.bank` returns 128 (GM percussion bank) regardless of CC0. By default, only channel 9 (per port) and the metronome virtual channel are percussion.
+
+GS SysEx "Use for Rhythm Part" (`F0 41 10 42 12 40 1X 15 YY`) can dynamically switch any channel between melodic and percussion mode. `resetGm()` / `resetGs()` restore default assignments.
+
+---
+
+## Multi-Port MIDI (`Synthesizer.portCount`)
+
+Standard MIDI limits a single port to 16 channels (0–15). To support multi-port SMF files that embed more than 16 channels, the synthesizer exposes a `portCount` property.
+
+### Channel Indexing
+
+Total MIDI channels = `portCount × 16`. Channel indices are **absolute** across ports:
+
+| Port | Channels | Percussion |
+|------|----------|------------|
+| 0 | 0–15 | ch 9 |
+| 1 | 16–31 | ch 25 |
+| 2 | 32–47 | ch 41 |
+| … | … | … |
+
+Channel 9 within each port (i.e. index `port×16 + 9`) always routes to percussion bank 128. Channels outside `[0, portCount×16)` are silently ignored (bounds guard replaces the old `& 0x0f` mask).
+
+The metronome occupies the virtual channel at index `portCount×16` (one beyond the last MIDI channel) and is updated automatically when `portCount` changes.
+
+### Setting `portCount`
+
+Assigning `portCount` kills all active voices, resets the effects chain, and rebuilds the channel/program arrays. It is safe to call between `synthesize` calls; never set it during a render call.
+
+### SMF Port Prefix Meta-Event
+
+`MidiParser` reads the SMF **Port Prefix** meta-event (`0xFF 0x21`) to determine which port each track targets, then remaps track-local channel numbers to absolute indices before serialising events. This is how a multi-port MIDI file maps naturally onto the flat channel array.
+
+---
+
+## Mix Controls & Playback (`Synthesizer`, `Channel`)
+
+### DAW-Level Channel Controls
+
+Each channel has three DAW-level controls independent of MIDI CC:
+- `mixVolume` — linear gain applied on top of CC7/CC11 (1.0 = unity, 0.0 = silence)
+- `muted` — when true, voices advance DSP state normally but output nothing (seamless unmute)
+- `solo` — when any channel is soloed, only soloed channels are audible
+
+Solo state is propagated via `updateSoloState()` after every `setSolo` call. The synthesizer maintains an `anySolo` flag; each channel's `isAudible` is `!muted && (!anySolo || solo)`.
+
+### Global Tuning (GS SysEx)
+
+The synthesizer maintains two global pitch offsets applied to all voices:
+- `_masterTuningCents` — GS Master Tuning (address 40 00 00), range ±100 cents. Set via `setMasterTuning(cents)`.
+- `_masterKeyShiftCents` — GS Master Key Shift (address 40 00 05), range ±24 semitones (stored as cents). Set via `setMasterKeyShift(semitones)`.
+
+Both offsets are added to each voice's `perNoteBendCents` in the render callback, alongside channel pitch bend, so they take effect per control block. Both are reset to 0 by `resetGm()`.
+
+**Per-note pitch bend.** The `noteBend` `MidiEvent` (`channel`, `key`, unsigned 32-bit MIDI 2.0 `value`, centre 2^31; alphaTab `PerNotePitchBend` 0x60, no SMF1 representation) is scaled by the sequencer to 14-bit wheel units and dispatched to `ISynthesizer.noteBend`. `Channel` stores a per-key offset from centre; the offset reaches every active voice of that key on the channel (releasing ones too) as `Voice.noteBendOffset`, and the render callback adds `offset / 8192 × bend range` to `perNoteBendCents` next to the channel bend, so it is applied once per control block and the block-rate pitch path stays in use. New voices pick the key's current offset at `noteOn`. The offset is cleared by `noteOff` of the key, CC120, CC123 and controller reset; voices that already carry it keep it while releasing. Seek replay skips `noteBend`.
+
+### Seek Reset (`resetForSeek`)
+
+Kills all voices and resets all channel CC values to GM defaults, but preserves current program numbers. Intended to be called by a sequencer when jumping to a new playback position.
+
+Because `resetForSeek` wipes channel CCs back to GM defaults, any CC/program/pitch-bend events already dispatched earlier in the track would be lost after a seek. To restore per-channel state consistent with the new playback position, `MidiSequencer.seek(tick, synth)` accepts an optional `synth` argument and replays every non-note event in `[0, tick)` onto it. The `SynthWorkerHandler` passes the synth on its pause-resume, explicit-seek, and loop-to-start paths in this order:
+
+1. `synth.resetForSeek()` — drain voices, reset CCs to GM defaults.
+2. `sequencer.seek(tick, synth)` — re-dispatch past CCs, program changes, pitch bend, channel pressure, tempo/timeSig changes, and global SysEx.
+
+Note events and metronome clicks are skipped during replay to avoid audible artefacts. Without this replay, pausing and resuming a MIDI file that sets CCs at tick 0 (e.g. `CC7=72` on ch2 in Canon Rock.mid) would lose those values and play ~5.8 dB louder on resume.
+
+### Master Volume
+
+`Synthesizer.setMasterVolume(volume)` takes the same SysEx Universal Real-Time Master Volume 14-bit value MIDI files send (F0 7F 7F 04 01 LL MM F7). The resulting gain is clamped to `[0, 3.0]` rather than the spec's `[0, 1]` — values above 16383 act as a boost (32766 ≈ 2.0×, 49149 ≈ 3.0×), matching alphaTab's `masterVolume` range. Values above 49149 saturate at 3.0×; negative inputs saturate to silence. The clamp lives in one place (`Synthesizer.setMasterVolume`); the ramp-aware interleave step multiplies the clamped factor in unchanged.
+
+### Reset Semantics (`SynthWorkerHandler` parity with alphaTab)
+
+The worker exposes four distinct reset paths. Each has a specific trigger, a specific set of side effects, and is narrowed to do exactly what that trigger requires:
+
+| Path | Trigger | Kills voices | Flushes ring | Reloads MIDI | Emits `stateChanged(false)` | Emits `positionUpdate(tick=0)` | Leaves phase |
+|------|---------|:---:|:---:|:---:|:---:|:---:|:---:|
+| `_handleStop` | explicit `stop()` | ✅ | ✅ | ✅ (restore saved song) | ✅ (`stopped=true`) | ✅ at range start | `Idle` |
+| `_handlePlaybackFinished` | natural end (no loop) | ✅ | ✅ | ❌ | ✅ (`stopped=true`, after `finished`) | ✅ at range start | `Idle` |
+| `_loadMidi` (mid-play) | mid-play `loadMidi()` | ✅ | ✅ | new MIDI | ✅ | ✅ (new `endTick`) | `Idle` |
+| `_handleSeek` | explicit `seek(tick)` | ✅ | ✅ | restarts the count-in towards `tick` if in count-in | ❌ | ✅ at `tick` clamped into the range (isSeek=true) | preserved (ramps → `Playing`, `PauseFade` → `Idle`) |
+| `resetChannelStates` | explicit `SynthPlayer.resetChannelStates()` | ❌ | ❌ | ❌ | ❌ | ❌ | preserved (clears mute/solo/transposition only) |
+
+`_resetToStopped()` is the common primitive shared by `_handleStop`, the natural end and `_loadMidi`: kill voices, seek to the range start with CC replay, flush, positionUpdate, `stateChanged(stopped=true)`. It does NOT itself reload a MIDI — the caller loads the correct MIDI first (saved song for `stop`, new events for `loadMidi`) so `_resetToStopped` sees the final duration when it emits the stop-style positionUpdate.
+
+**Design decisions vs alphaTab:**
+
+- **`loadBank` during playback stays seamless.** alphaTab pauses before swapping the preset; alphasynth2 does NOT — the `SoundBankManager` supports multi-bank stacks so new voices resolve against the updated bank chain while sounding voices continue from their cached sample data. alphaTab's pause was a TinySoundFont limitation (single active bank, no hot-swap), not a design choice. Appending additional banks mid-play is supported.
+- **`removeSoundBank` during playback stays seamless.** Same philosophy: active voices continue using the cached sample references they captured at `noteOn` time, subsequent note-ons resolve against the remaining banks (or are silent if nothing matches). No `bankCount` getter is exposed — the caller tracks its own bank-id inventory.
+- **Seek replays past events for both directions.** alphaTab optimises forward seeks by not soft-resetting; alphasynth2's uniform "`resetForSeek` + replay" pass is a hair more expensive for long forward jumps but correctness-robust (a forward seek past a CC/program change still needs that CC/program applied). Seek during count-in brings the channels to the target tick in the real MIDI, then restarts the count-in towards it.
+- **Pause → resume uses a fade-out + flush + seek-with-replay on resume.** This matches alphaTab and was specifically added to fix the Canon Rock CC7 volume-jump bug (see `resetForSeek` note above).
+- **`resetChannelStates` is a mixer reset** (alphaTab `TinySoundFont.resetChannelStates`): mute, solo and transposition of every channel are cleared; no voice kill, no controller reset, no ring flush, no position update.
+
+---
+
+## Metronome (`MetronomeGenerator`, `CountInController`)
+
+The metronome runs on a virtual channel at index `portCount×16` (always one beyond the last MIDI channel), mapped to percussion bank 128, program 0. With the default single-port config this is channel 16; it moves automatically when `portCount` is changed.
+
+### Percussion Key and Accentuation
+
+All metronome beats use a single MIDI percussion key (GM key 33 = Metronome Click) with velocity-based accentuation. This ensures compatibility across soundfonts — key 33 is present in most GM percussion banks — and produces a consistent timbre where accent is conveyed through dynamics.
+
+| Accent level | Velocity | Usage |
+|--------------|----------|-------|
+| Strong | 120 | Down-beat (beat 1) |
+| Medium | 90 | Off-beats in compound meters |
+| Weak | 70 | Regular beats |
+
+SF3 soundfonts require sample decoding before playback. The worker handler automatically decodes bank 128 / program 0 / key 33 when `decodeSamples` is called, since metronome events are generated internally and not present in the MIDI file.
+
+### Event-Driven Beats (Playback)
+
+During normal playback, metronome beats are generated internally by `MidiSequencer.load()`. It walks the tempo map and time-signature map to create `MidiMetronomeClickEvent` objects at every beat position — unless the loaded events contain clicks of their own, which then replace the grid (see *MIDI Event Subscription*). These are merged with the MIDI events and converted to `SynthEvent` objects with sample positions. During playback they are dispatched via `Synthesizer.triggerMetronomeBeat(key, velocity)`, which allocates a percussion voice on the virtual channel. Because beats live in the sequencer's event stream, the metronome automatically follows play/pause/stop/seek — no separate state management.
+
+### Autonomous Beat Clock (Historical)
+
+The synthesizer previously had an autonomous beat clock for count-in (`startCountIn`, `CountInController`). This has been removed from the public API — count-in is now handled exclusively by `SynthWorkerHandler` via the playlist-style approach described below. The `CountInController` and `_countInGenerator` fields remain internally but are inert.
+
+### MIDI-Driven Tempo and Time Signature
+
+Tempo and time signature values come directly from MIDI meta events (FF 51 and FF 58) — no BPM conversion. `MidiSequencer.load()` creates synthetic `MidiTempoChangeEvent` and `MidiTimeSignatureChangeEvent` objects from the tempo/time-signature maps and merges them into the event stream. These are dispatched to the synth during playback at their correct sample positions.
+
+The initial values at tick 0 are extracted from `tempoMap[0]` / `timeSigMap[0]` and applied at load time via `Synthesizer.setTempo` / `Synthesizer.setTimeSignature`.
+
+Tempo and time-signature changes are forwarded to both `_metronomeGenerator` and `_countInGenerator`. `MetronomeGenerator.setTempo(µs, sampleRate)` recomputes `_samplesPerBeat` **without** resetting `_sampleCounter`, keeping the beat clock phase-continuous across mid-song tempo changes. This is relevant only for the count-in path; during playback the pre-computed event positions already reflect tempo changes.
+
+### Volume
+
+The synthesizer tracks `_metronomeVolume` (regular metronome) and `_countInVolume` (stored for the worker handler's use). `setMetronomeVolume` stores `_metronomeVolume`, updates the regular generator's volume gate, and sets the metronome channel's `mixVolume`. The worker handler manages volume switching between count-in and regular metronome via `setMetronomeVolume()`. `triggerMetronomeBeat` returns early when `mixVolume <= 0` to avoid wasting voice pool slots on silent clicks.
+
+### Count-In
+
+`SynthWorkerHandler` transitions to `GenerationPhase.CountIn` and plays a MIDI with only metronome clicks through the normal sequencer pipeline, leading into the current song tick (`_countInResumeTick`). Like alphaTab's `generateCountInMidi` it counts one full bar and continues to the beat the playback starts on, at the tempo and time signature of that tick: when the next click of the song's metronome (`MidiSequencer.findMetronomeClick`: the loaded clicks, else the grid) is less than one beat away, the count-in has `numerator + beatInBar` clicks and is shortened by the distance to that click, so the song continues on the same grid (4/4 starting on beat 3: 6 clicks). Before it starts, the channels are brought to the resume tick (reset + seek with replay). When it finishes, the handler transitions to `GenerationPhase.Playing` and seamlessly loads the real MIDI at the resume tick — no flush, so the last click's audio stays buffered. A song-start position segment and the `_countInDraining` flag hold back song positions until the count-in audio has played. The metronome channel volume is set to `_countInVolume` during count-in via `setMetronomeVolume()` and restored to `_metronomeVolume` after.
+
+---
+
+## Effects Chain (`EffectsChain`, `ReverbEffect`, `ChorusEffect`, `DelayEffect`)
+
+### Architecture
+
+Each voice writes to separate scratch send buffers (reverb L/R, chorus L/R, delay L/R) scaled by its `reverbSend` / `chorusSend` / `delaySend` values. After all voices in a block are processed, `EffectsChain.processBlock` runs reverb, chorus, and delay on these accumulated send buffers and mixes the wet output back into the main L/R scratch buffers.
+
+### Reverb (`ReverbEffect`)
+
+Freeverb topology: 8 parallel comb filters + 4 series allpass filters per channel. Three tunable parameters: room size (comb feedback), damping (high-frequency IIR), and stereo width (L/R cross-mix). `setParameters(roomSize, damping, width)` reconfigures the effect without reallocating delay lines. The tail continues to decay naturally after all voices stop.
+
+### Chorus (`ChorusEffect`)
+
+3 delay lines per channel, each modulated by a sine LFO (`MathTables.sinTable`) at slightly different rates (spread around a base rate). Three tunable parameters: LFO rate (Hz), modulation depth, and feedback (output mixed back into the delay write). `setParameters(rate, depth, feedback)` reconfigures the effect without reallocating buffers. Creates a widening/thickening effect; with high feedback, produces flanging.
+
+### Delay (`DelayEffect`)
+
+Stereo ping-pong delay with cross-feedback and one-pole lowpass damping on the feedback path. Two circular delay lines (left/right); input enters the left line and each delayed tap crosses to the opposite channel before being fed back. Default parameters: ~340 ms delay, 0.35 feedback, 0.3 damping. Send level controlled by CC94 (normalised 0–127 → 0–1).
+
+### GS Type Selection (`EffectsChain`)
+
+GS SysEx messages at addresses `40 01 30` (reverb type) and `40 01 38` (chorus type) select from 8 preset parameter sets each. `EffectsChain.setReverbType(type)` and `setChorusType(type)` map the GS type number (0–7) to a parameter set and call the corresponding effect's `setParameters()`. Reverb types 6–7 (delay-based) fall back to Hall 1 parameters; chorus types 6–7 (short delay) set depth=0 to bypass modulation. The event path is: `MidiParser._parseSysEx()` → `MidiReverbTypeEvent`/`MidiChorusTypeEvent` → `MidiSequencer` → `ISynthesizer.applyReverbTypeSysEx()`/`applyChorusTypeSysEx()` → `EffectsChain`.
+
+**Host bypass.** `ISynthesizer.setReverbType(-1)` / `setChorusType(-1)` is a host-level switch that survives GM/GS resets and ignores SysEx types from MIDI content (FluidSynth `synth.reverb.active`); a host `setReverbType(0–7)` re-enables it. While both are off the delay send bus is bypassed too.
+
+---
+
+## Voice Pool (`VoicePool`)
+
+Pre-allocated pool of `Voice` objects managed via a free-stack for O(1) alloc/free.
+
+- Starts at `DefaultVoicePoolSize` (128), grows in `VoicePoolGrowthBatch` (32) steps up to `VoicePoolHardMax` (512).
+- When the pool is exhausted, **voice stealing** kills the lowest-priority active voice:
+  1. Prefer voices in Release phase over Sustain/playing.
+  2. Among candidates in the same phase, steal the quietest (highest attenuation centibels).
+- Exclusive class (SF2 §8.1.3 gen 57): on `noteOn`, before any voice of the new note starts, every active voice with the same non-zero exclusive class on the same channel gets `Voice.fastRelease()` (volume release −2000 tc, immediate regardless of minimum note length). Zones of the same key-on never terminate each other; the terminated voices free their slots when the fast release ends.

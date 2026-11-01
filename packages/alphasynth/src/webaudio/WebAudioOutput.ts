@@ -1,0 +1,432 @@
+import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
+import type { ISynthOutputDevices, SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
+import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { PortAudioConsumer, type PortAudioConsumerStats } from '@coderline/alphasynth/webaudio/PortAudioConsumer';
+import type {
+    WebTransportPortMessage,
+    WebTransportSetupMessage,
+    WebTransportStatsReply,
+    WebWorkerInboundMessage,
+    WebWorkerOutboundMessage
+} from '@coderline/alphasynth/webaudio/WebTransportProtocol';
+
+/** Which node plays the audio on the web. */
+export enum WebOutputMode {
+    /** AudioWorklet when available in a secure context, else ScriptProcessor. */
+    Auto = 0,
+    /** AudioWorklet consumer on the audio thread. */
+    AudioWorklet = 1,
+    /** ScriptProcessor consumer on the main thread (non-secure contexts, old browsers). */
+    ScriptProcessor = 2
+}
+
+/**
+ * Host-supplied pieces of the web output. Only `createWorker` is required;
+ * nothing is loaded from a hard-coded URL.
+ */
+export interface WebAudioOutputOptions {
+    /** Creates the worker that runs `SynthWorkerHost.install` (e.g. the `alphaSynth.worker` entry). */
+    createWorker: () => Worker;
+    /**
+     * Loads the module that calls `SynthProcessor.register(processorName)` into
+     * `context.audioWorklet`. Required for {@link WebOutputMode.AudioWorklet}; without
+     * it, {@link WebOutputMode.Auto} falls back to ScriptProcessor.
+     */
+    addWorkletModule?: ((context: AudioContext) => Promise<void>) | null;
+    /** Registered processor name (default `alphasynth-processor`). */
+    processorName?: string;
+    /**
+     * Context to play into. When omitted a new `AudioContext` is created at the
+     * device sample rate, owned (suspended while idle, closed on destroy) by the output.
+     */
+    context?: AudioContext | null;
+    /** Buffer time in ms; the transport keeps half of it rendered ahead (default 500 → 250 ms). */
+    bufferTimeMs?: number;
+    /** Output node selection (default {@link WebOutputMode.Auto}). */
+    outputMode?: WebOutputMode;
+}
+
+/** Transport counters of all three threads, for diagnostics and benchmarks. */
+export interface WebTransportStats {
+    /** Messages the main thread posted to / received from the worker. */
+    mainPosted: number;
+    mainReceived: number;
+    /** Worker counters (sink port + main scope); null when the worker did not answer. */
+    worker: WebTransportStatsReply | null;
+    /** Consumer counters; null when the consumer did not answer. */
+    consumer: PortAudioConsumerStats | null;
+}
+
+/** `AudioContext` with the optional output-device API (Chromium 110+). */
+interface SinkSelectableContext extends AudioContext {
+    readonly sinkId?: string | object;
+    setSinkId?(sinkId: string): Promise<void>;
+}
+
+/**
+ * Web Audio {@link ISynthOutput}: a worker renders, an AudioWorklet (or a
+ * ScriptProcessor fallback) plays, connected by a direct `MessageChannel`
+ * carrying pooled transferable chunks — no SharedArrayBuffer, so no
+ * cross-origin isolation is needed, and main-thread jank cannot starve the
+ * audio in AudioWorklet mode (the main thread only relays control messages).
+ *
+ * The engine renders at the context's sample rate. An owned context is
+ * suspended shortly after playback stops or pauses and no preview plays
+ * (once the pause fade has played), and resumed on play or {@link activate}.
+ *
+ * A player can be connected before {@link init} finishes: control messages
+ * sent earlier are kept and delivered in order once the worker exists, so
+ * `player.connect(output); output.init()` needs no await in between.
+ */
+export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
+    /** Frames per transport chunk (8 render quanta). */
+    static readonly ChunkFrames: number = 1024;
+    private static readonly _scriptProcessorFrames: number = 4096;
+    /** Delay before suspending an idle owned context; covers the 80 ms pause fade plus transport hops. */
+    private static readonly _suspendDelayMs: number = 250;
+
+    private readonly _options: WebAudioOutputOptions;
+    private _context: AudioContext | null = null;
+    private _ownsContext: boolean = false;
+    private _mode: WebOutputMode = WebOutputMode.Auto;
+    private _worker: Worker | null = null;
+    private _node: AudioNode | null = null;
+    private _consumerPort: MessagePort | null = null;
+    private _mainConsumer: PortAudioConsumer | null = null;
+    private _suspendTimer: ReturnType<typeof setTimeout> | null = null;
+    private _statsWaiters: Array<(reply: WebTransportStatsReply | null) => void> = [];
+    private _consumerStatsWaiters: Array<(stats: PortAudioConsumerStats | null) => void> = [];
+    private _posted: number = 0;
+    private _received: number = 0;
+    private _destroyed: boolean = false;
+    /** Control messages sent before {@link init} created the worker. */
+    private _queued: Array<{ msg: AlphaSynthWorkerMessage; transfer: ArrayBuffer[] }> = [];
+    private _mainPlaying: boolean = false;
+    private _previewing: boolean = false;
+
+    onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
+
+    constructor(options: WebAudioOutputOptions) {
+        this._options = options;
+    }
+
+    get sampleRate(): number {
+        return this._context?.sampleRate ?? 44100;
+    }
+
+    /** The context audio is played into (null before {@link init}). */
+    get context(): AudioContext | null {
+        return this._context;
+    }
+
+    /** The consumer actually in use after {@link init}. */
+    get mode(): WebOutputMode {
+        return this._mode;
+    }
+
+    /** Creates (or adopts) the context, the consumer node and the worker, and connects them. */
+    async init(): Promise<void> {
+        const options = this._options;
+        const context = options.context ?? new AudioContext();
+        this._ownsContext = options.context === undefined || options.context === null;
+        this._context = context;
+        const sampleRate = context.sampleRate;
+
+        const requested = options.outputMode ?? WebOutputMode.Auto;
+        const addModule = options.addWorkletModule ?? null;
+        const workletAvailable =
+            addModule !== null &&
+            typeof AudioWorkletNode !== 'undefined' &&
+            context.audioWorklet !== undefined &&
+            (typeof isSecureContext === 'undefined' || isSecureContext);
+        if (requested === WebOutputMode.AudioWorklet && !workletAvailable) {
+            throw new Error(
+                'AudioWorklet output requested but unavailable (needs addWorkletModule and a secure context)'
+            );
+        }
+        this._mode =
+            requested === WebOutputMode.ScriptProcessor || !workletAvailable
+                ? WebOutputMode.ScriptProcessor
+                : WebOutputMode.AudioWorklet;
+
+        const chunkFrames = WebAudioOutput.ChunkFrames;
+        const targetFrames = (((options.bufferTimeMs ?? 500) / 2) * sampleRate) / 1000;
+        let chunkCount = Math.max(2, Math.ceil(targetFrames / chunkFrames));
+        if (this._mode === WebOutputMode.ScriptProcessor) {
+            chunkCount = Math.max(chunkCount, Math.ceil((2 * WebAudioOutput._scriptProcessorFrames) / chunkFrames) + 1);
+        }
+
+        const channel = new MessageChannel();
+        if (this._mode === WebOutputMode.AudioWorklet) {
+            await (addModule as (context: AudioContext) => Promise<void>)(context);
+            const node = new AudioWorkletNode(context, options.processorName ?? 'alphasynth-processor', {
+                numberOfInputs: 0,
+                numberOfOutputs: 1,
+                outputChannelCount: [2]
+            });
+            node.port.onmessage = (e: MessageEvent<WebTransportStatsReply>) => this._onConsumerControl(e.data);
+            const connect: WebTransportSetupMessage = { cmd: 'alphasynth.transport.connect', port: channel.port2 };
+            node.port.postMessage(connect, [channel.port2]);
+            this._consumerPort = node.port;
+            this._node = node;
+        } else {
+            const port = channel.port2;
+            const consumer = new PortAudioConsumer(
+                (m: WebTransportPortMessage, transfer: Transferable[]) => port.postMessage(m, transfer),
+                () => context.currentTime
+            );
+            port.onmessage = (ev: MessageEvent<WebTransportPortMessage>) => consumer.receive(ev.data);
+            const node = context.createScriptProcessor(WebAudioOutput._scriptProcessorFrames, 0, 2);
+            node.onaudioprocess = (ev: AudioProcessingEvent) => {
+                const b = ev.outputBuffer;
+                consumer.render(b.getChannelData(0), b.getChannelData(1), b.length);
+            };
+            this._consumerPort = port;
+            this._mainConsumer = consumer;
+            this._node = node;
+        }
+        this._node.connect(context.destination);
+
+        const worker = options.createWorker();
+        worker.onmessage = (e: MessageEvent<WebWorkerOutboundMessage>) => this._onWorkerMessage(e.data);
+        this._worker = worker;
+        this._post(
+            {
+                cmd: 'alphasynth.transport.initialize',
+                sampleRate: sampleRate,
+                port: channel.port1,
+                chunkFrames: chunkFrames,
+                chunkCount: chunkCount
+            },
+            [channel.port1]
+        );
+        const queued = this._queued;
+        this._queued = [];
+        for (const q of queued) {
+            this.sendMessage(q.msg, q.transfer);
+        }
+    }
+
+    sendMessage(msg: AlphaSynthWorkerMessage, transfer: ArrayBuffer[]): void {
+        if (this._worker === null) {
+            if (!this._destroyed) {
+                this._queued.push({ msg: msg, transfer: transfer });
+            }
+            return;
+        }
+        if (msg.cmd === 'alphasynth.play' || msg.cmd === 'alphasynth.playOneTime') {
+            this._resume();
+        }
+        this._post(msg, transfer);
+    }
+
+    activate(): void {
+        this._resume();
+    }
+
+    /** Whether the browser can route a context to a chosen device (`AudioContext.setSinkId`). */
+    get canSelectOutputDevice(): boolean {
+        const ctx = this._context as SinkSelectableContext | null;
+        if (ctx !== null) {
+            return typeof ctx.setSinkId === 'function';
+        }
+        return (
+            typeof AudioContext !== 'undefined' &&
+            typeof (AudioContext.prototype as SinkSelectableContext).setSinkId === 'function'
+        );
+    }
+
+    /**
+     * The selected output device, or null for the system default or where the
+     * browser cannot select devices (alphaTab semantics).
+     */
+    async getOutputDevice(): Promise<SynthOutputDevice | null> {
+        const ctx = this._context as SinkSelectableContext | null;
+        if (ctx === null || typeof ctx.sinkId !== 'string' || ctx.sinkId === '' || ctx.sinkId === 'default') {
+            return null;
+        }
+        const sinkId = ctx.sinkId;
+        const known = (await this.enumerateOutputDevices()).find((d: SynthOutputDevice) => d.deviceId === sinkId);
+        return known ?? { deviceId: sinkId, label: sinkId, isDefault: false };
+    }
+
+    /** Routes the context to `device` (`null` = system default); no-op where the browser cannot select devices. */
+    async setOutputDevice(device: SynthOutputDevice | null): Promise<void> {
+        const ctx = this._context as SinkSelectableContext | null;
+        if (ctx === null || typeof ctx.setSinkId !== 'function') {
+            return;
+        }
+        await ctx.setSinkId(device !== null ? device.deviceId : '');
+    }
+
+    /**
+     * Audio output devices, one per physical device, with the system default
+     * flagged ({@link toOutputDevices}); empty where the browser cannot select
+     * devices. Labels need a media permission in most browsers, which this
+     * method does not request.
+     */
+    async enumerateOutputDevices(): Promise<SynthOutputDevice[]> {
+        if (!this.canSelectOutputDevice || typeof navigator === 'undefined' || navigator.mediaDevices === undefined) {
+            return [];
+        }
+        return WebAudioOutput.toOutputDevices(await navigator.mediaDevices.enumerateDevices());
+    }
+
+    /**
+     * Maps `enumerateDevices()` results to output devices like alphaTab's
+     * `WebAudioHelper.enumerateOutputDevices`: audio outputs only, one per
+     * `groupId` (Chromium lists the default device a second time with id
+     * `'default'`), the device with id `'default'`/`''` or sharing its group
+     * flagged as default, else the first.
+     */
+    static toOutputDevices(devices: MediaDeviceInfo[]): SynthOutputDevice[] {
+        const byGroup = new Map<string, SynthOutputDevice>();
+        let defaultGroup: string | null = null;
+        for (const d of devices) {
+            if (d.kind !== 'audiooutput') {
+                continue;
+            }
+            byGroup.set(d.groupId, { deviceId: d.deviceId, label: d.label, isDefault: false });
+            if (d.deviceId === 'default' || d.deviceId === '') {
+                defaultGroup = d.groupId;
+            }
+        }
+        const result = Array.from(byGroup.values());
+        let flagged: SynthOutputDevice | undefined = result.find(
+            (d: SynthOutputDevice) => d.deviceId === 'default' || d.deviceId === ''
+        );
+        if (flagged === undefined && defaultGroup !== null) {
+            flagged = byGroup.get(defaultGroup);
+        }
+        if (flagged === undefined && result.length > 0) {
+            flagged = result[0];
+        }
+        if (flagged !== undefined) {
+            flagged.isDefault = true;
+        }
+        return result;
+    }
+
+    /** Collects the transport counters of the main thread, the worker and the consumer. */
+    async getTransportStats(): Promise<WebTransportStats> {
+        const worker = new Promise<WebTransportStatsReply | null>(resolve => {
+            this._statsWaiters.push(resolve);
+            this._post({ cmd: 'alphasynth.transport.stats' }, []);
+        });
+        let consumer: Promise<PortAudioConsumerStats | null>;
+        if (this._mainConsumer !== null) {
+            consumer = Promise.resolve(this._mainConsumer.snapshot());
+        } else {
+            consumer = new Promise<PortAudioConsumerStats | null>(resolve => {
+                this._consumerStatsWaiters.push(resolve);
+                (this._consumerPort as MessagePort).postMessage({
+                    cmd: 'alphasynth.transport.stats'
+                } satisfies WebTransportSetupMessage);
+            });
+        }
+        const [w, c] = await Promise.all([worker, consumer]);
+        return { mainPosted: this._posted, mainReceived: this._received, worker: w, consumer: c };
+    }
+
+    /** Terminates the worker, disconnects the node and closes an owned context. Idempotent. */
+    destroy(): void {
+        if (this._destroyed) {
+            return;
+        }
+        this._destroyed = true;
+        this._clearSuspend();
+        this._worker?.terminate();
+        this._worker = null;
+        this._node?.disconnect();
+        if (this._node instanceof AudioWorkletNode) {
+            this._node.port.close();
+        } else if (this._node !== null) {
+            (this._node as ScriptProcessorNode).onaudioprocess = null;
+            this._consumerPort?.close();
+        }
+        this._node = null;
+        this._mainConsumer = null;
+        if (this._ownsContext && this._context !== null && this._context.state !== 'closed') {
+            void this._context.close();
+        }
+        this._context = null;
+        this.onMessage = null;
+        this._queued = [];
+        for (const w of this._statsWaiters) {
+            w(null);
+        }
+        for (const w of this._consumerStatsWaiters) {
+            w(null);
+        }
+        this._statsWaiters = [];
+        this._consumerStatsWaiters = [];
+    }
+
+    private _post(msg: WebWorkerInboundMessage, transfer: Transferable[]): void {
+        if (this._worker === null) {
+            return;
+        }
+        this._posted++;
+        this._worker.postMessage(msg, transfer);
+    }
+
+    private _onWorkerMessage(msg: WebWorkerOutboundMessage): void {
+        this._received++;
+        if (msg.cmd === 'alphasynth.transport.workerStats') {
+            this._statsWaiters.shift()?.(msg);
+            return;
+        }
+        if (msg.cmd === 'alphasynth.transport.consumerStats') {
+            return;
+        }
+        if (msg.cmd === 'alphasynth.stateChanged' || msg.cmd === 'alphasynth.previewChanged') {
+            if (msg.cmd === 'alphasynth.stateChanged') {
+                this._mainPlaying = msg.isPlaying;
+            } else {
+                this._previewing = msg.isPreviewing;
+            }
+            // `stateChanged` is main-song only: a preview keeps the context running.
+            if (this._mainPlaying || this._previewing) {
+                this._clearSuspend();
+            } else {
+                this._scheduleSuspend();
+            }
+        }
+        this.onMessage?.(msg);
+    }
+
+    private _onConsumerControl(msg: WebTransportStatsReply): void {
+        if (msg.cmd === 'alphasynth.transport.consumerStats') {
+            this._consumerStatsWaiters.shift()?.(msg.stats);
+        }
+    }
+
+    private _resume(): void {
+        this._clearSuspend();
+        const ctx = this._context;
+        if (ctx !== null && ctx.state === 'suspended') {
+            void ctx.resume();
+        }
+    }
+
+    private _scheduleSuspend(): void {
+        if (!this._ownsContext) {
+            return;
+        }
+        this._clearSuspend();
+        this._suspendTimer = setTimeout(() => {
+            this._suspendTimer = null;
+            const ctx = this._context;
+            if (ctx !== null && ctx.state === 'running') {
+                void ctx.suspend();
+            }
+        }, WebAudioOutput._suspendDelayMs);
+    }
+
+    private _clearSuspend(): void {
+        if (this._suspendTimer !== null) {
+            clearTimeout(this._suspendTimer);
+            this._suspendTimer = null;
+        }
+    }
+}

@@ -1,0 +1,8 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.2.5/schema.json",
+    "root": false,
+    "extends": "//",
+    "files": {
+        "includes": ["**/*.*", "!node_modules", "!results"]
+    }
+}

@@ -1,0 +1,28 @@
+{
+    "status": "initial",
+    "note": "Initial proposed budgets for the Node RTF bench (C1). Target: low-end mobile web, AudioWorklet 128-frame quantum at 48 kHz = 2.667 ms. Budgets are stated for the baseline machine; a low-end phone is assumed 3-5x slower, which is what the headroom factors leave room for.",
+    "blockBudgetMs": 2.6667,
+    "budgets": [
+        {
+            "id": "rtf-64",
+            "description": "median RTF <= 0.05 with 64 active voices",
+            "match": { "family": "poly", "voices": 64 },
+            "metric": "rtf.median",
+            "max": 0.05
+        },
+        {
+            "id": "rtf-256",
+            "description": "median RTF <= 0.15 with 256 active voices",
+            "match": { "family": "poly", "voices": 256 },
+            "metric": "rtf.median",
+            "max": 0.15
+        },
+        {
+            "id": "p99-64",
+            "description": "p99 128-frame block time <= 0.35 x 2.667 ms with 64 active voices",
+            "match": { "family": "poly", "voices": 64 },
+            "metric": "blockMs.p99",
+            "max": 0.9333
+        }
+    ]
+}

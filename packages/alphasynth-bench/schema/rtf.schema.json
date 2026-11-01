@@ -1,0 +1,200 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://coderline.net/alphasynth/bench/rtf.schema.json",
+    "title": "alphasynth Node RTF benchmark result",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "schemaVersion",
+        "provisional",
+        "mode",
+        "createdAt",
+        "wallSeconds",
+        "command",
+        "config",
+        "environment",
+        "bankLoads",
+        "scenes",
+        "skipped"
+    ],
+    "properties": {
+        "schemaVersion": { "const": 1 },
+        "provisional": {
+            "type": "boolean",
+            "description": "true while the machine was not quiet; such results are not authoritative baselines"
+        },
+        "mode": { "enum": ["quick", "full"] },
+        "createdAt": { "type": "string" },
+        "wallSeconds": { "type": "number", "minimum": 0 },
+        "command": { "type": "string" },
+        "config": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "sampleRate",
+                "blockFrames",
+                "runs",
+                "warmupRuns",
+                "measureSeconds",
+                "settleSeconds",
+                "songSeconds",
+                "seed",
+                "blockBudgetMs"
+            ],
+            "properties": {
+                "sampleRate": { "type": "integer", "exclusiveMinimum": 0 },
+                "blockFrames": { "type": "integer", "exclusiveMinimum": 0 },
+                "runs": { "type": "integer", "minimum": 1 },
+                "warmupRuns": { "type": "integer", "minimum": 0 },
+                "measureSeconds": { "type": "number", "exclusiveMinimum": 0 },
+                "settleSeconds": { "type": "number", "minimum": 0 },
+                "songSeconds": { "type": "number", "exclusiveMinimum": 0 },
+                "seed": { "type": "integer" },
+                "blockBudgetMs": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "blockFrames / sampleRate in ms (2.667 ms for 128 @ 48 kHz)"
+                }
+            }
+        },
+        "environment": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "hostname",
+                "cpuModel",
+                "cpuCount",
+                "platform",
+                "arch",
+                "nodeVersion",
+                "v8Version",
+                "totalMemBytes",
+                "loadAvg",
+                "gitSha",
+                "gitDirtySrc",
+                "cpuGovernor",
+                "platformProfile",
+                "gcExposed"
+            ],
+            "properties": {
+                "hostname": { "type": "string" },
+                "cpuModel": { "type": "string" },
+                "cpuCount": { "type": "integer", "minimum": 1 },
+                "platform": { "type": "string" },
+                "arch": { "type": "string" },
+                "nodeVersion": { "type": "string" },
+                "v8Version": { "type": "string" },
+                "totalMemBytes": { "type": "number", "minimum": 0 },
+                "loadAvg": { "type": "array", "items": { "type": "number", "minimum": 0 } },
+                "gitSha": { "type": ["string", "null"] },
+                "gitDirtySrc": { "type": ["boolean", "null"] },
+                "cpuGovernor": { "type": ["string", "null"] },
+                "platformProfile": { "type": ["string", "null"] },
+                "gcExposed": { "type": "boolean" }
+            }
+        },
+        "bankLoads": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["bank", "loadMs", "decodeMs", "decodedPresets"],
+                "properties": {
+                    "bank": { "enum": ["sf2", "sf3"] },
+                    "loadMs": { "type": "number", "minimum": 0 },
+                    "decodeMs": { "type": "number", "minimum": 0 },
+                    "decodedPresets": { "type": "integer", "minimum": 0 }
+                }
+            }
+        },
+        "scenes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/scene" } },
+        "skipped": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "reason", "finding"],
+                "properties": {
+                    "id": { "type": "string" },
+                    "reason": { "type": "string" },
+                    "finding": { "type": ["string", "null"] }
+                }
+            }
+        }
+    },
+    "$defs": {
+        "stats": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["min", "median", "mean", "p95", "p99", "max"],
+            "properties": {
+                "min": { "type": "number", "minimum": 0 },
+                "median": { "type": "number", "minimum": 0 },
+                "mean": { "type": "number", "minimum": 0 },
+                "p95": { "type": "number", "minimum": 0 },
+                "p99": { "type": "number", "minimum": 0 },
+                "max": { "type": "number", "minimum": 0 }
+            }
+        },
+        "scene": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "id",
+                "family",
+                "bank",
+                "voices",
+                "song",
+                "effects",
+                "interpolation",
+                "runs",
+                "audioSecondsPerRun",
+                "blocksPerRun",
+                "rtf",
+                "blockMs",
+                "blocksOverBudget",
+                "activeVoices",
+                "noteOnsPerRun",
+                "outputChecksum"
+            ],
+            "properties": {
+                "id": { "type": "string" },
+                "family": { "enum": ["poly", "song"] },
+                "bank": { "enum": ["sf2", "sf3"] },
+                "voices": { "type": ["integer", "null"], "description": "target active voice count (poly scenes)" },
+                "song": { "type": ["string", "null"] },
+                "effects": { "type": "boolean" },
+                "interpolation": { "enum": ["linear", "cubic"] },
+                "runs": { "type": "integer", "minimum": 1 },
+                "audioSecondsPerRun": { "type": "number", "exclusiveMinimum": 0 },
+                "blocksPerRun": { "type": "integer", "minimum": 1 },
+                "rtf": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["median", "min", "max", "perRun"],
+                    "properties": {
+                        "median": { "type": "number", "minimum": 0 },
+                        "min": { "type": "number", "minimum": 0 },
+                        "max": { "type": "number", "minimum": 0 },
+                        "perRun": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } }
+                    },
+                    "description": "render wall time / rendered audio time"
+                },
+                "blockMs": { "$ref": "#/$defs/stats" },
+                "blocksOverBudget": { "type": "integer", "minimum": 0 },
+                "activeVoices": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["min", "mean", "max"],
+                    "properties": {
+                        "min": { "type": "number", "minimum": 0 },
+                        "mean": { "type": "number", "minimum": 0 },
+                        "max": { "type": "number", "minimum": 0 }
+                    }
+                },
+                "noteOnsPerRun": { "type": "integer", "minimum": 0 },
+                "outputChecksum": { "type": "number" }
+            }
+        }
+    }
+}

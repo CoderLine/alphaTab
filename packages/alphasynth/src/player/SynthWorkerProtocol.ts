@@ -1,0 +1,128 @@
+import type { InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportChunk';
+import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
+import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/BackingTrackSyncPoint';
+import type { LogLevel } from '@coderline/alphasynth/player/LogLevel';
+import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
+import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
+
+/**
+ * Control protocol between the main-thread {@link SynthPlayer} and the
+ * synthesis-thread {@link SynthWorkerHandler}, in both directions.
+ *
+ * Follows the alphaTab discriminated union pattern — all messages are
+ * variants of a single type discriminated by the `cmd` field. Setting up
+ * the audio transport is platform-specific and not part of this protocol
+ * (web: `WebTransportProtocol`).
+ *
+ * @discriminated cmd alphasynth.
+ *
+ * @public
+ */
+export type AlphaSynthWorkerMessage =
+    // ─── main → worker (control) ─────────────────────────────────────
+    | { cmd: 'alphasynth.loadBank'; buffer: ArrayBuffer }
+    | {
+          cmd: 'alphasynth.loadMidi';
+          events: MidiEvent[];
+          tempoMap: MidiTempoEvent[];
+          timeSigMap: MidiTimeSigEvent[];
+          ticksPerBeat: number;
+          durationTicks: number;
+      }
+    | { cmd: 'alphasynth.play' }
+    | { cmd: 'alphasynth.pause' }
+    | { cmd: 'alphasynth.stop' }
+    | { cmd: 'alphasynth.seek'; tick: number }
+    | { cmd: 'alphasynth.seekTime'; timeMs: number }
+    | { cmd: 'alphasynth.setPlaybackRange'; startTick: number; endTick: number }
+    | { cmd: 'alphasynth.setLoopEnabled'; enabled: boolean }
+    | { cmd: 'alphasynth.setVolume'; channel: number; volume: number }
+    | { cmd: 'alphasynth.setMute'; channel: number; muted: boolean }
+    | { cmd: 'alphasynth.setSolo'; channel: number; solo: boolean }
+    | { cmd: 'alphasynth.setMetronome'; volume: number }
+    | { cmd: 'alphasynth.setCountIn'; volume: number }
+    | { cmd: 'alphasynth.setPortCount'; count: number }
+    | { cmd: 'alphasynth.decodeSamples'; requests: SerializedDecodeRequest[] }
+    | { cmd: 'alphasynth.setMasterVolume'; volume: number }
+    | { cmd: 'alphasynth.setReverbType'; type: number }
+    | { cmd: 'alphasynth.setChorusType'; type: number }
+    | { cmd: 'alphasynth.setInterpolationMode'; mode: InterpolationMode }
+    | { cmd: 'alphasynth.setMasterTuning'; cents: number }
+    | { cmd: 'alphasynth.applyTranspositionPitches'; pitches: Map<number, number> }
+    | { cmd: 'alphasynth.setChannelTranspositionPitch'; channel: number; semitones: number }
+    | { cmd: 'alphasynth.removeBank'; bankId: number }
+    | { cmd: 'alphasynth.setPlaybackSpeed'; speed: number }
+    | { cmd: 'alphasynth.resetChannelStates' }
+    | { cmd: 'alphasynth.setLogLevel'; level: LogLevel }
+    | { cmd: 'alphasynth.setMidiEventsFilter'; mask: Int32Array }
+    | { cmd: 'alphasynth.destroy' }
+    | {
+          cmd: 'alphasynth.playOneTime';
+          events: MidiEvent[];
+          tempoMap: MidiTempoEvent[];
+          timeSigMap: MidiTimeSigEvent[];
+          ticksPerBeat: number;
+          durationTicks: number;
+      }
+
+    // ─── main → worker (audio exporter) ──────────────────────────────
+    | {
+          cmd: 'alphasynth.exporter.create';
+          exporterId: number;
+          options: AudioExportOptions;
+          inheritBanks: boolean;
+          events: MidiEvent[];
+          tempoMap: MidiTempoEvent[];
+          timeSigMap: MidiTimeSigEvent[];
+          ticksPerBeat: number;
+          durationTicks: number;
+      }
+    | { cmd: 'alphasynth.exporter.render'; exporterId: number; milliseconds: number }
+    | { cmd: 'alphasynth.exporter.dispose'; exporterId: number }
+
+    // ─── main → worker (external-media sync) ────────────────────────
+    | { cmd: 'alphasynth.setPlaybackMode'; mode: number }
+    | { cmd: 'alphasynth.externalTimeUpdate'; timeMs: number }
+    | { cmd: 'alphasynth.setExternalRate'; rate: number }
+    | { cmd: 'alphasynth.setBackingTrackDuration'; durationMs: number }
+    | { cmd: 'alphasynth.updateSyncPoints'; syncPoints: BackingTrackSyncPoint[] }
+
+    // ─── worker → main ───────────────────────────────────────────────
+    | { cmd: 'alphasynth.ready' }
+    | { cmd: 'alphasynth.destroyed' }
+    | { cmd: 'alphasynth.bankLoaded' }
+    | { cmd: 'alphasynth.bankRemoved'; bankId: number }
+    | { cmd: 'alphasynth.bankInfo'; bankId: number; name: string }
+    | { cmd: 'alphasynth.soundFontLoadFailed'; message: string }
+    | {
+          cmd: 'alphasynth.midiLoaded';
+          endTick: number;
+          endTime: number;
+          originalTempo: number;
+          modifiedTempo: number;
+      }
+    | { cmd: 'alphasynth.midiLoadFailed'; message: string }
+    | {
+          cmd: 'alphasynth.positionUpdate';
+          currentTick: number;
+          currentTime: number;
+          endTick: number;
+          endTime: number;
+          isSeek: boolean;
+          originalTempo: number;
+          modifiedTempo: number;
+      }
+    | { cmd: 'alphasynth.stateChanged'; isPlaying: boolean; stopped: boolean }
+    | { cmd: 'alphasynth.finished' }
+    | { cmd: 'alphasynth.externalSeek'; timeMs: number }
+    | { cmd: 'alphasynth.countInFinished' }
+    | { cmd: 'alphasynth.oneTimeFinished' }
+    | { cmd: 'alphasynth.previewChanged'; isPreviewing: boolean }
+    | { cmd: 'alphasynth.midiEventsPlayed'; events: MidiEvent[] }
+    | { cmd: 'alphasynth.playbackRangeChanged'; startTick: number; endTick: number }
+
+    // ─── worker → main (audio exporter) ──────────────────────────────
+    | { cmd: 'alphasynth.exporter.created'; exporterId: number }
+    | { cmd: 'alphasynth.exporter.rendered'; exporterId: number; chunk: AudioExportChunk | null }
+    | { cmd: 'alphasynth.exporter.error'; exporterId: number; message: string };
