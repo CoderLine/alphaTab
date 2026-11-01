@@ -3,7 +3,22 @@ import type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSi
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import type { Settings } from '@coderline/alphatab/Settings';
 import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import type { ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+
+/**
+ * When an {@link InProcessSynthOutput} starts its synthesis worker.
+ * @internal
+ */
+export enum InProcessStart {
+    /** When the test calls {@link InProcessSynthOutput.start}. */
+    Manual = 0,
+    /** When the player connects: the player is ready when its constructor returns. */
+    OnConnect = 1,
+    /** In a macrotask after the player connected, like a worker or audio context starting asynchronously. */
+    Deferred = 2
+}
 
 /**
  * The audio device of an {@link InProcessSynthOutput}: written frames count as played only
@@ -114,16 +129,19 @@ export class InProcessSink implements ISynthAudioSink {
  */
 export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutput {
     public readonly sampleRate: number = 44100;
-    public onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
     public readonly handler: SynthWorkerHandler;
     public readonly sink: InProcessSink;
     /** Every message the player sent, in order. */
     public readonly sent: AlphaSynthWorkerMessage[] = [];
     public destroyed: boolean = false;
+    /** Applies when the player connects, see {@link InProcessStart}. */
+    public startMode: InProcessStart = InProcessStart.Manual;
 
     private readonly _pending: (() => void)[] = [];
     private readonly _queued: AlphaSynthWorkerMessage[] = [];
     private _started: boolean = false;
+    private _startScheduled: boolean = false;
+    private _onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
 
     public constructor() {
         this.handler = new SynthWorkerHandler(new VorbisDecoder());
@@ -131,10 +149,34 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
         this.sink.handler = this.handler;
     }
 
+    public get onMessage(): ((msg: AlphaSynthWorkerMessage) => void) | null {
+        return this._onMessage;
+    }
+
+    public set onMessage(value: ((msg: AlphaSynthWorkerMessage) => void) | null) {
+        this._onMessage = value;
+        if (!value || this._started || this._startScheduled) {
+            return;
+        }
+        if (this.startMode === InProcessStart.OnConnect) {
+            this.start();
+        } else if (this.startMode === InProcessStart.Deferred) {
+            this._startScheduled = true;
+            setImmediate(() => {
+                if (!this.destroyed) {
+                    this.start();
+                }
+            });
+        }
+    }
+
     /**
      * Starts the synthesis worker: it reports `ready` and handles the messages sent so far.
      */
     public start(): void {
+        if (this._started) {
+            return;
+        }
         this._started = true;
         this.handler.init(this.sink, this.sampleRate, this);
         for (const msg of this._queued) {
@@ -172,7 +214,7 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
     }
 
     public sendToMain(msg: AlphaSynthWorkerMessage): void {
-        const onMessage = this.onMessage;
+        const onMessage = this._onMessage;
         if (onMessage) {
             onMessage(msg);
         }
@@ -217,5 +259,37 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
      */
     public sentOf(cmd: string): AlphaSynthWorkerMessage[] {
         return this.sent.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd);
+    }
+}
+
+/**
+ * Creates the synthesis workers of the players and exporters built by {@link SynthPlayerFactory}
+ * as {@link InProcessSynthOutput}s.
+ * @internal
+ */
+export class InProcessSynthOutputFactory implements ISynthPlayerOutputFactory {
+    /** Every output created, in order. */
+    public readonly outputs: InProcessSynthOutput[] = [];
+    /** The start mode of the outputs created next. */
+    public startMode: InProcessStart = InProcessStart.OnConnect;
+
+    public createAudioOutput(_settings: Settings): ISynthPlayerOutput {
+        return this._create();
+    }
+
+    public createSilentOutput(_sampleRate: number): ISynthPlayerOutput {
+        return this._create();
+    }
+
+    /** The most recently created output. */
+    public get last(): InProcessSynthOutput {
+        return this.outputs[this.outputs.length - 1];
+    }
+
+    private _create(): InProcessSynthOutput {
+        const output = new InProcessSynthOutput();
+        output.startMode = this.startMode;
+        this.outputs.push(output);
+        return output;
     }
 }

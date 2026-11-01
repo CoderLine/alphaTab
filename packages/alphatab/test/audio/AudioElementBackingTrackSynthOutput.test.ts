@@ -5,16 +5,14 @@
  * @target web
  */
 
-import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { type ILogger, Logger } from '@coderline/alphatab/Logger';
+import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
-import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
-import type { ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
-import { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
+import { InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,28 +42,6 @@ class RejectedPlayRequests {
         for (const request of this._requests) {
             await request.catch(() => {});
         }
-    }
-}
-
-/**
- * Creates the synthesis workers of a player in process; they start on creation.
- */
-class InProcessSynthOutputFactory implements ISynthPlayerOutputFactory {
-    public readonly outputs: InProcessSynthOutput[] = [];
-
-    public createAudioOutput(_settings: Settings): ISynthPlayerOutput {
-        return this._create();
-    }
-
-    public createSilentOutput(_sampleRate: number): ISynthPlayerOutput {
-        return this._create();
-    }
-
-    private _create(): InProcessSynthOutput {
-        const output = new InProcessSynthOutput();
-        output.start();
-        this.outputs.push(output);
-        return output;
     }
 }
 

@@ -11,12 +11,10 @@ import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
-import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { TestOutput } from 'test/audio/TestOutput';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -24,7 +22,7 @@ import { describe, expect, it } from 'vitest';
  * @internal
  */
 class DestroyTestUiFacade extends TestUiFacade {
-    public player: AlphaSynth | null = null;
+    public player: IAlphaSynth | null = null;
     public initialRenderCalls = 0;
 
     public override initialRender(): void {
@@ -33,7 +31,7 @@ class DestroyTestUiFacade extends TestUiFacade {
     }
 
     public override createWorkerPlayer(): IAlphaSynth | null {
-        const player = new AlphaSynth(new TestOutput(), 500);
+        const player = super.createWorkerPlayer();
         this.player = player;
         return player;
     }

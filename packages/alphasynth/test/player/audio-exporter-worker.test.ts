@@ -1,3 +1,4 @@
+import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportChunk';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
@@ -101,6 +102,64 @@ class AudioExporterWorkerTestHelpers {
             ticksPerBeat: 480,
             durationTicks: 960
         };
+    }
+
+    /** Sends `exporter.create` for the one-note fixture with the given bank source. */
+    static create(handler: SynthWorkerHandler, exporterId: number, inheritBanks: boolean): void {
+        const midi = AudioExporterWorkerTestHelpers.makeOneNoteMidi();
+        handler.handleMessage({
+            cmd: 'alphasynth.exporter.create',
+            exporterId: exporterId,
+            options: AudioExporterWorkerTestHelpers.defaultOptions(),
+            inheritBanks: inheritBanks,
+            events: midi.events,
+            tempoMap: midi.tempoMap,
+            timeSigMap: midi.timeSigMap,
+            ticksPerBeat: midi.ticksPerBeat,
+            durationTicks: midi.durationTicks
+        });
+    }
+
+    /** Renders `exporterId` in 250 ms requests until the terminal `null` chunk. */
+    static renderAll(
+        handler: SynthWorkerHandler,
+        output: AudioExporterWorkerMockOutput,
+        exporterId: number
+    ): Array<AudioExportChunk> {
+        const chunks: Array<AudioExportChunk> = [];
+        for (let request = 0; request < 100; request++) {
+            output.clear();
+            handler.handleMessage({ cmd: 'alphasynth.exporter.render', exporterId: exporterId, milliseconds: 250 });
+            const rendered = output.ofType('alphasynth.exporter.rendered');
+            expect(rendered.length).toBe(1);
+            const reply = rendered[0];
+            if (reply.cmd === 'alphasynth.exporter.rendered') {
+                if (reply.chunk === null) {
+                    return chunks;
+                }
+                chunks.push(reply.chunk);
+            }
+        }
+        expect.fail('the export did not end');
+        return chunks;
+    }
+
+    static peak(chunks: Array<AudioExportChunk>): number {
+        let peak = 0;
+        for (const chunk of chunks) {
+            for (let i = 0; i < chunk.samples.length; i++) {
+                peak = Math.max(peak, Math.abs(chunk.samples[i]));
+            }
+        }
+        return peak;
+    }
+
+    static frames(chunks: Array<AudioExportChunk>): number {
+        let frames = 0;
+        for (const chunk of chunks) {
+            frames += chunk.samples.length / 2;
+        }
+        return frames;
     }
 
     static initHandler(): InitHandlerResult {
@@ -216,28 +275,41 @@ describe('SynthWorkerHandler — exporter lifecycle (inherit path)', () => {
 });
 
 describe('SynthWorkerHandler — exporter bank source resolution', () => {
-    it('inheritBanks=true with no cached banks → error', () => {
-        const result1 = AudioExporterWorkerTestHelpers.initHandler();
-        const handler = result1.handler;
-        const output = result1.output;
-        // No loadBank call → inherit cache empty.
-        const midi = AudioExporterWorkerTestHelpers.makeOneNoteMidi();
-        handler.handleMessage({
-            cmd: 'alphasynth.exporter.create',
-            exporterId: 1,
-            options: AudioExporterWorkerTestHelpers.defaultOptions(),
-            inheritBanks: true,
-            events: midi.events,
-            tempoMap: midi.tempoMap,
-            timeSigMap: midi.timeSigMap,
-            ticksPerBeat: midi.ticksPerBeat,
-            durationTicks: midi.durationTicks
-        });
+    it('inheritBanks=true with no cached banks renders silence of the song length', () => {
+        const init = AudioExporterWorkerTestHelpers.initHandler();
+        const handler = init.handler;
+        const output = init.output;
+        AudioExporterWorkerTestHelpers.create(handler, 1, true);
+        expect(output.ofType('alphasynth.exporter.error').length).toBe(0);
+        expect(output.ofType('alphasynth.exporter.created').length).toBe(1);
+
+        const chunks = AudioExporterWorkerTestHelpers.renderAll(handler, output, 1);
+        // 960 ticks at 480 ticks per beat and 120 BPM: 1 s, rendered in 64-frame blocks.
+        expect(chunks.length).toBe(4);
+        expect(chunks[0].currentTick).toBe(0);
+        expect(chunks[0].currentTimeMs).toBe(0);
+        expect(chunks[1].currentTick).toBe(chunks[0].nextTick);
+        expect(chunks[1].currentTimeMs).toBeCloseTo((chunks[0].samples.length / 2 / 44100) * 1000, 6);
+        expect(chunks[3].nextTick).toBeGreaterThanOrEqual(960);
+        expect(chunks[3].endTick).toBe(960);
+        expect(chunks[3].endTimeMs).toBeCloseTo(1000, 6);
+        const frames = AudioExporterWorkerTestHelpers.frames(chunks);
+        expect(frames).toBeGreaterThanOrEqual(44100);
+        expect(frames).toBeLessThan(44100 + 64);
+        expect(AudioExporterWorkerTestHelpers.peak(chunks)).toBe(0);
+    });
+
+    it('inheritBanks=false without supplied buffers → error', () => {
+        const init = AudioExporterWorkerTestHelpers.initHandler();
+        const handler = init.handler;
+        const output = init.output;
+        AudioExporterWorkerTestHelpers.create(handler, 1, false);
+        expect(output.ofType('alphasynth.exporter.created').length).toBe(0);
         const errors = output.ofType('alphasynth.exporter.error');
         expect(errors.length).toBe(1);
         const e0 = errors[0];
         if (e0.cmd === 'alphasynth.exporter.error') {
-            expect(e0.message).toContain('no banks');
+            expect(e0.message).toContain('inheritBanks is false');
         }
     });
 
@@ -245,8 +317,7 @@ describe('SynthWorkerHandler — exporter bank source resolution', () => {
         const result2 = AudioExporterWorkerTestHelpers.initHandler();
         const handler = result2.handler;
         const output = result2.output;
-        // NOTE: no live bank loaded — inherit would fail, so only the
-        // supplied buffers path can succeed here.
+        // No live bank loaded: the sound comes from the supplied buffers.
         const midi = AudioExporterWorkerTestHelpers.makeOneNoteMidi();
         const options = AudioExporterWorkerTestHelpers.defaultOptions();
         const sf2 = AudioExporterWorkerTestHelpers.loadSonivox();
@@ -323,7 +394,7 @@ describe('SynthWorkerHandler — concurrent exporters', () => {
 });
 
 describe('SynthWorkerHandler — bank cache lifecycle', () => {
-    it('removeBank purges the matching cache entry — later inherit fails', () => {
+    it('removeBank purges the matching cache entry — later inherit renders silence', () => {
         const result4 = AudioExporterWorkerTestHelpers.initHandler();
         const handler = result4.handler;
         const output = result4.output;
@@ -336,24 +407,21 @@ describe('SynthWorkerHandler — bank cache lifecycle', () => {
         if (bi0.cmd === 'alphasynth.bankInfo') {
             bankId = bi0.bankId;
         }
+        output.clear();
+
+        AudioExporterWorkerTestHelpers.create(handler, 41, true);
+        const withBank = AudioExporterWorkerTestHelpers.renderAll(handler, output, 41);
+        expect(AudioExporterWorkerTestHelpers.peak(withBank)).toBeGreaterThan(0.01);
 
         handler.handleMessage({ cmd: 'alphasynth.removeBank', bankId: bankId });
         output.clear();
 
-        // Inherit should now fail because the cache was emptied.
-        const midi = AudioExporterWorkerTestHelpers.makeOneNoteMidi();
-        handler.handleMessage({
-            cmd: 'alphasynth.exporter.create',
-            exporterId: 42,
-            options: AudioExporterWorkerTestHelpers.defaultOptions(),
-            inheritBanks: true,
-            events: midi.events,
-            tempoMap: midi.tempoMap,
-            timeSigMap: midi.timeSigMap,
-            ticksPerBeat: midi.ticksPerBeat,
-            durationTicks: midi.durationTicks
-        });
-        const errors = output.ofType('alphasynth.exporter.error');
-        expect(errors.length).toBe(1);
+        AudioExporterWorkerTestHelpers.create(handler, 42, true);
+        expect(output.ofType('alphasynth.exporter.created').length).toBe(1);
+        const withoutBank = AudioExporterWorkerTestHelpers.renderAll(handler, output, 42);
+        expect(AudioExporterWorkerTestHelpers.frames(withoutBank)).toBe(
+            AudioExporterWorkerTestHelpers.frames(withBank)
+        );
+        expect(AudioExporterWorkerTestHelpers.peak(withoutBank)).toBe(0);
     });
 });

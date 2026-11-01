@@ -5,7 +5,7 @@
  * @target web
  */
 import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-import type { EventEmitter, IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { MidiEventType, type NoteOnEvent } from '@coderline/alphatab/midi/MidiEvent';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
@@ -17,22 +17,11 @@ import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/Rend
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import { Settings } from '@coderline/alphatab/Settings';
-import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
-import { TestOutput } from 'test/audio/TestOutput';
+import { InProcessStart } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
-
-/**
- * An output which becomes ready asynchronously like a worker or audio-context backed output.
- * @internal
- */
-class DeferredReadyTestOutput extends TestOutput {
-    public override open(_bufferTimeInMilliseconds: number): void {
-        setImmediate(() => (this.ready as EventEmitter).trigger());
-    }
-}
 
 /**
  * Renders asynchronously like the worker renderer and keeps a serialized copy of every score
@@ -143,7 +132,9 @@ class MidiLoadTestUiFacade extends TestUiFacade {
 
     public override createWorkerPlayer(): IAlphaSynth | null {
         this.log.push('createPlayer');
-        return new AlphaSynth(this.deferredReady ? new DeferredReadyTestOutput() : new TestOutput(), 500);
+        // a deferred start becomes ready asynchronously like a worker or audio-context backed output
+        this.synthOutputs.startMode = this.deferredReady ? InProcessStart.Deferred : InProcessStart.OnConnect;
+        return super.createWorkerPlayer();
     }
 }
 

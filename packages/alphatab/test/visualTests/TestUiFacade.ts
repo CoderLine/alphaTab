@@ -5,7 +5,6 @@ import {
     type IEventEmitter,
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
-import { Settings } from '@coderline/alphatab/Settings';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Score } from '@coderline/alphatab/model/Score';
 import { Cursors } from '@coderline/alphatab/platform/Cursors';
@@ -15,12 +14,13 @@ import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
 import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
-import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
-import { ExternalMediaPlayer } from '@coderline/alphatab/synth/ExternalMediaPlayer';
+import { Settings } from '@coderline/alphatab/Settings';
+import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import { InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
-import { TestOutput } from 'test/audio/TestOutput';
 
 /**
  * @internal
@@ -117,10 +117,14 @@ class TestUiContainer implements IContainer {
 }
 
 /**
+ * A UI facade without a DOM: the players and audio exporters run their synthesis workers
+ * in process ({@link InProcessSynthOutputFactory}).
  * @internal
  */
 export class TestUiFacade implements IUiFacade<unknown> {
     public readonly rootContainer: IContainer;
+    /** Creates the synthesis workers of the players and exporters of this facade. */
+    public readonly synthOutputs: InProcessSynthOutputFactory = new InProcessSynthOutputFactory();
     public readonly areWorkersSupported: boolean;
     public readonly canRender: boolean;
     public readonly resizeThrottle: number;
@@ -220,22 +224,19 @@ export class TestUiFacade implements IUiFacade<unknown> {
         throw new Error('Not supported');
     }
 
-    public createWorkerAudioExporter(_synth: IAlphaSynth | null): IAudioExporterWorker {
-        throw new Error('Not supported');
+    public createWorkerAudioExporter(synth: IAlphaSynth | null): IAudioExporterWorker {
+        return SynthPlayerFactory.createAudioExporter(this.synthOutputs, synth);
     }
 
     public createWorkerPlayer(): IAlphaSynth | null {
-        return new AlphaSynth(new TestOutput(), 500);
+        return SynthPlayerFactory.createPlayer(this.synthOutputs, this._api.settings);
     }
 
     private _cursors?: Cursors;
     public createCursors(): Cursors | null {
-        this._cursors = this._cursors ?? new Cursors(
-            new TestUiContainer(),
-            new TestUiContainer(),
-            new TestUiContainer(),
-            new TestUiContainer()
-        );
+        this._cursors =
+            this._cursors ??
+            new Cursors(new TestUiContainer(), new TestUiContainer(), new TestUiContainer(), new TestUiContainer());
         return this._cursors;
     }
 
@@ -342,7 +343,11 @@ export class TestUiFacade implements IUiFacade<unknown> {
     }
 
     public createExternalMediaPlayer(): IAlphaSynth | null {
-        return new ExternalMediaPlayer(this._api.settings.player.bufferTimeInMilliseconds);
+        return SynthPlayerFactory.createExternalPlayer(
+            this.synthOutputs,
+            new ExternalMediaSynthOutput(),
+            this._api.settings
+        );
     }
 
     public throttle(action: () => void, delay: number): () => void {

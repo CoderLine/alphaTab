@@ -123,16 +123,30 @@ describe('AudioExporter facade through SynthPlayer (PAR-120)', () => {
         );
     });
 
-    it('rejects creation without banks to inherit', () => {
+    it('exports silence of the song length without banks to inherit', () => {
         const player = new SynthPlayer();
         player.connect(new LoopbackOutput());
-        return FacadeHelpers.create(player, []).then(
-            () => {
-                expect.fail('creation must be rejected');
-            },
-            (err: Error) => {
-                expect(err.message).toContain('no banks available');
-            }
+        const chunks: Array<AudioExportChunk> = [];
+
+        return FacadeHelpers.create(player, []).then((exporter: AudioExporter) =>
+            FacadeHelpers.drain(exporter, 250, chunks).then(() => {
+                expect(chunks.length).toBe(4);
+                expect(chunks[0].currentTick).toBe(0);
+                expect(chunks[3].nextTick).toBeGreaterThanOrEqual(960);
+                expect(chunks[0].endTimeMs).toBeCloseTo(1000, 6);
+                let frames = 0;
+                let peak = 0;
+                for (const c of chunks) {
+                    frames += c.samples.length / 2;
+                    for (let i = 0; i < c.samples.length; i++) {
+                        peak = Math.max(peak, Math.abs(c.samples[i]));
+                    }
+                }
+                expect(frames).toBeGreaterThanOrEqual(44100);
+                expect(frames).toBeLessThan(44100 + 64);
+                expect(peak).toBe(0);
+                exporter.destroy();
+            })
         );
     });
 

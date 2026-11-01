@@ -2112,9 +2112,9 @@ export class SynthWorkerHandler {
 
     /**
      * Creates an isolated `AudioExporterCore`, resolves its bank-byte source
-     * (supplied buffers win over inherited cache), loads the MIDI stream, and
-     * signals readiness. Any thrown error is caught and reported via
-     * `exporter.error`; the partial exporter is discarded.
+     * (supplied buffers win over the inherited cache, which may be empty),
+     * loads the MIDI stream, and signals readiness. Any thrown error is caught
+     * and reported via `exporter.error`; the partial exporter is discarded.
      */
     private _handleExporterCreate(
         exporterId: number,
@@ -2136,17 +2136,10 @@ export class SynthWorkerHandler {
                     buffers.push(options.soundFontBuffers[i]);
                 }
             } else if (inheritBanks) {
-                if (this._loadedBankBuffers.length === 0) {
-                    this._output.sendToMain({
-                        cmd: 'alphasynth.exporter.error',
-                        exporterId: exporterId,
-                        message: 'no banks available to inherit and no buffers supplied'
-                    });
-                    return;
-                }
                 // Inherit path: clone each cached bank so the exporter owns a
                 // detached copy (the cache keeps its live reference for future
-                // exporters).
+                // exporters). An empty cache (external-clock playback loads no
+                // banks) renders silence of the song's length.
                 for (let i = 0; i < this._loadedBankBuffers.length; i++) {
                     buffers.push(this._loadedBankBuffers[i].slice(0));
                 }
