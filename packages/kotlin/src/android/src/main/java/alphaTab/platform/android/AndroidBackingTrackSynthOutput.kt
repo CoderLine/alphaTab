@@ -54,6 +54,20 @@ class AndroidBackingTrackSynthOutput(
     override val sampleRate: Double
         get() = PREFERRED_SAMPLE_RATE.toDouble()
 
+    /**
+     * Fired on the UI thread when the media played to its end, which the media time alone does
+     * not tell apart from a pause.
+     */
+    internal val mediaEnded: IEventEmitter = EventEmitter()
+
+    init {
+        _player.setOnCompletionListener {
+            synthInvoke {
+                (mediaEnded as EventEmitter).trigger()
+            }
+        }
+    }
+
     override val backingTrackDuration: Double
         get() = _player.duration.toDouble()
 
