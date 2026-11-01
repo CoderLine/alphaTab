@@ -79,7 +79,6 @@ import {
 import type { Settings } from '@coderline/alphatab/Settings';
 import { ActiveBeatsChangedEventArgs } from '@coderline/alphatab/synth/ActiveBeatsChangedEventArgs';
 import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
-import { ExternalMediaPlayer } from '@coderline/alphatab/synth/ExternalMediaPlayer';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import {
     AudioExportOptions,
@@ -1718,7 +1717,7 @@ export class AlphaTabApiBase<TSettings> {
                     newPlayer = this.uiFacade.createBackingTrackPlayer();
                     break;
                 case PlayerMode.EnabledExternalMedia:
-                    newPlayer = new ExternalMediaPlayer(this.settings.player.bufferTimeInMilliseconds);
+                    newPlayer = this.uiFacade.createExternalMediaPlayer();
                     break;
             }
         } else {

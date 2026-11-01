@@ -16,6 +16,7 @@ import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRendere
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
+import { ExternalMediaPlayer } from '@coderline/alphatab/synth/ExternalMediaPlayer';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 import { TestPlatform } from 'test/TestPlatform';
@@ -338,6 +339,10 @@ export class TestUiFacade implements IUiFacade<unknown> {
 
     public createBackingTrackPlayer(): IAlphaSynth | null {
         return null;
+    }
+
+    public createExternalMediaPlayer(): IAlphaSynth | null {
+        return new ExternalMediaPlayer(this._api.settings.player.bufferTimeInMilliseconds);
     }
 
     public throttle(action: () => void, delay: number): () => void {

@@ -111,6 +111,14 @@ export interface IUiFacade<TSettings> {
     createBackingTrackPlayer(): IAlphaSynth | null;
 
     /**
+     * Tells the UI layer to create a player which follows an external media source
+     * (`PlayerMode.EnabledExternalMedia`). The media is controlled through the player's output,
+     * an `IExternalMediaSynthOutput`.
+     * @returns
+     */
+    createExternalMediaPlayer(): IAlphaSynth | null;
+
+    /**
      * Creates the cursor objects that are used to highlight the currently played beats and bars.
      * @returns
      */

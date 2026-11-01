@@ -34,6 +34,7 @@ import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
 import { CoreSettings, FontFileFormat } from '@coderline/alphatab/CoreSettings';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import { ExternalMediaPlayer } from '@coderline/alphatab/synth/ExternalMediaPlayer';
 import { AlphaSynthAudioExporterWorkerApi } from '@coderline/alphatab/platform/worker/AlphaSynthAudioExporterWorkerApi';
 import type { IAlphaTabRenderingWorker, IAlphaSynthWorker } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
@@ -1125,6 +1126,10 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
 
     public createBackingTrackPlayer(): IAlphaSynth | null {
         return AudioElementBackingTrackSynthOutput.createPlayer(this._api.settings.player.bufferTimeInMilliseconds);
+    }
+
+    public createExternalMediaPlayer(): IAlphaSynth | null {
+        return new ExternalMediaPlayer(this._api.settings.player.bufferTimeInMilliseconds);
     }
 
     public throttle(action: () => void, delay: number): () => void {

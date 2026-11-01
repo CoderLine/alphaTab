@@ -21,6 +21,7 @@ import alphaTab.rendering.IScoreRenderer
 import alphaTab.rendering.RenderFinishedEventArgs
 import alphaTab.rendering.utils.Bounds
 import alphaTab.synth.BackingTrackPlayer
+import alphaTab.synth.ExternalMediaPlayer
 import alphaTab.synth.IAlphaSynth
 import alphaTab.synth.IAudioExporterWorker
 import android.annotation.SuppressLint
@@ -537,5 +538,9 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
             AndroidBackingTrackSynthOutput(_renderWrapper.context, this::beginInvoke),
             this.api.settings.player.bufferTimeInMilliseconds
         )
+    }
+
+    override fun createExternalMediaPlayer(): IAlphaSynth {
+        return ExternalMediaPlayer(this.api.settings.player.bufferTimeInMilliseconds)
     }
 }

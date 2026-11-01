@@ -81,6 +81,11 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
 
     public abstract IAlphaSynth? CreateBackingTrackPlayer();
 
+    public virtual IAlphaSynth? CreateExternalMediaPlayer()
+    {
+        return new ExternalMediaPlayer(Api.Settings.Player.BufferTimeInMilliseconds);
+    }
+
     protected abstract ISynthOutput CreateSynthOutput();
 
     public abstract IContainer RootContainer { get; }
