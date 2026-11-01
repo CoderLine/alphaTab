@@ -23,6 +23,8 @@ function only(...areas: Area[]) {
 }
 
 const existing = [
+    'packages/alphasynth',
+    'packages/alphasynth-bench',
     'packages/alphatab',
     'packages/alphatex',
     'packages/csharp',
@@ -78,6 +80,12 @@ describe('areasOf', () => {
     it('alphaTab core change', () => {
         assert.deepEqual(areasOf(['packages/alphatab/src/model/Score.ts']), only('core'));
         assert.deepEqual(areasOf(['packages/transpiler/src/TranspilerBase.ts']), only('core'));
+    });
+
+    it('alphaSynth change is core', () => {
+        assert.deepEqual(areasOf(['packages/alphasynth/src/core/synthesis/Voice.ts']), only('core'));
+        assert.deepEqual(areasOf(['packages/alphasynth/platform/csharp/src/SpscAudioSink.cs']), only('core'));
+        assert.deepEqual(areasOf(['packages/alphasynth-bench/budgets.json']), only('core'));
     });
 
     it('root markdown changes nothing', () => {
@@ -199,11 +207,11 @@ describe('webJobs', () => {
         assert.deepEqual(jobsOf(['packages/alphatab/src/model/Score.ts']), {
             buildWeb: true,
             buildWebsite: true,
-            tests: ['alphatab', 'bundlers', 'editor']
+            tests: ['alphatab', 'alphasynth', 'bundlers', 'editor']
         });
     });
 
-    it('web packages run every leg and the website', () => {
+    it('web packages run every leg but alphaSynth and the website', () => {
         assert.deepEqual(jobsOf(['packages/vite/src/a.ts']), {
             buildWeb: true,
             buildWebsite: true,
@@ -239,7 +247,7 @@ describe('webJobs', () => {
         assert.deepEqual(jobsOf(['packages/ui/src/a.tsx', 'packages/alphatab/src/a.ts']), {
             buildWeb: true,
             buildWebsite: true,
-            tests: ['alphatab', 'bundlers', 'editor']
+            tests: ['alphatab', 'alphasynth', 'bundlers', 'editor']
         });
     });
 
@@ -257,6 +265,12 @@ describe('webJobs', () => {
             buildWebsite: false,
             tests: []
         });
+    });
+
+    it('the alphaSynth leg runs the alphaSynth tests', () => {
+        const leg = webJobs(only('core'), existing).tests.find(t => t.id === 'alphasynth')!;
+        assert.equal(leg.install, '-w packages/alphatab -w packages/tooling -w packages/alphasynth');
+        assert.equal(leg.test, '-w packages/alphasynth');
     });
 
     it('legs carry workspace arguments for existing packages only', () => {

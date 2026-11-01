@@ -24,6 +24,9 @@ export type Areas = Record<Area, boolean>;
 
 const packageAreas: Record<string, Area> = {
     alphatab: 'core',
+    // transpiled into the C# and Kotlin builds
+    alphasynth: 'core',
+    'alphasynth-bench': 'core',
     transpiler: 'core',
     alphatex: 'core',
     tooling: 'core',
@@ -178,6 +181,13 @@ const webTestLegs: WebTestLegDefinition[] = [
         areas: ['core', 'webpkgs'],
         install: ['packages/alphatab', 'packages/alphatex', 'packages/transpiler', 'packages/tooling'],
         test: ['packages/alphatab', 'packages/alphatex', 'packages/transpiler', 'packages/tooling']
+    },
+    {
+        id: 'alphasynth',
+        name: 'alphaSynth',
+        areas: ['core'],
+        install: ['packages/alphatab', 'packages/tooling', 'packages/alphasynth'],
+        test: ['packages/alphasynth']
     },
     {
         id: 'bundlers',
