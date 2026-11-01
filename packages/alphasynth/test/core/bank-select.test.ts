@@ -24,7 +24,7 @@ describe('Bank select modes', () => {
             synth.controlChange(channel, ccs[i], ccs[i + 1]);
         }
         synth.noteOn(channel, BankSelectBank.key, 100);
-        const frames = 8820;
+        const frames = 138 * 64;
         const left = new Float32Array(frames);
         const block = new Float32Array(64 * 2);
         for (let pos = 0; pos < frames; pos += 64) {
