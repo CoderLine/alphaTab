@@ -31,20 +31,38 @@ export class BiQuadFilter {
     /** 10^(-3.01 / 20): the 3.01 dB Q offset as a linear factor. */
     private static readonly _qOffset: number = 0.7071312006813011;
 
-    // Normalised feedforward coefficients (b / a0)
-    private _b0n: number = 1;
-    private _b1n: number = 0;
-    private _b2n: number = 0;
-    // Normalised feedback coefficients (a / a0, without the a0 term)
-    private _a1n: number = 0;
-    private _a2n: number = 0;
+    // Coefficients and state are read and advanced in place by `Voice`'s fused linear render loop;
+    // they are not part of the public contract.
+    /**
+     * Normalised feedforward coefficients (b / a0).
+     * @internal
+     */
+    public _b0n: number = 1;
+    /** @internal */
+    public _b1n: number = 0;
+    /** @internal */
+    public _b2n: number = 0;
+    /**
+     * Normalised feedback coefficients (a / a0, without the a0 term).
+     * @internal
+     */
+    public _a1n: number = 0;
+    /** @internal */
+    public _a2n: number = 0;
 
-    // TDF2 state registers
-    private _z1: number = 0;
-    private _z2: number = 0;
+    /**
+     * TDF2 state registers.
+     * @internal
+     */
+    public _z1: number = 0;
+    /** @internal */
+    public _z2: number = 0;
 
-    /** True when the cutoff is ≥ 45 % of the sample rate and Q ≤ 0; filter passes through unchanged. */
-    private _bypassed: boolean = true;
+    /**
+     * True when the cutoff is ≥ 45 % of the sample rate and Q ≤ 0; filter passes through unchanged.
+     * @internal
+     */
+    public _bypassed: boolean = true;
 
     /** Cutoff in absolute cents the current coefficients were computed for (see `applyParameters`). */
     cutoffCents: number = 13500;

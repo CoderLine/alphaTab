@@ -2,7 +2,8 @@ import type { IRegion } from '@coderline/alphasynth/core/bank/IRegion';
 import type { ISampleData } from '@coderline/alphasynth/core/bank/ISampleData';
 import { GeneratorLimits } from '@coderline/alphasynth/core/core/GeneratorLimits';
 import { MathTables } from '@coderline/alphasynth/core/core/MathTables';
-import { EnvelopePhase, GeneratorType, type InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { SynthHelper } from '@coderline/alphasynth/core/core/SynthHelper';
+import { EnvelopePhase, GeneratorType, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { BiQuadFilter } from '@coderline/alphasynth/core/synthesis/BiQuadFilter';
 import type { Channel } from '@coderline/alphasynth/core/synthesis/Channel';
@@ -108,6 +109,8 @@ export class Voice {
      * 96 dB; FluidSynth fluid_voice.c:1404).
      */
     private static readonly _exclusiveReleaseTC: number = -2000;
+    /** Reciprocal of 32768 for normalising 16-bit PCM samples to [-1, +1] (as `Oscillator`). */
+    private static readonly _inv32768: number = 3.0517578125e-5;
 
     /** Stage buffers shared with the other voices of the pool. */
     private readonly _buffers: VoiceRenderBuffers;
@@ -747,10 +750,11 @@ export class Voice {
      * call's value to the new target (zipper suppression for CC7/CC11/mix volume, as
      * FluidSynth `fluid_rvoice.c:91-103` and SpessaSynth `render_voice.ts`).
      *
-     * The samples are then rendered in chunks of at most `SynthConstants.ControlBlockSize`,
-     * one stage at a time: envelopes and LFOs, pitch (once per call when no pitch
-     * modulation is active), oscillator, filter, then gain, pan and the dry/send bus
-     * accumulation. Sets `isActive = false` when the volume envelope or oscillator finishes.
+     * The samples are then rendered in chunks of at most `SynthConstants.ControlBlockSize`:
+     * envelopes and LFOs, pitch (once per call when no pitch modulation is active), then one
+     * loop for oscillator, filter, gain, pan and the dry/send bus accumulation (non-linear
+     * interpolation modes render the oscillator into a buffer first). Sets `isActive = false`
+     * when the volume envelope or oscillator finishes.
      * In `silentMode` all state advances but nothing is filtered or written.
      *
      * @param left        Left-channel dry accumulation buffer.
@@ -906,13 +910,95 @@ export class Voice {
         if (!blockPitch) {
             this._renderPitch(count, modEnvToPitch, modLfoToPitch, vibLfoToPitch);
         }
-        this._oscillator.render(samples, buffers.pitch, count, !blockPitch);
-
+        const osc = this._oscillator;
+        const pitchPerSample = !blockPitch;
         if (this.silentMode) {
+            osc.render(samples, buffers.pitch, count, pitchPerSample);
             return;
         }
 
-        this._filter.processBlock(samples, count);
+        const linear = osc.interpolationMode === InterpolationMode.Linear;
+        if (!linear) {
+            osc.render(samples, buffers.pitch, count, pitchPerSample);
+        }
+        this._mixChunk(
+            left,
+            right,
+            reverbLeft,
+            reverbRight,
+            chorusLeft,
+            chorusRight,
+            delayLeft,
+            delayRight,
+            offset,
+            count,
+            pitchPerSample,
+            linear
+        );
+    }
+
+    /**
+     * Filters, applies gain and pan to, and accumulates one chunk into the dry and send buses. With
+     * `linear` the oscillator's linear interpolation runs in the same loop (on the oscillator's state),
+     * otherwise the chunk is read from `VoiceRenderBuffers.samples`. One loop lets the filter's
+     * latency-bound recursion overlap the sample reads and the bus writes; the samples equal those of
+     * `Oscillator.render` followed by `BiQuadFilter.processBlock`.
+     */
+    private _mixChunk(
+        left: Float32Array,
+        right: Float32Array,
+        reverbLeft: Float32Array,
+        reverbRight: Float32Array,
+        chorusLeft: Float32Array,
+        chorusRight: Float32Array,
+        delayLeft: Float32Array,
+        delayRight: Float32Array,
+        offset: number,
+        count: number,
+        pitchPerSample: boolean,
+        linear: boolean
+    ): void {
+        const buffers = this._buffers;
+        const samples = buffers.samples;
+        const volEnv = buffers.volEnv;
+        const modLfo = buffers.modLfo;
+        const tremolo = this._modLfoToVolCB !== 0;
+        const osc = this._oscillator;
+        const pitch = buffers.pitch;
+        const ratio = osc._sampleRateRatio;
+        const rootCents = osc._rootCents;
+        let inc = linear ? ratio * SynthHelper.centsToMultiplier(pitch[0] - rootCents) : 0;
+        // Per-sample increments are computed ahead of the loop: with the pitch conversion inside,
+        // V8 compiles the loop markedly slower.
+        const increments = buffers.increment;
+        if (linear && pitchPerSample) {
+            for (let i = 0; i < count; i++) {
+                increments[i] = ratio * SynthHelper.centsToMultiplier(pitch[i] - rootCents);
+            }
+        }
+        const data = osc._sampleData;
+        const end = osc._sampleEnd;
+        const looping = osc._isLooping;
+        const loopStart = osc._loopStart;
+        const loopEnd = osc._loopEnd;
+        const loopLen = loopEnd - loopStart;
+        // The interpolation partner of the last point before the seam is loopStart (SF2 §6.3 p.20-21;
+        // FluidSynth fluid_rvoice_dsp.cpp:235-241).
+        const seam = looping ? loopEnd : end;
+        const seamTarget = looping ? loopStart : end;
+        let pos = osc._position;
+        let done = osc._done;
+        let wrapped = osc._wrapped;
+
+        const filter = this._filter;
+        const filtered = !filter._bypassed;
+        const b0 = filter._b0n;
+        const b1 = filter._b1n;
+        const b2 = filter._b2n;
+        const a1 = filter._a1n;
+        const a2 = filter._a2n;
+        let z1 = filter._z1;
+        let z2 = filter._z2;
 
         // `_lfoVolNeedsClamp` maps the cB-space clamp `attenuation ≥ 0` into linear
         // space: the tremolo never lifts the gain above `_mixVolume`.
@@ -932,6 +1018,38 @@ export class Voice {
         const toDelay = delaySend !== 0;
         let gain = this._prevGain;
         for (let i = 0; i < count; i++) {
+            let x = 0;
+            if (linear) {
+                if (pitchPerSample) {
+                    inc = increments[i];
+                }
+                if (!done) {
+                    const posInt = pos | 0;
+                    const frac = pos - posInt;
+                    const s0 = data.getSample(posInt);
+                    const s1 = data.getSample(posInt + 1 < seam ? posInt + 1 : seamTarget);
+                    x = (s0 + frac * (s1 - s0)) * Voice._inv32768;
+                    pos += inc;
+                    if (looping) {
+                        if (pos >= loopEnd) {
+                            pos = loopStart + ((pos - loopStart) % loopLen);
+                            wrapped = true;
+                        }
+                    } else if (pos >= end) {
+                        done = true;
+                    }
+                }
+            } else {
+                x = samples[i];
+            }
+            if (filtered) {
+                // TDF2 biquad, as BiQuadFilter.processBlock.
+                const y = b0 * x + z1;
+                z1 = b1 * x - a1 * y + z2;
+                z2 = b2 * x - a2 * y;
+                x = y;
+            }
+
             let finalGain = gain;
             if (tremolo) {
                 // A positive excursion of a positive depth raises the volume (SF2 §8.1.3 gen 13).
@@ -945,7 +1063,7 @@ export class Voice {
                     finalGain = mixVolume;
                 }
             }
-            const sample = samples[i] * (volEnv[i] * finalGain);
+            const sample = x * (volEnv[i] * finalGain);
             gain += gainInc;
 
             const dryL = sample * leftGain;
@@ -967,6 +1085,16 @@ export class Voice {
             }
         }
         this._prevGain = gain;
+        if (linear) {
+            osc._position = pos;
+            osc._done = done;
+            osc._wrapped = wrapped;
+            osc._increment = inc;
+        }
+        if (filtered) {
+            filter._z1 = z1;
+            filter._z2 = z2;
+        }
     }
 
     /**

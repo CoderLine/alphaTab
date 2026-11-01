@@ -35,31 +35,56 @@ export class Oscillator {
     /** Reciprocal of 32768 for normalising 16-bit PCM samples to [-1, +1]. Multiply is faster than divide on all targets. */
     private static readonly _inv32768 = 3.0517578125e-5;
 
-    private _sampleData: ISampleData = NullSampleData.instance;
+    // The playback state below is read and advanced in place by `Voice`'s fused linear render loop;
+    // it is not part of the public contract.
+    /** @internal */
+    public _sampleData: ISampleData = NullSampleData.instance;
     private _sampleStart: number = 0;
-    private _sampleEnd: number = 0;
-    private _loopStart: number = 0;
-    private _loopEnd: number = 0;
+    /** @internal */
+    public _sampleEnd: number = 0;
+    /** @internal */
+    public _loopStart: number = 0;
+    /** @internal */
+    public _loopEnd: number = 0;
     private _loopMode: LoopMode = LoopMode.NoLoop;
 
-    /** Fractional read position in absolute sample-pool indices. */
-    private _position: number = 0;
-    /** Samples advanced per output sample; computed from pitch and rate ratio. */
-    private _increment: number = 1;
-    /** Whether the read position should wrap at loopEnd. */
-    private _isLooping: boolean = false;
-    /** True once the read position has wrapped at least once; the first loop pass still sees the pre-loop data before loopStart. */
-    private _wrapped: boolean = false;
-    /** True once the read position reaches sampleEnd with no active loop. */
-    private _done: boolean = false;
+    /**
+     * Fractional read position in absolute sample-pool indices.
+     * @internal
+     */
+    public _position: number = 0;
+    /**
+     * Samples advanced per output sample; computed from pitch and rate ratio.
+     * @internal
+     */
+    public _increment: number = 1;
+    /**
+     * Whether the read position should wrap at loopEnd.
+     * @internal
+     */
+    public _isLooping: boolean = false;
+    /**
+     * True once the read position has wrapped at least once; the first loop pass still sees the pre-loop data before loopStart.
+     * @internal
+     */
+    public _wrapped: boolean = false;
+    /**
+     * True once the read position reaches sampleEnd with no active loop.
+     * @internal
+     */
+    public _done: boolean = false;
 
-    /** Cached ratio: nativeSampleRate / outputSampleRate. */
-    private _sampleRateRatio: number = 1;
+    /**
+     * Cached ratio: nativeSampleRate / outputSampleRate.
+     * @internal
+     */
+    public _sampleRateRatio: number = 1;
     /**
      * Root pitch of the sample in absolute cents: rootKey × 100 + pitchCorrection.
      * Used as the reference when computing the pitch-shift multiplier in `setPitch`.
+     * @internal
      */
-    private _rootCents: number = 0;
+    public _rootCents: number = 0;
 
     /**
      * Selects the sample interpolation algorithm used in `nextSample`.
