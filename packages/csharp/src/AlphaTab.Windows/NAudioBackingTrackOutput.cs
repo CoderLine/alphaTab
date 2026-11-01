@@ -189,7 +189,7 @@ namespace AlphaTab
         /// <inheritdoc />
         public Task<IList<ISynthOutputDevice>> EnumerateOutputDevices()
         {
-            return Task.FromResult(NAudioSynthOutput.EnumerateDirectSoundOutputDevices());
+            return Task.FromResult(DirectSoundSynthDevice.EnumerateDirectSoundOutputDevices());
         }
 
         /// <inheritdoc />
@@ -200,11 +200,7 @@ namespace AlphaTab
             _timeUpdateTask?.Wait();
             DisposeContext();
 
-            OpenContext(new DirectSoundOut(
-                device == null
-                    ? DirectSoundOut.DSDEVID_DefaultPlayback
-                    : ((NAudioOutputDevice)device).Device.Guid,
-                DirectSoundLatency));
+            OpenContext(new DirectSoundOut(DirectSoundSynthDevice.DeviceGuid(device), DirectSoundLatency));
             _device = device;
             if (wasPlaying)
             {

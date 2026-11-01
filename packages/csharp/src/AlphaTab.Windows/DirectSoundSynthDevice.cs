@@ -42,13 +42,29 @@ namespace AlphaTab
 
         public Task<IList<ISynthOutputDevice>> EnumerateOutputDevices()
         {
+            return Task.FromResult(EnumerateDirectSoundOutputDevices());
+        }
+
+        /// <summary>
+        /// The DirectSound playback devices, flagged with the system default.
+        /// </summary>
+        internal static IList<ISynthOutputDevice> EnumerateDirectSoundOutputDevices()
+        {
             var defaultPlayback = DirectSoundOut.DSDEVID_DefaultPlayback;
             GetDeviceID(ref defaultPlayback, out var realDefault);
-            IList<ISynthOutputDevice> devices = DirectSoundOut.Devices
+            return DirectSoundOut.Devices
                 .Where(d => d.Guid != Guid.Empty)
                 .Select(d => (ISynthOutputDevice)new DirectSoundOutputDevice(d, realDefault))
                 .ToList();
-            return Task.FromResult(devices);
+        }
+
+        /// <summary>
+        /// The DirectSound device GUID of a device from <see cref="EnumerateDirectSoundOutputDevices"/>,
+        /// or the default playback device for <c>null</c>.
+        /// </summary>
+        internal static Guid DeviceGuid(ISynthOutputDevice? device)
+        {
+            return device == null ? DirectSoundOut.DSDEVID_DefaultPlayback : Guid.ParseExact(device.DeviceId, "N");
         }
 
         [DllImport("dsound.dll", CharSet = CharSet.Unicode,
@@ -58,12 +74,7 @@ namespace AlphaTab
 
         public Task SetOutputDevice(ISynthOutputDevice? device)
         {
-            var guid = DirectSoundOut.DSDEVID_DefaultPlayback;
-            if (device != null)
-            {
-                guid = Guid.ParseExact(device.DeviceId, "N");
-            }
-
+            var guid = DeviceGuid(device);
             DisposeDevice();
             _selected = device;
             Open(guid);

@@ -142,13 +142,6 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
     public void BeginInvoke(Action action)
     {
         // post to "own" event loop if running inside worker
-        var synthWorker = ManagedThreadAlphaSynthWorker.CurrentThreadWorker;
-        if (synthWorker != null)
-        {
-            synthWorker.PostToWorker(action);
-            return;
-        }
-
         var renderWorker = ManagedThreadAlphaTabRendererWorker.CurrentThreadWorker;
         if (renderWorker != null)
         {

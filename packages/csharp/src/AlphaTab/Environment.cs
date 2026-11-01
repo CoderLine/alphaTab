@@ -48,11 +48,6 @@ partial class Environment
 
     internal static IAlphaTabWorkerGlobalScope<T> GetGlobalWorkerScope<T>()
     {
-        if (typeof(T) == typeof(IAlphaSynthWorkerMessage))
-        {
-            return (IAlphaTabWorkerGlobalScope<T>)ManagedThreadAlphaSynthWorker.CurrentThreadWorker;
-        }
-
         if (typeof(T) == typeof(IAlphaTabWorkerMessage))
         {
             return (IAlphaTabWorkerGlobalScope<T>)ManagedThreadAlphaTabRendererWorker

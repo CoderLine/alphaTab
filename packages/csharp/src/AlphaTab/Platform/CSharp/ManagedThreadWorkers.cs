@@ -141,31 +141,3 @@ internal class ManagedThreadAlphaTabRendererWorker :
         WorkerLookup.TryRemove(WorkerThread.ManagedThreadId, out _);
     }
 }
-
-internal class ManagedThreadAlphaSynthWorker :
-    ManagedThreadWorkerBase<IAlphaSynthWorkerMessage>,
-    IAlphaSynthWorker,
-    IAlphaTabWorkerGlobalScope<IAlphaSynthWorkerMessage>
-{
-    private static readonly ConcurrentDictionary<int, ManagedThreadAlphaSynthWorker>
-        WorkerLookup = new();
-
-    public static ManagedThreadAlphaSynthWorker? CurrentThreadWorker =>
-        WorkerLookup.TryGetValue(Thread.CurrentThread.ManagedThreadId, out var v) ? v : null;
-
-    public ManagedThreadAlphaSynthWorker(Action<Action> postToMain) : base(postToMain)
-    {
-    }
-
-    protected override void OnStartInsideWorker()
-    {
-        WorkerLookup[Thread.CurrentThread.ManagedThreadId] = this;
-        AlphaSynthWebWorker.Init();
-    }
-
-    public override void Terminate()
-    {
-        base.Terminate();
-        WorkerLookup.TryRemove(WorkerThread.ManagedThreadId, out _);
-    }
-}
