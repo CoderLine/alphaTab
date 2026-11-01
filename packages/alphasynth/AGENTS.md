@@ -51,7 +51,8 @@ with this package's tsconfig. The native hosts compile into the alphaTab project
 `platform/kotlin/{src,android}` into the Android library; `platform/*/test` and
 `platform/test-support` run in `AlphaTab.Test` and the Android unit tests. The types of `src/core`
 and `src/player` are `internal` there, also those tagged `@public` (`SourceRoot.internal`), and so
-are the native hosts.
+are the native hosts, except the .NET `SpscAudioSink` (consumer side only), which alphaTab's
+public `ISynthAudioDevice` pulls from.
 
 **Non-transpiled entry points:** `src/alphaSynth.worker*.ts` (Web Worker adapter for
 `SynthWorkerHandler`) and `src/alphaSynth.worklet.ts` (AudioWorklet processor) use platform globals

@@ -3,7 +3,9 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Synth;
+using AlphaTab.Synth.Player;
 using AlphaTab.Importer;
 using AlphaTab.Model;
 using AlphaTab.Platform.Worker;
@@ -25,6 +27,8 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
     public double ResizeThrottle => 25;
     public bool AreWorkersSupported => true;
     public bool CanRender => true;
+
+    private ManagedSynthPlayerOutputFactory? _synthOutputs;
 
     protected AlphaTabApiBase<TSettings> Api { get; private set; } = null!;
     protected TSettings SettingsContainer { get; private set; } = null!;
@@ -53,11 +57,7 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
 
     public IAlphaSynth CreateWorkerPlayer()
     {
-        var player = new AlphaSynthWebWorkerApi(
-            CreateSynthOutput(),
-            Api.Settings,
-            new ManagedThreadAlphaSynthWorker(PostToUIThread)
-        );
+        var player = SynthPlayerFactory.CreatePlayer(SynthOutputs, Api.Settings);
         player.Ready.On(() =>
         {
             using var sf = OpenDefaultSoundFont();
@@ -70,23 +70,43 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
 
     public IAudioExporterWorker CreateWorkerAudioExporter(IAlphaSynth? synth)
     {
-        var needNewWorker = synth is not AlphaSynthWebWorkerApi;
-        if (needNewWorker)
-        {
-            synth = CreateWorkerPlayer();
-        }
-
-        return new AlphaSynthAudioExporterWorkerApi(synth as AlphaSynthWebWorkerApi, needNewWorker);
+        return SynthPlayerFactory.CreateAudioExporter(SynthOutputs, synth);
     }
 
     public abstract IAlphaSynth? CreateBackingTrackPlayer();
 
-    public virtual IAlphaSynth? CreateExternalMediaPlayer()
+    /// <summary>
+    /// A player following the clock of <paramref name="output"/>. An output implementing
+    /// <see cref="IBackingTrackMediaEnd"/> stops the player when its media ends.
+    /// </summary>
+    internal IAlphaSynth CreateBackingTrackPlayer(IBackingTrackSynthOutput output)
     {
-        return new ExternalMediaPlayer(Api.Settings.Player.BufferTimeInMilliseconds);
+        return SynthPlayerFactory.CreateExternalPlayer(SynthOutputs, output, Api.Settings,
+            (output as IBackingTrackMediaEnd)?.MediaEnded);
     }
 
-    protected abstract ISynthOutput CreateSynthOutput();
+    public virtual IAlphaSynth? CreateExternalMediaPlayer()
+    {
+        return SynthPlayerFactory.CreateExternalPlayer(SynthOutputs, new ExternalMediaSynthOutput(),
+            Api.Settings);
+    }
+
+    /// <summary>
+    /// The outputs of the players and audio exporters: synthesis threads replying on the UI thread,
+    /// synthesized playback on the device of <see cref="OpenSynthAudioDevice"/>.
+    /// </summary>
+    internal ISynthPlayerOutputFactory SynthOutputs =>
+        _synthOutputs ??= new ManagedSynthPlayerOutputFactory(PostToUIThread, OpenSynthAudioDevice);
+
+    /// <summary>
+    /// Opens the audio device of a synthesized player, pulling interleaved stereo frames from
+    /// <paramref name="sink"/> at <paramref name="sampleRate"/> (Hz). Called once per player, on the
+    /// thread creating it. Without a device (the default) the player renders but nothing plays.
+    /// </summary>
+    protected virtual ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
+    {
+        return null;
+    }
 
     public abstract IContainer RootContainer { get; }
     public IEventEmitter CanRenderChanged { get; } = new EventEmitter();

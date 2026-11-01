@@ -35,17 +35,22 @@ namespace AlphaTab.AlphaSynth.Platform
     /// requests allocated by the producer; reports travel in a fixed ring. <see cref="Read"/> never
     /// blocks and never allocates.
     /// </para>
+    /// <para>
+    /// An audio device (<see cref="AlphaTab.Platform.CSharp.ISynthAudioDevice"/>) uses <see cref="Read"/>,
+    /// <see cref="OutputLatencyFrames"/> and <see cref="CapacityFrames"/>; the ring is created and fed
+    /// by the synthesis thread host.
+    /// </para>
     /// </remarks>
-    internal sealed class SpscAudioSink : ISynthAudioSink
+    public sealed class SpscAudioSink : ISynthAudioSink
     {
         /// <summary>Report slots between the audio thread and the synthesis thread.</summary>
-        public const int ReportCapacity = 256;
+        internal const int ReportCapacity = 256;
 
         /// <summary>
         /// Reads whose reports can be held back for <see cref="OutputLatencyFrames"/>; beyond it the
         /// oldest is reported early.
         /// </summary>
-        public const int LatencyHistoryCapacity = 256;
+        internal const int LatencyHistoryCapacity = 256;
 
         private sealed class FlushRequest
         {
@@ -110,7 +115,7 @@ namespace AlphaTab.AlphaSynth.Platform
         /// Creates a ring holding <paramref name="bufferTimeMilliseconds"/> of audio at
         /// <paramref name="sampleRate"/>, rounded up to whole 128-frame render blocks.
         /// </summary>
-        public SpscAudioSink(double sampleRate, double bufferTimeMilliseconds)
+        internal SpscAudioSink(double sampleRate, double bufferTimeMilliseconds)
         {
             var frames = (int)Math.Ceiling(sampleRate * bufferTimeMilliseconds / 1000.0);
             _capacityFrames = Math.Max(1, (frames + 127) / 128) * 128;
@@ -124,7 +129,7 @@ namespace AlphaTab.AlphaSynth.Platform
         /// Called on the audio thread at the end of every <see cref="Read"/> that consumed audio or
         /// completed a flush: new space and reports are available. Must not block.
         /// </summary>
-        public Action? DataConsumed { get; set; }
+        internal Action? DataConsumed { get; set; }
 
         /// <summary>Ring size in stereo frames (the target buffer fill).</summary>
         public int CapacityFrames => _capacityFrames;
@@ -141,27 +146,27 @@ namespace AlphaTab.AlphaSynth.Platform
         }
 
         /// <summary>Consumer epoch (the last flush the audio thread applied).</summary>
-        public int ConsumerEpoch => Volatile.Read(ref _epoch);
+        internal int ConsumerEpoch => Volatile.Read(ref _epoch);
 
         /// <summary>Silent frames output inside an epoch after it had started playing.</summary>
-        public long UnderrunFrames => Interlocked.Read(ref _underrunFrames);
+        internal long UnderrunFrames => Interlocked.Read(ref _underrunFrames);
 
         /// <summary>Frames of audio output, all epochs, including fades.</summary>
-        public long FramesPlayedTotal => Interlocked.Read(ref _framesPlayedTotal);
+        internal long FramesPlayedTotal => Interlocked.Read(ref _framesPlayedTotal);
 
         /// <summary>Reports dropped because the synthesis thread did not drain them in time.</summary>
-        public long DroppedReports => Interlocked.Read(ref _droppedReports);
+        internal long DroppedReports => Interlocked.Read(ref _droppedReports);
 
         /// <summary>Frames passed to <see cref="Write"/> beyond <see cref="WritableFrames"/> and discarded.</summary>
-        public long OverflowFrames => Interlocked.Read(ref _overflowFrames);
+        internal long OverflowFrames => Interlocked.Read(ref _overflowFrames);
 
         // ─── producer (synthesis thread) ─────────────────────────────────
 
-        /// <inheritdoc />
-        public double WritableFrames => _capacityFrames - (_written - Volatile.Read(ref _read));
+        /// <inheritdoc cref="ISynthAudioSink.WritableFrames" />
+        internal double WritableFrames => _capacityFrames - (_written - Volatile.Read(ref _read));
 
-        /// <inheritdoc />
-        public void Write(Float32Array samples, double frames)
+        /// <inheritdoc cref="ISynthAudioSink.Write" />
+        internal void Write(Float32Array samples, double frames)
         {
             var count = (int)frames;
             var writable = (int)WritableFrames;
@@ -189,12 +194,12 @@ namespace AlphaTab.AlphaSynth.Platform
         }
 
         /// <summary>No-op: every written frame is visible to the consumer once <see cref="Write"/> returns.</summary>
-        public void Commit()
+        internal void Commit()
         {
         }
 
-        /// <inheritdoc />
-        public double Flush(double fadeFrames)
+        /// <inheritdoc cref="ISynthAudioSink.Flush" />
+        internal double Flush(double fadeFrames)
         {
             _producerEpoch++;
             var request = new FlushRequest(_producerEpoch, _written, Math.Max(0, (int)fadeFrames));
@@ -207,7 +212,7 @@ namespace AlphaTab.AlphaSynth.Platform
         /// Takes the oldest pending consumer report (synthesis thread). Reports arrive in the order the
         /// consumer produced them; the final count of a faded epoch precedes the first report of the next.
         /// </summary>
-        public bool TryTakeReport(out int epoch, out long played)
+        internal bool TryTakeReport(out int epoch, out long played)
         {
             var head = _reportHead;
             if (head == Volatile.Read(ref _reportTail))
@@ -223,6 +228,14 @@ namespace AlphaTab.AlphaSynth.Platform
             Volatile.Write(ref _reportHead, head + 1);
             return true;
         }
+
+        double ISynthAudioSink.WritableFrames => WritableFrames;
+
+        void ISynthAudioSink.Write(Float32Array samples, double frames) => Write(samples, frames);
+
+        void ISynthAudioSink.Commit() => Commit();
+
+        double ISynthAudioSink.Flush(double fadeFrames) => Flush(fadeFrames);
 
         // ─── consumer (audio thread) ─────────────────────────────────────
 
