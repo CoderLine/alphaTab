@@ -74,7 +74,7 @@ export class MidiTrack {
 }
 
 /**
- * Represents a midi file with a single track that can be played via {@link AlphaSynth}
+ * Represents a midi file with a single track that can be played via {@link IAlphaSynth}
  * @public
  */
 export class MidiFile {
