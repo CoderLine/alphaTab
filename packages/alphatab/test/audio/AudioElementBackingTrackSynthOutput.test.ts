@@ -9,8 +9,12 @@ import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { type ILogger, Logger } from '@coderline/alphatab/Logger';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
-import type { BackingTrackPlayer } from '@coderline/alphatab/synth/BackingTrackPlayer';
+import { Settings } from '@coderline/alphatab/Settings';
+import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import type { ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
 import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,6 +44,28 @@ class RejectedPlayRequests {
         for (const request of this._requests) {
             await request.catch(() => {});
         }
+    }
+}
+
+/**
+ * Creates the synthesis workers of a player in process; they start on creation.
+ */
+class InProcessSynthOutputFactory implements ISynthPlayerOutputFactory {
+    public readonly outputs: InProcessSynthOutput[] = [];
+
+    public createAudioOutput(_settings: Settings): ISynthPlayerOutput {
+        return this._create();
+    }
+
+    public createSilentOutput(_sampleRate: number): ISynthPlayerOutput {
+        return this._create();
+    }
+
+    private _create(): InProcessSynthOutput {
+        const output = new InProcessSynthOutput();
+        output.start();
+        this.outputs.push(output);
+        return output;
     }
 }
 
@@ -89,20 +115,28 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         expect(logger.warnings).toEqual([]);
     });
 
-    function createPlayer(playResult: () => Promise<void>): BackingTrackPlayer {
+    const audioElementListeners = new Map<string, () => void>();
+
+    function createPlayer(playResult: () => Promise<void>): IAlphaSynth {
+        audioElementListeners.clear();
         const audioElement = {
             style: {},
             duration: 10,
             currentTime: 0,
             play: playResult,
             pause: () => {},
-            addEventListener: () => {}
+            addEventListener: (type: string, listener: () => void) => {
+                audioElementListeners.set(type, listener);
+            }
         };
         vi.stubGlobal('document', {
             createElement: () => audioElement,
             body: { appendChild: () => {} }
         });
-        const player = AudioElementBackingTrackSynthOutput.createPlayer(500);
+        const player = AudioElementBackingTrackSynthOutput.createPlayer(
+            new InProcessSynthOutputFactory(),
+            new Settings()
+        );
         player.loadMidiFile(new MidiFile());
         return player;
     }
@@ -118,8 +152,7 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         expect(player.play()).toBe(true);
         await requests.handled();
 
-        // the first entry is the state replayed on subscription
-        expect(states).toEqual([PlayerState.Paused, PlayerState.Playing, PlayerState.Paused]);
+        expect(states).toEqual([PlayerState.Playing, PlayerState.Paused]);
         expect(player.state).toBe(PlayerState.Paused);
     });
 
@@ -145,5 +178,26 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         await requests.handled();
 
         expect(logger.warnings).toEqual(['BackingTrack: Starting audio playback failed']);
+    });
+
+    it('ended-media-stops-player', async () => {
+        const player = createPlayer(() => Promise.resolve());
+        const states: PlayerState[] = [];
+        const stopped: boolean[] = [];
+        player.stateChanged.on(e => {
+            states.push(e.state);
+            stopped.push(e.stopped);
+        });
+        let finished = 0;
+        player.finished.on(() => {
+            finished++;
+        });
+
+        expect(player.play()).toBe(true);
+        audioElementListeners.get('ended')!();
+
+        expect(states).toEqual([PlayerState.Playing, PlayerState.Paused]);
+        expect(stopped[stopped.length - 1]).toBe(true);
+        expect(finished).toBe(0);
     });
 });

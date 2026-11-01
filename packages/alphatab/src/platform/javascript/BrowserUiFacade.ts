@@ -17,8 +17,6 @@ import { FontLoadingChecker } from '@coderline/alphatab/util/FontLoadingChecker'
 import { Logger } from '@coderline/alphatab/Logger';
 import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
 import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
-import { AlphaSynthScriptProcessorOutput } from '@coderline/alphatab/platform/javascript/AlphaSynthScriptProcessorOutput';
-import { AlphaSynthWebWorkerApi } from '@coderline/alphatab/platform/worker/AlphaSynthWebWorkerApi';
 import type { AlphaTabApi } from '@coderline/alphatab/platform/javascript/AlphaTabApi';
 import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
 import type { BrowserMouseEventArgs } from '@coderline/alphatab/platform/javascript/BrowserMouseEventArgs';
@@ -27,16 +25,16 @@ import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
-import { AlphaSynthAudioWorkletOutput } from '@coderline/alphatab/platform/javascript/AlphaSynthAudioWorkletOutput';
 import { ScalableHtmlElementContainer } from '@coderline/alphatab/platform/javascript/ScalableHtmlElementContainer';
-import { PlayerOutputMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
 import { CoreSettings, FontFileFormat } from '@coderline/alphatab/CoreSettings';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
-import { ExternalMediaPlayer } from '@coderline/alphatab/synth/ExternalMediaPlayer';
-import { AlphaSynthAudioExporterWorkerApi } from '@coderline/alphatab/platform/worker/AlphaSynthAudioExporterWorkerApi';
-import type { IAlphaTabRenderingWorker, IAlphaSynthWorker } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
+import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
+import type { IAlphaTabRenderingWorker } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
+import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { DetachedPartialCache } from '@coderline/alphatab/platform/javascript/DetachedPartialCache';
 
@@ -772,66 +770,41 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     }
 
     /**
-     * This method creates the player. It detects browser compatibility and
-     * initializes a alphaSynth version for the client.
+     * Creates the player: alphasynth synthesizing on a web worker and playing through
+     * the Web Audio API (audio worklet or ScriptProcessor, see `PlayerSettings.outputMode`).
      */
     public createWorkerPlayer(): IAlphaSynth | null {
-        let player: AlphaSynthWebWorkerApi | null = null;
-        const supportsScriptProcessor: boolean = 'ScriptProcessorNode' in window;
-
-        const supportsAudioWorklets: boolean = window.isSecureContext && 'AudioWorkletNode' in window;
-
-        if (supportsAudioWorklets && this._api.settings.player.outputMode === PlayerOutputMode.WebAudioAudioWorklets) {
-            Logger.debug('Player', 'Will use webworkers for synthesizing and web audio api with worklets for playback');
-            let worker: IAlphaSynthWorker | undefined;
-            try {
-                worker = BrowserUiFacade.createAlphaSynthWebWorker(this._api.settings);
-            } catch (e) {
-                Logger.error('Player', 'Failed to create worker for synthesizing audio', e);
-                return null;
-            }
-
-            player = new AlphaSynthWebWorkerApi(
-                new AlphaSynthAudioWorkletOutput(this._api.settings),
-                this._api.settings,
-                worker
-            );
-        } else if (supportsScriptProcessor) {
-            Logger.debug(
-                'Player',
-                'Will use webworkers for synthesizing and web audio api with ScriptProcessor for playback'
-            );
-            let worker: IAlphaSynthWorker | undefined;
-            try {
-                worker = BrowserUiFacade.createAlphaSynthWebWorker(this._api.settings);
-            } catch (e) {
-                Logger.error('Player', 'Failed to create worker for synthesizing audio', e);
-                return null;
-            }
-
-            player = new AlphaSynthWebWorkerApi(new AlphaSynthScriptProcessorOutput(), this._api.settings, worker);
-        }
-
-        if (!player) {
+        if (!('AudioContext' in window)) {
             Logger.error('Player', 'Player requires webworkers and web audio api, browser unsupported');
-        } else {
-            player.ready.on(() => {
-                if (this._api.settings.player.soundFont) {
-                    (this._api as AlphaTabApi).loadSoundFontFromUrl(this._api.settings.player.soundFont, false);
-                }
-            });
+            return null;
         }
+
+        let player: IAlphaSynth;
+        try {
+            player = SynthPlayerFactory.createPlayer(this._synthOutputs(), this._api.settings);
+        } catch (e) {
+            Logger.error('Player', 'Failed to create the player', e);
+            return null;
+        }
+
+        player.ready.on(() => {
+            if (this._api.settings.player.soundFont) {
+                (this._api as AlphaTabApi).loadSoundFontFromUrl(this._api.settings.player.soundFont, false);
+            }
+        });
         return player;
     }
 
     public createWorkerAudioExporter(synth: IAlphaSynth | null): IAudioExporterWorker {
-        const needNewWorker = synth === null || !(synth instanceof AlphaSynthWebWorkerApi);
-        if (needNewWorker) {
-            // nowadays we require browsers with workers
-            synth = this.createWorkerPlayer()!;
-        }
+        return SynthPlayerFactory.createAudioExporter(this._synthOutputs(), synth);
+    }
 
-        return new AlphaSynthAudioExporterWorkerApi(synth as AlphaSynthWebWorkerApi, needNewWorker);
+    private _synthOutputs(): WebSynthOutputFactory {
+        return new WebSynthOutputFactory(
+            this._api.settings,
+            BrowserUiFacade.createAlphaSynthWebWorker,
+            BrowserUiFacade.createAlphaSynthAudioWorklet
+        );
     }
 
     public beginInvoke(action: () => void): void {
@@ -1125,11 +1098,25 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     }
 
     public createBackingTrackPlayer(): IAlphaSynth | null {
-        return AudioElementBackingTrackSynthOutput.createPlayer(this._api.settings.player.bufferTimeInMilliseconds);
+        try {
+            return AudioElementBackingTrackSynthOutput.createPlayer(this._synthOutputs(), this._api.settings);
+        } catch (e) {
+            Logger.error('Player', 'Failed to create the backing track player', e);
+            return null;
+        }
     }
 
     public createExternalMediaPlayer(): IAlphaSynth | null {
-        return new ExternalMediaPlayer(this._api.settings.player.bufferTimeInMilliseconds);
+        try {
+            return SynthPlayerFactory.createExternalPlayer(
+                this._synthOutputs(),
+                new ExternalMediaSynthOutput(),
+                this._api.settings
+            );
+        } catch (e) {
+            Logger.error('Player', 'Failed to create the external media player', e);
+            return null;
+        }
     }
 
     public throttle(action: () => void, delay: number): () => void {
@@ -1148,7 +1135,7 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     /**
      * @internal
      */
-    public static createAlphaSynthWebWorker: (settings: Settings) => IAlphaSynthWorker;
+    public static createAlphaSynthWebWorker: (settings: Settings) => Worker;
 
     /**
      * @target web
