@@ -1,0 +1,688 @@
+import type { ISynthOutput as ISynthEngineOutput } from '@coderline/alphasynth/player/ISynthOutput';
+import { type ILogger as ISynthLogger, Logger as SynthLogger } from '@coderline/alphasynth/player/Logger';
+import type { LogLevel as SynthLogLevel } from '@coderline/alphasynth/player/LogLevel';
+import { MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
+import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
+import { PlayerState as SynthPlayerState } from '@coderline/alphasynth/player/PlayerState';
+import type { ISynthOutputDevices, SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
+import {
+    type PlaybackPosition,
+    type PlaybackRange as SynthPlaybackRange,
+    SynthPlayer
+} from '@coderline/alphasynth/player/SynthPlayer';
+import {
+    EventEmitter,
+    EventEmitterOfT,
+    type IEventEmitter,
+    type IEventEmitterOfT
+} from '@coderline/alphatab/EventEmitter';
+import { Logger } from '@coderline/alphatab/Logger';
+import type { LogLevel } from '@coderline/alphatab/LogLevel';
+import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
+import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import type { Score } from '@coderline/alphatab/model/Score';
+import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
+import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
+import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
+import { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
+import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
+import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
+import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
+import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
+
+/**
+ * The alphasynth output a {@link SynthPlayerAdapter} runs on: the transport to
+ * the synthesis worker, the device selection (empty where the platform has none)
+ * and the release of the synthesis thread and audio device. Implemented per
+ * platform (web: alphasynth's `WebAudioOutput`; .NET and Android: the managed and
+ * Java thread hosts).
+ * @internal
+ */
+export interface ISynthPlayerOutput extends ISynthEngineOutput, ISynthOutputDevices {
+    /**
+     * Releases the synthesis thread and any audio resources.
+     */
+    destroy(): void;
+}
+
+/**
+ * Forwards the alphasynth log of the main thread to alphaTab's {@link Logger}.
+ * @internal
+ */
+export class SynthLoggerBridge implements ISynthLogger {
+    public debug(category: string, msg: string): void {
+        Logger.debug(category, msg);
+    }
+    public info(category: string, msg: string): void {
+        Logger.info(category, msg);
+    }
+    public warning(category: string, msg: string): void {
+        Logger.warning(category, msg);
+    }
+    public error(category: string, msg: string): void {
+        Logger.error(category, msg);
+    }
+}
+
+/**
+ * An alphasynth output device as alphaTab {@link ISynthOutputDevice}.
+ * @internal
+ */
+export class SynthPlayerOutputDevice implements ISynthOutputDevice {
+    public readonly deviceId: string;
+    public readonly label: string;
+    public readonly isDefault: boolean;
+
+    public constructor(device: SynthOutputDevice) {
+        this.deviceId = device.deviceId;
+        this.label = device.label;
+        this.isDefault = device.isDefault;
+    }
+}
+
+/**
+ * alphaTab's {@link ISynthOutput} for synthesized alphasynth playback: only
+ * activation and the device selection are meaningful, the sample transport is
+ * internal to alphasynth.
+ * @internal
+ */
+export class SynthPlayerOutputView implements ISynthOutput {
+    public readonly ready: IEventEmitter = new EventEmitter(() => true);
+    public readonly samplesPlayed: IEventEmitterOfT<number> = new EventEmitterOfT<number>();
+    public readonly sampleRequest: IEventEmitter = new EventEmitter();
+
+    private readonly _output: ISynthPlayerOutput;
+
+    public constructor(output: ISynthPlayerOutput) {
+        this._output = output;
+    }
+
+    public get sampleRate(): number {
+        return this._output.sampleRate;
+    }
+
+    public open(_bufferTimeInMilliseconds: number): void {}
+    public play(): void {}
+    public pause(): void {}
+    public addSamples(_samples: Float32Array): void {}
+    public resetSamples(): void {}
+
+    public destroy(): void {
+        this._output.destroy();
+    }
+
+    public activate(): void {
+        this._output.activate();
+    }
+
+    public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
+        const devices = await this._output.enumerateOutputDevices();
+        const result: ISynthOutputDevice[] = [];
+        for (const d of devices) {
+            result.push(new SynthPlayerOutputDevice(d));
+        }
+        return result;
+    }
+
+    public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
+        await this._output.setOutputDevice(
+            device ? { deviceId: device.deviceId, label: device.label, isDefault: device.isDefault } : null
+        );
+    }
+
+    public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
+        const device = await this._output.getOutputDevice();
+        return device ? new SynthPlayerOutputDevice(device) : null;
+    }
+}
+
+/**
+ * An {@link IAlphaSynth} on top of alphasynth's {@link SynthPlayer}.
+ *
+ * Synthesized playback renders through an {@link ISynthPlayerOutput} (on the web a
+ * `WebAudioOutput`). With a backing-track output (audio element or external media
+ * handler) the player runs in {@link PlaybackMode.ExternalClockOnly}: the media
+ * time drives the sequencer and the worker's seeks, loops and stops move the media.
+ *
+ * State, position and loaded-song info are read from the player's mirrors; the
+ * adapter maps them to alphaTab's types and semantics: previews read as
+ * `Playing`, the end of the count-in re-emits `stateChanged(Playing)`, played
+ * events are mapped back to alphaTab event classes.
+ * @internal
+ */
+export class SynthPlayerAdapter implements IAlphaSynth {
+    /** alphasynth master volume value for a gain of 1.0 (SysEx 14 bit convention). */
+    public static readonly MasterVolumeUnity: number = 16383;
+
+    private readonly _player: SynthPlayer;
+    private readonly _synthOutput: ISynthPlayerOutput;
+    private readonly _output: ISynthOutput;
+    private readonly _backingTrackOutput: IBackingTrackSynthOutput | null;
+
+    private _midi: SynthMidiConverter | null = null;
+    private _bankIds: number[] = [];
+    private _destroyed = false;
+    private _readyForPlaybackEmitted = false;
+    private _backingTrackDuration = -1;
+
+    private _masterVolume = 1;
+    private _metronomeVolume = 0;
+    private _countInVolume = 0;
+    private _playbackSpeed = 1;
+    private _midiEventsPlayedFilter: MidiEventType[] = [];
+
+    private _loadedMidiInfoSource: PlaybackPosition | null = null;
+    private _loadedMidiInfo?: PositionChangedEventArgs;
+    private _currentPositionSource: PlaybackPosition | null = null;
+    private _currentPosition = new PositionChangedEventArgs(0, 0, 0, 0, false, 120, 120);
+
+    public readonly ready: IEventEmitter;
+    public readonly readyForPlayback: IEventEmitter;
+    public readonly finished: IEventEmitter = new EventEmitter();
+    public readonly soundFontLoaded: IEventEmitter = new EventEmitter();
+    public readonly soundFontLoadFailed: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
+    public readonly midiLoaded: IEventEmitterOfT<PositionChangedEventArgs>;
+    public readonly midiLoadFailed: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
+    public readonly stateChanged: IEventEmitterOfT<PlayerStateChangedEventArgs> =
+        new EventEmitterOfT<PlayerStateChangedEventArgs>();
+    public readonly positionChanged: IEventEmitterOfT<PositionChangedEventArgs> =
+        new EventEmitterOfT<PositionChangedEventArgs>();
+    public readonly midiEventsPlayed: IEventEmitterOfT<MidiEventsPlayedEventArgs> =
+        new EventEmitterOfT<MidiEventsPlayedEventArgs>();
+    public readonly playbackRangeChanged: IEventEmitterOfT<PlaybackRangeChangedEventArgs> =
+        new EventEmitterOfT<PlaybackRangeChangedEventArgs>();
+
+    /**
+     * @param synthOutput The transport to the alphasynth synthesis worker. The
+     * player connects at once; outputs still starting keep the messages.
+     * @param backingTrackOutput Selects external-clock playback following this
+     * media output instead of synthesized audio.
+     * @param bufferTimeInMilliseconds Passed to `backingTrackOutput.open`.
+     */
+    public constructor(
+        synthOutput: ISynthPlayerOutput,
+        backingTrackOutput: IBackingTrackSynthOutput | null,
+        bufferTimeInMilliseconds: number
+    ) {
+        if (!SynthLogger.log) {
+            SynthLogger.log = new SynthLoggerBridge();
+        }
+        this.ready = new EventEmitter(() => this.isReady);
+        this.readyForPlayback = new EventEmitter(() => this.isReadyForPlayback);
+        this.midiLoaded = new EventEmitterOfT<PositionChangedEventArgs>(() => this.loadedMidiInfo ?? null);
+        this._synthOutput = synthOutput;
+        this._backingTrackOutput = backingTrackOutput;
+        if (backingTrackOutput) {
+            this._output = backingTrackOutput;
+        } else {
+            this._output = new SynthPlayerOutputView(synthOutput);
+        }
+        this._player = new SynthPlayer();
+        this._wirePlayerEvents();
+        if (backingTrackOutput) {
+            this._wireBackingTrackOutput(backingTrackOutput);
+            this._player.setPlaybackMode(PlaybackMode.ExternalClockOnly);
+            backingTrackOutput.open(bufferTimeInMilliseconds);
+        }
+        this.logLevel = Logger.logLevel;
+        this._player.connect(synthOutput);
+    }
+
+    /**
+     * The alphasynth player behind this adapter (audio export, diagnostics).
+     */
+    public get player(): SynthPlayer {
+        return this._player;
+    }
+
+    // ---- state ------------------------------------------------------------
+
+    public get output(): ISynthOutput {
+        return this._output;
+    }
+
+    public get isReady(): boolean {
+        return !this._destroyed && this._player.isReady;
+    }
+
+    public get isReadyForPlayback(): boolean {
+        return (
+            this.isReady &&
+            this._player.isMidiLoaded &&
+            (this._backingTrackOutput !== null || this._player.numberOfSoundFontsLoaded > 0)
+        );
+    }
+
+    public get state(): PlayerState {
+        // alphaTab reports Playing during a preview
+        if (this._player.isPreviewing || this._player.state === SynthPlayerState.Playing) {
+            return PlayerState.Playing;
+        }
+        return PlayerState.Paused;
+    }
+
+    public get logLevel(): LogLevel {
+        return this._player.logLevel as number as LogLevel;
+    }
+
+    public set logLevel(value: LogLevel) {
+        this._player.logLevel = value as number as SynthLogLevel;
+    }
+
+    public get masterVolume(): number {
+        return this._masterVolume;
+    }
+
+    public set masterVolume(value: number) {
+        value = Math.max(value, SynthConstants.MinVolume);
+        this._masterVolume = value;
+        if (this._backingTrackOutput) {
+            this._backingTrackOutput.masterVolume = value;
+        } else {
+            this._player.setMasterVolume(value * SynthPlayerAdapter.MasterVolumeUnity);
+        }
+    }
+
+    public get metronomeVolume(): number {
+        return this._metronomeVolume;
+    }
+
+    public set metronomeVolume(value: number) {
+        value = Math.max(value, SynthConstants.MinVolume);
+        this._metronomeVolume = value;
+        this._player.setMetronomeVolume(value);
+    }
+
+    public get countInVolume(): number {
+        return this._countInVolume;
+    }
+
+    public set countInVolume(value: number) {
+        value = Math.max(value, SynthConstants.MinVolume);
+        this._countInVolume = value;
+        this._player.setCountIn(value);
+    }
+
+    public get playbackSpeed(): number {
+        return this._playbackSpeed;
+    }
+
+    public set playbackSpeed(value: number) {
+        value = Math.min(Math.max(value, SynthConstants.MinPlaybackSpeed), SynthConstants.MaxPlaybackSpeed);
+        this._playbackSpeed = value;
+        this._player.setPlaybackSpeed(value);
+        if (this._backingTrackOutput) {
+            this._backingTrackOutput.playbackRate = value;
+            this._player.setExternalRate(value);
+        }
+    }
+
+    public get midiEventsPlayedFilter(): MidiEventType[] {
+        return this._midiEventsPlayedFilter;
+    }
+
+    public set midiEventsPlayedFilter(value: MidiEventType[]) {
+        this._midiEventsPlayedFilter = value;
+        const types = new Int32Array(value.length);
+        for (let i = 0; i < value.length; i++) {
+            types[i] = value[i] as number;
+        }
+        this._player.setMidiEventsFilter(MidiEventTypeCodes.buildFilterFromAlphaTabTypes(types));
+    }
+
+    public get loadedMidiInfo(): PositionChangedEventArgs | undefined {
+        const info = this._player.loadedMidiInfo;
+        if (!info) {
+            return undefined;
+        }
+        if (info !== this._loadedMidiInfoSource) {
+            this._loadedMidiInfoSource = info;
+            this._loadedMidiInfo = SynthPlayerAdapter._toArgs(info);
+        }
+        return this._loadedMidiInfo;
+    }
+
+    public get currentPosition(): PositionChangedEventArgs {
+        const p = this._player.currentPosition;
+        if (p !== this._currentPositionSource) {
+            this._currentPositionSource = p;
+            this._currentPosition = SynthPlayerAdapter._toArgs(p);
+        }
+        return this._currentPosition;
+    }
+
+    public get tickPosition(): number {
+        return this._player.tickPosition;
+    }
+
+    public set tickPosition(value: number) {
+        this._player.seek(Math.max(0, value));
+    }
+
+    public get timePosition(): number {
+        return this._player.timePosition;
+    }
+
+    public set timePosition(value: number) {
+        this._player.seekTime(Math.max(0, value));
+    }
+
+    public get isLooping(): boolean {
+        return this._player.isLooping;
+    }
+
+    public set isLooping(value: boolean) {
+        this._player.isLooping = value;
+    }
+
+    public get playbackRange(): PlaybackRange | null {
+        return SynthPlayerAdapter._toRange(this._player.playbackRange);
+    }
+
+    public set playbackRange(value: PlaybackRange | null) {
+        if (value) {
+            value.startTick = Math.max(0, value.startTick);
+            value.endTick = Math.max(0, value.endTick);
+            this._player.playbackRange = { startTick: value.startTick, endTick: value.endTick };
+        } else {
+            this._player.playbackRange = null;
+        }
+    }
+
+    // ---- transport --------------------------------------------------------
+
+    public destroy(): void {
+        if (this._destroyed) {
+            return;
+        }
+        this._destroyed = true;
+        this._player.destroy();
+        this._synthOutput.destroy();
+        this._backingTrackOutput?.destroy();
+    }
+
+    public play(): boolean {
+        this._player.activate();
+        const accepted = this._player.play();
+        if (accepted && this._backingTrackOutput) {
+            this._backingTrackOutput.play();
+        }
+        return accepted;
+    }
+
+    public pause(): void {
+        this._player.pause();
+        this._backingTrackOutput?.pause();
+    }
+
+    public playPause(): void {
+        if (this.state !== PlayerState.Paused || !this._player.isMidiLoaded) {
+            this.pause();
+        } else {
+            this.play();
+        }
+    }
+
+    public stop(): void {
+        this._player.stop();
+        this._backingTrackOutput?.pause();
+    }
+
+    public playOneTimeMidiFile(midi: MidiFile): void {
+        const converted = SynthMidiConverter.fromMidiFile(midi);
+        this._player.activate();
+        this._player.playOneTimeMidi(
+            converted.events,
+            converted.tempoMap,
+            converted.timeSigMap,
+            converted.ticksPerBeat,
+            converted.durationTicks
+        );
+    }
+
+    /**
+     * The media of the backing track ended before the song: stops playback
+     * without a `finished` event (alphaTab semantics).
+     */
+    public onExternalMediaEnded(): void {
+        this._player.stop();
+    }
+
+    // ---- loading ----------------------------------------------------------
+
+    public loadSoundFont(data: Uint8Array, append: boolean): void {
+        this.pause();
+        if (!append) {
+            this._removeSoundBanks();
+        }
+        // the player transfers the buffer, never hand out the caller's memory
+        const copy = data.slice().buffer as ArrayBuffer;
+        this._player.loadSoundFont(copy);
+    }
+
+    public resetSoundFonts(): void {
+        this.stop();
+        this._removeSoundBanks();
+        (this.soundFontLoaded as EventEmitter).trigger();
+    }
+
+    private _removeSoundBanks(): void {
+        for (const id of this._bankIds) {
+            this._player.removeSoundBank(id);
+        }
+        this._bankIds = [];
+    }
+
+    public loadMidiFile(midi: MidiFile): void {
+        const converted = SynthMidiConverter.fromMidiFile(midi);
+        this._midi = converted;
+        this._readyForPlaybackEmitted = false;
+        this._player.setPortCount(converted.portCount);
+        this._player.loadMidi(
+            converted.events,
+            converted.tempoMap,
+            converted.timeSigMap,
+            converted.ticksPerBeat,
+            converted.durationTicks
+        );
+        if (this._backingTrackOutput) {
+            // backing-track playback needs no sound font
+            (this.soundFontLoaded as EventEmitter).trigger();
+        }
+    }
+
+    public loadBackingTrack(score: Score): void {
+        const output = this._backingTrackOutput;
+        const backingTrack = score.backingTrack;
+        if (output && backingTrack) {
+            output.loadBackingTrack(backingTrack);
+            this._backingTrackDuration = -1;
+            this.timePosition = 0;
+        }
+    }
+
+    public updateSyncPoints(syncPoints: BackingTrackSyncPoint[]): void {
+        if (!this._backingTrackOutput) {
+            // synthesized playback follows the sheet timing
+            return;
+        }
+        this._player.updateSyncPoints(SynthMidiConverter.convertSyncPoints(syncPoints));
+        this._player.seek(this._player.tickPosition);
+    }
+
+    // ---- mixer ------------------------------------------------------------
+
+    public applyTranspositionPitches(transpositionPitches: Map<number, number>): void {
+        this._player.applyTranspositionPitches(transpositionPitches);
+    }
+
+    public setChannelTranspositionPitch(channel: number, semitones: number): void {
+        this._player.setChannelTranspositionPitch(channel, semitones);
+    }
+
+    public setChannelMute(channel: number, mute: boolean): void {
+        this._player.setMute(channel, mute);
+    }
+
+    public resetChannelStates(): void {
+        this._player.resetChannelStates();
+    }
+
+    public setChannelSolo(channel: number, solo: boolean): void {
+        this._player.setSolo(channel, solo);
+    }
+
+    public setChannelVolume(channel: number, volume: number): void {
+        this._player.setVolume(channel, Math.max(volume, SynthConstants.MinVolume));
+    }
+
+    // ---- events -----------------------------------------------------------
+
+    private _wirePlayerEvents(): void {
+        const player = this._player;
+        // alphasynth emitters with a value provider replay to new subscribers; these replays are skipped
+        let wired = false;
+
+        player.ready.on(() => {
+            (this.ready as EventEmitter).trigger();
+            this._reportReadyForPlayback();
+        });
+
+        player.bankInfo.on(e => {
+            this._bankIds.push(e.bankId);
+        });
+
+        player.bankLoaded.on(() => {
+            if (!wired) {
+                return;
+            }
+            (this.soundFontLoaded as EventEmitter).trigger();
+            this._readyForPlaybackEmitted = false;
+            this._reportReadyForPlayback();
+        });
+
+        player.soundFontLoadFailed.on(e => {
+            (this.soundFontLoadFailed as EventEmitterOfT<Error>).trigger(new Error(e.message));
+        });
+
+        player.midiLoaded.on(() => {
+            if (!wired) {
+                return;
+            }
+            (this.midiLoaded as EventEmitterOfT<PositionChangedEventArgs>).trigger(this.loadedMidiInfo!);
+            this._reportReadyForPlayback();
+        });
+
+        player.midiLoadFailed.on(e => {
+            (this.midiLoadFailed as EventEmitterOfT<Error>).trigger(new Error(e.message));
+        });
+
+        player.positionChanged.on(() => {
+            (this.positionChanged as EventEmitterOfT<PositionChangedEventArgs>).trigger(this.currentPosition);
+        });
+
+        player.stateChanged.on(e => {
+            if (!wired) {
+                return;
+            }
+            (this.stateChanged as EventEmitterOfT<PlayerStateChangedEventArgs>).trigger(
+                new PlayerStateChangedEventArgs(
+                    e.state === SynthPlayerState.Playing ? PlayerState.Playing : PlayerState.Paused,
+                    e.stopped
+                )
+            );
+        });
+
+        player.countInFinished.on(() => {
+            // alphaTab re-enters the playing state when the count-in ends
+            if (player.state === SynthPlayerState.Playing) {
+                (this.stateChanged as EventEmitterOfT<PlayerStateChangedEventArgs>).trigger(
+                    new PlayerStateChangedEventArgs(PlayerState.Playing, false)
+                );
+            }
+        });
+
+        player.playbackEnded.on(() => {
+            (this.finished as EventEmitter).trigger();
+        });
+
+        player.midiEventsPlayed.on(events => {
+            const midi = this._midi;
+            if (!midi) {
+                return;
+            }
+            const mapped = midi.toAlphaTabEvents(events);
+            if (mapped.length > 0) {
+                (this.midiEventsPlayed as EventEmitterOfT<MidiEventsPlayedEventArgs>).trigger(
+                    new MidiEventsPlayedEventArgs(mapped)
+                );
+            }
+        });
+
+        player.playbackRangeChanged.on(e => {
+            if (!wired) {
+                return;
+            }
+            (this.playbackRangeChanged as EventEmitterOfT<PlaybackRangeChangedEventArgs>).trigger(
+                new PlaybackRangeChangedEventArgs(SynthPlayerAdapter._toRange(e.playbackRange))
+            );
+        });
+
+        wired = true;
+    }
+
+    private _wireBackingTrackOutput(output: IBackingTrackSynthOutput): void {
+        const player = this._player;
+        output.timeUpdate.on(timeMs => {
+            const duration = output.backingTrackDuration;
+            if (duration > 0 && duration !== this._backingTrackDuration) {
+                this._backingTrackDuration = duration;
+                player.setBackingTrackDuration(duration);
+            }
+            player.updateExternalTime(timeMs);
+        });
+        player.externalSeekRequested.on(e => {
+            output.seekTo(e.timeMs);
+        });
+        let wired = false;
+        player.stateChanged.on(e => {
+            // a finish or stop decided by the worker also stops the media
+            if (wired && e.state !== SynthPlayerState.Playing) {
+                output.pause();
+            }
+        });
+        wired = true;
+    }
+
+    private _reportReadyForPlayback(): void {
+        if (this.isReadyForPlayback && !this._readyForPlaybackEmitted) {
+            this._readyForPlaybackEmitted = true;
+            (this.readyForPlayback as EventEmitter).trigger();
+        }
+    }
+
+    private static _toRange(range: SynthPlaybackRange | null): PlaybackRange | null {
+        if (!range) {
+            return null;
+        }
+        const mapped = new PlaybackRange();
+        mapped.startTick = range.startTick;
+        mapped.endTick = range.endTick;
+        return mapped;
+    }
+
+    private static _toArgs(p: PlaybackPosition): PositionChangedEventArgs {
+        return new PositionChangedEventArgs(
+            p.currentTime,
+            p.endTime,
+            p.currentTick,
+            p.endTick,
+            p.isSeek,
+            p.originalTempo,
+            p.modifiedTempo
+        );
+    }
+}
