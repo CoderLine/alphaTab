@@ -51,7 +51,8 @@ function createWorkspace(root: string) {
         {
             dir: path.join(root, 'ext/src/engine'),
             projectPath: 'src/ext/engine',
-            tsconfig: path.join(root, 'ext/tsconfig.json')
+            tsconfig: path.join(root, 'ext/tsconfig.json'),
+            internal: true
         },
         {
             dir: path.join(root, 'ext/test/engine'),
@@ -126,7 +127,7 @@ describe('ProjectLayout', () => {
         expect(program.getSourceFile(path.join(root, 'main/test/helpers/MainHelper.ts'))).toBeUndefined();
     });
 
-    it('derives namespaces and output paths from the project path', () => {
+    it('derives namespaces, output paths and root visibility from the project layout', () => {
         const root = tempWorkspace();
         const layout = createWorkspace(root);
         const program = createProgram(layout);
@@ -137,10 +138,12 @@ describe('ProjectLayout', () => {
         csharpCreateEmit(srcOut, testOut)(program, diagnostics, layout);
 
         expect(diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error)).toEqual([]);
-        expect(fs.readFileSync(path.join(srcOut, 'model/Score.cs'), 'utf8')).toContain('namespace AlphaTab.Model');
-        expect(fs.readFileSync(path.join(srcOut, 'ext/engine/Engine.cs'), 'utf8')).toContain(
-            'namespace AlphaTab.Ext.Engine'
-        );
+        const score = fs.readFileSync(path.join(srcOut, 'model/Score.cs'), 'utf8');
+        expect(score).toContain('namespace AlphaTab.Model');
+        expect(score).toContain('public class Score');
+        const engine = fs.readFileSync(path.join(srcOut, 'ext/engine/Engine.cs'), 'utf8');
+        expect(engine).toContain('namespace AlphaTab.Ext.Engine');
+        expect(engine).toContain('internal class Engine');
         const probe = fs.readFileSync(path.join(testOut, 'ext/engine/EngineProbe.cs'), 'utf8');
         expect(probe).toContain('namespace AlphaTab.Ext.Engine');
         expect(probe).toContain('AlphaTab.Ext.Helpers.ExtHelper');

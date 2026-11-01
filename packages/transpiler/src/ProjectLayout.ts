@@ -14,6 +14,11 @@ export interface SourceRoot {
     projectPath: string;
     /** Absolute path of the tsconfig owning `dir`. */
     tsconfig: string;
+    /**
+     * Whether the types of this root are internal to the emitted assembly or module, also those
+     * tagged `@public`.
+     */
+    internal?: boolean;
 }
 
 /**
@@ -30,7 +35,8 @@ export class ProjectLayout {
         this.sourceRoots = sourceRoots.map(r => ({
             dir: path.resolve(r.dir),
             projectPath: path.normalize(r.projectPath),
-            tsconfig: path.resolve(r.tsconfig)
+            tsconfig: path.resolve(r.tsconfig),
+            internal: r.internal ?? false
         }));
     }
 
@@ -44,6 +50,11 @@ export class ProjectLayout {
     public sourceRootOf(fileName: string): SourceRoot | undefined {
         const resolved = path.resolve(fileName);
         return this.sourceRoots.find(r => ProjectLayout._isInside(r.dir, resolved));
+    }
+
+    /** Whether the types declared in `fileName` are internal regardless of their visibility tags. */
+    public isInternal(fileName: string): boolean {
+        return this.sourceRootOf(fileName)?.internal === true;
     }
 
     /** The path of `fileName` within the transpiled project, relative to the project directory. */
