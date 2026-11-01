@@ -293,14 +293,25 @@ namespace AlphaTab.Core
                 return d < 0 ? -1 : d > 0 ? 1 : 0;
             }
 
+            // Array.prototype.sort is stable (ES2019), List.Sort and Array.Sort are not;
+            // OrderBy keeps elements that compare equal in their original order.
             switch (data)
             {
                 case List<T> l:
-                    l.Sort(Compare);
+                {
+                    var sorted = l.OrderBy(x => x, Comparer<T>.Create(Compare)).ToArray();
+                    for (var i = 0; i < sorted.Length; i++)
+                    {
+                        l[i] = sorted[i];
+                    }
                     break;
+                }
                 case T[] array:
-                    System.Array.Sort(array, Compare);
+                {
+                    var sorted = array.OrderBy(x => x, Comparer<T>.Create(Compare)).ToArray();
+                    System.Array.Copy(sorted, array, sorted.Length);
                     break;
+                }
                 default:
                     throw new NotSupportedException("Cannot sort list of type " +
                                                     data.GetType().FullName);
