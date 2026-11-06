@@ -1,3 +1,5 @@
+import type { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import type { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
 import type {
     AlphaTexAccidentalMode,
     AlphaTexStaffType,
@@ -28,11 +30,9 @@ import type {
     TuningDisplayMode
 } from '@coderline/alphatab/model/RenderStylesheet';
 import type { SimileMark } from '@coderline/alphatab/model/SimileMark';
-import type { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
 import type { TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
 import type { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import type { WhammyType } from '@coderline/alphatab/model/WhammyType';
-import type { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import type { TextAlign } from '@coderline/alphatab/platform/ICanvas';
 /**
  * @internal
