@@ -7,6 +7,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using GdiFont = System.Drawing.Font;
 using GdiFontStyle = System.Drawing.FontStyle;
 using GdiColor = System.Drawing.Color;
@@ -14,6 +15,7 @@ using String = AlphaTab.Core.EcmaScript.String;
 
 namespace AlphaTab.Platform.CSharp;
 
+[SupportedOSPlatform("windows")]
 internal sealed class GdiCanvas : ICanvas
 {
     private static readonly Graphics MeasurementGraphics;
