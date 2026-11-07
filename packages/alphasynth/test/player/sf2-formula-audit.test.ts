@@ -192,9 +192,10 @@ describe('Envelope — sustain level direction (SF2 §8.1.3 gen 37 / gen 29)', (
         expect(sustainedValue(0, EnvelopeType.Volume)).toBeCloseTo(1.0, 5);
     });
 
-    it('1b: SustainVolEnv=900 → value ≈ centibelsToLinear(900) ≈ 3.162e-5 (−90 dB)', () => {
-        const expected = SynthHelper.centibelsToLinear(900);
-        expect(sustainedValue(900, EnvelopeType.Volume)).toBeCloseTo(expected, 8);
+    it('1b: SustainVolEnv=600 → value ≈ 10^(−600/200) = 1.0e-3 (−60 dB)', () => {
+        const expected = SynthHelper.centibelsToLinear(600);
+        expect(sustainedValue(600, EnvelopeType.Volume)).toBeCloseTo(expected, 8);
+        expect(sustainedValue(600, EnvelopeType.Volume)).toBeCloseTo(1.0e-3, 8);
     });
 
     // ---- Modulation envelope ----

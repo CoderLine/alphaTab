@@ -23,7 +23,8 @@ export enum EnvelopeType {
  * - Decay and release ramp linearly in centibels at a fixed slope (1000 cB per decay time,
  *   960 cB per release time), so reaching a shallower sustain level takes proportionally less time.
  * - Sustain is expressed in centibels (0 = full, 1440 = silent). The envelope ends (`finished`)
- *   once the attenuation reaches 960 cB (SF2 §9.1.7: abrupt jump to zero at 96 dB).
+ *   once the attenuation reaches 700 cB in decay, sustain or release, the abrupt jump to zero that
+ *   SF2 §9.1.7 places at 96 dB.
  *
  * For the **modulation envelope** the output is the level in [0, 1]:
  * - Attack is convex (SF2 §8.1.3 gen 26): the linear ramp is shaped by `MathTables.convexCurve`.
@@ -37,11 +38,18 @@ export enum EnvelopeType {
  */
 export class Envelope {
     /**
-     * Attenuation in centibels that decay and release times are defined over, and at which
-     * the volume envelope ends. SF2 §8.1.3 gens 36/38 define the times for a 96 dB change;
-     * matches FluidSynth (FLUID_PEAK_ATTENUATION = 960 cB) and SpessaSynth (CB_SILENCE).
+     * Attenuation in centibels that release times are defined over. SF2 §8.1.3 gen 38 defines
+     * the time for a 96 dB change; matches FluidSynth (FLUID_PEAK_ATTENUATION = 960 cB) and
+     * SpessaSynth (CB_SILENCE).
      */
     private static readonly _peakCb: number = 960.0;
+
+    /**
+     * Attenuation in centibels at which the volume envelope ends (70 dB). SF2 §9.1.7 and
+     * FluidSynth end at 96 dB; the cut part of a tail lies 70 dB or more below the voice's own
+     * level, within the release-end acceptance check (`check:release-end` in alphasynth-bench).
+     */
+    private static readonly _endCb: number = 700.0;
 
     /**
      * Attenuation in centibels that the decay time spans: SF2 §8.1.2 gen 36 defines it as the
@@ -170,7 +178,7 @@ export class Envelope {
                 this._attenCB = this._linearAmp > 0.0 ? -200.0 * Math.log10(this._linearAmp) : 1440.0;
             }
             this._releaseCBPerSample = Envelope._peakCb / this._releaseSamples;
-            this._releaseEndSamples = Envelope._stepsToEnd(Envelope._peakCb - this._attenCB, this._releaseCBPerSample);
+            this._releaseEndSamples = Envelope._stepsToEnd(Envelope._endCb - this._attenCB, this._releaseCBPerSample);
         } else {
             if (this._phase === EnvelopePhase.Attack) {
                 this._linearAmp = Envelope._convex(this._linearAmp);
@@ -203,7 +211,7 @@ export class Envelope {
                 this._releaseCBPerSample = Envelope._peakCb / samples;
                 this._releaseEndSamples =
                     this._sampleCounter +
-                    Envelope._stepsToEnd(Envelope._peakCb - this._attenCB, this._releaseCBPerSample);
+                    Envelope._stepsToEnd(Envelope._endCb - this._attenCB, this._releaseCBPerSample);
             }
             return;
         }
@@ -559,7 +567,7 @@ export class Envelope {
             this._attenCB = 0;
             this._decayCBPerSample = this._decaySamples > 0 ? Envelope._decayRangeCb / this._decaySamples : 0;
             this._decayEndSamples = Envelope._stepsToEnd(
-                Math.min(this._sustainTarget, Envelope._peakCb),
+                Math.min(this._sustainTarget, Envelope._endCb),
                 this._decayCBPerSample
             );
         } else {
@@ -579,7 +587,7 @@ export class Envelope {
         this._phase = EnvelopePhase.Sustain;
         if (this._isVolume) {
             this._attenCB = this._sustainTarget;
-            if (this._sustainTarget >= Envelope._peakCb) {
+            if (this._sustainTarget >= Envelope._endCb) {
                 this._finish();
             }
         } else {

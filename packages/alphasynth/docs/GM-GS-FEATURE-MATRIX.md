@@ -159,7 +159,7 @@ NRPNs use CC99 (MSB) and CC98 (LSB) to select a parameter, then CC6 (Data Entry 
 | Exclusive class (gen 57) | OK | Same-channel, same-class voices killed on noteOn |
 | Stereo sample splitting | OK | L/R regions with pan ±500 |
 | Key/velocity range matching | OK | O(n) linear scan in Sf2Preset.findRegions |
-| Volume envelope (DAHDSR) | OK | Attack linear in amplitude, decay/release linear in cB |
+| Volume envelope (DAHDSR) | OK | Attack linear in amplitude, decay/release linear in cB; ends at 70 dB attenuation (SF2 §9.1.7: 96 dB) |
 | Modulation envelope | OK | Same DAHDSR but sustain in 0.1% units |
 | LFOs (vibrato + mod) | OK | Triangle wave, delay in timecents |
 | BiQuad filter (LPF) | OK | Audio EQ Cookbook formula, bypass at ≥0.45×sampleRate |

@@ -327,8 +327,8 @@ describe('A4 audit — volume envelope DAHDSR (SF2 2.04 §8.1.2 gens 33–40, §
             const out = A4VolEnvHelpers.renderNote(bank, A4Expect.Sr, 60, 4000, 12000);
             expect(A4VolEnvHelpers.db(out, ref, 3999)).toBeCloseTo(-30, 1);
             expect(A4VolEnvHelpers.db(out, ref, 4000)).toBeCloseTo(-30, 1);
-            const ks: Array<number> = [1000, 2756, 5000];
-            const hardDb: Array<number> = [-38.7075, -54, -73.5374];
+            const ks: Array<number> = [1000, 2756, 4000];
+            const hardDb: Array<number> = [-38.7075, -54, -64.8299];
             for (let i = 0; i < ks.length; i++) {
                 const expected = A4Expect.releaseDb(-30, ks[i], t);
                 expect(expected).toBeCloseTo(hardDb[i], 2);

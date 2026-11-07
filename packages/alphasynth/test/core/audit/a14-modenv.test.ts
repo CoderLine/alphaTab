@@ -46,7 +46,7 @@ describe('FX7 — envelope shapes (SF2 2.04 §8.1.2 gens 26-38, §8.1.3, §9.1.7
         });
 
         it('the sustain level is reached after sustain/1000 of the decay time', () => {
-            const sustains: Array<number> = [240, 500, 800];
+            const sustains: Array<number> = [240, 500, 680];
             for (const sustain of sustains) {
                 const env = volEnv(0, sustain, Fx7.Skip);
                 run(env, Math.round((sustain / 1000) * Fx7.Rate) - 50);
@@ -57,14 +57,15 @@ describe('FX7 — envelope shapes (SF2 2.04 §8.1.2 gens 26-38, §8.1.3, §9.1.7
             }
         });
 
-        it('release from 600 cB with a 1 s release time ends after (960 - 600) / 960 s and passes 792 cB at 0.2 s', () => {
-            const env = volEnv(Fx7.Skip, 600, 0);
+        it('release from 300 cB with a 1 s release time passes 492 cB at 0.2 s and ends at 700 cB after (700 - 300) / 960 s', () => {
+            const env = volEnv(Fx7.Skip, 300, 0);
             expect(env.currentPhase).toBe(EnvelopePhase.Sustain);
             env.noteOff();
             run(env, Math.round(0.2 * Fx7.Rate));
-            // 600 + 0.2 * 960 = 792 cB
-            expect(env.value).toBeCloseTo(Math.pow(10, -792 / 200), 7);
-            run(env, Math.round(0.17 * Fx7.Rate));
+            // 300 + 0.2 * 960 = 492 cB
+            expect(env.value).toBeCloseTo(Math.pow(10, -492 / 200), 7);
+            // ends at 0.41667 s
+            run(env, Math.round(0.21 * Fx7.Rate));
             expect(env.finished).toBe(false);
             run(env, Math.round(0.01 * Fx7.Rate));
             expect(env.finished).toBe(true);
@@ -81,22 +82,24 @@ describe('FX7 — envelope shapes (SF2 2.04 §8.1.2 gens 26-38, §8.1.3, §9.1.7
             expect(env.value).toBe(0);
         });
 
-        it('a sustain at or beyond 96 dB frees the envelope once the decay passes 960 cB (0.96 of the decay time)', () => {
+        it('a sustain at or beyond 70 dB frees the envelope once the decay passes 700 cB (0.70 of the decay time)', () => {
             const env = volEnv(0, 1440, Fx7.Skip);
-            run(env, Math.round(0.95 * Fx7.Rate));
+            run(env, Math.round(0.69 * Fx7.Rate));
             expect(env.finished).toBe(false);
             run(env, Math.round(0.02 * Fx7.Rate));
             expect(env.finished).toBe(true);
         });
 
-        it('fastRelease replaces the release time and ends from 0 cB after 960 cB at -2000 tc', () => {
+        it('fastRelease replaces the release time (960 cB per 0.315 s at -2000 tc) and ends from 0 cB at 700 cB (0.2297 s)', () => {
             const env = volEnv(Fx7.Skip, 0, 0);
             env.fastRelease(-2000, Fx7.Rate);
             const releaseSamples = Math.pow(2, -2000 / 1200) * Fx7.Rate;
             // 100 ms: 0.1 / 0.31498 * 960 = 304.8 cB
             run(env, Math.round(0.1 * Fx7.Rate));
             expect(env.value).toBeCloseTo(Math.pow(10, (-((0.1 * Fx7.Rate) / releaseSamples) * 960) / 200), 5);
-            run(env, Math.round(0.22 * Fx7.Rate));
+            run(env, Math.round(0.125 * Fx7.Rate));
+            expect(env.finished).toBe(false);
+            run(env, Math.round(0.01 * Fx7.Rate));
             expect(env.finished).toBe(true);
         });
     });
