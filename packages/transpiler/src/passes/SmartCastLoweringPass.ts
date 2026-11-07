@@ -27,7 +27,7 @@ export type CreateLazyTypeRef = (
  *
  * The decisions themselves come from `context.smartCast.*`; this class
  * just translates those predicates into IR node mutations. Numeric
- * coercions performed by `makeInt`/`makeDouble` for operator narrowing
+ * coercions (`NumericConversion`) for operator narrowing
  * are deliberately NOT part of smart-cast lowering and remain on the
  * transformer.
  *

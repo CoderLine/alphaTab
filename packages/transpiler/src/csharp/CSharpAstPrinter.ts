@@ -931,6 +931,10 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     protected writeCastExpression(expr: cs.CastExpression) {
+        if (expr.isImplicit) {
+            this.writeExpression(expr.expression);
+            return;
+        }
         this.write('(');
         this.writeType(expr.type);
         this.write(')');

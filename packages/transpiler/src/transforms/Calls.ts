@@ -2,6 +2,7 @@ import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
+import { NumericConversion } from '../numeric/NumericConversion';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
 import {
@@ -9,7 +10,6 @@ import {
     getDeclarationOrAssignmentType,
     isBind,
     isEnumFromOrToString,
-    makeInt,
     makeMemberAccess,
     makeTruthy,
     toInvariantString
@@ -303,7 +303,7 @@ export function visitNewExpression(state: AstTransformer, parent: cs.Node, expre
     }
 
     if (type && type.symbol && type.symbol.name === 'ArrayConstructor' && newExpression.arguments.length === 1) {
-        newExpression.arguments[0] = makeInt(state, newExpression.arguments[0], false);
+        newExpression.arguments[0] = NumericConversion.toArrayLength(state, newExpression.arguments[0]);
     }
 
     return newExpression;
@@ -514,17 +514,11 @@ export function visitElementAccessExpression(
 
     const forceCast = false;
     if (isArrayAccessor) {
-        const csArg = csf.castExpression(
+        elementAccess.argumentExpression = NumericConversion.toArrayIndex(
             parent,
-            csf.primitiveType(null!, cs.PrimitiveType.Int),
-            {} as cs.Expression,
+            argumentExpression,
             expression.argumentExpression
         );
-        elementAccess.argumentExpression = csArg;
-
-        const par = csf.parenthesized(csArg, argumentExpression);
-        argumentExpression.parent = par;
-        csArg.expression = par;
     } else if (isArrayTupleAccessor) {
         let index = expression.argumentExpression;
         while (ts.isParenthesizedExpression(index)) {

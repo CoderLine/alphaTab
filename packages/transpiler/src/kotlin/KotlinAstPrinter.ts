@@ -1107,15 +1107,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 this.write('(');
                 this.writeExpression(expr.operand);
                 this.write(').toInt().inv()');
-
-                let parent = expr.parent!;
-                while (cs.isParenthesizedExpression(parent)) {
-                    parent = parent.parent!;
-                }
-
-                if (!this.isIntResultExpression(parent)) {
-                    this.write('.toDouble()');
-                }
                 break;
             default:
                 this.write(expr.operator);
@@ -1213,38 +1204,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             }
         }
         this._returnRunTest.pop();
-    }
-
-    /**
-     * Whether `expr` evaluates to an integer-valued result. Used by
-     * `writePrefixUnaryExpression` to decide whether a bitwise-NOT
-     * result needs a `.toDouble()` coercion based on its consumer.
-     * The numeric-literal double-suffix decision moved to
-     * `DoubleSuffixPass`; this remains because the unary-NOT cast
-     * decision is keyed on the *parent* expression's kind, not on the
-     * literal being written.
-     */
-    protected isIntResultExpression(expr: cs.Expression): boolean {
-        if (cs.isInvocationExpression(expr)) {
-            return this.isIntResultExpression(expr.expression);
-        }
-
-        if (cs.isBinaryExpression(expr)) {
-            switch (expr.operator) {
-                case '<<':
-                case '>>':
-                case '>>>':
-                case '&':
-                case '|':
-                case '^':
-                    return true;
-            }
-            return false;
-        }
-        if (cs.isParenthesizedExpression(expr)) {
-            return this.isIntResultExpression(expr.expression);
-        }
-        return false;
     }
 
     protected writeNumericLiteral(expr: cs.NumericLiteral) {

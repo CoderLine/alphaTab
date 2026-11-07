@@ -3,6 +3,7 @@ import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
 import type { ProjectLayout } from '../ProjectLayout';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
+import { NumericInvariantPass } from '../passes/NumericInvariantPass';
 import { ResolveTypesPass } from '../passes/ResolveTypesPass';
 import { RewriteVisibilitiesPass } from '../passes/RewriteVisibilitiesPass';
 import { SmartCastLoweringPass } from '../passes/SmartCastLoweringPass';
@@ -15,7 +16,8 @@ import CSharpTargetStrategy from './CSharpTargetStrategy';
 const CSHARP_PASSES: readonly IrPass[] = [
     new ResolveTypesPass(),
     new SmartCastLoweringPass(),
-    new RewriteVisibilitiesPass()
+    new RewriteVisibilitiesPass(),
+    new NumericInvariantPass()
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {

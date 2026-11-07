@@ -1,6 +1,8 @@
 import ts from 'typescript';
 import type EmitterContextBase from './EmitterContextBase';
 import * as cs from './ir/Ir';
+import { primitiveTypeOfKind } from './numeric/NumericKind';
+import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
 import { TsBuiltin } from './typeRegistry';
 
 /**
@@ -284,14 +286,10 @@ export default class TypeResolver {
             return unknown;
         }
 
-        // bigint -> long
-        if ((tsType.flags & ts.TypeFlags.BigInt) !== 0 || (tsType.flags & ts.TypeFlags.BigIntLiteral) !== 0) {
-            return handleNullablePrimitive(cs.PrimitiveType.Long);
-        }
-
-        // number or number literal -> double
-        if ((tsType.flags & ts.TypeFlags.Number) !== 0 || (tsType.flags & ts.TypeFlags.NumberLiteral) !== 0) {
-            return handleNullablePrimitive(cs.PrimitiveType.Double);
+        // bigint -> long, number or number literal -> double
+        const numericSlotType = primitiveTypeOfKind(NumericKindAnalysis.slotKindOfPrimitive(tsType));
+        if (numericSlotType !== null) {
+            return handleNullablePrimitive(numericSlotType);
         }
 
         // string or string literal -> string

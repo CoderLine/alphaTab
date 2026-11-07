@@ -5,6 +5,7 @@ import type { ProjectLayout } from '../ProjectLayout';
 import { AsyncRewritePass } from '../passes/AsyncRewritePass';
 import { DoubleSuffixPass } from '../passes/DoubleSuffixPass';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
+import { NumericInvariantPass } from '../passes/NumericInvariantPass';
 import { PartialsPass } from '../passes/PartialsPass';
 import { RecordPostProcessPass } from '../passes/RecordPostProcessPass';
 import { ResolveTypesPass } from '../passes/ResolveTypesPass';
@@ -23,7 +24,8 @@ const KOTLIN_PASSES: readonly IrPass[] = [
     new AsyncRewritePass(),
     new PartialsPass(),
     new DoubleSuffixPass(),
-    new RewriteVisibilitiesPass()
+    new RewriteVisibilitiesPass(),
+    new NumericInvariantPass()
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {

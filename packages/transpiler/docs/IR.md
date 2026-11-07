@@ -37,6 +37,7 @@ The following invariants must hold whenever the IR enters the printer stage:
 3. **Override propagation has run.** After `rewrite-visibilities`, every method or property that overrides a virtual base must have either `isOverride: true` (set by the transformer) or, after the pass, `isVirtual: true` if it is itself an override target. The pass also sets `hasVirtualMembersOrSubClasses` on enclosing types.
 4. **Naming conventions applied.** All identifier strings on member-access nodes have already been routed through the target's `toMethodNameCase` / `toPropertyNameCase`; the printer does not re-case.
 5. **Smart-cast lowering applied.** The transformer wraps any expression that requires a runtime type narrowing through `SmartCastResolver`. Printers do no type inference of their own.
+6. **Numeric conversions explicit.** Every conversion between integer and floating-point values of computed expressions is a `CastExpression` in the IR (integer literals are typed for Kotlin by `DoubleSuffixPass`), decided by `NumericConversion` from the kinds of `NumericKindAnalysis` (`src/numeric/`). A conversion C# performs implicitly (`int` to `double`) carries `isImplicit: true`: the C# printer writes only the operand, the Kotlin printer the conversion. `NumericInvariantPass` runs last and reports an internal error for a `/` between two 32-bit integers and for a 32-bit integer stored into a `double` slot without a conversion.
 
 ## Syntax and runtime support reference
 
@@ -44,7 +45,7 @@ A full catalogue of supported constructs, partial support, gaps, and runtime bui
 
 ## Paren wrapping exception
 
-`paren(parent, inner, tsNode)` in [`../csharp/CSharpAstBuilder.ts`](../csharp/CSharpAstBuilder.ts) does **not** rewire `inner.parent`. Several transformer paths (smart-cast walk-up, the `_coerceIntegerBitOp` `nextParent` chain) rely on the inner expression's parent still pointing at its original context to make routing decisions. Code that wraps an expression in parens and then expects to walk up the tree from the inner expression must be aware of this.
+`paren(parent, inner, tsNode)` in [`../csharp/CSharpAstBuilder.ts`](../csharp/CSharpAstBuilder.ts) does **not** rewire `inner.parent`. Several transformer paths (e.g. the smart-cast walk-up) rely on the inner expression's parent still pointing at its original context to make routing decisions. Code that wraps an expression in parens and then expects to walk up the tree from the inner expression must be aware of this.
 
 ## Per-target extension points
 

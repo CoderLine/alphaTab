@@ -4,6 +4,7 @@ import { fileNameToWrapperClassName, makeTypeName } from './casing';
 import GlobalTypeCache from './GlobalTypeCache';
 import * as cs from './ir/Ir';
 import { findTagWithComment, getTagComment, hasTag, JsDocTag } from './jsDocTags';
+import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
 import { ProjectLayout } from './ProjectLayout';
 import SmartCastResolver from './SmartCastResolver';
 import SymbolRegistry from './SymbolRegistry';
@@ -64,6 +65,12 @@ export default class EmitterContextBase {
      * Callers go through `context.smartCast.isUnknown(...)` etc.
      */
     public readonly smartCast: SmartCastResolver = new SmartCastResolver(this);
+
+    /**
+     * Numeric kinds (`int32`, `double`, ...) of expressions and declarations, read by the
+     * conversion step (`NumericConversion`) to decide where casts go.
+     */
+    public readonly numericKinds: NumericKindAnalysis = new NumericKindAnalysis(this);
 
     /**
      * Type-resolution cascade (the 6-strategy `getTypeFromTsType`

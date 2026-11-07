@@ -520,6 +520,12 @@ export interface CastExpression extends Node {
     nodeType: SyntaxKind.CastExpression;
     type: TypeNode;
     expression: Expression;
+    /**
+     * A numeric conversion C# performs implicitly (e.g. `int` to `double`). The C#
+     * printer writes only `expression`; targets without implicit numeric conversions
+     * (Kotlin) write the conversion.
+     */
+    isImplicit?: boolean;
 }
 
 export interface NonNullExpression extends Node {
