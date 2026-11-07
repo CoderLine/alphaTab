@@ -1,15 +1,16 @@
 import path from 'node:path';
 import ts from 'typescript';
+import { fileNameToWrapperClassName } from './casing';
 import type EmitterContextBase from './EmitterContextBase';
 import { HandlerRegistry } from './HandlerRegistry';
 import * as cs from './ir/Ir';
 import { findAllTags, JsDocTag } from './jsDocTags';
+import { NumericConversion } from './numeric/NumericConversion';
 import { SmartCastLowering } from './passes/SmartCastLoweringPass';
 import { createLazyTypeRef } from './TransformerHelpers';
 import { removeExtension } from './transforms/ExprHelpers';
 import { visitTopLevelVariableStatement } from './transforms/Members';
 import { AlphaTabCore } from './typeRegistry';
-import { fileNameToWrapperClassName } from './casing';
 
 export interface AttributeNames {
     testClassAttribute: string;
@@ -102,7 +103,11 @@ export default class AstTransformer {
         if (!visited?.tsNode) {
             return visited;
         }
-        return this.smartCastLowering.wrapToSmartCast(parent, visited, expression);
+        return NumericConversion.convertToSlot(
+            this,
+            this.smartCastLowering.wrapToSmartCast(parent, visited, expression),
+            expression
+        );
     }
 
     visitStatement(parent: cs.Node, s: ts.Statement): cs.Statement | null {
@@ -229,10 +234,7 @@ export default class AstTransformer {
             for (const d of additionalNonExportDeclarations) {
                 this._visitTopLevelDeclaration(d);
             }
-            this._visitGlobalsWrapper(
-                additionalNestedExportDeclarations,
-                additionalNestedNonExportsDeclarations
-            );
+            this._visitGlobalsWrapper(additionalNestedExportDeclarations, additionalNestedNonExportsDeclarations);
             for (const d of testClasses) {
                 this.visit(ns, d);
             }
@@ -273,18 +275,13 @@ export default class AstTransformer {
      * wrapper class is internal by default and promoted to public if any
      * member is `@public`.
      */
-    private _visitGlobalsWrapper(
-        exportDeclarations: ts.Declaration[],
-        nonExportDeclarations: ts.Declaration[]
-    ): void {
+    private _visitGlobalsWrapper(exportDeclarations: ts.Declaration[], nonExportDeclarations: ts.Declaration[]): void {
         if (exportDeclarations.length === 0 && nonExportDeclarations.length === 0) {
             return;
         }
 
         const targetTag = this.context.targetTag;
-        const allDecls = [...exportDeclarations, ...nonExportDeclarations].filter(
-            d => !shouldSkip(d, true, targetTag)
-        );
+        const allDecls = [...exportDeclarations, ...nonExportDeclarations].filter(d => !shouldSkip(d, true, targetTag));
         if (allDecls.length === 0) {
             return;
         }

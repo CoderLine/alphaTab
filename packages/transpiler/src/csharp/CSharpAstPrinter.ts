@@ -618,6 +618,12 @@ export default class CSharpAstPrinter extends AstPrinterBase {
                 case cs.PrimitiveType.Bool:
                 case cs.PrimitiveType.Int:
                 case cs.PrimitiveType.Double:
+                case cs.PrimitiveType.SByte:
+                case cs.PrimitiveType.Byte:
+                case cs.PrimitiveType.Short:
+                case cs.PrimitiveType.UShort:
+                case cs.PrimitiveType.UInt:
+                case cs.PrimitiveType.Float:
                     this.write('struct');
                     break;
                 case cs.PrimitiveType.Object:
@@ -652,6 +658,24 @@ export default class CSharpAstPrinter extends AstPrinterBase {
                 break;
             case cs.PrimitiveType.Long:
                 this.write('long');
+                break;
+            case cs.PrimitiveType.SByte:
+                this.write('sbyte');
+                break;
+            case cs.PrimitiveType.Byte:
+                this.write('byte');
+                break;
+            case cs.PrimitiveType.Short:
+                this.write('short');
+                break;
+            case cs.PrimitiveType.UShort:
+                this.write('ushort');
+                break;
+            case cs.PrimitiveType.UInt:
+                this.write('uint');
+                break;
+            case cs.PrimitiveType.Float:
+                this.write('float');
                 break;
         }
     }
@@ -786,11 +810,22 @@ export default class CSharpAstPrinter extends AstPrinterBase {
     }
 
     protected writeBinaryExpression(expr: cs.BinaryExpression) {
+        if (expr.isUnchecked) {
+            this.write('unchecked(');
+            this._writeBinaryExpression(expr);
+            this.write(')');
+            return;
+        }
+        this._writeBinaryExpression(expr);
+    }
+
+    private _writeBinaryExpression(expr: cs.BinaryExpression) {
         if (expr.operator === '>>>') {
-            // LangVersion 10 has no `>>>`; a uint operand makes `>>` a logical shift.
-            this.write('(uint)(');
+            // LangVersion 10 has no `>>>`; a uint operand makes `>>` a logical shift. The
+            // reinterpretation of a negative operand is intended (ToUint32), also when checked.
+            this.write('unchecked((uint)(');
             this.writeExpression(expr.left);
-            this.write(') >> ');
+            this.write(')) >> ');
             this.writeExpression(expr.right);
             return;
         }
@@ -935,10 +970,16 @@ export default class CSharpAstPrinter extends AstPrinterBase {
             this.writeExpression(expr.expression);
             return;
         }
+        if (expr.isUnchecked) {
+            this.write('unchecked(');
+        }
         this.write('(');
         this.writeType(expr.type);
         this.write(')');
         this.writeExpression(expr.expression);
+        if (expr.isUnchecked) {
+            this.write(')');
+        }
     }
 
     protected writeNonNullExpression(expr: cs.NonNullExpression) {

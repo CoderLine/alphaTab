@@ -147,7 +147,14 @@ export function visitVariableDeclaration(
         if (cs.isCatchClause(parent)) {
             variableStatement.type = csf.typeReference(variableStatement, state.context.makeExceptionType(), s);
         } else {
-            variableStatement.type = createLazyTypeRef(state.context, variableStatement, s.type ?? s, type);
+            variableStatement.type = createLazyTypeRef(
+                state.context,
+                variableStatement,
+                s.type ?? s,
+                type,
+                undefined,
+                s.type ? undefined : state.context.numericKinds.writtenTypeNodeOf(s)
+            );
         }
 
         variableStatement.type.parent = variableStatement;

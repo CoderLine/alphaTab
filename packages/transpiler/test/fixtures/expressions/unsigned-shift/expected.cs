@@ -20,40 +20,40 @@ namespace AlphaTab
     {
         public double ToUint32(double a)
         {
-            return (double)((uint)((int)((long)(a))) >> 0);
+            return (double)(unchecked((uint)(unchecked((int)((long)(a))))) >> 0);
         }
         
         
         public double Shift(double a, double n)
         {
-            return (double)((uint)((int)((long)(a))) >> (int)(n));
+            return (double)(unchecked((uint)(unchecked((int)((long)(a))))) >> (int)(n));
         }
         
         
         public double Nested(double a, double b)
         {
-            return (double)((((int)((uint)((int)((long)(a))) >> 8)) & 255) ^ ((int)((uint)((int)((long)(b))) >> 1)));
+            return (double)(((unchecked((int)(unchecked((uint)(unchecked((int)((long)(a))))) >> 8))) & 255) ^ (unchecked((int)(unchecked((uint)(unchecked((int)((long)(b))))) >> 1))));
         }
         
         
         public double Chained(double a)
         {
-            return (double)((uint)(((int)((uint)((int)((long)(a))) >> 4))) >> 4);
+            return (double)(unchecked((uint)((unchecked((int)(unchecked((uint)(unchecked((int)((long)(a))))) >> 4))))) >> 4);
         }
         
         
         public double Compound(double a, double n)
         {
             double x = a;
-            x = (double)((uint)(((int)(long)(x))) >> (3));
-            x = (double)((uint)(((int)(long)(x))) >> ((int)(n)));
+            x = (double)(unchecked((uint)((unchecked((int)(long)(x))))) >> (3));
+            x = (double)(unchecked((uint)((unchecked((int)(long)(x))))) >> ((int)(n)));
             return x;
         }
         
         
         public double Arithmetic(double a)
         {
-            return ((double)((uint)((int)((long)(a))) >> 0)) + 1;
+            return ((double)(unchecked((uint)(unchecked((int)((long)(a))))) >> 0)) + 1;
         }
         
         

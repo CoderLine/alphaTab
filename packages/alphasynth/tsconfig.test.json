@@ -1,4 +1,4 @@
 {
     "extends": "../../tsconfig.base.json",
-    "include": ["test"]
+    "include": ["test", "../transpiler/types/numeric.d.ts"]
 }

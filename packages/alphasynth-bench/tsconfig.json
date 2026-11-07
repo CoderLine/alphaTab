@@ -3,5 +3,5 @@
     "compilerOptions": {
         "types": ["node"]
     },
-    "include": ["${configDir}/src", "${configDir}/test"]
+    "include": ["${configDir}/src", "${configDir}/test", "../transpiler/types/numeric.d.ts"]
 }

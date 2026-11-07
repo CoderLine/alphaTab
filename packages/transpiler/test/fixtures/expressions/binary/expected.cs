@@ -25,30 +25,30 @@ namespace AlphaTab
     {
         public double Bits(double a, double b)
         {
-            return (double)(((int)(long)(a) & 255) | ((int)(long)(b) << 8));
+            return (double)((unchecked((int)(long)(a)) & 255) | (unchecked((int)(long)(b)) << 8));
         }
         
         
         public double Shift(double a)
         {
-            return (double)((int)(long)(a) >> 2);
+            return (double)(unchecked((int)(long)(a)) >> 2);
         }
         
         
         public double UnsignedShift(double a)
         {
-            return (double)((uint)((int)((long)(a))) >> 1);
+            return (double)(unchecked((uint)(unchecked((int)((long)(a))))) >> 1);
         }
         
         
         public double Mask(double a, double m)
         {
             double x = a;
-            x = (double)(((int)(long)(x)) & (m));
-            x = (double)(((int)(long)(x)) | (16));
-            x = (double)(((int)(long)(x)) ^ (255));
-            x = (double)(((int)(long)(x)) << (2));
-            x = (double)(((int)(long)(x)) >> (1));
+            x = (double)((unchecked((int)(long)(x))) & (m));
+            x = (double)((unchecked((int)(long)(x))) | (16));
+            x = (double)((unchecked((int)(long)(x))) ^ (255));
+            x = (double)((unchecked((int)(long)(x))) << (2));
+            x = (double)((unchecked((int)(long)(x))) >> (1));
             return x;
         }
         

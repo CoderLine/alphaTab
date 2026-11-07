@@ -6,7 +6,7 @@ import { Extractor, ExtractorConfig, type ExtractorResult } from '@microsoft/api
 // Internal API of API Extractor; the version is pinned in package.json and every declared external
 // must be seen by this hook, so a changed internal fails the build instead of inlining silently.
 import { TypeScriptInternals } from '@microsoft/api-extractor/lib/analyzer/TypeScriptInternals';
-import { unresolvedRelativeImports } from './typescript';
+import { numericFamilyTypeReferences, unresolvedRelativeImports } from './typescript';
 
 interface ExternalTypeModule {
     readonly declared: string | RegExp;
@@ -123,13 +123,16 @@ export default function generateDts(
     if (resolvedToSources.length > 0) {
         throw sourceImportsError(dtsPath, resolvedToSources);
     }
-    const unresolved = unresolvedRelativeImports(
-        outputFile,
-        fs.readFileSync(outputFile, 'utf8'),
-        path.dirname(outputFile)
-    );
+    const bundled = fs.readFileSync(outputFile, 'utf8');
+    const unresolved = unresolvedRelativeImports(outputFile, bundled, path.dirname(outputFile));
     if (unresolved.length > 0) {
         throw new Error(`${outputFile} imports modules that are not part of the package: ${unresolved.join(', ')}`);
+    }
+    const familyTypes = numericFamilyTypeReferences(outputFile, bundled);
+    if (familyTypes.length > 0) {
+        throw new Error(
+            `${outputFile} exposes internal numeric types (mark the members @internal): ${familyTypes.join(', ')}`
+        );
     }
     console.log(`DTS bundled`, outputFile);
     return modules.filter(m => m.count > 0).map(m => m.declared);

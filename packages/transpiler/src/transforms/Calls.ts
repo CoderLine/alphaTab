@@ -3,6 +3,8 @@ import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { NumericConversion } from '../numeric/NumericConversion';
+import { NumericKind } from '../numeric/NumericKind';
+import { NumericKindAnalysis } from '../numeric/NumericKindAnalysis';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
 import {
@@ -14,6 +16,7 @@ import {
     makeTruthy,
     toInvariantString
 } from './ExprHelpers';
+import { visitTypedArrayRead } from './Operators';
 
 export function visitCallExpression(state: AstTransformer, parent: cs.Node, expression: ts.CallExpression) {
     if (isBind(state, expression)) {
@@ -176,10 +179,7 @@ export function getNarrowingFilterTypes(
     const contextualType = checker.getContextualType(expression);
     if (contextualType) {
         const target = checker.getNonNullableType(contextualType);
-        if (
-            !checker.isArrayType(target) ||
-            checker.getTypeArguments(target as ts.TypeReference)[0] !== narrowed
-        ) {
+        if (!checker.isArrayType(target) || checker.getTypeArguments(target as ts.TypeReference)[0] !== narrowed) {
             return undefined;
         }
     }
@@ -384,6 +384,10 @@ export function visitPropertyAccessExpression(
         return null;
     }
 
+    if (state.context.numericKinds.isTypedArrayIntLength(expression)) {
+        memberAccess.member = state.context.toPropertyNameCase('intLength');
+    }
+
     if (convertToInvocation && !ts.isCallExpression(expression.parent)) {
         const invocation: cs.InvocationExpression = {
             nodeType: cs.SyntaxKind.InvocationExpression,
@@ -479,6 +483,10 @@ export function visitElementAccessExpression(
         }
 
         return memberAccess;
+    }
+
+    if (_isTypedArrayIntRead(state, expression)) {
+        return visitTypedArrayRead(state, parent, expression);
     }
 
     const elementAccess = {
@@ -687,4 +695,38 @@ export function convertPropertyToInvocation(
             return true;
     }
     return false;
+}
+
+/**
+ * A typed-array read with a family-integer index (§9.7), emitted as `GetAt(k)`: not an assignment
+ * or increment target (stores go through `SetAt` or keep the indexer) and not optional (`a?.[k]`).
+ */
+function _isTypedArrayIntRead(state: AstTransformer, expression: ts.ElementAccessExpression): boolean {
+    const kinds = state.context.numericKinds;
+    if (
+        expression.questionDotToken ||
+        kinds.typedArrayElementKind(expression.expression) === NumericKind.None ||
+        !kinds.isIntIndex(expression.argumentExpression)
+    ) {
+        return false;
+    }
+    let node: ts.Node = expression;
+    while (ts.isParenthesizedExpression(node.parent)) {
+        node = node.parent;
+    }
+    const parent = node.parent;
+    if (
+        ts.isBinaryExpression(parent) &&
+        parent.left === node &&
+        NumericKindAnalysis.isAssignmentOperator(parent.operatorToken.kind)
+    ) {
+        return false;
+    }
+    if (
+        (ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
+        (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken)
+    ) {
+        return false;
+    }
+    return true;
 }

@@ -3,5 +3,5 @@
     "compilerOptions": {
         "jsx": "react-jsx"
     },
-    "include": ["*.ts", "src", "test", "demos"]
+    "include": ["*.ts", "src", "test", "demos", "../transpiler/types/numeric.d.ts"]
 }

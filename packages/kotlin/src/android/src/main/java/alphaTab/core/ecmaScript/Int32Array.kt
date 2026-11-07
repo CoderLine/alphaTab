@@ -150,6 +150,26 @@ public class Int32Array : Iterable<Int> {
         _view = view
     }
 
+    /** The length as an `Int`, read by transpiled code that indexes with `Int` values. */
+    internal val intLength: Int
+        get() = _length
+
+    /** The element at `idx` in its own type; used by transpiled code with an `Int` index. */
+    internal fun getAt(idx: Int): Int {
+        val array = _array
+        return if (array != null) array[_offset + idx] else _view!!.get(idx)
+    }
+
+    /** Stores `value` at `idx`; used by transpiled code, which converts the value as JavaScript does on store. */
+    internal fun setAt(idx: Int, value: Int) {
+        val array = _array
+        if (array != null) {
+            array[_offset + idx] = value
+        } else {
+            _view!!.put(idx, value)
+        }
+    }
+
     public inline operator fun get(idx: Double): Double {
         return get(idx.toInt())
     }

@@ -23,7 +23,7 @@ internal class Uint32Array : IEnumerable<uint>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _data[(int) index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => _data[(int) index] = (uint)(long)value;
+        set => _data[(int) index] = unchecked((uint)(long)value);
     }
 
     internal double this[int index]
@@ -31,7 +31,7 @@ internal class Uint32Array : IEnumerable<uint>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _data[index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => _data[index] = (uint)(long)value;
+        set => _data[index] = unchecked((uint)(long)value);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

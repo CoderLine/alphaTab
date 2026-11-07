@@ -3,6 +3,8 @@ import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { NumericConversion } from '../numeric/NumericConversion';
+import { NumericKind } from '../numeric/NumericKind';
+import { NumericKindAnalysis } from '../numeric/NumericKindAnalysis';
 import { createLazyTypeRef, tryCreateEnumAccess } from '../TransformerHelpers';
 import { AlphaTabCore } from '../typeRegistry';
 import {
@@ -171,6 +173,15 @@ function _visitBitwiseAssignmentBinaryOp(state: AstTransformer, parent: cs.Node,
 }
 
 function _visitDefaultBinaryOp(state: AstTransformer, parent: cs.Node, expression: ts.BinaryExpression) {
+    const typedArrayStore = visitTypedArrayStore(state, parent, expression);
+    if (typedArrayStore) {
+        return typedArrayStore;
+    }
+    const familyCompound = _visitFamilyCompoundAssignment(state, parent, expression);
+    if (familyCompound) {
+        return familyCompound;
+    }
+
     const binaryExpression = csf.binaryExpression(
         parent,
         {} as cs.Expression,
@@ -197,6 +208,10 @@ function _visitDefaultBinaryOp(state: AstTransformer, parent: cs.Node, expressio
 
     if (isLeftEnum && isRightEnum) {
         return binaryExpression;
+    }
+
+    if (NumericConversion.isFamilyBinary(state, expression)) {
+        return NumericConversion.convertFamilyBinary(state, binaryExpression, expression);
     }
 
     switch (expression.operatorToken.kind) {
@@ -240,11 +255,14 @@ function _coerceStringOrNumericPlus(
     isRightEnum: boolean
 ): void {
     if (leftType.flags & ts.TypeFlags.Number && rightType.flags & (ts.TypeFlags.String | ts.TypeFlags.StringLiteral)) {
-        bin.left = toInvariantString(state, bin.left);
+        bin.left = toInvariantString(state, NumericConversion.familyToStringOperand(state, bin.left, expression.left));
         return;
     }
     if (rightType.flags & ts.TypeFlags.Number && leftType.flags & (ts.TypeFlags.String | ts.TypeFlags.StringLiteral)) {
-        bin.right = toInvariantString(state, bin.right);
+        bin.right = toInvariantString(
+            state,
+            NumericConversion.familyToStringOperand(state, bin.right, expression.right)
+        );
         return;
     }
     NumericConversion.convertArithmeticOperands(state, bin, expression, isLeftEnum, isRightEnum);
@@ -274,7 +292,9 @@ export function visitPrefixUnaryExpression(
     }
 
     let result: cs.Expression = csExpr;
-    if (csExpr.operator === '~') {
+    if (state.context.numericKinds.isFamily(expression.operand)) {
+        result = NumericConversion.convertFamilyUnary(state, csExpr, expression);
+    } else if (csExpr.operator === '~') {
         result = NumericConversion.convertBitNot(state, csExpr, expression);
     }
 
@@ -375,6 +395,18 @@ export function visitAsExpression(
     parent: cs.Node,
     expression: ts.AsExpression
 ): cs.Expression | null {
+    const familyTarget = NumericConversion.familyCastTarget(state, expression);
+    if (familyTarget !== NumericKind.None) {
+        const operand = state.visitExpression(parent, expression.expression);
+        return operand ? NumericConversion.convertFamilyCast(state, operand, expression, familyTarget) : null;
+    }
+    if (
+        state.context.typeChecker.getTypeFromTypeNode(expression.type) === state.context.typeChecker.getNumberType() &&
+        state.context.numericKinds.isFamily(expression.expression)
+    ) {
+        const operand = state.visitExpression(parent, expression.expression);
+        return operand ? csf.castToPrimitive(parent, cs.PrimitiveType.Double, operand, expression) : null;
+    }
     const castedSymbol = state.context.typeChecker.getSymbolAtLocation(expression.expression);
     if (castedSymbol?.valueDeclaration) {
         const targetType = state.context.typeChecker.getTypeFromTypeNode(expression.type);
@@ -452,4 +484,285 @@ export function visitNonNullExpression(state: AstTransformer, parent: cs.Node, e
     }
 
     return nonNullExpression;
+}
+
+/**
+ * `arr[k] = v` and `arr[k] op= v` on a typed array with a family-integer index (§9.7), where the
+ * value of the assignment is not used: `arr.SetAt(k, v)` with the store converting `v` as JS's
+ * typed arrays do. A compound assignment reads the element with `GetAt` and evaluates receiver and
+ * index twice, so it is used only when both are free of side effects; otherwise (and for the
+ * bit-operation compounds) the assignment keeps the indexer.
+ */
+export function visitTypedArrayStore(
+    state: AstTransformer,
+    parent: cs.Node,
+    expression: ts.BinaryExpression
+): cs.Expression | null {
+    const target = NumericKindAnalysis.skipParentheses(expression.left);
+    if (!ts.isElementAccessExpression(target) || !ts.isExpressionStatement(expression.parent)) {
+        return null;
+    }
+    const kinds = state.context.numericKinds;
+    const elementKind = kinds.typedArrayElementKind(target.expression);
+    if (elementKind === NumericKind.None || !kinds.isIntIndex(target.argumentExpression)) {
+        return null;
+    }
+    const op = expression.operatorToken.kind;
+    const arithmetic = _compoundArithmeticOperators.get(op);
+    if (
+        op !== ts.SyntaxKind.EqualsToken &&
+        (arithmetic === undefined ||
+            !_isSideEffectFree(target.expression) ||
+            !_isSideEffectFree(target.argumentExpression))
+    ) {
+        return null;
+    }
+
+    const call = csf.invocation(parent, {} as cs.Expression, [], expression);
+    call.expression = csf.memberAccess(call, {} as cs.Expression, state.context.toMethodNameCase('setAt'), expression);
+    const receiver = state.visitExpression(call.expression, target.expression);
+    if (!receiver) {
+        return null;
+    }
+    (call.expression as cs.MemberAccessExpression).expression = receiver;
+    const index = state.visitExpression(call, target.argumentExpression);
+    if (!index) {
+        return null;
+    }
+    call.arguments.push(index);
+
+    let value: cs.Expression | null;
+    let valueKind: NumericKind;
+    let tsValue: ts.Expression | null = expression.right;
+    if (arithmetic === undefined) {
+        value = state.visitExpression(call, expression.right);
+        valueKind = kinds.operandKind(expression.right);
+    } else {
+        const read = visitTypedArrayRead(state, call, target);
+        const right = state.visitExpression(call, expression.right);
+        if (!read || !right) {
+            return null;
+        }
+        const bin = csf.binaryExpression(call, read, arithmetic, right, expression);
+        read.parent = bin;
+        right.parent = bin;
+        valueKind = _compoundKind(state, elementKind, expression, arithmetic);
+        bin.left = _compoundOperand(state, read, elementKind, valueKind, arithmetic === '/' || arithmetic === '%');
+        bin.right = _compoundValue(state, right, expression.right, valueKind);
+        value = bin;
+        tsValue = null;
+    }
+    if (!value) {
+        return null;
+    }
+    value.parent = call;
+    call.arguments.push(NumericConversion.toTypedArrayStore(value, valueKind, tsValue, elementKind));
+    return call;
+}
+
+/** `arr.GetAt(k)` for the typed-array element access `expression` with a family-integer index. */
+export function visitTypedArrayRead(
+    state: AstTransformer,
+    parent: cs.Node,
+    expression: ts.ElementAccessExpression
+): cs.Expression | null {
+    const call = csf.invocation(parent, {} as cs.Expression, [], expression);
+    call.expression = csf.memberAccess(call, {} as cs.Expression, state.context.toMethodNameCase('getAt'), expression);
+    const receiver = state.visitExpression(call.expression, expression.expression);
+    if (!receiver) {
+        return null;
+    }
+    (call.expression as cs.MemberAccessExpression).expression = receiver;
+    const index = state.visitExpression(call, expression.argumentExpression);
+    if (!index) {
+        return null;
+    }
+    call.arguments.push(index);
+    return call;
+}
+
+const _compoundArithmeticOperators = new Map<ts.SyntaxKind, string>([
+    [ts.SyntaxKind.PlusEqualsToken, '+'],
+    [ts.SyntaxKind.MinusEqualsToken, '-'],
+    [ts.SyntaxKind.AsteriskEqualsToken, '*'],
+    [ts.SyntaxKind.SlashEqualsToken, '/'],
+    [ts.SyntaxKind.PercentEqualsToken, '%']
+]);
+
+/** The kind `target op value` computes in, for a target of `targetKind` (C#'s promotion, §9.4). */
+function _compoundKind(
+    state: AstTransformer,
+    targetKind: NumericKind,
+    expression: ts.BinaryExpression,
+    op: string
+): NumericKind {
+    const kinds = state.context.numericKinds;
+    const valueKind = kinds.operandKind(expression.right);
+    if (op === '/') {
+        return NumericKind.Double;
+    }
+    if (
+        targetKind === NumericKind.Double ||
+        targetKind === NumericKind.Float32 ||
+        valueKind === NumericKind.Double ||
+        valueKind === NumericKind.Float32
+    ) {
+        return NumericKind.Double;
+    }
+    if (op === '%' && !NumericKindAnalysis.isIntegerLiteral(expression.right)) {
+        return NumericKind.Double;
+    }
+    if (targetKind === NumericKind.Uint32 || valueKind === NumericKind.Uint32) {
+        const other = targetKind === NumericKind.Uint32 ? valueKind : targetKind;
+        return other === NumericKind.Uint32 ||
+            other === NumericKind.Uint8 ||
+            other === NumericKind.Uint16 ||
+            (other === NumericKind.Int32 && NumericKindAnalysis.isNonNegativeIntegerLiteral(expression.right))
+            ? NumericKind.Uint32
+            : NumericKind.Int64;
+    }
+    return NumericKind.Int32;
+}
+
+function _compoundOperand(
+    _state: AstTransformer,
+    operand: cs.Expression,
+    kind: NumericKind,
+    computeKind: NumericKind,
+    explicitDouble: boolean
+): cs.Expression {
+    if (
+        computeKind === NumericKind.Double &&
+        (kind === NumericKind.Float32 || (explicitDouble && kind !== NumericKind.Double))
+    ) {
+        return NumericConversion.familyCast(operand, NumericKind.Double, false);
+    }
+    return NumericConversion.widen(operand, kind, computeKind);
+}
+
+function _compoundValue(
+    state: AstTransformer,
+    value: cs.Expression,
+    tsValue: ts.Expression,
+    computeKind: NumericKind
+): cs.Expression {
+    if (
+        NumericKindAnalysis.isIntegerLiteral(tsValue) ||
+        (computeKind === NumericKind.Uint32 && NumericKindAnalysis.isNonNegativeIntegerLiteral(tsValue))
+    ) {
+        NumericConversion.markLiteral(value, computeKind);
+        return value;
+    }
+    const kind = state.context.numericKinds.operandKind(tsValue);
+    if (computeKind === NumericKind.Double && kind === NumericKind.Float32) {
+        return NumericConversion.familyCast(value, NumericKind.Double, false);
+    }
+    return NumericConversion.widen(value, kind, computeKind);
+}
+
+/**
+ * `x op= v` on a family-typed target (§9.4): the value gets the conversions of `x op v`. A narrow
+ * or `float32` target, a `/=` and a `%=` by a non-literal are lowered to `x = x op v` with C#'s
+ * conversion back to the target: an explicit (checked) cast for a narrow target, none otherwise,
+ * so a `double` result stored into an integer is rejected by the C#/Kotlin compilers as in C#
+ * code. The lowering evaluates `x` twice and is used only for side-effect-free targets.
+ */
+function _visitFamilyCompoundAssignment(
+    state: AstTransformer,
+    parent: cs.Node,
+    expression: ts.BinaryExpression
+): cs.Expression | null {
+    const op = _compoundArithmeticOperators.get(expression.operatorToken.kind);
+    if (op === undefined) {
+        return null;
+    }
+    const kinds = state.context.numericKinds;
+    const targetKind = kinds.familyKindOf(expression.left);
+    if (targetKind === NumericKind.None) {
+        return null;
+    }
+    if (op === '+' && kinds.operandKind(expression.right) === NumericKind.None) {
+        return null;
+    }
+    const computeKind = _compoundKind(state, targetKind, expression, op);
+    const lower =
+        isNarrowTarget(targetKind) ||
+        targetKind === NumericKind.Float32 ||
+        op === '/' ||
+        (op === '%' && computeKind === NumericKind.Double);
+    if (lower && !_isSideEffectFree(expression.left)) {
+        return null;
+    }
+
+    if (!lower) {
+        const assignment = csf.binaryExpression(
+            parent,
+            {} as cs.Expression,
+            mapOperator(expression.operatorToken.kind),
+            {} as cs.Expression,
+            expression
+        );
+        assignment.left = state.visitExpression(assignment, expression.left)!;
+        const right = state.visitExpression(assignment, expression.right);
+        if (!assignment.left || !right) {
+            return null;
+        }
+        assignment.right = _compoundValue(
+            state,
+            right,
+            expression.right,
+            computeKind === NumericKind.Int64 ? targetKind : computeKind
+        );
+        return assignment;
+    }
+
+    const assignment = csf.binaryExpression(parent, {} as cs.Expression, '=', {} as cs.Expression, expression);
+    assignment.left = state.visitExpression(assignment, expression.left)!;
+    const read = state.visitExpression(assignment, expression.left);
+    const right = state.visitExpression(assignment, expression.right);
+    if (!assignment.left || !read || !right) {
+        return null;
+    }
+    const bin = csf.binaryExpression(assignment, read, op, right, expression);
+    read.parent = bin;
+    right.parent = bin;
+    bin.left = _compoundOperand(state, read, targetKind, computeKind, op === '/' || op === '%');
+    bin.right = _compoundValue(state, right, expression.right, computeKind);
+    assignment.right = isNarrowTarget(targetKind)
+        ? NumericConversion.explicitIntegerCast(bin, computeKind, targetKind, false)
+        : bin;
+    assignment.right.parent = assignment;
+    return assignment;
+}
+
+function isNarrowTarget(kind: NumericKind): boolean {
+    return (
+        kind === NumericKind.Int8 ||
+        kind === NumericKind.Uint8 ||
+        kind === NumericKind.Int16 ||
+        kind === NumericKind.Uint16
+    );
+}
+
+/** A local, parameter, `this`, literal, property chain of those, or arithmetic on them. */
+function _isSideEffectFree(expression: ts.Expression): boolean {
+    const inner = NumericKindAnalysis.skipParentheses(expression);
+    if (ts.isIdentifier(inner) || ts.isNumericLiteral(inner) || inner.kind === ts.SyntaxKind.ThisKeyword) {
+        return true;
+    }
+    if (ts.isPropertyAccessExpression(inner)) {
+        return _isSideEffectFree(inner.expression);
+    }
+    if (ts.isPrefixUnaryExpression(inner)) {
+        return inner.operator === ts.SyntaxKind.MinusToken && _isSideEffectFree(inner.operand);
+    }
+    if (ts.isBinaryExpression(inner)) {
+        const op = inner.operatorToken.kind;
+        return (
+            (NumericKindAnalysis.isArithmeticOperator(op) || NumericKindAnalysis.isBitOperator(op)) &&
+            _isSideEffectFree(inner.left) &&
+            _isSideEffectFree(inner.right)
+        );
+    }
+    return false;
 }

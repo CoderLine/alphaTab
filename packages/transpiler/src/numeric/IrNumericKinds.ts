@@ -1,3 +1,4 @@
+import type ts from 'typescript';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { isInt32Family, kindOfPrimitiveType, NumericKind } from './NumericKind';
@@ -44,7 +45,19 @@ export class IrNumericKinds {
                 return whenTrue === IrNumericKinds.kindOf(context, conditional.whenFalse) ? whenTrue : NumericKind.None;
             }
         }
-        return expression.tsNode ? context.numericKinds.kindOfNodeType(expression.tsNode) : NumericKind.None;
+        return IrNumericKinds._leafKind(context, expression);
+    }
+
+    /** The kind of a leaf: its family kind (a family slot, a `GetAt` read), else the kind of its TypeScript type. */
+    private static _leafKind(context: EmitterContextBase, expression: cs.Expression): NumericKind {
+        if (!expression.tsNode) {
+            return NumericKind.None;
+        }
+        const family = context.numericKinds.familyKindOf(expression.tsNode as ts.Expression);
+        if (family !== NumericKind.None) {
+            return family;
+        }
+        return context.numericKinds.kindOfNodeType(expression.tsNode);
     }
 
     /**
@@ -179,7 +192,7 @@ export class IrNumericKinds {
             case '=':
                 return IrNumericKinds.kindOf(context, bin.left);
         }
-        return bin.tsNode ? context.numericKinds.kindOfNodeType(bin.tsNode) : NumericKind.None;
+        return IrNumericKinds._leafKind(context, bin);
     }
 
     private static _literalKind(literal: cs.NumericLiteral): NumericKind {

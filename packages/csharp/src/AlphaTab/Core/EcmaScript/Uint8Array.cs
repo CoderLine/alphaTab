@@ -42,12 +42,12 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
     }
 
     public Uint8Array(IEnumerable<int> values)
-        : this(values.Select(d => (byte)d).ToArray())
+        : this(values.Select(d => unchecked((byte)d)).ToArray())
     {
     }
 
     public Uint8Array(IEnumerable<double> values)
-        : this(values.Select(d => (byte)(long)d).ToArray())
+        : this(values.Select(d => unchecked((byte)(long)d)).ToArray())
     {
     }
 
@@ -56,7 +56,7 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => Buffer.Raw[_byteOffset + (int)index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Buffer.Raw[_byteOffset + (int)index] = (byte)(long)value;
+        set => Buffer.Raw[_byteOffset + (int)index] = unchecked((byte)(long)value);
     }
 
     internal double this[int index]
@@ -64,7 +64,7 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => Buffer.Raw[_byteOffset + index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Buffer.Raw[_byteOffset + index] = (byte)(long)value;
+        set => Buffer.Raw[_byteOffset + index] = unchecked((byte)(long)value);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -178,7 +178,7 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
         }
         else
         {
-            var b = (byte)(long)value;
+            var b = unchecked((byte)(long)value);
             for (var i = 0; i < count; i++)
             {
                 Buffer.Raw[from + i] = b;

@@ -859,6 +859,24 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                         case cs.PrimitiveType.Long:
                             this.write('Long');
                             break;
+                        case cs.PrimitiveType.SByte:
+                            this.write('Byte');
+                            break;
+                        case cs.PrimitiveType.Byte:
+                            this.write('UByte');
+                            break;
+                        case cs.PrimitiveType.Short:
+                            this.write('Short');
+                            break;
+                        case cs.PrimitiveType.UShort:
+                            this.write('UShort');
+                            break;
+                        case cs.PrimitiveType.UInt:
+                            this.write('UInt');
+                            break;
+                        case cs.PrimitiveType.Float:
+                            this.write('Float');
+                            break;
                     }
                 }
 
@@ -1084,6 +1102,18 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                         return 'Int';
                     case cs.PrimitiveType.Double:
                         return 'Double';
+                    case cs.PrimitiveType.SByte:
+                        return 'Byte';
+                    case cs.PrimitiveType.Byte:
+                        return 'UByte';
+                    case cs.PrimitiveType.Short:
+                        return 'Short';
+                    case cs.PrimitiveType.UShort:
+                        return 'UShort';
+                    case cs.PrimitiveType.UInt:
+                        return 'UInt';
+                    case cs.PrimitiveType.Float:
+                        return 'Float';
                 }
                 break;
         }
@@ -1208,6 +1238,20 @@ export default class KotlinAstPrinter extends AstPrinterBase {
 
     protected writeNumericLiteral(expr: cs.NumericLiteral) {
         this.write(expr.value);
+        switch (expr.literalType) {
+            case cs.PrimitiveType.Byte:
+            case cs.PrimitiveType.UShort:
+            case cs.PrimitiveType.UInt:
+                this.write('u');
+                return;
+            case cs.PrimitiveType.Float:
+                this.write('f');
+                return;
+            case undefined:
+                break;
+            default:
+                return;
+        }
 
         // `DoubleSuffixPass` precomputes the Double-suffix decision and
         // stores it on the literal. The `_forceInteger` printer flag
@@ -1455,6 +1499,18 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                     }
                     this.write('.toLong()');
                     return;
+                case cs.PrimitiveType.SByte:
+                case cs.PrimitiveType.Byte:
+                case cs.PrimitiveType.Short:
+                case cs.PrimitiveType.UShort:
+                case cs.PrimitiveType.UInt:
+                case cs.PrimitiveType.Float:
+                    this.writeExpression(expr.expression);
+                    if (this._isNullable(expr.expression)) {
+                        this.write('!!');
+                    }
+                    this.write(KotlinAstPrinter._familyConversions.get(expr.type.type)!);
+                    return;
             }
         }
 
@@ -1464,6 +1520,15 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.writeType(expr.type);
         this.write(')');
     }
+
+    private static readonly _familyConversions: ReadonlyMap<cs.PrimitiveType, string> = new Map([
+        [cs.PrimitiveType.SByte, '.toByte()'],
+        [cs.PrimitiveType.Byte, '.toUByte()'],
+        [cs.PrimitiveType.Short, '.toShort()'],
+        [cs.PrimitiveType.UShort, '.toUShort()'],
+        [cs.PrimitiveType.UInt, '.toUInt()'],
+        [cs.PrimitiveType.Float, '.toFloat()']
+    ]);
 
     private _isUnsignedShift(expr: cs.Expression): boolean {
         while (cs.isParenthesizedExpression(expr)) {

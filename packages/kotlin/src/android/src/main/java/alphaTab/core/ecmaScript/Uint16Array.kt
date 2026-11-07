@@ -30,6 +30,20 @@ internal class Uint16Array : Iterable<UShort> {
         _data[index] = value.toLong().toUShort()
     }
 
+    /** The length as an `Int`, read by transpiled code that indexes with `Int` values. */
+    internal val intLength: Int
+        get() = _data.size
+
+    /** The element at `idx` in its own type; used by transpiled code with an `Int` index. */
+    internal fun getAt(idx: Int): UShort {
+        return _data[idx]
+    }
+
+    /** Stores `value` at `idx`; used by transpiled code, which converts the value as JavaScript does on store. */
+    internal fun setAt(idx: Int, value: UShort) {
+        _data[idx] = value
+    }
+
     override fun iterator(): Iterator<UShort> {
         return _data.iterator()
     }

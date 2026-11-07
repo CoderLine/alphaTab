@@ -34,6 +34,20 @@ public class Uint8Array : Iterable<UByte> {
         this.byteOffset = offset
     }
 
+    /** The length as an `Int`, read by transpiled code that indexes with `Int` values. */
+    internal val intLength: Int
+        get() = length.toInt()
+
+    /** The element at `idx` in its own type; used by transpiled code with an `Int` index. */
+    internal fun getAt(idx: Int): UByte {
+        return this.buffer[this.byteOffset.toInt() + idx]
+    }
+
+    /** Stores `value` at `idx`; used by transpiled code, which converts the value as JavaScript does on store. */
+    internal fun setAt(idx: Int, value: UByte) {
+        this.buffer[this.byteOffset.toInt() + idx] = value
+    }
+
     public inline operator fun get(idx: Int): Double {
         return this.buffer[this.byteOffset.toInt() + idx].toDouble()
     }

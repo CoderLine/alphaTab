@@ -26,7 +26,7 @@ namespace AlphaTab
         
         public double Halves(double a, double b)
         {
-            return (((double)((int)(long)(a) >> 2)) - ((double)((int)(long)(b) >> 1))) / ((double)((int)(long)(a) & 3));
+            return (((double)(unchecked((int)(long)(a)) >> 2)) - ((double)(unchecked((int)(long)(b)) >> 1))) / ((double)(unchecked((int)(long)(a)) & 3));
         }
         
         
@@ -38,13 +38,13 @@ namespace AlphaTab
         
         public bool TopBit(double r)
         {
-            return ((int)(long)(r) & -2147483648) != 0;
+            return (unchecked((int)(long)(r)) & -2147483648) != 0;
         }
         
         
         public double SwapBits(double n)
         {
-            return (double)((((int)(long)(n) & -1431655766) >> 1) | (((int)(long)(n) & 1431655765) << 1));
+            return (double)(((unchecked((int)(long)(n)) & -1431655766) >> 1) | ((unchecked((int)(long)(n)) & 1431655765) << 1));
         }
         
         
@@ -96,13 +96,13 @@ namespace AlphaTab
         
         public bool IsLink(double srcOper)
         {
-            return ((double)((int)(long)(srcOper) & 255)) == AlphaTab.BitComparisons.LinkSource;
+            return ((double)(unchecked((int)(long)(srcOper)) & 255)) == AlphaTab.BitComparisons.LinkSource;
         }
         
         
         public bool IsOdd(double n)
         {
-            return ((int)(long)(n) & 1) == 1;
+            return (unchecked((int)(long)(n)) & 1) == 1;
         }
         
         

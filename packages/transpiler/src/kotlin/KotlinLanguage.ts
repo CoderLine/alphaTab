@@ -292,6 +292,9 @@ export const KotlinLanguage: LanguageDescriptor = {
                 }
                 // convertPropertyToInvocation: Kotlin always returns false (same as C#)
             }
+            if (t.context.numericKinds.isTypedArrayIntLength(node)) {
+                memberAccess.member = t.context.toPropertyNameCase('intLength');
+            }
             return result;
         });
 

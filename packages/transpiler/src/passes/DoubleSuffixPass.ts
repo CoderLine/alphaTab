@@ -47,7 +47,7 @@ export class DoubleSuffixPass implements IrPass {
             }
             seen.add(node);
 
-            if (cs.isNumericLiteral(node) && !forceInteger) {
+            if (cs.isNumericLiteral(node) && !forceInteger && node.literalType === undefined) {
                 node.forceDoubleSuffix = this._shouldWriteDoubleSuffix(node);
             }
 

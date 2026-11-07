@@ -80,12 +80,23 @@ export function visitArrowExpression(state: AstTransformer, parent: cs.Node, exp
         lambdaExpression.returnType = csf.primitiveType(lambdaExpression, cs.PrimitiveType.Void);
     } else {
         const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature!);
-        lambdaExpression.returnType = createLazyTypeRef(state.context, lambdaExpression, expression, returnType);
+        lambdaExpression.returnType = createLazyTypeRef(
+            state.context,
+            lambdaExpression,
+            expression,
+            returnType,
+            undefined,
+            expression.type ? undefined : state.context.numericKinds.writtenTypeNodeOf(expression)
+        );
     }
 
     if (ts.isBlock(expression.body)) {
         lambdaExpression.body = state.visitBlock(lambdaExpression, expression.body);
-    } else if (ts.isIdentifier(expression.body) && expression.body.text === 'undefined' && _hasVoidContext(state, expression)) {
+    } else if (
+        ts.isIdentifier(expression.body) &&
+        expression.body.text === 'undefined' &&
+        _hasVoidContext(state, expression)
+    ) {
         // `() => undefined` passed as a void callback does nothing
         lambdaExpression.returnType = csf.primitiveType(lambdaExpression, cs.PrimitiveType.Void);
         lambdaExpression.body = csf.block(lambdaExpression, []);
@@ -106,9 +117,7 @@ function _hasVoidContext(state: AstTransformer, expression: ts.ArrowFunction): b
         return false;
     }
     const signatures = checker.getSignaturesOfType(checker.getNonNullableType(contextualType), ts.SignatureKind.Call);
-    return (
-        signatures.length === 1 && (checker.getReturnTypeOfSignature(signatures[0]).flags & ts.TypeFlags.Void) !== 0
-    );
+    return signatures.length === 1 && (checker.getReturnTypeOfSignature(signatures[0]).flags & ts.TypeFlags.Void) !== 0;
 }
 
 function _hasVoidContextualReturn(state: AstTransformer, expression: ts.ArrowFunction): boolean {
@@ -139,11 +148,7 @@ function _hasVoidContextualReturn(state: AstTransformer, expression: ts.ArrowFun
  * arity, so the omitted trailing parameters are added as unused ones. Function types from
  * libraries (`Array.map`, test frameworks) keep the written arity, matching their runtime overloads.
  */
-function _padOmittedParameters(
-    state: AstTransformer,
-    lambda: cs.LambdaExpression,
-    expression: ts.ArrowFunction
-): void {
+function _padOmittedParameters(state: AstTransformer, lambda: cs.LambdaExpression, expression: ts.ArrowFunction): void {
     const checker = state.context.typeChecker;
     if (expression.parameters.some(p => p.dotDotDotToken)) {
         return;

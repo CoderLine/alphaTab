@@ -236,7 +236,7 @@ public class Float32Array : IEnumerable<float>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private float ReadAliased(int index)
     {
-        if ((uint)index >= (uint)_length)
+        if (unchecked((uint)index >= (uint)_length))
         {
             throw new IndexOutOfRangeException();
         }
@@ -254,7 +254,7 @@ public class Float32Array : IEnumerable<float>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void WriteAliased(int index, float v)
     {
-        if ((uint)index >= (uint)_length)
+        if (unchecked((uint)index >= (uint)_length))
         {
             throw new IndexOutOfRangeException();
         }

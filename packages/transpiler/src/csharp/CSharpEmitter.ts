@@ -3,6 +3,7 @@ import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
 import type { ProjectLayout } from '../ProjectLayout';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
+import { NumericApiPass } from '../passes/NumericApiPass';
 import { NumericInvariantPass } from '../passes/NumericInvariantPass';
 import { ResolveTypesPass } from '../passes/ResolveTypesPass';
 import { RewriteVisibilitiesPass } from '../passes/RewriteVisibilitiesPass';
@@ -17,6 +18,7 @@ const CSHARP_PASSES: readonly IrPass[] = [
     new ResolveTypesPass(),
     new SmartCastLoweringPass(),
     new RewriteVisibilitiesPass(),
+    new NumericApiPass(),
     new NumericInvariantPass()
 ];
 

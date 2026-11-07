@@ -236,6 +236,60 @@ export function unresolvedRelativeImports(file: string, content: string, rootDir
     return unresolved;
 }
 
+/**
+ * The integer type family of the transpiler (`packages/transpiler/types/numeric.d.ts`). The aliases are
+ * internal: they exist only in the programs of this repository, so a published declaration that names one
+ * is an unresolved type for app developers.
+ */
+const numericFamilyTypeNames: ReadonlySet<string> = new Set([
+    'int8',
+    'uint8',
+    'int16',
+    'uint16',
+    'int32',
+    'int',
+    'uint32',
+    'float32'
+]);
+
+/**
+ * The type references of the declaration file content `content` that name a numeric family alias, as
+ * `name (line:column)`. A name the file declares itself (type, interface, class, enum, type parameter) is
+ * not the global alias and is not reported.
+ */
+export function numericFamilyTypeReferences(file: string, content: string): string[] {
+    const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
+    const declared = new Set<string>();
+    const references: ts.TypeReferenceNode[] = [];
+    const visit = (node: ts.Node): void => {
+        if (
+            (ts.isTypeAliasDeclaration(node) ||
+                ts.isInterfaceDeclaration(node) ||
+                ts.isClassDeclaration(node) ||
+                ts.isEnumDeclaration(node) ||
+                ts.isTypeParameterDeclaration(node)) &&
+            node.name
+        ) {
+            declared.add(node.name.text);
+        }
+        if (
+            ts.isTypeReferenceNode(node) &&
+            ts.isIdentifier(node.typeName) &&
+            numericFamilyTypeNames.has(node.typeName.text)
+        ) {
+            references.push(node);
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    return references
+        .filter(r => !declared.has((r.typeName as ts.Identifier).text))
+        .map(r => {
+            const { line, character } = sourceFile.getLineAndCharacterOfPosition(r.getStart(sourceFile));
+            return `${(r.typeName as ts.Identifier).text} (${line + 1}:${character + 1})`;
+        });
+}
+
 export async function createApiDtsFiles(
     dtsBaseDir: string,
     dtsFiles: string[],

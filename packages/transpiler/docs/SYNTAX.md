@@ -145,6 +145,51 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 
 ---
 
+## Integer types (numeric family)
+
+`types/numeric.d.ts` declares global aliases of `number`. TypeScript and JavaScript see plain numbers (the JS bundle is unchanged); the transpiler emits them as real C#/Kotlin types. The checker resolves the aliases to `number`, so the transpiler reads the written type node and accepts only the global alias (a module-local `type int32 = number` is a plain `number`). The file is listed in `tsconfig.base.json` `include` and in every tsconfig that overrides `include` and compiles alphaTab or alphaSynth sources.
+
+| TS type | C# | Kotlin | Kind in arithmetic |
+|---|---|---|---|
+| `int8` | `sbyte` | `Byte` | `int32` |
+| `uint8` | `byte` | `UByte` | `int32` |
+| `int16` | `short` | `Short` | `int32` |
+| `uint16` | `ushort` | `UShort` | `int32` |
+| `int32` / `int` | `int` | `Int` | `int32` |
+| `uint32` | `uint` | `UInt` | `uint32` |
+| `float32` | `float` | `Float` | `double` |
+
+Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`), in callback signatures and with `| null`. Unannotated locals stay `number`. In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
+
+Code is written as in C#: where C# needs a cast, the TypeScript writes `x as T`.
+
+| Construct | Emitted |
+|---|---|
+| Lossless widening C# applies implicitly (`int16` → `int32`, integers and `float32` → `number`, `uint8` → `uint32`, ...) | C# nothing; Kotlin `.toInt()`, `.toDouble()`, ... |
+| Integer literal stored into a family slot or used next to a family operand | typed as that type (Kotlin `5u`, `5f`) |
+| `+ - *` with narrow operands | computed in `int` |
+| `uint32` with a signed integer in `+ - *` and comparisons | `long` (Kotlin `.toLong()` on both sides) |
+| `a / b`, and `a % b` with a non-literal `b`, on integers | double: `(double)a / b` |
+| arithmetic with `float32` operands | each `float32` widened to double first |
+| `& \| ^ << >> ~` on `uint32` | operand reinterpreted as `int32`: `unchecked((int)u)` / `u.toInt()` |
+| `x >>> n` in family code | `unchecked((uint)x) >> n` / `x.toUInt() shr n`, a `uint32` |
+| `i == d` (integer vs `number`) | `i.toDouble() == d` in Kotlin |
+| `x as int16` (and the other integer types) | checked cast `(short)x` / `x.toShort()`; a `number` operand goes through `int` |
+| `Math.fround(x) as float32` | `(float)x` / `x.toFloat()` |
+| `typed[k]` with an `int32`/narrow index `k` | `GetAt(k)` / `getAt(k)` in the element's type |
+| `typed[k] = v` (statement) | `SetAt(k, v)` narrowing as JS stores: `unchecked((short)v)` / `v.toShort()` |
+| `typed[k] op= v` with side-effect-free `typed`/`k` | `SetAt(k, (T)(GetAt(k) op v))`; otherwise the indexer |
+| `typed.length` compared to or stored into an `int32` | `IntLength` / `intLength` |
+| `s op= v` on a narrow target | `s = (short)(s op v)` |
+
+An `as` cast is a range promise: JavaScript keeps the value, C#/Kotlin keep the low bits, and the checked C# test run throws where the value does not fit. Mask to wrap identically everywhere: `(x & 0xffff) as uint16`, `((x << 16) >> 16) as int16`.
+
+Rejected by the transpiler, because the cast changes a value that fits: `x as int32` (or another integer type) on a non-integral `number` (allowed: integer values and literals, bit operations, `x | 0`, `x >>> 0`, `Math.floor/ceil/round/trunc/imul/clz32(…)`), and `x as float32` on anything but `Math.fround(…)`, `float32` values and the 8/16-bit types. Missing casts (`const a: int16 = s1 + s2`, `number` into an integer, a `long` result into `int32`, `float32` arithmetic back into a `float32`) are left to the C#/Kotlin compilers, which reject them.
+
+The C# test run compiles with `CheckForOverflowUnderflow=true`; intended wraps (ToInt32, `>>>`, typed-array stores, integer arithmetic feeding a bit operation) are emitted as `unchecked(…)`.
+
+---
+
 ## Runtime library support
 
 alphaTab ships hand-written C# and Kotlin implementations of a **subset** of the ECMAScript standard library. There is no API parity guarantee — only the methods alphaTab itself uses are implemented. The notes column lists what is available; anything not mentioned is absent.
@@ -220,4 +265,5 @@ alphaTab ships hand-written C# and Kotlin implementations of a **subset** of the
 | `test/fixtures/expressions/binary/` | Integer bit-ops with wrapping, compound bit-op assignment, arithmetic, string+number concat, `in`, `instanceof` |
 | `test/fixtures/types/builtins/` | `Array<T>`, `number[]`, `Map<K,V>`, `Iterable<T>`, `async`/`Promise<T>`, `length` property |
 | `test/fixtures/types/nullable-and-union/` | `T \| null`, `T \| undefined`, `??`, `!`, optional chaining `?.`, literal union |
+| `test/fixtures/types/integers/` | Numeric family types: slots, arithmetic, bit operations, comparisons, casts, typed-array accessors, collections/callbacks/nullable, shadowed alias; negative fixtures for casts and the public API |
 | `test/fixtures/types/primitives/` | All primitive type mappings (`bool`, `string`, `number` as `double`/`int` via `@target int`, `void`, `object`) |

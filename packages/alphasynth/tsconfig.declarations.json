@@ -9,7 +9,7 @@
         "outDir": "dist",
         "rootDir": "src"
     },
-    "include": ["src"],
+    "include": ["src", "../transpiler/types/numeric.d.ts"],
     "exclude": [
         "src/testing",
         "src/alphaSynth.worker.ts",

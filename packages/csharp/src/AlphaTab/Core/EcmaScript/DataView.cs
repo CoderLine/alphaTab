@@ -46,7 +46,7 @@ internal class DataView
 
     public double GetInt8(double offset)
     {
-        return (sbyte)Buffer.Raw[Position(offset, 1)];
+        return unchecked((sbyte)Buffer.Raw[Position(offset, 1)]);
     }
 
     public double GetUint8(double offset)
@@ -86,32 +86,32 @@ internal class DataView
 
     public void SetInt8(double offset, double value)
     {
-        Buffer.Raw[Position(offset, 1)] = (byte)(sbyte)(int)value;
+        Buffer.Raw[Position(offset, 1)] = unchecked((byte)(sbyte)(int)value);
     }
 
     public void SetUint8(double offset, double value)
     {
-        Buffer.Raw[Position(offset, 1)] = (byte)(long)value;
+        Buffer.Raw[Position(offset, 1)] = unchecked((byte)(long)value);
     }
 
     public void SetInt16(double offset, double value, bool littleEndian = false)
     {
-        ByteAccess.WriteInt16(Buffer.Raw, Position(offset, 2), (short)(long)value, littleEndian);
+        ByteAccess.WriteInt16(Buffer.Raw, Position(offset, 2), unchecked((short)(long)value), littleEndian);
     }
 
     public void SetUint16(double offset, double value, bool littleEndian = false)
     {
-        ByteAccess.WriteUInt16(Buffer.Raw, Position(offset, 2), (ushort)(long)value, littleEndian);
+        ByteAccess.WriteUInt16(Buffer.Raw, Position(offset, 2), unchecked((ushort)(long)value), littleEndian);
     }
 
     public void SetInt32(double offset, double value, bool littleEndian = false)
     {
-        ByteAccess.WriteInt32(Buffer.Raw, Position(offset, 4), (int)(long)value, littleEndian);
+        ByteAccess.WriteInt32(Buffer.Raw, Position(offset, 4), unchecked((int)(long)value), littleEndian);
     }
 
     public void SetUint32(double offset, double value, bool littleEndian = false)
     {
-        ByteAccess.WriteUInt32(Buffer.Raw, Position(offset, 4), (uint)(long)value, littleEndian);
+        ByteAccess.WriteUInt32(Buffer.Raw, Position(offset, 4), unchecked((uint)(long)value), littleEndian);
     }
 
     public void SetFloat32(double offset, double value, bool littleEndian = false)

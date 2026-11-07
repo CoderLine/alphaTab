@@ -7,6 +7,9 @@ import { ProjectLayout, type SourceRoot } from './ProjectLayout';
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 const packagesDir = path.resolve(__dirname, '../..');
 
+/** The global numeric type aliases (`int32`, `uint8`, ...), which every transpiled program must see. */
+export const numericTypesFile = path.join(packagesDir, 'transpiler', 'types', 'numeric.d.ts');
+
 interface Emitter {
     name: string;
     emit(program: ts.Program, diagnostics: ts.Diagnostic[], layout: ProjectLayout): void;
@@ -63,6 +66,9 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
     parsedCommandLine.fileNames = parsedCommandLine.fileNames
         .filter(f => (!f.includes('playground') && f.includes('src/')) || f.includes('test/'))
         .concat(layout.sourceRootFiles());
+    if (!parsedCommandLine.fileNames.some(f => path.resolve(f) === numericTypesFile)) {
+        parsedCommandLine.fileNames.push(numericTypesFile);
+    }
 
     const pretty = !!ts.sys.writeOutputIsTTY?.();
     if (pretty) {

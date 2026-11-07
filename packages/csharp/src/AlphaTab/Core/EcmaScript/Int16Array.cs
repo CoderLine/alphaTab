@@ -114,13 +114,13 @@ public class Int16Array : IEnumerable<short>
 
     public Int16Array(IEnumerable<double> values)
     {
-        _array = values.Select(d => (short)(long)d).ToArray();
+        _array = values.Select(d => unchecked((short)(long)d)).ToArray();
         _length = _array.Length;
     }
 
     public Int16Array(IEnumerable<int> values)
     {
-        _array = values.Select(d => (short)d).ToArray();
+        _array = values.Select(d => unchecked((short)d)).ToArray();
         _length = _array.Length;
     }
 
@@ -182,11 +182,11 @@ public class Int16Array : IEnumerable<short>
         {
             if (_array != null)
             {
-                _array[_offset + (int)index] = (short)(long)value;
+                _array[_offset + (int)index] = unchecked((short)(long)value);
             }
             else
             {
-                WriteAliased((int)index, (short)(long)value);
+                WriteAliased((int)index, unchecked((short)(long)value));
             }
         }
     }
@@ -196,7 +196,7 @@ public class Int16Array : IEnumerable<short>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => GetAt(index);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => SetAt(index, (short)(long)value);
+        set => SetAt(index, unchecked((short)(long)value));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -237,7 +237,7 @@ public class Int16Array : IEnumerable<short>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private short ReadAliased(int index)
     {
-        if ((uint)index >= (uint)_length)
+        if (unchecked((uint)index >= (uint)_length))
         {
             throw new IndexOutOfRangeException();
         }
@@ -248,7 +248,7 @@ public class Int16Array : IEnumerable<short>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void WriteAliased(int index, short v)
     {
-        if ((uint)index >= (uint)_length)
+        if (unchecked((uint)index >= (uint)_length))
         {
             throw new IndexOutOfRangeException();
         }
@@ -347,7 +347,7 @@ public class Int16Array : IEnumerable<short>
     {
         var s = TypedArrayHelper.ResolveIndex(start, _length);
         var e = TypedArrayHelper.ResolveIndex(end, _length);
-        var v = (short)(long)value;
+        var v = unchecked((short)(long)value);
         if (_array != null)
         {
             if (v == 0)

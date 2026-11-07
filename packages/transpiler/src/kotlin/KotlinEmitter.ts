@@ -5,6 +5,7 @@ import type { ProjectLayout } from '../ProjectLayout';
 import { AsyncRewritePass } from '../passes/AsyncRewritePass';
 import { DoubleSuffixPass } from '../passes/DoubleSuffixPass';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
+import { NumericApiPass } from '../passes/NumericApiPass';
 import { NumericInvariantPass } from '../passes/NumericInvariantPass';
 import { PartialsPass } from '../passes/PartialsPass';
 import { RecordPostProcessPass } from '../passes/RecordPostProcessPass';
@@ -25,6 +26,7 @@ const KOTLIN_PASSES: readonly IrPass[] = [
     new PartialsPass(),
     new DoubleSuffixPass(),
     new RewriteVisibilitiesPass(),
+    new NumericApiPass(),
     new NumericInvariantPass()
 ];
 

@@ -114,7 +114,7 @@ public class Int32Array : IEnumerable<int>
 
     public Int32Array(IEnumerable<double> values)
     {
-        _array = values.Select(d => (int)(long)d).ToArray();
+        _array = values.Select(d => unchecked((int)(long)d)).ToArray();
         _length = _array.Length;
     }
 
@@ -182,11 +182,11 @@ public class Int32Array : IEnumerable<int>
         {
             if (_array != null)
             {
-                _array[_offset + (int)index] = (int)(long)value;
+                _array[_offset + (int)index] = unchecked((int)(long)value);
             }
             else
             {
-                WriteAliased((int)index, (int)(long)value);
+                WriteAliased((int)index, unchecked((int)(long)value));
             }
         }
     }
@@ -196,7 +196,7 @@ public class Int32Array : IEnumerable<int>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => GetAt(index);
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => SetAt(index, (int)(long)value);
+        set => SetAt(index, unchecked((int)(long)value));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -237,7 +237,7 @@ public class Int32Array : IEnumerable<int>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int ReadAliased(int index)
     {
-        if ((uint)index >= (uint)_length)
+        if (unchecked((uint)index >= (uint)_length))
         {
             throw new IndexOutOfRangeException();
         }
@@ -248,7 +248,7 @@ public class Int32Array : IEnumerable<int>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void WriteAliased(int index, int v)
     {
-        if ((uint)index >= (uint)_length)
+        if (unchecked((uint)index >= (uint)_length))
         {
             throw new IndexOutOfRangeException();
         }
@@ -347,7 +347,7 @@ public class Int32Array : IEnumerable<int>
     {
         var s = TypedArrayHelper.ResolveIndex(start, _length);
         var e = TypedArrayHelper.ResolveIndex(end, _length);
-        var v = (int)(long)value;
+        var v = unchecked((int)(long)value);
         if (_array != null)
         {
             if (v == 0)

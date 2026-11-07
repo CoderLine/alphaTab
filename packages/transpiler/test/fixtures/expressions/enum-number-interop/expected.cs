@@ -47,7 +47,7 @@ namespace AlphaTab
         
         public double Pack(AlphaTab.Curve curve, double index)
         {
-            return (double)(((int)(curve) << 10) | (int)(long)(index));
+            return (double)(((int)(curve) << 10) | unchecked((int)(long)(index)));
         }
         
         

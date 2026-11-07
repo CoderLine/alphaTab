@@ -651,7 +651,8 @@ export default class EmitterContextBase {
             node.tsType,
             node.tsSymbol,
             node.typeArguments,
-            node.tsNode
+            node.tsNode,
+            node.numericTypeNode
         );
 
         if (resolved) {

@@ -582,12 +582,7 @@ function _buildParameterPropertyAssignment(
         right: null!,
         operator: '='
     };
-    const lhs = csf.memberAccess(
-        assignment,
-        csf.thisLiteral(assignment, tsParam),
-        propName,
-        tsParam
-    );
+    const lhs = csf.memberAccess(assignment, csf.thisLiteral(assignment, tsParam), propName, tsParam);
     assignment.left = lhs;
     assignment.right = csf.identifier(assignment, paramName, tsParam);
     stmt.expression = assignment;
@@ -614,7 +609,14 @@ export function makeParameter(
         nodeType: cs.SyntaxKind.ParameterDeclaration,
         name: (p.name as ts.Identifier).text,
         parent: csMethod,
-        type: createLazyTypeRef(state.context, null, p.type ?? p, type),
+        type: createLazyTypeRef(
+            state.context,
+            null,
+            p.type ?? p,
+            type,
+            undefined,
+            p.type ? undefined : state.context.numericKinds.writtenTypeNodeOf(p)
+        ),
         tsNode: p,
         params: !!p.dotDotDotToken,
         isOptional: !!p.questionToken
