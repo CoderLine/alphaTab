@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,8 +8,12 @@ namespace AlphaTab.Core.EcmaScript;
 
 public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
 {
-    public double Length { get; }
-    public double ByteOffset { get; }
+    private readonly int _byteOffset;
+    private readonly int _length;
+
+    public double Length => _length;
+    public double ByteOffset => _byteOffset;
+    internal int IntLength => _length;
 
     public ArrayBuffer Buffer { get; }
 
@@ -32,8 +37,8 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
     public Uint8Array(ArrayBuffer buffer, double byteOffset, double byteLength)
     {
         Buffer = buffer;
-        ByteOffset = byteOffset;
-        Length = byteLength;
+        _byteOffset = (int)byteOffset;
+        _length = (int)byteLength;
     }
 
     public Uint8Array(IEnumerable<int> values)
@@ -49,16 +54,44 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
     public double this[double index]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Buffer.Raw[(int)ByteOffset + (int)index];
+        get => Buffer.Raw[_byteOffset + (int)index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Buffer.Raw[(int)ByteOffset + (int)index] = (byte)(long)value;
+        set => Buffer.Raw[_byteOffset + (int)index] = (byte)(long)value;
+    }
+
+    internal double this[int index]
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Buffer.Raw[_byteOffset + index];
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        set => Buffer.Raw[_byteOffset + index] = (byte)(long)value;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal byte GetAt(int index)
+    {
+        return Buffer.Raw[_byteOffset + index];
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetAt(int index, byte value)
+    {
+        Buffer.Raw[_byteOffset + index] = value;
+    }
+
+    /// <summary>
+    /// The elements over the bytes of <see cref="Buffer"/>, so writes through the span are visible through every view on it.
+    /// </summary>
+    internal Span<byte> AsSpan()
+    {
+        return Buffer.Raw.AsSpan(_byteOffset, _length);
     }
 
     public Uint8Array Subarray(double begin, double end)
     {
-        var s = TypedArrayHelper.ResolveIndex(begin, (int)Length);
-        var e = TypedArrayHelper.ResolveIndex(end, (int)Length);
-        return new Uint8Array(Buffer, ByteOffset + s, System.Math.Max(e - s, 0));
+        var s = TypedArrayHelper.ResolveIndex(begin, _length);
+        var e = TypedArrayHelper.ResolveIndex(end, _length);
+        return new Uint8Array(Buffer, _byteOffset + s, System.Math.Max(e - s, 0));
     }
 
     public Uint8Array Subarray(double begin)
@@ -74,8 +107,8 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
         }
 
         var buffer = subarray.Buffer.Raw;
-        System.Buffer.BlockCopy(buffer, (int)subarray.ByteOffset, Buffer.Raw,
-            (int)(ByteOffset + pos), (int)subarray.Length);
+        System.Buffer.BlockCopy(buffer, subarray._byteOffset, Buffer.Raw,
+            (int)(_byteOffset + pos), subarray._length);
     }
 
     public static implicit operator Uint8Array(byte[] v)
@@ -85,17 +118,17 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
 
     IEnumerator<double> IEnumerable<double>.GetEnumerator()
     {
-        for (var i = 0; i < Length; i++)
+        for (var i = 0; i < _length; i++)
         {
-            yield return this[i];
+            yield return Buffer.Raw[_byteOffset + i];
         }
     }
 
     public IEnumerator<byte> GetEnumerator()
     {
-        for (var i = 0; i < Length; i++)
+        for (var i = 0; i < _length; i++)
         {
-            yield return Buffer.Raw[(int)(ByteOffset + i)];
+            yield return Buffer.Raw[_byteOffset + i];
         }
     }
 
@@ -106,11 +139,11 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
 
     public Uint8Array Slice(double start, double end)
     {
-        var s = TypedArrayHelper.ResolveIndex(start, (int)Length);
-        var e = TypedArrayHelper.ResolveIndex(end, (int)Length);
+        var s = TypedArrayHelper.ResolveIndex(start, _length);
+        var e = TypedArrayHelper.ResolveIndex(end, _length);
         var count = System.Math.Max(e - s, 0);
         var copy = new byte[count];
-        System.Buffer.BlockCopy(Buffer.Raw, (int)ByteOffset + s, copy, 0, count);
+        System.Buffer.BlockCopy(Buffer.Raw, _byteOffset + s, copy, 0, count);
         return new Uint8Array(copy);
     }
 
@@ -128,16 +161,16 @@ public class Uint8Array : IEnumerable<byte>, IEnumerable<double>
     {
         System.Array.Reverse(
             Buffer.Raw,
-            (int)ByteOffset,
-            (int)Length
+            _byteOffset,
+            _length
         );
     }
 
     public Uint8Array Fill(double value, double start, double end)
     {
-        var s = TypedArrayHelper.ResolveIndex(start, (int)Length);
-        var e = TypedArrayHelper.ResolveIndex(end, (int)Length);
-        var from = (int)ByteOffset + s;
+        var s = TypedArrayHelper.ResolveIndex(start, _length);
+        var e = TypedArrayHelper.ResolveIndex(end, _length);
+        var from = _byteOffset + s;
         var count = System.Math.Max(e - s, 0);
         if (value == 0)
         {

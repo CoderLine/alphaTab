@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
@@ -9,6 +10,8 @@ internal class Uint16Array : IEnumerable<ushort>
     private readonly ushort[] _data;
 
     public double Length => _data.Length;
+
+    internal int IntLength => _data.Length;
 
     public Uint16Array(double size)
     {
@@ -21,6 +24,31 @@ internal class Uint16Array : IEnumerable<ushort>
         get => _data[(int) index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         set => _data[(int) index] = (ushort)(long)value;
+    }
+
+    internal double this[int index]
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _data[index];
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        set => _data[index] = (ushort)(long)value;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ushort GetAt(int index)
+    {
+        return _data[index];
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetAt(int index, ushort value)
+    {
+        _data[index] = value;
+    }
+
+    internal Span<ushort> AsSpan()
+    {
+        return _data.AsSpan();
     }
 
     public IEnumerator<ushort> GetEnumerator()

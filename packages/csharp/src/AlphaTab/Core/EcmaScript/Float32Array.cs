@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace AlphaTab.Core.EcmaScript;
 
@@ -64,6 +65,8 @@ public class Float32Array : IEnumerable<float>
     private readonly int _length;
 
     public double Length => _length;
+
+    internal int IntLength => _length;
 
     internal ArrayBuffer Buffer
     {
@@ -187,28 +190,85 @@ public class Float32Array : IEnumerable<float>
         }
     }
 
-    private float ReadAliased(int index)
+    internal double this[int index]
     {
-        var p = _offset + index * 4;
-        if (index < 0 || index >= _length)
-        {
-            throw new IndexOutOfRangeException();
-        }
-
-        var _raw = _buffer!.Raw;
-        return ByteAccess.ReadFloat32(_raw, p, true);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => GetAt(index);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        set => SetAt(index, (float)value);
     }
 
-    private void WriteAliased(int index, float v)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal float GetAt(int index)
     {
-        var p = _offset + index * 4;
-        if (index < 0 || index >= _length)
+        if (_array != null)
+        {
+            return _array[_offset + index];
+        }
+
+        return ReadAliased(index);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetAt(int index, float value)
+    {
+        if (_array != null)
+        {
+            _array[_offset + index] = value;
+        }
+        else
+        {
+            WriteAliased(index, value);
+        }
+    }
+
+    /// <summary>
+    /// The elements over the same storage, so writes through the span are visible through every view on it.
+    /// A view over an <see cref="ArrayBuffer"/> reinterprets its bytes in machine byte order.
+    /// </summary>
+    internal Span<float> AsSpan()
+    {
+        return _array != null
+            ? new Span<float>(_array, _offset, _length)
+            : MemoryMarshal.Cast<byte, float>(_buffer!.Raw.AsSpan(_offset, _length * 4));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private float ReadAliased(int index)
+    {
+        if ((uint)index >= (uint)_length)
         {
             throw new IndexOutOfRangeException();
         }
 
-        var _raw = _buffer!.Raw;
-        ByteAccess.WriteFloat32(_raw, p, v, true);
+        var raw = _buffer!.Raw;
+        var p = _offset + index * 4;
+        if (BitConverter.IsLittleEndian)
+        {
+            return MemoryMarshal.Read<float>(raw.AsSpan(p));
+        }
+
+        return ByteAccess.ReadFloat32(raw, p, true);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void WriteAliased(int index, float v)
+    {
+        if ((uint)index >= (uint)_length)
+        {
+            throw new IndexOutOfRangeException();
+        }
+
+        var raw = _buffer!.Raw;
+        var p = _offset + index * 4;
+        if (BitConverter.IsLittleEndian)
+        {
+            MemoryMarshal.Cast<byte, float>(raw.AsSpan(p, 4))[0] = v;
+        }
+        else
+        {
+            ByteAccess.WriteFloat32(raw, p, v, true);
+        }
     }
 
     private float[] ToArray()

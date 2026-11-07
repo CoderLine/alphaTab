@@ -4,14 +4,17 @@ namespace AlphaTab.Core.EcmaScript;
 
 internal class DataView
 {
+    private readonly int _byteOffset;
+    private readonly int _byteLength;
+
     public ArrayBuffer Buffer { get; }
-    public double ByteOffset { get; }
-    public double ByteLength { get; }
+    public double ByteOffset => _byteOffset;
+    public double ByteLength => _byteLength;
 
     public DataView(ArrayBuffer buffer)
     {
         Buffer = buffer;
-        ByteLength = buffer.Raw.Length;
+        _byteLength = buffer.Raw.Length;
     }
 
     public DataView(ArrayBuffer buffer, double byteOffset)
@@ -27,18 +30,18 @@ internal class DataView
         }
 
         Buffer = buffer;
-        ByteOffset = byteOffset;
-        ByteLength = byteLength;
+        _byteOffset = (int)byteOffset;
+        _byteLength = (int)byteLength;
     }
 
     private int Position(double offset, int size)
     {
-        if (offset < 0 || offset + size > ByteLength)
+        if (offset < 0 || offset + size > _byteLength)
         {
             throw new RangeError("Offset is outside the bounds of the DataView");
         }
 
-        return (int)(ByteOffset + offset);
+        return _byteOffset + (int)offset;
     }
 
     public double GetInt8(double offset)
