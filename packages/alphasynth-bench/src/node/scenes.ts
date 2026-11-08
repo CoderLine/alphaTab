@@ -5,7 +5,6 @@ import type { MidiFile } from '@coderline/alphasynth';
 import { MidiParser, MidiSequencer, SampleDecodeRequest, Synthesizer, VorbisDecoder } from '@coderline/alphasynth';
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
-export const SF2_PATH = resolve(REPO_ROOT, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf2');
 export const SF3_PATH = resolve(REPO_ROOT, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
 export const SONG_PATHS: Record<string, string> = {
     'bad-apple': resolve(REPO_ROOT, 'packages/comparison/test-data/Bad Apple feat. nomico (s__msgs).mid'),
@@ -13,7 +12,8 @@ export const SONG_PATHS: Record<string, string> = {
     'sf-spec-test': resolve(REPO_ROOT, 'packages/alphasynth/test-data/core/sf_spec_test.mid')
 };
 
-export type BankKind = 'sf2' | 'sf3';
+/** SoundFont a scene renders with; every scene uses `FluidR3Mono_GM.sf3`. */
+export type BankKind = 'sf3';
 export type Interpolation = 'linear' | 'cubic';
 
 export interface PolyScene {
@@ -217,11 +217,7 @@ export class SongDriver {
 
 export function readArrayBuffer(path: string): ArrayBuffer {
     if (!existsSync(path)) {
-        const hint =
-            path === SF2_PATH
-                ? 'provide it with `npm run test-data -w packages/alphasynth`'
-                : 'this input is not part of the repository';
-        throw new Error(`${path} is missing; ${hint}`);
+        throw new Error(`${path} is missing; this input is not part of the repository`);
     }
     const raw = readFileSync(path);
     return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
@@ -239,7 +235,7 @@ export function songFile(name: string): string {
     return basename(SONG_PATHS[name]);
 }
 
-/** A synthesizer with one bank loaded; SF3 presets are pre-decoded so no decode cost lands in the measured loop. */
+/** A synthesizer with the SF3 bench bank loaded; presets are pre-decoded so no decode cost lands in the measured loop. */
 export class LoadedBank {
     readonly synth: Synthesizer;
     readonly loadMs: number;
@@ -248,21 +244,16 @@ export class LoadedBank {
     private readonly _decoded = new Set<number>();
     private readonly _decoder = new VorbisDecoder();
 
-    constructor(
-        readonly kind: BankKind,
-        sampleRate: number
-    ) {
+    /** `buffer` is the content of `FluidR3Mono_GM.sf3`; it is read from {@link SF3_PATH} when omitted. */
+    constructor(sampleRate: number, buffer?: ArrayBuffer) {
         const t0 = performance.now();
         this.synth = new Synthesizer(sampleRate);
-        this.synth.loadSoundBank(readArrayBuffer(kind === 'sf2' ? SF2_PATH : SF3_PATH));
+        this.synth.loadSoundBank(buffer ?? readArrayBuffer(SF3_PATH));
         this.loadMs = performance.now() - t0;
     }
 
-    /** Decodes (bank, program) for SF3; no-op for SF2 and for presets already decoded. */
+    /** Decodes (bank, program); no-op for presets already decoded. */
     ensureDecoded(bank: number, program: number): void {
-        if (this.kind !== 'sf3') {
-            return;
-        }
         const key = bank * 256 + program;
         if (this._decoded.has(key)) {
             return;
@@ -338,42 +329,40 @@ function songId(song: string, bank: BankKind, effects: boolean, interp: Interpol
 export function buildMatrix(opts: MatrixOptions): { scenes: Scene[]; skipped: SkippedScene[] } {
     const scenes: Scene[] = [];
     const skipped: SkippedScene[] = [];
-    const banks: BankKind[] = opts.quick ? ['sf2'] : ['sf2', 'sf3'];
+    const bank: BankKind = 'sf3';
     const fx = opts.quick ? [true] : [true, false];
     const songs = opts.quick ? ['bad-apple'] : Object.keys(SONG_PATHS);
-    for (const bank of banks) {
-        for (const effects of fx) {
-            for (const voices of VOICE_COUNTS) {
+    for (const effects of fx) {
+        for (const voices of VOICE_COUNTS) {
+            scenes.push({
+                family: 'poly',
+                id: polyId(bank, voices, effects, 'linear'),
+                bank,
+                voices,
+                effects,
+                interpolation: 'linear'
+            });
+            if (!opts.quick) {
                 scenes.push({
                     family: 'poly',
-                    id: polyId(bank, voices, effects, 'linear'),
+                    id: polyId(bank, voices, effects, 'cubic'),
                     bank,
                     voices,
                     effects,
-                    interpolation: 'linear'
+                    interpolation: 'cubic'
                 });
-                if (!opts.quick) {
-                    scenes.push({
-                        family: 'poly',
-                        id: polyId(bank, voices, effects, 'cubic'),
-                        bank,
-                        voices,
-                        effects,
-                        interpolation: 'cubic'
-                    });
-                }
             }
         }
-        for (const song of songs) {
-            scenes.push({
-                family: 'song',
-                id: songId(song, bank, true, 'linear'),
-                bank,
-                song,
-                effects: true,
-                interpolation: 'linear'
-            });
-        }
+    }
+    for (const song of songs) {
+        scenes.push({
+            family: 'song',
+            id: songId(song, bank, true, 'linear'),
+            bank,
+            song,
+            effects: true,
+            interpolation: 'linear'
+        });
     }
     return { scenes, skipped };
 }

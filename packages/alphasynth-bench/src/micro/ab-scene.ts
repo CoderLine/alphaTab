@@ -5,12 +5,12 @@
 //   --dump <file.f32>  renders DUMP_SECS (default 3) s deterministically and writes raw Float32 stereo
 // Env: VOICES (64), RUNS (5), SECS (2), FX (0|1), DUMP_SECS (3),
 //      SONG (unset = poly scene; bad-apple | canon-rock | sf-spec-test drives that MIDI file instead;
-//      sf-spec-test renders with sf_spec_test.sf2, the others with FluidR3Mono_GM.sf2)
+//      sf-spec-test renders with sf_spec_test.sf2, the others with FluidR3Mono_GM.sf3)
 import { writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import { resolve } from 'node:path';
 import { Synthesizer } from '@coderline/alphasynth';
-import { loadSong, PolyDriver, REPO_ROOT, readArrayBuffer, SF2_PATH, SongDriver } from '../node/scenes';
+import { LoadedBank, loadSong, PolyDriver, REPO_ROOT, readArrayBuffer, SongDriver } from '../node/scenes';
 
 const sr = 48000;
 const frames = 128;
@@ -19,12 +19,24 @@ const fx = process.env.FX === '1';
 const dumpIdx = process.argv.indexOf('--dump');
 
 const song = process.env.SONG;
-const bankPath =
-    song === 'sf-spec-test' ? resolve(REPO_ROOT, 'packages/alphasynth/test-data/core/sf_spec_test.sf2') : SF2_PATH;
 const midi = song ? loadSong(song) : null;
 
-const synth = new Synthesizer(sr);
-synth.loadSoundBank(readArrayBuffer(bankPath));
+function loadSynth(): Synthesizer {
+    if (song === 'sf-spec-test') {
+        const s = new Synthesizer(sr);
+        s.loadSoundBank(readArrayBuffer(resolve(REPO_ROOT, 'packages/alphasynth/test-data/core/sf_spec_test.sf2')));
+        return s;
+    }
+    const bank = new LoadedBank(sr);
+    if (midi) {
+        bank.ensureSongPresets(midi);
+    } else {
+        bank.ensurePolyPresets();
+    }
+    return bank.synth;
+}
+
+const synth = loadSynth();
 const out = new Float32Array(frames * 2);
 
 interface Driver {

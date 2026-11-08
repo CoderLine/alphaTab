@@ -18,7 +18,7 @@ const flag = k => args.includes(k);
 const get = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const quick = flag('--quick');
 const siteDir = resolve(here, '../../../out/transport-site');
-const SF2 = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf2');
+const BANK = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
 const src = resolve(repo, 'packages/alphasynth/src');
 
 const alias = {
@@ -77,7 +77,7 @@ writeFileSync(
 // Deliberately no Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy headers.
 const server = createServer((req, res) => {
     const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
-    const file = url === '/data/bank.sf2' ? SF2 : resolve(siteDir, `.${url === '/' ? '/index.html' : url}`);
+    const file = url === '/data/bank.sf3' ? BANK : resolve(siteDir, `.${url === '/' ? '/index.html' : url}`);
     try {
         const st = statSync(file);
         const type = file.endsWith('.js')
@@ -120,7 +120,7 @@ try {
         page.on('console', m => console.error('console:', m.text()));
         page.on('pageerror', e => console.error('pageerror:', e.message));
         await page.goto(`${origin}/`);
-        const r = await page.evaluate(o => window.__transport.run(o), { bankUrl: `${origin}/data/bank.sf2`, ...opts });
+        const r = await page.evaluate(o => window.__transport.run(o), { bankUrl: `${origin}/data/bank.sf3`, ...opts });
         results.push({ ...opts, ...r });
         await page.context().close();
     }

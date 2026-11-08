@@ -1,7 +1,7 @@
 // Dedicated-worker engine benchmark: renders 128-frame blocks of the C1 scenes and times each block.
-// Protocol: main -> {cmd:'init', sf2Url, midiUrl}; worker -> {ev:'ready', loadMs}; main -> {cmd:'scene', ...}; worker -> {ev:'result', ...}.
-import { MidiParser, MidiSequencer, Synthesizer } from '@coderline/alphasynth';
-import { PolyDriver, SongDriver } from '../node/scenes';
+// Protocol: main -> {cmd:'init', bankUrl, midiUrl}; worker -> {ev:'ready', loadMs}; main -> {cmd:'scene', ...}; worker -> {ev:'result', ...}.
+import { MidiParser, MidiSequencer, type Synthesizer } from '@coderline/alphasynth';
+import { LoadedBank, PolyDriver, SongDriver } from '../node/scenes';
 
 interface SceneMsg {
     cmd: 'scene';
@@ -138,15 +138,18 @@ function handleScene(s: SceneMsg): object {
     };
 }
 
-function init(sf2Url: string, midiUrl: string): Promise<number> {
+function init(bankUrl: string, midiUrl: string): Promise<number> {
     const t0 = performance.now();
-    return Promise.all([fetch(sf2Url).then(r => r.arrayBuffer()), fetch(midiUrl).then(r => r.arrayBuffer())]).then(
+    return Promise.all([fetch(bankUrl).then(r => r.arrayBuffer()), fetch(midiUrl).then(r => r.arrayBuffer())]).then(
         ([sf, mid]) => {
-            synth = new Synthesizer(SR);
-            synth.loadSoundBank(sf);
+            const bank = new LoadedBank(SR, sf);
             midi = MidiParser.parse(mid);
             void MidiSequencer;
-            return performance.now() - t0;
+            const loadMs = performance.now() - t0;
+            bank.ensurePolyPresets();
+            bank.ensureSongPresets(midi);
+            synth = bank.synth;
+            return loadMs;
         }
     );
 }
@@ -157,7 +160,7 @@ if (typeof document === 'undefined') {
     scope.onmessage = (e: MessageEvent) => {
         const m = e.data;
         if (m.cmd === 'init') {
-            init(m.sf2Url, m.midiUrl).then(loadMs => scope.postMessage({ ev: 'ready', loadMs }));
+            init(m.bankUrl, m.midiUrl).then(loadMs => scope.postMessage({ ev: 'ready', loadMs }));
         } else if (m.cmd === 'scene') {
             scope.postMessage(handleScene(m as SceneMsg));
         }

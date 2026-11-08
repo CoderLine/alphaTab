@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using AlphaTab.Core.EcmaScript;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace AlphaTab.AlphaSynth.TestHelpers;
 
@@ -39,14 +38,5 @@ internal partial class TestData
     public static Uint8Array LoadBytes(string path)
     {
         return new Uint8Array(File.ReadAllBytes(Path.Combine(PackageRoot.Value, path)));
-    }
-
-    public static void SkipIfMissing(string path)
-    {
-        if (!File.Exists(Path.Combine(PackageRoot.Value, path)))
-        {
-            Assert.Inconclusive(
-                $"{path} is missing; provide it with `npm run test-data -w packages/alphasynth`");
-        }
     }
 }

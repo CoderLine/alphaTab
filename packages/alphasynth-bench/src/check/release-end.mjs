@@ -17,7 +17,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../../..');
 const bench = resolve(here, '../..');
 const alphasynthSrc = resolve(repo, 'packages/alphasynth/src');
-const bankPath = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf2');
+const bankPath = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
 const testData = resolve(repo, 'packages/alphatab/test-data');
 
 const REFERENCE_END_CB = 960;
@@ -145,7 +145,7 @@ async function main(argv) {
         }
     }
     if (!existsSync(bankPath)) {
-        console.error(`${bankPath} is missing; provide it with \`npm run test-data -w packages/alphasynth\``);
+        console.error(`${bankPath} is missing`);
         return 2;
     }
     const dir = mkdtempSync(resolve(tmpdir(), 'release-end-'));

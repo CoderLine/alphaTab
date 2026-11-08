@@ -15,7 +15,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AlphaSynthWorkerMessage, ISynthAudioSink, MidiFile, SynthWorkerOutput } from '@coderline/alphasynth';
 import { SampleDecodeRequest, SynthWorkerHandler, VorbisDecoder } from '@coderline/alphasynth';
-import { LoadedBank, loadSong, PolyDriver, Prng, readArrayBuffer, SF2_PATH, SongDriver } from '../scenes';
+import { LoadedBank, loadSong, PolyDriver, Prng, readArrayBuffer, SF3_PATH, SongDriver } from '../scenes';
 
 const SR = 48000;
 const FRAMES = 128;
@@ -24,7 +24,6 @@ const DELTA_SEMI_SPACE_MB = 256;
 
 interface SceneDef {
     id: string;
-    bank: 'sf2' | 'sf3';
     kind:
         | 'poly'
         | 'song'
@@ -42,22 +41,20 @@ interface SceneDef {
 }
 
 const SCENES: SceneDef[] = [
-    { id: 'poly64-sf2-fx0', bank: 'sf2', kind: 'poly', fx: false },
-    { id: 'poly64-sf2-fx1', bank: 'sf2', kind: 'poly', fx: true },
-    { id: 'poly64-sf3-fx1', bank: 'sf3', kind: 'poly', fx: true },
-    { id: 'song-sf2-fx0', bank: 'sf2', kind: 'song', fx: false },
-    { id: 'song-sf2-fx1', bank: 'sf2', kind: 'song', fx: true },
-    { id: 'song-sf3-fx1', bank: 'sf3', kind: 'song', fx: true },
-    { id: 'worker-sf2-fx1', bank: 'sf2', kind: 'worker', fx: true },
-    { id: 'ev-churn', bank: 'sf2', kind: 'churn', fx: false },
-    { id: 'ev-cc-storm', bank: 'sf2', kind: 'cc', fx: false },
-    { id: 'ev-pitchbend-storm', bank: 'sf2', kind: 'bend', fx: false },
-    { id: 'ev-program-change', bank: 'sf2', kind: 'program', fx: false },
-    { id: 'ev-sustain', bank: 'sf2', kind: 'sustain', fx: false },
-    { id: 'ev-all-notes-off', bank: 'sf2', kind: 'alloff', fx: false },
-    { id: 'ev-seek', bank: 'sf2', kind: 'seek', fx: false },
-    { id: 'ev-pool-growth', bank: 'sf2', kind: 'growth', fx: false },
-    { id: 'ev-sf3-decode', bank: 'sf3', kind: 'decode', fx: false }
+    { id: 'poly64-sf3-fx0', kind: 'poly', fx: false },
+    { id: 'poly64-sf3-fx1', kind: 'poly', fx: true },
+    { id: 'song-sf3-fx0', kind: 'song', fx: false },
+    { id: 'song-sf3-fx1', kind: 'song', fx: true },
+    { id: 'worker-sf3-fx1', kind: 'worker', fx: true },
+    { id: 'ev-churn', kind: 'churn', fx: false },
+    { id: 'ev-cc-storm', kind: 'cc', fx: false },
+    { id: 'ev-pitchbend-storm', kind: 'bend', fx: false },
+    { id: 'ev-program-change', kind: 'program', fx: false },
+    { id: 'ev-sustain', kind: 'sustain', fx: false },
+    { id: 'ev-all-notes-off', kind: 'alloff', fx: false },
+    { id: 'ev-seek', kind: 'seek', fx: false },
+    { id: 'ev-pool-growth', kind: 'growth', fx: false },
+    { id: 'ev-sf3-decode', kind: 'decode', fx: false }
 ];
 
 class MockOutput implements SynthWorkerOutput {
@@ -132,11 +129,11 @@ function makeRunner(def: SceneDef): Runner {
     const rng = new Prng(1234);
     if (def.kind === 'worker') {
         const midi = loadSong('bad-apple');
-        const h = new SynthWorkerHandler();
+        const h = new SynthWorkerHandler(new VorbisDecoder());
         const out = new MockOutput();
         const sink = new RingSink(Math.ceil((500 * SR) / 1000));
         h.init(sink, SR, out);
-        h.handleMessage({ cmd: 'alphasynth.loadBank', buffer: readArrayBuffer(SF2_PATH) });
+        h.handleMessage({ cmd: 'alphasynth.loadBank', buffer: readArrayBuffer(SF3_PATH) });
         h.handleMessage({ cmd: 'alphasynth.setPortCount', count: midi.portCount });
         h.handleMessage({ cmd: 'alphasynth.setReverbType', type: 4 });
         h.handleMessage({ cmd: 'alphasynth.setChorusType', type: 0 });
@@ -148,6 +145,8 @@ function makeRunner(def: SceneDef): Runner {
             ticksPerBeat: midi.ticksPerBeat,
             durationTicks: midi.durationTicks
         });
+        // Runs the decode slices the MIDI load scheduled, so no decode work lands in the measured window.
+        out.run();
         h.handleMessage({ cmd: 'alphasynth.play' });
         const dest = new Float32Array(FRAMES * 2);
         let sincePos = 0;
@@ -168,7 +167,7 @@ function makeRunner(def: SceneDef): Runner {
         };
     }
 
-    const bank = new LoadedBank(def.bank, SR);
+    const bank = new LoadedBank(SR);
     const synth = bank.synth;
     synth.setReverbType(def.fx ? 4 : -1);
     synth.setChorusType(def.fx ? 0 : -1);
@@ -230,6 +229,11 @@ function makeRunner(def: SceneDef): Runner {
         case 'sustain':
         case 'alloff':
         case 'program': {
+            if (def.kind === 'program') {
+                for (let p = 0; p < 128; p++) {
+                    bank.ensureDecoded(0, p);
+                }
+            }
             const inner = baseCommon();
             const Ccs = [1, 7, 10, 11, 71, 72, 73, 74, 91, 93];
             let n = 0;
@@ -281,6 +285,7 @@ function makeRunner(def: SceneDef): Runner {
             };
         }
         case 'growth': {
+            bank.ensureDecoded(0, 89);
             for (let ch = 0; ch < 16; ch++) {
                 synth.programChange(ch, 89);
             }
@@ -489,7 +494,7 @@ function main(): void {
         if (only >= 0 && argv[only + 1] !== def.id) {
             continue;
         }
-        if (quick && !['poly64-sf2-fx1', 'song-sf2-fx1', 'worker-sf2-fx1', 'ev-churn'].includes(def.id)) {
+        if (quick && !['poly64-sf3-fx1', 'song-sf3-fx1', 'worker-sf3-fx1', 'ev-churn'].includes(def.id)) {
             continue;
         }
         const merged: Record<string, unknown> = { id: def.id };

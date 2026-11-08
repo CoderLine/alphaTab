@@ -1,3 +1,5 @@
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
 import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import { Sf2Builder } from 'test/test-helpers/Sf2Builder';
 import { TestData } from 'test/test-helpers/TestData';
@@ -80,10 +82,18 @@ class SampleBoundsHelpers {
         return m;
     }
 
-    static readonly FluidR3Path: string = 'test-data/core/FluidR3Mono_GM.sf2';
-
-    static loadFluidR3(): ArrayBuffer {
-        return TestData.loadArrayBuffer(SampleBoundsHelpers.FluidR3Path);
+    /** A synthesizer with `FluidR3Mono_GM.sf3` loaded and the given presets decoded. */
+    static loadFluidR3(banks: Int32Array, programs: Int32Array): Synthesizer {
+        const synth = new Synthesizer();
+        synth.loadSoundBank(TestData.loadArrayBuffer('test-data/core/FluidR3Mono_GM.sf3'));
+        const decoder = new VorbisDecoder();
+        for (let i = 0; i < banks.length; i++) {
+            const req = new SampleDecodeRequest();
+            req.midiBank = banks[i];
+            req.midiProgram = programs[i];
+            synth.decodeSamples(req, decoder);
+        }
+        return synth;
     }
 }
 
@@ -164,9 +174,7 @@ describe('Sample header bounds sanitisation', () => {
     });
 
     it('shipped FluidR3Mono_GM drum key 97 (sample without guard points) renders finite and leaves other notes audible', () => {
-        TestData.skipIfMissing(SampleBoundsHelpers.FluidR3Path);
-        const synth = new Synthesizer();
-        synth.loadSoundBank(SampleBoundsHelpers.loadFluidR3());
+        const synth = SampleBoundsHelpers.loadFluidR3(new Int32Array([128, 128, 0]), new Int32Array([95, 0, 0]));
         synth.controlChange(9, 91, 127);
         synth.controlChange(9, 93, 127);
         synth.programChange(9, 95);

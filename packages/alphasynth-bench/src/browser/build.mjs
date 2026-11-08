@@ -21,7 +21,7 @@ export async function buildWorker(root, outDir) {
             b.onResolve({ filter: /^node:/ }, a => ({ path: a.path, namespace: 'stub' }));
             b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
                 contents:
-                    'export const readFileSync=()=>{};export const basename=()=>"";export const resolve=()=>"";export const fileURLToPath=()=>"";',
+                    'export const existsSync=()=>true;export const readFileSync=()=>{};export const basename=()=>"";export const resolve=()=>"";export const fileURLToPath=()=>"";',
                 loader: 'js'
             }));
         }

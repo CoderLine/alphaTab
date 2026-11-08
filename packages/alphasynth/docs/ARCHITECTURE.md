@@ -436,7 +436,7 @@ bitstream → mode/window flags
 - Floor1 `decode()` returns a `slice()` (copy), not `subarray()` (view), to prevent aliasing when the same floor instance serves multiple channels.
 - Ordered codebook parsing reads the 5-bit initial codeword length per spec §3.2.1 (`readBits(5) + 1`).
 - The decoder is synchronous and runs off the audio thread; results are cached in `DecodedSampleData`. Per-sample transient allocation is dominated by the codebook decode tables (~0.4 MB for a typical sample); the fast table index width is capped at 12 bits because a 15-bit table costs 128 KB per codebook, and a typical FluidR3 sample holds ~35 codebooks.
-- SF2 banks keep the whole file resident: `Sf2SampleData` views the `smpl` chunk without copying, and `smpl` is ~100% of a typical file, so copying the pool would not reduce resident memory (FluidR3Mono_GM.sf2: 118.6 MB file, 124 MB buffers). SF3 keeps the compressed file (13.9 MB) plus decoded PCM for the presets requested.
+- SF2 banks keep the whole file resident: `Sf2SampleData` views the `smpl` chunk without copying, and `smpl` is ~100% of a typical file, so copying the pool would not reduce resident memory. SF3 keeps the compressed file (FluidR3Mono_GM.sf3: 13.9 MB) plus decoded PCM for the presets requested.
 
 ---
 

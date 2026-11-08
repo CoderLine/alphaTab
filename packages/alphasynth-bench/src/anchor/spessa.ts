@@ -3,7 +3,7 @@ import { type MIDIController, SoundBankLoader, SpessaSynthProcessor } from 'spes
 import { type Engine, runAnchor } from './driver';
 
 const fx = process.env.FX === '1';
-const raw = readFileSync(new URL('../../../alphasynth/test-data/core/FluidR3Mono_GM.sf2', import.meta.url));
+const raw = readFileSync(new URL('../../../alphasynth/test-data/core/FluidR3Mono_GM.sf3', import.meta.url));
 const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
 const synth = new SpessaSynthProcessor(48000, { enableEventSystem: false, enableEffects: fx });
 synth.soundBankManager.addSoundBank(SoundBankLoader.fromArrayBuffer(ab), 'main');

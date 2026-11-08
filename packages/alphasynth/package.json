@@ -55,8 +55,7 @@
         "build": "vite build && vite build --mode min",
         "test": "vitest run",
         "test-web": "npm run test",
-        "test:watch": "vitest",
-        "test-data": "node scripts/fetch-test-data.mjs"
+        "test:watch": "vitest"
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.3",

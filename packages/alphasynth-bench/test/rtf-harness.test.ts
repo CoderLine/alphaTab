@@ -1,12 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { evaluate } from '../check-budgets.mjs';
 import { validate } from '../schema/validate.mjs';
 import { type BenchConfig, measureScene, percentile, renderRun, type SceneResult } from '../src/node/measure';
-import { buildMatrix, LoadedBank, loadSong, type PolyScene, Prng, SF2_PATH, type SongScene } from '../src/node/scenes';
+import { buildMatrix, LoadedBank, loadSong, type PolyScene, Prng, type SongScene } from '../src/node/scenes';
 
 const PKG = resolve(__dirname, '..');
 const SCHEMA = JSON.parse(readFileSync(join(PKG, 'schema/rtf.schema.json'), 'utf8'));
@@ -26,8 +26,8 @@ const CFG: BenchConfig = {
 function poly(voices: number): PolyScene {
     return {
         family: 'poly',
-        id: `poly-n${voices}-sf2-fx-linear`,
-        bank: 'sf2',
+        id: `poly-n${voices}-sf3-fx-linear`,
+        bank: 'sf3',
         voices,
         effects: true,
         interpolation: 'linear'
@@ -59,7 +59,7 @@ function resultDoc(scenes: SceneResult[]): Record<string, unknown> {
             platformProfile: null,
             gcExposed: false
         },
-        bankLoads: [{ bank: 'sf2', loadMs: 1, decodeMs: 0, decodedPresets: 0 }],
+        bankLoads: [{ bank: 'sf3', loadMs: 1, decodeMs: 0, decodedPresets: 0 }],
         scenes,
         skipped: []
     };
@@ -70,7 +70,7 @@ function fakeScene(id: string, voices: number, rtf: number, p99: number): SceneR
     return {
         id,
         family: 'poly',
-        bank: 'sf2',
+        bank: 'sf3',
         voices,
         song: null,
         effects: true,
@@ -129,20 +129,19 @@ describe('scene matrix', () => {
         expect(scenes.some(s => s.family === 'song')).toBe(true);
     });
 
-    it('full mode spans banks x effects x voices x interpolation, plus songs', () => {
+    it('full mode spans effects x voices x interpolation, plus songs', () => {
         const { scenes, skipped } = buildMatrix({ quick: false });
-        expect(scenes.filter(s => s.family === 'poly')).toHaveLength(40);
-        expect(scenes.filter(s => s.family === 'song')).toHaveLength(6);
+        expect(scenes.filter(s => s.family === 'poly')).toHaveLength(20);
+        expect(scenes.filter(s => s.family === 'song')).toHaveLength(3);
         expect(skipped).toHaveLength(0);
-        expect(scenes.filter(s => s.interpolation === 'cubic')).toHaveLength(20);
+        expect(scenes.filter(s => s.interpolation === 'cubic')).toHaveLength(10);
     });
 });
 
-// FluidR3Mono_GM.sf2 is not committed; `npm run test-data -w packages/alphasynth` provides it.
-describe.skipIf(!existsSync(SF2_PATH))('scene rendering (FluidR3Mono_GM.sf2)', () => {
+describe('scene rendering (FluidR3Mono_GM.sf3)', () => {
     let bank: LoadedBank;
     beforeAll(() => {
-        bank = new LoadedBank('sf2', CFG.sampleRate);
+        bank = new LoadedBank(CFG.sampleRate);
     });
     afterAll(() => {
         bank.synth.destroy();
@@ -163,8 +162,8 @@ describe.skipIf(!existsSync(SF2_PATH))('scene rendering (FluidR3Mono_GM.sf2)', (
     it('measureScene output validates against the result schema', () => {
         const song: SongScene = {
             family: 'song',
-            id: 'song-sf-spec-test-sf2-fx-linear',
-            bank: 'sf2',
+            id: 'song-sf-spec-test-sf3-fx-linear',
+            bank: 'sf3',
             song: 'sf-spec-test',
             effects: true,
             interpolation: 'linear'

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { validate } from '../../schema/validate.mjs';
 import { collectEnvironment } from './env';
 import { type BenchConfig, measureScene, type SceneResult } from './measure';
-import { type BankKind, buildMatrix, LoadedBank, loadSong, REPO_ROOT } from './scenes';
+import { buildMatrix, LoadedBank, loadSong, REPO_ROOT } from './scenes';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -104,7 +104,7 @@ function main(): void {
         throw new Error('no scenes selected');
     }
 
-    const banks = new Map<BankKind, LoadedBank>();
+    let bank: LoadedBank | null = null;
     const songs = new Map<string, ReturnType<typeof loadSong>>();
     const results: SceneResult[] = [];
     const bankLoads: { bank: string; loadMs: number; decodeMs: number; decodedPresets: number }[] = [];
@@ -113,15 +113,8 @@ function main(): void {
     );
     console.log('[rtf] scene                                 rtf     p50ms   p99ms   maxms   voices(mean/max)');
     for (const scene of scenes) {
-        let bank = banks.get(scene.bank);
-        if (bank === undefined) {
-            // One bank resident at a time keeps peak RSS at a single parsed SF2 (~125 MB of samples).
-            for (const [k, b] of banks) {
-                b.synth.destroy();
-                banks.delete(k);
-            }
-            bank = new LoadedBank(scene.bank, cfg.sampleRate);
-            banks.set(scene.bank, bank);
+        if (bank === null) {
+            bank = new LoadedBank(cfg.sampleRate);
             bankLoads.push({ bank: scene.bank, loadMs: bank.loadMs, decodeMs: 0, decodedPresets: 0 });
         }
         let midi = null;

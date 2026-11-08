@@ -4,7 +4,6 @@ import alphaTab.core.ecmaScript.Uint8Array
 import java.io.File
 import java.io.IOException
 import java.nio.file.Paths
-import org.junit.Assume
 
 /**
  * Platform half of the transpiled `TestData` fixture loader: paths are relative to the
@@ -32,13 +31,6 @@ internal class TestDataPartials {
 
         fun loadBytes(path: String): Uint8Array {
             return Uint8Array(File(packageRoot, path).readBytes().asUByteArray())
-        }
-
-        fun skipIfMissing(path: String) {
-            Assume.assumeTrue(
-                "$path is missing; provide it with `npm run test-data -w packages/alphasynth`",
-                File(packageRoot, path).isFile
-            )
         }
     }
 }

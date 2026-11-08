@@ -1,6 +1,14 @@
 // Render entry of the release-end check (`release-end.mjs`), bundled once per engine build.
 
-import { MidiParser, MidiSequencer, Synthesizer } from '@coderline/alphasynth';
+import {
+    BankSelectMode,
+    DecodeRequestPlanner,
+    MidiParser,
+    MidiSequencer,
+    SampleDecodeRequest,
+    Synthesizer,
+    VorbisDecoder
+} from '@coderline/alphasynth';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
@@ -33,15 +41,29 @@ export function scoreToMidi(score: Uint8Array, track: number): Uint8Array {
     return midi.toBinary();
 }
 
-/** Renders `midi` through a fresh synthesizer; `effects` selects GS reverb Hall 2 + chorus 1 or no effects. */
+/**
+ * Renders `midi` through a fresh synthesizer; `effects` selects GS reverb Hall 2 + chorus 1 or no effects.
+ * SF3 presets the song selects are decoded before rendering.
+ */
 export function renderSong(bank: ArrayBuffer, midi: ArrayBuffer, effects: boolean): Rendered {
     const synth = new Synthesizer(SAMPLE_RATE);
-    synth.loadSoundBank(bank);
+    const info = synth.loadSoundBank(bank);
     synth.reset();
     synth.setReverbType(effects ? 4 : -1);
     synth.setChorusType(effects ? 0 : -1);
+    const midiFile = MidiParser.parse(midi);
+    if (synth.isSf3Bank(info.bankId)) {
+        const decoder = new VorbisDecoder();
+        for (const r of DecodeRequestPlanner.fromEvents(midiFile.events, midiFile.portCount, BankSelectMode.Gs)) {
+            const req = new SampleDecodeRequest();
+            req.midiBank = r.midiBank;
+            req.midiProgram = r.midiProgram;
+            req.keys = r.keys;
+            synth.decodeSamples(req, decoder);
+        }
+    }
     const sequencer = new MidiSequencer();
-    sequencer.load(MidiParser.parse(midi), SAMPLE_RATE);
+    sequencer.load(midiFile, SAMPLE_RATE);
     sequencer.play();
 
     const block = new Float32Array(FRAMES * 2);

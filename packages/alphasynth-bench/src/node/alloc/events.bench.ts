@@ -53,7 +53,7 @@ function profile(run: () => void, entry: string): { total: number; sites: Array<
 }
 
 function freshSynth(): Synthesizer {
-    const bank = new LoadedBank('sf2', SR);
+    const bank = new LoadedBank(SR);
     bank.ensurePolyPresets();
     return bank.synth;
 }

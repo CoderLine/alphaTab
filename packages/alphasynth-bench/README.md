@@ -15,16 +15,17 @@ each song with the engine as it is and with a reference build whose envelope end
 `Envelope._endCb` constant rewritten at bundle time), with effects on (GS reverb Hall 2, chorus 1)
 and off, and requires for every render:
 
-| gate | metric                                                                  | limit                      |
-| ---- | ----------------------------------------------------------------------- | -------------------------- |
-| a    | peak of the deviation                                                   | ≤ −60 dBFS                 |
-| b    | deviation energy relative to the reference signal                       | ≤ −80 dB                   |
+| gate | metric                                                                 | limit                                            |
+| ---- | ---------------------------------------------------------------------- | ------------------------------------------------ |
+| a    | peak of the deviation                                                  | ≤ −60 dBFS                                       |
+| b    | deviation energy relative to the reference signal                      | ≤ −80 dB                                         |
 | c    | per 2048-frame window, deviation energy (approximate masked threshold) | ≥ 30 dB below the window's signal, or < −90 dBFS |
 
 Songs: `nightwish.gp5`, the first track of `canon.gp5` and `Dichterliebe01.xml` from
 `packages/alphatab/test-data` (converted through alphaTab's importer and MIDI generator), plus
 `Bad Apple` and `Canon Rock` from `packages/comparison/test-data` when that folder exists.
-At 70 dB the narrowest margins on these five songs are 1.3 dB (gate b, canon solo) and 2.8 dB
+The check renders with `FluidR3Mono_GM.sf3`, decoding the presets each song selects first. At 70 dB
+the narrowest margins on the three repository scores are 1.3 dB (gate b, canon solo) and 2.8 dB
 (gate c, end of nightwish without effects); at 68 dB gates b and c fail.
 
 ## Node real-time-factor bench (`src/node/rtf.bench.ts`)
@@ -54,10 +55,10 @@ Options: `--filter <substr>` (scene id), `--runs N`, `--seconds S` (poly scenes)
 
 ### Scenes
 
-| family                              | dimensions                                                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `poly-n<N>-<bank>-<fx\|dry>-linear` | N ∈ {16, 32, 64, 128, 256} active voices; bank sf2/sf3; effects on (GS reverb Hall 2, chorus 1) / off (reverb and chorus disabled) |
-| `song-<name>-<bank>-fx-linear`      | `Bad Apple`, `Canon Rock` (packages/comparison/test-data), `sf_spec_test.mid`; first 30 s (full)                                   |
+| family                              | dimensions                                                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `poly-n<N>-<bank>-<fx\|dry>-linear` | N ∈ {16, 32, 64, 128, 256} active voices; bank sf3 (`FluidR3Mono_GM.sf3`); effects on (GS reverb Hall 2, chorus 1) / off (reverb and chorus disabled) |
+| `song-<name>-<bank>-fx-linear`      | `Bad Apple`, `Canon Rock` (packages/comparison/test-data), `sf_spec_test.mid`; first 30 s (full)                                                      |
 
 Poly scenes mix piano (prog 0, re-triggered with seeded hold times), strings (prog 48, held, looping),
 a filtered pad (prog 89, CC74 = 32, CC71 = 96, held) and GM drums on channel 10. A seeded (mulberry32)
@@ -67,7 +68,7 @@ SF3 presets used by a scene are decoded before timing starts (decode cost is rep
 Cubic-interpolation scenes are listed under `skipped`: the interpolation mode is not selectable
 through the public API (finding PERF-100).
 
-Quick mode: sf2 only, effects on, all five voice counts (0.5 s × 10 runs each), first 8 s of Bad Apple.
+Quick mode: effects on, all five voice counts (0.5 s × 10 runs each), first 8 s of Bad Apple.
 
 ### Output
 
@@ -84,4 +85,5 @@ Quick mode: sf2 only, effects on, all five voice counts (0.5 s × 10 runs each),
 
 Budgets are relative to the baseline machine; a budget that matches no scene counts as a miss.
 Baselines marked `provisional: true` were recorded while other jobs were running and are not
-authoritative.
+authoritative. The `sf2` scenes in `baselines/senku-node.json` have no counterpart in the current
+matrix.

@@ -6,10 +6,10 @@
         "includes": ["**/*.*", "!dist", "!node_modules", "!test-data", "!platform"]
     },
     "formatter": {
-        "includes": ["*.ts", "src/**", "test/**", "scripts/**"]
+        "includes": ["*.ts", "src/**", "test/**"]
     },
     "linter": {
-        "includes": ["*.ts", "src/**", "test/**", "scripts/**"],
+        "includes": ["*.ts", "src/**", "test/**"],
         "rules": {
             "style": {
                 "useNamingConvention": {

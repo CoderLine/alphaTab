@@ -31,7 +31,6 @@ packages/
     platform/
       csharp/, kotlin/ — hand-written native hosts (thread host, outputs, SPSC audio sink) and their tests
       test-support/    — C#/Kotlin halves of the `@partial` test helpers (TestData)
-    scripts/     — fetch-test-data.mjs
     docs/        — ARCHITECTURE.md, GM-GS-FEATURE-MATRIX.md, reference/
   alphasynth-bench/                         @coderline/alphasynth-bench (perf harness, not transpiled)
 ```
@@ -166,9 +165,6 @@ class, `it` → test method.
 - `for (const [k, v] of ...)` array destructuring in for-of is OK.
 - Load fixtures through `test/test-helpers/TestData.ts` (`TestData.loadBytes` / `loadArrayBuffer`),
   never `node:fs` or `import.meta` — the C#/Kotlin halves live in `platform/test-support/`.
-- Fixtures that are not committed (see "Test data") are guarded with
-  `TestData.skipIfMissing(path)` as the first statement of the `it` body; it skips the test on every
-  platform when the file is absent.
 - Promise chaining (`.then(onFulfilled)`, `.then(onFulfilled, onRejected)`, `Promise.resolve()`) and
   `it` callbacks that return a promise are supported; `async`/`await` stays forbidden.
 - Reference: `packages/alphatab/test` — if a pattern is used there, it is safe.
@@ -198,13 +194,6 @@ grep -rnE ": [0-9]+ \| [0-9]|: '[a-z]+' \| '"                packages/alphasynth
 grep -rn  "from '\.\./\|from '\./"                           packages/alphasynth/src packages/alphasynth/test                                # relative imports
 grep -rnE "from '@coderline/alphasynth(/_barrel|/core|/player|/webaudio)?'$" packages/alphasynth/src packages/alphasynth/test                  # barrel imports
 ```
-
-## Test data
-`test-data/core/FluidR3Mono_GM.sf2` (110 MB) is above GitHub's file size limit and is not committed
-(gitignored). `npm run test-data -w packages/alphasynth -- <dir>` (or `ALPHASYNTH_TEST_DATA_DIR=<dir>`)
-copies it from a local directory and verifies its SHA-256; the script also holds the download URL
-once one exists. Tests that need it skip while it is missing; the bench reports an error pointing at
-the script.
 
 ## Commands
 Run from the repo root.

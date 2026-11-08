@@ -15,7 +15,6 @@ import { loadSong, REPO_ROOT, SongDriver } from './scenes';
 
 const CORE = resolve(REPO_ROOT, 'packages/alphasynth/test-data/core');
 const FILES: Record<string, string> = {
-    'FluidR3Mono_GM.sf2': resolve(CORE, 'FluidR3Mono_GM.sf2'),
     'FluidR3Mono_GM.sf3': resolve(CORE, 'FluidR3Mono_GM.sf3'),
     'sonivox.sf2': resolve(CORE, 'sonivox.sf2')
 };
@@ -172,7 +171,6 @@ function main(): void {
     const song = quick ? 'canon-rock' : 'bad-apple';
     const cases: Case[] = [
         { bank: 'sonivox.sf2', song, seconds, decode: 'none' },
-        { bank: 'FluidR3Mono_GM.sf2', song, seconds, decode: 'none' },
         { bank: 'FluidR3Mono_GM.sf3', song, seconds, decode: 'song' },
         { bank: 'FluidR3Mono_GM.sf3', song, seconds, decode: 'none' },
         ...(quick ? [] : [{ bank: 'FluidR3Mono_GM.sf3', song, seconds, decode: 'all' } as Case])

@@ -29,7 +29,7 @@ const songSeconds = Number(get('--song-seconds', quick ? 4 : 20));
 const mode = get('--mode', 'page');
 const noSong = flag('--no-song');
 const siteDir = resolve(here, '../../out', `browser-site-${label}`);
-const SF2 = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf2');
+const BANK = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
 const MIDI = resolve(repo, 'packages/comparison/test-data/Bad Apple feat. nomico (s__msgs).mid');
 
 async function waitQuiet() {
@@ -50,8 +50,8 @@ const server = createServer((req, res) => {
     }
     const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
     const file =
-        url === '/data/bank.sf2'
-            ? SF2
+        url === '/data/bank.sf3'
+            ? BANK
             : url === '/data/song.mid'
               ? MIDI
               : resolve(siteDir, `.${url === '/' ? '/index.html' : url}`);
@@ -128,7 +128,7 @@ try {
                         sc.onerror = no;
                         document.head.append(sc);
                     });
-                    loadMs = await window.__bench.init(`${origin}/data/bank.sf2`, `${origin}/data/song.mid`);
+                    loadMs = await window.__bench.init(`${origin}/data/bank.sf3`, `${origin}/data/song.mid`);
                     for (const s of scenes) {
                         await new Promise(r => setTimeout(r, 0));
                         res.push(window.__bench.scene({ cmd: 'scene', ...s }));
@@ -140,7 +140,7 @@ try {
                 const ready = new Promise(ok => {
                     w.onmessage = e => e.data.ev === 'ready' && ok(e.data.loadMs);
                 });
-                w.postMessage({ cmd: 'init', sf2Url: `${origin}/data/bank.sf2`, midiUrl: `${origin}/data/song.mid` });
+                w.postMessage({ cmd: 'init', bankUrl: `${origin}/data/bank.sf3`, midiUrl: `${origin}/data/song.mid` });
                 loadMs = await ready;
                 for (const s of scenes) {
                     const r = await new Promise(ok => {
