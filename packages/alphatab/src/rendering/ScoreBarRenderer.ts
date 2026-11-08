@@ -322,13 +322,13 @@ export class ScoreBarRenderer extends LineBarRenderer {
         // var offsetSymbols = (currentKey <= 7) ? currentKey : currentKey - 7;
         // a sharp keysignature
         if (ModelUtils.keySignatureIsSharp(currentKey)) {
-            for (let i: number = 0; i < Math.abs(currentKey); i++) {
+            for (let i = 0; i < Math.abs(currentKey); i++) {
                 const step: number = ScoreBarRenderer._sharpKsSteps[i] + offsetClef;
                 newGlyphs.push(new AccidentalGlyph(0, this.getScoreY(step), AccidentalType.Sharp, 1));
                 newLines.set(step, true);
             }
         } else {
-            for (let i: number = 0; i < Math.abs(currentKey); i++) {
+            for (let i = 0; i < Math.abs(currentKey); i++) {
                 const step: number = ScoreBarRenderer._flatKsSteps[i] + offsetClef;
                 newGlyphs.push(new AccidentalGlyph(0, this.getScoreY(step), AccidentalType.Flat, 1));
                 newLines.set(step, true);
@@ -340,7 +340,7 @@ export class ScoreBarRenderer extends LineBarRenderer {
             const previousKeyPositions = ModelUtils.keySignatureIsSharp(previousKey)
                 ? ScoreBarRenderer._sharpKsSteps
                 : ScoreBarRenderer._flatKsSteps;
-            for (let i: number = 0; i < naturalizeSymbols; i++) {
+            for (let i = 0; i < naturalizeSymbols; i++) {
                 const step: number = previousKeyPositions[i] + offsetClef;
                 if (!newLines.has(step)) {
                     glyph.addGlyph(

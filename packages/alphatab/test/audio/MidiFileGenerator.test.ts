@@ -59,7 +59,7 @@ describe('MidiFileGeneratorTest', () => {
         actualEvents: FlatMidiEvent[],
         expectedEvents: FlatMidiEvent[]
     ) => {
-        for (let i: number = 0; i < actualEvents.length; i++) {
+        for (let i = 0; i < actualEvents.length; i++) {
             Logger.info('Test', `i[${i}] ${actualEvents[i]}`);
             if (i < expectedEvents.length) {
                 expect(

@@ -96,7 +96,7 @@ export class TuningGlyph extends GlyphGroup {
             let currentX: number = 0;
             const topY = this.height + this.renderer.smuflMetrics.tuningGlyphStringRowPadding;
             let currentY: number = topY;
-            for (let i: number = 0, j: number = tuning.tunings.length; i < j; i++) {
+            for (let i = 0, j = tuning.tunings.length; i < j; i++) {
                 const symbol = ((MusicFontSymbol.GuitarString0 as number) + (i + 1)) as MusicFontSymbol;
                 this.addGlyph(new MusicFontGlyph(currentX, currentY + circleHeight, circleScale, symbol));
 

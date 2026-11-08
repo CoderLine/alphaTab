@@ -161,7 +161,7 @@ export class Staff {
             this.showTablature = false;
         }
 
-        for (let i: number = 0, j: number = this.bars.length; i < j; i++) {
+        for (let i = 0, j = this.bars.length; i < j; i++) {
             this.bars[i].finish(settings, sharedDataBag);
             for (const v of this.bars[i].filledVoices) {
                 this._filledVoices.add(v);

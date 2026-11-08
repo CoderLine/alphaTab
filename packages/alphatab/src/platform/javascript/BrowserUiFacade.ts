@@ -630,7 +630,7 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
         } else if ('length' in (tracksData as any)) {
             const length: number = (tracksData as any).length;
             const array: unknown[] = tracksData as unknown[];
-            for (let i: number = 0; i < length; i++) {
+            for (let i = 0; i < length; i++) {
                 const item: unknown = array[i];
                 let value: number = 0;
                 if (typeof item === 'number') {
@@ -667,13 +667,13 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
                 dataAttributes.set(key, value);
             }
         } else {
-            for (let i: number = 0; i < element.attributes.length; i++) {
+            for (let i = 0; i < element.attributes.length; i++) {
                 const attr: Attr = element.attributes.item(i)!;
                 const nodeName: string = attr.nodeName;
                 if (nodeName.startsWith('data-')) {
                     const keyParts: string[] = nodeName.substr(5).split('-');
                     let key: string = keyParts[0];
-                    for (let j: number = 1; j < keyParts.length; j++) {
+                    for (let j = 1; j < keyParts.length; j++) {
                         key += keyParts[j].substr(0, 1).toUpperCase() + keyParts[j].substr(1);
                     }
                     let value: unknown = attr.nodeValue;
@@ -832,7 +832,7 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
 
     private _highlightGroup(element: HTMLElement, groupId: string) {
         const elementsToHighlight: HTMLCollection = element.getElementsByClassName(groupId);
-        for (let i: number = 0; i < elementsToHighlight.length; i++) {
+        for (let i = 0; i < elementsToHighlight.length; i++) {
             elementsToHighlight.item(i)!.classList.add('at-highlight');
             this._highlightedElements.push(elementsToHighlight.item(i) as HTMLElement);
         }

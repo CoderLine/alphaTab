@@ -3405,7 +3405,7 @@ export class AlphaTabApiBase<TSettings> {
             selectionWrapper.appendChild(startSelection);
             const staffStartIndex: number = startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index + 1;
             const staffEndIndex: number = endBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index;
-            for (let staffIndex: number = staffStartIndex; staffIndex < staffEndIndex; staffIndex++) {
+            for (let staffIndex = staffStartIndex; staffIndex < staffEndIndex; staffIndex++) {
                 const staffBounds: StaffSystemBounds = cache.staffSystems[staffIndex];
                 const middleSelection: IContainer = this.uiFacade.createSelectionElement()!;
                 const middleSelectionBounds = new Bounds(

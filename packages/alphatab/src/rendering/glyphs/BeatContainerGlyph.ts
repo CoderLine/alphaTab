@@ -456,7 +456,7 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         const staffX: number = cx - this.renderer.beatGlyphsStart - this.renderer.x;
         const staffY: number = cy - this.renderer.y;
         if (ties) {
-            for (let i: number = 0, j: number = ties.length; i < j; i++) {
+            for (let i = 0, j = ties.length; i < j; i++) {
                 const t = ties[i] as unknown as Glyph;
                 t.renderer = this.renderer;
                 t.paint(staffX, staffY, canvas);

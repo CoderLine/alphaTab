@@ -41,7 +41,7 @@ export class AccidentalGroupGlyph extends GlyphGroup {
         // defines the reserved y position of the columns
         const columns: AccidentalColumnInfo[] = [];
         columns.push(new AccidentalColumnInfo());
-        for (let i: number = 0, j: number = this.glyphs.length; i < j; i++) {
+        for (let i = 0, j = this.glyphs.length; i < j; i++) {
             const g = this.glyphs[i] as AccidentalGlyph;
             g.renderer = this.renderer;
             g.doLayout();
@@ -84,7 +84,7 @@ export class AccidentalGroupGlyph extends GlyphGroup {
             this.width += spacing * this.renderer.smuflMetrics.oneStaffSpace;
         }
 
-        for (let i: number = 0, j: number = this.glyphs.length; i < j; i++) {
+        for (let i = 0, j = this.glyphs.length; i < j; i++) {
             const g: Glyph = this.glyphs[i];
 
             const column = columns[g.x];

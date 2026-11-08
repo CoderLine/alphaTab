@@ -239,7 +239,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
         // for note heads to align correctly
         const thickness = this.smuflMetrics.staffLineThickness;
         const lineYOffset = thickness / 2;
-        for (let i: number = 0; i < this.drawnLineCount; i++) {
+        for (let i = 0; i < this.drawnLineCount; i++) {
             const lineY = this.getLineY(i) - lineYOffset;
             this.fillStaffLine(canvas, lines, startX, cy + this.y + lineY, width, thickness);
         }
@@ -854,7 +854,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             barSize = -barSize;
         }
 
-        for (let i: number = 0, j: number = h.beats.length; i < j; i++) {
+        for (let i = 0, j = h.beats.length; i < j; i++) {
             const beat: Beat = h.beats[i];
             if (beat.deadSlapped) {
                 continue;
@@ -890,7 +890,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
                 const barStart: number = cy + this.y;
                 const stemThickness = this.smuflMetrics.stemThickness;
 
-                for (let barIndex: number = 0; barIndex < barCount; barIndex++) {
+                for (let barIndex = 0; barIndex < barCount; barIndex++) {
                     let barStartX: number = Math.floor(stemX + stemThickness);
                     let barEndX: number = 0;
                     let barStartY: number = 0;

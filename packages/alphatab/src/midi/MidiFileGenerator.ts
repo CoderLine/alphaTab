@@ -1761,7 +1761,7 @@ export class MidiFileGenerator {
     ): void {
         const startTick: number = bendAtBeginning ? noteStart : noteStart + duration - bendDuration;
         const ticksBetweenPoints: number = bendDuration / (bendValues.length - 1);
-        for (let i: number = 0; i < bendValues.length - 1; i++) {
+        for (let i = 0; i < bendValues.length - 1; i++) {
             const currentBendValue: number = MidiFileGenerator.getPitchWheel(bendValues[i]);
             const nextBendValue: number = MidiFileGenerator.getPitchWheel(bendValues[i + 1]);
             const tick: number = startTick + ticksBetweenPoints * i;
@@ -1900,7 +1900,7 @@ export class MidiFileGenerator {
         addBend: (tick: number, value: number) => void
     ): void {
         const ticksPerPosition: number = duration / BendPoint.MaxPosition;
-        for (let i: number = 0; i < playedBendPoints.length - 1; i++) {
+        for (let i = 0; i < playedBendPoints.length - 1; i++) {
             const currentPoint: BendPoint = playedBendPoints[i];
             const nextPoint: BendPoint = playedBendPoints[i + 1];
             // calculate the midi pitchbend values start and end values
@@ -2298,7 +2298,7 @@ export class MidiFileGenerator {
         if (beat.notes.length > 0) {
             let brushMove: number = 0;
             const brushIncrement: number = (brushDuration / (stringCount - 1)) | 0;
-            for (let i: number = 0; i < beat.voice.bar.staff.tuning.length; i++) {
+            for (let i = 0; i < beat.voice.bar.staff.tuning.length; i++) {
                 const index: number = down ? i : brushInfo.length - 1 - i;
                 if ((stringUsed & (0x01 << index)) !== 0) {
                     brushInfo[index] = brushMove;

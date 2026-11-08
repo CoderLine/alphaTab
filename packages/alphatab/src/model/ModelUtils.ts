@@ -110,7 +110,7 @@ export class ModelUtils {
     }
 
     public static applyPitchOffsets(settings: Settings, score: Score): void {
-        for (let i: number = 0; i < score.tracks.length; i++) {
+        for (let i = 0; i < score.tracks.length; i++) {
             if (i < settings.notation.displayTranspositionPitches.length) {
                 for (const staff of score.tracks[i].staves) {
                     staff.displayTranspositionPitch = -settings.notation.displayTranspositionPitches[i];
@@ -143,7 +143,7 @@ export class ModelUtils {
     public static parseTuning(name: string): TuningParseResult | null {
         let note: string = '';
         let octave: string = '';
-        for (let i: number = 0; i < name.length; i++) {
+        for (let i = 0; i < name.length; i++) {
             const c: number = name.charCodeAt(i);
             if (c >= 0x30 && c <= 0x39 /* 0-9 */) {
                 // number without note?
@@ -356,7 +356,7 @@ export class ModelUtils {
      */
     public static getAlternateEndingsList(bitflag: number): number[] {
         const endings: number[] = [];
-        for (let i: number = 0; i < MasterBar.MaxAlternateEndings; i++) {
+        for (let i = 0; i < MasterBar.MaxAlternateEndings; i++) {
             if ((bitflag & (0x01 << i)) !== 0) {
                 endings.push(i);
             }

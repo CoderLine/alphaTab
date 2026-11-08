@@ -140,7 +140,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
         }
 
         let x = 0;
-        for (let i: number = 0; i < partials.length; i++) {
+        for (let i = 0; i < partials.length; i++) {
             const partial: HorizontalScreenLayoutPartialInfo = partials[i];
 
             const e = new RenderFinishedEventArgs();

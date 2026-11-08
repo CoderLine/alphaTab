@@ -546,7 +546,7 @@ export class Bar {
         this._isEmpty = true;
         this._isRestOnly = true;
         this.shortestDuration = Duration.DoubleWhole;
-        for (let i: number = 0, j: number = this.voices.length; i < j; i++) {
+        for (let i = 0, j = this.voices.length; i < j; i++) {
             const voice: Voice = this.voices[i];
             voice.finish(settings, sharedDataBag);
             if (!voice.isEmpty) {

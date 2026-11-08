@@ -129,7 +129,7 @@ export class TabNoteChordGlyph extends Glyph {
             this.noteStringWidth = w;
         } else {
             let noteStringWidth: number = 0;
-            for (let i: number = 0, j: number = this._notes.length; i < j; i++) {
+            for (let i = 0, j = this._notes.length; i < j; i++) {
                 const g: NoteNumberGlyph = this._notes[i];
                 if (g.width > w) {
                     w = g.width;

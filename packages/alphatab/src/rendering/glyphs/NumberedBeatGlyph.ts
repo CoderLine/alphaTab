@@ -281,7 +281,7 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
             //
             // Note dots
             if (this.container.beat.dots > 0 && this.container.beat.duration >= Duration.Quarter) {
-                for (let i: number = 0; i < this.container.beat.dots; i++) {
+                for (let i = 0; i < this.container.beat.dots; i++) {
                     const dot = new AugmentationDotGlyph(0, glyphY);
                     dot.renderer = this.renderer;
                     this.addEffect(dot);

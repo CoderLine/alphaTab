@@ -440,7 +440,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             this._beatEffects(beat, node.beatEffects!);
         }
 
-        for (let i: number = 0; i < beatRepeat - 1; i++) {
+        for (let i = 0; i < beatRepeat - 1; i++) {
             voice.addBeat(BeatCloner.clone(beat));
         }
     }

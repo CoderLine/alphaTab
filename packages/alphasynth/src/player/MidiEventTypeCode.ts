@@ -139,7 +139,7 @@ export class MidiEventTypeCodes {
      */
     public static buildFilter(codes: Int32Array): Int32Array {
         const mask: Int32Array = new Int32Array(MidiEventTypeCodes.Count);
-        for (let i: number = 0; i < codes.length; i++) {
+        for (let i = 0; i < codes.length; i++) {
             const c: number = codes[i];
             if (c >= 0 && c < MidiEventTypeCodes.Count) {
                 mask[c] = 1;
@@ -155,7 +155,7 @@ export class MidiEventTypeCodes {
      */
     public static buildFilterFromAlphaTabTypes(alphaTabCodes: Int32Array): Int32Array {
         const mask: Int32Array = new Int32Array(MidiEventTypeCodes.Count);
-        for (let i: number = 0; i < alphaTabCodes.length; i++) {
+        for (let i = 0; i < alphaTabCodes.length; i++) {
             const c: number = MidiEventTypeCodes.fromAlphaTabType(alphaTabCodes[i]);
             if (c >= 0 && c < MidiEventTypeCodes.Count) {
                 mask[c] = 1;

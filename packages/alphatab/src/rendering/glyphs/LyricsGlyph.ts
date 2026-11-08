@@ -70,7 +70,7 @@ export class LyricsGlyph extends EffectGlyph {
         canvas.font = this.font;
         const old = canvas.textAlign;
         canvas.textAlign = this.textAlign;
-        for (let i: number = 0; i < this._lines.length; i++) {
+        for (let i = 0; i < this._lines.length; i++) {
             if (this._lines[i]) {
                 canvas.fillText(this._lines[i], cx + this.x, cy + this.y + this._linePositions[i]);
             }

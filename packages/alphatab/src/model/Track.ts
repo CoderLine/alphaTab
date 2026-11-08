@@ -196,11 +196,11 @@ export class Track {
             lyric.finish();
         }
         const staff: Staff = this.staves[0];
-        for (let li: number = 0; li < lyrics.length; li++) {
+        for (let li = 0; li < lyrics.length; li++) {
             const lyric: Lyrics = lyrics[li];
             if (lyric.startBar >= 0 && lyric.startBar < staff.bars.length) {
                 let beat: Beat | null = staff.bars[lyric.startBar].voices[0].beats[0];
-                for (let ci: number = 0; ci < lyric.chunks.length && beat; ci++) {
+                for (let ci = 0; ci < lyric.chunks.length && beat; ci++) {
                     // skip rests and empty beats
                     while (beat && (beat.isEmpty || beat.isRest)) {
                         beat = beat.nextBeat;

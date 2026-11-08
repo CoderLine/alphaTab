@@ -176,7 +176,7 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
             if (this.container.beat.dots > 0 && tabRenderer.rhythmMode !== TabRhythmMode.Hidden) {
                 const y: number = this.getNoteY(this.container.beat.maxNote!, NoteYPosition.BottomWithStem);
 
-                for (let i: number = 0; i < this.container.beat.dots; i++) {
+                for (let i = 0; i < this.container.beat.dots; i++) {
                     this.addEffect(new AugmentationDotGlyph(0, y));
                 }
             }
@@ -191,7 +191,7 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
             // Note dots
             //
             if (this.container.beat.dots > 0 && tabRenderer.showRests) {
-                for (let i: number = 0; i < this.container.beat.dots; i++) {
+                for (let i = 0; i < this.container.beat.dots; i++) {
                     this.addEffect(new AugmentationDotGlyph(0, y));
                 }
             }

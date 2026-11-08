@@ -50,7 +50,7 @@ export class FontSizes {
             measureContext.font = `${measureSize}px ${family}`;
             const widths: number[] = [];
             const heights: number[] = [];
-            for (let i: number = FontSizes.ControlChars; i < 255; i++) {
+            for (let i = FontSizes.ControlChars; i < 255; i++) {
                 const s: string = String.fromCharCode(i);
                 const metrics = measureContext.measureText(s);
                 widths.push(metrics.width);
@@ -100,7 +100,7 @@ export class FontSizes {
 
         let stringSize: number = 0;
         let stringHeight: number = 0;
-        for (let i: number = 0; i < s.length; i++) {
+        for (let i = 0; i < s.length; i++) {
             const code: number = Math.min(data.characterWidths.length - 1, s.charCodeAt(i) - FontSizes.ControlChars);
             if (code >= 0) {
                 stringSize += (data.characterWidths[code] * size) / dataSize;

@@ -851,7 +851,7 @@ export class Beat {
     }
 
     public getAutomation(type: AutomationType): Automation | null {
-        for (let i: number = 0, j: number = this.automations.length; i < j; i++) {
+        for (let i = 0, j = this.automations.length; i < j; i++) {
             const automation: Automation = this.automations[i];
             if (automation.type === type) {
                 return automation;
@@ -997,7 +997,7 @@ export class Beat {
         this.maxStringNote = null;
         let visibleNotes: number = 0;
         let isEffectSlurBeat: boolean = false;
-        for (let i: number = 0, j: number = this.notes.length; i < j; i++) {
+        for (let i = 0, j = this.notes.length; i < j; i++) {
             const note: Note = this.notes[i];
             note.dynamics = this.dynamics;
             note.finish(settings, sharedDataBag);
@@ -1198,7 +1198,7 @@ export class Beat {
             if (cloneBeat.showDynamics === true) {
                 cloneBeat.showDynamics = false;
             }
-            for (let i: number = 0, j: number = cloneBeat.notes.length; i < j; i++) {
+            for (let i = 0, j = cloneBeat.notes.length; i < j; i++) {
                 const cloneNote: Note = cloneBeat.notes[i];
                 const note: Note = this.notes[i];
 

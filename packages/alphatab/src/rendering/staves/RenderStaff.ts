@@ -566,7 +566,7 @@ export class RenderStaff implements IStaffDisplayContext {
         const y = cy + this.y;
         if (startIndex < end) {
             this.barRenderers[startIndex].paintStaffLines(x, y, canvas, this.barRenderers, startIndex, end);
-            for (let i: number = startIndex; i < end; i++) {
+            for (let i = startIndex; i < end; i++) {
                 this.barRenderers[i].paint(x, y, canvas);
             }
         }

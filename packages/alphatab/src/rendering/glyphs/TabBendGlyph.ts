@@ -588,7 +588,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         // calculate offsets per step
         const width: number = endX - cx;
         const dX: number = width / BendPoint.MaxPosition;
-        for (let i: number = 0, j: number = renderPoints.length - 1; i < j; i++) {
+        for (let i = 0, j = renderPoints.length - 1; i < j; i++) {
             const firstPt: TabBendRenderPoint = renderPoints[i];
             let secondPt: TabBendRenderPoint = renderPoints[i + 1];
             // draw pre-bend if previous
