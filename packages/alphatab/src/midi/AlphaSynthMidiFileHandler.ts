@@ -17,8 +17,9 @@ import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 import type { ControllerType } from '@coderline/alphatab/midi/ControllerType';
 
 /**
- * This implementation of the {@link IMidiFileHandler}
- * generates a {@link MidiFile} object which can be used in AlphaSynth for playback.
+ * This implementation of the {@link IMidiFileHandler} fills a {@link MidiFile} with the events of a score.
+ * The resulting file can be played with the player of the API ({@link IAlphaSynth.loadMidiFile})
+ * or written as a standard MIDI file.
  * @public
  */
 export class AlphaSynthMidiFileHandler implements IMidiFileHandler {

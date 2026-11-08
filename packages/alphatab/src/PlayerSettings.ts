@@ -490,7 +490,8 @@ export class PlayerSettings {
      * * Larger buffers cause a delay from when audio settings like volumes will be applied.
      * * Smaller buffers can cause audio crackling due to constant buffering that is happening.
      *
-     * This buffer size can be changed whenever needed.
+     * alphaTab reads this setting when it creates the player. Changing it later and calling `updateSettings()`
+     * does not resize the buffer of a running player.
      */
     public bufferTimeInMilliseconds: number = 500;
 

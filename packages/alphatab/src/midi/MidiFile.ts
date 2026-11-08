@@ -74,7 +74,9 @@ export class MidiTrack {
 }
 
 /**
- * Represents a midi file with a single track that can be played via {@link IAlphaSynth}
+ * Represents a MIDI file, for example the one alphaTab generates from a score.
+ * It can be played with the player of the API ({@link IAlphaSynth.loadMidiFile})
+ * or written as a standard MIDI file.
  * @public
  */
 export class MidiFile {

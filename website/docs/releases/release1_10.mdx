@@ -40,8 +40,14 @@ The new synthesizer does more work per note than the one in 1.9. All numbers bel
 * On .NET, the code translated from TypeScript now accesses typed arrays directly and uses integer types in the synthesizer's inner loops. The first step cut the synthesis time by 20 to 34 %, the integer types by another 18 to 25 %. On the desktop JVM, the integer types cut the synthesis time by 26 to 31 %. Android devices have not been measured.
 
 :::caution Placeholder
-Bundle sizes and performance budgets for 1.10 are added before the release.
+Performance budgets for 1.10 are added before the release.
 :::
+
+#### player: bundle size
+
+With the new synthesizer, the minified core bundle `alphaTab.core` is 1374 KiB, or 339 KiB with gzip and 275 KiB with Brotli. That is about 81 KiB more than in 1.9, or about 22 KiB with gzip. alphaSynth itself takes about 172 KiB of the minified bundle, or about 43 KiB with gzip. The old synthesizer is no longer part of it.
+
+Both versions were measured the same way: the core bundle built and minified with esbuild for ES2022, compressed with gzip at level 9 and Brotli at quality 11. The files in the npm package are built differently, so their sizes differ from these numbers.
 
 ### Improvements & Bugfixes
 
