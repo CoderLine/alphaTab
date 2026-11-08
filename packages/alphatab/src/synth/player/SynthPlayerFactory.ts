@@ -1,11 +1,11 @@
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import type { Settings } from '@coderline/alphatab/Settings';
-import { SynthPlayerAdapter, type ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
-import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
-import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
+import { type ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
 
 /**
  * Creates the alphasynth outputs of a platform: the synthesis thread host plus,
