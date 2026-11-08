@@ -29,13 +29,19 @@ The facade is the platform-specific glue between the framework-agnostic engine a
 - **Root container and canvas.** `rootContainer` exposes the host's root element. `createCanvasElement` returns the container into which alphaTab appends partial render results.
 - **Lifecycle.** `initialize` receives the `AlphaTabApiBase` and settings when the API boots. `destroy` tears down whatever the facade wired up.
 - **Render output.** `beginAppendRenderResults` and `beginUpdateRenderResults` receive `RenderFinishedEventArgs` batches and translate them into host draw operations. `createWorkerRenderer` returns the `IScoreRenderer` — worker-based if `areWorkersSupported` is true, main-thread otherwise.
-- **Playback pipeline.** `createWorkerPlayer`, `createWorkerAudioExporter`, and `createBackingTrackPlayer` build the synth and export workers. Return `null` where a facility is unavailable.
+- **Playback pipeline.** `createWorkerPlayer`, `createBackingTrackPlayer` and `createExternalMediaPlayer` build the players for the synthesizer, backing tracks and external media; `createWorkerAudioExporter` builds the audio exporter. See [Playback](#playback).
 - **Cursors and highlights.** `createCursors`, `destroyCursors`, `highlightElements`, and `removeHighlights` maintain the moving playback cursor and beat highlights.
 - **Scroll and selection.** `getScrollContainer`, `getOffset`, `scrollToX`, `scrollToY`, `stopScrolling`, `setCanvasOverflow`, and `createSelectionElement` cover auto-scroll behavior and click-drag selection.
 - **Async and threading.** `beginInvoke` marshals work onto the UI thread. `throttle` produces a debounced action used by `resizeThrottle`.
 - **Score and SoundFont ingest.** `load` and `loadSoundFont` accept host-native data objects (file handles, streams) and dispatch to the appropriate importer.
 
 Two events round out the contract: `canRenderChanged` fires once every asset the host needs (fonts, images) is ready, and `rootContainerBecameVisible` fires when a previously hidden root enters the layout.
+
+## Playback {#playback}
+
+alphaTab asks the facade for a player whenever the active [`player.playerMode`](/docs/reference/settings/player/playermode) changes: `createWorkerPlayer` for `EnabledSynthesizer`, `createBackingTrackPlayer` for `EnabledBackingTrack` and `createExternalMediaPlayer` for `EnabledExternalMedia`. Each returns an [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), or `null` where the host does not support that mode; alphaTab then runs without a player. `createExternalMediaPlayer` is part of the interface since 1.10, so facades written for earlier versions must add it.
+
+The players that alphaTab ships are internal to the platform facades. A custom facade on .NET derives from `ManagedUiFacade`, which already creates the synthesizer and external-media players and the audio exporter; the facade only supplies the audio device through `OpenSynthAudioDevice`, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#custom-audio-device). A custom facade on the web has no public way to create these players and returns `null` from the player methods.
 
 ## Show it in code
 
@@ -69,6 +75,11 @@ class CustomUiFacade implements alphaTab.platform.IUiFacade<alphaTab.Settings> {
   public destroy() { /* release host resources */ }
   public createCanvasElement() { /* return host container */ }
   public beginAppendRenderResults(r) { /* draw partial */ }
+
+  // No playback on this host: alphaTab runs without a player.
+  public createWorkerPlayer() { return null; }
+  public createBackingTrackPlayer() { return null; }
+  public createExternalMediaPlayer() { return null; }
   // ...remaining members
 }
 

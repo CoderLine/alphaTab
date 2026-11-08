@@ -1,6 +1,6 @@
 ---
 title: "NAudio (.NET)"
-description: "On .NET, alphaTab routes synthesized samples through NAudio's DirectSound output, with device enumeration exposed via the standard API."
+description: "On .NET, alphaTab plays synthesized samples through NAudio's DirectSound output, with device selection through the standard API and a hook for custom audio devices."
 sidebar_custom_props:
   feature_chapter: backends
   feature_order: 20
@@ -21,7 +21,7 @@ import * as Riffs from '@site/src/tex-riffs';
 The in-browser demo below uses Web Audio because these docs live in a browser. The code snippet on this page applies on the .NET runtime.
 :::
 
-Understanding which backend runs where matters when you cross-compile a shared alphaTab integration to another runtime. On .NET, alphaTab's synth pipeline ends at `NAudioSynthOutput` — a `WaveProvider32` implementation that hands 44.1 kHz stereo float samples to a `DirectSoundOut` device from [NAudio](https://github.com/naudio/NAudio).
+Understanding which backend runs where matters when you cross-compile a shared alphaTab integration to another runtime. On .NET, the synthesizer renders 44.1 kHz stereo float samples on a thread of its own, and the WPF and WinForms controls play them through a `DirectSoundOut` device from [NAudio](https://github.com/naudio/NAudio).
 
 <TransportControls
   tex={Riffs.AMAZING_GRACE}
@@ -30,17 +30,18 @@ Understanding which backend runs where matters when you cross-compile a shared a
 
 ## What runs on the audio thread
 
-`NAudioSynthOutput` extends `NAudio.Wave.WaveProvider32`. Under the hood:
+Playback uses two threads besides the UI thread:
 
-- Samples are buffered through a `CircularSampleBuffer` sized from the `player.bufferTimeInMilliseconds` setting, then multiplied by four to absorb NAudio's own internal buffering.
-- `DirectSoundOut` is initialized with a 40 ms latency target and pulls float samples on demand via `Read`.
-- Every read triggers `samplesPlayed`, which drives the alphaTab position cursor and the `midiEventsPlayed` event.
+- **The synthesis thread** ("alphaSynth worker") runs the sequencer and the synthesizer and writes the rendered audio into a lock-free ring buffer (`SpscAudioSink`). The size of the ring comes from [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds), read when the player is created.
+- **The audio thread** belongs to NAudio. `DirectSoundOut` is opened with a 40 ms latency and pulls samples from the ring whenever it needs them. Pulling never blocks; if the ring runs empty, the device plays silence.
 
-You do not construct `NAudioSynthOutput` yourself — the WPF and WinForms controls wire it up when the player is enabled. What you can configure is which DirectSound device receives the audio.
+Pause, stop and seek are applied inside the ring, so the device keeps running for the lifetime of the player. alphaTab counts only the samples the device has pulled and holds the position back by the device latency. The cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) therefore follow the audio you hear.
+
+You do not create the device yourself: the WPF and WinForms controls open it when the player is enabled. What you can configure is which DirectSound device receives the audio.
 
 ## Selecting an output device
 
-`AlphaTabApi.EnumerateOutputDevices` returns every DirectSound sink except the null GUID. `SetOutputDevice` tears down the current `DirectSoundOut` and rebuilds it against the chosen device, so live switching is supported.
+`AlphaTabApi.EnumerateOutputDevices` returns every DirectSound playback device except the null GUID, with the system default flagged. `SetOutputDevice` closes the current `DirectSoundOut` and opens it again on the chosen device, so you can switch devices while the song plays.
 
 ## Show it in code
 
@@ -66,10 +67,34 @@ api.PlayerReady.On(async () =>
 
 `GetAlphaTabApi()` is a placeholder for the platform-specific step of obtaining the API instance — on .NET you get one from the `AlphaTab` WPF control or the WinForms host you embedded.
 
+## Custom audio device {#custom-audio-device}
+
+A host other than WPF or WinForms (for example Avalonia or MAUI) derives its own facade from `ManagedUiFacade` and overrides `OpenSynthAudioDevice`. alphaTab calls it once for every player and passes the ring buffer and the sample rate. Return an `ISynthAudioDevice` that pulls from the ring in its audio callback; return `null` and the player renders without playing anything (the default).
+
+```csharp
+using AlphaTab.AlphaSynth.Platform;
+using AlphaTab.Platform.CSharp;
+
+internal class MyHostUiFacade : ManagedUiFacade<MyHostControl>
+{
+    protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
+    {
+        // MyAudioDevice opens a stereo float stream at sampleRate. Its audio callback calls
+        // sink.Read(buffer, offset, frames), which fills interleaved stereo frames and never blocks.
+        // It sets sink.OutputLatencyFrames to the latency of its own buffer.
+        return new MyAudioDevice(sink, sampleRate);
+    }
+
+    // ...the other members of ManagedUiFacade
+}
+```
+
+The device must keep pulling while the player is paused or stopped, because positions only advance while it pulls. alphaTab disposes it when the player is destroyed.
+
 ## Where to look next
 
-- [Audio buffer size](audio-buffer-size) — how `bufferTimeInMilliseconds` maps onto the NAudio buffer count.
+- [Audio buffer size](audio-buffer-size) — how much audio the synthesizer renders ahead.
 - [Selecting an output device (Web)](selecting-an-output-device) — the same shape of API on the browser side.
 - [Web Audio and AudioWorklet](web-audio-and-audioworklet) and [AudioTrack (Android)](audiotrack-android) — the sibling backends on the other runtimes.
 - [`api.enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) and [`api.setOutputDevice`](/docs/reference/api/setoutputdevice) — the routing API in the reference.
-- [`NAudioSynthOutput`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Windows/NAudioSynthOutput.cs) source on GitHub.
+- [`DirectSoundSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Windows/DirectSoundSynthDevice.cs) source on GitHub, the device the WPF and WinForms controls use.

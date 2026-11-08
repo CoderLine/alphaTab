@@ -15,9 +15,9 @@ import { TransportControls } from '@site/src/components/PlaySync';
 import * as Riffs from '@site/src/tex-riffs';
 
 
-Every note you hear from alphaTab is synthesized on the fly — there are no pre-rendered instrument recordings in the box. alphaTab converts the score into MIDI, feeds that stream to a built-in software synthesizer that plays samples from a SoundFont 2 (`.sf2`) file, and mixes the synth output into the platform's audio backend. Swap in a high-quality sampled piano, a genre-tuned drum kit, or a guitar amp emulation and the same pipeline produces very different audio.
+Every note you hear from alphaTab is synthesized on the fly — there are no pre-rendered instrument recordings in the box. alphaTab converts the score into MIDI, feeds that stream to a built-in software synthesizer that plays samples from a SoundFont 2 (`.sf2`) or SoundFont 3 (`.sf3`) file, and hands the synth output to the platform's audio backend. Swap in a high-quality sampled piano, a genre-tuned drum kit, or a guitar amp emulation and the same pipeline produces very different audio.
 
-The current synthesizer implementation is derived from [TinySoundFont](https://github.com/schellingb/TinySoundFont) — a huge thanks to Bernhard Schelling and the TinySoundFont contributors whose work made the initial synth possible. A next-generation synthesizer is in active development; both share the same public API surface, so anything on this page continues to hold when the new engine ships.
+The synthesizer, alphaSynth, is written for alphaTab and follows the SoundFont 2.04 specification and the General MIDI and GS standards. Up to version 1.9, alphaTab's synthesizer was derived from [TinySoundFont](https://github.com/schellingb/TinySoundFont) — a huge thanks to Bernhard Schelling and the TinySoundFont contributors whose work made the first synth possible.
 
 <TransportControls
   tex={Riffs.PACHELBEL_CANON}
@@ -29,8 +29,8 @@ The current synthesizer implementation is derived from [TinySoundFont](https://g
 Every note you hear passes through four stages:
 
 1. **Score to MIDI.** alphaTab generates a MIDI stream from the loaded score — one channel per track, with pitch bends, program changes, and metronome events layered in.
-2. **MIDI to sample buffers.** TinySoundFont looks up the requested MIDI program and note in the loaded SoundFont, plays back the matching sample zone, and applies the SoundFont's envelope, filter, and modulation curves.
-3. **Sample buffers to the audio backend.** The synth hands finished PCM chunks (`bufferTimeInMilliseconds` worth at a time) to a platform-specific output.
+2. **MIDI to sample buffers.** alphaSynth looks up the requested MIDI program and note in the loaded SoundFonts, plays back the matching sample zones, and applies the SoundFont's envelopes, LFOs, low-pass filter and modulators, followed by reverb and chorus. It runs in a Web Worker on the browser and on a thread of its own on .NET and Android.
+3. **Sample buffers to the audio backend.** The synth renders ahead of the playback position, up to half of `bufferTimeInMilliseconds` on the web and up to the full buffer time on .NET and Android, and hands the audio to a platform-specific output.
 4. **The backend drives the speakers.** Web Audio through an AudioWorklet on the browser, `NAudio` on .NET, `AudioTrack` on Android.
 
 Everything upstream of stage 3 is portable across platforms. The backend at stage 4 is the only piece that swaps out per runtime.

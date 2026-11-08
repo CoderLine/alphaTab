@@ -28,7 +28,9 @@ Latency-sensitive scenarios pull the buffer down: on iOS or a mobile browser und
 - **Lower it** (`100`-`250` ms) when you need responsive live tweaks — volume sliders, per-track mute buttons, real-time output-device switches. Users hear changes almost immediately.
 - **Raise it** (`750`-`1500` ms) when you see or hear crackling on lower-end devices, mobile browsers under heavy scroll load, or shared hosts that starve the audio thread. The synth builds a larger cushion against dropouts.
 
-You can change the value at any time; the synth honors the new size on its next buffer fill. There is no reload needed.
+alphaTab reads the value when it creates the player, so set it in the settings you create the API with. Changing it later and calling `api.updateSettings()` does not resize the buffer of the running player.
+
+On the web, the synthesizer keeps about half of the buffer time rendered ahead of the playback position; on .NET and Android, the buffer time is the size of the ring buffer between the synthesis thread and the audio device.
 
 ## What "latency" means here
 
@@ -44,21 +46,10 @@ const api = new alphaTab.AlphaTabApi(container, {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    // Read once, when the player is created.
     bufferTimeInMilliseconds: 250,
   },
 });
-
-// Drop the buffer further when the user opens the mixer for live tweaks.
-function enterMixerMode() {
-  api.settings.player.bufferTimeInMilliseconds = 100;
-  api.updateSettings();
-}
-
-// Restore the safer default on constrained hardware or when the mixer closes.
-function exitMixerMode() {
-  api.settings.player.bufferTimeInMilliseconds = 500;
-  api.updateSettings();
-}
 ```
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
@@ -67,5 +58,5 @@ function exitMixerMode() {
 
 - [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds) in the settings reference.
 - [Selecting an output device](selecting-an-output-device) — routing decisions that interact with buffer sizing.
-- [Web Audio and AudioWorklet](web-audio-and-audioworklet) — the browser backend that consumes the buffered samples.
+- [Web Audio and AudioWorklet](web-audio-and-audioworklet), [NAudio (.NET)](naudio-net) and [AudioTrack (Android)](audiotrack-android) — the backends that consume the buffered samples.
 - [The MIDI event stream](midi-event-stream) — the buffer size directly governs how far behind the audio the event notifications arrive.

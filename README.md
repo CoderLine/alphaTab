@@ -116,5 +116,5 @@ alphaTab is licensed under the [Mozilla Public License 2.0](https://github.com/C
 ## Thanks
 
 - [BrowserStack](https://www.browserstack.com) for a free plan to test alphaTab on all browsers and operating systems.
-- [Bernhard Schelling](https://github.com/schellingb/TinySoundFont), author of TinySoundFont, and [Steve Folta](https://github.com/stevefolta/SFZero), author of SFZero, whose work forms the core of alphaTab's synthesizer.
+- [Bernhard Schelling](https://github.com/schellingb/TinySoundFont), author of TinySoundFont, and [Steve Folta](https://github.com/stevefolta/SFZero), author of SFZero, whose work formed the core of alphaTab's synthesizer up to version 1.9.
 - Everyone who [contributes code](https://github.com/CoderLine/alphaTab/graphs/contributors), reports bugs and suggests features.

@@ -1,0 +1,89 @@
+---
+title: v1.10
+---
+
+## 1.10.0
+
+This release replaces alphaTab's synthesizer. The new engine, alphaSynth, is written from scratch for alphaTab and follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9. It plays on the web, on .NET and on Android from the same code. The player API stays the same, but a few low-level types and hooks for custom integrations are removed, and playback sounds different. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecation and the changed behaviour.
+
+### Player
+
+#### player: a new synthesizer
+
+alphaTab still turns the score into MIDI and plays it with a SoundFont, but the synthesizer that renders the audio is new. Compared with 1.9 it adds:
+
+* the SoundFont 2 modulators, including the ten default modulators of the specification, so velocity, the modulation wheel, channel pressure and the other controllers shape the sound as the SoundFont author intended;
+* reverb and chorus. Every channel starts with the GS default reverb send, so playback sounds less dry than in 1.9;
+* portamento, the sostenuto pedal and the GM and GS system messages: GM and GS reset, the GS reverb and chorus types and the GS drum channel assignment;
+* 24-bit samples of SoundFont 2.04 files.
+
+With SF3 SoundFonts, alphaTab decodes only the instruments the song uses, in small steps in the background that keep the player responsive.
+
+Pausing and the end of the song fade the audio out over 80 ms instead of cutting it off. The playback position and the [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) event follow the audio that has actually been played, also when the output device buffers audio of its own.
+
+The API you use for playback is unchanged: [`PlayerMode`](/docs/reference/types/playermode), the playback methods and events of the [API](/docs/reference/api), [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), sync points, backing tracks, external media and [audio export](/docs/reference/api/exportaudio) work as before. Projects that only use these need no code changes, but they should listen to their songs again: with the new engine, the same SoundFont sounds different, and exported audio differs too.
+
+The synthesizer is part of alphaTab's core bundle. There is no separate package to install.
+
+#### player: synthesis in a worker, without SharedArrayBuffer
+
+In the browser, alphaSynth renders the audio in a Web Worker and sends it straight to the Audio Worklet over a message channel. The page only passes control messages, so a busy main thread no longer starves the audio. No `SharedArrayBuffer` is involved, so the page needs no cross-origin isolation. Where Audio Worklets are not available, for example outside a secure context, alphaTab falls back to a ScriptProcessor, as [`player.outputMode`](/docs/reference/settings/player/outputmode) describes. On .NET and Android, the synthesizer runs on a thread of its own and the audio device pulls the audio from a lock-free buffer.
+
+#### player: performance
+
+The new synthesizer does more work per note than the one in 1.9. All numbers below were measured on a development machine (8 cores, Linux, Node.js 24, .NET and the desktop JVM) and vary with the hardware and the load of the machine.
+
+* In real songs, synthesis with reverb and chorus takes between 0.2 % and 7.4 % of one CPU core in Node.js; the 7.4 % is a dense song with up to 208 voices at the same time.
+* For the same notes without effects, alphaSynth needs 1.6 (64 voices) to 1.7 (256 voices) times the CPU time of 1.9's synthesizer. About a third of the difference comes from features the old synthesizer did not have, such as the modulators and a volume envelope that is computed for every sample.
+* During the work on 1.10, alphaSynth got faster without changing the audio by a single sample: 64 voices need 18 to 28 % less CPU time, 256 voices 15 to 23 % less, depending on whether effects are on.
+* Released notes now end once they have faded by 70 dB (see [Behaviour changes](#behaviour-changes)), which saves another 5 to 20 % in real songs.
+* On .NET, the code translated from TypeScript now accesses typed arrays directly and uses integer types in the synthesizer's inner loops. The first step cut the synthesis time by 20 to 34 %, the integer types by another 18 to 25 %. On the desktop JVM, the integer types cut the synthesis time by 26 to 31 %. Android devices have not been measured.
+
+:::caution Placeholder
+Bundle sizes and performance budgets for 1.10 are added before the release.
+:::
+
+### Improvements & Bugfixes
+
+* player: with sync points, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) reports a new tempo from the tick of the tempo change on, and its `modifiedTempo` no longer keeps an outdated value. A seek lands on the requested tick instead of one tick after it.
+* player: .NET orders events on the same tick in the same way as the web, because its array sort is now stable like JavaScript's. Before, a note could start before the program or bank change on the same tick.
+* platform: in the Kotlin library, `DoubleList.splice` removed the wrong elements when it deleted elements at the start or in the middle of a list.
+
+### Upgrade Notes
+
+#### Removed types and hooks
+
+The old synthesizer and its outputs are removed on all platforms.
+
+* `alphaTab.synth.AlphaSynth`, `alphaTab.synth.AlphaSynthBase` and `alphaTab.synth.IAlphaSynthAudioExporter` are removed. They were part of the public typings on all platforms. Use the player of the API ([`api.player`](/docs/reference/api/player) and the playback methods of the API) and [`api.exportAudio`](/docs/reference/api/exportaudio) instead.
+* `AlphaSynthWebWorkerApi`, `AlphaSynthWebAudioOutputBase`, `AlphaSynthScriptProcessorOutput`, `AlphaSynthAudioWorkletOutput` and `CircularSampleBuffer` are removed from the `alphaTab.synth` namespace of the JavaScript bundle. They were not part of the typings, but code could reach them at runtime.
+* There is no longer a public way to create a synthesizer without the API object. The [low-level API guide](/docs/guides/lowlevel-apis#playing-files) describes what remains.
+* The Audio Worklet processor is registered under the name `'alphasynth'` instead of `'alphatab'`. This only matters if your code creates the worklet node itself or checks the registered name. The page, the worker and the worklet must load the same alphaTab version.
+* [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) stays for compatibility, but alphaTab no longer pushes samples through it: the synthesizer delivers its audio to the platform's audio device itself. Custom outputs that implemented `ISynthOutput` to receive samples no longer receive any.
+
+#### Custom UI facades
+
+* [`IUiFacade`](/docs/reference/types/platform/iuifacade) has a new member `createExternalMediaPlayer(): IAlphaSynth | null`, which creates the player for [`PlayerMode.EnabledExternalMedia`](/docs/reference/types/playermode). Custom facades must implement it. Return `null` if your host does not support external media; alphaTab then runs without a player in that mode. The facades that ship with alphaTab implement it. See [Custom UI facade](/docs/features/extend/custom-ui-facade#playback).
+* .NET: `ManagedUiFacade.CreateSynthOutput()` is removed. A facade that derives from `ManagedUiFacade` overrides the new `protected virtual ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)` instead and returns a device that pulls the audio from `sink`. Without an override, the player runs but plays no sound. The WinForms and WPF facades return a DirectSound device. See [NAudio (.NET)](/docs/features/play-sync/naudio-net#custom-audio-device).
+* .NET: `NAudioSynthOutput` is removed. The WinForms and WPF controls play through NAudio's DirectSound output as before; there is nothing to change if you use them.
+* Android: the old audio output classes (`AndroidSynthOutput`, `AndroidAudioWorker` and the synthesizer worker thread) are removed. They were internal, so no public Kotlin API changes apart from the removed types above.
+
+#### Deprecations
+
+The deprecated member still works.
+
+* [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) has no effect. The synthesizer reports the played position itself. The setting stays so that existing settings objects and JSON configurations remain valid.
+
+#### Behaviour changes
+
+* Playback and exported audio sound different with the same SoundFont, mainly because of the modulators, the default reverb and the new volume envelope. The peak level of an exported song can differ; on our test song it is lower than in 1.9.
+* A released note ends once it has faded by 70 dB, not at the 96 dB of the SoundFont specification. An automatic check on five songs, with and without effects, confirms that the difference is far below what can be heard: it peaks below −60 dBFS, and in every short window it stays at least 30 dB below the music or below −90 dBFS.
+* Bank select messages keep their meaning from 1.9: alphaTab writes 14-bit bank numbers (CC 0 and CC 32), and percussion stays on bank 128.
+* In backing-track and external-media mode, alphaTab runs a synthesis worker (on .NET and Android a thread) that plays no audio. It keeps the position, the beat cursor and the MIDI events in step with the media.
+* [`player.outputMode`](/docs/reference/settings/player/outputmode): `PlayerOutputMode.WebAudioAudioWorklets` uses the Audio Worklet where the browser offers it and otherwise the ScriptProcessor; `PlayerOutputMode.WebAudioScriptProcessor` always uses the ScriptProcessor. In both modes, the audio is rendered in the worker.
+* .NET outside Windows: the render engine `"gdi"` is no longer registered, because System.Drawing works only on Windows on .NET 6 and later. A setting that asks for `"gdi"` falls back to the default render engine.
+
+#### Package changes
+
+* NuGet: the `AlphaTab` package targets `netstandard2.0` and `net8.0`. Apps on .NET 8 and later get the `net8.0` build, which relies on the span and memory APIs built into the platform. The `netstandard2.0` build, which .NET Framework, .NET versions before 8, Mono and Unity use, depends on `System.Memory` (and with it on `System.Runtime.CompilerServices.Unsafe`) in addition to `Microsoft.CSharp`. The `net8.0` build needs neither.
+* Android: the AAR grows by about 18 % (5.3 MB to 6.3 MB), because it contains collection classes for integer and float values that the synthesizer's translated code uses.
