@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Dead-weight removal experiments (WP D3). Each experiment copies packages/alphasynth/{src,package.json} into
-// out/d3-exp/<id>/node_modules/@coderline/alphasynth, applies source/package.json edits to that copy only, bundles
+// packages/alphasynth-bench/out/size-experiments/<id>/node_modules/@coderline/alphasynth, applies source/package.json edits to that copy only, bundles
 // every entry + consumer scenario (esbuild and vite/rollup, minified) and reports gzip deltas against an unmodified copy.
-// Writes docs/audit/wp/D3/evidence/experiments.{json,md}; removes out/d3-exp afterwards unless --keep.
+// Writes out/size-experiments-report/experiments.{json,md}; removes out/size-experiments afterwards unless --keep (both under packages/alphasynth-bench, gitignored).
 // Usage: node packages/alphasynth-bench/size/experiments/run-all.mjs [--keep] [--no-vite]
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -16,8 +16,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const BENCH = resolve(HERE, '../..');
 const REPO = resolve(BENCH, '../..');
 const PKG = join(REPO, 'packages/alphasynth');
-const EXP_ROOT = join(REPO, 'out/d3-exp');
-const EVIDENCE = join(REPO, 'docs/audit/wp/D3/evidence');
+const EXP_ROOT = join(BENCH, 'out/size-experiments');
+const EVIDENCE = join(BENCH, 'out/size-experiments-report');
 const ALPHATAB_ROOT = REPO;
 const requireFromBench = createRequire(join(BENCH, 'package.json'));
 const KEEP = process.argv.includes('--keep');
@@ -266,7 +266,7 @@ function scenarios() {
     return list.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Copies the package (src + package.json) and scenarios into out/d3-exp/<id>, then applies the transforms. */
+/** Copies the package (src + package.json) and scenarios into out/size-experiments/<id>, then applies the transforms. */
 function prepare(exp) {
     const dir = join(EXP_ROOT, exp.id);
     rmSync(dir, { recursive: true, force: true });

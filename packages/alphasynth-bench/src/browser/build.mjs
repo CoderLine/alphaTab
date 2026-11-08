@@ -43,5 +43,5 @@ export async function buildWorker(root, outDir) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const args = process.argv.slice(2);
     const get = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-    await buildWorker(resolve(get('--root', repo)), resolve(get('--out', resolve(repo, 'out/C3/site'))));
+    await buildWorker(resolve(get('--root', repo)), resolve(get('--out', resolve(here, '../../out/browser-site'))));
 }

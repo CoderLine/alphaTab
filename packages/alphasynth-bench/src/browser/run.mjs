@@ -28,7 +28,7 @@ const runs = Number(get('--runs', quick ? 1 : 3));
 const songSeconds = Number(get('--song-seconds', quick ? 4 : 20));
 const mode = get('--mode', 'page');
 const noSong = flag('--no-song');
-const siteDir = resolve(repo, 'out/C3', `site-${label}`);
+const siteDir = resolve(here, '../../out', `browser-site-${label}`);
 const SF2 = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf2');
 const MIDI = resolve(repo, 'packages/comparison/test-data/Bad Apple feat. nomico (s__msgs).mid');
 

@@ -17,7 +17,7 @@ const args = process.argv.slice(2);
 const flag = k => args.includes(k);
 const get = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const quick = flag('--quick');
-const siteDir = resolve(repo, 'out/FX3/transport-site');
+const siteDir = resolve(here, '../../../out/transport-site');
 const SF2 = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf2');
 const src = resolve(repo, 'packages/alphasynth/src');
 

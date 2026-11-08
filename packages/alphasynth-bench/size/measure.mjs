@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Bundle-size measurement for every alphasynth entry and consumer scenario (WP D1).
-// Writes docs/audit/size/sizes.json + sizes.md; bundles and metafiles go to out/size/ (gitignored).
+// Writes sizes.json, sizes.md, the bundles and the metafiles to packages/alphasynth-bench/out/size/ (gitignored).
 // Usage: node packages/alphasynth-bench/size/measure.mjs [--no-alphatab]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,8 +15,7 @@ const BENCH = resolve(HERE, '..');
 const REPO = resolve(BENCH, '../..');
 const SRC = join(REPO, 'packages/alphasynth/src');
 const DIST = join(REPO, 'packages/alphasynth/dist');
-const OUT = join(REPO, 'out/size');
-const DOCS = join(REPO, 'docs/audit/size');
+const OUT = join(BENCH, 'out/size');
 const ALPHATAB = join(REPO, 'packages/alphatab');
 const requireFromBench = createRequire(join(BENCH, 'package.json'));
 
@@ -399,7 +398,6 @@ function renderMarkdown(data) {
 
 async function main() {
     mkdirSync(OUT, { recursive: true });
-    mkdirSync(DOCS, { recursive: true });
     const { build, version: viteVersion } = await import(requireFromBench.resolve('vite'));
     const rollupVersion = JSON.parse(readFileSync(requireFromBench.resolve('rollup/package.json'), 'utf8')).version;
     const commit = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD']).toString().trim();
@@ -448,11 +446,11 @@ async function main() {
         },
         alphaTab: await alphaTabFootprint()
     };
-    writeFileSync(join(DOCS, 'sizes.json'), `${JSON.stringify(data, null, 2)}\n`);
-    writeFileSync(join(DOCS, 'sizes.md'), renderMarkdown(data));
+    writeFileSync(join(OUT, 'sizes.json'), `${JSON.stringify(data, null, 2)}\n`);
+    writeFileSync(join(OUT, 'sizes.md'), renderMarkdown(data));
     const bad = targets.filter(t => t.esbuild.violations.length > 0).map(t => t.name);
     console.log(
-        `wrote ${relative(REPO, join(DOCS, 'sizes.json'))}, sizes.md; scenarios with unexpected modules: ${bad.join(', ') || 'none'}`
+        `wrote ${relative(REPO, join(OUT, 'sizes.json'))}, sizes.md; scenarios with unexpected modules: ${bad.join(', ') || 'none'}`
     );
 }
 

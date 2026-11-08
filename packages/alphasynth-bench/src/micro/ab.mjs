@@ -2,6 +2,7 @@
 // packages/alphasynth/src carries a prototype patch. Rounds alternate ABBA so drift from other
 // load on the machine hits both sides equally; the reported number is the median per-round B/A ratio.
 // Usage: node packages/alphasynth-bench/src/micro/ab.mjs --wt out/c5-wt [--rounds 6] [--fx 0,1] [--diff] [--label x] [--out file.json]
+// --diff writes the PCM dumps of both sides to packages/alphasynth-bench/out/ab-diff (gitignored).
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -99,7 +100,7 @@ for (const fx of fxList) {
 }
 
 if (process.argv.includes('--diff')) {
-    const dir = join(repo, 'out/C5/diff');
+    const dir = join(benchA, 'out/ab-diff');
     mkdirSync(dir, { recursive: true });
     for (const fx of fxList) {
         const fa = join(dir, `A-fx${fx}.f32`);

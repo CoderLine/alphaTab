@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Per-module / per-folder size attribution for alphasynth bundles (WP D2).
-// Writes docs/audit/size/attribution.md + docs/audit/wp/D2/evidence/attribution.json; bundles, sourcemaps and treemaps go to out/size/ (gitignored).
+// Writes attribution.md, attribution.json, the bundles, sourcemaps and treemaps to packages/alphasynth-bench/out/size/ (gitignored).
 // Usage: node packages/alphasynth-bench/size/attribution/attribute.mjs [--no-treemap]
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,9 +16,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const BENCH = resolve(HERE, '../..');
 const REPO = resolve(BENCH, '../..');
 const SRC = join(REPO, 'packages/alphasynth/src');
-const OUT = join(REPO, 'out/size');
-const DOCS = join(REPO, 'docs/audit/size');
-const EVIDENCE = join(REPO, 'docs/audit/wp/D2/evidence');
+const OUT = join(BENCH, 'out/size');
 const D1_SCENARIOS = join(BENCH, 'size/scenarios');
 const requireFromBench = createRequire(join(BENCH, 'package.json'));
 const noTreemap = process.argv.includes('--no-treemap');
@@ -725,7 +723,6 @@ function engineOnlyCheck(a) {
 
 async function main() {
     mkdirSync(join(OUT, 'attribution'), { recursive: true });
-    mkdirSync(DOCS, { recursive: true });
     const commit = execFileSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD']).toString().trim();
     const results = [];
     for (const t of TARGETS) {
@@ -746,11 +743,10 @@ async function main() {
         mainThreadProbe: await mainThreadProbe(),
         treemaps: noTreemap ? [] : await treemaps()
     };
-    mkdirSync(EVIDENCE, { recursive: true });
-    writeFileSync(join(EVIDENCE, 'attribution.json'), `${JSON.stringify(data, null, 2)}\n`);
-    writeFileSync(join(DOCS, 'attribution.md'), renderMarkdown(data));
+    writeFileSync(join(OUT, 'attribution.json'), `${JSON.stringify(data, null, 2)}\n`);
+    writeFileSync(join(OUT, 'attribution.md'), renderMarkdown(data));
     console.log(
-        `wrote docs/audit/size/attribution.md, docs/audit/wp/D2/evidence/attribution.json; treemaps: ${data.treemaps.join(', ') || 'none'}`
+        `wrote ${relative(REPO, join(OUT, 'attribution.md'))}, attribution.json; treemaps: ${data.treemaps.join(', ') || 'none'}`
     );
 }
 
