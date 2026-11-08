@@ -192,7 +192,7 @@ public class DoubleList : IDoubleIterable {
                 _items,
                 start.toInt(),
                 firstAfterDelete,
-                itemsAfterDelete
+                firstAfterDelete + itemsAfterDelete
             )
         }
         this._size -= deleteCount.toInt()
