@@ -3,6 +3,7 @@ import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { NumericConversion } from '../numeric/NumericConversion';
+import { NumericKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode, shouldSkip } from '../TransformerHelpers';
 import { visitFunctionDeclaration } from './Functions';
 
@@ -146,6 +147,8 @@ export function visitVariableDeclaration(
         variableStatement.name = s.name.text;
         if (cs.isCatchClause(parent)) {
             variableStatement.type = csf.typeReference(variableStatement, state.context.makeExceptionType(), s);
+        } else if (state.context.numericKinds.inferredKindOf(s) === NumericKind.Int32) {
+            variableStatement.type = csf.primitiveType(variableStatement, cs.PrimitiveType.Int, s);
         } else {
             variableStatement.type = createLazyTypeRef(
                 state.context,

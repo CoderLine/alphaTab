@@ -39,7 +39,7 @@ namespace AlphaTab
         public double Sum(double n)
         {
             double total = 0;
-            for (double i = 0;i < n;i++)
+            for (int i = 0;i < n;i++)
             {
                 total += i;
             }

@@ -71,7 +71,7 @@ internal class FamilyCollections
     /**
      */
     public fun read(k: Int): Int{
-        var first: Int = this.counts[(k).toInt()]
+        var first: Int = this.counts[k]
         var total: Int = this.totals.get("a") ?: 0
         return first + total + this.bytes[(0).toInt()].toInt()
     }

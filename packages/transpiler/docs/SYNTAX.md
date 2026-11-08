@@ -159,9 +159,17 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `uint32` | `uint` | `UInt` | `uint32` |
 | `float32` | `float` | `Float` | `double` |
 
-Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`), in callback signatures and with `| null`. Unannotated locals stay `number`. In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
+Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`), in callback signatures and with `| null`. Unannotated locals stay `number`, except `for` loop counters (below). In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
 
 Code is written as in C#: where C# needs a cast, the TypeScript writes `x as T`.
+
+**Loop counters.** A `for` loop counter without a written type is an `int32` (`for (int i = 0; …)` / `var i: Int = 0`) when all of these hold:
+- it is declared with `let` in the loop's initializer, and its initializer is an `int32` value: an integer literal, an `int32` or narrow family value, a bit operation (`x | 0`), or `int32` arithmetic (`i + 1` of an outer counter);
+- it is written only by the loop's incrementor, through `i++`, `i--`, `++i`, `--i`, `i += e` or `i -= e` with `e` an `int32` value (several counters: `i++, j--`);
+- no closure (arrow function, function expression, class) inside the loop refers to it;
+- every other variable of the same declaration list qualifies too (`for (let i = 0, n = arr.length; …)` stays `number`, as C# declares the list with one type).
+
+Everything else stays `number`: `let i = count - 1` with a `number` `count`, a non-integer step (`i += 0.5`, `i += this.ratio`), `i *= 2`, an assignment in the body, a written `let i: number = 0`. The counter then follows the family rules above: `typed[i]` uses `GetAt`/`SetAt`, `arr[i]` drops the `(int)` cast, `i / 2` and `i % n` compute in double, and passing it to a `number` parameter, field or string widens it. Where the parameter has no numeric type on the targets (a type parameter of the called function, `unknown`, `any`, a union), and in a truthiness test, the counter is converted to `double` explicitly. A source root (`SourceRoot.inferLoopCounters`) or the project (`ProjectLayout`'s `inferLoopCounters`) can switch the inference off; both default to on.
 
 | Construct | Emitted |
 |---|---|
@@ -176,7 +184,8 @@ Code is written as in C#: where C# needs a cast, the TypeScript writes `x as T`.
 | `i == d` (integer vs `number`) | `i.toDouble() == d` in Kotlin |
 | `x as int16` (and the other integer types) | checked cast `(short)x` / `x.toShort()`; a `number` operand goes through `int` |
 | `Math.fround(x) as float32` | `(float)x` / `x.toFloat()` |
-| `typed[k]` with an `int32`/narrow index `k` | `GetAt(k)` / `getAt(k)` in the element's type |
+| `typed[k]` with an `int32`/narrow index `k` | `GetAt(k)` / `getAt(k)` in the element's type (a narrow `k` widened to `int`) |
+| `arr[k]` (array) with an `int32` index `k` | `arr[k]`, no `(int)` cast |
 | `typed[k] = v` (statement) | `SetAt(k, v)` narrowing as JS stores: `unchecked((short)v)` / `v.toShort()` |
 | `typed[k] op= v` with side-effect-free `typed`/`k` | `SetAt(k, (T)(GetAt(k) op v))`; otherwise the indexer |
 | `typed.length` compared to or stored into an `int32` | `IntLength` / `intLength` |
@@ -265,5 +274,5 @@ alphaTab ships hand-written C# and Kotlin implementations of a **subset** of the
 | `test/fixtures/expressions/binary/` | Integer bit-ops with wrapping, compound bit-op assignment, arithmetic, string+number concat, `in`, `instanceof` |
 | `test/fixtures/types/builtins/` | `Array<T>`, `number[]`, `Map<K,V>`, `Iterable<T>`, `async`/`Promise<T>`, `length` property |
 | `test/fixtures/types/nullable-and-union/` | `T \| null`, `T \| undefined`, `??`, `!`, optional chaining `?.`, literal union |
-| `test/fixtures/types/integers/` | Numeric family types: slots, arithmetic, bit operations, comparisons, casts, typed-array accessors, collections/callbacks/nullable, shadowed alias; negative fixtures for casts and the public API |
+| `test/fixtures/types/integers/` | Numeric family types: slots, arithmetic, bit operations, comparisons, casts, typed-array accessors, collections/callbacks/nullable, shadowed alias, loop-counter inference (with the counters that stay `number`); negative fixtures for casts and the public API |
 | `test/fixtures/types/primitives/` | All primitive type mappings (`bool`, `string`, `number` as `double`/`int` via `@target int`, `void`, `object`) |

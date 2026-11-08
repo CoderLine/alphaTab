@@ -303,10 +303,18 @@ export class NumericConversion {
     }
 
     /**
-     * The index of an array or typed-array access: `(int)(index)`. The cast is emitted for
-     * every index, as every index is a `double` on the targets.
+     * The index of an array or typed-array access: `(int)(index)`, as a `number` index is a
+     * `double` on the targets; an `int32` index stays as it is.
      */
-    public static toArrayIndex(parent: cs.Node, index: cs.Expression, tsIndex: ts.Expression): cs.Expression {
+    public static toArrayIndex(
+        state: AstTransformer,
+        parent: cs.Node,
+        index: cs.Expression,
+        tsIndex: ts.Expression
+    ): cs.Expression {
+        if (state.context.numericKinds.familyKindOf(tsIndex) === NumericKind.Int32) {
+            return index;
+        }
         const cast = csf.castExpression(
             parent,
             csf.primitiveType(null!, cs.PrimitiveType.Int),
@@ -412,7 +420,7 @@ export class NumericConversion {
 
     /** `expression` with the implicit widening from `from` to `to`, or unchanged if there is none. */
     public static widen(expression: cs.Expression, from: NumericKind, to: NumericKind): cs.Expression {
-        if (NumericConversion.isImplicitWidening(from, to)) {
+        if (NumericConversion.isImplicitWidening(from, to) && !NumericConversion._isWidenedTo(expression, to)) {
             return NumericConversion.familyCast(expression, to, true);
         }
         return expression;
@@ -472,6 +480,9 @@ export class NumericConversion {
         const value = kinds.familyKindOf(tsExpression);
         if (value === NumericKind.None || value === slot) {
             return expression;
+        }
+        if (slot === NumericKind.Double && kinds.isUntypedNumberArgument(tsExpression)) {
+            return NumericConversion.familyCast(expression, NumericKind.Double, false);
         }
         return NumericConversion.widen(expression, value, slot);
     }
@@ -794,7 +805,7 @@ export class NumericConversion {
             NumericConversion.markLiteral(value, NumericKind.Int32);
             valueKind = NumericKind.Int32;
         }
-        if (valueKind === elementKind) {
+        if (valueKind === elementKind || NumericConversion._isWidenedTo(value, elementKind)) {
             return value;
         }
         if (NumericConversion.isImplicitWidening(valueKind, elementKind)) {
@@ -808,6 +819,16 @@ export class NumericConversion {
             return NumericConversion.familyCast(truncated, elementKind, false, true);
         }
         return NumericConversion.familyCast(value, elementKind, false, true);
+    }
+
+    /** Whether `expression` already is the implicit widening to `kind` (of a value converted at its slot). */
+    private static _isWidenedTo(expression: cs.Expression, kind: NumericKind): boolean {
+        return (
+            cs.isCastExpression(expression) &&
+            expression.isImplicit === true &&
+            cs.isPrimitiveTypeNode(expression.type) &&
+            expression.type.type === primitiveTypeOfKind(kind)
+        );
     }
 
     private static _fits(value: number, kind: NumericKind): boolean {

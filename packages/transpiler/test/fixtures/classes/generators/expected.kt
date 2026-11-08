@@ -53,10 +53,10 @@ public class Generators
      */
     public fun range(n: Double): kotlin.collections.Iterator<Double> = iterator{
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < n){
-                yield(i)
+                yield(i.toDouble())
                 i++
             }
         }

@@ -84,7 +84,7 @@ internal class FamilyTypedArrays
     public fun compound(left: alphaTab.core.ecmaScript.Float32Array, i16: alphaTab.core.ecmaScript.Int16Array, j: Int, x: Double, next: (() -> Int)): Unit{
         left.setAt(j, (left.getAt(j).toDouble() + x).toFloat())
         i16.setAt(j, (i16.getAt(j).toInt() - 1).toShort())
-        i16[(next()).toInt()] += 1.0
+        i16[next()] += 1.0
     }
     
     /**

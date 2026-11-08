@@ -19,9 +19,10 @@ const compilerOptions = {
 
 /**
  * Two projects with the same package-local `test/*` alias: `main` (the transpiled project) and `ext`,
- * whose `src/engine` and `test/engine` folders are additional source roots.
+ * whose `src/engine` and `test/engine` folders are additional source roots. `inferLoopCounters` is the
+ * loop-counter inference switch of `main` and of the `src/engine` root.
  */
-function createWorkspace(root: string) {
+function createWorkspace(root: string, inferLoopCounters = true) {
     const write = (file: string, content: string) => {
         fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
         fs.writeFileSync(path.join(root, file), content);
@@ -29,9 +30,10 @@ function createWorkspace(root: string) {
     for (const project of ['main', 'ext']) {
         write(`${project}/tsconfig.json`, JSON.stringify({ compilerOptions, include: ['src'] }));
     }
-    write('main/src/model/Score.ts', '/** @public */\nexport class Score {}\n');
+    const loop = 'public count(n: number): number { let s = 0; for (let i = 0; i < n; i++) { s += i; } return s; }';
+    write('main/src/model/Score.ts', `/** @public */\nexport class Score { ${loop} }\n`);
     write('main/test/helpers/MainHelper.ts', '/** @internal */\nexport class MainHelper {}\n');
-    write('ext/src/engine/Engine.ts', '/** @public */\nexport class Engine {}\n');
+    write('ext/src/engine/Engine.ts', `/** @public */\nexport class Engine { ${loop} }\n`);
     write('ext/test/helpers/ExtHelper.ts', '/** @internal */\nexport class ExtHelper {}\n');
     write(
         'ext/test/engine/EngineProbe.ts',
@@ -47,24 +49,29 @@ function createWorkspace(root: string) {
         ].join('\n')
     );
 
-    const layout = new ProjectLayout(path.join(root, 'main'), [
-        {
-            dir: path.join(root, 'ext/src/engine'),
-            projectPath: 'src/ext/engine',
-            tsconfig: path.join(root, 'ext/tsconfig.json'),
-            internal: true
-        },
-        {
-            dir: path.join(root, 'ext/test/engine'),
-            projectPath: 'test/ext/engine',
-            tsconfig: path.join(root, 'ext/tsconfig.json')
-        },
-        {
-            dir: path.join(root, 'ext/test/helpers'),
-            projectPath: 'test/ext/helpers',
-            tsconfig: path.join(root, 'ext/tsconfig.json')
-        }
-    ]);
+    const layout = new ProjectLayout(
+        path.join(root, 'main'),
+        [
+            {
+                dir: path.join(root, 'ext/src/engine'),
+                projectPath: 'src/ext/engine',
+                tsconfig: path.join(root, 'ext/tsconfig.json'),
+                internal: true,
+                inferLoopCounters
+            },
+            {
+                dir: path.join(root, 'ext/test/engine'),
+                projectPath: 'test/ext/engine',
+                tsconfig: path.join(root, 'ext/tsconfig.json')
+            },
+            {
+                dir: path.join(root, 'ext/test/helpers'),
+                projectPath: 'test/ext/helpers',
+                tsconfig: path.join(root, 'ext/tsconfig.json')
+            }
+        ],
+        inferLoopCounters
+    );
     return layout;
 }
 
@@ -147,5 +154,23 @@ describe('ProjectLayout', () => {
         const probe = fs.readFileSync(path.join(testOut, 'ext/engine/EngineProbe.cs'), 'utf8');
         expect(probe).toContain('namespace AlphaTab.Ext.Engine');
         expect(probe).toContain('AlphaTab.Ext.Helpers.ExtHelper');
+        expect(score).toContain('for (int i = 0;');
+        expect(engine).toContain('for (int i = 0;');
+    });
+
+    it('infers loop counters only where the layout enables it', () => {
+        const root = tempWorkspace();
+        const layout = createWorkspace(root, false);
+        expect(layout.infersLoopCounters(path.join(root, 'main/src/model/Score.ts'))).toBe(false);
+        expect(layout.infersLoopCounters(path.join(root, 'ext/src/engine/Engine.ts'))).toBe(false);
+        expect(layout.infersLoopCounters(path.join(root, 'ext/test/engine/EngineProbe.ts'))).toBe(true);
+
+        const srcOut = path.join(root, 'out/src');
+        const diagnostics: ts.Diagnostic[] = [];
+        csharpCreateEmit(srcOut, path.join(root, 'out/test'))(createProgram(layout), diagnostics, layout);
+
+        expect(diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error)).toEqual([]);
+        expect(fs.readFileSync(path.join(srcOut, 'model/Score.cs'), 'utf8')).toContain('for (double i = 0;');
+        expect(fs.readFileSync(path.join(srcOut, 'ext/engine/Engine.cs'), 'utf8')).toContain('for (double i = 0;');
     });
 });

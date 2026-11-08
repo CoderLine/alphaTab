@@ -62,7 +62,7 @@ namespace AlphaTab
         
         public int Read(int k)
         {
-            int first = this.Counts[(int)(k)];
+            int first = this.Counts[k];
             int total = this.Totals.Get("a") ?? 0;
             return first + total + this.Bytes[(int)(0)];
         }

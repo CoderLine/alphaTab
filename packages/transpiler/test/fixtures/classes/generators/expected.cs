@@ -21,7 +21,7 @@ namespace AlphaTab
     {
         public System.Collections.Generic.IEnumerator<double> Range(double n)
         {
-            for (double i = 0;i < n;i++)
+            for (int i = 0;i < n;i++)
             {
                 yield return i;
             }

@@ -19,6 +19,8 @@ export interface SourceRoot {
      * tagged `@public`.
      */
     internal?: boolean;
+    /** Whether `for` loop counters of this root are inferred as `int32` (see SYNTAX.md); `true` if omitted. */
+    inferLoopCounters?: boolean;
 }
 
 /**
@@ -29,15 +31,19 @@ export interface SourceRoot {
 export class ProjectLayout {
     public readonly projectDir: string;
     public readonly sourceRoots: readonly SourceRoot[];
+    /** Whether `for` loop counters of the project's own files (outside every source root) are inferred as `int32`. */
+    public readonly inferLoopCounters: boolean;
 
-    public constructor(projectDir: string, sourceRoots: readonly SourceRoot[] = []) {
+    public constructor(projectDir: string, sourceRoots: readonly SourceRoot[] = [], inferLoopCounters = true) {
         this.projectDir = path.resolve(projectDir);
         this.sourceRoots = sourceRoots.map(r => ({
             dir: path.resolve(r.dir),
             projectPath: path.normalize(r.projectPath),
             tsconfig: path.resolve(r.tsconfig),
-            internal: r.internal ?? false
+            internal: r.internal ?? false,
+            inferLoopCounters: r.inferLoopCounters ?? true
         }));
+        this.inferLoopCounters = inferLoopCounters;
     }
 
     /** The layout of a program without additional source roots. */
@@ -55,6 +61,12 @@ export class ProjectLayout {
     /** Whether the types declared in `fileName` are internal regardless of their visibility tags. */
     public isInternal(fileName: string): boolean {
         return this.sourceRootOf(fileName)?.internal === true;
+    }
+
+    /** Whether `for` loop counters declared in `fileName` are inferred as `int32`. */
+    public infersLoopCounters(fileName: string): boolean {
+        const root = this.sourceRootOf(fileName);
+        return root ? root.inferLoopCounters !== false : this.inferLoopCounters;
     }
 
     /** The path of `fileName` within the transpiled project, relative to the project directory. */

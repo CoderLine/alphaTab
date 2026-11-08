@@ -523,6 +523,7 @@ export function visitElementAccessExpression(
     const forceCast = false;
     if (isArrayAccessor) {
         elementAccess.argumentExpression = NumericConversion.toArrayIndex(
+            state,
             parent,
             argumentExpression,
             expression.argumentExpression

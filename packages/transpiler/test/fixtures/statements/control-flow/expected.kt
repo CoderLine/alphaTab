@@ -71,10 +71,10 @@ public class ControlFlow
     public fun sum(n: Double): Double{
         var total: Double = 0.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < n){
-                total += i
+                total += i.toDouble()
                 i++
             }
         }

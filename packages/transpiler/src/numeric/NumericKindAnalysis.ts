@@ -43,10 +43,10 @@ export enum NumericConsumer {
  *   slot type there.
  *
  * Declarations get their kind from {@link declaredKindOf}: every `number` slot is
- * `Double`. Locals are resolved per function: {@link declaredKindOf} on a local
- * analyses its whole function once, iterating the local kinds to a fixed point,
- * so that local inference can derive a local's kind from its initializer and
- * assignments.
+ * `Double`, except a `for` loop counter inferred as `Int32`. Locals are resolved per
+ * function: {@link declaredKindOf} on a local analyses its whole function once,
+ * iterating the local kinds to a fixed point, as a counter's kind depends on the kinds
+ * of its initializer and steps, which may read other counters.
  *
  * The conversion step (`NumericConversion`) reads these kinds to decide where casts
  * go; it does not inspect the IR shape to find out whether an operand is integer.
@@ -57,6 +57,7 @@ export class NumericKindAnalysis {
     private readonly _declarationKinds = new Map<ts.Declaration, NumericKind>();
     private readonly _analyzedFunctions = new Set<ts.Node>();
     private readonly _familyKinds = new Map<ts.Node, NumericKind>();
+    private readonly _counterUpdates = new Map<ts.VariableDeclaration, ts.Expression[] | null>();
 
     public constructor(context: EmitterContextBase) {
         this._context = context;
@@ -98,6 +99,17 @@ export class NumericKindAnalysis {
         const kind = this._slotKind(declaration);
         this._declarationKinds.set(declaration, kind);
         return kind;
+    }
+
+    /**
+     * The family kind inferred for the local `declaration`, which has no written family type: `Int32`
+     * for a `for` loop counter (SYNTAX.md), `None` for every other local.
+     */
+    public inferredKindOf(declaration: ts.VariableDeclaration): NumericKind {
+        if (this.writtenTypeNodeOf(declaration) !== undefined) {
+            return NumericKind.None;
+        }
+        return this.declaredKindOf(declaration) === NumericKind.Int32 ? NumericKind.Int32 : NumericKind.None;
     }
 
     /**
@@ -452,6 +464,14 @@ export class NumericKindAnalysis {
             if (parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && parent.right === node) {
                 return this.storageKindOf(parent.left);
             }
+            if (
+                parent.right === node &&
+                NumericKindAnalysis._isCompoundArithmeticOperator(parent.operatorToken.kind) &&
+                this.storageKindOf(parent.left) === NumericKind.Double
+            ) {
+                // `d += v` on a `number` target computes in double: Kotlin has no `Double + UByte`
+                return NumericKind.Double;
+            }
             if (parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken && parent.right === node) {
                 return this.slotKindOfConsumer(parent);
             }
@@ -464,15 +484,40 @@ export class NumericKindAnalysis {
         if (ts.isArrowFunction(parent) && parent.body === node) {
             return this.declaredKindOf(parent);
         }
+        if (ts.isYieldExpression(parent) && !parent.asteriskToken) {
+            return this._yieldKind(parent);
+        }
+        if (ts.isArrayLiteralExpression(parent)) {
+            return this._arrayElementKind(parent, node);
+        }
         if ((ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.arguments) {
             const index = parent.arguments.indexOf(node);
-            if (index >= 0) {
-                return this._parameterKind(parent, index);
+            if (index < 0) {
+                return NumericKind.None;
             }
-            return NumericKind.None;
+            const kind = this._parameterKind(parent, index);
+            if (kind === NumericKind.None && this.isFamily(node)) {
+                // a family value passed as `unknown`, `any` or a union is a JS `number`
+                return NumericKind.Double;
+            }
+            return kind;
         }
         if (ts.isConditionalExpression(parent) && parent.condition !== node) {
+            const other = parent.whenTrue === node ? parent.whenFalse : parent.whenTrue;
+            if (!NumericKindAnalysis.isIntegerLiteral(other) && this.operandKind(other) === NumericKind.Double) {
+                // `c ? 0 : d` with a `number` `d` computes a double, as in C#
+                return NumericKind.Double;
+            }
             return this.slotKindOfConsumer(parent);
+        }
+        if (
+            ts.isElementAccessExpression(parent) &&
+            parent.argumentExpression === node &&
+            this.typedArrayElementKind(parent.expression) !== NumericKind.None &&
+            this.isIntIndex(node)
+        ) {
+            // the `int` index of `GetAt`/`SetAt`
+            return NumericKind.Int32;
         }
         if (ts.isPropertyAssignment(parent) && parent.initializer === node) {
             const contextual = this._checker.getContextualType(parent.parent);
@@ -482,6 +527,39 @@ export class NumericKindAnalysis {
             return declaration ? this.declaredKindOf(declaration) : NumericKind.None;
         }
         return NumericKind.None;
+    }
+
+    /**
+     * The kind of the element `element` of the array literal `array`: the family element type written
+     * in the array's slot (`int32[]`), else the kind of the element's contextual type.
+     */
+    private _arrayElementKind(array: ts.ArrayLiteralExpression, element: ts.Expression): NumericKind {
+        const slotType = this.slotTypeNodeOfConsumer(array);
+        const written = NumericTypeNodes.kindOf(this._checker, NumericTypeNodes.typeArgumentNodes(slotType)?.[0]);
+        if (written !== NumericKind.None) {
+            return written;
+        }
+        const contextual = this._checker.getContextualType(element);
+        return contextual ? this.kindOfType(this._checker.getNonNullableType(contextual)) : NumericKind.None;
+    }
+
+    /**
+     * The kind of the values `yieldExpression` yields: the family type argument written in its
+     * generator's return type (`Generator<int32>`), else the kind of the yielded type.
+     */
+    private _yieldKind(yieldExpression: ts.YieldExpression): NumericKind {
+        const fn = NumericKindAnalysis._enclosingFunction(yieldExpression);
+        if (fn && ts.isFunctionLike(fn)) {
+            const returnType = this.writtenTypeNodeOf(fn as ts.Declaration);
+            const written = NumericTypeNodes.kindOf(this._checker, NumericTypeNodes.typeArgumentNodes(returnType)?.[0]);
+            if (written !== NumericKind.None) {
+                return written;
+            }
+        }
+        const contextual = yieldExpression.expression
+            ? this._checker.getContextualType(yieldExpression.expression)
+            : undefined;
+        return contextual ? this.kindOfType(this._checker.getNonNullableType(contextual)) : NumericKind.None;
     }
 
     /**
@@ -837,6 +915,47 @@ export class NumericKindAnalysis {
         return contextual ? this.kindOfType(contextual) : NumericKind.None;
     }
 
+    /**
+     * Whether `expression` is an argument whose parameter has no numeric type on the targets: a type
+     * parameter of the called function (inferred from the argument in C#), `unknown`, `any` or a
+     * union. A family value passed there is converted explicitly, so that it arrives as the `double`
+     * a JS `number` is.
+     */
+    public isUntypedNumberArgument(expression: ts.Expression): boolean {
+        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const call = node.parent;
+        if (!(ts.isCallExpression(call) || ts.isNewExpression(call)) || !call.arguments) {
+            return false;
+        }
+        const index = call.arguments.indexOf(node);
+        const declaration = this._checker.getResolvedSignature(call)?.declaration;
+        if (index < 0 || !declaration || ts.isJSDocSignature(declaration)) {
+            return false;
+        }
+        let parameter: ts.ParameterDeclaration | undefined = declaration.parameters[index];
+        if (!parameter) {
+            const last = declaration.parameters[declaration.parameters.length - 1];
+            parameter = last?.dotDotDotToken ? last : undefined;
+        }
+        if (!parameter) {
+            return false;
+        }
+        let typeNode: ts.Node | undefined = this.writtenTypeNodeOf(parameter);
+        if (parameter.dotDotDotToken) {
+            typeNode = NumericTypeNodes.typeArgumentNodes(typeNode)?.[0];
+        }
+        if (!typeNode || NumericTypeNodes.kindOf(this._checker, typeNode) !== NumericKind.None) {
+            return false;
+        }
+        if (this._isTypeParameterReference(typeNode)) {
+            const symbol = this._checker.getSymbolAtLocation((typeNode as ts.TypeReferenceNode).typeName);
+            const owner = symbol?.declarations?.find(ts.isTypeParameterDeclaration)?.parent;
+            return !!owner && ts.isFunctionLike(owner);
+        }
+        const type = this._checker.getTypeFromTypeNode(typeNode as ts.TypeNode);
+        return this.kindOfType(this._checker.getNonNullableType(type)) === NumericKind.None;
+    }
+
     /** For a parameter typed `T` of the receiver's generic type, the family kind of the receiver's written `T`. */
     private _receiverTypeArgumentKind(
         call: ts.CallExpression | ts.NewExpression,
@@ -988,6 +1107,19 @@ export class NumericKindAnalysis {
             case ts.SyntaxKind.AsteriskToken:
             case ts.SyntaxKind.SlashToken:
             case ts.SyntaxKind.PercentToken:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static _isCompoundArithmeticOperator(op: ts.SyntaxKind): boolean {
+        switch (op) {
+            case ts.SyntaxKind.PlusEqualsToken:
+            case ts.SyntaxKind.MinusEqualsToken:
+            case ts.SyntaxKind.AsteriskEqualsToken:
+            case ts.SyntaxKind.SlashEqualsToken:
+            case ts.SyntaxKind.PercentEqualsToken:
                 return true;
             default:
                 return false;
@@ -1171,7 +1303,11 @@ export class NumericKindAnalysis {
             this._declarationKinds.set(local, this._slotKind(local));
         }
         let changed = true;
+        let iterations = 0;
         while (changed) {
+            if (++iterations > locals.length + 2) {
+                throw new Error('Numeric kinds of the locals do not reach a fixed point');
+            }
             changed = false;
             for (const local of locals) {
                 const kind = this._inferLocalKind(local);
@@ -1180,12 +1316,188 @@ export class NumericKindAnalysis {
                     changed = true;
                 }
             }
+            if (changed) {
+                // family kinds computed so far may have read the previous kinds of these locals
+                this._familyKinds.clear();
+            }
         }
     }
 
-    /** The kind of the local `declaration`: its declared type's kind; no local is inferred as integer. */
+    /**
+     * The kind of the local `declaration`: `Int32` for an inferred `for` loop counter
+     * ({@link _isInt32LoopCounter}), else its declared type's kind.
+     */
     private _inferLocalKind(declaration: ts.VariableDeclaration): NumericKind {
-        return this._slotKind(declaration);
+        const declared = this._slotKind(declaration);
+        if (declared === NumericKind.Double && this._isInt32LoopCounter(declaration)) {
+            return NumericKind.Int32;
+        }
+        return declared;
+    }
+
+    /**
+     * Whether `declaration` is an unannotated `let` counter of a `for` loop that holds an `int32`
+     * throughout (SYNTAX.md): its initializer has kind `int32`, it is written only by the loop's
+     * incrementor through `i++`, `i--`, `++i`, `--i`, `i += e` or `i -= e` with `e` of kind `int32`,
+     * and no closure captures it. All variables of the loop's declaration list must qualify, as C#
+     * declares them with one type. Only applies where the project layout enables the inference.
+     */
+    private _isInt32LoopCounter(declaration: ts.VariableDeclaration): boolean {
+        const list = declaration.parent as ts.VariableDeclarationList;
+        return list.declarations.every(d => this._isInt32Counter(d));
+    }
+
+    private _isInt32Counter(declaration: ts.VariableDeclaration): boolean {
+        let updates = this._counterUpdates.get(declaration);
+        if (updates === undefined) {
+            updates = this._findCounterUpdates(declaration);
+            this._counterUpdates.set(declaration, updates);
+        }
+        return (
+            updates !== null &&
+            this._isInt32Operand(declaration.initializer!) &&
+            updates.every(u => this._isInt32Update(u))
+        );
+    }
+
+    /**
+     * The writes of the loop counter candidate `declaration`, all of them operands of its loop's
+     * incrementor; `null` if it is no candidate: annotated, not a `let` of a `for` initializer,
+     * written elsewhere or by another operator, captured by a closure, or in a file without the
+     * inference.
+     */
+    private _findCounterUpdates(declaration: ts.VariableDeclaration): ts.Expression[] | null {
+        const list = declaration.parent;
+        if (
+            declaration.type ||
+            !declaration.initializer ||
+            !ts.isIdentifier(declaration.name) ||
+            !ts.isVariableDeclarationList(list) ||
+            (list.flags & ts.NodeFlags.Let) === 0 ||
+            !ts.isForStatement(list.parent) ||
+            list.parent.initializer !== list ||
+            !this._context.layout.infersLoopCounters(declaration.getSourceFile().fileName)
+        ) {
+            return null;
+        }
+        const loop = list.parent;
+        const symbol = this._checker.getSymbolAtLocation(declaration.name);
+        if (!symbol) {
+            return null;
+        }
+        const incrementorOperands = new Set<ts.Expression>();
+        NumericKindAnalysis._collectCommaOperands(loop.incrementor, incrementorOperands);
+
+        const updates: ts.Expression[] = [];
+        let qualifies = true;
+        const visit = (node: ts.Node, inClosure: boolean): void => {
+            if (!qualifies) {
+                return;
+            }
+            if (ts.isIdentifier(node) && node !== declaration.name && this._referencedSymbol(node) === symbol) {
+                const write = NumericKindAnalysis._writeOf(node);
+                if (
+                    inClosure ||
+                    (write && !(incrementorOperands.has(write) && NumericKindAnalysis._isStepUpdate(write)))
+                ) {
+                    qualifies = false;
+                } else if (write) {
+                    updates.push(write);
+                }
+                return;
+            }
+            const closure =
+                inClosure || ts.isFunctionLike(node) || ts.isClassLike(node) || ts.isClassStaticBlockDeclaration(node);
+            ts.forEachChild(node, child => visit(child, closure));
+        };
+        ts.forEachChild(loop, child => visit(child, false));
+        return qualifies ? updates : null;
+    }
+
+    /** The variable `identifier` refers to, also as the name of a shorthand property `{ i }`. */
+    private _referencedSymbol(identifier: ts.Identifier): ts.Symbol | undefined {
+        if (ts.isShorthandPropertyAssignment(identifier.parent) && identifier.parent.name === identifier) {
+            return this._checker.getShorthandAssignmentValueSymbol(identifier.parent);
+        }
+        return this._checker.getSymbolAtLocation(identifier);
+    }
+
+    /** `++`, `--` (prefix or postfix), `+=` or `-=`. */
+    private static _isStepUpdate(write: ts.Expression): boolean {
+        if (ts.isPrefixUnaryExpression(write) || ts.isPostfixUnaryExpression(write)) {
+            return true;
+        }
+        return (
+            ts.isBinaryExpression(write) &&
+            (write.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken ||
+                write.operatorToken.kind === ts.SyntaxKind.MinusEqualsToken)
+        );
+    }
+
+    /**
+     * Whether `expression` computes an `int32` as an operand: an `int32` or narrow family value, an
+     * in-range integer literal, a bit operation.
+     */
+    private _isInt32Operand(expression: ts.Expression): boolean {
+        const kind = this.operandKind(expression);
+        return kind === NumericKind.Int32 || isNarrowInteger(kind);
+    }
+
+    /** Whether the step `update` of a loop counter keeps it `int32`: `++`, `--`, or `+=`/`-=` of an `int32` operand. */
+    private _isInt32Update(update: ts.Expression): boolean {
+        return !ts.isBinaryExpression(update) || this._isInt32Operand(update.right);
+    }
+
+    /** The operands of the comma expression `expression` (parentheses skipped), or `expression` itself. */
+    private static _collectCommaOperands(expression: ts.Expression | undefined, operands: Set<ts.Expression>): void {
+        if (!expression) {
+            return;
+        }
+        const inner = NumericKindAnalysis.skipParentheses(expression);
+        if (ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+            NumericKindAnalysis._collectCommaOperands(inner.left, operands);
+            NumericKindAnalysis._collectCommaOperands(inner.right, operands);
+        } else {
+            operands.add(inner);
+        }
+    }
+
+    /**
+     * The expression writing the variable `reference` refers to: an assignment (also compound or
+     * destructuring) with `reference` as its target, or `++`/`--` on it; `undefined` for a read.
+     */
+    private static _writeOf(reference: ts.Identifier): ts.Expression | undefined {
+        let target: ts.Node = reference;
+        while (
+            ts.isParenthesizedExpression(target.parent) ||
+            ts.isNonNullExpression(target.parent) ||
+            ts.isArrayLiteralExpression(target.parent) ||
+            ts.isObjectLiteralExpression(target.parent) ||
+            ts.isShorthandPropertyAssignment(target.parent) ||
+            (ts.isPropertyAssignment(target.parent) && target.parent.initializer === target) ||
+            ts.isSpreadElement(target.parent) ||
+            ts.isSpreadAssignment(target.parent)
+        ) {
+            target = target.parent;
+        }
+        const parent = target.parent;
+        if (
+            ts.isBinaryExpression(parent) &&
+            parent.left === target &&
+            NumericKindAnalysis.isAssignmentOperator(parent.operatorToken.kind)
+        ) {
+            return parent;
+        }
+        if (
+            (ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
+            (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken)
+        ) {
+            return parent;
+        }
+        if (ts.isForInStatement(parent) || ts.isForOfStatement(parent)) {
+            return parent.initializer === target ? reference : undefined;
+        }
+        return undefined;
     }
 
     private static _isSlotDeclaration(declaration: ts.Declaration): boolean {

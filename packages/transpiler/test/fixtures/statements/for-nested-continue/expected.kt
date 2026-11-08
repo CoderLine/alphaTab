@@ -47,15 +47,15 @@ public class ForNestedContinue
     public fun baseline(items: alphaTab.collections.DoubleList): Double{
         var sum: Double = 0.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < items.length){
-                if (items[(i).toInt()] < 0)
+                if (items[i] < 0)
                 {
                     i++
                     continue
                 }
-                sum += items[(i).toInt()]
+                sum += items[i]
                 i++
             }
         }
@@ -67,7 +67,7 @@ public class ForNestedContinue
     public fun nestedForOf(outer: alphaTab.collections.DoubleList, `inner`: alphaTab.collections.DoubleList): Double{
         var sum: Double = 0.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < outer.length){
                 for (v in `inner`)
@@ -76,7 +76,7 @@ public class ForNestedContinue
                     {
                         continue
                     }
-                    sum += outer[(i).toInt()] + v
+                    sum += outer[i] + v
                 }
                 i++
             }
@@ -89,7 +89,7 @@ public class ForNestedContinue
     public fun nestedWhile(outer: alphaTab.collections.DoubleList, target: Double): Double{
         var sum: Double = 0.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < outer.length){
                 var j: Double = 0.0
@@ -113,7 +113,7 @@ public class ForNestedContinue
     public fun nestedDoWhile(outer: alphaTab.collections.DoubleList): Double{
         var sum: Double = 0.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < outer.length){
                 var j: Double = 0.0
@@ -138,19 +138,19 @@ public class ForNestedContinue
     public fun nestedCStyle(outer: alphaTab.collections.DoubleList, `inner`: alphaTab.collections.DoubleList): Double{
         var sum: Double = 0.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < outer.length){
                 if (true) {
-                    var j: Double = 0.0
+                    var j: Int = 0
                     
                     while(j < `inner`.length){
-                        if (`inner`[(j).toInt()] < 0)
+                        if (`inner`[j] < 0)
                         {
                             j++
                             continue
                         }
-                        sum += outer[(i).toInt()] + `inner`[(j).toInt()]
+                        sum += outer[i] + `inner`[j]
                         j++
                     }
                 }
@@ -165,10 +165,10 @@ public class ForNestedContinue
     public fun continueInSwitch(items: alphaTab.collections.DoubleList): Double{
         var sum: Double = 0.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < items.length){
-                when (items[(i).toInt()])
+                when (items[i])
                 {
                     0.0 -> 
                     {
@@ -177,7 +177,7 @@ public class ForNestedContinue
                     }
                     else -> 
                     {
-                        sum += items[(i).toInt()]
+                        sum += items[i]
                     }
                 }
                 i++
@@ -190,7 +190,7 @@ public class ForNestedContinue
      */
     public fun breakInNested(outer: alphaTab.collections.DoubleList, target: Double): Double{
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < outer.length){
                 for (v in outer)

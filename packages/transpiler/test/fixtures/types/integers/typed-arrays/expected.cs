@@ -53,7 +53,7 @@ namespace AlphaTab
         {
             left.SetAt(j, (float)((double)left.GetAt(j) + x));
             i16.SetAt(j, unchecked((short)(i16.GetAt(j) - 1)));
-            i16[(int)(next())] += 1;
+            i16[next()] += 1;
         }
         
         
