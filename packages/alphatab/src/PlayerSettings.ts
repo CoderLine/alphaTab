@@ -199,7 +199,15 @@ export class PlayerSettings {
      * @defaultValue `PlayerOutputMode.WebAudioAudioWorklets`
      * @category Player - JavaScript Specific
      * @remarks
-     * Controls how alphaTab will play the audio samples in the browser.
+     * Controls how alphaTab will play the audio samples in the browser. In both modes the synthesizer renders
+     * the audio in a web worker.
+     *
+     * * `PlayerOutputMode.WebAudioAudioWorklets` plays through an audio worklet when the browser offers audio
+     *   worklets (they need a secure context) and falls back to a ScriptProcessor otherwise.
+     * * `PlayerOutputMode.WebAudioScriptProcessor` always plays through a ScriptProcessor on the UI thread.
+     *
+     * The setting has no effect on backing tracks and external media, which play through the audio element
+     * or the external media handler.
      */
     public outputMode: PlayerOutputMode = PlayerOutputMode.WebAudioAudioWorklets;
 
@@ -491,14 +499,10 @@ export class PlayerSettings {
      * @since 1.9.0
      * @defaultValue `10`
      * @category Player
+     * @deprecated The synthesizer reports the played position itself; this setting has no effect.
      * @remarks
-     * The played audio advances the player position and with it the cursor, `playerPositionChanged`
-     * and `midiEventsPlayed`. With `0` every audio render quantum (128 frames, about 3 milliseconds)
-     * is reported. Larger values reduce the number of position updates (and the messages between the audio thread,
-     * the synthesizer worker and the UI thread), but the position, the cursor and the beat changes can lag behind
-     * the audio by up to this interval.
-     *
-     * Only the Web Audio output with audio worklets uses this setting. It applies from the next start of the playback.
+     * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
+     * configurations stay valid.
      */
     public positionUpdateIntervalInMilliseconds: number = 10;
 }

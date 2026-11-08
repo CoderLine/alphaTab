@@ -24,6 +24,16 @@ export interface ISynthOutputDevice {
 /**
  * This is the base interface for output devices which can
  * request and playback audio samples.
+ * @remarks
+ * For synthesized playback the synthesizer renders and plays the audio through its own audio output:
+ * `IAlphaSynth.output` of a synthesizer forwards only {@link sampleRate}, {@link activate}, {@link destroy}
+ * and the output device selection to it, and {@link ready} fires right away. For backing tracks and external
+ * media (`IBackingTrackSynthOutput`) the player drives the output through {@link open}, {@link play},
+ * {@link pause}, {@link destroy} and the output device selection, plus the members of `IBackingTrackSynthOutput`.
+ *
+ * The push members {@link addSamples}, {@link resetSamples}, {@link sampleRequest} and {@link samplesPlayed}
+ * are not used for playback: alphaTab never calls the methods and does not listen to the events.
+ * Custom outputs can implement the methods empty and never fire the events.
  * @public
  */
 export interface ISynthOutput {
@@ -54,12 +64,14 @@ export interface ISynthOutput {
 
     /**
      * Called when samples have been synthesized and should be added to the playback buffer.
+     * alphaTab's players never call this method.
      * @param samples
      */
     addSamples(samples: Float32Array): void;
 
     /**
-     * Called when the samples in the output buffer should be reset. This is neeed for instance when seeking to another position.
+     * Called when the samples in the output buffer should be reset. This is needed for instance when seeking to another position.
+     * alphaTab's players never call this method.
      */
     resetSamples(): void;
 
@@ -74,12 +86,12 @@ export interface ISynthOutput {
     readonly ready: IEventEmitter;
 
     /**
-     * Fired when a certain number of samples have been played.
+     * Fired when a certain number of samples have been played. alphaTab's players do not listen to this event.
      */
     readonly samplesPlayed: IEventEmitterOfT<number>;
 
     /**
-     * Fired when the output needs more samples to be played.
+     * Fired when the output needs more samples to be played. alphaTab's players do not listen to this event.
      */
     readonly sampleRequest: IEventEmitter;
 
