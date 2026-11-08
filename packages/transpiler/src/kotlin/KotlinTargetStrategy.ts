@@ -72,6 +72,10 @@ export default class KotlinTargetStrategy implements TargetStrategy {
         return this.makeTypeName('kotlin.Throwable');
     }
 
+    public makeIntegerMinMaxFunction(name: string): string {
+        return `${name}Of`;
+    }
+
     public makeIterableType(): string {
         return this.makeTypeName('kotlin.collections.Iterable');
     }

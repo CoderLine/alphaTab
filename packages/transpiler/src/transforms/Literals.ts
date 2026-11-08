@@ -215,7 +215,14 @@ export function visitArrayLiteralExpression(
             }
 
             (csExpr.type as cs.ArrayTupleNode).types = typeArgs!.map((p, i) =>
-                createLazyTypeRef(state.context, csExpr.type, expression.elements[i], p)
+                createLazyTypeRef(
+                    state.context,
+                    csExpr.type,
+                    expression.elements[i],
+                    p,
+                    undefined,
+                    state.context.numericKinds.writtenTupleElementTypeNode(expression, i)
+                )
             );
         }
 

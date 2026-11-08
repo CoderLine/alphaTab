@@ -215,7 +215,7 @@ describe('A10 gaps — loop seam, degenerate loops, sampleModes bits', () => {
             if (useBlock) {
                 const pitch = new Float64Array(1);
                 pitch[0] = 6000;
-                osc.render(out, pitch, expected.length | 0, false);
+                osc.render(out, pitch, expected.length, false);
             } else {
                 for (let i = 0; i < expected.length; i++) {
                     out[i] = osc.nextSample();

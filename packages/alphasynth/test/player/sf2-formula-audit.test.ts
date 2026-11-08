@@ -151,7 +151,7 @@ class Sf2FormulaAuditTestHelpers {
         v.noteOn(0, key, velocity, region, 44100, ch);
         const z = Sf2FormulaAuditTestHelpers.zeroBuf;
         for (let i = 0; i < 256; i += 64) {
-            const n: int32 = Math.min(64, 256 - i) | 0;
+            const n: int32 = Math.min(64, 256 - i);
             v.processBlock(z, z, z, z, z, z, z, z, 0, n);
         }
         return v;

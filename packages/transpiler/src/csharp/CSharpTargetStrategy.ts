@@ -69,6 +69,10 @@ export default class CSharpTargetStrategy implements TargetStrategy {
         return this.makeTypeName(TsBuiltin.Error);
     }
 
+    public makeIntegerMinMaxFunction(name: string): string {
+        return `System.Math.${name === 'min' ? 'Min' : 'Max'}`;
+    }
+
     public makeIterableType(): string {
         return this.makeTypeName('System.Collections.Generic.IEnumerable');
     }

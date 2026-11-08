@@ -59,6 +59,10 @@ export default class TypeResolver {
         if (familyType) {
             return familyType;
         }
+        const familyTuple = this._resolveFamilyTupleType(node, tsType, typeArguments);
+        if (familyTuple) {
+            return familyTuple;
+        }
 
         // `Readonly<T>` only restricts writes at compile time; the runtime type is T.
         const readonlyTarget = this._getReadonlyTarget(tsType);
@@ -155,6 +159,31 @@ export default class TypeResolver {
             type: primitive,
             isNullable: nonNullable !== tsType
         } as cs.PrimitiveTypeNode;
+    }
+
+    /**
+     * A tuple whose element types are written with numeric family types (`[int32, string]`): the
+     * elements resolve through their written types, which the checker's element types have lost.
+     */
+    private _resolveFamilyTupleType(
+        parent: cs.Node,
+        tsType: ts.Type,
+        typeArguments: cs.LazyTypeRef[] | undefined
+    ): cs.TypeNode | null {
+        if (
+            !typeArguments ||
+            tsType.aliasSymbol ||
+            !this._typeChecker.isTupleType(tsType) ||
+            !typeArguments.some(a => NumericTypeNodes.containsFamilyType(this._typeChecker, a.numericTypeNode))
+        ) {
+            return null;
+        }
+        const tuple = { parent, nodeType: cs.SyntaxKind.ArrayTupleNode } as cs.ArrayTupleNode;
+        tuple.types = typeArguments.map(a => {
+            a.parent = tuple;
+            return a.resolve();
+        });
+        return tuple;
     }
 
     /**

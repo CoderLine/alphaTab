@@ -449,6 +449,18 @@ export class NumericConversion {
         return true;
     }
 
+    /** Types every integer literal of the constant arithmetic `expression` (`346 + 5`) as `kind`. */
+    private static _markConstantLiterals(expression: cs.Expression, kind: NumericKind): void {
+        if (cs.isBinaryExpression(expression)) {
+            NumericConversion._markConstantLiterals(expression.left, kind);
+            NumericConversion._markConstantLiterals(expression.right, kind);
+        } else if (cs.isParenthesizedExpression(expression)) {
+            NumericConversion._markConstantLiterals(expression.expression, kind);
+        } else {
+            NumericConversion.markLiteral(expression, kind);
+        }
+    }
+
     /**
      * The conversion at a family slot boundary (§9.4 a): the value of `tsExpression` is stored into
      * the slot of its consumer (`NumericKindAnalysis.slotKindOfConsumer`). An integer literal
@@ -475,6 +487,14 @@ export class NumericConversion {
                 (isUnsignedInteger(slot) && NumericKindAnalysis.isNonNegativeIntegerLiteral(tsExpression)))
         ) {
             NumericConversion.markLiteral(expression, slot);
+            return expression;
+        }
+        if (
+            (slot === NumericKind.Int32 || slot === NumericKind.Uint32 || slot === NumericKind.Float32) &&
+            NumericKindAnalysis.isIntegerConstantArithmetic(tsExpression, slot === NumericKind.Uint32)
+        ) {
+            // `346 + 5` is an `int` constant in C#; Kotlin types it like a single literal only with suffixed literals
+            NumericConversion._markConstantLiterals(expression, slot);
             return expression;
         }
         const value = kinds.familyKindOf(tsExpression);

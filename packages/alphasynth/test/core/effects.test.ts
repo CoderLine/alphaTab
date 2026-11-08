@@ -33,7 +33,7 @@ class EffectsChainBlocks {
     ): void {
         const block: int32 = SynthConstants.ControlBlockSize;
         for (let start = 0; start < count; start += block) {
-            const end: int32 = Math.min(start + block, count) | 0;
+            const end: int32 = Math.min(start + block, count);
             chain.processBlock(
                 dryL.subarray(start, end),
                 dryR.subarray(start, end),
@@ -1151,7 +1151,7 @@ describe('EffectsTests', () => {
             const choSendR = new Float32Array(bs);
             const zeroBus = new Float32Array(bs);
             for (let off = 0; off < totalSamples; off += bs) {
-                const count: int32 = Math.min(bs, totalSamples - off) | 0;
+                const count: int32 = Math.min(bs, totalSamples - off);
                 dryL.fill(0);
                 dryR.fill(0);
                 revSendL.fill(reverbLevel);

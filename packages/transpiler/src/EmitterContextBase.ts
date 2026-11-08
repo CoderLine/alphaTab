@@ -817,6 +817,10 @@ export default class EmitterContextBase {
         return this.strategy.makeIterableType();
     }
 
+    public makeIntegerMinMaxFunction(name: string): string {
+        return this.strategy.makeIntegerMinMaxFunction(name);
+    }
+
     public makeIteratorType(): string {
         return this.strategy.makeIteratorType();
     }

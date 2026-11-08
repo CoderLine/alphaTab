@@ -413,7 +413,7 @@ export class Oscillator {
                 nearest =
                     this._isLooping && posInt + 1 >= this._loopEnd
                         ? this._loopStart
-                        : Math.min(posInt + 1, this._sampleEnd) | 0;
+                        : Math.min(posInt + 1, this._sampleEnd);
             }
             sample = this._sampleData.getSample(nearest) * Oscillator._inv32768;
         } else {
@@ -424,7 +424,7 @@ export class Oscillator {
             const next: int32 =
                 this._isLooping && posInt + 1 >= this._loopEnd
                     ? this._loopStart
-                    : Math.min(posInt + 1, this._sampleEnd) | 0;
+                    : Math.min(posInt + 1, this._sampleEnd);
             const s1 = this._sampleData.getSample(next);
             sample = (s0 + frac * (s1 - s0)) * Oscillator._inv32768;
         }

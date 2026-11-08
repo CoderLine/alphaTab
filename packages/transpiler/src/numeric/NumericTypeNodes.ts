@@ -61,7 +61,8 @@ export class NumericTypeNodes {
 
     /**
      * The type-argument nodes of a written generic type, positionally matching the checker's type
-     * arguments: `Array<T>`, `Map<K, V>`, `Set<T>`, ... and `T[]`; `undefined` for other nodes.
+     * arguments: `Array<T>`, `Map<K, V>`, `Set<T>`, ..., `T[]` and the element types of a tuple
+     * `[K, V]`; `undefined` for other nodes.
      */
     public static typeArgumentNodes(typeNode: ts.Node | undefined): readonly ts.TypeNode[] | undefined {
         const inner = NumericTypeNodes.withoutNullable(typeNode);
@@ -70,6 +71,9 @@ export class NumericTypeNodes {
         }
         if (ts.isArrayTypeNode(inner)) {
             return [inner.elementType];
+        }
+        if (ts.isTupleTypeNode(inner)) {
+            return inner.elements.map(e => (ts.isNamedTupleMember(e) ? e.type : e));
         }
         if (ts.isTypeOperatorNode(inner) && inner.operator === ts.SyntaxKind.ReadonlyKeyword) {
             return NumericTypeNodes.typeArgumentNodes(inner.type);

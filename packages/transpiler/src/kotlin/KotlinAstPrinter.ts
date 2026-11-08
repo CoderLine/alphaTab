@@ -1256,10 +1256,16 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (expr.type) {
             if (expr.values) {
                 this.writeType(expr.type, true);
-                const primitiveArrayOf = this._getSingleIntegerElementArrayOf(expr);
-                if (primitiveArrayOf) {
-                    // `IntList(5)` would select the size constructor; the spread selects the vararg one
-                    this.write(`(*${primitiveArrayOf}(`);
+                const singleElementArrayOf = this._getSingleIntegerElementArrayOf(expr);
+                if (singleElementArrayOf) {
+                    // `IntList(5)` or `List<Int?>(5)` would select the size constructor; the spread selects the vararg one
+                    this.write(`(*${singleElementArrayOf.name}`);
+                    if (singleElementArrayOf.elementType) {
+                        this.write('<');
+                        this.writeType(singleElementArrayOf.elementType);
+                        this.write('>');
+                    }
+                    this.write('(');
                     this.writeExpression(expr.values[0]);
                     this.write('))');
                     return;
@@ -1297,9 +1303,12 @@ export default class KotlinAstPrinter extends AstPrinterBase {
 
     /**
      * The `intArrayOf`-style function for a one-element literal of an `IntList`, `ShortList` or
-     * `ByteList`, whose single integer argument would otherwise select the size constructor.
+     * `ByteList`, and `arrayOf<T>` for one of a `List<Int?>`, `List<Short?>` or `List<Byte?>`, whose
+     * single integer argument would otherwise select the size constructor.
      */
-    private _getSingleIntegerElementArrayOf(expr: cs.ArrayCreationExpression): string | null {
+    private _getSingleIntegerElementArrayOf(
+        expr: cs.ArrayCreationExpression
+    ): { name: string; elementType?: cs.TypeNode } | null {
         if (expr.values?.length !== 1) {
             return null;
         }
@@ -1310,13 +1319,22 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (!arrayType || typeof arrayType === 'string' || !cs.isArrayTypeNode(arrayType)) {
             return null;
         }
-        switch (this._getContainerTypeName(arrayType.elementType)) {
+        const elementType = arrayType.elementType;
+        switch (this._getContainerTypeName(elementType)) {
             case 'Int':
-                return 'intArrayOf';
+                return { name: 'intArrayOf' };
             case 'Short':
-                return 'shortArrayOf';
+                return { name: 'shortArrayOf' };
             case 'Byte':
-                return 'byteArrayOf';
+                return { name: 'byteArrayOf' };
+        }
+        if (cs.isPrimitiveTypeNode(elementType) && elementType.isNullable) {
+            switch (elementType.type) {
+                case cs.PrimitiveType.Int:
+                case cs.PrimitiveType.Short:
+                case cs.PrimitiveType.SByte:
+                    return { name: 'arrayOf', elementType };
+            }
         }
         return null;
     }

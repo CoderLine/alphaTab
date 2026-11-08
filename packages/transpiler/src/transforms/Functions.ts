@@ -86,7 +86,7 @@ export function visitArrowExpression(state: AstTransformer, parent: cs.Node, exp
             expression,
             returnType,
             undefined,
-            expression.type ? undefined : state.context.numericKinds.writtenTypeNodeOf(expression)
+            state.context.numericKinds.writtenTypeNodeOf(expression)
         );
     }
 

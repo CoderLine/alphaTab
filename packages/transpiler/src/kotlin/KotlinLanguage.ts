@@ -9,7 +9,7 @@ import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, createVarTypeNode } from '../TransformerHelpers';
-import { getNarrowingFilterTypes } from '../transforms/Calls';
+import { getFamilyMapTypes, getNarrowingFilterTypes } from '../transforms/Calls';
 import * as Members from '../transforms/Members';
 
 export const KotlinLanguage: LanguageDescriptor = {
@@ -147,6 +147,9 @@ export const KotlinLanguage: LanguageDescriptor = {
                 if (narrowing) {
                     // List.filter<TCast> casts the matches to the narrowed type
                     invocation.typeArguments = [createLazyTypeRef(t.context, invocation, node, narrowing.narrowed)];
+                } else if (getFamilyMapTypes(t, node)) {
+                    // the specialised `map` overloads select the result list by the callback's return type
+                    invocation.typeArguments = undefined;
                 }
             }
             return invocation;
@@ -294,6 +297,11 @@ export const KotlinLanguage: LanguageDescriptor = {
             }
             if (t.context.numericKinds.isTypedArrayIntLength(node)) {
                 memberAccess.member = t.context.toPropertyNameCase('intLength');
+            } else if (t.context.numericKinds.isArrayOrStringIntLength(node)) {
+                // Kotlin strings have an `Int` length, the alphaTab lists a `Double` one
+                const isString =
+                    (t.context.typeChecker.getTypeAtLocation(node.expression).flags & ts.TypeFlags.StringLike) !== 0;
+                memberAccess.member = isString ? 'length' : 'length.toInt()';
             }
             return result;
         });

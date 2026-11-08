@@ -5,6 +5,7 @@ import * as csf from '../ir/IrFactory';
 import { NumericConversion } from '../numeric/NumericConversion';
 import { NumericKind } from '../numeric/NumericKind';
 import { NumericKindAnalysis } from '../numeric/NumericKindAnalysis';
+import { NumericTypeNodes } from '../numeric/NumericTypeNodes';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
 import {
@@ -109,6 +110,12 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
             `TestGlobals.${state.context.toMethodNameCase('fail')}`,
             expression.expression
         );
+    } else if (state.context.numericKinds.isIntegerMinMax(expression)) {
+        callExpression.expression = csf.identifier(
+            callExpression,
+            state.context.makeIntegerMinMaxFunction((expression.expression as ts.PropertyAccessExpression).name.text),
+            expression.expression
+        );
     } else {
         callExpression.expression = state.visitExpression(callExpression, expression.expression)!;
     }
@@ -184,6 +191,52 @@ export function getNarrowingFilterTypes(
         }
     }
     return { source, narrowed };
+}
+
+/**
+ * The source and result element types of `array.map(callback)` whose callback has a written return
+ * type naming a numeric family type (`(x: int32): int32 => …`), as type nodes: C#'s `Map` overload for
+ * an `int`-returning callback yields a `double` list (a JS `number[]`), so the call names its type
+ * arguments. `undefined` for any other call.
+ */
+export function getFamilyMapTypes(
+    state: AstTransformer,
+    expression: ts.CallExpression
+): { source: cs.LazyTypeRef; result: cs.LazyTypeRef } | undefined {
+    const callback = expression.arguments[0];
+    if (
+        expression.typeArguments ||
+        expression.arguments.length !== 1 ||
+        !ts.isPropertyAccessExpression(expression.expression) ||
+        expression.expression.name.text !== 'map' ||
+        !callback ||
+        !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) ||
+        !callback.type ||
+        callback.parameters.length === 0
+    ) {
+        return undefined;
+    }
+    const checker = state.context.typeChecker;
+    const receiverType = checker.getNonNullableType(checker.getTypeAtLocation(expression.expression.expression));
+    if (!checker.isArrayType(receiverType) || !NumericTypeNodes.containsFamilyType(checker, callback.type)) {
+        return undefined;
+    }
+    const parameter = callback.parameters[0];
+    const signature = checker.getSignatureFromDeclaration(callback);
+    if (!signature) {
+        return undefined;
+    }
+    return {
+        source: createLazyTypeRef(
+            state.context,
+            null,
+            parameter,
+            checker.getTypeAtLocation(parameter),
+            undefined,
+            state.context.numericKinds.writtenTypeNodeOf(parameter)
+        ),
+        result: createLazyTypeRef(state.context, null, callback.type, checker.getReturnTypeOfSignature(signature))
+    };
 }
 
 /**

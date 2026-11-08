@@ -109,6 +109,84 @@ public class DoubleList : IDoubleIterable {
         return mapped
     }
 
+    internal fun map(transform: (v: Double) -> Boolean): BooleanList {
+        val mapped = BooleanList(_size)
+        for (i in 0 until _size) {
+            mapped[i] = transform(_items[i])
+        }
+        return mapped
+    }
+
+    public fun map(transform: (v: Double) -> Float): FloatList {
+        val mapped = FloatList(_size)
+        for (i in 0 until _size) {
+            mapped[i] = transform(_items[i])
+        }
+        return mapped
+    }
+
+    public fun map(transform: (v: Double) -> Byte): ByteList {
+        val mapped = ByteList(_size)
+        for (i in 0 until _size) {
+            mapped[i] = transform(_items[i])
+        }
+        return mapped
+    }
+
+    public fun map(transform: (v: Double) -> Short): ShortList {
+        val mapped = ShortList(_size)
+        for (i in 0 until _size) {
+            mapped[i] = transform(_items[i])
+        }
+        return mapped
+    }
+
+    public fun map(transform: (v: Double) -> Int): IntList {
+        val mapped = IntList(_size)
+        for (i in 0 until _size) {
+            mapped[i] = transform(_items[i])
+        }
+        return mapped
+    }
+
+    @ExperimentalUnsignedTypes
+    public fun map(transform: (v: Double) -> UByte): UByteList {
+        val mapped = UByteList(_size)
+        for (i in 0 until _size) {
+            mapped[i] = transform(_items[i])
+        }
+        return mapped
+    }
+
+    @ExperimentalUnsignedTypes
+    public fun map(transform: (v: Double) -> UShort): UShortList {
+        val mapped = UShortList(_size)
+        for (i in 0 until _size) {
+            mapped[i] = transform(_items[i])
+        }
+        return mapped
+    }
+
+    @ExperimentalUnsignedTypes
+    public fun map(transform: (v: Double) -> UInt): UIntList {
+        val mapped = UIntList(_size)
+        for (i in 0 until _size) {
+            mapped[i] = transform(_items[i])
+        }
+        return mapped
+    }
+
+    public fun filter(predicate: (v: Double) -> Boolean): DoubleList {
+        val filtered = DoubleList()
+        for (i in 0 until _size) {
+            val item = _items[i]
+            if (predicate(item)) {
+                filtered.push(item)
+            }
+        }
+        return filtered
+    }
+
     public fun reverse(): DoubleList {
         _items.reverse(0, _size)
         return this

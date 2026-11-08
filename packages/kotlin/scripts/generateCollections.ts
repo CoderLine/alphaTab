@@ -141,18 +141,25 @@ function generateList(e: ElementType): string {
     const arr = arrayName(e);
     const experimental = e.unsigned ? '@ExperimentalUnsignedTypes\n' : '';
     const imports = e.floatingPoint ? '\nimport alphaTab.core.toInvariantString\n' : '';
-    const mapToDouble =
-        n === 'Double'
-            ? ''
-            : `
-    public fun map(transform: (v: ${n}) -> Double): DoubleList {
-        val mapped = DoubleList(_size)
+    // `map` into every other specialised list, `Double` first; `BooleanList` is internal
+    const mapTargets = [...elementTypes.values()]
+        .filter(t => t.name !== n)
+        .sort((a, b) => (a.name === 'Double' ? -1 : b.name === 'Double' ? 1 : 0));
+    const mapToOthers = mapTargets
+        .map(t => {
+            const visibility = t.name === 'Boolean' ? 'internal' : 'public';
+            const optIn = t.unsigned && !e.unsigned ? '\n    @ExperimentalUnsignedTypes' : '';
+            return `${optIn}
+    ${visibility} fun map(transform: (v: ${n}) -> ${t.name}): ${t.name}List {
+        val mapped = ${t.name}List(_size)
         for (i in 0 until _size) {
             mapped[i] = transform(_items[i])
         }
         return mapped
     }
 `;
+        })
+        .join('');
     const reduceOwn =
         n === 'Double'
             ? ''
@@ -274,7 +281,18 @@ ${experimental}public class ${list} : ${iterableName(e)} {
         }
         return mapped
     }
-${mapToDouble}
+${mapToOthers}
+    public fun filter(predicate: (v: ${n}) -> Boolean): ${list} {
+        val filtered = ${list}()
+        for (i in 0 until _size) {
+            val item = _items[i]
+            if (predicate(item)) {
+                filtered.push(item)
+            }
+        }
+        return filtered
+    }
+
     public fun reverse(): ${list} {
         _items.reverse(0, _size)
         return this

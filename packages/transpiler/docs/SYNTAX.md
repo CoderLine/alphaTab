@@ -159,7 +159,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `uint32` | `uint` | `UInt` | `uint32` |
 | `float32` | `float` | `Float` | `double` |
 
-Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`; the Kotlin runtime generates these classes from `KotlinCollectionNames` in `packages/kotlin/scripts/generateCollections.ts` during its transpile), in callback signatures and with `| null`. Unannotated locals stay `number`, except `for` loop counters (below). In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
+Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`; the Kotlin runtime generates these classes from `KotlinCollectionNames` in `packages/kotlin/scripts/generateCollections.ts` during its transpile), in callback signatures and with `| null`. Unannotated locals stay `number`, except `for` loop counters (below) and collections: a local initialized with a family collection takes its written element type, from `new Array<int32>(n)` / `new Map<int32, string>()`, from another family collection (`const c = this.counts`), and from `slice`/`filter` of one and `map` with a written callback return type (`ints.map((x: int32): int32 => x * 2)` → `IntList`; C# names the type arguments, `Map<int, int>(…)`, as its `Map` overload for an `int` callback yields a `double` list). `for…of` over `keys()`/`values()` of a family map types the loop variable likewise, and the tuples of `new Map<int32, string>([[1, 'a']])` or a `[int32, string]` slot are `ArrayTuple<int, string>` / `IntObjectArrayTuple<String>`. In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
 
 Code is written as in C#: where C# needs a cast, the TypeScript writes `x as T`.
 
@@ -189,7 +189,13 @@ Everything else stays `number`: `let i = count - 1` with a `number` `count`, a n
 | `typed[k] = v` (statement) | `SetAt(k, v)` narrowing as JS stores: `unchecked((short)v)` / `v.toShort()` |
 | `typed[k] op= v` with side-effect-free `typed`/`k` | `SetAt(k, (T)(GetAt(k) op v))`; otherwise the indexer |
 | `typed.length` compared to or stored into an `int32` | `IntLength` / `intLength` |
+| `arr.length`, `text.length` stored into an `int32` slot | C# `Count` / `Length` (already `int`); Kotlin `length.toInt()` / `length` |
+| a sum of integer literals (`346 + 5`) stored into an `int32`, `uint32` or `float32` slot | the literals typed as the slot (Kotlin `346 + 5`, `6u + 1u`); a difference or product of literals stays double |
+| `m.get(k) ?? 0` with a family value type | the default typed as the value type (Kotlin `?: 0u`), the whole then widened to its slot |
+| `Math.min(a, b)` / `Math.max(a, b)` of `int32`/narrow values and integer literals, used as an integer (an `int32` slot, a bit operation, arithmetic with an `int32`) | `System.Math.Min(a, b)` / `minOf(a, b)`, an `int32`; stored as `number` or with a `number` operand, the double `Math.min` stays; `Math.abs` always stays double |
 | `s op= v` on a narrow target | `s = (short)(s op v)` |
+
+A bit operation on `number` operands used as an index (`arr[(i + 1) | 0]` with a `number` `i`) keeps the indexer with its `(int)` cast: it reaches `GetAt` and a cast-free `arr[k]` only as `arr[((i + 1) | 0) as int32]`, so unannotated code keeps its output. Indexed `map` callbacks (`(x: int32, i: number) => …`) on the Kotlin family lists have no overload.
 
 An `as` cast is a range promise: JavaScript keeps the value, C#/Kotlin keep the low bits, and the checked C# test run throws where the value does not fit. Mask to wrap identically everywhere: `(x & 0xffff) as uint16`, `((x << 16) >> 16) as int16`.
 
@@ -274,5 +280,5 @@ alphaTab ships hand-written C# and Kotlin implementations of a **subset** of the
 | `test/fixtures/expressions/binary/` | Integer bit-ops with wrapping, compound bit-op assignment, arithmetic, string+number concat, `in`, `instanceof` |
 | `test/fixtures/types/builtins/` | `Array<T>`, `number[]`, `Map<K,V>`, `Iterable<T>`, `async`/`Promise<T>`, `length` property |
 | `test/fixtures/types/nullable-and-union/` | `T \| null`, `T \| undefined`, `??`, `!`, optional chaining `?.`, literal union |
-| `test/fixtures/types/integers/` | Numeric family types: slots, arithmetic, bit operations, comparisons, casts, typed-array accessors, collections/callbacks/nullable, shadowed alias, loop-counter inference (with the counters that stay `number`); negative fixtures for casts and the public API |
+| `test/fixtures/types/integers/` | Numeric family types: slots, arithmetic, bit operations, comparisons, casts, typed-array accessors, collections/callbacks/nullable, collection locals and lambdas, `??` defaults, `Math.min/max`, `int32` arguments from lengths and literal sums, map and tuple literals, shadowed alias, loop-counter inference (with the counters that stay `number`); negative fixtures for casts and the public API |
 | `test/fixtures/types/primitives/` | All primitive type mappings (`bool`, `string`, `number` as `double`/`int` via `@target int`, `void`, `object`) |

@@ -824,7 +824,7 @@ export class Synthesizer implements ISynthesizer {
         let frameOffset: int32 = 0;
 
         while (frameOffset < totalFrames) {
-            const count: int32 = Math.min(blockSize, totalFrames - frameOffset) | 0;
+            const count: int32 = Math.min(blockSize, totalFrames - frameOffset);
 
             // Ensure metronome channel uses the current volume. The worker handler
             // manages volume switching (count-in vs regular) via setMetronomeVolume().

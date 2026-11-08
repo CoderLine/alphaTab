@@ -58,6 +58,7 @@ export class NumericKindAnalysis {
     private readonly _analyzedFunctions = new Set<ts.Node>();
     private readonly _familyKinds = new Map<ts.Node, NumericKind>();
     private readonly _counterUpdates = new Map<ts.VariableDeclaration, ts.Expression[] | null>();
+    private readonly _localCollectionTypes = new Map<ts.VariableDeclaration, ts.Node | null>();
 
     public constructor(context: EmitterContextBase) {
         this._context = context;
@@ -473,7 +474,10 @@ export class NumericKindAnalysis {
                 return NumericKind.Double;
             }
             if (parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken && parent.right === node) {
-                return this.slotKindOfConsumer(parent);
+                // the default has the family type of the value it stands in for; the whole `??` is then
+                // converted to its slot: `(m.get(k) ?? 0u).toInt()` for a `uint8` value in an `int32` slot
+                const left = this.familyKindOf(parent.left);
+                return left !== NumericKind.None ? left : this.slotKindOfConsumer(parent);
             }
             return NumericKind.None;
         }
@@ -494,6 +498,9 @@ export class NumericKindAnalysis {
             const index = parent.arguments.indexOf(node);
             if (index < 0) {
                 return NumericKind.None;
+            }
+            if (ts.isCallExpression(parent) && this.isIntegerMinMax(parent)) {
+                return NumericKind.Int32;
             }
             const kind = this._parameterKind(parent, index);
             if (kind === NumericKind.None && this.isFamily(node)) {
@@ -534,6 +541,11 @@ export class NumericKindAnalysis {
      * in the array's slot (`int32[]`), else the kind of the element's contextual type.
      */
     private _arrayElementKind(array: ts.ArrayLiteralExpression, element: ts.Expression): NumericKind {
+        const tupleElement = this.writtenTupleElementTypeNode(array, array.elements.indexOf(element));
+        const writtenTupleElement = NumericTypeNodes.kindOf(this._checker, tupleElement);
+        if (writtenTupleElement !== NumericKind.None) {
+            return writtenTupleElement;
+        }
         const slotType = this.slotTypeNodeOfConsumer(array);
         const written = NumericTypeNodes.kindOf(this._checker, NumericTypeNodes.typeArgumentNodes(slotType)?.[0]);
         if (written !== NumericKind.None) {
@@ -588,7 +600,52 @@ export class NumericKindAnalysis {
             const fn = NumericKindAnalysis._enclosingFunction(parent);
             return fn && ts.isFunctionLike(fn) ? this.writtenTypeNodeOf(fn as ts.Declaration) : undefined;
         }
+        if ((ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.arguments) {
+            const written = this._writtenParameterType(parent, parent.arguments.indexOf(node));
+            return NumericTypeNodes.containsFamilyType(this._checker, written) ? written : undefined;
+        }
         return undefined;
+    }
+
+    /**
+     * The written type of the parameter that receives argument `index` of `call` (the element type
+     * of a rest parameter), with the type parameters written at the call put in
+     * ({@link _substituteTypeParameters}).
+     */
+    private _writtenParameterType(call: ts.CallExpression | ts.NewExpression, index: number): ts.Node | undefined {
+        const declaration = this._checker.getResolvedSignature(call)?.declaration;
+        if (index < 0 || !declaration || ts.isJSDocSignature(declaration)) {
+            return undefined;
+        }
+        let parameter: ts.ParameterDeclaration | undefined = declaration.parameters[index];
+        if (!parameter) {
+            const last = declaration.parameters[declaration.parameters.length - 1];
+            parameter = last?.dotDotDotToken ? last : undefined;
+        }
+        let typeNode: ts.Node | undefined = parameter ? this.writtenTypeNodeOf(parameter) : undefined;
+        if (parameter?.dotDotDotToken) {
+            typeNode = NumericTypeNodes.typeArgumentNodes(typeNode)?.[0];
+        }
+        return typeNode ? this._substituteTypeParameters(typeNode, call, declaration) : undefined;
+    }
+
+    /**
+     * The written type of element `index` of the tuple literal `tuple` (`[1, 'a']`), from the written
+     * tuple type of its slot, or from the written element type of the array literal it is an element
+     * of (`new Map<int32, string>([[1, 'a']])`); `undefined` where no tuple type is written.
+     */
+    public writtenTupleElementTypeNode(tuple: ts.ArrayLiteralExpression, index: number): ts.Node | undefined {
+        const node = NumericKindAnalysis._outermostParenthesized(tuple);
+        let tupleType = ts.isArrayLiteralExpression(node.parent)
+            ? NumericTypeNodes.typeArgumentNodes(this.slotTypeNodeOfConsumer(node.parent))?.[0]
+            : this.slotTypeNodeOfConsumer(tuple);
+        tupleType = NumericTypeNodes.withoutNullable(tupleType);
+        while (tupleType && ts.isTypeOperatorNode(tupleType) && tupleType.operator === ts.SyntaxKind.ReadonlyKeyword) {
+            tupleType = NumericTypeNodes.withoutNullable(tupleType.type);
+        }
+        return tupleType && ts.isTupleTypeNode(tupleType)
+            ? NumericTypeNodes.typeArgumentNodes(tupleType)?.[index]
+            : undefined;
     }
 
     /** The kind stored by an assignment to `target`: its family kind, else the kind of its declared type. */
@@ -662,6 +719,68 @@ export class NumericKindAnalysis {
     }
 
     /**
+     * Whether `call` is `Math.min(a, b)` or `Math.max(a, b)` of two `int32` operands (§3.0), each an
+     * `int32` or narrow integer value or an integer literal and at least one a family value, whose
+     * result is used as an integer ({@link _isConsumedAsInteger}). It computes in `int`
+     * (`System.Math.Min` / `minOf`), exact as in JavaScript; elsewhere the double function stays.
+     */
+    public isIntegerMinMax(call: ts.CallExpression): boolean {
+        return this._hasIntegerMinMaxOperands(call) && this._isConsumedAsInteger(call);
+    }
+
+    /**
+     * Whether `expression` is `Math.min`/`Math.max` of two operands that are `int32` or narrow integer
+     * values, integer literals or such calls themselves (`Math.min(Math.max(b, 0), 10)`), at least one
+     * of them not a literal.
+     */
+    private _hasIntegerMinMaxOperands(expression: ts.Expression): boolean {
+        const call = NumericKindAnalysis.skipParentheses(expression);
+        if (
+            !ts.isCallExpression(call) ||
+            !NumericKindAnalysis._isMathCall(call, NumericKindAnalysis._minMaxFunctions) ||
+            call.arguments.length !== 2
+        ) {
+            return false;
+        }
+        let hasFamilyOperand = false;
+        for (const argument of call.arguments) {
+            const kind = this._hasIntegerMinMaxOperands(argument)
+                ? NumericKind.Int32
+                : this._structuralFamilyKind(argument);
+            if (kind === NumericKind.Int32 || isNarrowInteger(kind)) {
+                hasFamilyOperand = true;
+            } else if (kind !== NumericKind.None || !NumericKindAnalysis.isIntegerLiteral(argument)) {
+                return false;
+            }
+        }
+        return hasFamilyOperand;
+    }
+
+    /**
+     * Whether the value of `expression` is used as an `int32`: stored into an `int32`-family slot,
+     * an operand of a bit operation, or of an arithmetic or comparison with an `int32`-family operand.
+     */
+    private _isConsumedAsInteger(expression: ts.Expression): boolean {
+        const node = NumericKindAnalysis._outermostParenthesized(expression);
+        const parent = node.parent;
+        if (ts.isCallExpression(parent) && parent.arguments.includes(node) && this._hasIntegerMinMaxOperands(parent)) {
+            return this._isConsumedAsInteger(parent);
+        }
+        if (ts.isBinaryExpression(parent)) {
+            const op = parent.operatorToken.kind;
+            if (NumericKindAnalysis.isBitOperator(op)) {
+                return true;
+            }
+            if (NumericKindAnalysis._isArithmeticOperator(op) || NumericKindAnalysis._isComparisonOperator(op)) {
+                const other = this._structuralFamilyKind(parent.left === node ? parent.right : parent.left);
+                return other === NumericKind.Int32 || isNarrowInteger(other);
+            }
+        }
+        const slot = this.slotKindOfConsumer(expression);
+        return slot === NumericKind.Int32 || isNarrowInteger(slot);
+    }
+
+    /**
      * Whether `expression as float32` keeps the value JavaScript has (§9.10 C3): `Math.fround(…)`, a
      * `float32` value and the 8- and 16-bit integer values, which a float holds exactly.
      */
@@ -701,6 +820,23 @@ export class NumericKindAnalysis {
         return this.familyKindOf(expression) === NumericKind.Int32 && this._isTypedArrayLength(expression);
     }
 
+    /**
+     * Whether `expression` (`arr.length`, `text.length`) is the length of an array or string stored
+     * into an `int32` slot: the C# `Count`/`Length` is an `int` already, Kotlin converts its
+     * `Double` length (`length.toInt()`) and a string's `Int` length stays as is.
+     */
+    public isArrayOrStringIntLength(expression: ts.PropertyAccessExpression): boolean {
+        return this._isArrayOrStringLength(expression) && this.familyKindOf(expression) === NumericKind.Int32;
+    }
+
+    private _isArrayOrStringLength(expression: ts.Expression): boolean {
+        if (!ts.isPropertyAccessExpression(expression) || expression.name.text !== 'length') {
+            return false;
+        }
+        const type = this._checker.getNonNullableType(this._checker.getTypeAtLocation(expression.expression));
+        return (type.flags & ts.TypeFlags.StringLike) !== 0 || this._checker.isArrayType(type);
+    }
+
     private _isTypedArrayLength(expression: ts.Expression): boolean {
         return (
             ts.isPropertyAccessExpression(expression) &&
@@ -714,10 +850,10 @@ export class NumericKindAnalysis {
         return this._structuralFamilyKind(expression) !== NumericKind.None;
     }
 
-    /** {@link familyKindOf} without the consumer-dependent typed-array `length`. */
+    /** {@link familyKindOf} without the consumer-dependent `length` of typed arrays, arrays and strings. */
     private _structuralFamilyKind(expression: ts.Expression): NumericKind {
         const inner = NumericKindAnalysis.skipParentheses(expression);
-        if (this._isTypedArrayLength(inner)) {
+        if (this._isTypedArrayLength(inner) || this._isArrayOrStringLength(inner)) {
             return NumericKind.None;
         }
         return this.familyKindOf(inner);
@@ -733,6 +869,9 @@ export class NumericKindAnalysis {
         if (ts.isIdentifier(expression) || ts.isPropertyAccessExpression(expression)) {
             if (withLength && this._isTypedArrayLength(expression)) {
                 return this._lengthInFamilyContext(expression) ? NumericKind.Int32 : NumericKind.None;
+            }
+            if (withLength && this._isArrayOrStringLength(expression)) {
+                return this.slotKindOfConsumer(expression) === NumericKind.Int32 ? NumericKind.Int32 : NumericKind.None;
             }
             return this._declaredFamilyKindOfSymbol(this._checker.getSymbolAtLocation(expression));
         }
@@ -852,6 +991,9 @@ export class NumericKindAnalysis {
     }
 
     private _callFamilyKind(expression: ts.CallExpression): NumericKind {
+        if (this.isIntegerMinMax(expression)) {
+            return NumericKind.Int32;
+        }
         if (
             ts.isPropertyAccessExpression(expression.expression) &&
             expression.expression.name.text === 'get' &&
@@ -1039,6 +1181,162 @@ export class NumericKindAnalysis {
         ) {
             return this._writtenTypeArgument(declaration.parent.parent.expression, 0);
         }
+        if (ts.isVariableDeclaration(declaration) && declaration.initializer) {
+            return this._writtenCollectionTypeOfLocal(declaration);
+        }
+        return undefined;
+    }
+
+    /**
+     * For an unannotated local, the written generic type of the collection it is initialized with
+     * (`new Array<int32>(n)`, `ints.slice()`, `ints.map((x: int32): int32 => …)`), if a type argument
+     * names a family type. Scalar locals and collections of `number` have none: they stay `number`.
+     */
+    private _writtenCollectionTypeOfLocal(declaration: ts.VariableDeclaration): ts.Node | undefined {
+        if (this._localCollectionTypes.has(declaration)) {
+            return this._localCollectionTypes.get(declaration) ?? undefined;
+        }
+        this._localCollectionTypes.set(declaration, null);
+        const written = this._writtenTypeOfValue(declaration.initializer!);
+        const result = this._hasFamilyTypeArgument(written) ? written : undefined;
+        this._localCollectionTypes.set(declaration, result ?? null);
+        return result;
+    }
+
+    private _hasFamilyTypeArgument(typeNode: ts.Node | undefined): boolean {
+        const typeArguments = NumericTypeNodes.typeArgumentNodes(typeNode);
+        return !!typeArguments && typeArguments.some(a => NumericTypeNodes.containsFamilyType(this._checker, a));
+    }
+
+    /**
+     * The written type of the value `expression` evaluates to: the written type of a referenced
+     * declaration, the type arguments of `new C<…>(…)`, and the written return type of a call with
+     * the type parameters of the receiver (`T` of `Array<T>.slice(): T[]`) and of the method (`U` of
+     * `map<U>(cb: (v: T) => U): U[]`, from the callback's written return type) put in. The nodes
+     * built for a substitution are synthetic; only their written type arguments are read.
+     */
+    private _writtenTypeOfValue(expression: ts.Expression): ts.Node | undefined {
+        let inner = NumericKindAnalysis.skipParentheses(expression);
+        while (ts.isNonNullExpression(inner)) {
+            inner = NumericKindAnalysis.skipParentheses(inner.expression);
+        }
+        if (ts.isIdentifier(inner) || ts.isPropertyAccessExpression(inner)) {
+            const declaration = this._checker.getSymbolAtLocation(inner)?.valueDeclaration;
+            return declaration ? this.writtenTypeNodeOf(declaration) : undefined;
+        }
+        if (ts.isNewExpression(inner)) {
+            return inner.typeArguments && ts.isIdentifier(inner.expression)
+                ? ts.factory.createTypeReferenceNode(inner.expression.text, inner.typeArguments)
+                : undefined;
+        }
+        if (ts.isCallExpression(inner)) {
+            const declaration = this._checker.getResolvedSignature(inner)?.declaration;
+            if (!declaration || ts.isJSDocSignature(declaration)) {
+                return undefined;
+            }
+            const returnType = NumericTypeNodes.withoutNullable(NumericTypeNodes.declaredTypeNode(declaration));
+            return returnType ? this._substituteTypeParameters(returnType, inner, declaration) : undefined;
+        }
+        return undefined;
+    }
+
+    /**
+     * `typeNode` (a written type in the declaration of the signature `call` resolved to) with each
+     * type parameter replaced by its written type at `call` ({@link _writtenTypeParameter}); the
+     * node itself if nothing was replaced.
+     */
+    private _substituteTypeParameters(
+        typeNode: ts.Node,
+        call: ts.CallExpression | ts.NewExpression,
+        signature: ts.SignatureDeclaration
+    ): ts.Node {
+        const substitute = (node: ts.TypeNode): ts.TypeNode =>
+            this._substituteTypeParameters(node, call, signature) as ts.TypeNode;
+        if (ts.isParenthesizedTypeNode(typeNode)) {
+            return substitute(typeNode.type);
+        }
+        if (ts.isTypeOperatorNode(typeNode) && typeNode.operator === ts.SyntaxKind.ReadonlyKeyword) {
+            return substitute(typeNode.type);
+        }
+        if (ts.isUnionTypeNode(typeNode)) {
+            const inner = NumericTypeNodes.withoutNullable(typeNode);
+            return inner && inner !== typeNode ? this._substituteTypeParameters(inner, call, signature) : typeNode;
+        }
+        if (ts.isArrayTypeNode(typeNode)) {
+            const element = substitute(typeNode.elementType);
+            return element === typeNode.elementType ? typeNode : ts.factory.createArrayTypeNode(element);
+        }
+        if (ts.isTupleTypeNode(typeNode)) {
+            const elements = typeNode.elements.map(e => (ts.isNamedTupleMember(e) ? e.type : e));
+            const substituted = elements.map(substitute);
+            return substituted.every((e, i) => e === typeNode.elements[i])
+                ? typeNode
+                : ts.factory.createTupleTypeNode(substituted);
+        }
+        if (ts.isTypeReferenceNode(typeNode)) {
+            if (this._isTypeParameterReference(typeNode)) {
+                return this._writtenTypeParameter(typeNode, call, signature) ?? typeNode;
+            }
+            if (typeNode.typeArguments) {
+                const typeArguments = typeNode.typeArguments.map(substitute);
+                return typeArguments.every((a, i) => a === typeNode.typeArguments![i])
+                    ? typeNode
+                    : ts.factory.createTypeReferenceNode(typeNode.typeName, typeArguments);
+            }
+        }
+        return typeNode;
+    }
+
+    /**
+     * The written type of the type parameter `reference` at `call`: for a type parameter of the
+     * receiver's type, the receiver's written type argument; for one of a constructor's class or of
+     * the signature, the written type argument of the call (`new Map<int32, string>(…)`), or else the
+     * written return type of the callback argument whose parameter returns it.
+     */
+    private _writtenTypeParameter(
+        reference: ts.TypeReferenceNode,
+        call: ts.CallExpression | ts.NewExpression,
+        signature: ts.SignatureDeclaration
+    ): ts.TypeNode | undefined {
+        const typeParameter = this._checker
+            .getSymbolAtLocation(reference.typeName)
+            ?.declarations?.find(ts.isTypeParameterDeclaration);
+        const owner = typeParameter?.parent;
+        if (!typeParameter || !owner) {
+            return undefined;
+        }
+        const ownTypeParameters =
+            owner === signature || (ts.isNewExpression(call) && ts.isClassDeclaration(owner))
+                ? owner.typeParameters
+                : undefined;
+        if (ownTypeParameters) {
+            const position = ownTypeParameters.indexOf(typeParameter);
+            if (call.typeArguments) {
+                return call.typeArguments[position];
+            }
+            const callback = signature.parameters.findIndex(p => {
+                const type = p.type && NumericTypeNodes.withoutNullable(p.type);
+                return (
+                    !!type &&
+                    ts.isFunctionTypeNode(type) &&
+                    ts.isTypeReferenceNode(type.type) &&
+                    this._checker.getSymbolAtLocation(type.type.typeName)?.declarations?.[0] === typeParameter
+                );
+            });
+            const argument = callback >= 0 ? call.arguments?.[callback] : undefined;
+            return argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))
+                ? argument.type
+                : undefined;
+        }
+        if (
+            (ts.isInterfaceDeclaration(owner) || ts.isClassDeclaration(owner)) &&
+            ts.isCallExpression(call) &&
+            ts.isPropertyAccessExpression(call.expression)
+        ) {
+            const position = owner.typeParameters?.indexOf(typeParameter) ?? -1;
+            const written = position >= 0 ? this._writtenTypeArgument(call.expression.expression, position) : undefined;
+            return written as ts.TypeNode | undefined;
+        }
         return undefined;
     }
 
@@ -1048,20 +1346,12 @@ export class NumericKindAnalysis {
         return contextual ? this._checker.getNonNullableType(contextual).getCallSignatures()[0] : undefined;
     }
 
-    /** The written type argument `index` of the declared type of `expression` (`Array<int32>` → `int32`). */
+    /**
+     * The written type argument `index` of the type of the value `expression` evaluates to
+     * (`Array<int32>` → `int32`, see {@link _writtenTypeOfValue}).
+     */
     private _writtenTypeArgument(expression: ts.Expression, index: number): ts.Node | undefined {
-        const inner = NumericKindAnalysis.skipParentheses(expression);
-        let declaration: ts.Declaration | undefined;
-        if (ts.isIdentifier(inner) || ts.isPropertyAccessExpression(inner)) {
-            declaration = this._checker.getSymbolAtLocation(inner)?.valueDeclaration;
-        } else if (ts.isCallExpression(inner)) {
-            const signature = this._checker.getResolvedSignature(inner)?.declaration;
-            declaration = signature && !ts.isJSDocSignature(signature) ? signature : undefined;
-        }
-        if (!declaration) {
-            return undefined;
-        }
-        return NumericTypeNodes.typeArgumentNodes(NumericTypeNodes.declaredTypeNode(declaration))?.[index];
+        return NumericTypeNodes.typeArgumentNodes(this._writtenTypeOfValue(expression))?.[index];
     }
 
     private _isStringOperand(expression: ts.Expression): boolean {
@@ -1089,6 +1379,8 @@ export class NumericKindAnalysis {
     ]);
 
     private static readonly _froundFunction: ReadonlySet<string> = new Set(['fround']);
+
+    private static readonly _minMaxFunctions: ReadonlySet<string> = new Set(['min', 'max']);
 
     private static readonly _typedArrayElementKinds: ReadonlyMap<string, NumericKind> = new Map([
         ['Uint8Array', NumericKind.Uint8],
@@ -1159,6 +1451,26 @@ export class NumericKindAnalysis {
             return NumericKindAnalysis.isIntegerLiteral(inner.operand);
         }
         return ts.isNumericLiteral(inner) && NumericKindAnalysis.isInt32Literal(inner);
+    }
+
+    /**
+     * Whether `expression` is a sum of integer literals only (`346 + 5`, `-1 + 4 + 2`), which C#
+     * computes as a constant of the literals' type; with `unsigned`, of non-negative literals. A
+     * difference or product of literals is emitted in double (`(double)8 - (double)1`) and is no
+     * such constant.
+     */
+    public static isIntegerConstantArithmetic(expression: ts.Expression, unsigned: boolean): boolean {
+        const inner = NumericKindAnalysis.skipParentheses(expression);
+        if (!ts.isBinaryExpression(inner)) {
+            return false;
+        }
+        const op = inner.operatorToken.kind;
+        const isOperand = (operand: ts.Expression): boolean =>
+            NumericKindAnalysis.isIntegerConstantArithmetic(operand, unsigned) ||
+            (unsigned
+                ? NumericKindAnalysis.isNonNegativeIntegerLiteral(operand)
+                : NumericKindAnalysis.isIntegerLiteral(operand));
+        return op === ts.SyntaxKind.PlusToken && isOperand(inner.left) && isOperand(inner.right);
     }
 
     /** A non-negative integer literal (`0`, `5`, `0xff`), also above the int range (`0xffffffff`). */

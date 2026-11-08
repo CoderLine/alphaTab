@@ -4,7 +4,7 @@ describe('numeric family collections', () => {
     it('Array<int32> created with a length counts in-degrees', () => {
         const targets: Array<int32> = [3, 1, 3, 4, 3, 1];
         const n: int32 = 5;
-        const indegree: Array<int32> = new Array<int32>(n);
+        const indegree = new Array<int32>(n);
         for (let i = 0; i < n; i++) {
             indegree[i] = 0;
         }
@@ -100,8 +100,7 @@ describe('numeric family collections', () => {
         const totals: Map<string, int32> = new Map<string, int32>();
         const words: Array<string> = ['a', 'b', 'a', 'c', 'a', 'b', 'd', 'e'];
         for (const w of words) {
-            const current: int32 = totals.get(w) ?? 0;
-            totals.set(w, current + 1);
+            totals.set(w, (totals.get(w) ?? 0) + 1);
         }
         expect(totals.size).toBe(5);
         const a: int32 = totals.get('a') ?? -1;
@@ -117,11 +116,12 @@ describe('numeric family collections', () => {
             keys.push(k);
         }
         expect(keys.join(',')).toBe('a,b,d,e');
-        let sum: number = 0;
+        let sum: int32 = 0;
         for (const count of totals.values()) {
             sum += count;
         }
-        expect(sum).toBe(7);
+        const total: number = sum;
+        expect(total).toBe(7);
     });
 
     it('Map<int16, float32> keeps negative keys and float32 values', () => {
@@ -149,4 +149,114 @@ describe('numeric family collections', () => {
         expect(keySum).toBe(-47768);
         expect(valueSum).toBe(1.9750000014901161);
     });
+
+    it('unannotated locals keep the element type of family lists', () => {
+        const created = new Array<int32>(4);
+        for (let i = 0; i < 4; i++) {
+            created[i] = i * 5 - 3;
+        }
+        const copy = created.slice();
+        copy[0] = 100;
+        const doubled = copy.map((x: int32): int32 => x * 2);
+        const positive = doubled.filter((x: int32) => x > 0);
+        const halves = created.map((x: int32): number => x / 2);
+        const first: int32 = created[0];
+        expect(first + 0).toBe(-3);
+        expect(copy.join(',')).toBe('100,2,7,12');
+        expect(doubled.join(',')).toBe('200,4,14,24');
+        expect(positive.length).toBe(4);
+        expect(halves.join(',')).toBe('-1.5,1,3.5,6');
+        const unsigned: Array<uint8> = [200, 5, 255];
+        const kept = unsigned.filter((b: uint8) => b > 100);
+        const widened = unsigned.map((b: uint8): int32 => b + 1);
+        expect(kept.join(',')).toBe('200,255');
+        expect(widened.join(',')).toBe('201,6,256');
+    });
+
+    it('callbacks with family return types in reduce and sort', () => {
+        const values: Array<int32> = [7, -2, 30, 4, -15];
+        const total: int32 = values.reduce((acc: int32, v: int32): int32 => acc + v, 0);
+        const totalValue: number = total;
+        expect(totalValue).toBe(24);
+        values.sort((a: int32, b: int32): number => a - b);
+        expect(values.join(',')).toBe('-15,-2,4,7,30');
+        const ratios = values.map((v: int32): float32 => Math.fround(v / 8) as float32);
+        expect(ratios.join(',')).toBe('-1.875,-0.25,0.5,0.875,3.75');
+    });
+
+    it('for…of over keys and values of a family map and ?? in arithmetic', () => {
+        const counts = new Map<int32, int16>();
+        const keys: Array<int32> = [3, -8, 3, 40, -8, 3];
+        for (const k of keys) {
+            counts.set(k, ((counts.get(k) ?? 0) + 1) as int16);
+        }
+        let keySum: int32 = 0;
+        for (const k of counts.keys()) {
+            keySum += k;
+        }
+        let valueSum: int32 = 0;
+        for (const v of counts.values()) {
+            valueSum += v;
+        }
+        const keyTotal: number = keySum;
+        const valueTotal: number = valueSum;
+        expect(keyTotal).toBe(35);
+        expect(valueTotal).toBe(6);
+        const scaled: Map<string, float32> = new Map<string, float32>();
+        scaled.set('a', Math.fround(0.5) as float32);
+        expect((scaled.get('a') ?? 1) * 4).toBe(2);
+        expect((scaled.get('b') ?? 1) * 4).toBe(4);
+    });
+
+    it('maps and lists from literals of family types', () => {
+        const names = new Map<int32, string>([
+            [-1, 'minus'],
+            [70000, 'large'],
+            [3, 'three']
+        ]);
+        expect(names.size).toBe(3);
+        expect(names.get(70000) ?? 'missing').toBe('large');
+        expect(names.get(-1) ?? 'missing').toBe('minus');
+        const weights: Map<string, uint8> = new Map<string, uint8>([
+            ['x', 200],
+            ['y', 7]
+        ]);
+        const x: int32 = weights.get('x') ?? 0;
+        const xValue: number = x;
+        expect(xValue).toBe(200);
+        const optional: Array<int32 | null> = [5];
+        expect(optional.length).toBe(1);
+        const firstOptional: int32 = optional[0] ?? -1;
+        const firstValue: number = firstOptional;
+        expect(firstValue).toBe(5);
+    });
+
+    it('Math.min/max of int32 values and int32 arguments from lengths and literal sums', () => {
+        const a: int32 = 2000000000;
+        const b: int32 = -7;
+        const low: int32 = Math.min(a, b);
+        const high: int32 = Math.max(a, b);
+        const clamped: int32 = Math.min(Math.max(b, 0), 10);
+        const lowValue: number = low;
+        const highValue: number = high;
+        const clampedValue: number = clamped;
+        expect(lowValue).toBe(-7);
+        expect(highValue).toBe(2000000000);
+        expect(clampedValue).toBe(0);
+        const values: Array<number> = [0.5, 1.5, 2.5];
+        const text: string = 'four';
+        const sum: int32 = NumericCollectionHelpers.addInts(values.length, text.length);
+        const sumValue: number = sum;
+        expect(sumValue).toBe(7);
+        const constant: int32 = NumericCollectionHelpers.addInts(346 + 5, -1 + 2);
+        const constantValue: number = constant;
+        expect(constantValue).toBe(352);
+    });
 });
+
+/** @internal */
+class NumericCollectionHelpers {
+    public static addInts(x: int32, y: int32): int32 {
+        return x + y;
+    }
+}

@@ -129,7 +129,7 @@ describe('A14 sample interpolation modes', () => {
                 }
                 const out = new Float64Array(frames);
                 for (let start = 0; start < frames; start += 64) {
-                    const n: int32 = Math.min(64, frames - start) | 0;
+                    const n: int32 = Math.min(64, frames - start);
                     const chunk = new Float64Array(n);
                     block.render(chunk, perSample ? pitch.subarray(start, start + n) : pitch, n, perSample);
                     out.set(chunk, start);
