@@ -7,14 +7,19 @@ internal class DataView {
     private val _littleEndianBufferView: java.nio.ByteBuffer
     private val _bigEndianBufferView: java.nio.ByteBuffer
 
+    private val _byteOffset: Int
+    private val _byteLength: Int
+
     val buffer: ArrayBuffer
     val byteOffset: Double
+        get() = _byteOffset.toDouble()
     val byteLength: Double
+        get() = _byteLength.toDouble()
 
     constructor(buffer: ArrayBuffer) {
         this.buffer = buffer
-        byteOffset = 0.0
-        byteLength = buffer.size.toDouble()
+        _byteOffset = 0
+        _byteLength = buffer.size
         this._littleEndianBufferView =
             java.nio.ByteBuffer.wrap(buffer.asByteArray()).order(ByteOrder.LITTLE_ENDIAN)
         this._bigEndianBufferView =
@@ -26,14 +31,17 @@ internal class DataView {
         this(buffer, byteOffset, buffer.size - byteOffset)
 
     constructor(buffer: ArrayBuffer, byteOffset: Double, byteLength: Double) {
+        if (byteOffset < 0 || byteLength < 0 || byteOffset + byteLength > buffer.size) {
+            throw RangeError("Invalid DataView length $byteLength")
+        }
         this.buffer = buffer
-        this.byteOffset = byteOffset
-        this.byteLength = byteLength
+        _byteOffset = byteOffset.toInt()
+        _byteLength = byteLength.toInt()
         this._littleEndianBufferView =
-            java.nio.ByteBuffer.wrap(buffer.asByteArray(), byteOffset.toInt(), byteLength.toInt())
+            java.nio.ByteBuffer.wrap(buffer.asByteArray(), _byteOffset, _byteLength)
                 .order(ByteOrder.LITTLE_ENDIAN)
         this._bigEndianBufferView =
-            java.nio.ByteBuffer.wrap(buffer.asByteArray(), byteOffset.toInt(), byteLength.toInt())
+            java.nio.ByteBuffer.wrap(buffer.asByteArray(), _byteOffset, _byteLength)
                 .order(ByteOrder.BIG_ENDIAN)
     }
 
@@ -42,10 +50,10 @@ internal class DataView {
     }
 
     private fun position(index: Double, size: Int): Int {
-        if (index < 0 || index + size > byteLength) {
+        if (index < 0 || index + size > _byteLength) {
             throw RangeError("Offset is outside the bounds of the DataView")
         }
-        return (byteOffset + index).toInt()
+        return _byteOffset + index.toInt()
     }
 
     fun getInt8(index: Double): Double {

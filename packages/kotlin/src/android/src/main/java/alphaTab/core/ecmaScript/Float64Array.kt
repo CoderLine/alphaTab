@@ -267,8 +267,13 @@ public class Float64Array : Iterable<Double> {
         if (start < 0 || start + source._length > _length) {
             throw RangeError("offset is out of bounds")
         }
-        val values = source.toTypedArray()
         val array = _array
+        val sourceArray = source._array
+        if (array != null && sourceArray != null) {
+            sourceArray.copyInto(array, _offset + start, source._offset, source._offset + source._length)
+            return
+        }
+        val values = source.toTypedArray()
         if (array != null) {
             values.copyInto(array, _offset + start)
         } else {
