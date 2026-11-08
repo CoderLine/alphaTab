@@ -392,7 +392,9 @@ export class Envelope {
                     }
                 }
                 this._sampleCounter = counter;
-                this._updateLevel();
+                // The phase does not change within a run, so its last output is the level of the
+                // state it leaves; recomputing it through `_updateLevel` boxes doubles in V8.
+                this._level = out[i - 1];
             }
             if (i < count) {
                 this.process();
