@@ -3,6 +3,7 @@ import AstPrinterBase from '../AstPrinterBase';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { AlphaTabCore } from '../typeRegistry';
+import { KotlinCollectionNames } from './KotlinCollectionNames';
 
 export default class KotlinAstPrinter extends AstPrinterBase {
     private _forceInteger: boolean = false;
@@ -959,20 +960,12 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                             arrayTupleName += 'Object';
                             newTypeArgs.push(arg);
                         } else if (cs.isPrimitiveTypeNode(itemType)) {
-                            switch (itemType.type) {
-                                case cs.PrimitiveType.Bool:
-                                    arrayTupleName += 'Boolean';
-                                    break;
-                                case cs.PrimitiveType.Int:
-                                    arrayTupleName += 'Int';
-                                    break;
-                                case cs.PrimitiveType.Double:
-                                    arrayTupleName += 'Double';
-                                    break;
-                                default:
-                                    arrayTupleName += 'Object';
-                                    newTypeArgs.push(arg);
-                                    break;
+                            const tupleTypeName = KotlinCollectionNames.tupleTypeNames.get(itemType.type);
+                            if (tupleTypeName) {
+                                arrayTupleName += tupleTypeName;
+                            } else {
+                                arrayTupleName += 'Object';
+                                newTypeArgs.push(arg);
                             }
                         } else {
                             arrayTupleName += 'Object';
@@ -1095,27 +1088,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 if (type.isNullable) {
                     return null;
                 }
-                switch ((type as cs.PrimitiveTypeNode).type) {
-                    case cs.PrimitiveType.Bool:
-                        return 'Boolean';
-                    case cs.PrimitiveType.Int:
-                        return 'Int';
-                    case cs.PrimitiveType.Double:
-                        return 'Double';
-                    case cs.PrimitiveType.SByte:
-                        return 'Byte';
-                    case cs.PrimitiveType.Byte:
-                        return 'UByte';
-                    case cs.PrimitiveType.Short:
-                        return 'Short';
-                    case cs.PrimitiveType.UShort:
-                        return 'UShort';
-                    case cs.PrimitiveType.UInt:
-                        return 'UInt';
-                    case cs.PrimitiveType.Float:
-                        return 'Float';
-                }
-                break;
+                return KotlinCollectionNames.containerTypeNames.get((type as cs.PrimitiveTypeNode).type) ?? null;
         }
         return null;
     }
@@ -1283,32 +1256,14 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (expr.type) {
             if (expr.values) {
                 this.writeType(expr.type, true);
-                // let elementType: cs.TypeNode | null = null;
-                // if (cs.isArrayTypeNode(expr.type)) {
-                //     elementType = expr.type.elementType;
-                // } else if (
-                //     cs.isTypeReference(expr.type) &&
-                //     typeof expr.type.reference !== 'string' &&
-                //     cs.isArrayTypeNode(expr.type.reference)
-                // ) {
-                //     elementType = expr.type.reference.elementType;
-                // }
-
-                // const type = elementType ? this._getContainerTypeName(elementType) : null;
-                // this.write('alphaTab.collections.');
-                // if (type) {
-                //     this.write(type);
-                //     this.write('List');
-                // } else {
-                //     this.write('List');
-                //     if (expr.type && cs.isArrayTypeNode(expr.type)) {
-                //         this.write('<');
-                //         this.writeType(expr.type.elementType);
-                //         this.write('>');
-                //     } else {
-                //         debugger;
-                //     }
-                // }
+                const primitiveArrayOf = this._getSingleIntegerElementArrayOf(expr);
+                if (primitiveArrayOf) {
+                    // `IntList(5)` would select the size constructor; the spread selects the vararg one
+                    this.write(`(*${primitiveArrayOf}(`);
+                    this.writeExpression(expr.values[0]);
+                    this.write('))');
+                    return;
+                }
                 this.writeLine('(');
                 this._indent++;
                 this.writeCommaSeparated(expr.values, v => {
@@ -1338,6 +1293,32 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         } else {
             this._context.addNodeDiagnostics(expr, 'Unknown array type', ts.DiagnosticCategory.Error);
         }
+    }
+
+    /**
+     * The `intArrayOf`-style function for a one-element literal of an `IntList`, `ShortList` or
+     * `ByteList`, whose single integer argument would otherwise select the size constructor.
+     */
+    private _getSingleIntegerElementArrayOf(expr: cs.ArrayCreationExpression): string | null {
+        if (expr.values?.length !== 1) {
+            return null;
+        }
+        let arrayType: cs.TypeReferenceType | undefined = expr.type;
+        while (arrayType && typeof arrayType !== 'string' && cs.isTypeReference(arrayType)) {
+            arrayType = arrayType.reference;
+        }
+        if (!arrayType || typeof arrayType === 'string' || !cs.isArrayTypeNode(arrayType)) {
+            return null;
+        }
+        switch (this._getContainerTypeName(arrayType.elementType)) {
+            case 'Int':
+                return 'intArrayOf';
+            case 'Short':
+                return 'shortArrayOf';
+            case 'Byte':
+                return 'byteArrayOf';
+        }
+        return null;
     }
 
     protected writeMemberAccessExpression(expr: cs.MemberAccessExpression) {

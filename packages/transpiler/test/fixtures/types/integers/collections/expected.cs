@@ -46,12 +46,12 @@ namespace AlphaTab
         }
          = new AlphaTab.Collections.ValueTypeMap<string, int>();
         
-        public AlphaTab.Collections.IMap<short, float> Ratios
+        public AlphaTab.Collections.IValueTypeMap<short, float> Ratios
         {
             get;
             set;
         }
-         = new AlphaTab.Collections.Map<short, float>();
+         = new AlphaTab.Collections.ValueTypeMap<short, float>();
         
         public System.Func<int, uint>? Callback
         {

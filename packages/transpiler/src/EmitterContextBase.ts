@@ -752,6 +752,12 @@ export default class EmitterContextBase {
                         case cs.PrimitiveType.Bool:
                         case cs.PrimitiveType.Int:
                         case cs.PrimitiveType.Double:
+                        case cs.PrimitiveType.SByte:
+                        case cs.PrimitiveType.Byte:
+                        case cs.PrimitiveType.Short:
+                        case cs.PrimitiveType.UShort:
+                        case cs.PrimitiveType.UInt:
+                        case cs.PrimitiveType.Float:
                             return true;
                     }
                     break;

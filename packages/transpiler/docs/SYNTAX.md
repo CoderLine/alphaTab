@@ -159,7 +159,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `uint32` | `uint` | `UInt` | `uint32` |
 | `float32` | `float` | `Float` | `double` |
 
-Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`), in callback signatures and with `| null`. Unannotated locals stay `number`, except `for` loop counters (below). In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
+Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`; the Kotlin runtime generates these classes from `KotlinCollectionNames` in `packages/kotlin/scripts/generateCollections.ts` during its transpile), in callback signatures and with `| null`. Unannotated locals stay `number`, except `for` loop counters (below). In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
 
 Code is written as in C#: where C# needs a cast, the TypeScript writes `x as T`.
 
