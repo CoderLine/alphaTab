@@ -357,7 +357,8 @@ describe('A1 audit — SF2 RIFF structure and hydra parsing', () => {
             b.addSimplePreset('Second', 0, 0, s1);
             const r = A1Helpers.regions(b.toArrayBuffer(), 0, 0);
             expect([r[0].sampleStart, r[0].sampleEnd, r[0].loopStart, r[0].loopEnd]).toEqual([346, 846, 446, 746]);
-            expect(r[0].sampleData.getSample(346 + 5)).toBe(Math.round(16384 * Math.sin((2 * Math.PI * 5) / 25)));
+            // Point 5 of the second sample, which starts at 346.
+            expect(r[0].sampleData.getSample(351)).toBe(Math.round(16384 * Math.sin((2 * Math.PI * 5) / 25)));
         });
 
         it('REQ-A1-20: ROM samples (0x8001, 0x8002, 0x8004) do not sound', () => {

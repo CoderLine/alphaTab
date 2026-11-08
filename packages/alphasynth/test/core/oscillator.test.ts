@@ -16,7 +16,7 @@ class OscillatorConstantSampleData implements ISampleData {
     constructor(v: number = 16000) {
         this._v = v;
     }
-    getSample(_i: number): number {
+    getSample(_i: int32): number {
         return this._v;
     }
     isReady(): boolean {
@@ -32,7 +32,7 @@ class OscillatorArraySampleData implements ISampleData {
     constructor(data: Int16Array) {
         this._data = data;
     }
-    getSample(index: number): number {
+    getSample(index: int32): number {
         if (index < 0 || index >= this._data.length) {
             return 0;
         }
@@ -47,7 +47,7 @@ class OscillatorArraySampleData implements ISampleData {
  * @internal
  */
 class OscillatorRampSampleData implements ISampleData {
-    getSample(index: number): number {
+    getSample(index: int32): number {
         return (index % 256) * 128; // sawtooth-like ramp, avoids constant-value edge cases
     }
     isReady(): boolean {
@@ -56,7 +56,7 @@ class OscillatorRampSampleData implements ISampleData {
 }
 
 describe('Oscillator', () => {
-    const Sr = 44100;
+    const Sr: int32 = 44100;
     const ZeroSend = new Float32Array(65536);
 
     function withGenerators(base: IRegion, generators: Float64Array): IRegion {

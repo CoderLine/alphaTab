@@ -20,10 +20,10 @@ import type { IEffect } from '@coderline/alphasynth/core/effects/IEffect';
  * @internal
  */
 export class ChorusEffect implements IEffect {
-    private static readonly _numVoices: number = 3;
+    private static readonly _numVoices: int32 = 3;
     /** Delay buffer size; must be a power of 2 and larger than maxDelay + depth. */
-    private static readonly _bufSize: number = 1024;
-    private static readonly _bufMask: number = ChorusEffect._bufSize - 1;
+    private static readonly _bufSize: int32 = 1024;
+    private static readonly _bufMask: int32 = ChorusEffect._bufSize - 1;
 
     /** Base delay per voice in milliseconds (at 44100 Hz: ~300, 331, 362 samples). Immutable lookup table. */
     private static readonly _baseDelayMs: Readonly<Float64Array> = new Float64Array([6.8, 7.5, 8.2]);
@@ -36,7 +36,7 @@ export class ChorusEffect implements IEffect {
     private static readonly _initialPhases: Readonly<Int32Array> = new Int32Array([0, 170, 340]);
     // Quarter-cycle offset in 512-entry table (512 / 4 = 128) for stereo width
     /** L vs R LFO phase offset per voice in sinTable indices (quarter-cycle = 128 for 512-entry table). */
-    private static readonly _stereoOffset: number = 128;
+    private static readonly _stereoOffset: int32 = 128;
 
     /** Per-voice rate spread factors relative to the base rate (derived from
      *  the default LFO rates 0.65:0.77:0.89 ≈ 0.844:1.0:1.156). */
@@ -48,7 +48,7 @@ export class ChorusEffect implements IEffect {
     private readonly _sampleRate: number;
     private readonly _bufLeft: Float32Array;
     private readonly _bufRight: Float32Array;
-    private _writePos: number = 0;
+    private _writePos: int32 = 0;
 
     /** Current LFO phase per voice in sinTable float-index space [0, 512). */
     private readonly _phases: Float64Array;
@@ -125,17 +125,17 @@ export class ChorusEffect implements IEffect {
         sendRight: Float32Array,
         outputLeft: Float32Array,
         outputRight: Float32Array,
-        count: number
+        count: int32
     ): void {
         const sinTable = MathTables.sinTable;
         const bufLeft = this._bufLeft;
         const bufRight = this._bufRight;
-        const mask = ChorusEffect._bufMask;
-        const bufSize = ChorusEffect._bufSize;
-        const numVoices = ChorusEffect._numVoices;
+        const mask: int32 = ChorusEffect._bufMask;
+        const bufSize: int32 = ChorusEffect._bufSize;
+        const numVoices: int32 = ChorusEffect._numVoices;
         const depth = this._depth;
         const voiceGain = this._voiceGain;
-        const stereoOffset = ChorusEffect._stereoOffset;
+        const stereoOffset: int32 = ChorusEffect._stereoOffset;
 
         const feedback = this._feedback;
 
@@ -143,7 +143,7 @@ export class ChorusEffect implements IEffect {
             // Write this sample into the delay buffer before reading so that the
             // minimum readable delay (baseDelay - depth ≈ 250 samples) still reads
             // from earlier samples in the delay line, not the current one.
-            const wPos = this._writePos;
+            const wPos: int32 = this._writePos;
             bufLeft[wPos] = sendLeft[n];
             bufRight[wPos] = sendRight[n];
 
@@ -153,7 +153,7 @@ export class ChorusEffect implements IEffect {
             for (let v = 0; v < numVoices; v++) {
                 const phase = this._phases[v];
                 // Integer part for table lookup; fractional part for interpolation.
-                const phaseInt = (phase | 0) & 511;
+                const phaseInt: int32 = (phase | 0) & 511;
                 const phaseFrac = phase - (phase | 0);
 
                 // Left LFO: interpolate between adjacent sinTable entries.
@@ -162,7 +162,7 @@ export class ChorusEffect implements IEffect {
                 const lfoL = sinL0 + (sinL1 - sinL0) * phaseFrac;
 
                 // Right LFO: quarter-cycle offset for stereo width.
-                const phaseIntR = (phaseInt + stereoOffset) & 511;
+                const phaseIntR: int32 = (phaseInt + stereoOffset) & 511;
                 const sinR0 = sinTable[phaseIntR];
                 const sinR1 = sinTable[(phaseIntR + 1) & 511];
                 const lfoR = sinR0 + (sinR1 - sinR0) * phaseFrac;
@@ -172,16 +172,16 @@ export class ChorusEffect implements IEffect {
                 const delayR = this._baseDelays[v] + depth * lfoR;
 
                 // Fractional delay via linear interpolation in the circular buffer.
-                const intL = delayL | 0;
+                const intL: int32 = delayL | 0;
                 const fracL = delayL - intL;
-                const rp0L = (wPos - intL + bufSize) & mask;
-                const rp1L = (rp0L - 1 + bufSize) & mask;
+                const rp0L: int32 = (wPos - intL + bufSize) & mask;
+                const rp1L: int32 = (rp0L - 1 + bufSize) & mask;
                 outL += (bufLeft[rp0L] * (1.0 - fracL) + bufLeft[rp1L] * fracL) * voiceGain;
 
-                const intR = delayR | 0;
+                const intR: int32 = delayR | 0;
                 const fracR = delayR - intR;
-                const rp0R = (wPos - intR + bufSize) & mask;
-                const rp1R = (rp0R - 1 + bufSize) & mask;
+                const rp0R: int32 = (wPos - intR + bufSize) & mask;
+                const rp1R: int32 = (rp0R - 1 + bufSize) & mask;
                 outR += (bufRight[rp0R] * (1.0 - fracR) + bufRight[rp1R] * fracR) * voiceGain;
 
                 // Advance LFO phase, wrapping at 512.

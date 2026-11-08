@@ -119,7 +119,7 @@ export class Voice {
     private _sampleRate: number = 0;
 
     /** Samples rendered since `noteOn`; saturates at the minimum note length. */
-    private _ageSamples: number = 0;
+    private _ageSamples: int32 = 0;
     /** A key-off arrived before the minimum note length elapsed and is applied once it has. */
     private _noteOffPending: boolean = false;
     /** Exclusive-class termination has been applied to this voice. */
@@ -507,8 +507,8 @@ export class Voice {
     }
 
     /** Minimum time between key-on and the start of the release, in samples (10 ms; FluidSynth default). */
-    private static _minNoteSamples(sampleRate: number): number {
-        return Math.round(sampleRate * 0.01);
+    private static _minNoteSamples(sampleRate: number): int32 {
+        return Math.round(sampleRate * 0.01) as int32;
     }
 
     /** Clamps a time generator to [−12000, max] timecents (SF2 §8.1.3). */
@@ -786,8 +786,8 @@ export class Voice {
         chorusRight: Float32Array,
         delayLeft: Float32Array,
         delayRight: Float32Array,
-        offset: number,
-        count: number
+        offset: int32,
+        count: int32
     ): void {
         if (!this.isActive) {
             return;
@@ -831,10 +831,10 @@ export class Voice {
             this._buffers.pitch[0] = this._basePitchCents + this.perNoteBendCents;
         }
 
-        const chunk = SynthConstants.ControlBlockSize;
-        const minNote = Voice._minNoteSamples(this._sampleRate);
+        const chunk: int32 = SynthConstants.ControlBlockSize;
+        const minNote: int32 = Voice._minNoteSamples(this._sampleRate);
         for (let done = 0; done < count; done += chunk) {
-            const n = count - done < chunk ? count - done : chunk;
+            const n: int32 = count - done < chunk ? count - done : chunk;
             if (this._noteOffPending && this._ageSamples >= minNote) {
                 this.noteOff();
             }
@@ -883,8 +883,8 @@ export class Voice {
         chorusRight: Float32Array,
         delayLeft: Float32Array,
         delayRight: Float32Array,
-        offset: number,
-        count: number,
+        offset: int32,
+        count: int32,
         blockPitch: boolean
     ): void {
         const buffers = this._buffers;
@@ -962,8 +962,8 @@ export class Voice {
         chorusRight: Float32Array,
         delayLeft: Float32Array,
         delayRight: Float32Array,
-        offset: number,
-        count: number,
+        offset: int32,
+        count: int32,
         pitchPerSample: boolean,
         linear: boolean
     ): void {
@@ -986,15 +986,15 @@ export class Voice {
             }
         }
         const data = osc._sampleData;
-        const end = osc._sampleEnd;
+        const end: int32 = osc._sampleEnd;
         const looping = osc._isLooping;
-        const loopStart = osc._loopStart;
-        const loopEnd = osc._loopEnd;
-        const loopLen = loopEnd - loopStart;
+        const loopStart: int32 = osc._loopStart;
+        const loopEnd: int32 = osc._loopEnd;
+        const loopLen: int32 = loopEnd - loopStart;
         // The interpolation partner of the last point before the seam is loopStart (SF2 §6.3 p.20-21;
         // FluidSynth fluid_rvoice_dsp.cpp:235-241).
-        const seam = looping ? loopEnd : end;
-        const seamTarget = looping ? loopStart : end;
+        const seam: int32 = looping ? loopEnd : end;
+        const seamTarget: int32 = looping ? loopStart : end;
         let pos = osc._position;
         let done = osc._done;
         let wrapped = osc._wrapped;
@@ -1033,7 +1033,7 @@ export class Voice {
                     inc = increments[i];
                 }
                 if (!done) {
-                    const posInt = pos | 0;
+                    const posInt: int32 = pos | 0;
                     const frac = pos - posInt;
                     const s0 = data.getSample(posInt);
                     const s1 = data.getSample(posInt + 1 < seam ? posInt + 1 : seamTarget);
@@ -1064,9 +1064,9 @@ export class Voice {
                 // A positive excursion of a positive depth raises the volume (SF2 §8.1.3 gen 13).
                 const cb = modLfo[i] * lfoToVolCB;
                 if (cb >= 0) {
-                    finalGain *= cb >= 1440 ? boostTable[1440] : boostTable[(cb + 0.5) | 0];
+                    finalGain *= cb >= 1440 ? boostTable[1440] : boostTable[((cb + 0.5) | 0) as int32];
                 } else {
-                    finalGain *= cb <= -1440 ? cbTable[1440] : cbTable[(0.5 - cb) | 0];
+                    finalGain *= cb <= -1440 ? cbTable[1440] : cbTable[((0.5 - cb) | 0) as int32];
                 }
                 if (lfoNeedsClamp && finalGain > mixVolume) {
                     finalGain = mixVolume;
@@ -1077,7 +1077,7 @@ export class Voice {
 
             const dryL = sample * leftGain;
             const dryR = sample * rightGain;
-            const j = offset + i;
+            const j: int32 = offset + i;
             left[j] += dryL;
             right[j] += dryR;
             if (toReverb) {
@@ -1111,7 +1111,7 @@ export class Voice {
      * modulators that are active (absolute cents) for `count` samples, advancing the
      * portamento glide.
      */
-    private _renderPitch(count: number, modEnvToPitch: boolean, modLfoToPitch: boolean, vibLfoToPitch: boolean): void {
+    private _renderPitch(count: int32, modEnvToPitch: boolean, modLfoToPitch: boolean, vibLfoToPitch: boolean): void {
         const buffers = this._buffers;
         const pitch = buffers.pitch;
         const modEnv = buffers.modEnv;

@@ -42,7 +42,7 @@ class VoiceArraySampleData implements ISampleData {
     constructor(data: Int16Array) {
         this._data = data;
     }
-    getSample(index: number): number {
+    getSample(index: int32): number {
         if (index < 0 || index >= this._data.length) {
             return 0;
         }
@@ -85,7 +85,7 @@ interface VoiceChannelLevels {
 describe('Voice', () => {
     // ---- Shared constants ----
 
-    const Sr = 44100;
+    const Sr: int32 = 44100;
     // Reused dummy send bus for tests not concerned with effects sends.
     const ZeroSend = new Float32Array(65536);
 
@@ -241,7 +241,7 @@ describe('Voice', () => {
     }
 
     /** Start a voice and render one block, returning max absolute value across L+R. */
-    function renderVoiceBlock(voice: Voice, ch?: Channel, count?: number): number {
+    function renderVoiceBlock(voice: Voice, ch?: Channel, count?: int32): number {
         if (count === undefined) {
             count = 64;
         }
@@ -700,7 +700,7 @@ describe('Voice', () => {
             const v72 = new Voice();
             v72.noteOn(0, 72, 100, region, Sr, new Channel(0));
 
-            const steps = Math.round(Sr * 0.5); // 22050 samples = key=72 decay duration
+            const steps: int32 = Math.round(Sr * 0.5) as int32; // 22050 samples = key=72 decay duration
             const l60 = new Float32Array(steps);
             const r60 = new Float32Array(steps);
             const l72 = new Float32Array(steps);
@@ -740,7 +740,7 @@ describe('Voice', () => {
          * ramps cB linearly from 0 to 960 over decayDuration, Sustain floors at 1.58e-5.
          */
         function ampAt(
-            renderSamples: number,
+            renderSamples: int32,
             key: number,
             keyScaleGen: GeneratorType,
             keyScaleValue: number,
@@ -777,7 +777,7 @@ describe('Voice', () => {
         // At t=0.5×decay_dur,  cB = 480, amp = 0.00398 × 0.707 ≈ 0.00281.
         // Exact values read empirically; tolerance 30 % absorbs pan/sample scale.
         it('Gen 40: key 72 + keyToDecay=100 → decay finishes 2× faster than key 60', () => {
-            const sample = Math.round(Sr * 0.5); // key 72 finishes decay here; key 60 at 50 %.
+            const sample: int32 = Math.round(Sr * 0.5) as int32; // key 72 finishes decay here; key 60 at 50 %.
             const at60 = ampAt(sample, 60, GeneratorType.KeynumToVolEnvDecay, 100, [[GeneratorType.DecayVolEnv, 0]]);
             const at72 = ampAt(sample, 72, GeneratorType.KeynumToVolEnvDecay, 100, [[GeneratorType.DecayVolEnv, 0]]);
             // at72 has completed decay → sustain level ≈ 1.58e-5 × pan ≈ 1.1e-5
@@ -791,7 +791,7 @@ describe('Voice', () => {
             // At sample 22050 (= 50 % of key 60's decay, = 25 % of key 48's decay):
             //   key 60: cB = 480, amp ≈ 4e-3 × pan
             //   key 48: cB = 240, amp ≈ 63e-3 × pan
-            const sample = Math.round(Sr * 0.5);
+            const sample: int32 = Math.round(Sr * 0.5) as int32;
             const at60 = ampAt(sample, 60, GeneratorType.KeynumToVolEnvDecay, 100, [[GeneratorType.DecayVolEnv, 0]]);
             const at48 = ampAt(sample, 48, GeneratorType.KeynumToVolEnvDecay, 100, [[GeneratorType.DecayVolEnv, 0]]);
             // at48 is 16× louder than at60 because it's earlier in decay.
@@ -800,7 +800,7 @@ describe('Voice', () => {
 
         it('Gen 40: keyToDecay=0 → no key dependence (key 60 ≈ key 72)', () => {
             // With scaling = 0, (60 − key) × 0 = 0, so decay time is identical.
-            const sample = Math.round(Sr * 0.25);
+            const sample: int32 = Math.round(Sr * 0.25) as int32;
             const at60 = ampAt(sample, 60, GeneratorType.KeynumToVolEnvDecay, 0, [[GeneratorType.DecayVolEnv, 0]]);
             const at72 = ampAt(sample, 72, GeneratorType.KeynumToVolEnvDecay, 0, [[GeneratorType.DecayVolEnv, 0]]);
             expect(at60).toBeCloseTo(at72, 3);
@@ -816,7 +816,7 @@ describe('Voice', () => {
             // ~80 cB attenuation), so compare the ratio at60/at72 rather than a fixed threshold.
             // In hold: amp ≈ full voice output (~0.14 at default CCs).
             // In sustain (960 cB): amp × 10^(-960/200) ≈ 2e-6 → essentially silent.
-            const sample = 30000;
+            const sample: int32 = 30000;
             const at60 = ampAt(sample, 60, GeneratorType.KeynumToVolEnvHold, 100, [[GeneratorType.HoldVolEnv, 0]]);
             const at72 = ampAt(sample, 72, GeneratorType.KeynumToVolEnvHold, 100, [[GeneratorType.HoldVolEnv, 0]]);
             // Hold-phase at60 is thousands of times louder than sustain-phase at72.
@@ -824,7 +824,7 @@ describe('Voice', () => {
         });
 
         it('Gen 39: keyToHold=0 → no key dependence (key 60 ≈ key 72)', () => {
-            const sample = 40000; // both still in 1-s hold
+            const sample: int32 = 40000; // both still in 1-s hold
             const at60 = ampAt(sample, 60, GeneratorType.KeynumToVolEnvHold, 0, [[GeneratorType.HoldVolEnv, 0]]);
             const at72 = ampAt(sample, 72, GeneratorType.KeynumToVolEnvHold, 0, [[GeneratorType.HoldVolEnv, 0]]);
             expect(at60).toBeCloseTo(at72, 3);
@@ -1130,7 +1130,7 @@ describe('Voice', () => {
 
             const left = new Float32Array(Sr / 2);
             const right = new Float32Array(Sr / 2);
-            v.processBlock(left, right, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, 0, Sr / 2); // half second — still in attack
+            v.processBlock(left, right, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, 0, (Sr / 2) | 0); // half second — still in attack
             expect(v.isActive).toBe(true);
         });
 
@@ -1141,7 +1141,7 @@ describe('Voice', () => {
             v.noteOn(0, 60, 100, region, Sr, new Channel(0));
 
             // Sample at ~25% into attack (11025 samples) vs ~75% (33075 samples)
-            const n = 100;
+            const n: int32 = 100;
             const early = new Float32Array(n);
             const earlyR = new Float32Array(n);
             const mid = new Float32Array(n);
@@ -1150,7 +1150,18 @@ describe('Voice', () => {
             // Render 11000 samples to discard, then capture
             const discard = new Float32Array(Sr / 4);
             const discardR = new Float32Array(Sr / 4);
-            v.processBlock(discard, discardR, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, 0, Sr / 4);
+            v.processBlock(
+                discard,
+                discardR,
+                ZeroSend,
+                ZeroSend,
+                ZeroSend,
+                ZeroSend,
+                ZeroSend,
+                ZeroSend,
+                0,
+                (Sr / 4) | 0
+            );
             v.processBlock(early, earlyR, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, 0, n);
 
             // Reset voice for mid-attack comparison
@@ -1168,7 +1179,7 @@ describe('Voice', () => {
                 ZeroSend,
                 ZeroSend,
                 0,
-                (Sr * 3) / 4
+                ((Sr * 3) / 4) | 0
             );
             v2.processBlock(mid, midR, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, 0, n);
 
@@ -1343,7 +1354,7 @@ describe('Voice', () => {
             v60.noteOn(0, 60, 100, higherOctaveRegion, Sr, new Channel(0));
             v72.noteOn(0, 72, 100, higherOctaveRegion, Sr, new Channel(0));
 
-            const n = 256;
+            const n: int32 = 256;
             const l60 = new Float32Array(n);
             const r60 = new Float32Array(n);
             const l72 = new Float32Array(n);
@@ -2132,7 +2143,7 @@ describe('Voice', () => {
             const v = new Voice();
             v.noteOn(0, 60, 127, region, Sr, new Channel(0));
 
-            const N = 256;
+            const N: int32 = 256;
             const dryL = new Float32Array(N);
             const dryR = new Float32Array(N);
             const revL = new Float32Array(N);
@@ -2156,7 +2167,7 @@ describe('Voice', () => {
             const v = new Voice();
             v.noteOn(0, 60, 127, region, Sr, new Channel(0));
 
-            const N = 256;
+            const N: int32 = 256;
             const dryL = new Float32Array(N);
             const dryR = new Float32Array(N);
             const revL = new Float32Array(N);
@@ -2175,7 +2186,7 @@ describe('Voice', () => {
             const v = new Voice();
             v.noteOn(0, 60, 127, region, Sr, new Channel(0));
 
-            const N = 256;
+            const N: int32 = 256;
             const dryL = new Float32Array(N);
             const dryR = new Float32Array(N);
             const revL = new Float32Array(N);
@@ -2194,7 +2205,7 @@ describe('Voice', () => {
             const v = new Voice();
             v.noteOn(0, 60, 127, region, Sr, new Channel(0));
 
-            const N = 256;
+            const N: int32 = 256;
             const dryL = new Float32Array(N);
             const dryR = new Float32Array(N);
             const zero = new Float32Array(N);
@@ -2813,7 +2824,7 @@ describe('Voice', () => {
             ]);
             const v = new Voice();
             v.noteOn(0, 60, 100, region, Sr, new Channel(0));
-            const N = Sr; // 1 second
+            const N: int32 = Sr; // 1 second
             const left = new Float32Array(N);
             const right = new Float32Array(N);
             v.processBlock(left, right, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, 0, N);
@@ -2856,7 +2867,7 @@ describe('Voice', () => {
          * ramps linearly from 0 to 1.
          */
         function ampAtSample(
-            sample: number,
+            sample: int32,
             ccOverrides: Array<[number, number]>,
             phaseOverrides: Array<[GeneratorType, number]>
         ): number {
@@ -2939,8 +2950,8 @@ describe('Voice', () => {
         // ---- CC72 Release Time ----
         // Requires noteOff mid-render. Use a helper that goes to sustain, notes off, then measures.
         function ampAfterRelease(
-            sustainSamples: number,
-            releaseSamples: number,
+            sustainSamples: int32,
+            releaseSamples: int32,
             cc72Value: number,
             releaseTC: number
         ): number {
@@ -3020,7 +3031,7 @@ describe('Voice', () => {
     // -12000 tc; the clamp is a de-facto safeguard, not a spec requirement.
     describe('ReleaseVolEnv anti-click clamp (min -7200 tc = 16 ms)', () => {
         // Shared helper: render a voice to sustain, trigger noteOff, render release.
-        function ampAtReleaseSample(releaseTC: number, postReleaseSamples: number): number {
+        function ampAtReleaseSample(releaseTC: number, postReleaseSamples: int32): number {
             const ch = new Channel(0);
             ch.handleControlChange(7, 127);
             ch.handleControlChange(11, 127);
@@ -3034,7 +3045,7 @@ describe('Voice', () => {
             ]);
             const v = new Voice();
             v.noteOn(0, 60, 100, region, Sr, ch);
-            const sustainLen = 256;
+            const sustainLen: int32 = 256;
             const l1 = new Float32Array(sustainLen);
             const r1 = new Float32Array(sustainLen);
             v.processBlock(l1, r1, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, 0, sustainLen);
@@ -3219,7 +3230,7 @@ describe('Voice', () => {
         // Without the override, a play key=60 with the same keyScale would see
         // (60 − 60) × 100 = 0 tc → decay = 1× baseline.
         it('Keynum=72 + KeynumToVolEnvDecay=100 + play key=60 → decay 2× faster (as if key=72)', () => {
-            const sample = Math.round(Sr * 0.5); // at 22050 samples — 50 % through baseline 1-s decay
+            const sample: int32 = Math.round(Sr * 0.5) as int32; // at 22050 samples — 50 % through baseline 1-s decay
             const decayGens: Array<[GeneratorType, number]> = [
                 [GeneratorType.DelayVolEnv, -32768],
                 [GeneratorType.AttackVolEnv, -32768],

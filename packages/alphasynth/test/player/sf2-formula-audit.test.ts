@@ -42,7 +42,7 @@ class Sf2FormulaAuditConstantSampleData implements ISampleData {
     constructor(value: number = 16000) {
         this._v = value;
     }
-    getSample(_index: number): number {
+    getSample(_index: int32): number {
         return this._v;
     }
     isReady(): boolean {
@@ -127,7 +127,7 @@ class Sf2FormulaAuditTestHelpers {
      * Renders `count` samples from `voice` into scratch buffers and returns the
      * sum of absolute values of the left channel (a proxy for output amplitude).
      */
-    static renderVoice(voice: Voice, count: number = 128): number {
+    static renderVoice(voice: Voice, count: int32 = 128): number {
         const left = new Float32Array(count);
         const right = new Float32Array(count);
         const z = Sf2FormulaAuditTestHelpers.zeroBuf;
@@ -151,7 +151,7 @@ class Sf2FormulaAuditTestHelpers {
         v.noteOn(0, key, velocity, region, 44100, ch);
         const z = Sf2FormulaAuditTestHelpers.zeroBuf;
         for (let i = 0; i < 256; i += 64) {
-            const n = Math.min(64, 256 - i);
+            const n: int32 = Math.min(64, 256 - i) | 0;
             v.processBlock(z, z, z, z, z, z, z, z, 0, n);
         }
         return v;

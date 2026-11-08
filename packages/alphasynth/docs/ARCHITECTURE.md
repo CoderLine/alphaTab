@@ -511,6 +511,7 @@ Two envelopes per voice, both with `value` as a linear level in [0, 1]: **volume
 
 - **Time generators**: `Voice.noteOn` clamps delay and hold to −12000…5000 tc and attack, decay and release to −12000…8000 tc (SF2 §8.1.3); −32768 skips a phase (§8.1.2 gen 35 "no hold"). The release is additionally floored at −7200 tc (~16 ms) to avoid clicks.
 - **Delay / Hold**: sample counter against a precomputed frame count. A key-off during the delay ends the envelope at once (its level is zero).
+- **Phase counter**: one `int32` sample counter times delay, attack, hold, decay and release. It does not run in sustain (no transition depends on it there and key-off restarts it), so it stays in range for notes of any length.
 - **Attack**: volume attack is a linear ramp in amplitude (convex on a dB scale). The mod-envelope attack is shaped by the SF2 convex curve (`MathTables.convexCurve`, interpolated) as FluidSynth does (`fluid_rvoice.c:367`); release from a running attack starts at the shaped level.
 - **Decay**: linear ramp at a fixed slope, so reaching sustain takes `sustain / full range` of the decay time (SF2 §8.1.2 gen 36). Volume envelope: linear in centibels at 1000 cB (100 dB) per decay time; mod envelope: linear in amplitude at 100 % per decay time.
 - **Release**: linear from the current level at a fixed slope: volume envelope 960 cB (96 dB) per release time, mod envelope 100 % per release time, so releasing from a lower level takes proportionally less time.
@@ -525,7 +526,7 @@ Two envelopes per voice, both with `value` as a linear level in [0, 1]: **volume
 Two LFOs per voice: **vibrato** (pitch) and **modulation** (pitch + filter + volume).
 
 - Waveform: **triangle** (not sine). Output range −1…+1.
-- Delay: specified in timecents. While delay is active, output is exactly 0 (using the −32768 sentinel).
+- Delay: specified in timecents. While delay is active, output is exactly 0 (using the −32768 sentinel). The `int32` delay counter stops once the delay has elapsed.
 - Rate: specified in absolute cents → Hz via `centsToFrequency`.
 
 ### Portamento (Pitch Glide)

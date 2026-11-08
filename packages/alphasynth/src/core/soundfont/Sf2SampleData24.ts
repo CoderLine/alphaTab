@@ -23,7 +23,7 @@ export class Sf2SampleData24 implements ISampleData {
         this._low = low;
     }
 
-    getSample(index: number): number {
+    getSample(index: int32): number {
         return this._samples[index] + this._low[index] * Sf2SampleData24._lowByteScale;
     }
 

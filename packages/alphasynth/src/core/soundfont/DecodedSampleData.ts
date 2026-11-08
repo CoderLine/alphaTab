@@ -21,7 +21,7 @@ export class DecodedSampleData implements ISampleData {
         this.decodedLength = 0;
     }
 
-    getSample(index: number): number {
+    getSample(index: int32): number {
         if (!this._ready) {
             return 0;
         }

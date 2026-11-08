@@ -21,7 +21,7 @@ class ConstantSampleData implements ISampleData {
     constructor(value: number = 16000) {
         this._value = value;
     }
-    getSample(_index: number): number {
+    getSample(_index: int32): number {
         return this._value;
     }
     isReady(): boolean {
@@ -190,7 +190,7 @@ export class SfSpecTestRunner {
         v.noteOn(0, key, velocity, region, SfSpecTestRunner._sr, ch);
         // Pre-advance past the delay (~43 samples) + attack (~43 samples) phases.
         for (let i = 0; i < preRoll; i += 64) {
-            const count = Math.min(64, preRoll - i);
+            const count: int32 = Math.min(64, preRoll - i) | 0;
             v.processBlock(
                 SfSpecTestRunner._zeroBuf,
                 SfSpecTestRunner._zeroBuf,
@@ -217,7 +217,7 @@ export class SfSpecTestRunner {
     }
 
     /** Renders one 64-sample block and returns left+right _sumAbs. */
-    private _renderBlock(v: Voice, count: number = 64): number {
+    private _renderBlock(v: Voice, count: int32 = 64): number {
         const L = this._left;
         const R = this._right;
         L.fill(0, 0, count);
@@ -238,7 +238,7 @@ export class SfSpecTestRunner {
     }
 
     /** Renders one block accumulating into the provided send buses. */
-    private _renderWithSends(v: Voice, count: number = 64): void {
+    private _renderWithSends(v: Voice, count: int32 = 64): void {
         const L = this._left;
         const R = this._right;
         const Rl = this._reverbL;
@@ -1071,7 +1071,7 @@ export class SfSpecTestRunner {
         const R = this._right;
         let rendered = 0;
         while (rendered < targetSample) {
-            const count = Math.min(64, targetSample - rendered);
+            const count: int32 = Math.min(64, targetSample - rendered) | 0;
             L.fill(0, 0, count);
             R.fill(0, 0, count);
             v.processBlock(

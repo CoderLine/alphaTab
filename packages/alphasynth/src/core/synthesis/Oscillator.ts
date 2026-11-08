@@ -11,7 +11,7 @@ import { GeneratorType, InterpolationMode, LoopMode } from '@coderline/alphasynt
 class NullSampleData implements ISampleData {
     static readonly instance: NullSampleData = new NullSampleData();
 
-    getSample(_index: number): number {
+    getSample(_index: int32): number {
         return 0;
     }
     isReady(): boolean {
@@ -39,13 +39,13 @@ export class Oscillator {
     // it is not part of the public contract.
     /** @internal */
     public _sampleData: ISampleData = NullSampleData.instance;
-    private _sampleStart: number = 0;
+    private _sampleStart: int32 = 0;
     /** @internal */
-    public _sampleEnd: number = 0;
+    public _sampleEnd: int32 = 0;
     /** @internal */
-    public _loopStart: number = 0;
+    public _loopStart: int32 = 0;
     /** @internal */
-    public _loopEnd: number = 0;
+    public _loopEnd: int32 = 0;
     private _loopMode: LoopMode = LoopMode.NoLoop;
 
     /**
@@ -106,10 +106,10 @@ export class Oscillator {
      */
     setup(region: IRegion, outputSampleRate: number): void {
         this._sampleData = region.sampleData;
-        this._sampleStart = region.sampleStart;
-        this._sampleEnd = region.sampleEnd;
-        this._loopStart = region.loopStart;
-        this._loopEnd = region.loopEnd;
+        this._sampleStart = region.sampleStart | 0;
+        this._sampleEnd = region.sampleEnd | 0;
+        this._loopStart = region.loopStart | 0;
+        this._loopEnd = region.loopEnd | 0;
 
         // SF2 §8.1.2 gen 54: only the two LS bits select the loop type; 0 and 2 play unlooped.
         const modeBits = Math.trunc(region.generators[GeneratorType.SampleModes]) & 3;
@@ -145,10 +145,10 @@ export class Oscillator {
      * @param loopEnd   Loop end offset (gens 3 + 50 × 32768).
      */
     applyOffsets(start: number, end: number, loopStart: number, loopEnd: number): void {
-        const newEnd = Math.min(this._sampleEnd, Math.max(0, this._sampleEnd + Math.trunc(end)));
-        const newStart = Math.min(newEnd, Math.max(0, this._sampleStart + Math.trunc(start)));
-        this._loopStart = Math.min(newEnd, Math.max(newStart, this._loopStart + Math.trunc(loopStart)));
-        this._loopEnd = Math.min(newEnd, Math.max(this._loopStart, this._loopEnd + Math.trunc(loopEnd)));
+        const newEnd: int32 = Math.min(this._sampleEnd, Math.max(0, this._sampleEnd + Math.trunc(end))) | 0;
+        const newStart: int32 = Math.min(newEnd, Math.max(0, this._sampleStart + Math.trunc(start))) | 0;
+        this._loopStart = Math.min(newEnd, Math.max(newStart, this._loopStart + Math.trunc(loopStart))) | 0;
+        this._loopEnd = Math.min(newEnd, Math.max(this._loopStart, this._loopEnd + Math.trunc(loopEnd))) | 0;
         this._sampleEnd = newEnd;
         this._sampleStart = newStart;
         this._position = newStart;
@@ -203,7 +203,7 @@ export class Oscillator {
      * @param count          Number of samples to render.
      * @param pitchPerSample Whether `pitchCents` holds one pitch per sample.
      */
-    render(out: Float64Array, pitchCents: Float64Array, count: number, pitchPerSample: boolean): void {
+    render(out: Float64Array, pitchCents: Float64Array, count: int32, pitchPerSample: boolean): void {
         const ratio = this._sampleRateRatio;
         const rootCents = this._rootCents;
         let inc = ratio * SynthHelper.centsToMultiplier(pitchCents[0] - rootCents);
@@ -223,15 +223,15 @@ export class Oscillator {
             return;
         }
         const data = this._sampleData;
-        const end = this._sampleEnd;
+        const end: int32 = this._sampleEnd;
         const looping = this._isLooping;
-        const loopStart = this._loopStart;
-        const loopEnd = this._loopEnd;
-        const loopLen = loopEnd - loopStart;
+        const loopStart: int32 = this._loopStart;
+        const loopEnd: int32 = this._loopEnd;
+        const loopLen: int32 = loopEnd - loopStart;
         // The interpolation partner of the last point before the seam is loopStart (SF2 §6.3 p.20-21;
         // FluidSynth fluid_rvoice_dsp.cpp:235-241).
-        const seam = looping ? loopEnd : end;
-        const seamTarget = looping ? loopStart : end;
+        const seam: int32 = looping ? loopEnd : end;
+        const seamTarget: int32 = looping ? loopStart : end;
         let pos = this._position;
         let done = this._done;
         let wrapped = this._wrapped;
@@ -243,7 +243,7 @@ export class Oscillator {
                 out[i] = 0;
                 continue;
             }
-            const posInt = pos | 0;
+            const posInt: int32 = pos | 0;
             const frac = pos - posInt;
             const s0 = data.getSample(posInt);
             const s1 = data.getSample(posInt + 1 < seam ? posInt + 1 : seamTarget);
@@ -271,19 +271,19 @@ export class Oscillator {
     private _renderCubic(
         out: Float64Array,
         pitchCents: Float64Array,
-        count: number,
+        count: int32,
         pitchPerSample: boolean,
         inc: number
     ): void {
         const ratio = this._sampleRateRatio;
         const rootCents = this._rootCents;
         const data = this._sampleData;
-        const lo = this._sampleStart;
-        const hi = this._sampleEnd;
+        const lo: int32 = this._sampleStart;
+        const hi: int32 = this._sampleEnd;
         const looping = this._isLooping;
-        const loopStart = this._loopStart;
-        const loopEnd = this._loopEnd;
-        const loopLen = loopEnd - loopStart;
+        const loopStart: int32 = this._loopStart;
+        const loopEnd: int32 = this._loopEnd;
+        const loopLen: int32 = loopEnd - loopStart;
         let pos = this._position;
         let done = this._done;
         let wrapped = this._wrapped;
@@ -295,12 +295,12 @@ export class Oscillator {
                 out[i] = 0;
                 continue;
             }
-            const posInt = pos | 0;
+            const posInt: int32 = pos | 0;
             const t = pos - posInt;
-            let idxm1 = posInt - 1 < lo ? lo : posInt - 1 > hi ? hi : posInt - 1;
-            const idx0 = posInt < lo ? lo : posInt > hi ? hi : posInt;
-            let idx1 = posInt + 1 < lo ? lo : posInt + 1 > hi ? hi : posInt + 1;
-            let idx2 = posInt + 2 < lo ? lo : posInt + 2 > hi ? hi : posInt + 2;
+            let idxm1: int32 = posInt - 1 < lo ? lo : posInt - 1 > hi ? hi : posInt - 1;
+            const idx0: int32 = posInt < lo ? lo : posInt > hi ? hi : posInt;
+            let idx1: int32 = posInt + 1 < lo ? lo : posInt + 1 > hi ? hi : posInt + 1;
+            let idx2: int32 = posInt + 2 < lo ? lo : posInt + 2 > hi ? hi : posInt + 2;
             if (looping) {
                 if (wrapped && posInt - 1 < loopStart) {
                     idxm1 = posInt - 1 + loopLen;
@@ -309,7 +309,7 @@ export class Oscillator {
                     idx1 = loopStart + (posInt + 1 - loopEnd);
                 }
                 if (posInt + 2 >= loopEnd) {
-                    idx2 = loopStart + ((posInt + 2 - loopEnd) % loopLen);
+                    idx2 = loopStart + (((posInt + 2 - loopEnd) % loopLen) | 0);
                 }
             }
             const sm1 = data.getSample(idxm1);
@@ -364,7 +364,7 @@ export class Oscillator {
         }
 
         // _position is always ≥ _sampleStart ≥ 0, so truncation equals floor here.
-        const posInt = this._position | 0;
+        const posInt: int32 = this._position | 0;
         const frac = this._position - posInt;
 
         let sample: number;
@@ -374,14 +374,14 @@ export class Oscillator {
             // so no two control points collapse to the same boundary value at loop/sample edges.
             // Cached locals avoid four repeated property lookups per sample in this branch.
             // Clamp is inlined (no closure) to keep the hot path allocation-free.
-            const lo = this._sampleStart;
-            const hi = this._sampleEnd;
-            let idxm1 = posInt - 1 < lo ? lo : posInt - 1 > hi ? hi : posInt - 1;
-            const idx0 = posInt < lo ? lo : posInt > hi ? hi : posInt;
-            let idx1 = posInt + 1 < lo ? lo : posInt + 1 > hi ? hi : posInt + 1;
-            let idx2 = posInt + 2 < lo ? lo : posInt + 2 > hi ? hi : posInt + 2;
+            const lo: int32 = this._sampleStart;
+            const hi: int32 = this._sampleEnd;
+            let idxm1: int32 = posInt - 1 < lo ? lo : posInt - 1 > hi ? hi : posInt - 1;
+            const idx0: int32 = posInt < lo ? lo : posInt > hi ? hi : posInt;
+            let idx1: int32 = posInt + 1 < lo ? lo : posInt + 1 > hi ? hi : posInt + 1;
+            let idx2: int32 = posInt + 2 < lo ? lo : posInt + 2 > hi ? hi : posInt + 2;
             if (this._isLooping) {
-                const loopLen = this._loopEnd - this._loopStart;
+                const loopLen: int32 = this._loopEnd - this._loopStart;
                 if (this._wrapped && posInt - 1 < this._loopStart) {
                     idxm1 = posInt - 1 + loopLen;
                 }
@@ -389,7 +389,7 @@ export class Oscillator {
                     idx1 = this._loopStart + (posInt + 1 - this._loopEnd);
                 }
                 if (posInt + 2 >= this._loopEnd) {
-                    idx2 = this._loopStart + ((posInt + 2 - this._loopEnd) % loopLen);
+                    idx2 = this._loopStart + (((posInt + 2 - this._loopEnd) % loopLen) | 0);
                 }
             }
             const sm1 = this._sampleData.getSample(idxm1);
@@ -408,12 +408,12 @@ export class Oscillator {
                 Oscillator._inv32768;
         } else if (this.interpolationMode === InterpolationMode.None) {
             // Nearest-neighbour: round to the closest integer position.
-            let nearest = posInt;
+            let nearest: int32 = posInt;
             if (frac >= 0.5) {
                 nearest =
                     this._isLooping && posInt + 1 >= this._loopEnd
                         ? this._loopStart
-                        : Math.min(posInt + 1, this._sampleEnd);
+                        : Math.min(posInt + 1, this._sampleEnd) | 0;
             }
             sample = this._sampleData.getSample(nearest) * Oscillator._inv32768;
         } else {
@@ -421,10 +421,10 @@ export class Oscillator {
             // Clamp the look-ahead to _sampleEnd so implementations without a guard
             // sample cannot return garbage (real SF2 pools always have a guard sample).
             const s0 = this._sampleData.getSample(posInt);
-            const next =
+            const next: int32 =
                 this._isLooping && posInt + 1 >= this._loopEnd
                     ? this._loopStart
-                    : Math.min(posInt + 1, this._sampleEnd);
+                    : Math.min(posInt + 1, this._sampleEnd) | 0;
             const s1 = this._sampleData.getSample(next);
             sample = (s0 + frac * (s1 - s0)) * Oscillator._inv32768;
         }
@@ -432,7 +432,7 @@ export class Oscillator {
         this._position += this._increment;
 
         if (this._isLooping) {
-            const loopLen = this._loopEnd - this._loopStart;
+            const loopLen: int32 = this._loopEnd - this._loopStart;
             if (this._position >= this._loopEnd) {
                 this._position = this._loopStart + ((this._position - this._loopStart) % loopLen);
                 this._wrapped = true;

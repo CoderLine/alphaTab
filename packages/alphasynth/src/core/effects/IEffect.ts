@@ -27,7 +27,7 @@ export interface IEffect {
         sendRight: Float32Array,
         outputLeft: Float32Array,
         outputRight: Float32Array,
-        count: number
+        count: int32
     ): void;
 
     /** Clears all internal delay-line and filter state to zero. */

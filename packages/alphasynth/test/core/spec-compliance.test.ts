@@ -17,7 +17,7 @@ class SpecComplianceConstantSampleData implements ISampleData {
     constructor(v: number = 16000) {
         this._v = v;
     }
-    getSample(_i: number): number {
+    getSample(_i: int32): number {
         return this._v;
     }
     isReady(): boolean {

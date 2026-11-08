@@ -147,7 +147,7 @@ export class EffectsChain {
         chorusSendRight: Float32Array,
         delaySendLeft: Float32Array,
         delaySendRight: Float32Array,
-        count: number
+        count: int32
     ): void {
         if (this._reverbEnabled) {
             this._reverb.processStereo(

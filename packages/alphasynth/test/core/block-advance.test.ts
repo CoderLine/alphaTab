@@ -41,7 +41,7 @@ describe('Envelope.advance / Lfo.advance', () => {
                     a.noteOff();
                     b.noteOff();
                 }
-                const n = 1 + Math.floor(AdvanceHelpers.rng(state) * 64);
+                const n: int32 = 1 + (Math.floor(AdvanceHelpers.rng(state) * 64) as int32);
                 for (let i = 0; i < n; i++) {
                     a.process();
                 }
@@ -64,7 +64,7 @@ describe('Envelope.advance / Lfo.advance', () => {
             a.setup(delay, freq, 48000);
             b.setup(delay, freq, 48000);
             for (let block = 0; block < 100; block++) {
-                const n = 1 + Math.floor(AdvanceHelpers.rng(state) * 64);
+                const n: int32 = 1 + (Math.floor(AdvanceHelpers.rng(state) * 64) as int32);
                 for (let i = 0; i < n; i++) {
                     a.process();
                 }

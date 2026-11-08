@@ -147,7 +147,7 @@ export class ReverbEffect implements IEffect {
         sendRight: Float32Array,
         outputLeft: Float32Array,
         outputRight: Float32Array,
-        count: number
+        count: int32
     ): void {
         const feedback = this._feedback;
         const damp1 = this._damp1;
@@ -168,7 +168,7 @@ export class ReverbEffect implements IEffect {
             // Each comb has a different delay length, giving distributed early reflections.
             for (let i = 0; i < 8; i++) {
                 const bufL = this._combBufsL[i];
-                const posL = this._combPosL[i];
+                const posL: int32 = this._combPosL[i];
                 const outBufL = bufL[posL];
                 // 1-pole IIR damps high frequencies on each feedback pass.
                 this._combStoreL[i] = outBufL * damp2 + this._combStoreL[i] * damp1;
@@ -177,7 +177,7 @@ export class ReverbEffect implements IEffect {
                 outL += outBufL;
 
                 const bufR = this._combBufsR[i];
-                const posR = this._combPosR[i];
+                const posR: int32 = this._combPosR[i];
                 const outBufR = bufR[posR];
                 this._combStoreR[i] = outBufR * damp2 + this._combStoreR[i] * damp1;
                 bufR[posR] = input + this._combStoreR[i] * feedback;
@@ -188,14 +188,14 @@ export class ReverbEffect implements IEffect {
             // 4 series allpass filters diffuse the output, smoothing resonances.
             for (let i = 0; i < 4; i++) {
                 const bufL = this._apBufsL[i];
-                const posL = this._apPosL[i];
+                const posL: int32 = this._apPosL[i];
                 const bufOutL = bufL[posL];
                 bufL[posL] = outL + bufOutL * apFeedback;
                 this._apPosL[i] = posL + 1 >= bufL.length ? 0 : posL + 1;
                 outL = bufOutL - outL;
 
                 const bufR = this._apBufsR[i];
-                const posR = this._apPosR[i];
+                const posR: int32 = this._apPosR[i];
                 const bufOutR = bufR[posR];
                 bufR[posR] = outR + bufOutR * apFeedback;
                 this._apPosR[i] = posR + 1 >= bufR.length ? 0 : posR + 1;

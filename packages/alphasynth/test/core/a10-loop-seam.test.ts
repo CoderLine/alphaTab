@@ -95,7 +95,7 @@ class A10GapSampleData implements ISampleData {
     constructor(data: Int16Array) {
         this._data = data;
     }
-    getSample(index: number): number {
+    getSample(index: int32): number {
         return index >= 0 && index < this._data.length ? this._data[index] : 0;
     }
     isReady(): boolean {
@@ -215,7 +215,7 @@ describe('A10 gaps — loop seam, degenerate loops, sampleModes bits', () => {
             if (useBlock) {
                 const pitch = new Float64Array(1);
                 pitch[0] = 6000;
-                osc.render(out, pitch, expected.length, false);
+                osc.render(out, pitch, expected.length | 0, false);
             } else {
                 for (let i = 0; i < expected.length; i++) {
                     out[i] = osc.nextSample();

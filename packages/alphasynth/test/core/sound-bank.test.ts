@@ -223,7 +223,7 @@ describe('Sound Bank', () => {
         it('sampleData satisfies ISampleData contract', () => {
             const r = getRegion();
             expect(r.sampleData.isReady()).toBe(true);
-            expect(typeof r.sampleData.getSample(r.sampleStart)).toBe('number');
+            expect(typeof r.sampleData.getSample(r.sampleStart | 0)).toBe('number');
         });
 
         it('ISoundBank is satisfied by Sf2SoundBank', () => {

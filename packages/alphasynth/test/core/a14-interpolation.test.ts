@@ -46,7 +46,7 @@ class A14InterpSampleData implements ISampleData {
     constructor(data: Int16Array) {
         this._data = data;
     }
-    getSample(index: number): number {
+    getSample(index: int32): number {
         return index >= 0 && index < this._data.length ? this._data[index] : 0;
     }
     isReady(): boolean {
@@ -122,14 +122,14 @@ describe('A14 sample interpolation modes', () => {
                 const single = new Oscillator();
                 single.interpolationMode = InterpolationMode.Cubic;
                 single.setup(region, 44100);
-                const frames = 3000;
+                const frames: int32 = 3000;
                 const pitch = new Float64Array(frames);
                 for (let i = 0; i < frames; i++) {
                     pitch[i] = perSample ? 6000 + 1500 * Math.sin(i * 0.01) : 7300;
                 }
                 const out = new Float64Array(frames);
                 for (let start = 0; start < frames; start += 64) {
-                    const n = Math.min(64, frames - start);
+                    const n: int32 = Math.min(64, frames - start) | 0;
                     const chunk = new Float64Array(n);
                     block.render(chunk, perSample ? pitch.subarray(start, start + n) : pitch, n, perSample);
                     out.set(chunk, start);

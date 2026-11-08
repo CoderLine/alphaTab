@@ -22,7 +22,7 @@ class FilterDcHelpers {
             const hz = fcHz * Math.pow(2, -0.5 + k / 40);
             const f = new BiQuadFilter();
             f.setup(cutoffCents, qCb, FilterDcHelpers.SampleRate);
-            const n = 40000;
+            const n: int32 = 40000;
             const buf = new Float64Array(n);
             for (let i = 0; i < n; i++) {
                 buf[i] = Math.sin((2 * Math.PI * hz * i) / FilterDcHelpers.SampleRate);

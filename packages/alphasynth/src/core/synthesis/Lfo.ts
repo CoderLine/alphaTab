@@ -18,9 +18,9 @@ export class Lfo {
     /** Phase increment per sample: frequency / sampleRate. */
     private _phaseIncrement: number = 0;
     /** Total delay in samples before oscillation begins. */
-    private _delaySamples: number = 0;
-    /** Number of samples elapsed since `setup` was called. */
-    private _sampleCounter: number = 0;
+    private _delaySamples: int32 = 0;
+    /** Samples elapsed in the delay window; not advanced once the oscillation has started. */
+    private _sampleCounter: int32 = 0;
     /** False during the delay window; true once oscillation has started. */
     private _active: boolean = false;
     /** Output the next step will produce (triangle at `_phase`, 0 during the delay). */
@@ -45,7 +45,7 @@ export class Lfo {
             this._delaySamples = 0;
             this._active = true;
         } else {
-            this._delaySamples = Math.max(0, Math.round(SynthHelper.timecentsToSeconds(delayTC) * sampleRate));
+            this._delaySamples = Math.max(0, Math.round(SynthHelper.timecentsToSeconds(delayTC) * sampleRate)) | 0;
             this._active = this._delaySamples <= 0;
         }
 
@@ -68,9 +68,8 @@ export class Lfo {
      * @returns Triangle-wave sample in [-1, +1], or 0 during delay.
      */
     process(): number {
-        this._sampleCounter++;
-
         if (!this._active) {
+            this._sampleCounter++;
             if (this._sampleCounter >= this._delaySamples) {
                 this._active = true;
                 this._phase = 0;
@@ -104,15 +103,15 @@ export class Lfo {
      * @param out   Destination, at least `count` long (values in [-1, +1]).
      * @param count Number of samples to advance.
      */
-    renderBlock(out: Float64Array, count: number): void {
-        const delay = this._delaySamples;
+    renderBlock(out: Float64Array, count: int32): void {
+        const delay: int32 = this._delaySamples;
         const inc = this._phaseIncrement;
-        let counter = this._sampleCounter;
+        let counter: int32 = this._sampleCounter;
         let phase = this._phase;
         let active = this._active;
         for (let i = 0; i < count; i++) {
-            counter++;
             if (!active) {
+                counter++;
                 if (counter >= delay) {
                     active = true;
                     phase = 0;
@@ -145,18 +144,19 @@ export class Lfo {
      *
      * @param count Number of samples to advance (≥ 0).
      */
-    advance(count: number): void {
+    advance(count: int32): void {
         if (count <= 0) {
             return;
         }
-        let steps = count;
-        const toStart = this._delaySamples - this._sampleCounter;
-        this._sampleCounter += count;
+        let steps: int32 = count;
         if (!this._active) {
-            const delaySteps = toStart > 1 ? toStart : 1;
+            const toStart: int32 = this._delaySamples - this._sampleCounter;
+            const delaySteps: int32 = toStart > 1 ? toStart : 1;
             if (steps < delaySteps) {
+                this._sampleCounter += count;
                 return;
             }
+            this._sampleCounter += delaySteps;
             // The activation step outputs phase 0 and then advances the phase once.
             this._active = true;
             this._phase = 0;

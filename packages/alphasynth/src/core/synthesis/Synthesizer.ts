@@ -130,7 +130,7 @@ export class Synthesizer implements ISynthesizer {
      * `forEachActive` call so `_renderVoiceCallback` can read it without
      * closing over a loop-local variable (zero-alloc requirement).
      */
-    private _currentBlockCount: number = 0;
+    private _currentBlockCount: int32 = 0;
     /**
      * Pre-allocated render callback passed to `forEachActive` during `synthesize`.
      * Storing it as a field avoids creating a new closure object per block.
@@ -819,12 +819,12 @@ export class Synthesizer implements ISynthesizer {
      */
     synthesize(output: Float32Array): void {
         this._updateSoloState();
-        const totalFrames = output.length >> 1;
-        const blockSize = SynthConstants.ControlBlockSize;
-        let frameOffset = 0;
+        const totalFrames: int32 = output.length >> 1;
+        const blockSize: int32 = SynthConstants.ControlBlockSize;
+        let frameOffset: int32 = 0;
 
         while (frameOffset < totalFrames) {
-            const count = Math.min(blockSize, totalFrames - frameOffset);
+            const count: int32 = Math.min(blockSize, totalFrames - frameOffset) | 0;
 
             // Ensure metronome channel uses the current volume. The worker handler
             // manages volume switching (count-in vs regular) via setMetronomeVolume().
@@ -859,7 +859,7 @@ export class Synthesizer implements ISynthesizer {
             );
 
             // Interleave scratch L/R into the output buffer, applying the master-gain ramp.
-            let outIdx = frameOffset * 2;
+            let outIdx: int32 = frameOffset * 2;
             const mv = this._sysexMasterVolume;
             if (this._masterGain === 1.0 && this._masterGainSamplesLeft === 0 && mv === 1.0) {
                 // Fast path: unity gain, no ramp, no SysEx volume scaling.
@@ -892,7 +892,7 @@ export class Synthesizer implements ISynthesizer {
      * persist in the mix until reset; checking once per block keeps the per-sample voice
      * path free of guards.
      */
-    private _sanitizeSendBuses(count: number): void {
+    private _sanitizeSendBuses(count: int32): void {
         for (let j = 0; j < count; j++) {
             if (this._reverbLeft[j] - this._reverbLeft[j] !== 0) {
                 this._reverbLeft[j] = 0;

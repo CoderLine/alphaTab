@@ -29,11 +29,11 @@ class EffectsChainBlocks {
         chorusR: Float32Array,
         delayL: Float32Array,
         delayR: Float32Array,
-        count: number
+        count: int32
     ): void {
-        const block = SynthConstants.ControlBlockSize;
+        const block: int32 = SynthConstants.ControlBlockSize;
         for (let start = 0; start < count; start += block) {
-            const end = Math.min(start + block, count);
+            const end: int32 = Math.min(start + block, count) | 0;
             chain.processBlock(
                 dryL.subarray(start, end),
                 dryR.subarray(start, end),
@@ -57,7 +57,7 @@ class EffectsConstantSampleData implements ISampleData {
     constructor(v: number = 0.5) {
         this._v = v;
     }
-    getSample(_i: number): number {
+    getSample(_i: int32): number {
         return this._v;
     }
     isReady(): boolean {
@@ -66,7 +66,7 @@ class EffectsConstantSampleData implements ISampleData {
 }
 
 describe('EffectsTests', () => {
-    const Sr = 44100;
+    const Sr: int32 = 44100;
 
     /**
      * Builds a test region with all required IRegion fields. sampleRate MUST be set
@@ -164,7 +164,7 @@ describe('EffectsTests', () => {
         it('produces non-zero output after the shortest comb delay fills', () => {
             const reverb = new ReverbEffect();
             // Shortest comb filter is 1116 samples at 44100 Hz; feed 1200 to be safe.
-            const count = 1200;
+            const count: int32 = 1200;
             const sendL = new Float32Array(count).fill(0.5);
             const sendR = new Float32Array(count).fill(0.5);
             const outL = new Float32Array(count);
@@ -178,7 +178,7 @@ describe('EffectsTests', () => {
 
         it('output decays to near-zero after input stops', () => {
             const reverb = new ReverbEffect();
-            const warmup = 5000;
+            const warmup: int32 = 5000;
 
             const warmL = new Float32Array(warmup).fill(0.5);
             const warmR = new Float32Array(warmup).fill(0.5);
@@ -187,7 +187,7 @@ describe('EffectsTests', () => {
             reverb.processStereo(warmL, warmR, discardL, discardR, warmup);
 
             // Feed 4 seconds of silence — more than enough to drain all comb delays.
-            const tailLen = Sr * 4;
+            const tailLen: int32 = Sr * 4;
             const silenceL = new Float32Array(tailLen);
             const silenceR = new Float32Array(tailLen);
             const tailOutL = new Float32Array(tailLen);
@@ -223,7 +223,7 @@ describe('EffectsTests', () => {
 
         it('L and R outputs differ due to stereo spread', () => {
             const reverb = new ReverbEffect();
-            const count = 2000;
+            const count: int32 = 2000;
             const sendL = new Float32Array(count).fill(0.5);
             const sendR = new Float32Array(count).fill(0.5);
             const outL = new Float32Array(count);
@@ -244,7 +244,7 @@ describe('EffectsTests', () => {
         it('higher roomSize gives longer reverb tail', () => {
             const smallRoom = new ReverbEffect(Sr, 0.1, 0.5);
             const largeRoom = new ReverbEffect(Sr, 0.9, 0.5);
-            const warmup = 5000;
+            const warmup: int32 = 5000;
 
             const sig = new Float32Array(warmup).fill(0.5);
             const junk = new Float32Array(warmup);
@@ -257,7 +257,7 @@ describe('EffectsTests', () => {
                 warmup
             );
 
-            const tailLen = Sr;
+            const tailLen: int32 = Sr;
             const silL = new Float32Array(tailLen);
             const silR = new Float32Array(tailLen);
             const smallTailL = new Float32Array(tailLen);
@@ -313,7 +313,7 @@ describe('EffectsTests', () => {
         it('produces non-zero output after minimum base delay has filled', () => {
             const chorus = new ChorusEffect();
             // Shortest base delay is ~6.8 ms * 44100 = ~300 samples; feed 500 to be safe.
-            const count = 500;
+            const count: int32 = 500;
             const inL = new Float32Array(count).fill(0.5);
             const inR = new Float32Array(count).fill(0.5);
             const outL = new Float32Array(count);
@@ -346,7 +346,7 @@ describe('EffectsTests', () => {
             // buffer is uniform, so reads at any position give the same result regardless of
             // LFO phase — defeating the L/R difference test. Use a linear ramp so the
             // buffer has distinct values at each position.
-            const count = 1200;
+            const count: int32 = 1200;
             const ramp = new Float32Array(count);
             for (let i = 0; i < count; i++) {
                 ramp[i] = (i / count) * 0.8;
@@ -371,7 +371,7 @@ describe('EffectsTests', () => {
 
         it('output stays within reasonable amplitude bounds (no runaway feedback)', () => {
             const chorus = new ChorusEffect();
-            const count = Sr * 2;
+            const count: int32 = Sr * 2;
             const inL = new Float32Array(count).fill(1.0);
             const inR = new Float32Array(count).fill(1.0);
             const outL = new Float32Array(count);
@@ -414,11 +414,11 @@ describe('EffectsTests', () => {
 
         it('impulse appears at the correct sample offset', () => {
             // Default delay time is ~340ms = ~14994 samples at 44100 Hz.
-            const delaySamples = Math.round(0.34 * Sr);
+            const delaySamples: int32 = Math.round(0.34 * Sr) as int32;
             const delay = new DelayEffect(Sr);
 
             // Feed one impulse at sample 0, then enough silence for the echo to arrive.
-            const count = delaySamples + 100;
+            const count: int32 = delaySamples + 100;
             const sendL = new Float32Array(count);
             const sendR = new Float32Array(count);
             sendL[0] = 1.0;
@@ -442,11 +442,11 @@ describe('EffectsTests', () => {
         });
 
         it('feedback produces multiple decaying echoes', () => {
-            const delaySamples = Math.round(0.34 * Sr);
+            const delaySamples: int32 = Math.round(0.34 * Sr) as int32;
             const delay = new DelayEffect(Sr);
 
             // Feed one impulse, wait for 3 echoes.
-            const count = delaySamples * 3 + 100;
+            const count: int32 = delaySamples * 3 + 100;
             const sendL = new Float32Array(count);
             sendL[0] = 1.0;
             const outL = new Float32Array(count);
@@ -491,7 +491,7 @@ describe('EffectsTests', () => {
 
         it('output stays within reasonable amplitude bounds (no runaway feedback)', () => {
             const delay = new DelayEffect();
-            const count = Sr * 2;
+            const count: int32 = Sr * 2;
             const inL = new Float32Array(count).fill(1.0);
             const inR = new Float32Array(count).fill(1.0);
             const outL = new Float32Array(count);
@@ -525,7 +525,7 @@ describe('EffectsTests', () => {
 
         it('zero send buses leave dry buffers unchanged', () => {
             const chain = new EffectsChain(Sr);
-            const count = 64;
+            const count: int32 = 64;
             // Use 0.25 — exactly representable in float32 — so the float32/float64 identity
             // comparison (`s === 0.25`) is reliable. 0.3 is not exactly representable.
             const dryL = new Float32Array(count).fill(0.25);
@@ -542,7 +542,7 @@ describe('EffectsTests', () => {
             const chain = new EffectsChain(Sr);
             chain.setReverbType(3); // Hall 1 — enables reverb processing
             // Process enough samples to fill the shortest comb delay (1116 samples).
-            const count = 1200;
+            const count: int32 = 1200;
             const dryL = new Float32Array(count);
             const dryR = new Float32Array(count);
             const reverbSend = new Float32Array(count).fill(0.5);
@@ -569,7 +569,7 @@ describe('EffectsTests', () => {
             const chain = new EffectsChain(Sr);
             chain.setChorusType(0); // Chorus 1 — enables chorus processing
             // Pre-warm chorus delay lines (~300–362 samples minimum).
-            const warmup = 600;
+            const warmup: int32 = 600;
             const junkDry = new Float32Array(warmup);
             const chorusSend = new Float32Array(warmup).fill(0.5);
             const zeroBus = new Float32Array(warmup);
@@ -586,7 +586,7 @@ describe('EffectsTests', () => {
                 warmup
             );
 
-            const count = 64;
+            const count: int32 = 64;
             const dryL = new Float32Array(count);
             const dryR = new Float32Array(count);
             const send = new Float32Array(count).fill(0.5);
@@ -600,7 +600,7 @@ describe('EffectsTests', () => {
         it('non-zero delay send bus adds to dry output after delay fills', () => {
             const chain = new EffectsChain(Sr);
             // Default delay is ~340ms = ~14994 samples. Feed enough to fill it.
-            const count = 16000;
+            const count: int32 = 16000;
             const dryL = new Float32Array(count);
             const dryR = new Float32Array(count);
             const delaySend = new Float32Array(count).fill(0.5);
@@ -627,14 +627,14 @@ describe('EffectsTests', () => {
             const chain = new EffectsChain(Sr);
             chain.setReverbType(3);
             chain.setChorusType(0);
-            const warmup = 5000;
+            const warmup: int32 = 5000;
             const junk = new Float32Array(warmup);
             const send = new Float32Array(warmup).fill(0.5);
             EffectsChainBlocks.process(chain, junk, junk, send, send, send, send, send, send, warmup);
 
             chain.reset();
 
-            const count = 64;
+            const count: int32 = 64;
             const dryL = new Float32Array(count);
             const dryR = new Float32Array(count);
             const zero = new Float32Array(count);
@@ -983,7 +983,7 @@ describe('EffectsTests', () => {
             reverbSmall.setParameters(0.2, 0.5, 1.0);
             reverbLarge.setParameters(0.9, 0.5, 1.0);
 
-            const warmup = 5000;
+            const warmup: int32 = 5000;
             const sig = new Float32Array(warmup).fill(0.5);
             const junk = new Float32Array(warmup);
             reverbSmall.processStereo(sig, sig, junk, junk, warmup);
@@ -996,7 +996,7 @@ describe('EffectsTests', () => {
             );
 
             // Measure tail energy: large room should have more.
-            const tailLen = Sr;
+            const tailLen: int32 = Sr;
             const silL = new Float32Array(tailLen);
             const silR = new Float32Array(tailLen);
             const smallTailL = new Float32Array(tailLen);
@@ -1019,7 +1019,7 @@ describe('EffectsTests', () => {
             const reverb = new ReverbEffect(Sr);
             reverb.setParameters(0.5, 0.5, 0.0);
 
-            const count = 2000;
+            const count: int32 = 2000;
             const sendL = new Float32Array(count).fill(0.5);
             const sendR = new Float32Array(count).fill(0.5);
             const outL = new Float32Array(count);
@@ -1036,7 +1036,7 @@ describe('EffectsTests', () => {
             const reverbExplicit = new ReverbEffect(Sr);
             reverbExplicit.setParameters(0.5, 0.5, 1.0);
 
-            const count = 2000;
+            const count: int32 = 2000;
             const sendL = new Float32Array(count).fill(0.3);
             const sendR = new Float32Array(count).fill(0.3);
             const outDefaultL = new Float32Array(count);
@@ -1062,7 +1062,7 @@ describe('EffectsTests', () => {
             chorusFast.setParameters(2.0, 0.5, 0.0);
 
             // Use a ramp input so the delay buffer has distinct values.
-            const count = 2000;
+            const count: int32 = 2000;
             const ramp = new Float32Array(count);
             for (let i = 0; i < count; i++) {
                 ramp[i] = (i / count) * 0.8;
@@ -1091,7 +1091,7 @@ describe('EffectsTests', () => {
             chorusNoFB.setParameters(0.77, 0.5, 0.0);
             chorusFB.setParameters(0.77, 0.5, 0.5);
 
-            const count = 4000;
+            const count: int32 = 4000;
             const sig = new Float32Array(count).fill(0.5);
             const outNoFBL = new Float32Array(count);
             const outFBL = new Float32Array(count);
@@ -1114,7 +1114,7 @@ describe('EffectsTests', () => {
             const chorus = new ChorusEffect(Sr);
             chorus.setParameters(0.77, 0.0, 0.0);
 
-            const count = 2000;
+            const count: int32 = 2000;
             const sig = new Float32Array(count).fill(0.5);
             const outL = new Float32Array(count);
             const junk = new Float32Array(count);
@@ -1137,11 +1137,11 @@ describe('EffectsTests', () => {
          *  matching the synthesizer's block size. Returns accumulated dry L output. */
         function processInBlocks(
             chain: EffectsChain,
-            totalSamples: number,
+            totalSamples: int32,
             reverbLevel: number,
             chorusLevel: number
         ): Float32Array {
-            const bs = 64;
+            const bs: int32 = 64;
             const result = new Float32Array(totalSamples);
             const dryL = new Float32Array(bs);
             const dryR = new Float32Array(bs);
@@ -1151,7 +1151,7 @@ describe('EffectsTests', () => {
             const choSendR = new Float32Array(bs);
             const zeroBus = new Float32Array(bs);
             for (let off = 0; off < totalSamples; off += bs) {
-                const count = Math.min(bs, totalSamples - off);
+                const count: int32 = Math.min(bs, totalSamples - off) | 0;
                 dryL.fill(0);
                 dryR.fill(0);
                 revSendL.fill(reverbLevel);
@@ -1176,7 +1176,7 @@ describe('EffectsTests', () => {
             chain2.setReverbType(4); // Hall 2 (roomSize=0.85)
 
             // Process enough blocks for the comb filters to fill (~1116 samples).
-            const totalSamples = 5120; // 80 blocks of 64
+            const totalSamples: int32 = 5120; // 80 blocks of 64
             const out1 = processInBlocks(chain1, totalSamples, 0.5, 0.0);
             const out2 = processInBlocks(chain2, totalSamples, 0.5, 0.0);
 
@@ -1196,7 +1196,7 @@ describe('EffectsTests', () => {
             chain1.setChorusType(0); // Chorus 1 (rate=0.5, depth=0.3)
             chain2.setChorusType(5); // Flanger (rate=0.3, depth=0.8, feedback=0.7)
 
-            const totalSamples = 2048; // 32 blocks of 64
+            const totalSamples: int32 = 2048; // 32 blocks of 64
             const out1 = processInBlocks(chain1, totalSamples, 0.0, 0.5);
             const out2 = processInBlocks(chain2, totalSamples, 0.0, 0.5);
 

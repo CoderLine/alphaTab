@@ -21,7 +21,7 @@ export class Sf2SampleData implements ISampleData {
         this._samples = samples;
     }
 
-    getSample(index: number): number {
+    getSample(index: int32): number {
         return this._samples[index];
     }
 

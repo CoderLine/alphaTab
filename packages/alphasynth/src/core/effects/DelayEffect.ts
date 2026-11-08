@@ -41,10 +41,10 @@ export class DelayEffect implements IEffect {
     private readonly _bufRight: Float32Array;
 
     /** Length of each delay line buffer in samples. */
-    private readonly _bufSize: number;
+    private readonly _bufSize: int32;
 
     /** Delay time in samples at the host sample rate. */
-    private readonly _delaySamples: number;
+    private readonly _delaySamples: int32;
 
     /** Feedback coefficient. */
     private readonly _feedback: number;
@@ -56,9 +56,9 @@ export class DelayEffect implements IEffect {
 
     // ---- circular buffer state ----
     /** Current write position in the left delay line. */
-    private _writePosL: number = 0;
+    private _writePosL: int32 = 0;
     /** Current write position in the right delay line. */
-    private _writePosR: number = 0;
+    private _writePosR: int32 = 0;
 
     /** One-pole lowpass filter state for the left feedback path. */
     private _lpStateL: number = 0;
@@ -78,12 +78,12 @@ export class DelayEffect implements IEffect {
         feedback: number = DelayEffect._defaultFeedback,
         damping: number = DelayEffect._defaultDamping
     ) {
-        this._bufSize = Math.ceil(DelayEffect._maxDelaySec * sampleRate) + 1;
+        this._bufSize = (Math.ceil(DelayEffect._maxDelaySec * sampleRate) as int32) + 1;
         this._bufLeft = new Float32Array(this._bufSize);
         this._bufRight = new Float32Array(this._bufSize);
 
         const clampedDelay = Math.max(0, Math.min(delayTimeSec, DelayEffect._maxDelaySec));
-        this._delaySamples = Math.round(clampedDelay * sampleRate);
+        this._delaySamples = Math.round(clampedDelay * sampleRate) as int32;
 
         this._feedback = feedback;
         this._damp1 = damping;
@@ -106,23 +106,23 @@ export class DelayEffect implements IEffect {
         sendRight: Float32Array,
         outputLeft: Float32Array,
         outputRight: Float32Array,
-        count: number
+        count: int32
     ): void {
         const bufLeft = this._bufLeft;
         const bufRight = this._bufRight;
-        const bufSize = this._bufSize;
-        const delaySamples = this._delaySamples;
+        const bufSize: int32 = this._bufSize;
+        const delaySamples: int32 = this._delaySamples;
         const feedback = this._feedback;
         const damp1 = this._damp1;
         const damp2 = this._damp2;
 
         for (let n = 0; n < count; n++) {
             // Read delayed samples from each line.
-            let readPosL = this._writePosL - delaySamples;
+            let readPosL: int32 = this._writePosL - delaySamples;
             if (readPosL < 0) {
                 readPosL += bufSize;
             }
-            let readPosR = this._writePosR - delaySamples;
+            let readPosR: int32 = this._writePosR - delaySamples;
             if (readPosR < 0) {
                 readPosR += bufSize;
             }

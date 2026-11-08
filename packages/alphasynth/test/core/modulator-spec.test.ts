@@ -92,7 +92,7 @@ class Gap {
         const r = new Float32Array(frames);
         const z = new Float32Array(frames);
         for (let o = 0; o < frames; o += 64) {
-            v.processBlock(l, r, z, z, z, z, z, z, o, Math.min(64, frames - o));
+            v.processBlock(l, r, z, z, z, z, z, z, o, Math.min(64, frames - o) | 0);
         }
         const out = new Float32Array(frames * 2);
         for (let i = 0; i < frames; i++) {

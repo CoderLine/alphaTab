@@ -14,7 +14,7 @@ class ChannelArraySampleData implements ISampleData {
     constructor(data: Int16Array) {
         this._data = data;
     }
-    getSample(index: number): number {
+    getSample(index: int32): number {
         if (index < 0 || index >= this._data.length) {
             return 0;
         }
@@ -555,7 +555,7 @@ describe('Channel', () => {
             v60.noteOn(0, 60, 100, higherOctaveRegion, Sr, new Channel(0));
             v72.noteOn(0, 72, 100, higherOctaveRegion, Sr, new Channel(0));
 
-            const n = 256;
+            const n: int32 = 256;
             const l60 = new Float32Array(n);
             const r60 = new Float32Array(n);
             const l72 = new Float32Array(n);
@@ -591,7 +591,7 @@ describe('Channel', () => {
             vOff.noteOn(0, 60, 100, region, Sr, chOff);
             vOn.noteOn(0, 60, 100, region, Sr, chOn);
 
-            const n = 256;
+            const n: int32 = 256;
             const lOff = new Float32Array(n);
             const rOff = new Float32Array(n);
             const lOn = new Float32Array(n);
@@ -619,7 +619,7 @@ describe('Channel', () => {
             vBelow.noteOn(0, 60, 100, region, Sr, chBelow);
             vAt.noteOn(0, 60, 100, region, Sr, chAt);
 
-            const n = 256;
+            const n: int32 = 256;
             const lBelow = new Float32Array(n);
             const rBelow = new Float32Array(n);
             const lAt = new Float32Array(n);

@@ -16,7 +16,7 @@ class VoicePoolArraySampleData implements ISampleData {
     constructor(data: Int16Array) {
         this._data = data;
     }
-    getSample(index: number): number {
+    getSample(index: int32): number {
         if (index < 0 || index >= this._data.length) {
             return 0;
         }

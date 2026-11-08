@@ -62,15 +62,15 @@ export class Envelope {
     private _phase: EnvelopePhase = EnvelopePhase.Off;
 
     // ---- phase durations (samples) ----
-    private _delaySamples: number = 0;
-    private _attackSamples: number = 0;
-    private _holdSamples: number = 0;
-    private _decaySamples: number = 0;
-    private _releaseSamples: number = 0;
+    private _delaySamples: int32 = 0;
+    private _attackSamples: int32 = 0;
+    private _holdSamples: int32 = 0;
+    private _decaySamples: int32 = 0;
+    private _releaseSamples: int32 = 0;
     /** Decay steps until the sustain level is reached (a fraction of `_decaySamples`). */
-    private _decayEndSamples: number = 0;
+    private _decayEndSamples: int32 = 0;
     /** Release steps until the envelope ends (a fraction of `_releaseSamples`). */
-    private _releaseEndSamples: number = 0;
+    private _releaseEndSamples: int32 = 0;
 
     /**
      * Stored sustain target:
@@ -87,7 +87,7 @@ export class Envelope {
     private _releaseAmpPerSample: number = 0;
 
     // ---- current state ----
-    private _sampleCounter: number = 0;
+    private _sampleCounter: int32 = 0;
     /**
      * Current attenuation in centibels; used only by the volume envelope
      * during decay, sustain, and release phases.
@@ -205,7 +205,7 @@ export class Envelope {
         if (this._phase === EnvelopePhase.Off) {
             return;
         }
-        const samples = Envelope._tcToSamples(releaseTC, sampleRate);
+        const samples: int32 = Envelope._tcToSamples(releaseTC, sampleRate);
         if (this._phase === EnvelopePhase.Release) {
             if (this._isVolume && samples > 0 && Envelope._peakCb / samples > this._releaseCBPerSample) {
                 this._releaseCBPerSample = Envelope._peakCb / samples;
@@ -228,7 +228,11 @@ export class Envelope {
         if (this._phase === EnvelopePhase.Off) {
             return;
         }
-        this._sampleCounter++;
+        // Sustain does not count: no transition depends on its duration and noteOff restarts the
+        // counter, so it stays within int32 however long a note is held.
+        if (this._phase !== EnvelopePhase.Sustain) {
+            this._sampleCounter++;
+        }
 
         switch (this._phase) {
             case EnvelopePhase.Delay:
@@ -293,16 +297,13 @@ export class Envelope {
      * @param out   Destination, at least `count` long (linear amplitude in [0, 1]).
      * @param count Number of samples to advance.
      */
-    renderBlock(out: Float64Array, count: number): void {
+    renderBlock(out: Float64Array, count: int32): void {
         const cbTable = MathTables.centibelsToLinear;
         const isVolume = this._isVolume;
-        let i = 0;
+        let i: int32 = 0;
         while (i < count) {
             const phase = this._phase;
             if (phase === EnvelopePhase.Sustain || phase === EnvelopePhase.Off) {
-                if (phase === EnvelopePhase.Sustain) {
-                    this._sampleCounter += count - i;
-                }
                 const level = this._level;
                 for (; i < count; i++) {
                     out[i] = level;
@@ -310,12 +311,12 @@ export class Envelope {
                 return;
             }
             // In-phase steps before the one that triggers the next phase (see process()).
-            const toEnd = this._phaseDuration(phase) - this._sampleCounter;
-            const room = count - i;
-            const run = toEnd - 1 < room ? toEnd - 1 : room;
+            const toEnd: int32 = this._phaseDuration(phase) - this._sampleCounter;
+            const room: int32 = count - i;
+            const run: int32 = toEnd - 1 < room ? toEnd - 1 : room;
             if (run > 0) {
-                let counter = this._sampleCounter;
-                const end = i + run;
+                let counter: int32 = this._sampleCounter;
+                const end: int32 = i + run;
                 switch (phase) {
                     case EnvelopePhase.Attack: {
                         const inv = this._invAttackSamples;
@@ -408,21 +409,20 @@ export class Envelope {
      *
      * @param count Number of samples to advance (≥ 0).
      */
-    advance(count: number): void {
-        let left = count;
+    advance(count: int32): void {
+        let left: int32 = count;
         while (left > 0) {
             const phase = this._phase;
             if (phase === EnvelopePhase.Off) {
                 break;
             }
             if (phase === EnvelopePhase.Sustain) {
-                this._sampleCounter += left;
                 break;
             }
-            const duration = this._phaseDuration(phase);
+            const duration: int32 = this._phaseDuration(phase);
             // Steps until the phase transition fires (process() checks after incrementing).
-            const toEnd = duration - this._sampleCounter;
-            const steps = toEnd > 1 ? toEnd : 1;
+            const toEnd: int32 = duration - this._sampleCounter;
+            const steps: int32 = toEnd > 1 ? toEnd : 1;
             if (left < steps) {
                 this._sampleCounter += left;
                 this._advanceWithinPhase(phase, left);
@@ -465,7 +465,7 @@ export class Envelope {
      * Applies `steps` in-phase steps (no transition) whose sample counter has already been
      * added; mirrors the per-step updates of `process()`.
      */
-    private _advanceWithinPhase(phase: EnvelopePhase, steps: number): void {
+    private _advanceWithinPhase(phase: EnvelopePhase, steps: int32): void {
         if (steps <= 0) {
             return;
         }
@@ -496,7 +496,7 @@ export class Envelope {
     }
 
     /** Length in samples of a timed phase (Delay, Attack, Hold, Decay, Release). */
-    private _phaseDuration(phase: EnvelopePhase): number {
+    private _phaseDuration(phase: EnvelopePhase): int32 {
         switch (phase) {
             case EnvelopePhase.Delay:
                 return this._delaySamples;
@@ -610,23 +610,23 @@ export class Envelope {
         if (cb >= 1440) {
             return table[1440];
         }
-        const i = cb | 0;
+        const i: int32 = cb | 0;
         return table[i] + (table[i + 1] - table[i]) * (cb - i);
     }
 
     /** Steps needed to cover `distance` at `rate` per step; 0 when there is nothing to cover or no rate. */
-    private static _stepsToEnd(distance: number, rate: number): number {
+    private static _stepsToEnd(distance: number, rate: number): int32 {
         if (distance <= 0 || rate <= 0) {
             return 0;
         }
-        return Math.ceil(distance / rate - 1e-9);
+        return Math.ceil(distance / rate - 1e-9) as int32;
     }
 
     /** SF2 convex curve (§8.1.3 gen 26) over a linear level in [0, 1], interpolated between table entries. */
     private static _convex(amp: number): number {
         const table = MathTables.convexCurve;
         const x = amp * 127;
-        const i = x | 0;
+        const i: int32 = x | 0;
         if (i >= 127) {
             return table[127];
         }
@@ -638,10 +638,10 @@ export class Envelope {
      * Returns 0 for the skip sentinel (−32768) and for very-near-instant durations
      * that round to zero samples.
      */
-    private static _tcToSamples(tc: number, sampleRate: number): number {
+    private static _tcToSamples(tc: number, sampleRate: number): int32 {
         if (tc === -32768) {
             return 0;
         }
-        return Math.max(0, Math.round(SynthHelper.timecentsToSeconds(tc) * sampleRate));
+        return Math.max(0, Math.round(SynthHelper.timecentsToSeconds(tc) * sampleRate)) | 0;
     }
 }

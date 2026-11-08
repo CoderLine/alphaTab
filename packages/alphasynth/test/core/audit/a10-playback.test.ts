@@ -205,7 +205,7 @@ class A10SampleData implements ISampleData {
         this._data = data;
     }
 
-    getSample(index: number): number {
+    getSample(index: int32): number {
         return index >= 0 && index < this._data.length ? this._data[index] : 0;
     }
 

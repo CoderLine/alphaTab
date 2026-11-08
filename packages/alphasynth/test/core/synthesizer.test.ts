@@ -18,7 +18,7 @@ class SynthesizerConstantSampleData implements ISampleData {
     constructor(value: number = 16384) {
         this._value = value;
     }
-    getSample(_index: number): number {
+    getSample(_index: int32): number {
         return this._value;
     }
     isReady(): boolean {
@@ -1243,7 +1243,7 @@ describe('Synthesizer', () => {
             // wet return mixed in) should be audibly non-zero after the input
             // stops. If reverb is disabled, the dry bus stays zero throughout.
             const chain = synth._effectsChain;
-            const Block = 64;
+            const Block: int32 = 64;
             const SendBlocks = 64; // 4096 samples of input
             const TailBlocks = 256; // 16384 samples of silence
             const zero = new Float32Array(Block);

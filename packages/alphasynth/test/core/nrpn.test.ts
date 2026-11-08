@@ -27,7 +27,7 @@ class NrpnRampSampleData implements ISampleData {
     constructor(length: number) {
         this._length = length;
     }
-    getSample(index: number): number {
+    getSample(index: int32): number {
         if (index < 0 || index >= this._length) {
             return 0;
         }
@@ -81,9 +81,9 @@ describe('NRPN Drum Parameters', () => {
     function renderVoice(voice: Voice, count: number): Float32Array {
         const left = new Float32Array(count);
         const right = new Float32Array(count);
-        let offset = 0;
+        let offset: int32 = 0;
         while (offset < count) {
-            const n = Math.min(Block, count - offset);
+            const n: int32 = Math.min(Block, count - offset) | 0;
             voice.processBlock(left, right, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, ZeroSend, offset, n);
             offset += n;
         }
@@ -97,9 +97,9 @@ describe('NRPN Drum Parameters', () => {
         const reverbR = new Float32Array(count);
         const chorusL = new Float32Array(count);
         const chorusR = new Float32Array(count);
-        let offset = 0;
+        let offset: int32 = 0;
         while (offset < count) {
-            const n = Math.min(Block, count - offset);
+            const n: int32 = Math.min(Block, count - offset) | 0;
             voice.processBlock(left, right, reverbL, reverbR, chorusL, chorusR, ZeroSend, ZeroSend, offset, n);
             offset += n;
         }

@@ -12,7 +12,7 @@ export class SynthConstants {
      * once per sample, giving a control rate of `DefaultSampleRate / ControlBlockSize`
      * (~689 Hz at 44100 Hz). Must be a power of two.
      */
-    static readonly ControlBlockSize: number = 64;
+    static readonly ControlBlockSize: int32 = 64;
 
     /** Standard CD-quality sample rate used when no rate is specified by the host. */
     static readonly DefaultSampleRate: number = 44100;

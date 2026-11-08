@@ -119,7 +119,7 @@ export class BiQuadFilter {
      * @param buffer Samples to filter.
      * @param count  Number of samples.
      */
-    processBlock(buffer: Float64Array, count: number): void {
+    processBlock(buffer: Float64Array, count: int32): void {
         if (this._bypassed) {
             return;
         }

@@ -23,7 +23,7 @@ export interface ISampleData {
      * @param index Absolute sample-pool index (see `IRegion.sampleStart`).
      * @returns 16-bit PCM value in [-32768, 32767], or 0 when not ready.
      */
-    getSample(index: number): number;
+    getSample(index: int32): number;
 
     /**
      * Returns `true` once sample data is available for playback.
