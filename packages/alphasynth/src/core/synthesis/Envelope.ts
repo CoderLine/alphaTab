@@ -23,7 +23,7 @@ export enum EnvelopeType {
  * - Decay and release ramp linearly in centibels at a fixed slope (1000 cB per decay time,
  *   960 cB per release time), so reaching a shallower sustain level takes proportionally less time.
  * - Sustain is expressed in centibels (0 = full, 1440 = silent). The envelope ends (`finished`)
- *   once the attenuation reaches 700 cB in decay, sustain or release, the abrupt jump to zero that
+ *   once the attenuation reaches 710 cB in decay, sustain or release, the abrupt jump to zero that
  *   SF2 §9.1.7 places at 96 dB.
  *
  * For the **modulation envelope** the output is the level in [0, 1]:
@@ -45,11 +45,11 @@ export class Envelope {
     private static readonly _peakCb: number = 960.0;
 
     /**
-     * Attenuation in centibels at which the volume envelope ends (70 dB). SF2 §9.1.7 and
-     * FluidSynth end at 96 dB; the cut part of a tail lies 70 dB or more below the voice's own
+     * Attenuation in centibels at which the volume envelope ends (71 dB). SF2 §9.1.7 and
+     * FluidSynth end at 96 dB; the cut part of a tail lies 71 dB or more below the voice's own
      * level, within the release-end acceptance check (`check:release-end` in alphasynth-bench).
      */
-    private static readonly _endCb: number = 700.0;
+    private static readonly _endCb: number = 710.0;
 
     /**
      * Attenuation in centibels that the decay time spans: SF2 §8.1.2 gen 36 defines it as the

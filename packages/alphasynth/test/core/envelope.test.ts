@@ -191,8 +191,8 @@ describe('Envelope and LFO', () => {
             expect(env.value).toBeCloseTo(3.54813e-4, 8);
         });
 
-        it('sustain at or beyond 700 cB ends the envelope (the jump to zero SF2 §9.1.7 places at 96 dB)', () => {
-            const sustains: Array<number> = [700, 900, 960, 1440];
+        it('sustain at or beyond 710 cB ends the envelope (the jump to zero SF2 §9.1.7 places at 96 dB)', () => {
+            const sustains: Array<number> = [710, 900, 960, 1440];
             for (const sustain of sustains) {
                 setupEach();
                 env.noteOn(-32768, -32768, -32768, -32768, sustain, -12000, Sr);
@@ -265,29 +265,29 @@ describe('Envelope and LFO', () => {
             expect(env.finished).toBe(true);
         });
 
-        // The volume envelope ends at 70 dB of attenuation. Release covers 96 dB per release time
+        // The volume envelope ends at 71 dB of attenuation. Release covers 96 dB per release time
         // and decay 100 dB per decay time, so at 48 kHz with 1 s phases (0 tc) the end falls after
-        // 48000 · 70/96 = 35000 release steps from full level, 48000 · 40/96 = 20000 from −30 dB,
-        // and 48000 · 70/100 = 33600 decay steps towards silence.
-        it('release from full level ends after 35000 steps at 48 kHz (70 dB of a 96 dB/s release)', () => {
+        // 48000 · 71/96 = 35500 release steps from full level, 48000 · 41/96 = 20500 from −30 dB,
+        // and 48000 · 71/100 = 34080 decay steps towards silence.
+        it('release from full level ends after 35500 steps at 48 kHz (71 dB of a 96 dB/s release)', () => {
             setupEach();
             env.noteOn(-32768, -32768, -32768, -32768, 0, 0, 48000);
             env.noteOff();
-            for (let i = 0; i < 34999; i++) {
+            for (let i = 0; i < 35499; i++) {
                 env.process();
             }
             expect(env.finished).toBe(false);
-            expect(20 * Math.log10(env.value)).toBeCloseTo(-70.0, 1);
+            expect(20 * Math.log10(env.value)).toBeCloseTo(-71.0, 1);
             env.process();
             expect(env.finished).toBe(true);
             expect(env.value).toBe(0);
         });
 
-        it('release from −30 dB sustain ends after 20000 steps at 48 kHz', () => {
+        it('release from −30 dB sustain ends after 20500 steps at 48 kHz', () => {
             setupEach();
             env.noteOn(-32768, -32768, -32768, -32768, 300, 0, 48000);
             env.noteOff();
-            for (let i = 0; i < 19999; i++) {
+            for (let i = 0; i < 20499; i++) {
                 env.process();
             }
             expect(env.finished).toBe(false);
@@ -295,10 +295,10 @@ describe('Envelope and LFO', () => {
             expect(env.finished).toBe(true);
         });
 
-        it('decay towards silence ends after 33600 steps at 48 kHz (70 dB of a 100 dB/s decay)', () => {
+        it('decay towards silence ends after 34080 steps at 48 kHz (71 dB of a 100 dB/s decay)', () => {
             setupEach();
             env.noteOn(-32768, -32768, -32768, 0, 1440, 0, 48000);
-            for (let i = 0; i < 33599; i++) {
+            for (let i = 0; i < 34079; i++) {
                 env.process();
             }
             expect(env.currentPhase).toBe(EnvelopePhase.Decay);
@@ -313,8 +313,8 @@ describe('Envelope and LFO', () => {
             const out = new Float64Array(40000);
             env.renderBlock(out, 40000);
             expect(env.finished).toBe(true);
-            expect(out[34998]).toBeGreaterThan(0);
-            expect(out[34999]).toBe(0);
+            expect(out[35498]).toBeGreaterThan(0);
+            expect(out[35499]).toBe(0);
         });
 
         it('skips delay when tc <= -32768', () => {
@@ -330,7 +330,7 @@ describe('Envelope and LFO', () => {
             // Fix: derive startCB from linearAmp via -200*log10(linearAmp).
             env.noteOn(-32768, 8000, -32768, -32768, 0, -12000, Sr);
             // Advance 10000 samples into a ~2.8M-sample attack; linearAmp ≈ 10000/2,827,058 (−49 dB,
-            // above the 70 dB end of the volume envelope).
+            // above the 71 dB end of the volume envelope).
             for (let i = 0; i < 10000; i++) {
                 env.process();
             }
@@ -362,7 +362,7 @@ describe('Envelope and LFO', () => {
 
         it('decay with high sustain settles exactly at sustain level (precision check)', () => {
             setupEach();
-            // Fast decay (-12000 tc ≈ 44 samples) with 650 cB sustain, short of the 700 cB end.
+            // Fast decay (-12000 tc ≈ 44 samples) with 650 cB sustain, short of the 710 cB end.
             // Verifies the multiplication-based decay accumulation is exact at phase end.
             env.noteOn(-32768, -32768, -32768, -12000, 650, -32768, Sr);
             for (let i = 0; i < 500; i++) {

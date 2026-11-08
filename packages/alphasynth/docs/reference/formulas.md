@@ -23,7 +23,7 @@ Hz = 8.176 * 2^(cents / 1200)
 linear = 10^(-cB / 200)
 ```
 - 0 cB = 1.0 (full volume)
-- 700 cB ~ 0.000316 (70 dB attenuation — the volume envelope ends here in decay, sustain and release)
+- 710 cB ~ 0.000282 (71 dB attenuation — the volume envelope ends here in decay, sustain and release)
 - 960 cB ~ 0.0001 (96 dB attenuation — SF2 §8.1.3 Gen 38 range of the release time; matches FluidSynth `FLUID_PEAK_ATTENUATION` and SpessaSynth `CB_SILENCE`)
 - 1440 cB ~ 0.0 (144 dB, sustain-range maximum per SF2 §8.1.3 Gen 37; **not** the release target — using 1440 as release endpoint cuts the audible tail short)
 

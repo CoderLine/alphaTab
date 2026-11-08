@@ -57,15 +57,15 @@ describe('FX7 — envelope shapes (SF2 2.04 §8.1.2 gens 26-38, §8.1.3, §9.1.7
             }
         });
 
-        it('release from 300 cB with a 1 s release time passes 492 cB at 0.2 s and ends at 700 cB after (700 - 300) / 960 s', () => {
+        it('release from 300 cB with a 1 s release time passes 492 cB at 0.2 s and ends at 710 cB after (710 - 300) / 960 s', () => {
             const env = volEnv(Fx7.Skip, 300, 0);
             expect(env.currentPhase).toBe(EnvelopePhase.Sustain);
             env.noteOff();
             run(env, Math.round(0.2 * Fx7.Rate));
             // 300 + 0.2 * 960 = 492 cB
             expect(env.value).toBeCloseTo(Math.pow(10, -492 / 200), 7);
-            // ends at 0.41667 s
-            run(env, Math.round(0.21 * Fx7.Rate));
+            // ends at 0.42708 s
+            run(env, Math.round(0.22 * Fx7.Rate));
             expect(env.finished).toBe(false);
             run(env, Math.round(0.01 * Fx7.Rate));
             expect(env.finished).toBe(true);
@@ -82,15 +82,15 @@ describe('FX7 — envelope shapes (SF2 2.04 §8.1.2 gens 26-38, §8.1.3, §9.1.7
             expect(env.value).toBe(0);
         });
 
-        it('a sustain at or beyond 70 dB frees the envelope once the decay passes 700 cB (0.70 of the decay time)', () => {
+        it('a sustain at or beyond 71 dB frees the envelope once the decay passes 710 cB (0.71 of the decay time)', () => {
             const env = volEnv(0, 1440, Fx7.Skip);
-            run(env, Math.round(0.69 * Fx7.Rate));
+            run(env, Math.round(0.7 * Fx7.Rate));
             expect(env.finished).toBe(false);
             run(env, Math.round(0.02 * Fx7.Rate));
             expect(env.finished).toBe(true);
         });
 
-        it('fastRelease replaces the release time (960 cB per 0.315 s at -2000 tc) and ends from 0 cB at 700 cB (0.2297 s)', () => {
+        it('fastRelease replaces the release time (960 cB per 0.315 s at -2000 tc) and ends from 0 cB at 710 cB (0.2330 s)', () => {
             const env = volEnv(Fx7.Skip, 0, 0);
             env.fastRelease(-2000, Fx7.Rate);
             const releaseSamples = Math.pow(2, -2000 / 1200) * Fx7.Rate;
