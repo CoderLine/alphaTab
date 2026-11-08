@@ -84,11 +84,11 @@ function main(argv) {
     for (const r of rows) {
         const v = r.value === null ? 'n/a' : r.value.toFixed(4);
         console.log(
-            `${r.ok ? 'ok  ' : 'MISS'} ${r.budget.padEnd(8)} ${r.scene.padEnd(30)} ${r.metric} ${v} <= ${r.max}`
+            `${r.ok ? 'ok  ' : 'MISS'} ${r.budget.padEnd(14)} ${r.scene.padEnd(31)} ${r.metric} ${v} <= ${r.max}`
         );
     }
     for (const id of unmatched) {
-        console.log(`MISS ${id.padEnd(8)} no scene matches this budget`);
+        console.log(`MISS ${id.padEnd(14)} no scene matches this budget`);
     }
     const total = misses + unmatched.length;
     console.log(total === 0 ? 'budgets: all met' : `budgets: ${total} miss(es)`);

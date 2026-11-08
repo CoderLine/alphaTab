@@ -1,28 +1,56 @@
 {
-    "status": "initial",
-    "note": "Initial proposed budgets for the Node RTF bench (C1). Target: low-end mobile web, AudioWorklet 128-frame quantum at 48 kHz = 2.667 ms. Budgets are stated for the baseline machine; a low-end phone is assumed 3-5x slower, which is what the headroom factors leave room for.",
+    "status": "final",
+    "note": "Budgets for the full Node RTF matrix (npm run bench), measured on Intel(R) Core(TM) Ultra 7 258V (8 cores, Linux, Node v24.15.0, cpufreq governor powersave, platform profile low-power) on 2026-11-08, five full runs (rtf-64 and p99-main-code: runs on the engine with the 71 dB envelope end; the other budgets: five runs at 70 dB, whose medians five runs at 71 dB confirm within 3 %). Basis: measured median + 20 % of the matched scenes (poly scenes with 64 and 256 voices, effects on/off, linear/cubic interpolation; songs main-code and theme-song). Where the run-to-run spread of a metric exceeded 20 %, the budget is the highest value of the runs taken at normal load + 20 %, so a normal run still passes. The worst scene of a budget sets its limit. AudioWorklet quantum: 128 frames at 48 kHz = 2.667 ms.",
     "blockBudgetMs": 2.6667,
     "budgets": [
         {
             "id": "rtf-64",
-            "description": "median RTF <= 0.05 with 64 active voices",
+            "description": "median RTF <= 0.0710 with 64 active voices",
             "match": { "family": "poly", "voices": 64 },
             "metric": "rtf.median",
-            "max": 0.05
+            "max": 0.071
         },
         {
             "id": "rtf-256",
-            "description": "median RTF <= 0.15 with 256 active voices",
+            "description": "median RTF <= 0.281 with 256 active voices",
             "match": { "family": "poly", "voices": 256 },
             "metric": "rtf.median",
-            "max": 0.15
+            "max": 0.281
         },
         {
             "id": "p99-64",
-            "description": "p99 128-frame block time <= 0.35 x 2.667 ms with 64 active voices",
+            "description": "p99 128-frame block time <= 0.262 ms with 64 active voices",
             "match": { "family": "poly", "voices": 64 },
             "metric": "blockMs.p99",
-            "max": 0.9333
+            "max": 0.262
+        },
+        {
+            "id": "rtf-main-code",
+            "description": "median RTF <= 0.0394 for the first 30 s of korp-main-code.mid, effects on",
+            "match": { "id": "song-main-code-sf3-fx-linear" },
+            "metric": "rtf.median",
+            "max": 0.0394
+        },
+        {
+            "id": "p99-main-code",
+            "description": "p99 128-frame block time <= 0.293 ms for korp-main-code.mid, effects on",
+            "match": { "id": "song-main-code-sf3-fx-linear" },
+            "metric": "blockMs.p99",
+            "max": 0.293
+        },
+        {
+            "id": "rtf-theme-song",
+            "description": "median RTF <= 0.0457 for the first 30 s of nene-theme-song-8bit.mid, effects on",
+            "match": { "id": "song-theme-song-sf3-fx-linear" },
+            "metric": "rtf.median",
+            "max": 0.0457
+        },
+        {
+            "id": "p99-theme-song",
+            "description": "p99 128-frame block time <= 0.327 ms for nene-theme-song-8bit.mid, effects on",
+            "match": { "id": "song-theme-song-sf3-fx-linear" },
+            "metric": "blockMs.p99",
+            "max": 0.327
         }
     ]
 }

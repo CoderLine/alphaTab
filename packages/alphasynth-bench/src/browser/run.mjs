@@ -30,7 +30,7 @@ const mode = get('--mode', 'page');
 const noSong = flag('--no-song');
 const siteDir = resolve(here, '../../out', `browser-site-${label}`);
 const BANK = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
-const MIDI = resolve(repo, 'packages/comparison/test-data/Bad Apple feat. nomico (s__msgs).mid');
+const MIDI = resolve(repo, 'packages/alphasynth-bench/test-data/korp-main-code.mid');
 
 async function waitQuiet() {
     for (let i = 0; i < 24; i++) {
@@ -107,7 +107,7 @@ try {
         }
         if (!noSong) {
             scenes.push({
-                id: 'song-bad-apple',
+                id: 'song-main-code',
                 family: 'song',
                 voices: 0,
                 effects: true,

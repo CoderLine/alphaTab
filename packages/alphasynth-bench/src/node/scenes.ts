@@ -6,9 +6,10 @@ import { MidiParser, MidiSequencer, SampleDecodeRequest, Synthesizer, VorbisDeco
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
 export const SF3_PATH = resolve(REPO_ROOT, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
+export const BENCH_DATA = resolve(REPO_ROOT, 'packages/alphasynth-bench/test-data');
 export const SONG_PATHS: Record<string, string> = {
-    'bad-apple': resolve(REPO_ROOT, 'packages/comparison/test-data/Bad Apple feat. nomico (s__msgs).mid'),
-    'canon-rock': resolve(REPO_ROOT, 'packages/comparison/test-data/Canon Rock.mid'),
+    'main-code': resolve(BENCH_DATA, 'korp-main-code.mid'),
+    'theme-song': resolve(BENCH_DATA, 'nene-theme-song-8bit.mid'),
     'sf-spec-test': resolve(REPO_ROOT, 'packages/alphasynth/test-data/core/sf_spec_test.mid')
 };
 
@@ -217,7 +218,7 @@ export class SongDriver {
 
 export function readArrayBuffer(path: string): ArrayBuffer {
     if (!existsSync(path)) {
-        throw new Error(`${path} is missing; this input is not part of the repository`);
+        throw new Error(`${path} is missing`);
     }
     const raw = readFileSync(path);
     return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
@@ -331,7 +332,7 @@ export function buildMatrix(opts: MatrixOptions): { scenes: Scene[]; skipped: Sk
     const skipped: SkippedScene[] = [];
     const bank: BankKind = 'sf3';
     const fx = opts.quick ? [true] : [true, false];
-    const songs = opts.quick ? ['bad-apple'] : Object.keys(SONG_PATHS);
+    const songs = opts.quick ? ['main-code', 'theme-song'] : Object.keys(SONG_PATHS);
     for (const effects of fx) {
         for (const voices of VOICE_COUNTS) {
             scenes.push({

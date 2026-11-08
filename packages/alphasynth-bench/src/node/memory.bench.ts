@@ -168,7 +168,7 @@ function main(): void {
     const oi = argv.indexOf('--out');
     const here = dirname(fileURLToPath(import.meta.url));
     const seconds = quick ? 5 : 30;
-    const song = quick ? 'canon-rock' : 'bad-apple';
+    const song = quick ? 'theme-song' : 'main-code';
     const cases: Case[] = [
         { bank: 'sonivox.sf2', song, seconds, decode: 'none' },
         { bank: 'FluidR3Mono_GM.sf3', song, seconds, decode: 'song' },

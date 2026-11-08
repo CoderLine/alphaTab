@@ -556,13 +556,12 @@ describe('MidiSequencer — real Synthesizer integration (sonivox.sf2)', () => {
 });
 
 /**
- * Regression — seek-with-replay restores past channel state.
+ * Seek-with-replay restores past channel state.
  *
- * Canon Rock.mid sets CC7=72 on ch2 at tick 0. When the user paused and resumed
- * playback in the playground, `resetForSeek()` cleared all channel CCs to GM
- * defaults (CC7=100) and the sequencer continued from the pause position
- * without re-dispatching the tick-0 CC7, so ch2 notes played ~5.8 dB louder
- * than on the first play-through. The fix: `seek(tick, synth)` replays every
+ * A MIDI file that sets CC7=72 on a channel at tick 0 relies on that value after
+ * a pause/resume: `resetForSeek()` clears all channel CCs to GM defaults
+ * (CC7=100), and without a replay of the tick-0 CC7 the channel plays ~5.8 dB
+ * louder than on the first play-through. `seek(tick, synth)` replays every
  * non-note event in `[0, tick)` onto `synth`.
  */
 describe('MidiSequencer.seek — channel state replay after pause/resume', () => {

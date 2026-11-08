@@ -192,23 +192,53 @@ describe('schema validator', () => {
 });
 
 describe('budgets', () => {
+    const TEST_BUDGETS = {
+        budgets: [
+            { id: 'rtf-64', match: { family: 'poly', voices: 64 }, metric: 'rtf.median', max: 0.05 },
+            { id: 'rtf-256', match: { family: 'poly', voices: 256 }, metric: 'rtf.median', max: 0.15 },
+            { id: 'p99-64', match: { family: 'poly', voices: 64 }, metric: 'blockMs.p99', max: 0.9333 }
+        ]
+    };
+
     it('evaluate counts misses per matching scene and flags unmatched budgets', () => {
-        const pass = evaluate(resultDoc([fakeScene('a', 64, 0.04, 0.9), fakeScene('b', 256, 0.149, 1)]), BUDGETS);
+        const pass = evaluate(resultDoc([fakeScene('a', 64, 0.04, 0.9), fakeScene('b', 256, 0.149, 1)]), TEST_BUDGETS);
         expect(pass.misses).toBe(0);
         expect(pass.unmatched).toEqual([]);
-        const fail = evaluate(resultDoc([fakeScene('a', 64, 0.051, 0.94), fakeScene('b', 256, 0.2, 1)]), BUDGETS);
+        const fail = evaluate(resultDoc([fakeScene('a', 64, 0.051, 0.94), fakeScene('b', 256, 0.2, 1)]), TEST_BUDGETS);
         expect(fail.misses).toBe(3);
-        const partial = evaluate(resultDoc([fakeScene('a', 64, 0.01, 0.1)]), BUDGETS);
+        const partial = evaluate(resultDoc([fakeScene('a', 64, 0.01, 0.1)]), TEST_BUDGETS);
         expect(partial.unmatched).toEqual(['rtf-256']);
+    });
+
+    it('every budget in budgets.json matches a scene in quick and full mode', () => {
+        for (const quick of [true, false]) {
+            const { scenes } = buildMatrix({ quick });
+            for (const b of BUDGETS.budgets as { id: string; match: Record<string, unknown> }[]) {
+                const hit = scenes.some(s =>
+                    Object.entries(b.match).every(([k, v]) => (s as unknown as Record<string, unknown>)[k] === v)
+                );
+                expect(hit, `${b.id} (quick=${quick})`).toBe(true);
+            }
+        }
     });
 
     it('check-budgets.mjs exit codes', () => {
         const dir = mkdtempSync(join(tmpdir(), 'rtf-budgets-'));
         try {
+            const budgetsFile = join(dir, 'budgets.json');
+            writeFileSync(budgetsFile, JSON.stringify(TEST_BUDGETS));
             const run = (doc: Record<string, unknown>, ...flags: string[]): number => {
                 const file = join(dir, 'r.json');
                 writeFileSync(file, JSON.stringify(doc));
-                return spawnSync(process.execPath, [join(PKG, 'check-budgets.mjs'), ...flags, file]).status ?? -1;
+                return (
+                    spawnSync(process.execPath, [
+                        join(PKG, 'check-budgets.mjs'),
+                        '--budgets',
+                        budgetsFile,
+                        ...flags,
+                        file
+                    ]).status ?? -1
+                );
             };
             const good = resultDoc([fakeScene('a', 64, 0.04, 0.9), fakeScene('b', 256, 0.1, 1)]);
             const slow = resultDoc([fakeScene('a', 64, 0.3, 1.1), fakeScene('b', 256, 1.2, 4)]);

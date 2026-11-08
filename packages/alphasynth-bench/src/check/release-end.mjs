@@ -19,21 +19,18 @@ const bench = resolve(here, '../..');
 const alphasynthSrc = resolve(repo, 'packages/alphasynth/src');
 const bankPath = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
 const testData = resolve(repo, 'packages/alphatab/test-data');
+const benchData = resolve(bench, 'test-data');
 
 const REFERENCE_END_CB = 960;
 const GATE = { peakDbfs: -60, errDb: -80, window: 2048, belowSignalDb: 30, absoluteDbfs: -90 };
 
-/** Scores in the repository (converted through alphaTab), then MIDI files used when present. */
+/** Scores converted through alphaTab, then the bench MIDI files. */
 const SONGS = [
     { name: 'nightwish.gp5', score: resolve(testData, 'guitarpro5/nightwish.gp5'), track: -1 },
     { name: 'canon.gp5 (solo)', score: resolve(testData, 'guitarpro5/canon.gp5'), track: 0 },
     { name: 'Dichterliebe01.xml', score: resolve(testData, 'musicxml-samples/Dichterliebe01.xml'), track: -1 },
-    {
-        name: 'Bad Apple',
-        midi: resolve(repo, 'packages/comparison/test-data/Bad Apple feat. nomico (s__msgs).mid'),
-        optional: true
-    },
-    { name: 'Canon Rock', midi: resolve(repo, 'packages/comparison/test-data/Canon Rock.mid'), optional: true }
+    { name: 'main-code', midi: resolve(benchData, 'korp-main-code.mid') },
+    { name: 'theme-song', midi: resolve(benchData, 'nene-theme-song-8bit.mid') }
 ];
 
 async function bundle(outfile, endCb) {
@@ -157,10 +154,6 @@ async function main(argv) {
         for (const song of songs) {
             const input = song.score ?? song.midi;
             if (!existsSync(input)) {
-                if (song.optional) {
-                    console.log(`skip ${song.name}: ${input} not present`);
-                    continue;
-                }
                 console.error(`${input} is missing`);
                 return 2;
             }

@@ -2,9 +2,9 @@
     "schemaVersion": 1,
     "provisional": true,
     "mode": "full",
-    "createdAt": "2026-10-11T12:07:27.450Z",
-    "wallSeconds": 567.178,
-    "command": "node --expose-gc --import tsx src/node/rtf.bench.ts --provisional --baseline",
+    "createdAt": "2026-11-08T14:58:37.678Z",
+    "wallSeconds": 60.823,
+    "command": "node --expose-gc --import tsx src/node/rtf.bench.ts --baseline --provisional",
     "config": {
         "sampleRate": 48000,
         "blockFrames": 128,
@@ -25,510 +25,22 @@
         "nodeVersion": "v24.15.0",
         "v8Version": "13.6.233.17-node.48",
         "totalMemBytes": 33121357824,
-        "loadAvg": [5.54, 4.94, 4.41],
-        "gitSha": "c0e328c690e153e3fe7622b5fc099c1dd81b39e1",
-        "gitDirtySrc": false,
+        "loadAvg": [1.65, 2.42, 3.6],
+        "gitSha": "8519d6b8c0c64a7aeda3b0a4e28eb4bffd0c7e71",
+        "gitDirtySrc": true,
         "cpuGovernor": "powersave",
-        "platformProfile": "balanced",
+        "platformProfile": "low-power",
         "gcExposed": true
     },
     "bankLoads": [
         {
-            "bank": "sf2",
-            "loadMs": 185.18383999999998,
-            "decodeMs": 0,
-            "decodedPresets": 0
-        },
-        {
             "bank": "sf3",
-            "loadMs": 38.5322210000013,
-            "decodeMs": 2431.229252000223,
-            "decodedPresets": 41
+            "loadMs": 43.24887399999999,
+            "decodeMs": 786.3013129999983,
+            "decodedPresets": 20
         }
     ],
     "scenes": [
-        {
-            "id": "poly-n16-sf2-fx-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 16,
-            "song": null,
-            "effects": true,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 0.0849724045,
-                "min": 0.0806769455,
-                "max": 0.1014727785,
-                "perRun": [
-                    0.092879256, 0.0849724045, 0.0856203235, 0.086316991, 0.0806769455, 0.082781883, 0.0970650245,
-                    0.1014727785, 0.0810188045, 0.0808825225
-                ]
-            },
-            "blockMs": {
-                "min": 0.199361,
-                "median": 0.215913,
-                "mean": 0.23298318226666645,
-                "p95": 0.367558,
-                "p99": 0.419192,
-                "max": 2.06123
-            },
-            "blocksOverBudget": 0,
-            "activeVoices": {
-                "min": 16,
-                "mean": 16,
-                "max": 16
-            },
-            "noteOnsPerRun": 0,
-            "outputChecksum": 175.93375207204372
-        },
-        {
-            "id": "poly-n32-sf2-fx-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 32,
-            "song": null,
-            "effects": true,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 0.1579734745,
-                "min": 0.156272836,
-                "max": 0.170331322,
-                "perRun": [
-                    0.160648411, 0.1563992035, 0.1579734745, 0.1563852315, 0.1615901565, 0.1627268255, 0.159606836,
-                    0.1576726385, 0.156272836, 0.170331322
-                ]
-            },
-            "blockMs": {
-                "min": 0.384794,
-                "median": 0.415039,
-                "mean": 0.4265618493333336,
-                "p95": 0.498174,
-                "p99": 0.748406,
-                "max": 1.585996
-            },
-            "blocksOverBudget": 0,
-            "activeVoices": {
-                "min": 32,
-                "mean": 32,
-                "max": 32
-            },
-            "noteOnsPerRun": 0,
-            "outputChecksum": 331.801376728341
-        },
-        {
-            "id": "poly-n64-sf2-fx-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 64,
-            "song": null,
-            "effects": true,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 0.3103364515,
-                "min": 0.3090540405,
-                "max": 0.3380529535,
-                "perRun": [
-                    0.309557274, 0.3103364515, 0.309516888, 0.3090540405, 0.316596218, 0.3095817385, 0.328403803,
-                    0.3380529535, 0.315887936, 0.3150733255
-                ]
-            },
-            "blockMs": {
-                "min": 0.772215,
-                "median": 0.82206,
-                "mean": 0.8432161675999977,
-                "p95": 0.954357,
-                "p99": 1.478921,
-                "max": 2.483443
-            },
-            "blocksOverBudget": 0,
-            "activeVoices": {
-                "min": 63,
-                "mean": 64.012,
-                "max": 65
-            },
-            "noteOnsPerRun": 6,
-            "outputChecksum": 479.2956172339618
-        },
-        {
-            "id": "poly-n128-sf2-fx-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 128,
-            "song": null,
-            "effects": true,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 0.627592507,
-                "min": 0.6216060455,
-                "max": 0.639423862,
-                "perRun": [
-                    0.6339766745, 0.639423862, 0.630111098, 0.62499183, 0.6267687335, 0.6216060455, 0.627592507,
-                    0.628940018, 0.628973183, 0.6238281725
-                ]
-            },
-            "blockMs": {
-                "min": 1.551796,
-                "median": 1.652405,
-                "mean": 1.676323233066663,
-                "p95": 1.832442,
-                "p99": 2.148924,
-                "max": 3.286173
-            },
-            "blocksOverBudget": 12,
-            "activeVoices": {
-                "min": 126,
-                "mean": 128.11733333333333,
-                "max": 129
-            },
-            "noteOnsPerRun": 20,
-            "outputChecksum": 919.0007732957602
-        },
-        {
-            "id": "poly-n256-sf2-fx-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 256,
-            "song": null,
-            "effects": true,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 1.26795085,
-                "min": 1.257915987,
-                "max": 1.3451456545,
-                "perRun": [
-                    1.2603908775, 1.2641621, 1.275646423, 1.2630397105, 1.26795085, 1.281846964, 1.273127385,
-                    1.3451456545, 1.269670314, 1.257915987
-                ]
-            },
-            "blockMs": {
-                "min": 3.154707,
-                "median": 3.324187,
-                "mean": 3.402372337466666,
-                "p95": 3.660127,
-                "p99": 4.5508,
-                "max": 13.408134
-            },
-            "blocksOverBudget": 7500,
-            "activeVoices": {
-                "min": 253,
-                "mean": 256.1213333333333,
-                "max": 257
-            },
-            "noteOnsPerRun": 42,
-            "outputChecksum": 1791.114959321916
-        },
-        {
-            "id": "poly-n16-sf2-dry-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 16,
-            "song": null,
-            "effects": false,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 0.076130879,
-                "min": 0.0745746985,
-                "max": 0.1031540115,
-                "perRun": [
-                    0.083630022, 0.0815921095, 0.0806646905, 0.082194366, 0.1031540115, 0.076130879, 0.0745746985,
-                    0.0749006515, 0.0753497835, 0.0747907015
-                ]
-            },
-            "blockMs": {
-                "min": 0.183116,
-                "median": 0.197935,
-                "mean": 0.21519517693333365,
-                "p95": 0.342316,
-                "p99": 0.404608,
-                "max": 1.479313
-            },
-            "blocksOverBudget": 0,
-            "activeVoices": {
-                "min": 16,
-                "mean": 16,
-                "max": 16
-            },
-            "noteOnsPerRun": 0,
-            "outputChecksum": 106.36201566667296
-        },
-        {
-            "id": "poly-n32-sf2-dry-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 32,
-            "song": null,
-            "effects": false,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 0.150334448,
-                "min": 0.149960019,
-                "max": 0.1624448995,
-                "perRun": [
-                    0.151263062, 0.15223986, 0.150334448, 0.150061985, 0.1624448995, 0.149960019, 0.151649253,
-                    0.150204523, 0.1501440365, 0.151025347
-                ]
-            },
-            "blockMs": {
-                "min": 0.368125,
-                "median": 0.398197,
-                "mean": 0.4051539821333329,
-                "p95": 0.448731,
-                "p99": 0.647176,
-                "max": 1.566306
-            },
-            "blocksOverBudget": 0,
-            "activeVoices": {
-                "min": 32,
-                "mean": 32,
-                "max": 32
-            },
-            "noteOnsPerRun": 0,
-            "outputChecksum": 169.33630803460255
-        },
-        {
-            "id": "poly-n64-sf2-dry-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 64,
-            "song": null,
-            "effects": false,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 0.30371767,
-                "min": 0.301459907,
-                "max": 0.308921575,
-                "perRun": [
-                    0.304179086, 0.302596759, 0.30371767, 0.3051256025, 0.301808394, 0.3041438945, 0.3051004795,
-                    0.302776953, 0.301459907, 0.308921575
-                ]
-            },
-            "blockMs": {
-                "min": 0.756151,
-                "median": 0.801653,
-                "mean": 0.810621418799999,
-                "p95": 0.890072,
-                "p99": 1.012833,
-                "max": 3.917793
-            },
-            "blocksOverBudget": 1,
-            "activeVoices": {
-                "min": 63,
-                "mean": 64.012,
-                "max": 65
-            },
-            "noteOnsPerRun": 6,
-            "outputChecksum": 190.55863750644494
-        },
-        {
-            "id": "poly-n128-sf2-dry-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 128,
-            "song": null,
-            "effects": false,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 0.621677105,
-                "min": 0.6166507095,
-                "max": 0.662694814,
-                "perRun": [
-                    0.662694814, 0.634688018, 0.618331794, 0.621677105, 0.6227402475, 0.6199208285, 0.628813001,
-                    0.626602988, 0.618214358, 0.6166507095
-                ]
-            },
-            "blockMs": {
-                "min": 1.549825,
-                "median": 1.644637,
-                "mean": 1.6720890302666669,
-                "p95": 1.800397,
-                "p99": 2.39071,
-                "max": 8.166646
-            },
-            "blocksOverBudget": 35,
-            "activeVoices": {
-                "min": 126,
-                "mean": 128.11733333333333,
-                "max": 129
-            },
-            "noteOnsPerRun": 20,
-            "outputChecksum": 364.1837678393349
-        },
-        {
-            "id": "poly-n256-sf2-dry-linear",
-            "family": "poly",
-            "bank": "sf2",
-            "voices": 256,
-            "song": null,
-            "effects": false,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 2,
-            "blocksPerRun": 750,
-            "rtf": {
-                "median": 1.2502988845,
-                "min": 1.2418322905,
-                "max": 1.2671496325,
-                "perRun": [
-                    1.2418322905, 1.244048641, 1.248166086, 1.259218847, 1.2538885915, 1.2502988845, 1.252114179,
-                    1.2545536335, 1.2671496325, 1.2502639515
-                ]
-            },
-            "blockMs": {
-                "min": 3.141551,
-                "median": 3.308868,
-                "mean": 3.339075929866671,
-                "p95": 3.532813,
-                "p99": 3.965837,
-                "max": 7.859077
-            },
-            "blocksOverBudget": 7500,
-            "activeVoices": {
-                "min": 253,
-                "mean": 256.1213333333333,
-                "max": 257
-            },
-            "noteOnsPerRun": 42,
-            "outputChecksum": 800.9876353740692
-        },
-        {
-            "id": "song-bad-apple-sf2-fx-linear",
-            "family": "song",
-            "bank": "sf2",
-            "voices": null,
-            "song": "Bad Apple feat. nomico (s__msgs).mid",
-            "effects": true,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 30,
-            "blocksPerRun": 11250,
-            "rtf": {
-                "median": 0.32213938386666663,
-                "min": 0.3204069807333333,
-                "max": 0.3250543279,
-                "perRun": [
-                    0.3233845264, 0.3248478583, 0.3224720108666667, 0.3250543279, 0.32202464603333336,
-                    0.32213938386666663, 0.32271610353333335, 0.3204069807333333, 0.3209534311, 0.32184645283333335
-                ]
-            },
-            "blockMs": {
-                "min": 0.017611,
-                "median": 0.355725,
-                "mean": 0.8602255257511188,
-                "p95": 2.495033,
-                "p99": 2.695467,
-                "max": 11.070626
-            },
-            "blocksOverBudget": 1453,
-            "activeVoices": {
-                "min": 0,
-                "mean": 68.85191111111111,
-                "max": 226
-            },
-            "noteOnsPerRun": 0,
-            "outputChecksum": -1017.446995136208
-        },
-        {
-            "id": "song-canon-rock-sf2-fx-linear",
-            "family": "song",
-            "bank": "sf2",
-            "voices": null,
-            "song": "Canon Rock.mid",
-            "effects": true,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 30,
-            "blocksPerRun": 11250,
-            "rtf": {
-                "median": 0.13797685450000002,
-                "min": 0.1372776119,
-                "max": 0.14034311116666667,
-                "perRun": [
-                    0.13784807200000002, 0.1372776119, 0.13798541496666666, 0.13763167566666665, 0.1385568248,
-                    0.13796031146666668, 0.13797685450000002, 0.1382745880333333, 0.14034311116666667, 0.1388942037
-                ]
-            },
-            "blockMs": {
-                "min": 0.027859,
-                "median": 0.393199,
-                "mean": 0.36873297818666656,
-                "p95": 0.8197,
-                "p99": 0.88142,
-                "max": 3.211741
-            },
-            "blocksOverBudget": 7,
-            "activeVoices": {
-                "min": 1,
-                "mean": 28.645866666666667,
-                "max": 73
-            },
-            "noteOnsPerRun": 0,
-            "outputChecksum": -559.2349531222455
-        },
-        {
-            "id": "song-sf-spec-test-sf2-fx-linear",
-            "family": "song",
-            "bank": "sf2",
-            "voices": null,
-            "song": "sf_spec_test.mid",
-            "effects": true,
-            "interpolation": "linear",
-            "runs": 10,
-            "audioSecondsPerRun": 30,
-            "blocksPerRun": 11250,
-            "rtf": {
-                "median": 0.013617935866666668,
-                "min": 0.013488592233333334,
-                "max": 0.014885591733333333,
-                "perRun": [
-                    0.014885591733333333, 0.013587800433333333, 0.0135766972, 0.013624008533333334,
-                    0.013610874933333333, 0.014408327233333332, 0.014542193333333333, 0.013617935866666668,
-                    0.013713457600000001, 0.013488592233333334
-                ]
-            },
-            "blockMs": {
-                "min": 0.017543,
-                "median": 0.03234,
-                "mean": 0.03708146109333369,
-                "p95": 0.058182,
-                "p99": 0.082482,
-                "max": 1.751589
-            },
-            "blocksOverBudget": 0,
-            "activeVoices": {
-                "min": 0,
-                "mean": 1.3100444444444443,
-                "max": 3
-            },
-            "noteOnsPerRun": 0,
-            "outputChecksum": -0.6192291209368985
-        },
         {
             "id": "poly-n16-sf3-fx-linear",
             "family": "poly",
@@ -541,30 +53,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 0.084759806,
-                "min": 0.083704005,
-                "max": 0.0997752205,
+                "median": 0.012637077,
+                "min": 0.012491129,
+                "max": 0.0147415035,
                 "perRun": [
-                    0.083783993, 0.0997752205, 0.083704005, 0.0839761505, 0.0842630095, 0.088767301, 0.0856909,
-                    0.0849279875, 0.084759806, 0.086010245
+                    0.0147415035, 0.014493078, 0.013359273, 0.013134776, 0.012786696, 0.012637077, 0.0126023185,
+                    0.0125530525, 0.012491129, 0.0125911515
                 ]
             },
             "blockMs": {
-                "min": 0.205077,
-                "median": 0.223142,
-                "mean": 0.23084229813333376,
-                "p95": 0.271445,
-                "p99": 0.409719,
-                "max": 1.818112
+                "min": 0.031349,
+                "median": 0.033528,
+                "mean": 0.035037347999999954,
+                "p95": 0.039818,
+                "p99": 0.056689,
+                "max": 0.709942
             },
             "blocksOverBudget": 0,
             "activeVoices": {
-                "min": 16,
-                "mean": 16,
-                "max": 16
+                "min": 15,
+                "mean": 16.078666666666667,
+                "max": 17
             },
-            "noteOnsPerRun": 0,
-            "outputChecksum": 175.96419484633952
+            "noteOnsPerRun": 1,
+            "outputChecksum": 4.864861783076776
+        },
+        {
+            "id": "poly-n16-sf3-fx-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 16,
+            "song": null,
+            "effects": true,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.0164117665,
+                "min": 0.016111074,
+                "max": 0.017570494,
+                "perRun": [
+                    0.017570494, 0.0165460455, 0.016111074, 0.0162622085, 0.0164117665, 0.0168413425, 0.017268189,
+                    0.0163321425, 0.016285902, 0.016419047
+                ]
+            },
+            "blockMs": {
+                "min": 0.040446,
+                "median": 0.042989,
+                "mean": 0.04427952306666669,
+                "p95": 0.049469,
+                "p99": 0.054121,
+                "max": 0.549006
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 15,
+                "mean": 16.078666666666667,
+                "max": 17
+            },
+            "noteOnsPerRun": 1,
+            "outputChecksum": 4.8939134381653275
         },
         {
             "id": "poly-n32-sf3-fx-linear",
@@ -578,30 +127,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 0.1638670065,
-                "min": 0.1627317225,
-                "max": 0.164961896,
+                "median": 0.020840877,
+                "min": 0.0206751735,
+                "max": 0.021751743,
                 "perRun": [
-                    0.1633818705, 0.1643537795, 0.164079874, 0.164285604, 0.163986211, 0.1638670065, 0.163810457,
-                    0.1633374095, 0.164961896, 0.1627317225
+                    0.0214873505, 0.0209335125, 0.0206751735, 0.020734722, 0.020777421, 0.0216217365, 0.021751743,
+                    0.021322328, 0.020814603, 0.020840877
                 ]
             },
             "blockMs": {
-                "min": 0.393984,
-                "median": 0.432984,
-                "mean": 0.43701222146666924,
-                "p95": 0.457898,
-                "p99": 0.634149,
-                "max": 1.489263
+                "min": 0.051726,
+                "median": 0.054792,
+                "mean": 0.05625585786666682,
+                "p95": 0.062362,
+                "p99": 0.067616,
+                "max": 0.284125
             },
             "blocksOverBudget": 0,
             "activeVoices": {
-                "min": 32,
-                "mean": 32,
+                "min": 31,
+                "mean": 31.998666666666665,
                 "max": 32
             },
-            "noteOnsPerRun": 0,
-            "outputChecksum": 331.860191937536
+            "noteOnsPerRun": 1,
+            "outputChecksum": 4.441852546959126
+        },
+        {
+            "id": "poly-n32-sf3-fx-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 32,
+            "song": null,
+            "effects": true,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.028055055,
+                "min": 0.027755395,
+                "max": 0.0295549275,
+                "perRun": [
+                    0.027885675, 0.028168041, 0.027755395, 0.028098078, 0.029117701, 0.0295549275, 0.029030292,
+                    0.02781966, 0.028055055, 0.0278033095
+                ]
+            },
+            "blockMs": {
+                "min": 0.069653,
+                "median": 0.073706,
+                "mean": 0.07554350239999973,
+                "p95": 0.083282,
+                "p99": 0.088669,
+                "max": 0.73314
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 31,
+                "mean": 31.998666666666665,
+                "max": 32
+            },
+            "noteOnsPerRun": 1,
+            "outputChecksum": 4.4496398687770125
         },
         {
             "id": "poly-n64-sf3-fx-linear",
@@ -615,30 +201,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 0.3217037255,
-                "min": 0.3193299725,
-                "max": 0.3614717305,
+                "median": 0.037469441,
+                "min": 0.036952051,
+                "max": 0.0381589895,
                 "perRun": [
-                    0.3217037255, 0.322918816, 0.3234322475, 0.3215380375, 0.321525324, 0.3225454235, 0.3614717305,
-                    0.321721975, 0.3202245545, 0.3193299725
+                    0.0381589895, 0.037469441, 0.0375756865, 0.037500413, 0.037544565, 0.036952051, 0.037383032,
+                    0.038085001, 0.0371005295, 0.0374559785
                 ]
             },
             "blockMs": {
-                "min": 0.795242,
-                "median": 0.852197,
-                "mean": 0.8683764817333358,
-                "p95": 0.925107,
-                "p99": 1.566492,
-                "max": 3.16419
+                "min": 0.09273,
+                "median": 0.098547,
+                "mean": 0.10006018320000015,
+                "p95": 0.109884,
+                "p99": 0.115685,
+                "max": 0.302676
             },
-            "blocksOverBudget": 2,
+            "blocksOverBudget": 0,
             "activeVoices": {
                 "min": 63,
-                "mean": 64.012,
+                "mean": 64.03733333333334,
                 "max": 65
             },
-            "noteOnsPerRun": 6,
-            "outputChecksum": 479.43417421355844
+            "noteOnsPerRun": 7,
+            "outputChecksum": 11.338711197138764
+        },
+        {
+            "id": "poly-n64-sf3-fx-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 64,
+            "song": null,
+            "effects": true,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.0519068735,
+                "min": 0.050813976,
+                "max": 0.053081426,
+                "perRun": [
+                    0.051177423, 0.052511601, 0.053081426, 0.0524050405, 0.050813976, 0.0518562185, 0.052561335,
+                    0.052820349, 0.0519068735, 0.0518421635
+                ]
+            },
+            "blockMs": {
+                "min": 0.128379,
+                "median": 0.136531,
+                "mean": 0.13892704159999988,
+                "p95": 0.15255,
+                "p99": 0.159907,
+                "max": 0.763439
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 63,
+                "mean": 64.03733333333334,
+                "max": 65
+            },
+            "noteOnsPerRun": 7,
+            "outputChecksum": 11.309707281179726
         },
         {
             "id": "poly-n128-sf3-fx-linear",
@@ -652,30 +275,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 0.6470850395,
-                "min": 0.639684558,
-                "max": 0.690086562,
+                "median": 0.069725248,
+                "min": 0.068948287,
+                "max": 0.071565961,
                 "perRun": [
-                    0.64212002, 0.643624663, 0.648854731, 0.6546235515, 0.690086562, 0.639684558, 0.641928719,
-                    0.6470850395, 0.647591991, 0.648136227
+                    0.069753525, 0.0691390005, 0.070798701, 0.068948287, 0.071565961, 0.069725248, 0.0706436155,
+                    0.0694739965, 0.0692136755, 0.071450114
                 ]
             },
             "blockMs": {
-                "min": 1.601486,
-                "median": 1.709094,
-                "mean": 1.7343296165333366,
-                "p95": 1.838298,
-                "p99": 2.449402,
-                "max": 10.653078
+                "min": 0.173132,
+                "median": 0.184608,
+                "mean": 0.18685656639999973,
+                "p95": 0.20448,
+                "p99": 0.212406,
+                "max": 0.43958
             },
-            "blocksOverBudget": 55,
+            "blocksOverBudget": 0,
             "activeVoices": {
                 "min": 126,
-                "mean": 128.11733333333333,
+                "mean": 128.07866666666666,
                 "max": 129
             },
-            "noteOnsPerRun": 20,
-            "outputChecksum": 919.3035410121083
+            "noteOnsPerRun": 23,
+            "outputChecksum": 38.80548685381655
+        },
+        {
+            "id": "poly-n128-sf3-fx-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 128,
+            "song": null,
+            "effects": true,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.098837388,
+                "min": 0.096996109,
+                "max": 0.1016411015,
+                "perRun": [
+                    0.097229312, 0.0994625935, 0.1016411015, 0.1005864775, 0.0984422935, 0.0998684195, 0.098837388,
+                    0.097491836, 0.1002200345, 0.096996109
+                ]
+            },
+            "blockMs": {
+                "min": 0.24575,
+                "median": 0.259976,
+                "mean": 0.2642068173333332,
+                "p95": 0.287343,
+                "p99": 0.30016,
+                "max": 1.975754
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 126,
+                "mean": 128.07866666666666,
+                "max": 129
+            },
+            "noteOnsPerRun": 23,
+            "outputChecksum": 38.75781776913209
         },
         {
             "id": "poly-n256-sf3-fx-linear",
@@ -689,30 +349,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 1.2930717985,
-                "min": 1.285287131,
-                "max": 1.3525651655,
+                "median": 0.1362596135,
+                "min": 0.134460088,
+                "max": 0.1378297925,
                 "perRun": [
-                    1.2876133855, 1.2930717985, 1.28980456, 1.295800689, 1.285287131, 1.290662961, 1.2942379725,
-                    1.3060170695, 1.3525651655, 1.343432058
+                    0.1357719145, 0.137723251, 0.1358052435, 0.1362017405, 0.136512492, 0.1368452095, 0.137500868,
+                    0.1362596135, 0.1378297925, 0.134460088
                 ]
             },
             "blockMs": {
-                "min": 3.236823,
-                "median": 3.427577,
-                "mean": 3.476931410800002,
-                "p95": 3.71066,
-                "p99": 4.664154,
-                "max": 15.591861
+                "min": 0.337671,
+                "median": 0.35951,
+                "mean": 0.3639760568000006,
+                "p95": 0.393214,
+                "p99": 0.414666,
+                "max": 1.191898
             },
-            "blocksOverBudget": 7500,
+            "blocksOverBudget": 0,
             "activeVoices": {
-                "min": 253,
-                "mean": 256.1213333333333,
+                "min": 254,
+                "mean": 255.988,
                 "max": 257
             },
-            "noteOnsPerRun": 42,
-            "outputChecksum": 1791.6550081670284
+            "noteOnsPerRun": 52,
+            "outputChecksum": 72.07264063763432
+        },
+        {
+            "id": "poly-n256-sf3-fx-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 256,
+            "song": null,
+            "effects": true,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.2082925365,
+                "min": 0.2033286415,
+                "max": 0.212649453,
+                "perRun": [
+                    0.2033286415, 0.204916153, 0.207220005, 0.2082925365, 0.2104835625, 0.212649453, 0.2112542615,
+                    0.2108372275, 0.2096631955, 0.2081819755
+                ]
+            },
+            "blockMs": {
+                "min": 0.503259,
+                "median": 0.555268,
+                "mean": 0.5564872030666679,
+                "p95": 0.577064,
+                "p99": 0.599995,
+                "max": 1.552871
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 254,
+                "mean": 255.988,
+                "max": 257
+            },
+            "noteOnsPerRun": 52,
+            "outputChecksum": 72.05786345759407
         },
         {
             "id": "poly-n16-sf3-dry-linear",
@@ -726,30 +423,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 0.078164738,
-                "min": 0.0772427615,
-                "max": 0.0845057855,
+                "median": 0.007363893,
+                "min": 0.0072446075,
+                "max": 0.0074014055,
                 "perRun": [
-                    0.0772427615, 0.0829791975, 0.0782694355, 0.0779271695, 0.078359487, 0.078164738, 0.0845057855,
-                    0.077391393, 0.077563973, 0.0824723375
+                    0.0072446075, 0.007363893, 0.0073215035, 0.0074014055, 0.0073535705, 0.0073994725, 0.0073816205,
+                    0.007354466, 0.0073877305, 0.007398245
                 ]
             },
             "blockMs": {
-                "min": 0.186728,
-                "median": 0.205332,
-                "mean": 0.21196700746666547,
-                "p95": 0.223484,
-                "p99": 0.353136,
-                "max": 4.00045
+                "min": 0.017949,
+                "median": 0.019105,
+                "mean": 0.01962840386666659,
+                "p95": 0.021901,
+                "p99": 0.024054,
+                "max": 0.082646
             },
-            "blocksOverBudget": 2,
+            "blocksOverBudget": 0,
             "activeVoices": {
-                "min": 16,
-                "mean": 16,
-                "max": 16
+                "min": 15,
+                "mean": 16.078666666666667,
+                "max": 17
             },
-            "noteOnsPerRun": 0,
-            "outputChecksum": 106.37637689965777
+            "noteOnsPerRun": 1,
+            "outputChecksum": 3.523014956183033
+        },
+        {
+            "id": "poly-n16-sf3-dry-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 16,
+            "song": null,
+            "effects": false,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.011637501,
+                "min": 0.0115523345,
+                "max": 0.0118942335,
+                "perRun": [
+                    0.011637501, 0.0115523345, 0.011688419, 0.011786859, 0.011788229, 0.0117527215, 0.011612727,
+                    0.011567143, 0.011578287, 0.0118942335
+                ]
+            },
+            "blockMs": {
+                "min": 0.028662,
+                "median": 0.030337,
+                "mean": 0.031162254533333333,
+                "p95": 0.034772,
+                "p99": 0.042409,
+                "max": 0.345028
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 15,
+                "mean": 16.078666666666667,
+                "max": 17
+            },
+            "noteOnsPerRun": 1,
+            "outputChecksum": 3.548707314184867
         },
         {
             "id": "poly-n32-sf3-dry-linear",
@@ -763,30 +497,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 0.15605529,
-                "min": 0.155581179,
-                "max": 0.168722991,
+                "median": 0.014138457,
+                "min": 0.0140069925,
+                "max": 0.014339687,
                 "perRun": [
-                    0.1593907545, 0.15605529, 0.168722991, 0.164442757, 0.155780666, 0.155581179, 0.158096534,
-                    0.1558444535, 0.157898145, 0.1558215845
+                    0.014251571, 0.014315236, 0.014339687, 0.014138457, 0.0140548815, 0.0141130825, 0.0140069925,
+                    0.014026444, 0.014193484, 0.0142315635
                 ]
             },
             "blockMs": {
-                "min": 0.379299,
-                "median": 0.414284,
-                "mean": 0.4233691612,
-                "p95": 0.46106,
-                "p99": 0.73501,
-                "max": 2.510186
+                "min": 0.034667,
+                "median": 0.036853,
+                "mean": 0.037779039733333325,
+                "p95": 0.04149,
+                "p99": 0.045134,
+                "max": 0.324495
             },
             "blocksOverBudget": 0,
             "activeVoices": {
-                "min": 32,
-                "mean": 32,
+                "min": 31,
+                "mean": 31.998666666666665,
                 "max": 32
             },
-            "noteOnsPerRun": 0,
-            "outputChecksum": 169.3657566299662
+            "noteOnsPerRun": 1,
+            "outputChecksum": 2.961362310765253
+        },
+        {
+            "id": "poly-n32-sf3-dry-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 32,
+            "song": null,
+            "effects": false,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.0228466065,
+                "min": 0.022431359,
+                "max": 0.0230575835,
+                "perRun": [
+                    0.022431359, 0.0228294695, 0.0228466065, 0.022945151, 0.0229843585, 0.0228695625, 0.0230575835,
+                    0.022963683, 0.0228155085, 0.0225173645
+                ]
+            },
+            "blockMs": {
+                "min": 0.055855,
+                "median": 0.060022,
+                "mean": 0.060869505733333246,
+                "p95": 0.065558,
+                "p99": 0.068783,
+                "max": 0.172267
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 31,
+                "mean": 31.998666666666665,
+                "max": 32
+            },
+            "noteOnsPerRun": 1,
+            "outputChecksum": 2.972420521939057
         },
         {
             "id": "poly-n64-sf3-dry-linear",
@@ -800,30 +571,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 0.312731864,
-                "min": 0.311219208,
-                "max": 0.3140842645,
+                "median": 0.0287098755,
+                "min": 0.0283337175,
+                "max": 0.029761412,
                 "perRun": [
-                    0.3127354495, 0.311717452, 0.3129896125, 0.3116264055, 0.3140842645, 0.313231194, 0.3116702995,
-                    0.312731864, 0.311219208, 0.313872942
+                    0.0287098755, 0.028922313, 0.028475092, 0.0283337175, 0.0287321155, 0.028515821, 0.029088417,
+                    0.028641249, 0.028936489, 0.029761412
                 ]
             },
             "blockMs": {
-                "min": 0.773747,
-                "median": 0.830777,
-                "mean": 0.8335676510666664,
-                "p95": 0.860536,
-                "p99": 1.059338,
-                "max": 2.02934
+                "min": 0.070771,
+                "median": 0.075807,
+                "mean": 0.0768310670666669,
+                "p95": 0.083036,
+                "p99": 0.087615,
+                "max": 0.31993
             },
             "blocksOverBudget": 0,
             "activeVoices": {
                 "min": 63,
-                "mean": 64.012,
+                "mean": 64.03733333333334,
                 "max": 65
             },
-            "noteOnsPerRun": 6,
-            "outputChecksum": 190.6439851289033
+            "noteOnsPerRun": 7,
+            "outputChecksum": 4.958438832894899
+        },
+        {
+            "id": "poly-n64-sf3-dry-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 64,
+            "song": null,
+            "effects": false,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.0451539535,
+                "min": 0.0449787375,
+                "max": 0.0461494395,
+                "perRun": [
+                    0.0451539535, 0.045008783, 0.0451340985, 0.046007912, 0.0461494395, 0.045410491, 0.0449787375,
+                    0.0450724115, 0.045637515, 0.0457512545
+                ]
+            },
+            "blockMs": {
+                "min": 0.112367,
+                "median": 0.120469,
+                "mean": 0.12114789226666646,
+                "p95": 0.128312,
+                "p99": 0.133254,
+                "max": 0.30974
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 63,
+                "mean": 64.03733333333334,
+                "max": 65
+            },
+            "noteOnsPerRun": 7,
+            "outputChecksum": 4.9376105476985686
         },
         {
             "id": "poly-n128-sf3-dry-linear",
@@ -837,30 +645,67 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 0.633266721,
-                "min": 0.6317979125,
-                "max": 0.6505445655,
+                "median": 0.056397815,
+                "min": 0.055399701,
+                "max": 0.0577479265,
                 "perRun": [
-                    0.632906168, 0.6324494995, 0.636462712, 0.637039318, 0.6317979125, 0.6327388025, 0.6505445655,
-                    0.635061894, 0.637336015, 0.633266721
+                    0.05674531, 0.0577479265, 0.0567384455, 0.056663034, 0.056397815, 0.0558166995, 0.0565102755,
+                    0.055515892, 0.055399701, 0.055482003
                 ]
             },
             "blockMs": {
-                "min": 1.579582,
-                "median": 1.68639,
-                "mean": 1.6958942954666745,
-                "p95": 1.770029,
-                "p99": 2.094489,
-                "max": 5.024001
+                "min": 0.137777,
+                "median": 0.149255,
+                "mean": 0.15013789386666673,
+                "p95": 0.159325,
+                "p99": 0.165247,
+                "max": 0.401691
             },
-            "blocksOverBudget": 17,
+            "blocksOverBudget": 0,
             "activeVoices": {
                 "min": 126,
-                "mean": 128.11733333333333,
+                "mean": 128.07866666666666,
                 "max": 129
             },
-            "noteOnsPerRun": 20,
-            "outputChecksum": 364.37717036530375
+            "noteOnsPerRun": 23,
+            "outputChecksum": 23.328280436777277
+        },
+        {
+            "id": "poly-n128-sf3-dry-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 128,
+            "song": null,
+            "effects": false,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.0887220085,
+                "min": 0.088204664,
+                "max": 0.0911272185,
+                "perRun": [
+                    0.0883585705, 0.0887143955, 0.0911272185, 0.0887220085, 0.0900628815, 0.089814193, 0.0884145035,
+                    0.089979773, 0.0891977425, 0.088204664
+                ]
+            },
+            "blockMs": {
+                "min": 0.219969,
+                "median": 0.236792,
+                "mean": 0.23802558679999952,
+                "p95": 0.249327,
+                "p99": 0.256523,
+                "max": 0.925146
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 126,
+                "mean": 128.07866666666666,
+                "max": 129
+            },
+            "noteOnsPerRun": 23,
+            "outputChecksum": 23.29154653774458
         },
         {
             "id": "poly-n256-sf3-dry-linear",
@@ -874,104 +719,141 @@
             "audioSecondsPerRun": 2,
             "blocksPerRun": 750,
             "rtf": {
-                "median": 1.2879876755,
-                "min": 1.2737974255,
-                "max": 1.3971211505,
+                "median": 0.1118242385,
+                "min": 0.1096606615,
+                "max": 0.116147137,
                 "perRun": [
-                    1.2879876755, 1.3971211505, 1.2782873215, 1.2860999525, 1.2737974255, 1.2935657305, 1.288128382,
-                    1.3489832545, 1.294482252, 1.2756563405
+                    0.1113948845, 0.1123492305, 0.1111543315, 0.1118242385, 0.1096606615, 0.110795469, 0.1126772645,
+                    0.111882443, 0.116147137, 0.1119786205
                 ]
             },
             "blockMs": {
-                "min": 3.208385,
-                "median": 3.408843,
-                "mean": 3.473095862666672,
-                "p95": 3.690696,
-                "p99": 5.590765,
-                "max": 17.801377
+                "min": 0.269431,
+                "median": 0.296555,
+                "mean": 0.2986304747999999,
+                "p95": 0.318525,
+                "p99": 0.334696,
+                "max": 1.475464
             },
-            "blocksOverBudget": 7500,
+            "blocksOverBudget": 0,
             "activeVoices": {
-                "min": 253,
-                "mean": 256.1213333333333,
+                "min": 254,
+                "mean": 255.988,
                 "max": 257
             },
-            "noteOnsPerRun": 42,
-            "outputChecksum": 801.3178058490157
+            "noteOnsPerRun": 52,
+            "outputChecksum": 49.239709859422874
         },
         {
-            "id": "song-bad-apple-sf3-fx-linear",
+            "id": "poly-n256-sf3-dry-cubic",
+            "family": "poly",
+            "bank": "sf3",
+            "voices": 256,
+            "song": null,
+            "effects": false,
+            "interpolation": "cubic",
+            "runs": 10,
+            "audioSecondsPerRun": 2,
+            "blocksPerRun": 750,
+            "rtf": {
+                "median": 0.1979093575,
+                "min": 0.185044363,
+                "max": 0.2090037895,
+                "perRun": [
+                    0.185044363, 0.1939022045, 0.2039934695, 0.2035411985, 0.1979093575, 0.1942614415, 0.1964268575,
+                    0.206297298, 0.2071088565, 0.2090037895
+                ]
+            },
+            "blockMs": {
+                "min": 0.468658,
+                "median": 0.528365,
+                "mean": 0.5326636895999998,
+                "p95": 0.571402,
+                "p99": 0.735299,
+                "max": 1.494378
+            },
+            "blocksOverBudget": 0,
+            "activeVoices": {
+                "min": 254,
+                "mean": 255.988,
+                "max": 257
+            },
+            "noteOnsPerRun": 52,
+            "outputChecksum": 49.24887943745125
+        },
+        {
+            "id": "song-main-code-sf3-fx-linear",
             "family": "song",
             "bank": "sf3",
             "voices": null,
-            "song": "Bad Apple feat. nomico (s__msgs).mid",
+            "song": "korp-main-code.mid",
             "effects": true,
             "interpolation": "linear",
             "runs": 10,
             "audioSecondsPerRun": 30,
             "blocksPerRun": 11250,
             "rtf": {
-                "median": 0.31597564356666663,
-                "min": 0.3085992470666667,
-                "max": 0.3255317235333333,
+                "median": 0.0357665728,
+                "min": 0.03273961103333333,
+                "max": 0.047128104766666665,
                 "perRun": [
-                    0.3218765146333334, 0.31597564356666663, 0.314281203, 0.31745092723333335, 0.32366975196666664,
-                    0.31099561903333334, 0.31224818163333334, 0.3164158199333333, 0.3085992470666667, 0.3255317235333333
+                    0.0357665728, 0.03446668026666667, 0.03401357433333333, 0.03396725946666667, 0.03273961103333333,
+                    0.035866680266666666, 0.04401669156666667, 0.047128104766666665, 0.0397581462, 0.036856015166666665
                 ]
             },
             "blockMs": {
-                "min": 0.017395,
-                "median": 0.25581,
-                "mean": 0.8445452350933378,
-                "p95": 2.565808,
-                "p99": 2.822595,
-                "max": 24.908233
+                "min": 0.02426,
+                "median": 0.084093,
+                "mean": 0.09988782289777806,
+                "p95": 0.19609,
+                "p99": 0.24342,
+                "max": 2.700591
             },
-            "blocksOverBudget": 2909,
+            "blocksOverBudget": 1,
             "activeVoices": {
-                "min": 0,
-                "mean": 63.894844444444445,
-                "max": 221
+                "min": 7,
+                "mean": 32.65946666666667,
+                "max": 75
             },
             "noteOnsPerRun": 0,
-            "outputChecksum": -1019.3265912406314
+            "outputChecksum": -122.62624119741668
         },
         {
-            "id": "song-canon-rock-sf3-fx-linear",
+            "id": "song-theme-song-sf3-fx-linear",
             "family": "song",
             "bank": "sf3",
             "voices": null,
-            "song": "Canon Rock.mid",
+            "song": "nene-theme-song-8bit.mid",
             "effects": true,
             "interpolation": "linear",
             "runs": 10,
             "audioSecondsPerRun": 30,
             "blocksPerRun": 11250,
             "rtf": {
-                "median": 0.14124587746666667,
-                "min": 0.13942467613333334,
-                "max": 0.17169673576666666,
+                "median": 0.03211049656666667,
+                "min": 0.030003460733333334,
+                "max": 0.037013269433333336,
                 "perRun": [
-                    0.14154449266666666, 0.13959826723333332, 0.14148278713333334, 0.1454321122, 0.14124587746666667,
-                    0.13942467613333334, 0.17169673576666666, 0.1416560974, 0.1411589628, 0.13946920826666667
+                    0.03158506666666667, 0.037013269433333336, 0.0344144049, 0.0332105901, 0.03211049656666667,
+                    0.03277607353333333, 0.0323089361, 0.0314498508, 0.030721395566666664, 0.030003460733333334
                 ]
             },
             "blockMs": {
-                "min": 0.027688,
-                "median": 0.400918,
-                "mean": 0.38472245788444753,
-                "p95": 0.838869,
-                "p99": 0.908051,
-                "max": 82.494259
+                "min": 0.031442,
+                "median": 0.085186,
+                "mean": 0.0868249451733334,
+                "p95": 0.135704,
+                "p99": 0.157979,
+                "max": 14.299151
             },
-            "blocksOverBudget": 164,
+            "blocksOverBudget": 2,
             "activeVoices": {
-                "min": 1,
-                "mean": 28.645866666666667,
-                "max": 73
+                "min": 8,
+                "mean": 31.463644444444444,
+                "max": 65
             },
             "noteOnsPerRun": 0,
-            "outputChecksum": -559.0481580708786
+            "outputChecksum": 12.94104776534732
         },
         {
             "id": "song-sf-spec-test-sf3-fx-linear",
@@ -985,132 +867,32 @@
             "audioSecondsPerRun": 30,
             "blocksPerRun": 11250,
             "rtf": {
-                "median": 0.014008286399999998,
-                "min": 0.013655651166666666,
-                "max": 0.014994674666666668,
+                "median": 0.005994444,
+                "min": 0.0058981795000000005,
+                "max": 0.0061905552,
                 "perRun": [
-                    0.014008286399999998, 0.013830428433333335, 0.014054252, 0.013749268933333333, 0.0141446108,
-                    0.013655651166666666, 0.0143018552, 0.013961072633333333, 0.014025639533333334, 0.014994674666666668
+                    0.0061905552, 0.005989193366666667, 0.0059972199000000006, 0.0061760441999999995,
+                    0.006171761333333334, 0.0059451945, 0.0059961006333333336, 0.005994444, 0.005968419,
+                    0.0058981795000000005
                 ]
             },
             "blockMs": {
-                "min": 0.017274,
-                "median": 0.032565,
-                "mean": 0.03752686393777787,
-                "p95": 0.054644,
-                "p99": 0.078725,
-                "max": 1.315228
+                "min": 0.012642,
+                "median": 0.015487,
+                "mean": 0.016087229768889086,
+                "p95": 0.018878,
+                "p99": 0.022989,
+                "max": 1.054639
             },
             "blocksOverBudget": 0,
             "activeVoices": {
                 "min": 0,
-                "mean": 1.3100444444444443,
+                "mean": 1.2030222222222222,
                 "max": 3
             },
             "noteOnsPerRun": 0,
-            "outputChecksum": -0.5418590264885061
+            "outputChecksum": -0.34250749601282493
         }
     ],
-    "skipped": [
-        {
-            "id": "poly-n16-sf2-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n32-sf2-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n64-sf2-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n128-sf2-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n256-sf2-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n16-sf2-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n32-sf2-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n64-sf2-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n128-sf2-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n256-sf2-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n16-sf3-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n32-sf3-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n64-sf3-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n128-sf3-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n256-sf3-fx-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n16-sf3-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n32-sf3-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n64-sf3-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n128-sf3-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        },
-        {
-            "id": "poly-n256-sf3-dry-cubic",
-            "reason": "interpolation mode is not selectable through the public Synthesizer API",
-            "finding": "PERF-100"
-        }
-    ]
+    "skipped": []
 }

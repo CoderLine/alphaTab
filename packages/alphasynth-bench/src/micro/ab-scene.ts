@@ -4,7 +4,7 @@
 //   (default)          timing: prints one JSON line {rtfMedian, nsPerVoiceSample, ...}
 //   --dump <file.f32>  renders DUMP_SECS (default 3) s deterministically and writes raw Float32 stereo
 // Env: VOICES (64), RUNS (5), SECS (2), FX (0|1), DUMP_SECS (3),
-//      SONG (unset = poly scene; bad-apple | canon-rock | sf-spec-test drives that MIDI file instead;
+//      SONG (unset = poly scene; main-code | theme-song | sf-spec-test drives that MIDI file instead;
 //      sf-spec-test renders with sf_spec_test.sf2, the others with FluidR3Mono_GM.sf3)
 import { writeFileSync } from 'node:fs';
 import * as os from 'node:os';

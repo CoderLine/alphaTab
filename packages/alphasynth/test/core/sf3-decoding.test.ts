@@ -184,21 +184,18 @@ describe('FluidR3Mono_GM.sf3 — full decode', () => {
     }, 600_000);
 });
 
-// Regression: SoundBankManager.decodeSamples must apply the same GM fallback
-// as findPreset so that on-demand SF3 decode covers MIDI files referencing
-// banks/programs absent from the sound bank.
+// SoundBankManager.decodeSamples must apply the same GM fallback as
+// findPreset so that on-demand SF3 decode covers MIDI files referencing
+// banks/programs absent from the sound bank. A request forwarded literally
+// hits Sf2SoundBank's exact (bank<<16)|program lookup, decodes nothing for a
+// missing preset, while noteOn's findPreset falls back to a preset whose SF3
+// samples were never decoded: every note on that channel is dropped at
+// `!region.sampleData.isReady()`.
 //
-// Pre-fix behaviour (2026-04 Bad Apple ch5 investigation): the manager
-// forwarded the request literally to every bank. Sf2SoundBank's exact
-// (bank<<16)|program lookup returned undefined for a missing preset and no
-// samples were decoded — yet noteOn's findPreset did fall back, selecting
-// a preset whose SF3 samples were never decoded. Every note on that
-// channel silently dropped at `!region.sampleData.isReady()`.
-//
-// FluidR3Mono_GM.sf3 contains (0, 80) "Square Lead" but NOT (1, 80); Bad
-// Apple sets CC0=1 + PC=80 on channel 5, which routes through the fallback
-// to (0, 80). A fresh `Sf2SoundBank.load` is used (not the shared one from
-// the stepwise-decode test above) so the before/after readiness counts are
+// FluidR3Mono_GM.sf3 contains (0, 80) "Square Lead" but NOT (1, 80); a MIDI
+// file that sets CC0=1 + PC=80 on a channel routes through the fallback to
+// (0, 80). A fresh `Sf2SoundBank.load` is used (not the shared one from the
+// stepwise-decode test above) so the before/after readiness counts are
 // reliable.
 describe('SoundBankManager.decodeSamples — GM fallback forwarding', () => {
     it('decodeSamples((1, 80)) on FluidR3Mono primes (0, 80) "Square Lead" samples', () => {

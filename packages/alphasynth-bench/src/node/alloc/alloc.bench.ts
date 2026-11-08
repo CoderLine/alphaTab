@@ -128,7 +128,7 @@ interface Runner {
 function makeRunner(def: SceneDef): Runner {
     const rng = new Prng(1234);
     if (def.kind === 'worker') {
-        const midi = loadSong('bad-apple');
+        const midi = loadSong('main-code');
         const h = new SynthWorkerHandler(new VorbisDecoder());
         const out = new MockOutput();
         const sink = new RingSink(Math.ceil((500 * SR) / 1000));
@@ -190,7 +190,7 @@ function makeRunner(def: SceneDef): Runner {
         case 'poly':
             return baseCommon();
         case 'song': {
-            const midi: MidiFile = loadSong('bad-apple');
+            const midi: MidiFile = loadSong('main-code');
             bank.ensureSongPresets(midi);
             const d = new SongDriver(synth, midi, SR);
             return {
@@ -268,7 +268,7 @@ function makeRunner(def: SceneDef): Runner {
             };
         }
         case 'seek': {
-            const midi = loadSong('bad-apple');
+            const midi = loadSong('main-code');
             bank.ensureSongPresets(midi);
             const d = new SongDriver(synth, midi, SR);
             let n = 0;

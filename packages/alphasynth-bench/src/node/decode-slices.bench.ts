@@ -1,7 +1,7 @@
 /**
  * Worker-blocking slices while SynthWorkerHandler decodes the SF3 presets of a song.
  *
- *   node --expose-gc --import tsx src/node/decode-slices.bench.ts [--song bad-apple]
+ *   node --expose-gc --import tsx src/node/decode-slices.bench.ts [--song main-code]
  *
  * Every event-loop turn the handler schedules (decode slice or render burst) is timed separately.
  */
@@ -50,7 +50,7 @@ class NullSink implements ISynthAudioSink {
     }
 }
 
-const songName = process.argv.includes('--song') ? process.argv[process.argv.indexOf('--song') + 1] : 'bad-apple';
+const songName = process.argv.includes('--song') ? process.argv[process.argv.indexOf('--song') + 1] : 'main-code';
 const midi = loadSong(songName);
 const out = new TimedOutput();
 const handler = new SynthWorkerHandler(new VorbisDecoder());

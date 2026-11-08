@@ -22,10 +22,10 @@ describe('AudioExporterCore — event dispatch granularity', () => {
      * which is near the edge of perceptual detection; block = 64 (matching
      * the synthesizer's internal ControlBlockSize) makes it inaudible.
      *
-     * Verified empirically on the Bad Apple ch0 test MIDI: note 3 (tick 2880,
-     * samplePosition 115702) rendered its first full-amplitude oscillation at
-     * sample 114688 with block=1024 (1014 samples / 23 ms early), vs sample
-     * 115720 with block=64 (18 samples / 0.4 ms early).
+     * Measured on a MIDI file whose note at samplePosition 115702 rendered
+     * its first full-amplitude oscillation at sample 114688 with block=1024
+     * (1014 samples / 23 ms early) and at sample 115720 with block=64
+     * (18 samples / 0.4 ms early).
      */
     it('block size is small enough for sample-accurate event dispatch', () => {
         const blockSize = AudioExporterCore._blockSize;

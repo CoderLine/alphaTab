@@ -302,10 +302,10 @@ export class MidiSequencer {
      * When `synth` is provided, all non-note events from tick 0 up to the seek
      * position are re-dispatched to restore channel CC state, programs, pitch bend,
      * channel pressure, and global SysEx to what they would be at `tick` during
-     * linear playback. Without this, a pause+play cycle would lose MIDI CCs set
-     * before the pause point — for example a Canon Rock.mid channel-volume
-     * CC7=72 at tick 0 is replaced by GM default 100 after `resetForSeek()`,
-     * making the note play ~5.8 dB louder on resume.
+     * linear playback. Without it, a pause+play cycle loses MIDI CCs set before
+     * the pause point: a channel volume CC7=72 at tick 0 is replaced by the GM
+     * default 100 after `resetForSeek()`, so the channel plays ~5.8 dB louder on
+     * resume.
      */
     seek(tick: number, synth: ISynthesizer | null = null): void {
         if (this._converter === null) {

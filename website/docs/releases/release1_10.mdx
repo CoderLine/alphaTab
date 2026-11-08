@@ -36,12 +36,17 @@ The new synthesizer does more work per note than the one in 1.9. All numbers bel
 * In real songs, synthesis with reverb and chorus takes between 0.2 % and 7.4 % of one CPU core in Node.js; the 7.4 % is a dense song with up to 208 voices at the same time.
 * For the same notes without effects, alphaSynth needs 1.6 (64 voices) to 1.7 (256 voices) times the CPU time of 1.9's synthesizer. About a third of the difference comes from features the old synthesizer did not have, such as the modulators and a volume envelope that is computed for every sample.
 * During the work on 1.10, alphaSynth got faster without changing the audio by a single sample: 64 voices need 18 to 28 % less CPU time, 256 voices 15 to 23 % less, depending on whether effects are on.
-* Released notes now end once they have faded by 70 dB (see [Behaviour changes](#behaviour-changes)), which saves another 5 to 20 % in real songs.
+* Released notes now end once they have faded by 71 dB (see [Behaviour changes](#behaviour-changes)), which saves another 5 to 20 % in real songs.
 * On .NET, the code translated from TypeScript now accesses typed arrays directly and uses integer types in the synthesizer's inner loops. The first step cut the synthesis time by 20 to 34 %, the integer types by another 18 to 25 %. On the desktop JVM, the integer types cut the synthesis time by 26 to 31 %. Android devices have not been measured.
 
-:::caution Placeholder
-Performance budgets for 1.10 are added before the release.
-:::
+A benchmark in the repository guards these numbers. It synthesizes fixed scenes in Node.js with the SF3 SoundFont of the tests and fails when a scene exceeds its budget. The real-time factor (RTF) is the time spent synthesizing divided by the duration of the audio; the block time is the time for one block of 128 frames at 48 kHz, for which the Audio Worklet allows 2.667 ms.
+
+* 64 voices, with and without effects, linear and cubic interpolation: median RTF at most 0.071, 99th percentile of the block time at most 0.262 ms.
+* 256 voices, the same combinations: median RTF at most 0.281.
+* The first 30 seconds of "Main Code" by Korp, with effects: median RTF at most 0.0394, 99th percentile of the block time at most 0.293 ms.
+* The first 30 seconds of "Theme Song [8-bit]" by nene, with effects: median RTF at most 0.0457, 99th percentile of the block time at most 0.327 ms.
+
+Each budget is the value measured on the development machine (Intel Core Ultra 7 258V, 8 cores, Linux, Node.js 24) plus 20 %. Where a value varied by more than 20 % between runs, the budget is the highest value of a run at normal load plus 20 %. The budgets apply to that machine only. To run the check, run `npm run bench -w packages/alphasynth-bench`, then `npm run check-budgets -w packages/alphasynth-bench -- results/<timestamp>.json` with the result file the benchmark writes.
 
 #### player: bundle size
 
@@ -83,7 +88,7 @@ The deprecated member still works.
 #### Behaviour changes
 
 * Playback and exported audio sound different with the same SoundFont, mainly because of the modulators, the default reverb and the new volume envelope. The peak level of an exported song can differ; on our test song it is lower than in 1.9.
-* A released note ends once it has faded by 70 dB, not at the 96 dB of the SoundFont specification. An automatic check on five songs, with and without effects, confirms that the difference is far below what can be heard: it peaks below −60 dBFS, and in every short window it stays at least 30 dB below the music or below −90 dBFS.
+* A released note ends once it has faded by 71 dB, not at the 96 dB of the SoundFont specification. An automatic check on five songs, with and without effects, confirms that the difference is far below what can be heard: it peaks below −60 dBFS, and in every short window it stays at least 30 dB below the music or below −90 dBFS.
 * Bank select messages keep their meaning from 1.9: alphaTab writes 14-bit bank numbers (CC 0 and CC 32), and percussion stays on bank 128.
 * In backing-track and external-media mode, alphaTab runs a synthesis worker (on .NET and Android a thread) that plays no audio. It keeps the position, the beat cursor and the MIDI events in step with the media.
 * [`player.outputMode`](/docs/reference/settings/player/outputmode): `PlayerOutputMode.WebAudioAudioWorklets` uses the Audio Worklet where the browser offers it and otherwise the ScriptProcessor; `PlayerOutputMode.WebAudioScriptProcessor` always uses the ScriptProcessor. In both modes, the audio is rendered in the worker.
