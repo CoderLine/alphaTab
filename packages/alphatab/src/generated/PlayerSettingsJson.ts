@@ -41,7 +41,7 @@ export interface PlayerSettingsJson {
      */
     scrollElement?: string | HTMLElement;
     /**
-     * The mode used for playing audio samples
+     * The mode used for playing audio samples.
      * @target web
      * @since 1.3.0
      * @defaultValue `PlayerOutputMode.WebAudioAudioWorklets`

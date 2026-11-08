@@ -28,7 +28,7 @@ export interface ISynthOutputDevice {
  * For synthesized playback the synthesizer renders and plays the audio through its own audio output:
  * `IAlphaSynth.output` of a synthesizer forwards only {@link sampleRate}, {@link activate}, {@link destroy}
  * and the output device selection to it, and {@link ready} fires right away. For backing tracks and external
- * media (`IBackingTrackSynthOutput`) the player drives the output through {@link open}, {@link play},
+ * media (`IBackingTrackSynthOutput`) the player drives the output through {@link ISynthOutput.open}, {@link play},
  * {@link pause}, {@link destroy} and the output device selection, plus the members of `IBackingTrackSynthOutput`.
  *
  * The push members {@link addSamples}, {@link resetSamples}, {@link sampleRequest} and {@link samplesPlayed}
