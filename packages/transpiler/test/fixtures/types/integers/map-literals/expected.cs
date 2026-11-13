@@ -17,37 +17,17 @@ namespace AlphaTab
     /// </summary>
     internal class FamilyMapLiterals
     {
-        public AlphaTab.Collections.IMap<int, string> Names
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.Map<int, string>(new AlphaTab.Core.ArrayTuple<int, string>[]{
+        public AlphaTab.Collections.IMap<int, string> Names = new AlphaTab.Collections.Map<int, string>(new AlphaTab.Core.ArrayTuple<int, string>[]{
             new AlphaTab.Core.ArrayTuple<int, string>(1, "a"), new AlphaTab.Core.ArrayTuple<int, string>(2, "b")}
         );
         
-        public AlphaTab.Collections.IValueTypeMap<string, byte> Weights
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.ValueTypeMap<string, byte>(new AlphaTab.Core.ArrayTuple<string, byte>[]{
+        public AlphaTab.Collections.IValueTypeMap<string, byte> Weights = new AlphaTab.Collections.ValueTypeMap<string, byte>(new AlphaTab.Core.ArrayTuple<string, byte>[]{
             new AlphaTab.Core.ArrayTuple<string, byte>("x", 200)}
         );
         
-        public AlphaTab.Core.ArrayTuple<int, string> Pair
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Core.ArrayTuple<int, string>(5, "five");
+        public AlphaTab.Core.ArrayTuple<int, string> Pair = new AlphaTab.Core.ArrayTuple<int, string>(5, "five");
         
-        public System.Collections.Generic.IList<int?> Optional
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<int?>{
+        public System.Collections.Generic.IList<int?> Optional = new AlphaTab.Collections.List<int?>{
             5}
         ;
         

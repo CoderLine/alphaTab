@@ -16,48 +16,23 @@ namespace AlphaTab
     /// </summary>
     internal class FamilyCollectionLiterals
     {
-        public System.Collections.Generic.IList<int> Ints
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<int>{
+        public System.Collections.Generic.IList<int> Ints = new AlphaTab.Collections.List<int>{
             5}
         ;
         
-        public System.Collections.Generic.IList<short> Shorts
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<short>{
+        public System.Collections.Generic.IList<short> Shorts = new AlphaTab.Collections.List<short>{
             -3}
         ;
         
-        public System.Collections.Generic.IList<sbyte> Bytes
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<sbyte>{
+        public System.Collections.Generic.IList<sbyte> Bytes = new AlphaTab.Collections.List<sbyte>{
             7}
         ;
         
-        public System.Collections.Generic.IList<byte> Unsigned
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<byte>{
+        public System.Collections.Generic.IList<byte> Unsigned = new AlphaTab.Collections.List<byte>{
             200}
         ;
         
-        public System.Collections.Generic.IList<int> Pair
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<int>{
+        public System.Collections.Generic.IList<int> Pair = new AlphaTab.Collections.List<int>{
             1, 2}
         ;
         

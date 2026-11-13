@@ -12,6 +12,7 @@
         <UseWindowsForms>true</UseWindowsForms>
         <NoWarn>$(NoWarn);NU5105;618</NoWarn>
         <Nullable>enable</Nullable>
+        <Features>nullablePublicOnly</Features>
         <LangVersion>8</LangVersion>
         <EnableWindowsTargeting>true</EnableWindowsTargeting>
     </PropertyGroup>

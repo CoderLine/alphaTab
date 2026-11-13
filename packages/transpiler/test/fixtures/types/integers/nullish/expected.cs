@@ -16,19 +16,9 @@ namespace AlphaTab
     /// </summary>
     internal class FamilyNullish
     {
-        public AlphaTab.Collections.IValueTypeMap<int, int> Counts
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.ValueTypeMap<int, int>();
+        public AlphaTab.Collections.IValueTypeMap<int, int> Counts = new AlphaTab.Collections.ValueTypeMap<int, int>();
         
-        public AlphaTab.Collections.IValueTypeMap<string, float> Ratios
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.ValueTypeMap<string, float>();
+        public AlphaTab.Collections.IValueTypeMap<string, float> Ratios = new AlphaTab.Collections.ValueTypeMap<string, float>();
         
         public void Increment(int k)
         {

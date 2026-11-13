@@ -16,12 +16,7 @@ namespace AlphaTab.TestHelpers
     /// </summary>
     internal class EventLog
     {
-        public System.Collections.Generic.IList<string> Entries
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<string>()
+        public System.Collections.Generic.IList<string> Entries = new AlphaTab.Collections.List<string>()
         ;
         
     }
@@ -43,12 +38,7 @@ namespace AlphaTab
 {
     internal class Recorder
     {
-        public AlphaTab.TestHelpers.EventLog Log
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.TestHelpers.EventLog();
+        public AlphaTab.TestHelpers.EventLog Log = new AlphaTab.TestHelpers.EventLog();
         
     }
     

@@ -1,8 +1,10 @@
 import * as ts from 'typescript';
 import AstPrinterBase from '../AstPrinterBase';
 import * as cs from '../ir/Ir';
+import type CSharpEmitterContext from './CSharpEmitterContext';
 
 export default class CSharpAstPrinter extends AstPrinterBase {
+    private readonly _csharpContext: CSharpEmitterContext;
     private _keywords: Set<string> = new Set<string>([
         'abstract',
         'as',
@@ -82,6 +84,11 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         'volatile',
         'while'
     ]);
+
+    public constructor(sourceFile: cs.SourceFile, context: CSharpEmitterContext) {
+        super(sourceFile, context);
+        this._csharpContext = context;
+    }
 
     protected override escapeIdentifier(identifier: string): string {
         if (this._keywords.has(identifier)) {
@@ -465,6 +472,41 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         }
 
         this.writeBody(d.body);
+    }
+
+    /**
+     * Auto-properties that are not visible outside the assembly are emitted as plain fields,
+     * which need no accessor methods, backing field or attributes in the assembly metadata.
+     * Members C# only accepts as properties (interface implementations, virtual members,
+     * record members) and the public API keep their properties.
+     */
+    protected override writePropertyAsField(d: cs.PropertyDeclaration) {
+        if (super.writePropertyAsField(d)) {
+            return true;
+        }
+        return (
+            cs.isClassDeclaration(d.parent!) &&
+            !d.parent.isRecord &&
+            !d.getAccessor?.body &&
+            !d.setAccessor?.body &&
+            !d.isAbstract &&
+            !d.isVirtual &&
+            !d.isOverride &&
+            !CSharpAstPrinter._isVisibleOutsideAssembly(d) &&
+            !(d.tsNode && this._csharpContext.isInterfacePropertyImplementation(d.tsNode))
+        );
+    }
+
+    private static _isVisibleOutsideAssembly(d: cs.PropertyDeclaration): boolean {
+        if (d.visibility !== cs.Visibility.Public && d.visibility !== cs.Visibility.Protected) {
+            return false;
+        }
+        for (let parent = d.parent; parent; parent = parent.parent) {
+            if (cs.isClassDeclaration(parent) && parent.visibility !== cs.Visibility.Public) {
+                return false;
+            }
+        }
+        return true;
     }
 
     protected writePropertyDeclaration(d: cs.PropertyDeclaration) {

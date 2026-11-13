@@ -16,49 +16,19 @@ namespace AlphaTab
     /// </summary>
     internal class FamilyCollections
     {
-        public System.Collections.Generic.IList<int> Counts
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<int>()
+        public System.Collections.Generic.IList<int> Counts = new AlphaTab.Collections.List<int>()
         ;
         
-        public System.Collections.Generic.IList<byte> Bytes
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<byte>()
+        public System.Collections.Generic.IList<byte> Bytes = new AlphaTab.Collections.List<byte>()
         ;
         
-        public AlphaTab.Collections.IMap<int, string> ByKey
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.Map<int, string>();
+        public AlphaTab.Collections.IMap<int, string> ByKey = new AlphaTab.Collections.Map<int, string>();
         
-        public AlphaTab.Collections.IValueTypeMap<string, int> Totals
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.ValueTypeMap<string, int>();
+        public AlphaTab.Collections.IValueTypeMap<string, int> Totals = new AlphaTab.Collections.ValueTypeMap<string, int>();
         
-        public AlphaTab.Collections.IValueTypeMap<short, float> Ratios
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.ValueTypeMap<short, float>();
+        public AlphaTab.Collections.IValueTypeMap<short, float> Ratios = new AlphaTab.Collections.ValueTypeMap<short, float>();
         
-        public System.Func<int, uint>? Callback
-        {
-            get;
-            set;
-        }
-         = null;
+        public System.Func<int, uint>? Callback = null;
         
         public int Read(int k)
         {

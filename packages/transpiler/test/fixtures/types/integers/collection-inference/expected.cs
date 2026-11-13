@@ -17,12 +17,7 @@ namespace AlphaTab
     /// </summary>
     internal class FamilyCollectionInference
     {
-        public System.Collections.Generic.IList<int> Counts
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<int>()
+        public System.Collections.Generic.IList<int> Counts = new AlphaTab.Collections.List<int>()
         ;
         
         public int Lists(int n)

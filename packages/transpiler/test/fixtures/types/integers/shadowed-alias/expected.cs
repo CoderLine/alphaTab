@@ -13,12 +13,7 @@ namespace AlphaTab
 {
     internal class ShadowedAlias
     {
-        public double Value
-        {
-            get;
-            set;
-        }
-         = 0;
+        public double Value = 0;
         
         public double Twice(double x)
         {

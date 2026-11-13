@@ -16,75 +16,25 @@ namespace AlphaTab
     /// </summary>
     internal class FamilySlots
     {
-        public sbyte I8
-        {
-            get;
-            set;
-        }
-         = -1;
+        public sbyte I8 = -1;
         
-        public byte U8
-        {
-            get;
-            set;
-        }
-         = 255;
+        public byte U8 = 255;
         
-        public short I16
-        {
-            get;
-            set;
-        }
-         = -32768;
+        public short I16 = -32768;
         
-        public ushort U16
-        {
-            get;
-            set;
-        }
-         = 65535;
+        public ushort U16 = 65535;
         
-        public int I32
-        {
-            get;
-            set;
-        }
-         = 0;
+        public int I32 = 0;
         
-        public int Alias
-        {
-            get;
-            set;
-        }
-         = 1;
+        public int Alias = 1;
         
-        public uint U32
-        {
-            get;
-            set;
-        }
-         = 4294967295;
+        public uint U32 = 4294967295;
         
-        public float F32
-        {
-            get;
-            set;
-        }
-         = 0;
+        public float F32 = 0;
         
-        public double D
-        {
-            get;
-            set;
-        }
-         = 0;
+        public double D = 0;
         
-        public int? Maybe
-        {
-            get;
-            set;
-        }
-         = null;
+        public int? Maybe = null;
         
         public int Identity(short a, uint b)
         {
