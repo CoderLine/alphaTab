@@ -4,6 +4,7 @@ import type { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
+import { InProcessSynthPlayerOutput } from '@coderline/alphatab/synth/player/InProcessSynthPlayerOutput';
 import { type ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
 
@@ -19,9 +20,8 @@ export interface ISynthPlayerOutputFactory {
     createAudioOutput(settings: Settings): ISynthPlayerOutput;
 
     /**
-     * An output whose rendered audio is played by nobody: external-clock playback
-     * (backing track, external media) and audio exports need the synthesis
-     * thread's sequencer but no audio device.
+     * An output whose rendered audio is played by nobody: audio exports render on
+     * the synthesis thread but need no audio device.
      */
     createSilentOutput(sampleRate: number): ISynthPlayerOutput;
 }
@@ -51,18 +51,21 @@ export class SynthPlayerFactory {
     }
 
     /**
-     * A player following the clock of `output` (backing track or external media).
+     * A player following the clock of `output` (backing track or external media). Its
+     * synthesis worker runs in the calling thread ({@link InProcessSynthPlayerOutput}):
+     * a media time update has moved the player's position when it returns.
+     * @param _outputs Not used: the player needs no platform output.
      * @param mediaEnded Fired by the platform when the media of `output` played to its end;
      * the player then stops (see {@link SynthPlayerAdapter.onExternalMediaEnded}).
      */
     public static createExternalPlayer(
-        outputs: ISynthPlayerOutputFactory,
+        _outputs: ISynthPlayerOutputFactory,
         output: IBackingTrackSynthOutput,
         settings: Settings,
         mediaEnded: IEventEmitter | null = null
     ): SynthPlayerAdapter {
         const player = new SynthPlayerAdapter(
-            outputs.createSilentOutput(output.sampleRate),
+            new InProcessSynthPlayerOutput(output.sampleRate),
             output,
             settings.player.bufferTimeInMilliseconds
         );

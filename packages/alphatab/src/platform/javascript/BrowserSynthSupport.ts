@@ -14,9 +14,8 @@ import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthP
 import type { ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
- * A synthesis worker whose rendered chunks nobody plays. Serves external-clock
- * playback (backing track, external media) and audio exports, which need the
- * worker's sequencer but no audio device.
+ * A synthesis worker whose rendered chunks nobody plays. Serves audio exports,
+ * which render on the worker but need no audio device.
  * @target web
  * @internal
  */
