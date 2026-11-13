@@ -57,21 +57,31 @@ const SCENES: SceneDef[] = [
     { id: 'ev-sf3-decode', kind: 'decode', fx: false }
 ];
 
+/** Runs scheduled tasks in FIFO order from a fixed ring, so the queue itself allocates nothing. */
 class MockOutput implements SynthWorkerOutput {
-    pending: Array<() => void> = [];
+    private readonly _queue: Array<(() => void) | null> = new Array<(() => void) | null>(64).fill(null);
+    private _head = 0;
+    private _tail = 0;
     messages = 0;
     sendToMain(_msg: AlphaSynthWorkerMessage): void {
         this.messages++;
     }
     scheduleMicrotask(cb: () => void): void {
-        this.pending.push(cb);
+        this._queue[this._tail] = cb;
+        this._tail = (this._tail + 1) & 63;
+        if (this._tail === this._head) {
+            throw new Error('MockOutput queue overflow');
+        }
     }
     scheduleTimeout(cb: () => void): void {
-        this.pending.push(cb);
+        this.scheduleMicrotask(cb);
     }
     run(): void {
-        while (this.pending.length > 0) {
-            this.pending.shift()!();
+        while (this._head !== this._tail) {
+            const cb = this._queue[this._head]!;
+            this._queue[this._head] = null;
+            this._head = (this._head + 1) & 63;
+            cb();
         }
     }
 }
@@ -204,7 +214,11 @@ function makeRunner(def: SceneDef): Runner {
             bank.ensurePolyPresets();
             const d = new PolyDriver(synth, 32, 7, SR);
             d.setup();
-            const live: number[] = [];
+            // FIFO of (channel, key) pairs: 4 note-ons per block, the oldest 4 released once more than
+            // 80 are held. A ring of 256 pairs never fills, so the driver allocates nothing.
+            const live = new Int32Array(512);
+            let head = 0;
+            let count = 0;
             return {
                 step(): void {
                     d.step(FRAMES);
@@ -212,13 +226,17 @@ function makeRunner(def: SceneDef): Runner {
                         const ch = rng.int(0, 15);
                         const key = rng.int(36, 96);
                         synth.noteOn(ch, key, rng.int(40, 127));
-                        live.push(ch, key);
+                        const at = ((head + count) & 255) * 2;
+                        live[at] = ch;
+                        live[at + 1] = key;
+                        count++;
                     }
-                    if (live.length > 8 * 20) {
-                        for (let i = 0; i < 8; i += 2) {
-                            synth.noteOff(live[i], live[i + 1]);
+                    if (count > 80) {
+                        for (let i = 0; i < 4; i++) {
+                            synth.noteOff(live[head * 2], live[head * 2 + 1]);
+                            head = (head + 1) & 255;
                         }
-                        live.splice(0, 8);
+                        count -= 4;
                     }
                     synth.synthesize(buf);
                 }
@@ -332,11 +350,23 @@ interface HeapNode {
 
 type AllocPass = 'gc' | 'heap' | 'delta';
 
+/**
+ * Renders `blocks` blocks. Warm-up and measured windows share this loop, and the warm-up calls it once
+ * per audio second, so that the loop is optimised before the window: code compiled during the window
+ * lands in the measured heap.
+ */
+function renderBlocks(runner: Runner, blocks: number): void {
+    for (let i = 0; i < blocks; i++) {
+        runner.step();
+    }
+}
+
 function runChild(def: SceneDef, pass: AllocPass, warmupS: number, seconds: number): object {
     const runner = makeRunner(def);
     const warm = def.kind === 'growth' ? 0 : Math.ceil((warmupS * SR) / FRAMES);
-    for (let i = 0; i < warm; i++) {
-        runner.step();
+    const perSecond = Math.ceil(SR / FRAMES);
+    for (let done = 0; done < warm; done += perSecond) {
+        renderBlocks(runner, Math.min(perSecond, warm - done));
     }
     (globalThis as { gc?: () => void }).gc?.();
     const blocks = Math.ceil((seconds * SR) / FRAMES);
@@ -347,12 +377,16 @@ function runChild(def: SceneDef, pass: AllocPass, warmupS: number, seconds: numb
         // runs (the parent checks the --trace-gc lines between the markers), so the heap growth
         // over the window is the number of bytes allocated.
         console.log('@@START');
+        // The first reading after the GC allocates more than later ones; an empty window then gives what
+        // two readings allocate themselves.
+        process.memoryUsage();
+        const noiseBefore = process.memoryUsage().heapUsed;
+        const noiseAfter = process.memoryUsage().heapUsed;
         const before = process.memoryUsage().heapUsed;
-        for (let i = 0; i < blocks; i++) {
-            runner.step();
-        }
+        renderBlocks(runner, blocks);
         const after = process.memoryUsage().heapUsed;
         console.log('@@END');
+        res.deltaNoiseBytes = noiseAfter - noiseBefore;
         res.deltaBytes = after - before;
         res.deltaBytesPerAudioSecond = Math.round((after - before) / seconds);
         return res;

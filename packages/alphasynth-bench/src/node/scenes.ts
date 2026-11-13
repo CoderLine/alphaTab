@@ -39,7 +39,7 @@ export type Scene = PolyScene | SongScene;
 
 /** Deterministic 32-bit PRNG (mulberry32); identical seeds give identical streams on every platform. */
 export class Prng {
-    private _state: number;
+    private _state = 0;
 
     constructor(seed: number) {
         this._state = seed >>> 0;
@@ -54,9 +54,17 @@ export class Prng {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     }
 
-    /** Uniform integer in [lo, hi]. */
+    /**
+     * Uniform integer in [lo, hi]; the same stream as `lo + Math.floor(next() * (hi - lo + 1))`. Steps the
+     * generator itself so that no floating-point value is returned across a call (V8 boxes such a
+     * return value when the call is not inlined, which would show up in the allocation scenes).
+     */
     int(lo: number, hi: number): number {
-        return lo + Math.floor(this.next() * (hi - lo + 1));
+        this._state = (this._state + 0x6d2b79f5) >>> 0;
+        let t = this._state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return lo + Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * (hi - lo + 1));
     }
 }
 
