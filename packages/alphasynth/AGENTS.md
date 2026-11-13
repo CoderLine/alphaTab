@@ -45,10 +45,12 @@ conventions below apply to those plus their tests under `test/core/` and `test/p
 `src/core`, `src/player`, `test/core`, `test/player` and `test/test-helpers` as source roots
 (`packages/transpiler/src/TranspilerBase.ts`): they become `alphaTab.alphaSynth.core.*`,
 `alphaTab.alphaSynth.player.*` and `alphaTab.alphaSynth.testHelpers`, and their imports resolve
-with this package's tsconfig. The native hosts compile into the alphaTab projects:
-`platform/csharp/src` into `AlphaTab`, `platform/csharp/naudio` into `AlphaTab.Windows`,
-`platform/kotlin/{src,android}` into the Android library; `platform/*/test` and
-`platform/test-support` run in `AlphaTab.Test` and the Android unit tests. The types of `src/core`
+with this package's tsconfig. The hand-written native hosts live in the platform packages:
+`packages/csharp/src/AlphaTab/AlphaSynth/Platform` (`AlphaTab`),
+`packages/csharp/src/AlphaTab.Windows/AlphaSynth/Platform` (NAudio, `AlphaTab.Windows`) and
+`packages/kotlin/src/android/src/main/java/alphaTab/alphaSynth/platform` (Android library); their
+tests and the `TestData` partials are under `AlphaTab.Test/AlphaSynth` and
+`src/android/src/test/java/alphaTab/alphaSynth`. The types of `src/core`
 and `src/player` are `internal` there, also those tagged `@public` (`SourceRoot.internal`), and so
 are the native hosts, except the .NET `SpscAudioSink` (consumer side only), which alphaTab's
 public `ISynthAudioDevice` pulls from.
@@ -164,7 +166,7 @@ class, `it` → test method.
 - Object destructuring (`const { x } = fn()`) is NOT supported; assign the result and read fields.
 - `for (const [k, v] of ...)` array destructuring in for-of is OK.
 - Load fixtures through `test/test-helpers/TestData.ts` (`TestData.loadBytes` / `loadArrayBuffer`),
-  never `node:fs` or `import.meta` — the C#/Kotlin halves live in `platform/test-support/`.
+  never `node:fs` or `import.meta` — the C#/Kotlin halves live in `packages/csharp/src/AlphaTab.Test/AlphaSynth/TestHelpers/` and `packages/kotlin/src/android/src/test/java/alphaTab/alphaSynth/testHelpers/`.
 - Promise chaining (`.then(onFulfilled)`, `.then(onFulfilled, onRejected)`, `Promise.resolve()`) and
   `it` callbacks that return a promise are supported; `async`/`await` stays forbidden.
 - Reference: `packages/alphatab/test` — if a pattern is used there, it is safe.

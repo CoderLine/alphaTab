@@ -33,10 +33,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\..\..\alphasynth\platform\csharp\src\**\*.cs" LinkBase="AlphaSynth\Platform" />
-    </ItemGroup>
-
-    <ItemGroup>
         <EmbeddedResource Include="..\..\..\alphatab\font\bravura\Bravura.otf">
             <Link>Platform\Skia\Bravura.otf</Link>
         </EmbeddedResource>

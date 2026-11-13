@@ -58,7 +58,8 @@ seek/stop/pause are ignored.
 
 ## Native Ring Sink (C#, Kotlin)
 
-`SpscAudioSink` (`packages/alphasynth/platform/{csharp,kotlin}/src/`) is the native
+`SpscAudioSink` (`packages/csharp/src/AlphaTab/AlphaSynth/Platform/`,
+`packages/kotlin/src/android/src/main/java/alphaTab/alphaSynth/platform/`) is the native
 `ISynthAudioSink`: a single-producer single-consumer ring. Only the synthesis
 thread writes; only the audio callback reads. No locks: volatile loads/stores of
 absolute frame counters, plus two lock-free queues.
@@ -130,10 +131,11 @@ report (counter `droppedReports`; 256 slots ≈ 2.5 s of 10 ms callbacks).
 
 ## C# (.NET)
 
-Code: `packages/alphasynth/platform/csharp/` — `src/` (namespace
+Code: `packages/csharp/src/AlphaTab/AlphaSynth/Platform/` (namespace
 `AlphaTab.AlphaSynth.Platform`, compiled into the `AlphaTab` assembly with the
-transpiled sources), `naudio/` (`AlphaTab.AlphaSynth.Platform.Windows`, needs
-NAudio.Core), `test/` (MSTest).
+transpiled sources), `packages/csharp/src/AlphaTab.Windows/AlphaSynth/Platform/`
+(`AlphaTab.AlphaSynth.Platform.Windows`, needs NAudio.Core),
+`packages/csharp/src/AlphaTab.Test/AlphaSynth/Platform/` (MSTest).
 
 ### Threading Model
 | Role | Implementation |
@@ -155,9 +157,10 @@ traffic.
 
 ## Kotlin (JVM / Android)
 
-Code: `packages/alphasynth/platform/kotlin/` — `src/` (package
-`alphaTab.alphaSynth.platform`, plain JVM), `android/`
-(`alphaTab.alphaSynth.platform.android`, needs the Android SDK), `test/`
+Code: `packages/kotlin/src/android/src/main/java/alphaTab/alphaSynth/platform/`
+(package `alphaTab.alphaSynth.platform`, plain JVM) and its `android/` subfolder
+(`alphaTab.alphaSynth.platform.android`, needs the Android SDK);
+`packages/kotlin/src/android/src/test/java/alphaTab/alphaSynth/platform/`
 (JUnit 4, run as Android host unit tests).
 
 ### Threading Model

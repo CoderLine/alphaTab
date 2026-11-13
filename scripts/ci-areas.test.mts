@@ -84,7 +84,6 @@ describe('areasOf', () => {
 
     it('alphaSynth change is core', () => {
         assert.deepEqual(areasOf(['packages/alphasynth/src/core/synthesis/Voice.ts']), only('core'));
-        assert.deepEqual(areasOf(['packages/alphasynth/platform/csharp/src/SpscAudioSink.cs']), only('core'));
         assert.deepEqual(areasOf(['packages/alphasynth-bench/budgets.json']), only('core'));
     });
 

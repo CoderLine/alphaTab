@@ -120,11 +120,7 @@ android {
     sourceSets {
         getByName("main") {
             java.srcDirs("src/main-generated/java")
-            kotlin.srcDirs(
-                "src/main-generated/java",
-                "../../../alphasynth/platform/kotlin/src",
-                "../../../alphasynth/platform/kotlin/android"
-            )
+            kotlin.srcDirs("src/main-generated/java")
             assets.srcDirs(
                 "../../../alphatab/font/bravura",
                 "../../../alphatab/font/sonivox"
@@ -132,11 +128,7 @@ android {
         }
         getByName("test") {
             java.srcDirs("src/test-generated/java")
-            kotlin.srcDirs(
-                "src/test-generated/java",
-                "../../../alphasynth/platform/kotlin/test",
-                "../../../alphasynth/platform/test-support/kotlin/test"
-            )
+            kotlin.srcDirs("src/test-generated/java")
         }
     }
 

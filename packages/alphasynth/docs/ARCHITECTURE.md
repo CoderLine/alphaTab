@@ -13,7 +13,7 @@ The project ships as a single npm workspace package, `@coderline/alphasynth`, or
 | `core` | `packages/alphasynth/src/core/` | Yes | Synthesizer engine: SF2 parsing, DSP pipeline, effects, voice pool |
 | `player` | `packages/alphasynth/src/player/` | Yes | MIDI parsing/sequencing, audio-sink interface, worker handler, playback controller |
 | `webaudio` | `packages/alphasynth/src/webaudio/` | No | Web Audio integration: chunk transport (sink/consumer), worker host, AudioWorklet processor, ScriptProcessor fallback, AudioContext facade |
-| native hosts | `packages/alphasynth/platform/{csharp,kotlin}/` | No (hand-written C#/Kotlin) | Thread host for `SynthWorkerHandler`, main-side `ISynthOutput`, SPSC-ring `ISynthAudioSink`, device adapters (NAudio, Android `AudioTrack`), headless output; compiled and tested with the transpiled output by `tools/transpile/run.mjs build\|test` |
+| native hosts | `packages/csharp/src/AlphaTab*/AlphaSynth/Platform/`, `packages/kotlin/src/android/src/{main,test}/java/alphaTab/alphaSynth/` | No (hand-written C#/Kotlin) | Thread host for `SynthWorkerHandler`, main-side `ISynthOutput`, SPSC-ring `ISynthAudioSink`, device adapters (NAudio, Android `AudioTrack`), headless output; compiled and tested with the transpiled output by `npm run build` / `npm run test` in `packages/csharp` and `packages/kotlin` |
 
 Top-level entries (in `packages/alphasynth/src/`):
 

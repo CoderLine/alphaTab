@@ -22,9 +22,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\..\..\alphasynth\platform\csharp\test\**\*.cs" LinkBase="AlphaSynth\Platform" />
-        <Compile Include="..\..\..\alphasynth\platform\csharp\naudio\**\*.cs" LinkBase="AlphaSynth\Platform\NAudio" />
-        <Compile Include="..\..\..\alphasynth\platform\test-support\csharp\test\**\*.cs" LinkBase="AlphaSynth\TestSupport" />
+        <Compile Include="..\AlphaTab.Windows\AlphaSynth\Platform\NAudioSynthAudioProvider.cs" Link="AlphaSynth\Platform\NAudio\NAudioSynthAudioProvider.cs" />
     </ItemGroup>
 
     <ItemGroup>
