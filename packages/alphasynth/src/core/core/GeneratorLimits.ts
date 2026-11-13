@@ -29,6 +29,28 @@ export class GeneratorLimits {
         return value > hi ? hi : value;
     }
 
+    /**
+     * Writes `clamp(i, generators[i] + contrib[i])` for every generator `i` to `out`.
+     *
+     * @param generators Generator values, `GeneratorType.COUNT` long.
+     * @param contrib    Modulator contributions, `GeneratorType.COUNT` long.
+     * @param out        Destination, `GeneratorType.COUNT` long.
+     */
+    static clampAll(generators: Float64Array, contrib: Float64Array, out: Float64Array): void {
+        const min = GeneratorLimits._min;
+        const max = GeneratorLimits._max;
+        for (let i = 0; i < GeneratorType.COUNT; i++) {
+            const value = generators[i] + contrib[i];
+            const lo = min[i];
+            if (value < lo) {
+                out[i] = lo;
+            } else {
+                const hi = max[i];
+                out[i] = value > hi ? hi : value;
+            }
+        }
+    }
+
     private static _buildLimits(lower: boolean): Float64Array {
         const table = new Float64Array(GeneratorType.COUNT);
         table.fill(lower ? -1e9 : 1e9);

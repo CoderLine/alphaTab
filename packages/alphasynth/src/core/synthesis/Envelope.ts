@@ -1,5 +1,4 @@
 import { MathTables } from '@coderline/alphasynth/core/core/MathTables';
-import { SynthHelper } from '@coderline/alphasynth/core/core/SynthHelper';
 import { EnvelopePhase } from '@coderline/alphasynth/core/core/SynthTypes';
 
 /**
@@ -138,11 +137,14 @@ export class Envelope {
         this._decaySamples = Envelope._tcToSamples(decayTC, sampleRate);
         this._releaseSamples = Envelope._tcToSamples(releaseTC, sampleRate);
 
+        // Clamped in place: a floating-point call argument or return value is boxed on the JS target
+        // whenever the call is not inlined.
         if (this._isVolume) {
-            this._sustainTarget = SynthHelper.clamp(sustainRaw, 0, 1440);
+            this._sustainTarget = sustainRaw < 0 ? 0 : sustainRaw > 1440 ? 1440 : sustainRaw;
         } else {
             // 0.1 % units: 0 = full (1.0), 1000 = zero (0.0)
-            this._sustainTarget = SynthHelper.clamp(1.0 - sustainRaw / 1000.0, 0, 1);
+            const level = 1.0 - sustainRaw / 1000.0;
+            this._sustainTarget = level < 0 ? 0 : level > 1 ? 1 : level;
         }
 
         this._linearAmp = 0;
@@ -178,14 +180,14 @@ export class Envelope {
                 this._attenCB = this._linearAmp > 0.0 ? -200.0 * Math.log10(this._linearAmp) : 1440.0;
             }
             this._releaseCBPerSample = Envelope._peakCb / this._releaseSamples;
-            this._releaseEndSamples = Envelope._stepsToEnd(Envelope._endCb - this._attenCB, this._releaseCBPerSample);
         } else {
             if (this._phase === EnvelopePhase.Attack) {
-                this._linearAmp = Envelope._convex(this._linearAmp);
+                // The convex-shaped attack output, which the release continues from.
+                this._linearAmp = this._level;
             }
             this._releaseAmpPerSample = 1.0 / this._releaseSamples;
-            this._releaseEndSamples = Envelope._stepsToEnd(this._linearAmp, this._releaseAmpPerSample);
         }
+        this._releaseEndSamples = this._releaseEndSteps();
         this._phase = EnvelopePhase.Release;
         if (this._releaseEndSamples <= 0) {
             this._finish();
@@ -209,9 +211,7 @@ export class Envelope {
         if (this._phase === EnvelopePhase.Release) {
             if (this._isVolume && samples > 0 && Envelope._peakCb / samples > this._releaseCBPerSample) {
                 this._releaseCBPerSample = Envelope._peakCb / samples;
-                this._releaseEndSamples =
-                    this._sampleCounter +
-                    Envelope._stepsToEnd(Envelope._endCb - this._attenCB, this._releaseCBPerSample);
+                this._releaseEndSamples = this._sampleCounter + this._releaseEndSteps();
             }
             return;
         }
@@ -513,10 +513,23 @@ export class Envelope {
         }
     }
 
+    /**
+     * Refreshes `_level` from the state. The level conversions are written out rather than calling
+     * `_convex` / `_cbToLinear`: this runs once per block and per phase change, and on the JS target a
+     * floating-point call argument or return value is boxed whenever the call is not inlined.
+     */
     private _updateLevel(): void {
         switch (this._phase) {
             case EnvelopePhase.Attack:
-                this._level = this._isVolume ? this._linearAmp : Envelope._convex(this._linearAmp);
+                if (this._isVolume) {
+                    this._level = this._linearAmp;
+                } else {
+                    // Envelope._convex
+                    const table = MathTables.convexCurve;
+                    const x = this._linearAmp * 127;
+                    const i: int32 = x | 0;
+                    this._level = i >= 127 ? table[127] : table[i] + (table[i + 1] - table[i]) * (x - i);
+                }
                 break;
             case EnvelopePhase.Hold:
                 this._level = this._linearAmp;
@@ -525,9 +538,17 @@ export class Envelope {
             case EnvelopePhase.Sustain:
             case EnvelopePhase.Release:
                 if (this._isVolume) {
+                    // Envelope._cbToLinear
                     const cb = this._attenCB;
                     const table = MathTables.centibelsToLinear;
-                    this._level = Envelope._cbToLinear(table, cb);
+                    if (cb <= 0) {
+                        this._level = table[0];
+                    } else if (cb >= 1440) {
+                        this._level = table[1440];
+                    } else {
+                        const i: int32 = cb | 0;
+                        this._level = table[i] + (table[i + 1] - table[i]) * (cb - i);
+                    }
                 } else {
                     this._level = this._linearAmp;
                 }
@@ -568,15 +589,11 @@ export class Envelope {
         if (this._isVolume) {
             this._attenCB = 0;
             this._decayCBPerSample = this._decaySamples > 0 ? Envelope._decayRangeCb / this._decaySamples : 0;
-            this._decayEndSamples = Envelope._stepsToEnd(
-                Math.min(this._sustainTarget, Envelope._endCb),
-                this._decayCBPerSample
-            );
         } else {
             this._linearAmp = 1.0;
             this._decayAmpPerSample = this._decaySamples > 0 ? 1.0 / this._decaySamples : 0;
-            this._decayEndSamples = Envelope._stepsToEnd(1.0 - this._sustainTarget, this._decayAmpPerSample);
         }
+        this._decayEndSamples = this._decayEndSteps();
         if (this._decayEndSamples <= 0) {
             this._enterSustain();
         } else {
@@ -616,12 +633,24 @@ export class Envelope {
         return table[i] + (table[i + 1] - table[i]) * (cb - i);
     }
 
-    /** Steps needed to cover `distance` at `rate` per step; 0 when there is nothing to cover or no rate. */
-    private static _stepsToEnd(distance: number, rate: number): int32 {
-        if (distance <= 0 || rate <= 0) {
-            return 0;
-        }
-        return Math.ceil(distance / rate - 1e-9) as int32;
+    /**
+     * Decay steps until the sustain level (volume envelope: or the end level, if lower) is reached;
+     * 0 when there is nothing to cover or no rate. Reads the rates set up by `_enterDecay`.
+     */
+    private _decayEndSteps(): int32 {
+        const distance = this._isVolume ? Math.min(this._sustainTarget, Envelope._endCb) : 1.0 - this._sustainTarget;
+        const rate = this._isVolume ? this._decayCBPerSample : this._decayAmpPerSample;
+        return distance <= 0 || rate <= 0 ? 0 : (Math.ceil(distance / rate - 1e-9) as int32);
+    }
+
+    /**
+     * Release steps from the current level until the envelope ends; 0 when there is nothing to cover
+     * or no rate. Reads the rates set up by `noteOff` / `fastRelease`.
+     */
+    private _releaseEndSteps(): int32 {
+        const distance = this._isVolume ? Envelope._endCb - this._attenCB : this._linearAmp;
+        const rate = this._isVolume ? this._releaseCBPerSample : this._releaseAmpPerSample;
+        return distance <= 0 || rate <= 0 ? 0 : (Math.ceil(distance / rate - 1e-9) as int32);
     }
 
     /** SF2 convex curve (§8.1.3 gen 26) over a linear level in [0, 1], interpolated between table entries. */
@@ -644,6 +673,7 @@ export class Envelope {
         if (tc === -32768) {
             return 0;
         }
-        return Math.max(0, Math.round(SynthHelper.timecentsToSeconds(tc) * sampleRate)) | 0;
+        // SynthHelper.timecentsToSeconds, written out: no floating-point value crosses a call.
+        return Math.max(0, Math.round(Math.pow(2, tc / 1200) * sampleRate)) | 0;
     }
 }

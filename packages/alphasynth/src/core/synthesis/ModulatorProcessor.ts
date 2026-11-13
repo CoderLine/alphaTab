@@ -312,6 +312,13 @@ export class ModulatorProcessor {
     static readonly LinkFlag: number = 0x8000;
 
     /**
+     * Length of the `scratch` array `evaluate` needs for a list of `count` modulators.
+     */
+    static scratchLength(count: number): number {
+        return count + 2;
+    }
+
+    /**
      * Evaluates all modulators and accumulates per-generator contribution offsets.
      *
      * Zeroes `outContrib` first, then for each modulator [0, count):
@@ -331,6 +338,8 @@ export class ModulatorProcessor {
      * @param key         Key number seen by the key source (0–127).
      * @param velocity    Velocity seen by the velocity source (0–127).
      * @param outContrib  Pre-allocated Float64Array of length `GeneratorType.COUNT`; zeroed then filled.
+     * @param scratch     Working storage of at least `scratchLength(count)` elements, overwritten; the
+     *                    call allocates its own when it is null or shorter.
      */
     static evaluate(
         modulators: Array<IModulator>,
@@ -338,11 +347,18 @@ export class ModulatorProcessor {
         channel: Channel,
         key: number,
         velocity: number,
-        outContrib: Float64Array
+        outContrib: Float64Array,
+        scratch: Float64Array | null = null
     ): void {
         outContrib.fill(0);
-        // Allocated on the first linking modulator only; link chains are rare.
-        let linkIn: Float64Array | null = null;
+        let work = scratch;
+        if (work === null || work.length < ModulatorProcessor.scratchLength(count)) {
+            work = new Float64Array(ModulatorProcessor.scratchLength(count));
+        }
+        // Source values come back through `work` rather than as return values: on the JS target a
+        // floating-point return value is boxed whenever the call is not inlined. Layout: [0] primary
+        // source, [1] secondary source, [2 + i] link input of modulator i (zeroed on the first link).
+        let linked = false;
 
         for (let i = 0; i < count; i++) {
             const mod = modulators[i];
@@ -357,13 +373,14 @@ export class ModulatorProcessor {
                 continue;
             }
 
-            const linkValue = linkIn === null ? 0 : linkIn[i];
-            const primary = ModulatorProcessor._evaluateSource(mod.srcOper, channel, key, velocity, linkValue);
+            ModulatorProcessor._evaluateSource(mod.srcOper, channel, key, velocity, work, linked ? 2 + i : -1, 0);
+            const primary = work[0];
             // amtSrcOper=0 means "no controller" — secondary is the multiplicative identity 1.0.
-            const secondary =
-                mod.amtSrcOper === 0
-                    ? 1.0
-                    : ModulatorProcessor._evaluateSource(mod.amtSrcOper, channel, key, velocity, 0);
+            let secondary = 1.0;
+            if (mod.amtSrcOper !== 0) {
+                ModulatorProcessor._evaluateSource(mod.amtSrcOper, channel, key, velocity, work, -1, 1);
+                secondary = work[1];
+            }
 
             let output = primary * secondary * mod.amount;
 
@@ -372,10 +389,13 @@ export class ModulatorProcessor {
             }
 
             if (isLink) {
-                if (linkIn === null) {
-                    linkIn = new Float64Array(count);
+                if (!linked) {
+                    for (let j = 0; j < count; j++) {
+                        work[2 + j] = 0;
+                    }
+                    linked = true;
                 }
-                linkIn[dest & 0x7fff] += output;
+                work[2 + (dest & 0x7fff)] += output;
             } else {
                 outContrib[dest] += output;
             }
@@ -383,7 +403,8 @@ export class ModulatorProcessor {
     }
 
     /**
-     * Evaluates a single modulator source descriptor to a scalar (SF2 §8.2, §9.5.3 Table 2).
+     * Evaluates a single modulator source descriptor to a scalar (SF2 §8.2, §9.5.3 Table 2) and
+     * writes it to `work[outIndex]`.
      *
      * Bit layout of `oper`: bits 0–6 source index (CC number or general-controller enum), bit 7
      * 1 = MIDI CC, bit 8 1 = descending, bit 9 1 = bipolar, bits 10–15 curve (0 linear, 1 concave,
@@ -391,20 +412,23 @@ export class ModulatorProcessor {
      *
      * General controllers: 0 none (constant 1), 2 velocity, 3 key, 10 poly pressure (no per-key
      * pressure state, reads 0), 13 channel pressure, 14 pitch wheel (14-bit), 16 pitch wheel
-     * sensitivity in semitones, 127 link input.
+     * sensitivity in semitones, 127 link input (`work[linkSlot]`, 0 when `linkSlot` is negative).
      *
      * The raw value is normalised by its range (128 for 7-bit sources, so the maximum maps to 127/128);
-     * curve tables are indexed by the integer part of 128·x as FluidSynth `fluid_mod.c:309-400` does.
+     * curve tables are indexed by the integer part of 128·x as FluidSynth `fluid_mod.c:309-400` does,
+     * mirrored for negative values and capped at the maximum for positive ones.
      *
-     * @returns Curved source value: [0, 127/128] unipolar or [−1, 127/128] bipolar.
+     * Writes the curved source value: [0, 127/128] unipolar or [−1, 127/128] bipolar.
      */
     private static _evaluateSource(
         oper: number,
         channel: Channel,
         key: number,
         velocity: number,
-        linkValue: number
-    ): number {
+        work: Float64Array,
+        linkSlot: number,
+        outIndex: number
+    ): void {
         const index = oper & 0x7f;
         const direction = (oper >>> 8) & 1;
         const polarity = (oper >>> 9) & 1;
@@ -419,7 +443,8 @@ export class ModulatorProcessor {
                 case 0:
                     // SF2 §8.2.2: "No Controller" is a constant 1.0 regardless of
                     // direction, polarity, or curve flags.
-                    return 1.0;
+                    work[outIndex] = 1.0;
+                    return;
                 case 2:
                     raw = velocity;
                     break;
@@ -436,9 +461,11 @@ export class ModulatorProcessor {
                 case 16:
                     raw = channel.pitchBendSensitivitySemitones;
                     break;
-                case ModulatorProcessor.LinkSource:
+                case ModulatorProcessor.LinkSource: {
+                    const linkValue = linkSlot < 0 ? 0 : work[linkSlot];
                     raw = linkValue < 0 ? 0 : linkValue > 127 ? 127 : linkValue;
                     break;
+                }
                 default:
                     raw = 0;
                     break;
@@ -454,32 +481,21 @@ export class ModulatorProcessor {
             x = base === maxValue ? base : base * 2.0 - 1.0;
         }
 
-        switch (curveType) {
-            case ModulatorCurve.Concave:
-                return ModulatorProcessor._curve(MathTables.concaveCurve, x, maxValue);
-            case ModulatorCurve.Convex:
-                return ModulatorProcessor._curve(MathTables.convexCurve, x, maxValue);
-            case ModulatorCurve.Switch:
-                // Unipolar thresholds at 0.5 → {0, 1}; bipolar at 0 → {−1, +1}.
-                if (polarity === 1) {
-                    return x >= 0.0 ? 1.0 : -1.0;
-                }
-                return x >= 0.5 ? 1.0 : 0.0;
-            default:
-                return x;
+        let value = x;
+        if (curveType === ModulatorCurve.Switch) {
+            // Unipolar thresholds at 0.5 → {0, 1}; bipolar at 0 → {−1, +1}.
+            if (polarity === 1) {
+                value = x >= 0.0 ? 1.0 : -1.0;
+            } else {
+                value = x >= 0.5 ? 1.0 : 0.0;
+            }
+        } else if (curveType !== ModulatorCurve.Linear) {
+            const table = curveType === ModulatorCurve.Concave ? MathTables.concaveCurve : MathTables.convexCurve;
+            const scaled = (x >= 0.0 ? x : -x) * 128.0;
+            const v = table[scaled >= 127.0 ? 127 : scaled | 0];
+            value = x < 0.0 ? -v : v > maxValue ? maxValue : v;
         }
-    }
-
-    /** Applies a 128-entry curve table to `x`, mirrored for negative values and capped at `maxValue` for positive ones. */
-    private static _curve(table: Float64Array, x: number, maxValue: number): number {
-        const a = x >= 0.0 ? x : -x;
-        const scaled = a * 128.0;
-        const idx = scaled >= 127.0 ? 127 : scaled | 0;
-        const v = table[idx];
-        if (x < 0.0) {
-            return -v;
-        }
-        return v > maxValue ? maxValue : v;
+        work[outIndex] = value;
     }
 
     /**

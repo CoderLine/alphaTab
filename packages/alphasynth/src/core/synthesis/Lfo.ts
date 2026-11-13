@@ -1,5 +1,3 @@
-import { SynthHelper } from '@coderline/alphasynth/core/core/SynthHelper';
-
 /**
  * SF2 low-frequency oscillator producing a triangle wave (SF2 §8.1.3 gen 21–24).
  *
@@ -41,15 +39,17 @@ export class Lfo {
         this._sampleCounter = 0;
         this._phase = 0;
 
+        // `SynthHelper.timecentsToSeconds` / `centsToFrequency`, written out: no floating-point value
+        // crosses a call (on the JS target it is boxed whenever the call is not inlined).
         if (delayTC === -32768) {
             this._delaySamples = 0;
             this._active = true;
         } else {
-            this._delaySamples = Math.max(0, Math.round(SynthHelper.timecentsToSeconds(delayTC) * sampleRate)) | 0;
+            this._delaySamples = Math.max(0, Math.round(Math.pow(2, delayTC / 1200) * sampleRate)) | 0;
             this._active = this._delaySamples <= 0;
         }
 
-        const freqHz = SynthHelper.centsToFrequency(freqAbsCents);
+        const freqHz = 8.176 * Math.pow(2, freqAbsCents / 1200);
         this._phaseIncrement = freqHz / sampleRate;
         this._upcoming = 0;
     }

@@ -1,3 +1,4 @@
+import { MathTables } from '@coderline/alphasynth/core/core/MathTables';
 import { SynthHelper } from '@coderline/alphasynth/core/core/SynthHelper';
 
 /**
@@ -64,6 +65,9 @@ export class BiQuadFilter {
      */
     public _bypassed: boolean = true;
 
+    /** Carries the cutoff through `SynthHelper.centsToMultiplierInPlace`. */
+    private readonly _scratch: Float64Array = new Float64Array(1);
+
     /** Cutoff in absolute cents the current coefficients were computed for (see `applyParameters`). */
     cutoffCents: number = 13500;
     /** Resonance in centibels the current coefficients were computed for (see `applyParameters`). */
@@ -86,6 +90,17 @@ export class BiQuadFilter {
         this.cutoffCents = cutoffAbsCents;
         this.resonanceCB = resonanceCB;
         this.applyParameters(sampleRate);
+    }
+
+    /**
+     * Clears the state registers and marks the coefficients stale: `cutoffCents` reads NaN until the
+     * next `setup` / `updateCoefficients` / `applyParameters`, so a caller that compares its cutoff with
+     * `cutoffCents` recomputes them before the first sample.
+     */
+    reset(): void {
+        this._z1 = 0;
+        this._z2 = 0;
+        this.cutoffCents = Number.NaN;
     }
 
     /**
@@ -167,13 +182,17 @@ export class BiQuadFilter {
      * Recomputes the coefficients from `cutoffCents` and `resonanceCB` without touching the
      * state registers, and sets the bypass flag (cutoff ≥ 45 % of the sample rate). The render
      * path writes the two fields and calls this so that no floating-point value is passed as
-     * an argument (on the JS target such arguments are boxed when the call is not inlined).
+     * an argument (on the JS target such arguments are boxed when the call is not inlined); for the
+     * same reason the conversions below make no such calls themselves.
      */
     applyParameters(sampleRate: number): void {
         const cutoffAbsCents = this.cutoffCents;
         const resonanceCB = this.resonanceCB;
+        const scratch = this._scratch;
+        scratch[0] = cutoffAbsCents;
+        SynthHelper.centsToMultiplierInPlace(scratch, 0);
+        let fc = 8.176 * scratch[0];
         // Cutoff floor of 5 Hz: FluidSynth `fluid_iir_filter_impl.cpp:338-341` (`min_fres_ct`).
-        let fc = 8.176 * SynthHelper.centsToMultiplier(cutoffAbsCents);
         if (fc < 5.0) {
             fc = 5.0;
         }
@@ -192,7 +211,11 @@ export class BiQuadFilter {
         // FluidSynth `fluid_iir_filter.c:62-93` (`fluid_iir_filter_q_from_dB`): Q is the resonance in dB
         // minus 3.01 dB so that 0 cB yields the Butterworth Q of 1/sqrt(2) (no hump). Generator 9 is
         // limited to [0, 960] cB (SF2 §8.1.3), i.e. up to 96 dB.
-        const q = BiQuadFilter._qOffset / SynthHelper.centibelsToLinear(resonanceCB);
+        // SynthHelper.centibelsToLinear(resonanceCB)
+        const cbTable = MathTables.centibelsToLinear;
+        const resonanceLinear =
+            resonanceCB <= 0 ? cbTable[0] : resonanceCB >= 1440 ? cbTable[1440] : cbTable[(resonanceCB + 0.5) | 0];
+        const q = BiQuadFilter._qOffset / resonanceLinear;
         // sin/cos are evaluated exactly (block rate, not per sample). 1 - cos w0 = 2 sin²(w0/2) avoids
         // the cancellation of cos w0 near 1 at low cutoffs.
         const w0 = (2.0 * Math.PI * fc) / sampleRate;
@@ -204,7 +227,7 @@ export class BiQuadFilter {
         const a0 = 1.0 + alpha;
         // SF2 §8.1.3 gen 9: the DC gain is reduced by half the resonance, 10^(−Q_dB / 40) = sqrt(10^(−cB / 200)),
         // so the peak stays Q dB above the DC level. Unity for Q ≤ 0.
-        const dcGain = resonanceCB > 0 ? Math.sqrt(SynthHelper.centibelsToLinear(resonanceCB)) : 1.0;
+        const dcGain = resonanceCB > 0 ? Math.sqrt(resonanceLinear) : 1.0;
         const b = (oneMinusCos * dcGain) / a0;
         this._b0n = 0.5 * b;
         this._b1n = b;

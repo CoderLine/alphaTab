@@ -491,6 +491,31 @@ describe('Modulator', () => {
             ModulatorProcessor.evaluate([m1, m2], 2, ch, 60, 64, contrib);
             expect(contrib[GeneratorType.Pan]).toBeCloseTo(400, 5);
         });
+
+        it('a reused scratch with stale content gives the same contributions as a fresh one', () => {
+            const ch = makeChannel();
+            ch.handleControlChange(1, 96);
+            // velocity → link of mod 1 (100/128 × 64 = 50); link → Pan (50/128 × 500 = 195.3125);
+            // velocity × CC1 → FineTune exercises the secondary source.
+            const mods = [
+                makeIModulator(2, 0x8000 | 1, 64),
+                makeIModulator(0x007f, GeneratorType.Pan, 500),
+                makeIModulator(2, GeneratorType.FineTune, 100, 0x0081)
+            ];
+            const fresh = makeContrib();
+            ModulatorProcessor.evaluate(mods, mods.length, ch, 60, 100, fresh);
+            const scratch = new Float64Array(ModulatorProcessor.scratchLength(mods.length));
+            const reused = makeContrib();
+            for (let round = 0; round < 2; round++) {
+                scratch.fill(1e9);
+                ModulatorProcessor.evaluate(mods, mods.length, ch, 60, 100, reused, scratch);
+                for (let i = 0; i < reused.length; i++) {
+                    expect(reused[i]).toBe(fresh[i]);
+                }
+            }
+            expect(fresh[GeneratorType.Pan]).toBe(195.3125);
+            expect(fresh[GeneratorType.FineTune]).toBe((100 / 128) * (96 / 128) * 100);
+        });
     });
 
     // ========================================================================

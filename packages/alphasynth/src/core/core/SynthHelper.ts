@@ -69,6 +69,34 @@ export class SynthHelper {
         );
     }
 
+    /**
+     * `centsToMultiplier(values[index])`, written back to `values[index]`. For render-path callers: the
+     * value crosses the call in the array, because on the JS target a floating-point argument or return
+     * value is boxed whenever the call is not inlined.
+     *
+     * @param values Holds the cent offset on entry and the multiplier on return.
+     * @param index  Element of `values` to convert.
+     */
+    static centsToMultiplierInPlace(values: Float64Array, index: int32): void {
+        const cents = values[index];
+        const octaves = Math.floor(cents / 1200);
+        const remainder = cents - octaves * 1200;
+        if (!(remainder >= 0 && remainder < 1200)) {
+            values[index] = 1.0;
+            return;
+        }
+        const whole = remainder | 0;
+        const x = (remainder - whole) * SynthHelper._centToLn;
+        let fracMult = MathTables.centsToMultiplier[whole];
+        if (x !== 0) {
+            fracMult *= 1 + x * (1 + x * (0.5 + x * (1 / 6)));
+        }
+        const octaveIndex = octaves + 64;
+        values[index] =
+            (octaveIndex >= 0 && octaveIndex < 128 ? MathTables.pow2Signed[octaveIndex] : Math.pow(2, octaves)) *
+            fracMult;
+    }
+
     private static readonly _centToLn: number = Math.LN2 / 1200;
 
     /**

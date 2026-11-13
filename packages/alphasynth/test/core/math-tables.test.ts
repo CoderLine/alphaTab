@@ -180,6 +180,19 @@ describe('Math utilities', () => {
         it('50.5 cents ≈ 2^(50.5/1200) (fractional cent)', () => {
             expect(SynthHelper.centsToMultiplier(50.5)).toBeCloseTo(Math.pow(2, 50.5 / 1200), 2);
         });
+
+        it('centsToMultiplierInPlace writes the same value as centsToMultiplier', () => {
+            const inputs = [0, 1200, 50.5, -700.25, 6600.125, -1.5e-9, 76801, -80000.5, Number.NaN];
+            const values = new Float64Array(inputs);
+            for (let i = 0; i < values.length; i++) {
+                SynthHelper.centsToMultiplierInPlace(values, i);
+            }
+            for (let i = 0; i < inputs.length; i++) {
+                expect(values[i]).toBe(SynthHelper.centsToMultiplier(inputs[i]));
+            }
+            expect(values[1]).toBe(2);
+            expect(values[2]).toBeCloseTo(1.0295996, 6);
+        });
     });
 
     describe('SynthHelper.centibelsToLinear — clamping and rounding', () => {

@@ -104,6 +104,13 @@ export class Voice {
      * Indexed by `GeneratorType`; zeroed and refilled each call to `updateParameters`.
      */
     private readonly _modContrib: Float64Array;
+    /** Working storage of `ModulatorProcessor.evaluate`; grown in `noteOn` for longer modulator lists. */
+    private _modScratch: Float64Array;
+    /**
+     * Region generators plus modulator contributions, clamped to the generator ranges
+     * (`GeneratorLimits`); indexed by `GeneratorType` and refreshed with every modulator evaluation.
+     */
+    private readonly _genValues: Float64Array;
     /**
      * Release time applied to voices terminated by an exclusive class: −2000 tc (0.315 s per
      * 96 dB; FluidSynth fluid_voice.c:1404).
@@ -111,6 +118,8 @@ export class Voice {
     private static readonly _exclusiveReleaseTC: number = -2000;
     /** Reciprocal of 32768 for normalising 16-bit PCM samples to [-1, +1] (as `Oscillator`). */
     private static readonly _inv32768: number = 3.0517578125e-5;
+    /** Modulator count the evaluation scratch is sized for at construction. */
+    private static readonly _initialModulatorCapacity: number = 32;
 
     /** Stage buffers shared with the other voices of the pool. */
     private readonly _buffers: VoiceRenderBuffers;
@@ -257,6 +266,8 @@ export class Voice {
         this._vibLfo = new Lfo();
         this._filter = new BiQuadFilter();
         this._modContrib = new Float64Array(GeneratorType.COUNT);
+        this._modScratch = new Float64Array(ModulatorProcessor.scratchLength(Voice._initialModulatorCapacity));
+        this._genValues = new Float64Array(GeneratorType.COUNT);
         this._buffers = buffers ?? new VoiceRenderBuffers();
     }
 
@@ -300,6 +311,10 @@ export class Voice {
         this._sampleRate = sampleRate;
         this._channelRef = channelObj;
         this._evalVersion = -1;
+        const scratchLength = ModulatorProcessor.scratchLength(region.modulators.length);
+        if (this._modScratch.length < scratchLength) {
+            this._modScratch = new Float64Array(scratchLength);
+        }
         // Reset amplitude interpolation state so a reused voice ramps up from
         // silence over its first control block (soft-attack ≈ 1.45 ms @ 44.1 kHz,
         // 64-sample block). Matches FluidSynth (`dsp_amp = 0` at voice start).
@@ -347,6 +362,7 @@ export class Voice {
         this.updateParameters();
 
         const gen = region.generators;
+        const genValues = this._genValues;
 
         // SF2 §8.1.3 Gens 46/47: Keynum/Velocity override the actual note-on key/velocity
         // for pitch and envelope/modulator math (instrument-zone only; preset zones are
@@ -366,24 +382,21 @@ export class Voice {
         if (startOffset !== 0 || endOffset !== 0 || loopStartOffset !== 0 || loopEndOffset !== 0) {
             this._oscillator.applyOffsets(startOffset, endOffset, loopStartOffset, loopEndOffset);
         }
-        this._oscillator.setPitch(this._basePitchCents);
-
-        // Initial filter setup uses the modulated cutoff but resets state registers
-        // (z1/z2) to zero to avoid transients from the previous note.
-        // At note start the mod envelope and LFO are both at zero, so _filterFc alone applies.
-        this._filter.setup(this._filterFc, this._filterQ, sampleRate);
+        // The oscillator increment and the filter coefficients are derived in `processBlock` from the
+        // pitch and cutoff of the block being rendered; the filter state registers start from zero.
+        this._filter.reset();
 
         // CC76/77/78 add bipolar offsets (centered at 64) to mod LFO rate, depth, delay.
         // Envelope and LFO timing generators take their modulator contributions at note-on.
         const ccVals = channelObj.ccValues;
         this._modLfo.setup(
             this._timeGen(GeneratorType.DelayModLFO, (ccVals[78] - 64) * 50, 5000),
-            this._gen(GeneratorType.FreqModLFO) + (ccVals[76] - 64) * 50,
+            genValues[GeneratorType.FreqModLFO] + (ccVals[76] - 64) * 50,
             sampleRate
         );
         this._vibLfo.setup(
             this._timeGen(GeneratorType.DelayVibLFO, 0, 5000),
-            this._gen(GeneratorType.FreqVibLFO),
+            genValues[GeneratorType.FreqVibLFO],
             sampleRate
         );
 
@@ -398,12 +411,12 @@ export class Voice {
         const volAttackTC = this._timeGen(GeneratorType.AttackVolEnv, ccAttackOffset, 8000);
         const volHoldTC = this._timeGen(
             GeneratorType.HoldVolEnv,
-            keyOffset * this._gen(GeneratorType.KeynumToVolEnvHold),
+            keyOffset * genValues[GeneratorType.KeynumToVolEnvHold],
             5000
         );
         const volDecayTC = Voice._clampTC(
-            this._gen(GeneratorType.DecayVolEnv) +
-                keyOffset * this._gen(GeneratorType.KeynumToVolEnvDecay) +
+            genValues[GeneratorType.DecayVolEnv] +
+                keyOffset * genValues[GeneratorType.KeynumToVolEnvDecay] +
                 ccDecayOffset,
             8000
         );
@@ -412,7 +425,7 @@ export class Voice {
         // click at key-off (FluidSynth FLUID_MIN_VOLENVRELEASE, fluid_voice.c:37; SpessaSynth).
         const volReleaseTC = Math.max(
             -7200,
-            Voice._clampTC(this._gen(GeneratorType.ReleaseVolEnv) + ccReleaseOffset, 8000)
+            Voice._clampTC(genValues[GeneratorType.ReleaseVolEnv] + ccReleaseOffset, 8000)
         );
 
         this._volEnv.noteOn(
@@ -420,7 +433,7 @@ export class Voice {
             volAttackTC,
             volHoldTC,
             volDecayTC,
-            this._gen(GeneratorType.SustainVolEnv),
+            genValues[GeneratorType.SustainVolEnv],
             volReleaseTC,
             sampleRate
         );
@@ -429,33 +442,25 @@ export class Voice {
         const modAttackTC = this._timeGen(GeneratorType.AttackModEnv, 0, 8000);
         const modHoldTC = this._timeGen(
             GeneratorType.HoldModEnv,
-            keyOffset * this._gen(GeneratorType.KeynumToModEnvHold),
+            keyOffset * genValues[GeneratorType.KeynumToModEnvHold],
             5000
         );
         const modDecayTC = Voice._clampTC(
-            this._gen(GeneratorType.DecayModEnv) + keyOffset * this._gen(GeneratorType.KeynumToModEnvDecay),
+            genValues[GeneratorType.DecayModEnv] + keyOffset * genValues[GeneratorType.KeynumToModEnvDecay],
             8000
         );
-        const modReleaseTC = Math.max(-7200, Voice._clampTC(this._gen(GeneratorType.ReleaseModEnv), 8000));
+        const modReleaseTC = Math.max(-7200, Voice._clampTC(genValues[GeneratorType.ReleaseModEnv], 8000));
 
         this._modEnv.noteOn(
             modDelayTC,
             modAttackTC,
             modHoldTC,
             modDecayTC,
-            this._gen(GeneratorType.SustainModEnv),
+            genValues[GeneratorType.SustainModEnv],
             modReleaseTC,
             sampleRate
         );
         this._modEnvLevel = this._modEnv.value;
-    }
-
-    /**
-     * Generator `index` of the region plus its modulator contribution, clamped to the generator's range
-     * (`GeneratorLimits`). Valid after `updateParameters`.
-     */
-    private _gen(index: number): number {
-        return GeneratorLimits.clamp(index, this.region.generators[index] + this._modContrib[index]);
     }
 
     /**
@@ -583,8 +588,10 @@ export class Voice {
                 this._channelRef,
                 effectiveKey,
                 effectiveVelocity,
-                this._modContrib
+                this._modContrib,
+                this._modScratch
             );
+            GeneratorLimits.clampAll(gen, this._modContrib, this._genValues);
             this._evalVersion = version;
             this._evalKey = effectiveKey;
             this._evalVelocity = effectiveVelocity;
@@ -592,6 +599,8 @@ export class Voice {
             this._mixVolume = this._channelRef.mixVolume;
             return;
         }
+
+        const genValues = this._genValues;
 
         // ---- Percussion drum parameter overrides (NRPN) ----
         const drumParams = this._channelRef.drumParameters;
@@ -602,9 +611,9 @@ export class Voice {
         // Modulator contributions to pitch-shaping generators are included so
         // that any instrument/preset mod targeting ScaleTuning, CoarseTune, or
         // FineTune takes effect (SF2 §8.1.3 / §8.2).
-        const scaleTuning = this._gen(GeneratorType.ScaleTuning);
-        const coarseTune = this._gen(GeneratorType.CoarseTune);
-        const fineTune = this._gen(GeneratorType.FineTune);
+        const scaleTuning = genValues[GeneratorType.ScaleTuning];
+        const coarseTune = genValues[GeneratorType.CoarseTune];
+        const fineTune = genValues[GeneratorType.FineTune];
         const rootKey = this.region.rootKey;
         // pitchCorrection is a recording offset already embedded in rootCents (Oscillator.setup).
         // It must NOT be added here — the engine cancels it via deltaCents = _basePitchCents − rootCents.
@@ -668,10 +677,10 @@ export class Voice {
 
         // ---- LFO / envelope pitch depths (generator + modulator contributions) ----
         // CC77 (Vibrato Depth) adds a bipolar offset to mod LFO → pitch depth.
-        this._modLfoToPitch = this._gen(GeneratorType.ModLfoToPitch) + (cc[77] - 64) * 50;
+        this._modLfoToPitch = genValues[GeneratorType.ModLfoToPitch] + (cc[77] - 64) * 50;
         // Modulator #3 (channelPressure) and #4 (CC1) route to VibLfoToPitch.
-        this._vibLfoToPitch = this._gen(GeneratorType.VibLfoToPitch);
-        this._modEnvToPitch = this._gen(GeneratorType.ModEnvToPitch);
+        this._vibLfoToPitch = genValues[GeneratorType.VibLfoToPitch];
+        this._modEnvToPitch = genValues[GeneratorType.ModEnvToPitch];
         // FluidSynth `fluid_voice.c:873`: `fluid_clip(x, -960.0f, 960.0f)` on
         // `GEN_MODLFOTOVOL`. Authoring range is ±960 cB (±96 dB); mods that sum
         // above this produce unusably deep tremolo and, combined with the
@@ -695,7 +704,7 @@ export class Voice {
                   GeneratorType.InitialFilterFc,
                   channel.aweFilterFcCents + this._modContrib[GeneratorType.InitialFilterFc]
               )
-            : this._gen(GeneratorType.InitialFilterFc);
+            : genValues[GeneratorType.InitialFilterFc];
         this._filterFc = baseFc + (cc[74] - 64) * 100 + softPedalFcOffset;
         // FluidSynth `fluid_iir_filter.c:69`: `fluid_clip(q_dB, 0.0f, 96.0f)`
         // — Q is clamped to the SF2 authoring range [0, 960] cB before the
@@ -713,8 +722,8 @@ export class Voice {
                     (cc[71] - 64) * 50
             )
         );
-        this._modEnvToFilterFc = this._gen(GeneratorType.ModEnvToFilterFc);
-        this._modLfoToFilterFc = this._gen(GeneratorType.ModLfoToFilterFc);
+        this._modEnvToFilterFc = genValues[GeneratorType.ModEnvToFilterFc];
+        this._modLfoToFilterFc = genValues[GeneratorType.ModLfoToFilterFc];
 
         // ---- DAW-level channel gain (mixVolume from the owning Channel object) ----
         this._mixVolume = this._channelRef.mixVolume;
