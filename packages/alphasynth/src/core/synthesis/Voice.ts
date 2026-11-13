@@ -1010,13 +1010,12 @@ export class Voice {
 
         const filter = this._filter;
         const filtered = !filter._bypassed;
-        const b0 = filter._b0n;
-        const b1 = filter._b1n;
-        const b2 = filter._b2n;
-        const a1 = filter._a1n;
-        const a2 = filter._a2n;
-        let z1 = filter._z1;
-        let z2 = filter._z2;
+        const inGain = filter._inGain;
+        const c1 = filter._c1;
+        const c2 = filter._c2;
+        const c3 = filter._c3;
+        let ic1eq = filter._s1;
+        let ic2eq = filter._s2;
 
         // `_lfoVolNeedsClamp` maps the cB-space clamp `attenuation ≥ 0` into linear
         // space: the tremolo never lifts the gain above `_mixVolume`.
@@ -1061,11 +1060,13 @@ export class Voice {
                 x = samples[i];
             }
             if (filtered) {
-                // TDF2 biquad, as BiQuadFilter.processBlock.
-                const y = b0 * x + z1;
-                z1 = b1 * x - a1 * y + z2;
-                z2 = b2 * x - a2 * y;
-                x = y;
+                // State-variable filter, as BiQuadFilter.processBlock.
+                const v3 = inGain * x - ic2eq;
+                const v1 = c1 * ic1eq + c2 * v3;
+                const v2 = ic2eq + c2 * ic1eq + c3 * v3;
+                ic1eq = 2 * v1 - ic1eq;
+                ic2eq = 2 * v2 - ic2eq;
+                x = v2;
             }
 
             let finalGain = gain;
@@ -1110,8 +1111,8 @@ export class Voice {
             osc._increment = inc;
         }
         if (filtered) {
-            filter._z1 = z1;
-            filter._z2 = z2;
+            filter._s1 = ic1eq;
+            filter._s2 = ic2eq;
         }
     }
 

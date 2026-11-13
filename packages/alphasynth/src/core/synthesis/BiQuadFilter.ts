@@ -2,28 +2,31 @@ import { MathTables } from '@coderline/alphasynth/core/core/MathTables';
 import { SynthHelper } from '@coderline/alphasynth/core/core/SynthHelper';
 
 /**
- * Two-pole resonant low-pass filter implementing the SF2 §8.1.3 generator 8–9
- * (InitialFilterFc / InitialFilterQ) biquad topology.
+ * Two-pole resonant low-pass filter of SF2 §8.1.3 generators 8–9 (InitialFilterFc / InitialFilterQ).
  *
- * Coefficients follow the Audio EQ Cookbook LPF formula, implemented as a
- * Transposed Direct Form II (TDF2) structure to minimise round-off noise.
+ * The transfer function is the Audio EQ Cookbook low-pass (bilinear transform of
+ * `1 / (s² + s/Q + 1)` prewarped at the cutoff); it is realised as a trapezoidal-integrator
+ * state-variable filter (topology-preserving transform, A. Simper, "Linear Trapezoidal Integrated
+ * SVF", 2013). Its two states are integrator states on one common scale, so each sample step is a
+ * contraction of their Euclidean norm for every cutoff and resonance: coefficients that jump
+ * from block to block cannot pump energy into the states. Direct-form biquads (FluidSynth's DF2,
+ * a TDF2) lack this property; under per-block cutoff jumps from about 30 dB of resonance their output
+ * diverges although every coefficient set is stable on its own.
+ *
  * The filter is bypassed when the cutoff is at or above 45 % of the sample rate and the resonance is
  * not positive; a resonant filter clamps its cutoff to 45 % of the sample rate instead. For
- * resonance Q > 0 the feedforward gain is scaled so the DC gain is −Q/2 dB (SF2 §8.1.3 gen 9).
+ * resonance Q > 0 the input is scaled so the DC gain is −Q/2 dB (SF2 §8.1.3 gen 9).
  *
  * Coefficient formula (from docs/reference/formulas.md):
  * ```
  * fc = 8.176 × 2^(cutoffCents / 1200)
  * Q  = 10^((resonanceCB / 10 - 3.01) / 20)
- * w0 = 2π × fc / sampleRate
- * α  = sin(w0) / (2Q)
- * b0 = (1 − cos w0) / 2;  b1 = 1 − cos w0;  b2 = (1 − cos w0) / 2
- * a0 = 1 + α;             a1 = −2 cos w0;    a2 = 1 − α
- * Normalise all by a0.
+ * g  = tan(π × fc / sampleRate);  k = 1 / Q
+ * c1 = 1 / (1 + g (g + k));  c2 = g × c1;  c3 = g × c2
  * ```
  *
  * Coefficients are recomputed once per control block (never per sample) when the cutoff or
- * resonance changed: fc and Q come from `SynthHelper` lookup tables, sin/cos are evaluated exactly so
+ * resonance changed: fc and Q come from `SynthHelper` lookup tables, tan is evaluated exactly so
  * the cutoff has no frequency quantisation. Q follows FluidSynth: `Q = 10^((resonanceCB / 10 − 3.01) / 20)`.
  *
  * @internal
@@ -35,29 +38,27 @@ export class BiQuadFilter {
     // Coefficients and state are read and advanced in place by `Voice`'s fused linear render loop;
     // they are not part of the public contract.
     /**
-     * Normalised feedforward coefficients (b / a0).
+     * Input gain: the SF2 §8.1.3 gen 9 DC-gain reduction, 1 for Q ≤ 0.
      * @internal
      */
-    public _b0n: number = 1;
-    /** @internal */
-    public _b1n: number = 0;
-    /** @internal */
-    public _b2n: number = 0;
+    public _inGain: number = 1;
     /**
-     * Normalised feedback coefficients (a / a0, without the a0 term).
+     * Integrator coefficients `c1 = 1 / (1 + g (g + k))`, `c2 = g c1`, `c3 = g c2`.
      * @internal
      */
-    public _a1n: number = 0;
+    public _c1: number = 1;
     /** @internal */
-    public _a2n: number = 0;
+    public _c2: number = 0;
+    /** @internal */
+    public _c3: number = 0;
 
     /**
-     * TDF2 state registers.
+     * Trapezoidal integrator states (band-pass and low-pass); zero-input steps never increase their Euclidean norm.
      * @internal
      */
-    public _z1: number = 0;
+    public _s1: number = 0;
     /** @internal */
-    public _z2: number = 0;
+    public _s2: number = 0;
 
     /**
      * True when the cutoff is ≥ 45 % of the sample rate and Q ≤ 0; filter passes through unchanged.
@@ -85,8 +86,8 @@ export class BiQuadFilter {
      * @param sampleRate      Output sample rate in Hz.
      */
     setup(cutoffAbsCents: number, resonanceCB: number, sampleRate: number): void {
-        this._z1 = 0;
-        this._z2 = 0;
+        this._s1 = 0;
+        this._s2 = 0;
         this.cutoffCents = cutoffAbsCents;
         this.resonanceCB = resonanceCB;
         this.applyParameters(sampleRate);
@@ -98,19 +99,20 @@ export class BiQuadFilter {
      * `cutoffCents` recomputes them before the first sample.
      */
     reset(): void {
-        this._z1 = 0;
-        this._z2 = 0;
+        this._s1 = 0;
+        this._s2 = 0;
         this.cutoffCents = Number.NaN;
     }
 
     /**
-     * Processes one sample through the TDF2 biquad filter.
+     * Processes one sample through the filter.
      *
-     * TDF2 equations:
+     * State-variable filter equations (the low-pass output is `v2`):
      * ```
-     * y  = b0n × x + z1
-     * z1 = b1n × x − a1n × y + z2
-     * z2 = b2n × x − a2n × y
+     * v3 = inGain × x − s2
+     * v1 = c1 × s1 + c2 × v3
+     * v2 = s2 + c2 × s1 + c3 × v3
+     * s1 = 2 v1 − s1;  s2 = 2 v2 − s2
      * ```
      *
      * @param x Input sample.
@@ -121,11 +123,14 @@ export class BiQuadFilter {
             return x;
         }
 
-        const y = this._b0n * x + this._z1;
-        this._z1 = this._b1n * x - this._a1n * y + this._z2;
-        this._z2 = this._b2n * x - this._a2n * y;
-
-        return y;
+        const s1 = this._s1;
+        const s2 = this._s2;
+        const v3 = this._inGain * x - s2;
+        const v1 = this._c1 * s1 + this._c2 * v3;
+        const v2 = s2 + this._c2 * s1 + this._c3 * v3;
+        this._s1 = 2 * v1 - s1;
+        this._s2 = 2 * v2 - s2;
+        return v2;
     }
 
     /**
@@ -138,29 +143,29 @@ export class BiQuadFilter {
         if (this._bypassed) {
             return;
         }
-        const b0 = this._b0n;
-        const b1 = this._b1n;
-        const b2 = this._b2n;
-        const a1 = this._a1n;
-        const a2 = this._a2n;
-        let z1 = this._z1;
-        let z2 = this._z2;
+        const inGain = this._inGain;
+        const c1 = this._c1;
+        const c2 = this._c2;
+        const c3 = this._c3;
+        let s1 = this._s1;
+        let s2 = this._s2;
         for (let i = 0; i < count; i++) {
-            const x = buffer[i];
-            const y = b0 * x + z1;
-            z1 = b1 * x - a1 * y + z2;
-            z2 = b2 * x - a2 * y;
-            buffer[i] = y;
+            const v3 = inGain * buffer[i] - s2;
+            const v1 = c1 * s1 + c2 * v3;
+            const v2 = s2 + c2 * s1 + c3 * v3;
+            s1 = 2 * v1 - s1;
+            s2 = 2 * v2 - s2;
+            buffer[i] = v2;
         }
-        this._z1 = z1;
-        this._z2 = z2;
+        this._s1 = s1;
+        this._s2 = s2;
     }
 
     /**
      * Updates filter coefficients without resetting the delay-line state registers.
      *
      * Called once per control block for modulated cutoff changes (modulation envelope,
-     * LFO, or velocity → InitialFilterFc). Unlike `setup`, state registers `_z1`/`_z2`
+     * LFO, or velocity → InitialFilterFc). Unlike `setup`, the states
      * are preserved to prevent audible clicks when the cutoff shifts between blocks.
      *
      * @param cutoffAbsCents  New cutoff in absolute cents.
@@ -180,7 +185,7 @@ export class BiQuadFilter {
 
     /**
      * Recomputes the coefficients from `cutoffCents` and `resonanceCB` without touching the
-     * state registers, and sets the bypass flag (cutoff ≥ 45 % of the sample rate). The render
+     * states, and sets the bypass flag (cutoff ≥ 45 % of the sample rate). The render
      * path writes the two fields and calls this so that no floating-point value is passed as
      * an argument (on the JS target such arguments are boxed when the call is not inlined); for the
      * same reason the conversions below make no such calls themselves.
@@ -216,24 +221,15 @@ export class BiQuadFilter {
         const resonanceLinear =
             resonanceCB <= 0 ? cbTable[0] : resonanceCB >= 1440 ? cbTable[1440] : cbTable[(resonanceCB + 0.5) | 0];
         const q = BiQuadFilter._qOffset / resonanceLinear;
-        // sin/cos are evaluated exactly (block rate, not per sample). 1 - cos w0 = 2 sin²(w0/2) avoids
-        // the cancellation of cos w0 near 1 at low cutoffs.
-        const w0 = (2.0 * Math.PI * fc) / sampleRate;
-        const sinW0 = Math.sin(w0);
-        const halfSin = Math.sin(0.5 * w0);
-        const oneMinusCos = 2.0 * halfSin * halfSin;
-        const cosW0 = 1.0 - oneMinusCos;
-        const alpha = sinW0 / (2.0 * q);
-        const a0 = 1.0 + alpha;
+        // tan is evaluated exactly (block rate, not per sample); fc ≤ 0.45 × sampleRate keeps g ≤ tan(0.45 π).
+        const g = Math.tan((Math.PI * fc) / sampleRate);
+        const c1 = 1.0 / (1.0 + g * (g + 1.0 / q));
+        this._c1 = c1;
+        this._c2 = g * c1;
+        this._c3 = g * g * c1;
         // SF2 §8.1.3 gen 9: the DC gain is reduced by half the resonance, 10^(−Q_dB / 40) = sqrt(10^(−cB / 200)),
         // so the peak stays Q dB above the DC level. Unity for Q ≤ 0.
-        const dcGain = resonanceCB > 0 ? Math.sqrt(resonanceLinear) : 1.0;
-        const b = (oneMinusCos * dcGain) / a0;
-        this._b0n = 0.5 * b;
-        this._b1n = b;
-        this._b2n = 0.5 * b;
-        this._a1n = (-2.0 * cosW0) / a0;
-        this._a2n = (1.0 - alpha) / a0;
+        this._inGain = resonanceCB > 0 ? Math.sqrt(resonanceLinear) : 1.0;
         this._bypassed = false;
     }
 }

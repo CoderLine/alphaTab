@@ -117,16 +117,17 @@ rightGain = Math.sin(panNorm * Math.PI * 0.5)
 ```
 
 ### BiQuad LPF Coefficients
+Transfer function: Audio EQ Cookbook low-pass (bilinear transform of `1 / (s² + s/Q + 1)`, prewarped at fc),
+realised as a trapezoidal state-variable filter (Simper 2013) so that block-rate coefficient jumps cannot
+amplify the state.
 ```
 fc = 8.176 * 2^(cutoffCents / 1200)
 Q  = 10^((resonanceCB / 10 - 3.01) / 20)      (FluidSynth: 0 cB = Butterworth Q 0.7071)
-w0 = 2 * PI * fc / sampleRate
-alpha = Math.sin(w0) / (2 * Q)
-cosw0 = Math.cos(w0)      (1 - cosw0 computed as 2 * sin(w0/2)^2)
-b0 = (1 - cosw0) / 2;  b1 = 1 - cosw0;  b2 = (1 - cosw0) / 2
-a0 = 1 + alpha;  a1 = -2 * cosw0;  a2 = 1 - alpha
-Normalize all by a0.
-Process: y = b0n*x + z1; z1 = b1n*x - a1n*y + z2; z2 = b2n*x - a2n*y
+g  = Math.tan(PI * fc / sampleRate);  k = 1 / Q
+c1 = 1 / (1 + g * (g + k));  c2 = g * c1;  c3 = g * c2
+inGain = resonanceCB > 0 ? 10^(-resonanceCB / 400) : 1      (SF2 §8.1.3 gen 9 DC reduction)
+Process: v3 = inGain*x - s2; v1 = c1*s1 + c2*v3; v2 = s2 + c2*s1 + c3*v3
+         s1 = 2*v1 - s1; s2 = 2*v2 - s2; y = v2
 ```
 Bypass when fc >= sampleRate * 0.45.
 
