@@ -5,8 +5,8 @@ import { PrimitiveType } from '../ir/Ir';
  * `alphaTab.core.IIntObjectArrayTuple`, …) for primitive element, key and value types.
  *
  * The Kotlin printer builds the emitted class names from these tables, and the Kotlin runtime's
- * collection generator (`packages/kotlin/scripts/generateCollections.ts`) generates the classes
- * from them, so every name the printer can emit has a class.
+ * collection generator (`packages/kotlin/scripts/generateCollections.ts`) generates from them the
+ * classes the emitted code names.
  */
 export class KotlinCollectionNames {
     /**
