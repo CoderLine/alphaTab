@@ -9,6 +9,7 @@ import {
     EffectBandMode
 } from '@coderline/alphatab/rendering/BarRendererFactory';
 import { ActiveEffectBand } from '@coderline/alphatab/rendering/EffectBandContainer';
+import type { EffectSystemPlacement } from '@coderline/alphatab/rendering/EffectSystemPlacement';
 import { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
 import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
 import { BarLocalSkyline } from '@coderline/alphatab/rendering/skyline/BarLocalSkyline';
@@ -469,10 +470,12 @@ export class RenderStaff implements IStaffDisplayContext {
     }
 
     /**
-     * Rests the attribution above everything placed on the top staff, ending at the barline of the bar chosen by
-     * the layout. Runs after effect band placement so that it never displaces notation.
+     * Rests the attribution on the top staff, ending at the barline of the bar chosen by the layout: in the lowest
+     * free space above the content and between the placed bands, at most above everything placed. Runs after effect
+     * band placement so that it never displaces notation.
      */
-    private _placeAttribution(sky: StaffSystemSkyline): void {
+    private _placeAttribution(placement: EffectSystemPlacement): void {
+        const sky = placement.systemSkyline;
         const index = this.isFirstInSystem ? this.system.layout.attributionRendererIndex(this.system) : -1;
         let last: BarRendererBase | null = null;
         for (let i = 0; i < this.barRenderers.length; i++) {
@@ -500,6 +503,7 @@ export class RenderStaff implements IStaffDisplayContext {
         if (beside > bottom) {
             bottom = beside + gap;
         }
+        bottom = Math.min(bottom, placement.freeAbove(this, xStart, xEnd, glyph.height, gap, last.staffTopClearance));
         const top = bottom + glyph.height;
         glyph.x = xStart - last.x;
         glyph.y = -top;
@@ -540,7 +544,7 @@ export class RenderStaff implements IStaffDisplayContext {
         }
 
         placement.place(this);
-        this._placeAttribution(sky);
+        this._placeAttribution(placement);
         placement.apply(this);
         this.systemSkyline.copyFrom(sky);
 

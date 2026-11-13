@@ -2,7 +2,8 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
-import type { EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
+import type { EffectBand, EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
+import { EffectBarGlyphSizing } from '@coderline/alphatab/rendering/EffectBarGlyphSizing';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
@@ -475,6 +476,27 @@ describe('AttributionTests', () => {
         }
         expect(bandTop).toBeGreaterThan(0);
         expect(AttributionTestRun.markBottom(owner)).toBeCloseTo(bandTop + AttributionTestRun.gap(owner), 5);
+    });
+
+    it('rests-in-free-space-below-effect', async () => {
+        // the jump text over the whole bar is lifted by the C6 on beat 1; under it, at the end of the bar, the
+        // attribution fits between the notes inside the staff and the text
+        const run = await render(`:4 C4 D4 E4 F4 | \\jump DaCapoAlFine C6 E4 E4 E4 ${filler}`, (s, _score) => {
+            s.display.barsPerRow = 2;
+        });
+        const owner = run.expectSingleMark();
+        const gap = AttributionTestRun.gap(owner);
+        let jump: EffectBand | null = null;
+        for (const b of owner.topEffects.bands) {
+            if (!b.isEmpty && b.info.sizingMode === EffectBarGlyphSizing.FullBar) {
+                jump = b;
+            }
+        }
+        expect(jump).toBeTruthy();
+        const markBottom = AttributionTestRun.markBottom(owner);
+        // only the tip of the bar line (the staff line thickness) is under it
+        expect(markBottom).toBeCloseTo(owner.smuflMetrics.staffLineThickness + gap, 5);
+        expect(markBottom + owner.attribution!.height + gap).toBeLessThanOrEqual(jump!.placedMagnitude + 0.01);
     });
 
     it('no-extra-height-below-higher-content', async () => {
