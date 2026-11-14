@@ -58,14 +58,16 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
     public IAlphaSynth CreateWorkerPlayer()
     {
         var player = SynthPlayerFactory.CreatePlayer(SynthOutputs, Api.Settings);
-        player.Ready.On(() =>
-        {
-            using var sf = OpenDefaultSoundFont();
-            using var ms = new MemoryStream();
-            sf.CopyTo(ms);
-            player.LoadSoundFont(new Uint8Array(ms.ToArray()), false);
-        });
+        player.Ready.On(() => player.LoadSoundFont(ReadDefaultSoundFont(), false));
         return player;
+    }
+
+    private Uint8Array ReadDefaultSoundFont()
+    {
+        using var sf = OpenDefaultSoundFont();
+        using var ms = new MemoryStream();
+        sf.CopyTo(ms);
+        return new Uint8Array(ms.ToArray());
     }
 
     public IAudioExporterWorker CreateWorkerAudioExporter(IAlphaSynth? synth)
@@ -77,18 +79,25 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
 
     /// <summary>
     /// A player following the clock of <paramref name="output"/>. An output implementing
-    /// <see cref="IBackingTrackMediaEnd"/> stops the player when its media ends.
+    /// <see cref="IBackingTrackMediaEnd"/> stops the player when its media ends. When the player mode
+    /// plays the song with the synthesizer, the player gets the default sound font once it is ready.
     /// </summary>
     internal IAlphaSynth CreateBackingTrackPlayer(IBackingTrackSynthOutput output)
     {
-        return SynthPlayerFactory.CreateExternalPlayer(SynthOutputs, output, Api.Settings,
-            (output as IBackingTrackMediaEnd)?.MediaEnded);
+        return WithDefaultSoundFont(SynthPlayerFactory.CreateExternalPlayer(SynthOutputs, output,
+            Api.Settings, (output as IBackingTrackMediaEnd)?.MediaEnded));
     }
 
     public virtual IAlphaSynth? CreateExternalMediaPlayer()
     {
-        return SynthPlayerFactory.CreateExternalPlayer(SynthOutputs, new ExternalMediaSynthOutput(),
-            Api.Settings);
+        return WithDefaultSoundFont(SynthPlayerFactory.CreateExternalPlayer(SynthOutputs,
+            new ExternalMediaSynthOutput(), Api.Settings));
+    }
+
+    private IAlphaSynth WithDefaultSoundFont(IAlphaSynth player)
+    {
+        return MediaPlayerSoundFont.LoadWhenReady(player, Api.Settings, PostToUIThread,
+            ReadDefaultSoundFont);
     }
 
     /// <summary>

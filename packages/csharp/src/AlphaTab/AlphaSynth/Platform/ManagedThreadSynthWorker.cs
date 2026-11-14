@@ -57,7 +57,10 @@ namespace AlphaTab.AlphaSynth.Platform
             _sendToMain = sendToMain;
             Sink = new SpscAudioSink(sampleRate, bufferTimeMilliseconds);
             Sink.DataConsumed = SignalAudio;
-            Handler = new SynthWorkerHandler(new AlphaTab.AlphaSynth.Core.Audio.Ogg.VorbisDecoder());
+            Handler = new SynthWorkerHandler(new AlphaTab.AlphaSynth.Core.Audio.Ogg.VorbisDecoder())
+            {
+                Clock = StopwatchSynthClock.Instance
+            };
             _thread = new Thread(Run)
             {
                 IsBackground = true,

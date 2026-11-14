@@ -4,6 +4,7 @@ import alphaTab.EventEmitter
 import alphaTab.EventEmitterOfT
 import alphaTab.IEventEmitter
 import alphaTab.IEventEmitterOfT
+import alphaTab.PlayerMode
 import alphaTab.Settings
 import alphaTab.TestPlatformPartials
 import alphaTab.alphaSynth.platform.HeadlessAudioOutput
@@ -616,6 +617,77 @@ class NativeSynthPlayerTests {
         assertTrue("no ticks after the restart", loop.runUntil { restarted >= 2 })
         clock.stopTicking()
         assertEquals(count, threads.size)
+    }
+
+    @Test
+    fun synthesisThreadClockAgreesWithThePlayerClock() {
+        val loop = NativeSynthTestLoop()
+        val outputs = JavaSynthPlayerOutputFactory(loop::post) { _, _ -> null }
+        val uiClock = outputs.createClock()
+        val output = outputs.createAudioOutput(Settings()) as JavaSynthPlayerOutput
+        try {
+            val threadClock = output.output.worker.handler.clock
+            assertNotNull("the synthesis thread gives its handler no clock", threadClock)
+            for (i in 0 until 20) {
+                val before = uiClock.now()
+                var onThread = Double.NaN
+                val reader = Thread { onThread = threadClock!!.now() }
+                reader.start()
+                reader.join()
+                val after = uiClock.now()
+                assertTrue(
+                    "thread clock $onThread outside the UI clock's $before..$after",
+                    onThread >= before - 1 && onThread <= after + 1
+                )
+            }
+
+            // both read System.nanoTime in milliseconds
+            assertEquals(System.nanoTime() / 1e6, threadClock!!.now(), 1.0)
+        } finally {
+            output.destroy()
+        }
+    }
+
+    @Test
+    fun mediaPlayersWithSynthesizerGetTheDefaultSoundFontOnceHeld() {
+        assertEquals(1, defaultSoundFontLoads(PlayerMode.EnabledBackingTrackWithSynthesizer))
+        assertEquals(1, defaultSoundFontLoads(PlayerMode.EnabledExternalMediaWithSynthesizer))
+        assertEquals(0, defaultSoundFontLoads(PlayerMode.EnabledBackingTrack))
+        assertEquals(0, defaultSoundFontLoads(PlayerMode.EnabledExternalMedia))
+    }
+
+    /** The sound fonts loaded into a media player created as the Android facade creates it. */
+    private fun defaultSoundFontLoads(mode: PlayerMode): Int {
+        val loop = NativeSynthTestLoop()
+        val outputs = JavaSynthPlayerOutputFactory(loop::post) { _, _ -> null }
+        val settings = Settings()
+        settings.player.playerMode = mode
+        var reads = 0
+        val player = MediaPlayerSoundFont.loadWhenReady(
+            SynthPlayerFactory.createExternalPlayer(outputs, ExternalMediaSynthOutput(), settings),
+            settings,
+            loop::post
+        ) {
+            reads++
+            NativeSynthTestRig.soundFont()
+        }
+        var loaded = 0
+        player.soundFontLoaded.on { loaded++ }
+        try {
+            assertTrue("a media player is ready when created", player.isReady)
+            assertEquals("the sound font loads before the caller holds the player", 0, reads)
+            if (mode == PlayerMode.EnabledBackingTrackWithSynthesizer ||
+                mode == PlayerMode.EnabledExternalMediaWithSynthesizer
+            ) {
+                assertTrue("no sound font loaded", loop.runUntil { loaded > 0 })
+            }
+            loop.runFor(100)
+            assertEquals(reads, loaded)
+            return loaded
+        } finally {
+            player.destroy()
+            loop.runFor(50)
+        }
     }
 
     @Test

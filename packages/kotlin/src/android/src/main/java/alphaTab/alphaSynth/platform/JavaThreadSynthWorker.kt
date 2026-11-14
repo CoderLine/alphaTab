@@ -41,7 +41,9 @@ internal class JavaThreadSynthWorker(
     public val sink: SpscAudioSink = SpscAudioSink(sampleRate, bufferTimeMilliseconds)
 
     /** The hosted handler. Only touch it from the worker thread. */
-    public val handler: SynthWorkerHandler = SynthWorkerHandler(VorbisDecoder())
+    public val handler: SynthWorkerHandler = SynthWorkerHandler(VorbisDecoder()).also {
+        it.clock = NanoTimeSynthClock
+    }
 
     /** Called on the worker thread when the handler throws. */
     @Volatile

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Platform;
@@ -158,14 +157,12 @@ internal sealed class ManagedSynthPlayerOutputFactory : ISynthPlayerOutputFactor
 }
 
 /// <summary>
-/// The .NET clock of a player following a media: the time of <see cref="Stopwatch"/>, which all
-/// threads of the process share, and a timer whose ticks are posted to the UI thread. Start and stop
+/// The .NET clock of a player following a media: the time of <see cref="StopwatchSynthClock"/>, which
+/// the synthesis threads read too, and a timer whose ticks are posted to the UI thread. Start and stop
 /// are called on the UI thread; a tick posted before a stop or restart is dropped when it runs.
 /// </summary>
 internal sealed class ManagedPlayerClock : IPlayerClock
 {
-    private static readonly double MillisecondsPerTimestamp = 1000.0 / Stopwatch.Frequency;
-
     private readonly Action<Action> _postToMain;
     private System.Threading.Timer? _timer;
     private int _generation;
@@ -178,7 +175,7 @@ internal sealed class ManagedPlayerClock : IPlayerClock
 
     public double Now()
     {
-        return Stopwatch.GetTimestamp() * MillisecondsPerTimestamp;
+        return StopwatchSynthClock.Milliseconds();
     }
 
     public void StartTicking(double intervalMs, Action onTick)

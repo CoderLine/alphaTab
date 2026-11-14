@@ -1,6 +1,7 @@
 package alphaTab.platform.android
 
 import alphaTab.alphaSynth.platform.JavaThreadSynthOutput
+import alphaTab.alphaSynth.platform.NanoTimeSynthClock
 import alphaTab.alphaSynth.platform.SpscAudioSink
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
 import alphaTab.alphaSynth.player.SynthOutputDevice
@@ -42,8 +43,12 @@ internal interface ISynthAudioDevice : AutoCloseable {
 @kotlin.ExperimentalUnsignedTypes
 internal class JavaSynthPlayerOutput(
     val output: JavaThreadSynthOutput,
-    private var device: ISynthAudioDevice?
+    device: ISynthAudioDevice?
 ) : ISynthPlayerOutput {
+    /** Read by device selection, which may run on another thread than [destroy]. */
+    @Volatile
+    private var device: ISynthAudioDevice? = device
+
     override val sampleRate: Double
         get() = output.sampleRate
 
@@ -130,9 +135,9 @@ internal class JavaSynthPlayerOutputFactory(
 }
 
 /**
- * The JVM clock of a player following a media: the time of [System.nanoTime], which all threads of
- * the process share, and a scheduled tick posted to the UI thread. Start and stop are called on the
- * UI thread; a tick posted before a stop or restart is dropped when it runs.
+ * The JVM clock of a player following a media: the time of [NanoTimeSynthClock], which the
+ * synthesis threads read too, and a scheduled tick posted to the UI thread. Start and stop are
+ * called on the UI thread; a tick posted before a stop or restart is dropped when it runs.
  *
  * @param postToMain Runs an action on the UI thread, asynchronously.
  */
@@ -152,7 +157,7 @@ internal class JavaPlayerClock(private val postToMain: (() -> Unit) -> Unit) : I
     private var generation: Int = 0
     private var future: ScheduledFuture<*>? = null
 
-    override fun now(): Double = System.nanoTime() / 1_000_000.0
+    override fun now(): Double = NanoTimeSynthClock.milliseconds()
 
     override fun startTicking(intervalMs: Double, onTick: () -> Unit) {
         stopTicking()

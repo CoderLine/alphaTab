@@ -34,11 +34,11 @@ Auditioning a beat during active playback is safe: the song keeps playing and th
 
 ## Auditions in backing-track and external-media mode
 
-Auditions need a loaded SoundFont in every player mode. In synthesized mode the player loads one anyway. In backing-track and external-media mode alphaTab loads none on its own: call [`loadSoundFont`](/docs/reference/api/loadsoundfont) once, and the first audition then starts a separate synthesizer output for the auditions while the media keeps playing. Without a SoundFont, `playBeat` and `playNote` log a warning and play nothing.
+Auditions need a loaded SoundFont in every player mode. In synthesized mode, and in the modes that play the synthesizer together with the media (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`), the player loads one anyway, and the auditions play on the synthesizer output of the song. In backing-track and external-media mode alphaTab loads none on its own: call [`loadSoundFont`](/docs/reference/api/loadsoundfont) once, and the first audition then starts a separate synthesizer output for the auditions while the media keeps playing. Without a SoundFont, `playBeat` and `playNote` log a warning and play nothing.
 
 ## Releasing the audition resources
 
-alphaTab keeps the synthesizer of the auditions between calls, and in backing-track and external-media mode also its audio output. It releases them [`player.oneTimeSynthesizerIdleTimeoutInMilliseconds`](/docs/reference/settings/player/onetimesynthesizeridletimeoutinmilliseconds) after the last audition (one minute by default, `-1` keeps them), or when you call [`releaseOneTimeSynthesizer()`](/docs/reference/api/releaseonetimesynthesizer). The next audition creates them again.
+alphaTab keeps the synthesizer of the auditions between calls, and in backing-track and external-media mode also its audio output; in the modes that play the synthesizer with the media, the output stays for the song and only the synthesizer of the auditions is released. It releases them [`player.oneTimeSynthesizerIdleTimeoutInMilliseconds`](/docs/reference/settings/player/onetimesynthesizeridletimeoutinmilliseconds) after the last audition (one minute by default, `-1` keeps them), or when you call [`releaseOneTimeSynthesizer()`](/docs/reference/api/releaseonetimesynthesizer). The next audition creates them again.
 
 ## Show it in code
 

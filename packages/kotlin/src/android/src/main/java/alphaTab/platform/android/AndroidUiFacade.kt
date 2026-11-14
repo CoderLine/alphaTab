@@ -187,15 +187,22 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
     override fun createWorkerPlayer(): IAlphaSynth {
         val player = SynthPlayerFactory.createPlayer(_synthOutputs, api.settings)
         player.ready.on {
-            val soundFont = openDefaultSoundFont()
-            val bos = ByteArrayOutputStream()
-            soundFont.use {
-                soundFont.copyTo(bos)
-                player.loadSoundFont(Uint8Array(bos.toByteArray().toUByteArray()), false)
-            }
+            player.loadSoundFont(readDefaultSoundFont(), false)
         }
         return player
     }
+
+    private fun readDefaultSoundFont(): Uint8Array {
+        val bos = ByteArrayOutputStream()
+        openDefaultSoundFont().use {
+            it.copyTo(bos)
+        }
+        return Uint8Array(bos.toByteArray().toUByteArray())
+    }
+
+    /** A player following a media; plays the song with the default sound font in the mixed player modes. */
+    private fun withDefaultSoundFont(player: IAlphaSynth): IAlphaSynth =
+        MediaPlayerSoundFont.loadWhenReady(player, api.settings, this::postToUIThread, this::readDefaultSoundFont)
 
     override fun createWorkerAudioExporter(synth: IAlphaSynth?): IAudioExporterWorker {
         return SynthPlayerFactory.createAudioExporter(_synthOutputs, synth)
@@ -524,10 +531,14 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
 
     override fun createBackingTrackPlayer(): IAlphaSynth {
         val output = AndroidBackingTrackSynthOutput(_renderWrapper.context, this::beginInvoke)
-        return SynthPlayerFactory.createExternalPlayer(_synthOutputs, output, api.settings, output.mediaEnded)
+        return withDefaultSoundFont(
+            SynthPlayerFactory.createExternalPlayer(_synthOutputs, output, api.settings, output.mediaEnded)
+        )
     }
 
     override fun createExternalMediaPlayer(): IAlphaSynth {
-        return SynthPlayerFactory.createExternalPlayer(_synthOutputs, ExternalMediaSynthOutput(), api.settings)
+        return withDefaultSoundFont(
+            SynthPlayerFactory.createExternalPlayer(_synthOutputs, ExternalMediaSynthOutput(), api.settings)
+        )
     }
 }

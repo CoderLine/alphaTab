@@ -678,6 +678,86 @@ public class NativeSynthPlayerTests
     }
 
     [TestMethod]
+    public void SynthesisThreadClockAgreesWithThePlayerClock()
+    {
+        var loop = new NativeSynthTestLoop();
+        var outputs = new ManagedSynthPlayerOutputFactory(loop.Post, (_, _) => null);
+        var uiClock = outputs.CreateClock();
+        var output = (ManagedSynthPlayerOutput)outputs.CreateAudioOutput(new Settings());
+        try
+        {
+            var threadClock = output.Output.Worker.Handler.Clock;
+            Assert.IsNotNull(threadClock, "the synthesis thread gives its handler no clock");
+            for (var i = 0; i < 20; i++)
+            {
+                var before = uiClock.Now();
+                var onThread = double.NaN;
+                var reader = new System.Threading.Thread(() => onThread = threadClock!.Now());
+                reader.Start();
+                reader.Join();
+                var after = uiClock.Now();
+                Assert.IsTrue(onThread >= before - 1 && onThread <= after + 1,
+                    $"thread clock {onThread} outside the UI clock's {before}..{after}");
+            }
+
+            // both read Stopwatch time in milliseconds
+            var stopwatchMs = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
+            Assert.AreEqual(stopwatchMs, threadClock!.Now(), 1);
+        }
+        finally
+        {
+            output.Destroy();
+        }
+    }
+
+    [TestMethod]
+    public void MediaPlayersWithSynthesizerGetTheDefaultSoundFontOnceHeld()
+    {
+        Assert.AreEqual(1, DefaultSoundFontLoads(PlayerMode.EnabledBackingTrackWithSynthesizer));
+        Assert.AreEqual(1, DefaultSoundFontLoads(PlayerMode.EnabledExternalMediaWithSynthesizer));
+        Assert.AreEqual(0, DefaultSoundFontLoads(PlayerMode.EnabledBackingTrack));
+        Assert.AreEqual(0, DefaultSoundFontLoads(PlayerMode.EnabledExternalMedia));
+    }
+
+    /// <summary>The sound fonts loaded into a media player created as the .NET facade creates it.</summary>
+    private static int DefaultSoundFontLoads(PlayerMode mode)
+    {
+        var loop = new NativeSynthTestLoop();
+        var outputs = new ManagedSynthPlayerOutputFactory(loop.Post, (_, _) => null);
+        var settings = new Settings();
+        settings.Player.PlayerMode = mode;
+        var reads = 0;
+        var player = MediaPlayerSoundFont.LoadWhenReady(
+            SynthPlayerFactory.CreateExternalPlayer(outputs, new ExternalMediaSynthOutput(), settings),
+            settings, loop.Post, () =>
+            {
+                reads++;
+                return NativeSynthTestRig.SoundFont();
+            });
+        var loaded = 0;
+        player.SoundFontLoaded.On(() => loaded++);
+        try
+        {
+            Assert.IsTrue(player.IsReady, "a media player is ready when created");
+            Assert.AreEqual(0, reads, "the sound font loads before the caller holds the player");
+            if (mode == PlayerMode.EnabledBackingTrackWithSynthesizer ||
+                mode == PlayerMode.EnabledExternalMediaWithSynthesizer)
+            {
+                Assert.IsTrue(loop.RunUntil(() => loaded > 0), "no sound font loaded");
+            }
+
+            loop.RunFor(100);
+            Assert.AreEqual(reads, loaded);
+            return loaded;
+        }
+        finally
+        {
+            player.Destroy();
+            loop.RunFor(50);
+        }
+    }
+
+    [TestMethod]
     public void BackingTrackPlayerMovesBetweenMediaUpdatesUntilDestroyed()
     {
         var loop = new NativeSynthTestLoop();

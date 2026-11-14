@@ -90,7 +90,6 @@ export type AlphaSynthWorkerMessage =
     // ─── main → worker (external-media sync) ────────────────────────
     | { cmd: 'alphasynth.setPlaybackMode'; mode: number }
     | { cmd: 'alphasynth.externalTimeUpdate'; timeMs: number }
-    | { cmd: 'alphasynth.setExternalRate'; rate: number }
     | { cmd: 'alphasynth.setBackingTrackDuration'; durationMs: number }
     | { cmd: 'alphasynth.updateSyncPoints'; syncPoints: BackingTrackSyncPoint[] }
     // the line a handler in `PlaybackMode.ExternalClockMixed` follows

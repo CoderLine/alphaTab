@@ -12,7 +12,7 @@ import { SinceBadge } from '@site/src/components/SinceBadge';
 alphaTab can be synchronized with an external audio or video backing track. You can either use Guitar Pro 8 files with an audio track or synchronize alphaTab with an external media using the 
 [Media Sync Editor in the Playground](/playground).
 
-At this point alphaTab cannot mix the synthesized audio and a backing track together, therefore only either audio will be heard. Using the synchronization information embedded in the data model,
+In backing-track and external-media mode only the media is heard. Since 1.10, `PlayerMode.EnabledBackingTrackWithSynthesizer` and `PlayerMode.EnabledExternalMediaWithSynthesizer` let the synthesizer play the score together with the media, see [Backing-track audio](/docs/features/play-sync/backing-track-audio#with-the-synthesizer). Using the synchronization information embedded in the data model,
 alphaTab can then place the cursor correctly as an external media is taking over the audio.
 
 ### Audio Backing Track 

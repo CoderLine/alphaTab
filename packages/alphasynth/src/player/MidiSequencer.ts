@@ -73,7 +73,6 @@ export class MidiSequencer {
      * pitch-bend, tempo, etc.) still reach the synth so the channel model
      * stays in sync with the MIDI stream, without changing `ISynthesizer`.
      */
-    private _noteOnEnabled: boolean = true;
     /** Key shift added to note keys at dispatch; null = none. */
     private _transposition: ChannelTransposition | null = null;
 
@@ -168,21 +167,6 @@ export class MidiSequencer {
 
     get playbackSpeed(): number {
         return this._playbackSpeed;
-    }
-
-    /**
-     * Enables or disables `noteOn` forwarding to the synthesizer during
-     * event dispatch. Channel-state events (CC, program, pitch-bend, tempo)
-     * continue to reach the synth regardless of this flag, so seek / resume
-     * after the flag is flipped back on sees a correctly-configured channel
-     * model.
-     */
-    setNoteOnEnabled(enabled: boolean): void {
-        this._noteOnEnabled = enabled;
-    }
-
-    get noteOnEnabled(): boolean {
-        return this._noteOnEnabled;
     }
 
     /**
@@ -745,12 +729,7 @@ export class MidiSequencer {
     private _dispatch(synth: ISynthesizer, ev: MidiEvent): void {
         switch (ev.type) {
             case 'noteOn':
-                // External-clock mute: skip voice allocation but keep every
-                // other state-bearing event so CC / program / pitch-bend
-                // channel state stays in sync with the MIDI stream.
-                if (this._noteOnEnabled) {
-                    synth.noteOn(ev.channel, ev.key + this._keyShift(ev.channel), ev.velocity);
-                }
+                synth.noteOn(ev.channel, ev.key + this._keyShift(ev.channel), ev.velocity);
                 break;
             case 'noteOff':
                 synth.noteOff(ev.channel, ev.key + this._keyShift(ev.channel));

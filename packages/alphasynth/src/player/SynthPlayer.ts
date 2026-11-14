@@ -760,15 +760,6 @@ export class SynthPlayer {
     }
 
     /**
-     * Reports a playback-rate change of the media. Informational: the media
-     * time-stretches itself and the {@link PlaybackTimeline} measures the
-     * media's rate from its times.
-     */
-    setExternalRate(rate: number): void {
-        this._send({ cmd: 'alphasynth.setExternalRate', rate });
-    }
-
-    /**
      * Informs the receiver of the media's total length in ms. Used by the tail
      * interval of the piecewise-linear sync-point map — past the last anchor,
      * {@link SyncPointMath} interpolates from the last sync point to
