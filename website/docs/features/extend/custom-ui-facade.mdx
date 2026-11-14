@@ -50,12 +50,29 @@ The full interface has around thirty members. This sketch outlines the skeleton 
 ```ts
 import * as alphaTab from '@coderline/alphatab/core';
 
+// alphaTab exports only the event interfaces; a facade brings its own emitter.
+class SimpleEventEmitter implements alphaTab.IEventEmitter {
+  private _listeners: (() => void)[] = [];
+  public on(value: () => void): () => void {
+    this._listeners.push(value);
+    return () => this.off(value);
+  }
+  public off(value: () => void): void {
+    this._listeners = this._listeners.filter(l => l !== value);
+  }
+  public trigger(): void {
+    for (const l of this._listeners) {
+      l();
+    }
+  }
+}
+
 class CustomUiFacade implements alphaTab.platform.IUiFacade<alphaTab.Settings> {
   public readonly rootContainer: alphaTab.platform.IContainer;
   public readonly areWorkersSupported = false;
   public readonly resizeThrottle = 10;
-  public readonly canRenderChanged = new alphaTab.EventEmitter();
-  public readonly rootContainerBecameVisible = new alphaTab.EventEmitter();
+  public readonly canRenderChanged = new SimpleEventEmitter();
+  public readonly rootContainerBecameVisible = new SimpleEventEmitter();
 
   private _api!: alphaTab.AlphaTabApiBase<alphaTab.Settings>;
 

@@ -941,8 +941,8 @@ export class SynthWorkerHandler {
         } else if (synthDeltaMs > 0) {
             // Small forward delta: advance the sequencer by the equivalent
             // number of *true-synth-samples*. Dispatching via advance lets
-            // Phase-2 MIDI-event subscribers observe CC/program events in
-            // natural order. Sequencer speed is locked at 1.0 in external
+            // MIDI-event subscribers observe CC/program events in natural
+            // order. Sequencer speed is locked at 1.0 in external
             // mode so the advance math is unambiguous.
             const samples = Math.round((synthDeltaMs / 1000) * this._sampleRate);
             if (samples > 0) {

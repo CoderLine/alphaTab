@@ -45,21 +45,33 @@ export class AlphaSynth implements IAlphaSynth {
     private _soundFontLoadFailures: number = 0;
     private _destroyed: boolean = false;
 
+    /** @inheritdoc */
     public readonly ready: IEventEmitter;
+    /** @inheritdoc */
     public readonly readyForPlayback: IEventEmitter;
+    /** @inheritdoc */
     public readonly finished: IEventEmitter;
+    /** @inheritdoc */
     public readonly soundFontLoaded: IEventEmitter;
+    /** @inheritdoc */
     public readonly soundFontLoadFailed: IEventEmitterOfT<Error>;
+    /** @inheritdoc */
     public readonly midiLoaded: IEventEmitterOfT<PositionChangedEventArgs>;
+    /** @inheritdoc */
     public readonly midiLoadFailed: IEventEmitterOfT<Error>;
+    /** @inheritdoc */
     public readonly stateChanged: IEventEmitterOfT<PlayerStateChangedEventArgs>;
+    /** @inheritdoc */
     public readonly positionChanged: IEventEmitterOfT<PositionChangedEventArgs>;
+    /** @inheritdoc */
     public readonly midiEventsPlayed: IEventEmitterOfT<MidiEventsPlayedEventArgs>;
+    /** @inheritdoc */
     public readonly playbackRangeChanged: IEventEmitterOfT<PlaybackRangeChangedEventArgs>;
 
     /**
      * Initializes a new instance of the {@link AlphaSynth} class.
      * @param output The output to use for playing the generated samples.
+     * @param bufferTimeInMilliseconds The amount of audio, in milliseconds, the output is opened to buffer.
      */
     public constructor(output: ISynthOutput, bufferTimeInMilliseconds: number) {
         this._output = output;
@@ -99,22 +111,27 @@ export class AlphaSynth implements IAlphaSynth {
         output.open(bufferTimeInMilliseconds);
     }
 
+    /** @inheritdoc */
     public get output(): ISynthOutput {
         return this._output;
     }
 
+    /** @inheritdoc */
     public get isReady(): boolean {
         return this._player.isReady;
     }
 
+    /** @inheritdoc */
     public get isReadyForPlayback(): boolean {
         return this._player.isReadyForPlayback;
     }
 
+    /** @inheritdoc */
     public get state(): PlayerState {
         return this._player.state;
     }
 
+    /** @inheritdoc */
     public get logLevel(): LogLevel {
         return this._player.logLevel;
     }
@@ -123,6 +140,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.logLevel = value;
     }
 
+    /** @inheritdoc */
     public get masterVolume(): number {
         return this._player.masterVolume;
     }
@@ -131,6 +149,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.masterVolume = value;
     }
 
+    /** @inheritdoc */
     public get metronomeVolume(): number {
         return this._player.metronomeVolume;
     }
@@ -139,6 +158,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.metronomeVolume = value;
     }
 
+    /** @inheritdoc */
     public get countInVolume(): number {
         return this._player.countInVolume;
     }
@@ -147,6 +167,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.countInVolume = value;
     }
 
+    /** @inheritdoc */
     public get midiEventsPlayedFilter(): MidiEventType[] {
         return this._player.midiEventsPlayedFilter;
     }
@@ -155,6 +176,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.midiEventsPlayedFilter = value;
     }
 
+    /** @inheritdoc */
     public get playbackSpeed(): number {
         return this._player.playbackSpeed;
     }
@@ -163,14 +185,17 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.playbackSpeed = value;
     }
 
+    /** @inheritdoc */
     public get loadedMidiInfo(): PositionChangedEventArgs | undefined {
         return this._player.loadedMidiInfo;
     }
 
+    /** @inheritdoc */
     public get currentPosition(): PositionChangedEventArgs {
         return this._player.currentPosition;
     }
 
+    /** @inheritdoc */
     public get tickPosition(): number {
         return this._player.tickPosition;
     }
@@ -179,6 +204,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.tickPosition = value;
     }
 
+    /** @inheritdoc */
     public get timePosition(): number {
         return this._player.timePosition;
     }
@@ -187,6 +213,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.timePosition = value;
     }
 
+    /** @inheritdoc */
     public get playbackRange(): PlaybackRange | null {
         return this._player.playbackRange;
     }
@@ -195,6 +222,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.playbackRange = value;
     }
 
+    /** @inheritdoc */
     public get isLooping(): boolean {
         return this._player.isLooping;
     }
@@ -203,6 +231,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._player.isLooping = value;
     }
 
+    /** @inheritdoc */
     public destroy(): void {
         if (this._destroyed) {
             return;
@@ -214,6 +243,7 @@ export class AlphaSynth implements IAlphaSynth {
         this._output.destroy();
     }
 
+    /** @inheritdoc */
     public play(): boolean {
         const accepted = this._player.play();
         if (accepted) {
@@ -223,10 +253,12 @@ export class AlphaSynth implements IAlphaSynth {
         return accepted;
     }
 
+    /** @inheritdoc */
     public pause(): void {
         this._player.pause();
     }
 
+    /** @inheritdoc */
     public playPause(): void {
         if (this.state !== PlayerState.Paused) {
             this.pause();
@@ -235,21 +267,25 @@ export class AlphaSynth implements IAlphaSynth {
         }
     }
 
+    /** @inheritdoc */
     public stop(): void {
         this._player.stop();
     }
 
+    /** @inheritdoc */
     public playOneTimeMidiFile(midi: MidiFile): void {
         this._player.playOneTimeMidiFile(midi);
         this._output.activate();
         this._output.play();
     }
 
+    /** @inheritdoc */
     public resetSoundFonts(): void {
         this._soundFonts.splice(0, this._soundFonts.length);
         this._player.resetSoundFonts();
     }
 
+    /** @inheritdoc */
     public loadSoundFont(data: Uint8Array, append: boolean): void {
         const failures = this._soundFontLoadFailures;
         this._player.loadSoundFont(data, append);
@@ -261,38 +297,47 @@ export class AlphaSynth implements IAlphaSynth {
         }
     }
 
+    /** @inheritdoc */
     public loadMidiFile(midi: MidiFile): void {
         this._player.loadMidiFile(midi);
     }
 
+    /** @inheritdoc */
     public loadBackingTrack(_score: Score): void {
         // synthesized playback has no backing track
     }
 
+    /** @inheritdoc */
     public updateSyncPoints(_syncPoints: BackingTrackSyncPoint[]): void {
         // synthesized playback follows the sheet timing
     }
 
+    /** @inheritdoc */
     public applyTranspositionPitches(transpositionPitches: Map<number, number>): void {
         this._player.applyTranspositionPitches(transpositionPitches);
     }
 
+    /** @inheritdoc */
     public setChannelTranspositionPitch(channel: number, semitones: number): void {
         this._player.setChannelTranspositionPitch(channel, semitones);
     }
 
+    /** @inheritdoc */
     public setChannelMute(channel: number, mute: boolean): void {
         this._player.setChannelMute(channel, mute);
     }
 
+    /** @inheritdoc */
     public resetChannelStates(): void {
         this._player.resetChannelStates();
     }
 
+    /** @inheritdoc */
     public setChannelSolo(channel: number, solo: boolean): void {
         this._player.setChannelSolo(channel, solo);
     }
 
+    /** @inheritdoc */
     public setChannelVolume(channel: number, volume: number): void {
         this._player.setChannelVolume(channel, volume);
     }
@@ -300,7 +345,7 @@ export class AlphaSynth implements IAlphaSynth {
     /**
      * Creates a new audio exporter, initialized with the given data.
      * @param options The export options to use.
-     * The track volume and transposition pitches must lists must be filled with midi channels.
+     * The track volumes and transposition pitches must be keyed by MIDI channel.
      * Without sound fonts in the options, the sound fonts loaded into this synthesizer are used.
      * @param midi The midi file to use.
      * @param syncPoints The sync points to use
@@ -371,7 +416,7 @@ export interface IAlphaSynthAudioExporter {
 }
 
 /**
- * A audio exporter allowing streaming synthesis of audio samples with a fixed configuration.
+ * An audio exporter allowing streaming synthesis of audio samples with a fixed configuration.
  *
  * @remarks
  * The exporter renders in the calling thread. The settings take effect in {@link setup},
@@ -390,6 +435,10 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
     private _midi: SynthMidiConverter | null = null;
     private _core: AudioExporterCore | null = null;
 
+    /**
+     * Initializes a new instance of the {@link AlphaSynthAudioExporter} class.
+     * @param options The export options to use.
+     */
     constructor(options: AudioExportOptions) {
         this._options = options;
     }

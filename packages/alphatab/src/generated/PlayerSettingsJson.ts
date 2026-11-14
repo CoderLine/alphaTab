@@ -316,10 +316,12 @@ export interface PlayerSettingsJson {
      * @since 1.9.0
      * @defaultValue `10`
      * @category Player
-     * @deprecated The synthesizer reports the played position itself; this setting has no effect.
+     * @deprecated The synthesizer reports the played position itself, at a fixed interval of 50 milliseconds
+     * of played audio; this setting has no effect.
      * @remarks
      * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
-     * configurations stay valid.
+     * configurations stay valid. In backing-track and external-media mode the position follows each media
+     * time update instead.
      */
     positionUpdateIntervalInMilliseconds?: number;
 }
