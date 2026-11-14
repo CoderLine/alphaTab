@@ -1,9 +1,13 @@
+import { AttributionPosition, AttributionSide } from '@coderline/alphatab/DisplaySettings';
+import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import type { EffectBand, EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
 import { EffectBarGlyphSizing } from '@coderline/alphatab/rendering/EffectBarGlyphSizing';
+import { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
@@ -111,15 +115,7 @@ class AttributionTestRun {
         expect(owner.staff!.isFirstInSystem).toBe(true);
         expect(owner.lastBar.index).toBe(expectedBarIndex === -1 ? firstSystem.lastBarIndex : expectedBarIndex);
 
-        const marks = this.markPaths();
-        expect(marks.size).toBe(1);
-        for (const [id, paths] of marks) {
-            expect(paths.length).toBe(1);
-            const e = this.results.get(id)!;
-            expect(e.firstMasterBarIndex).not.toBe(-1);
-            expect(e.lastMasterBarIndex).toBe(owner.lastBar.index);
-            expect(AttributionTestRun.minX(paths[0])).toBeGreaterThanOrEqual(0);
-        }
+        this.expectSinglePath(owner);
 
         const glyph = owner.attribution!;
         const staff: RenderStaff = owner.staff!;
@@ -130,6 +126,44 @@ class AttributionTestRun {
             owner.staffTopClearance + AttributionTestRun.gap(owner) - 0.01
         );
         return owner;
+    }
+
+    /** Expects the logo in exactly one path, in the partial holding the bar that carries it. */
+    public expectSinglePath(owner: BarRendererBase): void {
+        const marks = this.markPaths();
+        expect(marks.size).toBe(1);
+        for (const [id, paths] of marks) {
+            expect(paths.length).toBe(1);
+            const e = this.results.get(id)!;
+            expect(e.firstMasterBarIndex).not.toBe(-1);
+            expect(e.firstMasterBarIndex).toBeLessThanOrEqual(owner.bar.index);
+            expect(e.lastMasterBarIndex).toBeGreaterThanOrEqual(owner.lastBar.index);
+            expect(AttributionTestRun.minX(paths[0])).toBeGreaterThanOrEqual(0);
+        }
+    }
+
+    /**
+     * Expects exactly one attribution, below the last visible staff of the first system, at its first bar.
+     */
+    public expectSingleMarkBelow(): BarRendererBase {
+        const owner = this.singleOwner();
+        const firstSystem = this.renderer.layout!.systems[0];
+        const staff: RenderStaff = owner.staff!;
+        expect(staff.system).toBe(firstSystem);
+        const visible = firstSystem.allStaves.filter(st => st.isVisible);
+        expect(staff).toBe(visible[visible.length - 1]);
+        expect(owner.index).toBe(0);
+        expect(owner.attribution!.x).toBe(0);
+        this.expectSinglePath(owner);
+        expect(AttributionTestRun.markTopBelow(owner)).toBeGreaterThanOrEqual(
+            owner.staffBottomClearance + AttributionTestRun.gap(owner) - 0.01
+        );
+        return owner;
+    }
+
+    /** The distance of the mark's top below the renderer height. */
+    public static markTopBelow(owner: BarRendererBase): number {
+        return owner.attribution!.y - owner.height;
     }
 
     public static markBottom(owner: BarRendererBase): number {
@@ -169,6 +203,11 @@ class AttributionTestRun {
     }
 }
 
+function endAbove(settings: Settings): void {
+    settings.display.attributionPosition = AttributionPosition.FirstSystemEnd;
+    settings.display.attributionSide = AttributionSide.Above;
+}
+
 describe('AttributionTests', () => {
     // songs up to 10 bars are rendered without attribution
     const filler = ' | :4 r r r r'.repeat(10);
@@ -190,6 +229,8 @@ describe('AttributionTests', () => {
             runSettings.core.engine = 'svg';
             runSettings.core.enableLazyLoading = false;
         }
+        // this suite covers the mark at the end of the first system, above it (the 1.9 placement)
+        endAbove(runSettings);
         const score = await VisualTestHelper.loadTex(tex, runSettings, configure);
         const run = new AttributionTestRun(runSettings);
         run.renderer.width = 700;
@@ -231,17 +272,17 @@ describe('AttributionTests', () => {
             const run = await render(fourBars, (s, _score) => {
                 s.display.layoutMode = mode;
             });
-            // horizontal: end of the first partial of 10 bars
-            run.expectSingleMark(mode === LayoutMode.Horizontal ? 9 : -1);
+            // horizontal: no system end, the first bar
+            run.expectSingleMark(mode === LayoutMode.Horizontal ? 0 : -1);
         }
     });
 
-    it('horizontal-end-of-first-partial', async () => {
+    it('horizontal-first-bar-whatever-the-partials', async () => {
         const run = await render(fourBars, (s, _score) => {
             s.display.layoutMode = LayoutMode.Horizontal;
             s.display.barCountPerPartial = 2;
         });
-        run.expectSingleMark(1);
+        run.expectSingleMark(0);
         for (const [id, _] of run.markPaths()) {
             expect(run.results.get(id)!.firstMasterBarIndex).toBe(0);
         }
@@ -392,7 +433,7 @@ describe('AttributionTests', () => {
         VisualTestHelper.prepareSettingsForTest(settings);
         settings.display.barsPerRow = 2;
         const run = await render(
-            `:4 C4 D4 E4 F4 | C4 D4 E4{txt "abcdefghijkl"} F4 ${filler}`,
+            `:4 C4 D4 E4 F4 | C4 D4 E4{txt "abcdefghijklmnopqr"} F4 ${filler}`,
             undefined,
             undefined,
             settings
@@ -425,29 +466,36 @@ describe('AttributionTests', () => {
     });
 
     it('no-gap-to-lower-neighbour', async () => {
-        // a stem top just left of the mark, but lower than the mark: nothing to keep clear of
+        // a stem top just left of the mark, but lower than the mark: nothing to keep clear of. Labels of growing
+        // length move the left edge of the mark in steps smaller than the gap, across the stems before it.
         await VisualTestHelper.prepareAlphaSkia();
-        const settings = new Settings();
-        VisualTestHelper.prepareSettingsForTest(settings);
-        const score = ScoreLoader.loadScoreFromBytes(
-            await TestPlatform.loadFile('test-data/musicxml-testsuite/22a-Noteheads.xml'),
-            settings
-        );
-        const run = new AttributionTestRun(settings);
-        run.renderer.width = 1300;
-        run.renderer.renderScore(score, [0]);
-        const owner = run.singleOwner();
-        const glyph = owner.attribution!;
-        const gap = AttributionTestRun.gap(owner);
-        const markLeft = owner.x + glyph.x;
-        const markRight = markLeft + glyph.width;
-        const sky = owner.staff!.systemSkyline.upSky;
-        const markBottom = AttributionTestRun.markBottom(owner);
-        // the skyline includes the mark itself, so look at the neighbourhood only
-        expect(sky.maxHeightInRange(markLeft - gap, markLeft)).toBeGreaterThan(0);
-        expect(sky.maxHeightInRange(markLeft - gap, markLeft)).toBeLessThan(markBottom);
-        expect(markBottom).toBeLessThan(sky.maxHeightInRange(markLeft - gap, markLeft) + gap);
-        expect(markRight).toBeGreaterThan(markLeft);
+        let cases = 0;
+        for (let length = 0; length <= 30; length++) {
+            const settings = new Settings();
+            VisualTestHelper.prepareSettingsForTest(settings);
+            endAbove(settings);
+            settings.display.attributionLabel = 'i'.repeat(length);
+            const score = ScoreLoader.loadScoreFromBytes(
+                await TestPlatform.loadFile('test-data/musicxml-testsuite/22a-Noteheads.xml'),
+                settings
+            );
+            const run = new AttributionTestRun(settings);
+            run.renderer.width = 1300;
+            run.renderer.renderScore(score, [0]);
+            const owner = run.singleOwner();
+            const glyph = owner.attribution!;
+            const gap = AttributionTestRun.gap(owner);
+            const markLeft = owner.x + glyph.x;
+            const sky = owner.staff!.systemSkyline.upSky;
+            const markBottom = AttributionTestRun.markBottom(owner);
+            // the skyline includes the mark itself, so look at the neighbourhood only
+            const beside = sky.maxHeightInRange(markLeft - gap, markLeft);
+            if (beside > 0 && beside < markBottom) {
+                cases++;
+                expect(markBottom).toBeLessThan(beside + gap);
+            }
+        }
+        expect(cases).toBeGreaterThan(0);
     });
 
     it('repeat-count-below-mark', async () => {
@@ -549,8 +597,8 @@ describe('AttributionTests', () => {
         const run = await render(`:4 C4 D4 E4 F4 ${filler}`, (s, score) => {
             s.display.layoutMode = LayoutMode.Parchment;
             score.defaultSystemsLayout = 2;
-            score.masterBars[0].displayScale = 10;
-            score.tracks[0].staves[0].bars[0].displayScale = 10;
+            score.masterBars[0].displayScale = 25;
+            score.tracks[0].staves[0].bars[0].displayScale = 25;
         });
         const owner = run.expectSingleMark();
         expect(owner.attribution!.width).toBeGreaterThan(owner.width);
@@ -587,5 +635,288 @@ describe('AttributionTests', () => {
             run.expectSingleMark();
         }
         expect(run.renderer.layout!.height).toBe(initialHeight);
+    });
+});
+
+describe('AttributionPlacementTests', () => {
+    const filler = ' | :4 r r r r'.repeat(10);
+    const fourBars = `:4 C4 D4 E4 F4 | G4 A4 B4 C5 | C5 B4 A4 G4 | F4 E4 D4 C4 ${filler}`;
+    const bareTab = ' | :8 0.3 2.3 0.2 2.2 0.3 2.3 0.2 2.2'.repeat(12).substring(3);
+
+    async function render(
+        tex: string,
+        configure?: (settings: Settings, score: Score) => void,
+        trackIndexes?: number[]
+    ): Promise<AttributionTestRun> {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.core.enableLazyLoading = false;
+        const score = await VisualTestHelper.loadTex(tex, settings, configure);
+        const run = new AttributionTestRun(settings);
+        run.renderer.width = 700;
+        run.renderer.renderScore(score, trackIndexes ?? score.tracks.map(t => t.index));
+        return run;
+    }
+
+    /** Tab only, nothing outside the staff: no bar numbers, no dynamics. */
+    function bare(s: Settings): void {
+        s.display.staveProfile = StaveProfile.Tab;
+        s.notation.elements.set(NotationElement.BarNumber, false);
+        s.notation.elements.set(NotationElement.EffectDynamics, false);
+    }
+
+    it('default-first-bar-below', async () => {
+        const run = await render(fourBars);
+        expect(run.settings.display.attributionPosition).toBe(AttributionPosition.FirstBar);
+        expect(run.settings.display.attributionSide).toBe(AttributionSide.Below);
+        run.expectSingleMarkBelow();
+    });
+
+    it('default-below-lowest-staff', async () => {
+        const run = await render(`
+            \\track "A"
+            :4 C4 D4 E4 F4 | G4 A4 B4 C5 ${filler}
+            \\track "B"
+            :4 C3 D3 E3 F3 | G3 A3 B3 C4 ${filler}
+        `);
+        const owner = run.expectSingleMarkBelow();
+        expect(owner.bar.staff.track.index).toBe(1);
+    });
+
+    it('default-in-every-layout', async () => {
+        for (const mode of [LayoutMode.Page, LayoutMode.Parchment, LayoutMode.Horizontal]) {
+            const run = await render(fourBars, (s, _score) => {
+                s.display.layoutMode = mode;
+            });
+            run.expectSingleMarkBelow();
+        }
+    });
+
+    it('first-system-end-in-horizontal-is-first-bar', async () => {
+        const run = await render(fourBars, (s, _score) => {
+            s.display.layoutMode = LayoutMode.Horizontal;
+            s.display.attributionPosition = AttributionPosition.FirstSystemEnd;
+            s.display.barCountPerPartial = 3;
+        });
+        run.expectSingleMarkBelow();
+    });
+
+    it('first-system-end-below', async () => {
+        const run = await render(fourBars, (s, _score) => {
+            s.display.attributionPosition = AttributionPosition.FirstSystemEnd;
+            s.display.barsPerRow = 2;
+        });
+        const owner = run.singleOwner();
+        expect(owner.index).toBe(1);
+        expect(owner.x + owner.attribution!.x + owner.attribution!.width).toBeCloseTo(owner.x + owner.width, 5);
+        expect(AttributionTestRun.markTopBelow(owner)).toBeGreaterThan(0);
+    });
+
+    it('automatic-end-flips-below-high-notes', async () => {
+        // the last bar of the first system reaches high, below it there is room
+        const run = await render(
+            `:4 C4 D4 E4 F4 | :16 C6 D6 E6 F6 G6 A6 B6 C7 C7 C7 C7 C7 C7 C7 C7 C7 ${filler}`,
+            (s, _score) => {
+                s.display.attributionPosition = AttributionPosition.FirstSystemEnd;
+                s.display.attributionSide = AttributionSide.Automatic;
+                s.display.barsPerRow = 2;
+            }
+        );
+        const owner = run.singleOwner();
+        expect(owner.index).toBe(1);
+        expect(AttributionTestRun.markTopBelow(owner)).toBeGreaterThan(0);
+    });
+
+    it('automatic-end-stays-above-with-room', async () => {
+        // the tempo mark reserves height above the whole first system
+        const run = await render(`\\tempo 120 . ${fourBars}`, (s, _score) => {
+            s.display.attributionPosition = AttributionPosition.FirstSystemEnd;
+            s.display.attributionSide = AttributionSide.Automatic;
+            s.display.barsPerRow = 2;
+        });
+        const owner = run.singleOwner();
+        expect(owner.attribution!.y).toBeLessThan(0);
+        expect(owner.staff!.isFirstInSystem).toBe(true);
+    });
+
+    it('automatic-first-bar-flips-above', async () => {
+        // tab with nothing below the staff but the fret numbers; the bend in bar 2 reserves height above
+        const run = await render(`:4 3.3 5.2 7.1 0.6 | 5.3{b (0 4)} 5.2 7.1 0.6 ${filler}`, (s, _score) => {
+            bare(s);
+            s.notation.elements.set(NotationElement.BarNumber, true);
+            s.display.attributionSide = AttributionSide.Automatic;
+            // without padding below the system, only the fret numbers reserve height there
+            s.display.systemPaddingBottom = 0;
+        });
+        const owner = run.singleOwner();
+        expect(owner.index).toBe(0);
+        expect(owner.attribution!.y).toBeLessThan(0);
+    });
+
+    it('automatic-neither-side-goes-below', async () => {
+        const run = await render(bareTab, (s, _score) => {
+            s.display.attributionSide = AttributionSide.Automatic;
+            bare(s);
+        });
+        run.expectSingleMarkBelow();
+    });
+
+    it('below-uses-system-padding', async () => {
+        // bare tab reserves nothing below the staff: the mark reaches into the padding below the system
+        const run = await render(bareTab, (s, _score) => {
+            bare(s);
+        });
+        const owner = run.expectSingleMarkBelow();
+        const staff = owner.staff!;
+        const system = staff.system;
+        const outer = AttributionTestRun.markTopBelow(owner) + owner.attribution!.height;
+        expect(system.bottomPadding).toBeGreaterThan(0);
+        expect(staff.bottomOverflow).toBeLessThan(outer);
+        expect(staff.bottomOverflow).toBeGreaterThanOrEqual(Math.ceil(outer - system.bottomPadding));
+    });
+
+    it('settings-from-json', () => {
+        const settings = new Settings();
+        const display = new Map<string, unknown>();
+        display.set('attributionPosition', 'firstSystemEnd');
+        display.set('attributionSide', 'above');
+        display.set('attributionLabel', 'rendered by');
+        const raw = new Map<string, unknown>();
+        raw.set('display', display);
+        SettingsSerializer.fromJson(settings, raw);
+        expect(settings.display.attributionPosition).toBe(AttributionPosition.FirstSystemEnd);
+        expect(settings.display.attributionSide).toBe(AttributionSide.Above);
+        expect(settings.display.attributionLabel).toBe('rendered by');
+    });
+
+    it('label-painted-apart-from-logo', async () => {
+        const run = await render(fourBars, (s, _score) => {
+            s.display.attributionLabel = 'rendered by';
+        });
+        const owner = run.expectSingleMarkBelow();
+        expect(owner.attribution!.hasLabel).toBe(true);
+        const color = run.markColor;
+        let labels = 0;
+        for (const [_, e] of run.results) {
+            const svg = e.renderResult as string;
+            const at = svg.indexOf('>rendered by</text>');
+            if (at < 0) {
+                continue;
+            }
+            labels++;
+            const start = svg.substring(0, at).lastIndexOf('<text');
+            const tag = svg.substring(start, at + 1);
+            expect(tag.includes('class=')).toBe(false);
+            expect(tag.includes('id=')).toBe(false);
+            // neither neighbour of the label is the path holding the logo
+            const before = svg.substring(0, start);
+            const previous = before.substring(before.lastIndexOf('<'));
+            const after = svg.substring(at + '>rendered by</text>'.length);
+            const next = after.substring(0, after.indexOf('>') + 1);
+            expect(previous.startsWith('<path') && previous.includes(`fill="${color}"`)).toBe(false);
+            expect(next.startsWith('<path') && next.includes(`fill="${color}"`)).toBe(false);
+            expect(previous.startsWith('<g')).toBe(false);
+        }
+        expect(labels).toBe(1);
+        // the logo path carries nothing but its geometry and colour
+        for (const [_, e] of run.results) {
+            const svg = e.renderResult as string;
+            const chunks = svg.split('<path d="');
+            for (let i = 1; i < chunks.length; i++) {
+                const tagEnd = chunks[i].indexOf('/>');
+                const tail = chunks[i].substring(chunks[i].indexOf('"'), tagEnd);
+                if (tail.startsWith(`" fill="${color}"`)) {
+                    expect(tail).toBe(`" fill="${color}" style="stroke: none"`);
+                }
+            }
+        }
+    });
+
+    it('label-own-line', async () => {
+        const inline = await render(fourBars, (s, _score) => {
+            s.display.attributionLabel = 'rendered by';
+        });
+        const ownLine = await render(fourBars, (s, _score) => {
+            s.display.attributionLabel = 'rendered by\n';
+        });
+        const a = inline.expectSingleMarkBelow().attribution!;
+        const b = ownLine.expectSingleMarkBelow().attribution!;
+        expect(b.width).toBeLessThan(a.width);
+        expect(b.height).toBeGreaterThan(a.height);
+    });
+
+    it('label-font-scales-logo', async () => {
+        const widths: number[] = [];
+        for (const size of [6, 11, 22]) {
+            const run = await render(fourBars, (s, _score) => {
+                s.display.attributionLabel = 'a';
+                const font = s.display.resources.elementFonts.get(NotationElement.BarNumber)!;
+                s.display.resources.elementFonts.set(NotationElement.BarNumber, font.withSize(size));
+            });
+            widths.push(run.expectSingleMarkBelow().attribution!.width);
+        }
+        const plain = (await render(fourBars)).expectSingleMarkBelow().attribution!.width;
+        // a smaller font never shrinks the logo, a larger one enlarges it
+        expect(widths[0]).toBeGreaterThan(plain);
+        expect(widths[1]).toBeGreaterThan(widths[0]);
+        expect(widths[2]).toBeGreaterThan(widths[1] * 1.5);
+    });
+});
+
+describe('AttributionLabelTests', () => {
+    function clean(value: string): string {
+        return AttributionGlyph.sanitizeLabel(value);
+    }
+
+    it('plain', () => {
+        expect(clean('rendered by')).toBe('rendered by');
+        expect(clean('')).toBe('');
+    });
+
+    it('whitespace-collapses-and-trims', () => {
+        expect(clean('  rendered \t\u00a0 by   ')).toBe('rendered by');
+        expect(clean(`rendered by${' '.repeat(500)}`)).toBe('rendered by');
+    });
+
+    it('trailing-line-break-kept', () => {
+        expect(clean('rendered by\n')).toBe('rendered by\n');
+        expect(clean('rendered by \r\n  ')).toBe('rendered by\n');
+        expect(clean('\n')).toBe('');
+        expect(clean('  \n  ')).toBe('');
+    });
+
+    it('inner-line-breaks-become-spaces', () => {
+        expect(clean('rendered\nby')).toBe('rendered by');
+        expect(clean('a\n\n\nb\n')).toBe('a b\n');
+        // built from char codes: C# reads these two characters as line breaks inside a string literal
+        expect(clean(`a${String.fromCharCode(0x2028)}b${String.fromCharCode(0x2029)}c`)).toBe('abc');
+    });
+
+    it('control-and-direction-characters-removed', () => {
+        expect(clean('ren\u0000de\u001bred\u007f by')).toBe('rendered by');
+        expect(clean('\u202erendered by\u202c')).toBe('rendered by');
+        expect(clean('\u2066a\u2069\u200e\u200fb\u061c\ufeff')).toBe('ab');
+    });
+
+    it('joiners-kept', () => {
+        expect(clean('a\u200db\u200cc')).toBe('a\u200db\u200cc');
+    });
+
+    it('cut-to-maximum-length', () => {
+        const long = 'x'.repeat(100);
+        const result = clean(long);
+        expect(result.length).toBe(AttributionGlyph.maxLabelLength);
+        expect(result.endsWith('\u2026')).toBe(true);
+        expect(clean('x'.repeat(AttributionGlyph.maxLabelLength))).toBe('x'.repeat(AttributionGlyph.maxLabelLength));
+        expect(clean(`${long}\n`).endsWith('\u2026\n')).toBe(true);
+    });
+
+    it('cut-keeps-surrogate-pairs-whole', () => {
+        // a musical symbol (U+1D11E) is a surrogate pair; the cut must not split it
+        const clef = '\ud834\udd1e';
+        const result = clean(`${'x'.repeat(AttributionGlyph.maxLabelLength - 2)}${clef}${clef}`);
+        const beforeEllipsis = result.charCodeAt(result.length - 2);
+        expect(beforeEllipsis >= 0xd800 && beforeEllipsis <= 0xdbff).toBe(false);
+        expect(result.endsWith('\u2026')).toBe(true);
     });
 });

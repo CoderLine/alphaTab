@@ -29,10 +29,8 @@ export class HorizontalScreenLayout extends ScoreLayout {
         return this._systems;
     }
 
-    private _firstPartialBarCount: number = 0;
-
-    protected override getAttributionRendererIndex(_system: StaffSystem): number {
-        return this._firstPartialBarCount - 1;
+    protected override get systemsHaveEnds(): boolean {
+        return false;
     }
 
     public get name(): string {
@@ -126,7 +124,6 @@ export class HorizontalScreenLayout extends ScoreLayout {
                 partial.width += result.width;
             }
         }
-        this._firstPartialBarCount = partials.length > 0 ? partials[0].masterBars.length : 0;
         this._finalizeStaffSystem();
 
         this.height = Math.floor(this._system.y + this._system.height);

@@ -95,7 +95,7 @@ const textFont = await loadFont('font/noto-sans/NotoSans-Regular.otf');
 const markFont = await loadFont('font/bravura/Bravura.otf');
 
 const textUpm = textFont.unitsPerEm;
-const text = encode(textFont.getPath('alphaTab.net', 0, 0, textUpm, { kerning: true }));
+const text = encode(textFont.getPath('alphaTab', 0, 0, textUpm, { kerning: true }));
 
 const markUpm = markFont.unitsPerEm;
 const markGlyph = markFont.charToGlyph(String.fromCodePoint(0xeca7));

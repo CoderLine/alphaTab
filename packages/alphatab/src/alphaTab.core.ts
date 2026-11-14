@@ -2,7 +2,12 @@ import '@coderline/alphatab/alphaTab.polyfills';
 import '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 
 export { CoreSettings, FontFileFormat } from '@coderline/alphatab/CoreSettings';
-export { DisplaySettings, SystemsLayoutMode } from '@coderline/alphatab/DisplaySettings';
+export {
+    AttributionPosition,
+    AttributionSide,
+    DisplaySettings,
+    SystemsLayoutMode
+} from '@coderline/alphatab/DisplaySettings';
 export { LayoutMode } from '@coderline/alphatab/LayoutMode';
 export { StaveProfile } from '@coderline/alphatab/StaveProfile';
 export { ImporterSettings } from '@coderline/alphatab/ImporterSettings';

@@ -182,9 +182,22 @@ export class BarRendererBase {
     public attribution: AttributionGlyph | null = null;
 
     /**
+     * Set by {@link RenderStaff.finalizeStaff} on the first bar of the first visible staff when the attribution has a
+     * label: the label is painted with the texts of this bar, apart from the staff lines that hold the logo.
+     */
+    public attributionLabel: AttributionGlyph | null = null;
+
+    /**
      * The height above renderer y=0 that marks resting on this staff must clear at minimum.
      */
     public get staffTopClearance(): number {
+        return 0;
+    }
+
+    /**
+     * The depth below the renderer height that marks resting below this staff must clear at minimum.
+     */
+    public get staffBottomClearance(): number {
         return 0;
     }
 
@@ -1109,6 +1122,15 @@ export class BarRendererBase {
 
         const bottomEffectBandY = cy + this.y + this.height + this.staff!.bottomOverflow - this.bottomEffects.height;
         this.bottomEffects.paint(cx + this.x, bottomEffectBandY, canvas);
+
+        const label = this.attributionLabel;
+        if (label !== null) {
+            // cx/cy are the origin of this staff; the label belongs to the bar carrying the logo
+            const carrier = label.renderer;
+            const own = this.staff!;
+            const other = carrier.staff!;
+            label.paintLabel(cx - own.x + other.x + carrier.x, cy - own.y + other.y + carrier.y, canvas);
+        }
     }
 
     /**

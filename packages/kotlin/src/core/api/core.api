@@ -243,6 +243,41 @@ public final class alphaTab/AlphaTabStateProperty$Companion : alphaTab/core/IAlp
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
+public final class alphaTab/AttributionPosition : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
+	public static final field Companion LalphaTab/AttributionPosition$Companion;
+	public static final field FirstBar LalphaTab/AttributionPosition;
+	public static final field FirstSystemEnd LalphaTab/AttributionPosition;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)LalphaTab/AttributionPosition;
+	public static fun values ()[LalphaTab/AttributionPosition;
+}
+
+public final class alphaTab/AttributionPosition$Companion : alphaTab/core/IAlphaTabEnumCompanion {
+	public fun fromValue (D)LalphaTab/AttributionPosition;
+	public synthetic fun fromValue (D)Ljava/lang/Object;
+	public fun getValues ()[LalphaTab/AttributionPosition;
+	public synthetic fun getValues ()[Ljava/lang/Object;
+}
+
+public final class alphaTab/AttributionSide : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
+	public static final field Above LalphaTab/AttributionSide;
+	public static final field Automatic LalphaTab/AttributionSide;
+	public static final field Below LalphaTab/AttributionSide;
+	public static final field Companion LalphaTab/AttributionSide$Companion;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)LalphaTab/AttributionSide;
+	public static fun values ()[LalphaTab/AttributionSide;
+}
+
+public final class alphaTab/AttributionSide$Companion : alphaTab/core/IAlphaTabEnumCompanion {
+	public fun fromValue (D)LalphaTab/AttributionSide;
+	public synthetic fun fromValue (D)Ljava/lang/Object;
+	public fun getValues ()[LalphaTab/AttributionSide;
+	public synthetic fun getValues ()[Ljava/lang/Object;
+}
+
 public final class alphaTab/ConsoleLogger : alphaTab/ILogger {
 	public static final field Companion LalphaTab/ConsoleLogger$Companion;
 	public fun <init> ()V
@@ -285,6 +320,9 @@ public final class alphaTab/CoreSettings {
 public final class alphaTab/DisplaySettings {
 	public fun <init> ()V
 	public final fun getAccoladeBarPaddingRight ()D
+	public final fun getAttributionLabel ()Ljava/lang/String;
+	public final fun getAttributionPosition ()LalphaTab/AttributionPosition;
+	public final fun getAttributionSide ()LalphaTab/AttributionSide;
 	public final fun getBarCount ()D
 	public final fun getBarCountPerPartial ()D
 	public final fun getBarsPerRow ()D
@@ -318,6 +356,9 @@ public final class alphaTab/DisplaySettings {
 	public final fun getSystemsLayoutMode ()LalphaTab/SystemsLayoutMode;
 	public final fun getTrackStaffPaddingBetween ()D
 	public final fun setAccoladeBarPaddingRight (D)V
+	public final fun setAttributionLabel (Ljava/lang/String;)V
+	public final fun setAttributionPosition (LalphaTab/AttributionPosition;)V
+	public final fun setAttributionSide (LalphaTab/AttributionSide;)V
 	public final fun setBarCount (D)V
 	public final fun setBarCountPerPartial (D)V
 	public final fun setBarsPerRow (D)V

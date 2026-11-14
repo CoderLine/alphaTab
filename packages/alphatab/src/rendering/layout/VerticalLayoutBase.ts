@@ -56,10 +56,6 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         return this._systems;
     }
 
-    protected override getAttributionRendererIndex(system: StaffSystem): number {
-        return system.index === 0 ? system.masterBarsRenderers.length - 1 : -1;
-    }
-
     private _reuseViewPort: boolean = false;
 
     private _preSystemPartialIds: string[] = [];
