@@ -1,3 +1,4 @@
+import type { AudioExportChunk as SynthAudioExportChunk } from '@coderline/alphasynth/player/AudioExportChunk';
 import type { AudioExporter } from '@coderline/alphasynth/player/AudioExporter';
 import type { AudioExportOptions as SynthAudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
@@ -124,9 +125,13 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
             throw new AlphaTabError(AlphaTabErrorType.General, 'Exporter is not initialized');
         }
         const chunk = await exporter.render(milliseconds);
-        if (!chunk) {
-            return undefined;
-        }
+        return chunk ? SynthPlayerAudioExporter.toChunk(chunk) : undefined;
+    }
+
+    /**
+     * An alphasynth export chunk as alphaTab chunk: `currentTick` is the tick after the chunk.
+     */
+    public static toChunk(chunk: SynthAudioExportChunk): AudioExportChunk {
         const result = new AudioExportChunk();
         result.samples = chunk.samples;
         result.currentTime = chunk.currentTimeMs;

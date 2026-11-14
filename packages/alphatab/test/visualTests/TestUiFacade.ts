@@ -18,6 +18,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import { InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
@@ -125,6 +126,8 @@ export class TestUiFacade implements IUiFacade<unknown> {
     public readonly rootContainer: IContainer;
     /** Creates the synthesis workers of the players and exporters of this facade. */
     public readonly synthOutputs: InProcessSynthOutputFactory = new InProcessSynthOutputFactory();
+    /** The media the backing-track player follows; without it the facade creates no backing-track player. */
+    public backingTrackOutput: IBackingTrackSynthOutput | null = null;
     public readonly areWorkersSupported: boolean;
     public readonly canRender: boolean;
     public readonly resizeThrottle: number;
@@ -339,7 +342,8 @@ export class TestUiFacade implements IUiFacade<unknown> {
     }
 
     public createBackingTrackPlayer(): IAlphaSynth | null {
-        return null;
+        const output = this.backingTrackOutput;
+        return output ? SynthPlayerFactory.createExternalPlayer(this.synthOutputs, output, this._api.settings) : null;
     }
 
     public createExternalMediaPlayer(): IAlphaSynth | null {

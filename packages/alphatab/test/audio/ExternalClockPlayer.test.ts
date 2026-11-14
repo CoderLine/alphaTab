@@ -1,5 +1,6 @@
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import {
     EventEmitter,
     EventEmitterOfT,
@@ -11,21 +12,29 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import type { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import type { Score } from '@coderline/alphatab/model/Score';
+import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import {
     ExternalMediaSynthOutput,
     type IExternalMediaHandler,
     type IExternalMediaSynthOutput
 } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
+import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
+import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
+import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
+import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
+import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import type { ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import {
     type ISynthPlayerOutputFactory,
     SynthPlayerFactory
 } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
-import { InProcessStart, InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
+import { InProcessStart, InProcessSynthOutput, InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -158,6 +167,122 @@ describe('ExternalClockPlayerTests', () => {
         const exporter = SynthPlayerFactory.createAudioExporter(outputs, null);
         expect(outputs.outputs.length).toBe(1);
         exporter.destroy();
+    });
+
+    /** Subscribes to the state, position and range events and records the calls. */
+    function record(player: IAlphaSynth, log: string[]): void {
+        player.stateChanged.on((e: PlayerStateChangedEventArgs) => {
+            log.push(`state:${e.state as number}${e.stopped ? ':stopped' : ''}`);
+        });
+        player.positionChanged.on((e: PositionChangedEventArgs) => {
+            log.push(`position:${Math.round(e.currentTime)}${e.isSeek ? 's' : ''}`);
+        });
+        player.playbackRangeChanged.on((e: PlaybackRangeChangedEventArgs) => {
+            log.push(e.playbackRange ? `range:${e.playbackRange.startTick}-${e.playbackRange.endTick}` : 'range:none');
+        });
+    }
+
+    function recordApi(api: AlphaTabApiBase<unknown>, log: string[]): void {
+        api.playerStateChanged.on((e: PlayerStateChangedEventArgs) => {
+            log.push(`state:${e.state as number}${e.stopped ? ':stopped' : ''}`);
+        });
+        api.playerPositionChanged.on((e: PositionChangedEventArgs) => {
+            log.push(`position:${Math.round(e.currentTime)}${e.isSeek ? 's' : ''}`);
+        });
+        api.playbackRangeChanged.on((e: PlaybackRangeChangedEventArgs) => {
+            log.push(e.playbackRange ? `range:${e.playbackRange.startTick}-${e.playbackRange.endTick}` : 'range:none');
+        });
+    }
+
+    function testReplayOnSubscribe(externalMedia: boolean) {
+        const rig = createRig(externalMedia);
+        rig.advanceMedia(500);
+        rig.player.pause();
+        rig.player.timePosition = 3000;
+
+        // no range set: the state and the position are replayed
+        const log: string[] = [];
+        record(rig.player, log);
+        expect(log).toEqual(['state:0', 'position:3000s']);
+
+        const range = new PlaybackRange();
+        range.startTick = 3840;
+        range.endTick = 7680;
+        rig.player.playbackRange = range;
+        const withRange: string[] = [];
+        record(rig.player, withRange);
+        expect(withRange).toEqual(['state:0', 'position:2000s', 'range:3840-7680']);
+
+        rig.player.play();
+        rig.outputs.deliver();
+        const playing: string[] = [];
+        record(rig.player, playing);
+        expect(playing[0]).toBe('state:1');
+        rig.player.destroy();
+    }
+
+    it('backing-track-player-replays-state-position-and-range', () => {
+        testReplayOnSubscribe(false);
+    });
+
+    it('external-media-player-replays-state-position-and-range', () => {
+        testReplayOnSubscribe(true);
+    });
+
+    it('synthesized-player-does-not-replay', () => {
+        const player = SynthPlayerFactory.createPlayer(new InProcessSynthOutputFactory(), new Settings());
+        const range = new PlaybackRange();
+        range.startTick = 0;
+        range.endTick = 960;
+        player.playbackRange = range;
+        const log: string[] = [];
+        record(player, log);
+        expect(log.length).toBe(0);
+        player.destroy();
+    });
+
+    it('api-player-replays-backing-track-once-when-attached', async () => {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = PlayerMode.Disabled;
+        const facade = new TestUiFacade();
+        const media = new ExternalClockTestMedia();
+        facade.backingTrackOutput = media;
+        facade.rootContainer.width = 1300;
+        const api = new AlphaTabApiBase<unknown>(facade, settings);
+
+        // the API replays its own state to subscribers, also without a player
+        const log: string[] = [];
+        recordApi(api, log);
+        expect(log).toEqual(['state:0', 'position:0']);
+        log.splice(0, log.length);
+
+        const score = ScoreLoader.loadAlphaTex(tex, settings);
+        const rendered = Promise.withResolvers<Score>();
+        api.postRenderFinished.on(() => {
+            rendered.resolve(score);
+        });
+        api.error.on(e => rendered.reject(e));
+        api.renderScore(score);
+        await rendered.promise;
+        expect(log.length).toBe(0);
+
+        settings.player.playerMode = PlayerMode.EnabledBackingTrack;
+        api.updateSettings();
+        // one replay of the attached player's state and position, then the seeks of
+        // loading the song, backing track and sync points
+        expect(log).toEqual(['state:0', 'position:0s', 'position:0s', 'position:0s', 'position:0s']);
+        log.splice(0, log.length);
+
+        api.timePosition = 4000;
+        media.advance(50);
+        media.advance(50);
+        expect(log).toEqual(['position:4000s', 'position:4050', 'position:4100']);
+
+        const late: string[] = [];
+        recordApi(api, late);
+        expect(late).toEqual(['state:0', 'position:4100']);
+        api.destroy();
     });
 });
 

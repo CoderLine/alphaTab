@@ -193,14 +193,11 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public readonly soundFontLoadFailed: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
     public readonly midiLoaded: IEventEmitterOfT<PositionChangedEventArgs>;
     public readonly midiLoadFailed: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
-    public readonly stateChanged: IEventEmitterOfT<PlayerStateChangedEventArgs> =
-        new EventEmitterOfT<PlayerStateChangedEventArgs>();
-    public readonly positionChanged: IEventEmitterOfT<PositionChangedEventArgs> =
-        new EventEmitterOfT<PositionChangedEventArgs>();
+    public readonly stateChanged: IEventEmitterOfT<PlayerStateChangedEventArgs>;
+    public readonly positionChanged: IEventEmitterOfT<PositionChangedEventArgs>;
     public readonly midiEventsPlayed: IEventEmitterOfT<MidiEventsPlayedEventArgs> =
         new EventEmitterOfT<MidiEventsPlayedEventArgs>();
-    public readonly playbackRangeChanged: IEventEmitterOfT<PlaybackRangeChangedEventArgs> =
-        new EventEmitterOfT<PlaybackRangeChangedEventArgs>();
+    public readonly playbackRangeChanged: IEventEmitterOfT<PlaybackRangeChangedEventArgs>;
 
     /**
      * @param synthOutput The transport to the alphasynth synthesis worker. The
@@ -208,11 +205,16 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      * @param backingTrackOutput Selects external-clock playback following this
      * media output instead of synthesized audio.
      * @param bufferTimeInMilliseconds Passed to `backingTrackOutput.open`.
+     * @param replayState Whether a new subscriber of {@link stateChanged},
+     * {@link positionChanged} and {@link playbackRangeChanged} is called at once with
+     * the current state (not a seek), position and playback range (only when a range
+     * is set).
      */
     public constructor(
         synthOutput: ISynthPlayerOutput,
         backingTrackOutput: IBackingTrackSynthOutput | null,
-        bufferTimeInMilliseconds: number
+        bufferTimeInMilliseconds: number,
+        replayState: boolean = false
     ) {
         if (!SynthLogger.log) {
             SynthLogger.log = new SynthLoggerBridge();
@@ -220,6 +222,20 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         this.ready = new EventEmitter(() => this.isReady);
         this.readyForPlayback = new EventEmitter(() => this.isReadyForPlayback);
         this.midiLoaded = new EventEmitterOfT<PositionChangedEventArgs>(() => this.loadedMidiInfo ?? null);
+        if (replayState) {
+            this.stateChanged = new EventEmitterOfT<PlayerStateChangedEventArgs>(
+                () => new PlayerStateChangedEventArgs(this.state, false)
+            );
+            this.positionChanged = new EventEmitterOfT<PositionChangedEventArgs>(() => this.currentPosition);
+            this.playbackRangeChanged = new EventEmitterOfT<PlaybackRangeChangedEventArgs>(() => {
+                const range = this.playbackRange;
+                return range ? new PlaybackRangeChangedEventArgs(range) : null;
+            });
+        } else {
+            this.stateChanged = new EventEmitterOfT<PlayerStateChangedEventArgs>();
+            this.positionChanged = new EventEmitterOfT<PositionChangedEventArgs>();
+            this.playbackRangeChanged = new EventEmitterOfT<PlaybackRangeChangedEventArgs>();
+        }
         this._synthOutput = synthOutput;
         this._backingTrackOutput = backingTrackOutput;
         if (backingTrackOutput) {

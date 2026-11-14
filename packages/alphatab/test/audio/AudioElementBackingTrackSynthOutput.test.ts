@@ -128,7 +128,8 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         expect(player.play()).toBe(true);
         await requests.handled();
 
-        expect(states).toEqual([PlayerState.Playing, PlayerState.Paused]);
+        // the first state is the replay of the current one on subscription
+        expect(states).toEqual([PlayerState.Paused, PlayerState.Playing, PlayerState.Paused]);
         expect(player.state).toBe(PlayerState.Paused);
     });
 
@@ -172,7 +173,8 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         expect(player.play()).toBe(true);
         audioElementListeners.get('ended')!();
 
-        expect(states).toEqual([PlayerState.Playing, PlayerState.Paused]);
+        // the first state is the replay of the current one on subscription
+        expect(states).toEqual([PlayerState.Paused, PlayerState.Playing, PlayerState.Paused]);
         expect(stopped[stopped.length - 1]).toBe(true);
         expect(finished).toBe(0);
     });

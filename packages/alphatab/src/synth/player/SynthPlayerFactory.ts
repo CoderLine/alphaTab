@@ -53,7 +53,8 @@ export class SynthPlayerFactory {
     /**
      * A player following the clock of `output` (backing track or external media). Its
      * synthesis worker runs in the calling thread ({@link InProcessSynthPlayerOutput}):
-     * a media time update has moved the player's position when it returns.
+     * a media time update has moved the player's position when it returns. New
+     * subscribers of its state, position and range events get the current value at once.
      * @param _outputs Not used: the player needs no platform output.
      * @param mediaEnded Fired by the platform when the media of `output` played to its end;
      * the player then stops (see {@link SynthPlayerAdapter.onExternalMediaEnded}).
@@ -67,7 +68,8 @@ export class SynthPlayerFactory {
         const player = new SynthPlayerAdapter(
             new InProcessSynthPlayerOutput(output.sampleRate),
             output,
-            settings.player.bufferTimeInMilliseconds
+            settings.player.bufferTimeInMilliseconds,
+            true
         );
         if (mediaEnded) {
             mediaEnded.on(() => {

@@ -33,7 +33,8 @@ export interface ISynthOutputDevice {
  *
  * The push members {@link addSamples}, {@link resetSamples}, {@link sampleRequest} and {@link samplesPlayed}
  * are not used for playback: alphaTab never calls the methods and does not listen to the events.
- * Custom outputs can implement the methods empty and never fire the events.
+ * Custom outputs can implement the methods empty and never fire the events. Only the deprecated `AlphaSynth`
+ * plays through them.
  * @public
  */
 export interface ISynthOutput {
@@ -64,14 +65,14 @@ export interface ISynthOutput {
 
     /**
      * Called when samples have been synthesized and should be added to the playback buffer.
-     * alphaTab's players never call this method.
+     * alphaTab's players never call this method, only the deprecated `AlphaSynth` does.
      * @param samples
      */
     addSamples(samples: Float32Array): void;
 
     /**
      * Called when the samples in the output buffer should be reset. This is needed for instance when seeking to another position.
-     * alphaTab's players never call this method.
+     * alphaTab's players never call this method, only the deprecated `AlphaSynth` does.
      */
     resetSamples(): void;
 
@@ -86,12 +87,12 @@ export interface ISynthOutput {
     readonly ready: IEventEmitter;
 
     /**
-     * Fired when a certain number of samples have been played. alphaTab's players do not listen to this event.
+     * Fired when a certain number of samples have been played. alphaTab's players do not listen to this event, only the deprecated `AlphaSynth` does.
      */
     readonly samplesPlayed: IEventEmitterOfT<number>;
 
     /**
-     * Fired when the output needs more samples to be played. alphaTab's players do not listen to this event.
+     * Fired when the output needs more samples to be played. alphaTab's players do not listen to this event, only the deprecated `AlphaSynth` does.
      */
     readonly sampleRequest: IEventEmitter;
 
