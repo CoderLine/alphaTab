@@ -556,21 +556,21 @@ export class DisplaySettings {
      * Where in the first system the "♪ alphaTab" attribution is placed.
      * @since 1.10.0
      * @category Display
-     * @defaultValue `AttributionPosition.FirstBar`
+     * @defaultValue `AttributionPosition.FirstSystemEnd`
      * @remarks
      * The attribution is always placed in the first system, see [Attribution](https://alphatab.net/docs/attribution).
      * It uses space the score reserves anyway (clefs, bar numbers, notes reaching out of the staff). Height it adds to
      * the first system beyond that is taken from the bottom {@link padding}, so the score keeps its height.
      */
-    public attributionPosition: AttributionPosition = AttributionPosition.FirstBar;
+    public attributionPosition: AttributionPosition = AttributionPosition.FirstSystemEnd;
 
     /**
      * On which side of the first system the "♪ alphaTab" attribution is placed.
      * @since 1.10.0
      * @category Display
-     * @defaultValue `AttributionSide.Below`
+     * @defaultValue `AttributionSide.Automatic`
      */
-    public attributionSide: AttributionSide = AttributionSide.Below;
+    public attributionSide: AttributionSide = AttributionSide.Automatic;
 
     /**
      * A text shown in front of the "♪ alphaTab" attribution, for example `rendered by`.

@@ -646,11 +646,17 @@ describe('AttributionPlacementTests', () => {
     async function render(
         tex: string,
         configure?: (settings: Settings, score: Score) => void,
-        trackIndexes?: number[]
+        trackIndexes?: number[],
+        defaults: boolean = false
     ): Promise<AttributionTestRun> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.core.enableLazyLoading = false;
+        if (!defaults) {
+            // this suite covers the mark at the first bar, below the system, unless a test says otherwise
+            settings.display.attributionPosition = AttributionPosition.FirstBar;
+            settings.display.attributionSide = AttributionSide.Below;
+        }
         const score = await VisualTestHelper.loadTex(tex, settings, configure);
         const run = new AttributionTestRun(settings);
         run.renderer.width = 700;
@@ -665,14 +671,30 @@ describe('AttributionPlacementTests', () => {
         s.notation.elements.set(NotationElement.EffectDynamics, false);
     }
 
-    it('default-first-bar-below', async () => {
+    it('defaults-first-system-end-automatic', async () => {
+        // the tempo mark reserves room above the whole first system: the mark stays above at its end
+        const run = await render(
+            `\\tempo 120 . ${fourBars}`,
+            (s, _score) => {
+                s.display.barsPerRow = 2;
+            },
+            undefined,
+            true
+        );
+        expect(run.settings.display.attributionPosition).toBe(AttributionPosition.FirstSystemEnd);
+        expect(run.settings.display.attributionSide).toBe(AttributionSide.Automatic);
+        const owner = run.singleOwner();
+        expect(owner.index).toBe(1);
+        expect(owner.attribution!.y).toBeLessThan(0);
+        expect(owner.staff!.isFirstInSystem).toBe(true);
+    });
+
+    it('first-bar-below', async () => {
         const run = await render(fourBars);
-        expect(run.settings.display.attributionPosition).toBe(AttributionPosition.FirstBar);
-        expect(run.settings.display.attributionSide).toBe(AttributionSide.Below);
         run.expectSingleMarkBelow();
     });
 
-    it('default-below-lowest-staff', async () => {
+    it('below-lowest-staff', async () => {
         const run = await render(`
             \\track "A"
             :4 C4 D4 E4 F4 | G4 A4 B4 C5 ${filler}
@@ -683,7 +705,7 @@ describe('AttributionPlacementTests', () => {
         expect(owner.bar.staff.track.index).toBe(1);
     });
 
-    it('default-in-every-layout', async () => {
+    it('first-bar-in-every-layout', async () => {
         for (const mode of [LayoutMode.Page, LayoutMode.Parchment, LayoutMode.Horizontal]) {
             const run = await render(fourBars, (s, _score) => {
                 s.display.layoutMode = mode;

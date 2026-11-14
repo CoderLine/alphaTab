@@ -465,7 +465,7 @@ export interface DisplaySettingsJson {
      * Where in the first system the "♪ alphaTab" attribution is placed.
      * @since 1.10.0
      * @category Display
-     * @defaultValue `AttributionPosition.FirstBar`
+     * @defaultValue `AttributionPosition.FirstSystemEnd`
      * @remarks
      * The attribution is always placed in the first system, see [Attribution](https://alphatab.net/docs/attribution).
      * It uses space the score reserves anyway (clefs, bar numbers, notes reaching out of the staff). Height it adds to
@@ -479,7 +479,7 @@ export interface DisplaySettingsJson {
      * On which side of the first system the "♪ alphaTab" attribution is placed.
      * @since 1.10.0
      * @category Display
-     * @defaultValue `AttributionSide.Below`
+     * @defaultValue `AttributionSide.Automatic`
      */
     attributionSide?: AttributionSide | keyof typeof AttributionSide | Lowercase<keyof typeof AttributionSide>;
     /**

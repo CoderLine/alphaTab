@@ -1,4 +1,3 @@
-import { describe, it } from 'vitest';
 import { AttributionPosition, AttributionSide, SystemsLayoutMode } from '@coderline/alphatab/DisplaySettings';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { BarStyle, BarSubElement } from '@coderline/alphatab/model/Bar';
@@ -7,6 +6,7 @@ import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { StaveProfile } from '@coderline/alphatab/StaveProfile';
 import { VisualTestHelper, type VisualTestOptions, VisualTestRun } from 'test/visualTests/VisualTestHelper';
+import { describe, it } from 'vitest';
 
 describe('AttributionTests', () => {
     // songs up to 10 bars are rendered without attribution
@@ -23,6 +23,14 @@ describe('AttributionTests', () => {
     function settings(): Settings {
         const s = new Settings();
         s.display.systemsLayoutMode = SystemsLayoutMode.UseModelLayout;
+        return s;
+    }
+
+    /** The mark at the first bar, below the system. */
+    function atFirstBarBelow(): Settings {
+        const s = settings();
+        s.display.attributionPosition = AttributionPosition.FirstBar;
+        s.display.attributionSide = AttributionSide.Below;
         return s;
     }
 
@@ -220,6 +228,15 @@ describe('AttributionTests', () => {
         );
     });
 
+    it('first-bar-below', async () => {
+        await VisualTestHelper.runVisualTestTex(
+            music,
+            'test-data/visual-tests/attribution/first-bar-below.png',
+            atFirstBarBelow(),
+            firstSystem([3, 3])
+        );
+    });
+
     it('first-system-end-above', async () => {
         await VisualTestHelper.runVisualTestTex(
             music,
@@ -243,6 +260,7 @@ describe('AttributionTests', () => {
 
     it('first-bar-automatic-above', async () => {
         const s = settings();
+        s.display.attributionPosition = AttributionPosition.FirstBar;
         s.display.staveProfile = StaveProfile.Tab;
         s.display.attributionSide = AttributionSide.Automatic;
         s.display.systemPaddingBottom = 0;
@@ -256,7 +274,7 @@ describe('AttributionTests', () => {
     });
 
     it('bare-tab-page-margin', async () => {
-        const s = settings();
+        const s = atFirstBarBelow();
         s.display.staveProfile = StaveProfile.Tab;
         s.notation.elements.set(NotationElement.BarNumber, false);
         s.notation.elements.set(NotationElement.EffectDynamics, false);
@@ -281,7 +299,7 @@ describe('AttributionTests', () => {
     });
 
     it('label', async () => {
-        const s = settings();
+        const s = atFirstBarBelow();
         s.display.attributionLabel = 'rendered by';
         await VisualTestHelper.runVisualTestTex(
             music,
@@ -292,7 +310,7 @@ describe('AttributionTests', () => {
     });
 
     it('label-own-line', async () => {
-        const s = settings();
+        const s = atFirstBarBelow();
         s.display.attributionLabel = 'rendered by\n';
         await VisualTestHelper.runVisualTestTex(
             music,
@@ -314,7 +332,7 @@ describe('AttributionTests', () => {
     });
 
     it('label-large-font', async () => {
-        const s = settings();
+        const s = atFirstBarBelow();
         s.display.attributionLabel = 'rendered by';
         const font = s.display.resources.elementFonts.get(NotationElement.BarNumber)!;
         s.display.resources.elementFonts.set(NotationElement.BarNumber, font.withSize(20));
@@ -328,7 +346,7 @@ describe('AttributionTests', () => {
 
     it('label-control-characters', async () => {
         // the bidi override would otherwise reverse the label and move the logo in front of it
-        const s = settings();
+        const s = atFirstBarBelow();
         s.display.attributionLabel = '\u202erendered\u0007  \n by\u202c';
         await VisualTestHelper.runVisualTestTex(
             music,

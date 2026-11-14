@@ -22,7 +22,7 @@ Scores rendered by alphaTab carry a small "♪ alphaTab" credit. This page expla
 ## At a glance
 
 - alphaTab is free, also for commercial products. In return, we ask for a visible credit.
-- Rendered scores show a small "♪ alphaTab" below the clef of the first system. You can move it to the end of the first system, choose the side and put a label like "rendered by" in front of it. Songs with up to 10 bars and at most 2 rendered tracks show none.
+- Rendered scores show a small "♪ alphaTab" at the end of the first system, above or below it, wherever there is room. You can move it to the first bar, choose the side and put a label like "rendered by" in front of it. Songs with up to 10 bars and at most 2 rendered tracks show none.
 - Keep it visible. Do not hide, cover, crop or remove it without our permission.
 - If it does not fit your app, [ask for an alternative credit](#request). We are open to it.
 - Extra credits in your about page, docs or store listing are always welcome.
@@ -39,7 +39,7 @@ What I ask in return is a visible credit when alphaTab plays a major role in wha
 
 ## The built-in attribution {#built-in}
 
-A song with 12 bars shows the attribution below the clef, key and time signature of the first system:
+A song with 12 bars shows the attribution at the end of the first system:
 
 <AlphaTab tex={true} player={false}>{`
 :8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
@@ -48,7 +48,7 @@ A song with 12 bars shows the attribution below the clef, key and time signature
 :8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
 `}</AlphaTab>
 
-- **Placement:** below the first bar of the first system, aligned with the start of the staff. With several staves, below the lowest one. The horizontal layout places it the same way, so it is in the first frame of a video made from the score.
+- **Placement:** at the end of the first system, aligned with the end of its last bar: above the top staff when there is room, otherwise below the lowest staff. The horizontal layout has no end of the first system and places it below the first bar, so it is in the first frame of a video made from the score.
 - **Style:** drawn in the [staff line color](/docs/reference/types/renderingresources/#stafflinecolor), so it follows your theme and dark mode. It scales with [`display.scale`](/docs/reference/settings/display/scale).
 - **Space:** it uses room the score already reserves: around the clef and next to notes reaching out of the staff. When it needs more, for example when the lowest staff is tablature with nothing below it, the first system grows by that amount and the bottom [page padding](/docs/reference/settings/display/padding) shrinks by the same amount, so the score keeps its height.
 - **Small scores:** songs with up to 10 bars render without it, unless more than 2 tracks are shown. Exercises, lesson snippets and previews stay clean.
@@ -58,13 +58,13 @@ A song with 12 bars shows the attribution below the clef, key and time signature
 
 Three settings change where the attribution sits and what it says. None of them can hide, shrink or recolor it.
 
-- [`display.attributionPosition`](/docs/reference/settings/display/attributionposition): `FirstBar` (default) or `FirstSystemEnd`. The horizontal layout has no end of the first system and uses the first bar.
-- [`display.attributionSide`](/docs/reference/settings/display/attributionside): `Below` (default), `Above` or `Automatic`. `Automatic` picks the side that has room without adding height: below at the first bar and above at the system end, otherwise the other side.
+- [`display.attributionPosition`](/docs/reference/settings/display/attributionposition): `FirstSystemEnd` (default) or `FirstBar`, below or above the clef, key and time signature of the first bar. The horizontal layout has no end of the first system and uses the first bar.
+- [`display.attributionSide`](/docs/reference/settings/display/attributionside): `Automatic` (default), `Above` or `Below`. `Automatic` picks the side that has room without adding height: above at the system end and below at the first bar, otherwise the other side.
 - [`display.attributionLabel`](/docs/reference/settings/display/attributionlabel): a text in front of the logo, for example `rendered by` or `powered by`. It uses the [bar number font](/docs/reference/types/renderingresources/#elementfonts); a larger font enlarges the logo with it. End the label with a line break to put the logo on its own line below it. Up to 40 characters are shown.
 
-Close to the placement of alphaTab 1.9, at the end of the first system above the top staff:
+At the first bar, below the system:
 
-<AlphaTab tex={true} player={false} settings={{ display: { attributionPosition: 'firstSystemEnd', attributionSide: 'above' } }}>{`
+<AlphaTab tex={true} player={false} settings={{ display: { attributionPosition: 'firstBar', attributionSide: 'below' } }}>{`
 :8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
 :8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4 |
 :8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
@@ -73,7 +73,7 @@ Close to the placement of alphaTab 1.9, at the end of the first system above the
 
 With a label, for example for videos made from a horizontal score:
 
-<AlphaTab tex={true} player={false} settings={{ display: { layoutMode: 'horizontal', attributionLabel: 'rendered by' } }}>{`
+<AlphaTab tex={true} player={false} settings={{ display: { layoutMode: 'horizontal', attributionSide: 'below', attributionLabel: 'rendered by' } }}>{`
 :8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
 :8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4 |
 :8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
