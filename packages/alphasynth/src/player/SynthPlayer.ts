@@ -243,10 +243,10 @@ export class SynthPlayer {
     public readonly playbackEnded: IEventEmitter = new EventEmitter();
 
     /**
-     * Fires in {@link PlaybackMode.ExternalClockOnly} when the worker moved the
-     * sequencer by itself — a {@link seek}, the rewind of a stop, or a loop —
-     * so the host can move its media element to the matching time. Not fired
-     * for positions that follow {@link updateExternalTime}.
+     * Fires for a player following a media when its {@link PlaybackTimeline}
+     * moved the position by itself — a {@link seek}, the rewind of a stop, or a
+     * loop — so the host can move its media element to the matching time. Not
+     * fired for positions that follow {@link updateExternalTime}.
      * @eventProperty
      * @category Events - Playback
      */
@@ -734,15 +734,13 @@ export class SynthPlayer {
     }
 
     /**
-     * Switches between synthesized playback and external-clock mode. See
-     * {@link PlaybackMode}. Any transition kills voices and flushes the ring
-     * buffer on the worker — stop playback first for a clean state.
-     *
-     * {@link PlaybackMode.ExternalClockMixed} is rejected. Other
-     * out-of-range values are ignored by the worker.
+     * Selects the time reference of the synthesis thread: {@link PlaybackMode.Synthesized}
+     * or {@link PlaybackMode.ExternalClockMixed}, which renders the song following the
+     * media line the player's host publishes. Any transition kills voices and flushes the
+     * output; other values are ignored.
      */
     setPlaybackMode(mode: number): void {
-        if (mode !== PlaybackMode.Synthesized && mode !== PlaybackMode.ExternalClockOnly) {
+        if (mode !== PlaybackMode.Synthesized && mode !== PlaybackMode.ExternalClockMixed) {
             return;
         }
         this._playbackMode = mode;
@@ -750,12 +748,10 @@ export class SynthPlayer {
     }
 
     /**
-     * Reports an external-media clock tick to the worker. Hosts call this
-     * from `HTMLMediaElement.timeupdate` (or a finer rAF-based source) while
-     * in {@link PlaybackMode.ExternalClockOnly}. The worker advances the
-     * sequencer and emits `positionUpdate` for UI cursor highlighting.
-     *
-     * No-op in Synthesized mode.
+     * Reports the time of the media the player follows. Received by the
+     * {@link PlaybackTimeline} of a player following a media, which moves the
+     * position, reports the events in between and publishes the media's line;
+     * a synthesizing handler ignores it.
      *
      * @param timeMs Current media time in milliseconds.
      */
@@ -764,21 +760,19 @@ export class SynthPlayer {
     }
 
     /**
-     * Reports an external-media playback-rate change to the worker. This
-     * is informational: the media element time-stretches itself, so the
-     * worker does not touch `_playbackSpeed` while in external mode.
-     * Hosts should forward this rate to their external
-     * `IExternalMediaHandler` so the media element actually changes speed.
+     * Reports a playback-rate change of the media. Informational: the media
+     * time-stretches itself and the {@link PlaybackTimeline} measures the
+     * media's rate from its times.
      */
     setExternalRate(rate: number): void {
         this._send({ cmd: 'alphasynth.setExternalRate', rate });
     }
 
     /**
-     * Informs the worker of the external-media total length in ms. Used by
-     * the tail interval of the piecewise-linear sync-point map — past the
-     * last anchor, {@link SyncPointMath} interpolates from the last sync
-     * point to `(durationMs, songEndMs)`.
+     * Informs the receiver of the media's total length in ms. Used by the tail
+     * interval of the piecewise-linear sync-point map — past the last anchor,
+     * {@link SyncPointMath} interpolates from the last sync point to
+     * `(durationMs, songEndMs)`.
      */
     setBackingTrackDuration(durationMs: number): void {
         this._send({ cmd: 'alphasynth.setBackingTrackDuration', durationMs });
@@ -786,12 +780,12 @@ export class SynthPlayer {
 
     /**
      * Installs the array of {@link BackingTrackSyncPoint} anchors that map
-     * external-media time to synth MIDI time. An empty array restores
-     * identity mapping (`syncTimeMs === synthTimeMs`). Entries may be
-     * provided in any order — the sequencer defensively sorts by
-     * `synthTick` ascending. Typically called after loading a score that
-     * ships sync points (GPIF / alphaTex `\sync`); the points remain in
-     * effect until replaced. Safe to call mid-playback.
+     * media time to song time; received by the {@link PlaybackTimeline} of a
+     * player following a media and by a handler rendering the song with it. An
+     * empty array restores identity mapping (`syncTimeMs === synthTimeMs`).
+     * Entries may be provided in any order — the sequencer defensively sorts by
+     * `synthTick` ascending. The points remain in effect until replaced. Safe
+     * to call mid-playback.
      */
     updateSyncPoints(syncPoints: Array<BackingTrackSyncPoint>): void {
         this._send({ cmd: 'alphasynth.updateSyncPoints', syncPoints });

@@ -1,9 +1,10 @@
-import { Sf2Reader } from '@coderline/alphasynth/core/soundfont/Sf2Reader';
 import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
+import { Sf2Reader } from '@coderline/alphasynth/core/soundfont/Sf2Reader';
 import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
 import type { ITimelineClockInput } from '@coderline/alphasynth/player/ITimelineClockInput';
 import { Logger } from '@coderline/alphasynth/player/Logger';
 import { LogLevel } from '@coderline/alphasynth/player/LogLevel';
+import type { MediaLine } from '@coderline/alphasynth/player/MediaClock';
 import { MediaClockInput } from '@coderline/alphasynth/player/MediaClockInput';
 import { MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
@@ -30,6 +31,12 @@ export interface PlaybackTimelineOutput extends SynthWorkerOutput {
 
     /** Ends the ticks; none arrives after this call. */
     stopTicking(): void;
+
+    /**
+     * Receives the media's line whenever it changes, for a renderer that plays the song with
+     * the media (`alphasynth.mediaLine`). The line is not changed afterwards.
+     */
+    publishMediaLine(line: MediaLine): void;
 }
 
 /**
@@ -40,7 +47,8 @@ export interface PlaybackTimelineOutput extends SynthWorkerOutput {
  * The timeline holds the song as a {@link MidiSequencer} without a synthesizer, the play state,
  * the position, loop and playback range, sync points, playback speed and the played-events
  * filter, and it alone reports `positionUpdate`, `midiEventsPlayed`, `stateChanged`, `finished`,
- * `playbackRangeChanged`, `midiLoaded` and `externalSeek`. It moves only through two operations,
+ * `playbackRangeChanged`, `midiLoaded` and `externalSeek`, and it publishes the media's line
+ * ({@link PlaybackTimelineOutput.publishMediaLine}). It moves only through two operations,
  * playing through to a position ({@link playTo}) and jumping to one ({@link jumpTo}); when to call
  * them is decided by its {@link ITimelineClockInput}, a {@link MediaClockInput}. Loop, range end
  * and song end are checked on every move.
@@ -104,6 +112,11 @@ export class PlaybackTimeline {
      */
     public get loadedBankBuffers(): Array<ArrayBuffer> {
         return this._bankBuffers;
+    }
+
+    /** The ids the timeline gave the loaded sound fonts, parallel to {@link loadedBankBuffers}. */
+    public get loadedBankIds(): Array<number> {
+        return this._bankIds;
     }
 
     /** The clock input moving this timeline. */

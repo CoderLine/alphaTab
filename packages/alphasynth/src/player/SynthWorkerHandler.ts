@@ -9,15 +9,18 @@ import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExpor
 import { ChannelTransposition } from '@coderline/alphasynth/player/ChannelTransposition';
 import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
 import type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSink';
+import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
 import { Logger } from '@coderline/alphasynth/player/Logger';
 import { LogLevel } from '@coderline/alphasynth/player/LogLevel';
+import type { MediaLine } from '@coderline/alphasynth/player/MediaClock';
+import { MediaLineAction, MediaLineFollower } from '@coderline/alphasynth/player/MediaLineFollower';
 import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import { MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import type { MidiEvent, MidiFile, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
 import { OneShotRenderer } from '@coderline/alphasynth/player/OneShotRenderer';
-import { PlaybackMode, PositionSource } from '@coderline/alphasynth/player/PlaybackMode';
+import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConverter';
 
@@ -129,6 +132,16 @@ export interface SynthWorkerOutput {
  * hands it to {@link ISynthAudioSink.playOneShot} when complete. Nothing on the
  * song's path is shared, so the song's phase, position, epochs and played
  * events are the same with and without one-shots.
+ *
+ * **Following a media** ({@link PlaybackMode.ExternalClockMixed}): the song is
+ * rendered together with a backing track or external media whose time the
+ * player's {@link PlaybackTimeline} reports. The timeline's media line
+ * (`alphasynth.mediaLine`) replaces the transport: a {@link MediaLineFollower}
+ * decides per block, from the host's {@link clock}, the buffered frames and the
+ * output latency (`alphasynth.setOutputLatency`), whether to wait, restart or
+ * render at which speed. Nothing is reported but `stateChanged`, which follows
+ * the line's playing flag so a host suspending an idle audio device keeps it
+ * running.
  *
  * This class is fully transpilable to C#/Kotlin.
  *
@@ -318,110 +331,50 @@ export class SynthWorkerHandler {
     /** Cap per `exporter.render` reply — sub-chunks internally beyond this. */
     private static readonly _exporterMaxMillisecondsPerReply: number = 1000;
 
-    // ─── External-clock mode ─────────────────────────────────────────
-    /**
-     * Active playback mode. See {@link PlaybackMode}. `Synthesized` is the
-     * default. `ExternalClockOnly` mutes synthesised audio and drives the
-     * sequencer from `externalTimeUpdate` messages.
-     */
+    // ─── Time reference ──────────────────────────────────────────────
+    /** Active {@link PlaybackMode}; `Synthesized` until `setPlaybackMode` says otherwise. */
     private _playbackMode: number = PlaybackMode.Synthesized;
-    /**
-     * When `true`, the render loop calls `synthesize()` and writes to the
-     * sink, and sequencer-fed `noteOn` allocates voices. When
-     * `false` (external-clock mode), both are suppressed — channel-state
-     * events (CC, program, pitch-bend, tempo) still reach the synth so
-     * mode switches produce a correctly-configured channel model.
-     */
-    private _audioGenerationEnabled: boolean = true;
-    /**
-     * Origin of `currentTick`: {@link PositionSource.SequencerOutput} for
-     * output-frame-driven position (Synthesized mode) or
-     * {@link PositionSource.ExternalMedia} for `externalTimeUpdate`-driven
-     * position (ExternalClockOnly).
-     */
-    private _positionSource: number = PositionSource.SequencerOutput;
-    /** Most recent external-media time in ms (ExternalClockOnly). */
-    private _externalTimeMs: number = 0;
-    /**
-     * Previous external-media time in ms. Small forward deltas (< threshold)
-     * use `sequencer.advance`; large or backward deltas use a full seek with
-     * CC replay (see {@link _handleExternalTimeUpdate}).
-     */
-    private _lastExternalTimeMs: number = 0;
-    /**
-     * Duration of the external media in ms. Stored for tail-interval
-     * interpolation when sync points are installed.
-     */
-    private _backingTrackDurationMs: number = 0;
-    /**
-     * Threshold for the small-forward-delta fast path in
-     * {@link _handleExternalTimeUpdate}. Browser `timeupdate` fires at
-     * 4–60 Hz with up to ~100 ms granularity; anything larger is treated as
-     * a scrub.
-     */
-    private static readonly _externalAdvanceThresholdMs: number = 100;
-    /**
-     * External-media playback rate (1.0 = unity). Recorded from
-     * `setExternalRate` but not acted on: the media element time-stretches
-     * itself, and `_playbackSpeed` is gated to Synthesized mode.
-     */
-    private _externalRate: number = 1.0;
+    /** Steers the song in {@link PlaybackMode.ExternalClockMixed}; created in {@link init}. */
+    private _follower!: MediaLineFollower;
+    /** The playing flag of the last line, reported as `stateChanged` in `ExternalClockMixed`. */
+    private _linePlaying: boolean = false;
+    /** Frames rendered and discarded after a restart in `ExternalClockMixed`, so notes begun shortly before sound. */
+    private _preRollBlocks: number = 0;
+    /** Song milliseconds rendered and discarded before the position a mixed restart continues at. */
+    private static readonly _preRollMs: number = 200;
 
-    // ─── Introspection (tests, sync-point consumers) ─────────────────
+    /**
+     * The clock of the thread this handler runs in, comparable with the clock the media line was
+     * observed on; set by the host. Without it the handler does not follow a media line.
+     */
+    clock: ISynthClock | null = null;
+
+    // ─── Introspection (tests, diagnostics) ──────────────────────────
 
     /** Active {@link PlaybackMode} value. */
     get playbackMode(): number {
         return this._playbackMode;
     }
 
-    /** Whether the render loop / noteOn forwarding is currently enabled. */
-    get audioGenerationEnabled(): boolean {
-        return this._audioGenerationEnabled;
-    }
-
-    /** Current {@link PositionSource}. */
-    get positionSource(): number {
-        return this._positionSource;
-    }
-
-    /** Most recent external-media time (ms) forwarded to the handler. */
-    get externalTimeMs(): number {
-        return this._externalTimeMs;
-    }
-
-    /** Most recent external-media playback rate forwarded to the handler. */
-    get externalRate(): number {
-        return this._externalRate;
-    }
-
-    /** Stored external-media duration (ms). Consumed by sync-point interpolation. */
-    get backingTrackDurationMs(): number {
-        return this._backingTrackDurationMs;
-    }
-
     /**
-     * Number of voices currently active in the synthesizer. Exposed for
-     * tests (external-clock mode must not allocate voices) and diagnostics.
+     * The follower of the media line in {@link PlaybackMode.ExternalClockMixed}.
+     * @internal
      */
+    get mediaLineFollower(): MediaLineFollower {
+        return this._follower;
+    }
+
+    /** Number of voices currently active in the synthesizer. */
     get activeVoiceCount(): number {
         return this._synth.activeVoiceCount;
     }
 
-    /**
-     * Handler-level view of the user's requested playback speed. In
-     * Synthesized mode this is identical to `sequencer.playbackSpeed`; in
-     * external mode the sequencer stays at 1.0 while this field carries the
-     * user's last value so {@link _handleSetPlaybackMode} can restore it on
-     * mode exit and reported `currentTime` scales correctly.
-     */
+    /** The playback speed requested through `setPlaybackSpeed`. */
     get playbackSpeed(): number {
         return this._playbackSpeed;
     }
 
-    /**
-     * Internal sequencer speed. Exposed for tests that need to verify the
-     * external-mode "sequencer locked at 1.0" invariant.
-     */
+    /** The sequencer's speed: the requested speed, or the speed of the last block following a media line. */
     get sequencerPlaybackSpeed(): number {
         return this._sequencer.playbackSpeed;
     }
@@ -479,6 +432,10 @@ export class SynthWorkerHandler {
         this._sink = sink;
         this._epoch = 0;
         this._output = output;
+        this._follower = new MediaLineFollower(sampleRate);
+        this._preRollBlocks = Math.round(
+            (sampleRate * SynthWorkerHandler._preRollMs) / 1000 / SynthWorkerHandler._renderBlock
+        );
 
         output.sendToMain({ cmd: 'alphasynth.ready' });
     }
@@ -487,6 +444,9 @@ export class SynthWorkerHandler {
     handleMessage(msg: AlphaSynthWorkerMessage): void {
         if (Logger.isEnabled(LogLevel.Debug)) {
             Logger.debug('SynthWorker', `command ${msg.cmd}`);
+        }
+        if (this._playbackMode === PlaybackMode.ExternalClockMixed && SynthWorkerHandler._isTransport(msg)) {
+            return;
         }
         switch (msg.cmd) {
             case 'alphasynth.setLogLevel':
@@ -716,21 +676,16 @@ export class SynthWorkerHandler {
                 this._handleSetPlaybackMode(msg.mode);
                 break;
 
-            case 'alphasynth.externalTimeUpdate':
-                this._handleExternalTimeUpdate(msg.timeMs);
+            case 'alphasynth.mediaLine':
+                this._handleMediaLine(msg.line);
                 break;
 
-            case 'alphasynth.setExternalRate':
-                // The media element time-stretches itself; the worker does not
-                // touch `_playbackSpeed` in external mode. The field is
-                // recorded for diagnostics only.
-                this._externalRate = msg.rate;
+            case 'alphasynth.setOutputLatency':
+                this._follower.outputLatencyMs = msg.latencyMs > 0 ? msg.latencyMs : 0;
                 break;
 
             case 'alphasynth.setBackingTrackDuration':
-                this._backingTrackDurationMs = msg.durationMs;
-                // Mirror into the sequencer so SyncPointMath has the tail
-                // boundary it needs for past-last-sync-point interpolation.
+                // the tail interval of the sync-point map past the last sync point
                 this._sequencer.setBackingTrackDurationMs(msg.durationMs);
                 break;
 
@@ -744,19 +699,26 @@ export class SynthWorkerHandler {
                 break;
 
             case 'alphasynth.updateSyncPoints':
+                // the map from media to song time a media line is followed through
                 this._sequencer.setSyncPoints(msg.syncPoints);
-                // Parity with alphaTab's `this.tickPosition = this.tickPosition`
-                // self-assign in `BackingTrackPlayer.updateSyncPoints`: when
-                // sync points change mid-playback, the mapping of the current
-                // external-clock time to a synth tick also changes, so the UI
-                // needs a fresh positionUpdate reflecting the new anchors. Only
-                // relevant in external mode; Synthesized mode doesn't use the
-                // sync-point table until the mode flips.
-                if (this._playbackMode === PlaybackMode.ExternalClockOnly) {
-                    this._emitExternalPositionUpdate(this._externalTimeMs, true);
-                }
                 break;
         }
+    }
+
+    /** The messages a media line replaces in {@link PlaybackMode.ExternalClockMixed}. */
+    private static _isTransport(msg: AlphaSynthWorkerMessage): boolean {
+        switch (msg.cmd) {
+            case 'alphasynth.play':
+            case 'alphasynth.pause':
+            case 'alphasynth.stop':
+            case 'alphasynth.seek':
+            case 'alphasynth.seekTime':
+            case 'alphasynth.setPlaybackRange':
+            case 'alphasynth.setLoopEnabled':
+            case 'alphasynth.setPlaybackSpeed':
+                return true;
+        }
+        return false;
     }
 
     // ─── Transposition ───────────────────────────────────────────────
@@ -817,32 +779,6 @@ export class SynthWorkerHandler {
      * change frames switch to the new speed — no reported tick jump.
      */
     private _handleSetPlaybackSpeed(speed: number): void {
-        // External-clock mode: the backing track element's `playbackRate`
-        // property is what actually time-stretches the audio. The worker
-        // records the speed for reported-time scaling (alphaTab parity:
-        // reported `currentTime` = synthTime / speed) but does NOT forward
-        // to the sequencer — the sequencer must stay at 1.0 in external
-        // mode so `advance(samples)` consumes the exact song-samples the
-        // external clock dictates (see `_handleSetPlaybackMode`).
-        if (this._playbackMode === PlaybackMode.ExternalClockOnly) {
-            let clamped = speed;
-            if (clamped < SynthConstants.MinPlaybackSpeed) {
-                clamped = SynthConstants.MinPlaybackSpeed;
-            }
-            if (clamped > SynthConstants.MaxPlaybackSpeed) {
-                clamped = SynthConstants.MaxPlaybackSpeed;
-            }
-            if (clamped === this._playbackSpeed) {
-                return;
-            }
-            this._playbackSpeed = clamped;
-            this._endTimeMs = ((this._endSamples / this._sampleRate) * 1000) / clamped;
-            // Re-emit a positionUpdate so the host sees the rescaled `endTime`
-            // and a `currentTime` that reflects the user's new speed without
-            // waiting for the next `externalTimeUpdate`.
-            this._emitExternalPositionUpdate(this._externalTimeMs, true);
-            return;
-        }
         const oldSpeed = this._playbackSpeed;
         // Capture the current output song-sample at the OLD speed before
         // updating the baseline — this becomes the new _seekSample anchor.
@@ -862,212 +798,143 @@ export class SynthWorkerHandler {
         this._sendCurrentPosition();
     }
 
-    // ─── External-clock mode ─────────────────────────────────────────
+    // ─── Time reference ──────────────────────────────────────────────
 
     /**
-     * Switches between {@link PlaybackMode} values. Flips the two orthogonal
-     * gates (`_audioGenerationEnabled`, `_positionSource`) and always kills
-     * voices + flushes the output to guarantee a clean state across the
-     * transition. Paused/idle callers are expected to stop first — a live
-     * mode switch is allowed but audibly abrupt.
-     *
-     * `ExternalClockMixed` is rejected: only `Synthesized` and
-     * `ExternalClockOnly` are accepted modes.
+     * Switches between {@link PlaybackMode} values. Any transition kills the voices and flushes
+     * the output, so no audio of the other time reference is heard; unknown values are ignored.
      */
     private _handleSetPlaybackMode(mode: number): void {
         if (mode === this._playbackMode) {
             return;
         }
-        if (mode !== PlaybackMode.Synthesized && mode !== PlaybackMode.ExternalClockOnly) {
-            // `ExternalClockMixed` (2) and any unknown value: ignored.
+        if (mode !== PlaybackMode.Synthesized && mode !== PlaybackMode.ExternalClockMixed) {
             return;
         }
-
-        // Any mode transition kills voices and flushes — the output buffer's
-        // pre-transition audio would be at the wrong tempo/position.
         this._synth.resetForSeek();
         this._sequencer.pause();
         this._phase = GenerationPhase.Idle;
         this._countInDraining = false;
         this._flushOutput(this._flushFadeFrames);
-
+        this._follower.reset();
         this._playbackMode = mode;
-        if (mode === PlaybackMode.ExternalClockOnly) {
-            this._audioGenerationEnabled = false;
-            this._positionSource = PositionSource.ExternalMedia;
-            this._sequencer.setNoteOnEnabled(false);
-            this._synth.setMetronomeVolume(0);
-            this._externalTimeMs = 0;
-            this._lastExternalTimeMs = 0;
-            // Sequencer speed must be 1.0 in external mode so `advance(samples)`
-            // consumes exactly the number of song-samples the external clock
-            // dictates. The user's `_playbackSpeed` stays intact at the handler
-            // level and is applied to reported `currentTime` / `endTime` (matching
-            // alphaTab's convention where user-domain time = true-synth-time /
-            // speed). Restored on mode exit below.
-            this._sequencer.setPlaybackSpeed(1.0);
-            // No stateChanged emit: mode is orthogonal to play state. The
-            // external media bridge's play/pause drives the state going
-            // forward; if the host was mid-playback under synthesized mode,
-            // they conceptually stay "playing" under the external clock.
-        } else {
-            this._audioGenerationEnabled = true;
-            this._positionSource = PositionSource.SequencerOutput;
-            this._sequencer.setNoteOnEnabled(true);
-            this._synth.setMetronomeVolume(this._metronomeVolume);
-            // Restore the sequencer's speed to the handler's view of what the
-            // user last requested. Keeps mode round-trips idempotent.
+        if (mode === PlaybackMode.Synthesized) {
             this._sequencer.setPlaybackSpeed(this._playbackSpeed);
+            if (this._linePlaying) {
+                this._linePlaying = false;
+                this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: false });
+            }
+        } else {
+            this._synth.setMetronomeVolume(this._metronomeVolume);
+            const line = this._follower.line;
+            if (line !== null) {
+                this._handleMediaLine(line);
+            }
         }
     }
 
     /**
-     * Advances the sequencer from an external-media clock update.
-     *
-     * In identity mode (no sync points): `syncTimeMs === synthTimeMs`.
-     * With sync points installed: the sequencer's {@link
-     * MidiSequencer.syncTimeToSynthTimeMs} maps sync-time to synth-time via
-     * piecewise-linear interpolation between anchors.
-     *
-     * The handler always reasons in *true synth-time* for advance/seek
-     * decisions — the sequencer is locked at `playbackSpeed = 1.0` in external
-     * mode (see `_handleSetPlaybackMode`) so `advance(samples)` consumes
-     * exactly the song-samples the external clock dictates. The user's
-     * `_playbackSpeed` is applied at the report boundary (alphaTab parity:
-     * reported `currentTime` = true synth-time / speed, so progress bars
-     * measured in "user wall-clock" scale correctly with the backing track's
-     * `playbackRate`). The scrub threshold is on the sync-time delta scaled
-     * by speed so scrub detection remains in user wall-clock terms.
-     *
-     * Small deltas use `sequencer.advance` so CC / program / pitch-bend
-     * events dispatch naturally. Large or backward deltas trigger a full
-     * `seek(tick, synth)` with CC replay (video scrub use case).
+     * Takes the line of the media the song is rendered with; in
+     * {@link PlaybackMode.ExternalClockMixed} its playing flag is reported as the handler's state,
+     * and rendering follows it from the next block on.
      */
-    private _handleExternalTimeUpdate(timeMs: number): void {
-        if (this._playbackMode !== PlaybackMode.ExternalClockOnly) {
+    private _handleMediaLine(line: MediaLine): void {
+        this._follower.setLine(line);
+        if (this._playbackMode !== PlaybackMode.ExternalClockMixed) {
             return;
         }
+        if (line.playing !== this._linePlaying) {
+            this._linePlaying = line.playing;
+            this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: line.playing, stopped: false });
+        }
+        if (this.clock === null) {
+            Logger.warning('SynthWorker', 'a media line arrived, but the host gave this handler no clock');
+            return;
+        }
+        this._scheduleRender();
+    }
 
+    /**
+     * Renders the song following the media line: each block asks the {@link MediaLineFollower}
+     * whether to wait, restart or render at which speed. Bounded like the synthesized render loop.
+     */
+    private _renderFollowingLine(clock: ISynthClock): void {
+        const block = SynthWorkerHandler._renderBlock;
+        const sink = this._sink;
+        const follower = this._follower;
+        const sequencer = this._sequencer;
+        let blocksRendered = 0;
+        // one reading per burst: a burst takes far less than a millisecond
+        follower.nowMs = clock.now();
+        // the first decision is taken also with a full buffer, so a new line or a pause acts at once
+        while (blocksRendered < SynthWorkerHandler._maxBlocksPerTick) {
+            const buffered = this._totalFramesGenerated - this._outputFramesPlayed;
+            let action = follower.next(buffered > 0 ? buffered : 0, block, sequencer);
+            if (action === MediaLineAction.Restart) {
+                this._restartAt();
+                action = follower.next(0, block, sequencer);
+            }
+            if (action !== MediaLineAction.Render) {
+                this._stopFollowing();
+                break;
+            }
+            if (sink.writableFrames < block) {
+                break;
+            }
+            sequencer.setPlaybackSpeed(follower.speed);
+            sequencer.advance(this._synth, block);
+            this._synth.synthesize(this._scratch);
+            this._writeBlock();
+            blocksRendered++;
+        }
+        sink.commit();
+        if (blocksRendered >= SynthWorkerHandler._maxBlocksPerTick && sink.writableFrames >= block) {
+            this._renderRequested = true;
+            this._output.scheduleTimeout(this._renderTask);
+        }
+    }
+
+    /**
+     * Drops the buffered audio and continues at the follower's restart song time: the channels are brought to
+     * the position, and the song before it is rendered and discarded for {@link _preRollMs}, so
+     * notes begun shortly before sound from where they are.
+     */
+    private _restartAt(): void {
+        const songMs = this._follower.restartSongMs;
         const sequencer = this._sequencer;
         const converter = sequencer.converter;
+        this._phase = GenerationPhase.Playing;
+        this._flushOutput(this._flushFadeFrames);
+        this._synth.resetForSeek();
+        this._synth.startMasterRamp(1.0, 0);
+        this._synth.setMetronomeVolume(this._metronomeVolume);
+        sequencer.play();
         if (converter === null) {
             return;
         }
-
-        const prevSyncMs = this._lastExternalTimeMs;
-        const syncDeltaMs = timeMs - prevSyncMs;
-        this._externalTimeMs = timeMs;
-        this._lastExternalTimeMs = timeMs;
-
-        // Translate sync-time → true synth-time for all song-domain math.
-        // In identity mode (no sync points) these equal sync-time exactly.
-        const prevSynthMs = sequencer.syncTimeToSynthTimeMs(prevSyncMs);
-        const synthTimeMs = sequencer.syncTimeToSynthTimeMs(timeMs);
-        const synthDeltaMs = synthTimeMs - prevSynthMs;
-
-        const targetTick = sequencer.syncTimeToTick(timeMs);
-
-        // Scrub threshold is in user-wall-clock units. The backing-track
-        // element plays at rate `_playbackSpeed`, so syncDelta ticks up
-        // `_playbackSpeed` × as fast as wall-clock. Scaling the threshold
-        // keeps "user is scrubbing vs watching" detection robust across
-        // speed changes.
-        const threshold = SynthWorkerHandler._externalAdvanceThresholdMs * this._playbackSpeed;
-        const isScrub = syncDeltaMs < 0 || syncDeltaMs > threshold;
-
-        if (isScrub) {
-            // Scrub path: full seek with CC replay so channel state is
-            // correct at the target tick (important for video scrubbing).
-            this._synth.resetForSeek();
-            sequencer.seek(targetTick, this._synth);
-        } else if (synthDeltaMs > 0) {
-            // Small forward delta: advance the sequencer by the equivalent
-            // number of *true-synth-samples*. Dispatching via advance lets
-            // MIDI-event subscribers observe CC/program events in natural
-            // order. Sequencer speed is locked at 1.0 in external
-            // mode so the advance math is unambiguous.
-            const samples = Math.round((synthDeltaMs / 1000) * this._sampleRate);
-            if (samples > 0) {
-                // Ensure the sequencer is in the "playing" state so
-                // advance() does work; noteOn is suppressed by the
-                // sequencer-level gate, not by the isPlaying flag.
-                if (!sequencer.isPlaying) {
-                    sequencer.play();
-                }
-                const firstEvent = sequencer.eventIndex;
-                sequencer.advance(this._synth, samples);
-                if (this._playedFilter !== null) {
-                    this._recordPlayed(firstEvent, 0);
-                    this._sendPlayed(0, true);
-                }
-            }
+        const block = SynthWorkerHandler._renderBlock;
+        const targetSample = Math.round((songMs / 1000) * this._sampleRate);
+        let preRoll = this._preRollBlocks * block;
+        if (preRoll > targetSample) {
+            preRoll = targetSample - (targetSample % block);
         }
-        // syncDeltaMs === 0 OR synthDeltaMs <= 0: no-op but still emit
-        // positionUpdate so hosts that poll (e.g. requestAnimationFrame-driven
-        // scrubs) see a position. The latter case can occur if two adjacent
-        // sync-time samples land on the same sync-point plateau.
-        this._emitExternalPositionUpdate(timeMs, isScrub);
-        this._checkExternalFinish(targetTick);
+        sequencer.seek(converter.samplesToTicks(targetSample - preRoll), this._synth);
+        sequencer.setPlaybackSpeed(1);
+        for (let rendered = 0; rendered < preRoll; rendered += block) {
+            sequencer.advance(this._synth, block);
+            this._synth.synthesize(this._scratch);
+        }
     }
 
-    /**
-     * Ends or loops playback once the external clock reaches the end of the
-     * song or the playback range (alphaTab `BackingTrackPlayer.checkForFinish`):
-     * `finished` is reported, then playback either restarts at the range start
-     * (loop) or stops there. Either way the media element is asked to seek to
-     * the range start through `externalSeek`. Only a playing player finishes.
-     */
-    private _checkExternalFinish(tick: number): void {
-        if (this._phase !== GenerationPhase.Playing) {
+    /** Fades out what is buffered and renders nothing until the line moves again. */
+    private _stopFollowing(): void {
+        if (this._phase === GenerationPhase.Idle) {
             return;
         }
-        const endTick = this._rangeEndTick > 0 ? this._rangeEndTick : this._endTicks;
-        if (tick < endTick) {
-            return;
-        }
-        Logger.debug('SynthWorker', `external clock reached the end (tick ${tick}); loop=${this._loopEnabled}`);
-        this._output.sendToMain({ cmd: 'alphasynth.finished' });
-        if (this._loopEnabled) {
-            const startTick = this._rangeEndTick > 0 ? this._rangeStartTick : 0;
-            this._synth.resetForSeek();
-            this._sequencer.seek(startTick, this._synth);
-            const converter = this._sequencer.converter;
-            this._seekSample = converter !== null ? converter.ticksToSamples(startTick) : 0;
-            this._sendPosition(startTick, ((this._seekSample / this._sampleRate) * 1000) / this._playbackSpeed, true);
-            this._requestExternalMediaSeek(startTick);
-        } else {
-            this._resetToStopped();
-        }
-    }
-
-    /**
-     * Asks the host to move the external media to the time that corresponds to
-     * `tick`, and treats that time as the current external clock so the update
-     * that follows the media's seek is not mistaken for a scrub.
-     */
-    private _requestExternalMediaSeek(tick: number): void {
-        const converter = this._sequencer.converter;
-        const synthTimeMs = converter !== null ? (converter.ticksToSamples(tick) / this._sampleRate) * 1000 : 0;
-        const syncTimeMs = this._sequencer.synthTimeToSyncTimeMs(synthTimeMs);
-        this._externalTimeMs = syncTimeMs;
-        this._lastExternalTimeMs = syncTimeMs;
-        this._output.sendToMain({ cmd: 'alphasynth.externalSeek', timeMs: syncTimeMs });
-    }
-
-    /**
-     * Emits a `positionUpdate` from the current external-clock state. The
-     * reported `currentTime` is the true synth-time divided by
-     * `_playbackSpeed` so UIs measuring wall-clock progress scale with the
-     * user's speed setting (alphaTab parity). `currentTick` is always the
-     * true song-tick — piano-roll / note-highlight UIs anchored on song
-     * content move with the song regardless of speed.
-     */
-    private _emitExternalPositionUpdate(syncTimeMs: number, isSeek: boolean): void {
-        const sequencer = this._sequencer;
-        const synthTimeMs = sequencer.syncTimeToSynthTimeMs(syncTimeMs);
-        const tick = Math.floor(Math.min(sequencer.currentTick, this._endTicks));
-        const speed = this._playbackSpeed > 0 ? this._playbackSpeed : 1.0;
-        this._sendPosition(tick, synthTimeMs / speed, isSeek);
+        this._phase = GenerationPhase.Idle;
+        this._follower.reset();
+        this._flushOutput(this._rampSamples);
+        this._synth.resetForSeek();
     }
 
     /**
@@ -1099,9 +966,8 @@ export class SynthWorkerHandler {
             return;
         }
 
-        // External-clock mode: position is driven by `externalTimeUpdate`,
-        // not by output frames. Silence consumption must not drift position.
-        if (this._positionSource !== PositionSource.SequencerOutput) {
+        // following a media line: the frames only tell how much audio is buffered
+        if (this._playbackMode === PlaybackMode.ExternalClockMixed) {
             return;
         }
 
@@ -1256,7 +1122,9 @@ export class SynthWorkerHandler {
         // `stateChanged(false)`. Idle callers (cold load) skip this branch and
         // incur no extra work.
         const wasActive = this._phase !== GenerationPhase.Idle;
-        if (wasActive) {
+        if (this._playbackMode === PlaybackMode.ExternalClockMixed) {
+            this._stopFollowing();
+        } else if (wasActive) {
             this._resetToStopped();
         }
 
@@ -1354,15 +1222,6 @@ export class SynthWorkerHandler {
         if (this._phase !== GenerationPhase.Idle) {
             return;
         }
-        // External-clock mode: no count-in, no rendered audio. Just
-        // unpause the sequencer so externalTimeUpdate can advance it,
-        // and emit stateChanged so host UI tracks the visible state.
-        if (this._playbackMode === PlaybackMode.ExternalClockOnly) {
-            this._phase = GenerationPhase.Playing;
-            this._sequencer.play();
-            this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: true, stopped: false });
-            return;
-        }
         if (this._countInVolume > 0) {
             this._startCountIn(this._sequencer.currentTick, false);
         } else {
@@ -1449,13 +1308,6 @@ export class SynthWorkerHandler {
     }
 
     private _handlePause(): void {
-        // External-clock mode: no audio ramp; just freeze the sequencer.
-        if (this._playbackMode === PlaybackMode.ExternalClockOnly) {
-            this._phase = GenerationPhase.Idle;
-            this._sequencer.pause();
-            this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: false });
-            return;
-        }
         // Already paused or stopped: nothing to report (alphaTab `pause` guard).
         if (this._phase === GenerationPhase.Idle || this._phase === GenerationPhase.PauseFade) {
             return;
@@ -1564,9 +1416,6 @@ export class SynthWorkerHandler {
 
         this._sendPosition(startTick, ((this._seekSample / this._sampleRate) * 1000) / this._playbackSpeed, true);
         this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: true });
-        if (this._playbackMode === PlaybackMode.ExternalClockOnly) {
-            this._requestExternalMediaSeek(startTick);
-        }
     }
 
     /**
@@ -1651,10 +1500,6 @@ export class SynthWorkerHandler {
 
         // Send seek position to main thread.
         this._sendPosition(tick, ((this._seekSample / this._sampleRate) * 1000) / this._playbackSpeed, true);
-
-        if (this._playbackMode === PlaybackMode.ExternalClockOnly) {
-            this._requestExternalMediaSeek(tick);
-        }
         this._scheduleRender();
     }
 
@@ -1916,10 +1761,11 @@ export class SynthWorkerHandler {
             return;
         }
 
-        // External-clock mode gate: render loop is a no-op and the output
-        // plays silence. Flipping back to Synthesized mode in
-        // `_handleSetPlaybackMode` flushes the output.
-        if (!this._audioGenerationEnabled) {
+        if (this._playbackMode === PlaybackMode.ExternalClockMixed) {
+            const clock = this.clock;
+            if (clock !== null) {
+                this._renderFollowingLine(clock);
+            }
             return;
         }
 
@@ -2086,23 +1932,15 @@ export class SynthWorkerHandler {
     /**
      * Sends a `positionUpdate` for `tick`/`timeMs` with the tempo fields of the
      * active tempo segment: `originalTempo` is the MIDI tempo at `tick` in BPM,
-     * `modifiedTempo` the tempo the listener experiences — the sync-point tempo
-     * in external-clock mode with anchors, times the playback speed.
+     * `modifiedTempo` the same times the playback speed. A handler following a
+     * media line reports no positions.
      */
     private _sendPosition(tick: number, timeMs: number, isSeek: boolean): void {
+        if (this._playbackMode === PlaybackMode.ExternalClockMixed) {
+            return;
+        }
         const converter = this._sequencer.converter;
         const originalTempo = converter !== null ? converter.tempoBpmAtTick(tick) : 0;
-        let syncTempo = originalTempo;
-        if (this._playbackMode === PlaybackMode.ExternalClockOnly) {
-            const syncPoints = this._sequencer.syncPoints;
-            if (syncPoints.length > 0) {
-                let index = 0;
-                while (index + 1 < syncPoints.length && syncPoints[index + 1].synthTick <= tick) {
-                    index++;
-                }
-                syncTempo = syncPoints[index].syncBpm;
-            }
-        }
         this._output.sendToMain({
             cmd: 'alphasynth.positionUpdate',
             currentTick: tick,
@@ -2111,7 +1949,7 @@ export class SynthWorkerHandler {
             endTime: this._endTimeMs,
             isSeek: isSeek,
             originalTempo: originalTempo,
-            modifiedTempo: syncTempo * this._playbackSpeed
+            modifiedTempo: originalTempo * this._playbackSpeed
         });
     }
 

@@ -1,58 +1,30 @@
 /**
- * Playback-source mode for the synthesis worker.
+ * The time reference of a {@link SynthWorkerHandler}: what decides which part of the song it
+ * renders when.
  *
- * Two orthogonal gates on {@link SynthWorkerHandler} implement these modes
- * (so the future simultaneous mode is additive rather than a rewrite):
- *
- * - `_audioGenerationEnabled: boolean` — render loop calls `synthesize()`
- *   and writes the ring buffer; also gates `noteOn` voice allocation.
- * - `_positionSource: number` — whether `currentTick` derives from output-
- *   consumed frames or from external-time updates.
- *
- * | Mode                | _audioGenerationEnabled | _positionSource     |
- * | ------------------- | ----------------------- | ------------------- |
- * | Synthesized         | true                    | SequencerOutput (0) |
- * | ExternalClockOnly   | false                   | ExternalMedia   (1) |
- * | ExternalClockMixed  | true                    | ExternalMedia   (1) | (reserved)
- *
- * Only `Synthesized` and `ExternalClockOnly` are implemented today.
- * `ExternalClockMixed` is reserved for a simultaneous-playback mode
- * (synthesized MIDI mixed with backing-track audio, synced to the media
- * clock); drift reconciliation for that mode is not yet implemented.
+ * Players following a media (backing track, external media) report their positions from a
+ * {@link PlaybackTimeline} in the thread receiving the media times; a handler renders for them
+ * only one-shots and, when the song is heard together with the media, the song in
+ * {@link ExternalClockMixed}.
  *
  * @public
  */
 export enum PlaybackMode {
-    /** Normal synthesized playback. Sequencer drives position from output frames. */
+    /**
+     * Synthesized playback: the handler is the clock. Play, pause, seek and stop move it, and it
+     * reports positions, played events and the end from the frames the output played.
+     */
     Synthesized = 0,
     /**
-     * External clock only: a backing track or video defines the position and
-     * nothing is rendered. Players following a media in alphaTab request it and
-     * run on a {@link PlaybackTimeline} in the thread receiving the media times,
-     * which follows the media through a {@link MediaClock}. A
-     * {@link SynthWorkerHandler} switched to it mutes its synthesizer (no voice
-     * allocation, render loop no-op) and advances its sequencer from the
-     * external-time updates, so channel state and the played events stay in sync.
-     */
-    ExternalClockOnly = 1,
-    /**
-     * Reserved for a simultaneous-playback mode (synth + external media
-     * audible together, synced via the external clock). Not yet
-     * implemented; the worker rejects this value — do not set.
+     * The handler renders the song together with a media and follows the media's line
+     * (`alphasynth.mediaLine`, published by the player's {@link PlaybackTimeline}) through a
+     * {@link MediaLineFollower}: each block is rendered for the moment the listener hears it, at
+     * the song position the sync points map the line's media time of that moment to. Needs
+     * {@link SynthWorkerHandler.clock}; without one nothing is rendered.
+     *
+     * The line is the handler's transport: play, pause, stop, seek, playback range, loop and
+     * speed messages are ignored, and the count-in is skipped. The handler reports no positions,
+     * played events, end or media seeks; `stateChanged` follows the line's playing flag.
      */
     ExternalClockMixed = 2
-}
-
-/**
- * Origin of `currentTick` on the synthesis worker. The default (and the
- * value used in `PlaybackMode.Synthesized`) is output-frame-driven
- * position; `ExternalClockOnly` switches to external-time-driven advances.
- *
- * @public
- */
-export enum PositionSource {
-    /** Position derives from output-consumed frames (ring-buffer backpressure). */
-    SequencerOutput = 0,
-    /** Position derives from `externalTimeUpdate` messages. */
-    ExternalMedia = 1
 }

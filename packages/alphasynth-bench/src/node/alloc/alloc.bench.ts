@@ -14,7 +14,7 @@ import { Session } from 'node:inspector';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AlphaSynthWorkerMessage, ISynthAudioSink, MidiFile, SynthWorkerOutput } from '@coderline/alphasynth';
-import { SampleDecodeRequest, SynthWorkerHandler, VorbisDecoder } from '@coderline/alphasynth';
+import { PlaybackMode, SampleDecodeRequest, SynthWorkerHandler, VorbisDecoder } from '@coderline/alphasynth';
 import { LoadedBank, loadSong, PolyDriver, Prng, readArrayBuffer, SF3_PATH, SongDriver } from '../scenes';
 
 const SR = 48000;
@@ -28,6 +28,7 @@ interface SceneDef {
         | 'poly'
         | 'song'
         | 'worker'
+        | 'mixed'
         | 'churn'
         | 'cc'
         | 'bend'
@@ -46,6 +47,7 @@ const SCENES: SceneDef[] = [
     { id: 'song-sf3-fx0', kind: 'song', fx: false },
     { id: 'song-sf3-fx1', kind: 'song', fx: true },
     { id: 'worker-sf3-fx1', kind: 'worker', fx: true },
+    { id: 'worker-mixed-sf3-fx1', kind: 'mixed', fx: true },
     { id: 'ev-churn', kind: 'churn', fx: false },
     { id: 'ev-cc-storm', kind: 'cc', fx: false },
     { id: 'ev-pitchbend-storm', kind: 'bend', fx: false },
@@ -131,6 +133,14 @@ class RingSink implements ISynthAudioSink {
     }
 }
 
+/** A clock at the frames the ring sink played, kept in a typed array so advancing it allocates nothing. */
+class PlayedFramesClock {
+    readonly frames = new Float64Array(1);
+    now(): number {
+        return (this.frames[0] / SR) * 1000;
+    }
+}
+
 /** One measurable scene; `step` renders one 128-frame block (plus that block's events). */
 interface Runner {
     step(): void;
@@ -138,11 +148,14 @@ interface Runner {
 
 function makeRunner(def: SceneDef): Runner {
     const rng = new Prng(1234);
-    if (def.kind === 'worker') {
+    if (def.kind === 'worker' || def.kind === 'mixed') {
         const midi = loadSong('main-code');
         const h = new SynthWorkerHandler(new VorbisDecoder());
         const out = new MockOutput();
         const sink = new RingSink(Math.ceil((500 * SR) / 1000));
+        // the song follows a media line on a clock that advances with the played audio
+        const clock = new PlayedFramesClock();
+        h.clock = clock;
         h.init(sink, SR, out);
         h.handleMessage({ cmd: 'alphasynth.loadBank', buffer: readArrayBuffer(SF3_PATH) });
         h.handleMessage({ cmd: 'alphasynth.setPortCount', count: midi.portCount });
@@ -158,7 +171,15 @@ function makeRunner(def: SceneDef): Runner {
         });
         // Runs the decode slices the MIDI load scheduled, so no decode work lands in the measured window.
         out.run();
-        h.handleMessage({ cmd: 'alphasynth.play' });
+        if (def.kind === 'mixed') {
+            h.handleMessage({ cmd: 'alphasynth.setPlaybackMode', mode: PlaybackMode.ExternalClockMixed });
+            h.handleMessage({
+                cmd: 'alphasynth.mediaLine',
+                line: { lineId: 1, mediaTimeMs: 0, observedAtMs: 0, rate: 1, moving: true, playing: true }
+            });
+        } else {
+            h.handleMessage({ cmd: 'alphasynth.play' });
+        }
         const dest = new Float32Array(FRAMES * 2);
         let sincePos = 0;
         return {
@@ -167,8 +188,10 @@ function makeRunner(def: SceneDef): Runner {
                 out.run();
                 if (sink.queued >= FRAMES) {
                     sink.read(dest, FRAMES);
+                    clock.frames[0] += FRAMES;
                     sincePos += FRAMES;
-                    if (sincePos >= SR / 10) {
+                    // following a media line, frames are reported as often as the web consumer does
+                    if (sincePos >= (def.kind === 'mixed' ? 1024 : SR / 10)) {
                         sincePos = 0;
                         h.onSamplesPlayed(sink.epoch, sink.played);
                     }

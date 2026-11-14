@@ -30,7 +30,11 @@ import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Pl
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import type { ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import {
+    type ISynthPlayerOutput,
+    type SynthPlayerAdapter,
+    SynthPlayerOutputDevice
+} from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import {
     type IPlayerClock,
     type ISynthPlayerOutputFactory,
@@ -55,13 +59,13 @@ describe('ExternalClockPlayerTests', () => {
     /** 8 bars of quarter notes at 120 BPM: 2000 ms and 3840 ticks per bar. */
     const tex = '\\tempo 120 . C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4 | C4.4*4';
 
-    function createRig(externalMedia: boolean): ExternalClockTestRig {
+    function createRig(externalMedia: boolean, withSynthesizer: boolean = false): ExternalClockTestRig {
         const score = ScoreLoader.loadAlphaTex(tex);
         const midi = new MidiFile();
         const generator = new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi));
         generator.generate();
 
-        const rig = new ExternalClockTestRig(externalMedia);
+        const rig = new ExternalClockTestRig(externalMedia, withSynthesizer);
         rig.player.loadMidiFile(midi);
         rig.player.loadBackingTrack(score);
         rig.player.updateSyncPoints(generator.syncPoints);
@@ -703,6 +707,282 @@ describe('ExternalClockPlayerTests', () => {
         }
         rig.player.destroy();
     });
+
+    // ─── the renderer of the media players ───────────────────────────
+
+    /** The commands the renderer received, in order. */
+    function rendererCommands(rig: ExternalClockTestRig, index: number): string[] {
+        return rig.outputs.outputs[index].worker.sent.map(m => m.cmd);
+    }
+
+    it('silent-renderer-gets-the-mixer-state-and-sound-fonts-before-the-first-one-shot', async () => {
+        const rig = createRig(false);
+        rig.player.setChannelVolume(0, 0.25);
+        rig.player.setChannelVolume(0, 0.5);
+        rig.player.setChannelMute(1, true);
+        rig.player.setChannelSolo(2, true);
+        rig.player.metronomeVolume = 0.7;
+        rig.player.masterVolume = 0.8;
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        expect(rig.outputs.outputs.length).toBe(0);
+
+        rig.player.playOneTimeMidiFile(beatMidi());
+        rig.outputs.deliver();
+        expect(rig.outputs.outputs.length).toBe(1);
+        const sent = rig.outputs.outputs[0].worker.sent;
+        const commands = rendererCommands(rig, 0);
+        const bank = commands.indexOf('alphasynth.loadBank');
+        const oneShot = commands.indexOf('alphasynth.playOneShot');
+        for (const cmd of [
+            'alphasynth.setVolume',
+            'alphasynth.setMute',
+            'alphasynth.setSolo',
+            'alphasynth.setMetronome',
+            'alphasynth.setMasterVolume'
+        ]) {
+            expect(commands.indexOf(cmd)).toBeGreaterThanOrEqual(0);
+            expect(commands.indexOf(cmd)).toBeLessThan(bank);
+        }
+        expect(bank).toBeLessThan(oneShot);
+        // only the last value of a channel's volume is replayed
+        const volumes = sent.filter(m => m.cmd === 'alphasynth.setVolume');
+        expect(volumes.length).toBe(1);
+        if (volumes[0].cmd === 'alphasynth.setVolume') {
+            expect(volumes[0].channel).toBe(0);
+            expect(volumes[0].volume).toBe(0.5);
+        }
+        // the renderer of one-shots never gets the song
+        expect(commands.indexOf('alphasynth.loadMidi')).toBe(-1);
+        expect(commands.indexOf('alphasynth.setPlaybackMode')).toBe(-1);
+        expect(commands.indexOf('alphasynth.mediaLine')).toBe(-1);
+        rig.player.destroy();
+    });
+
+    it('silent-renderer-takes-the-mixer-changes-and-sound-fonts-while-it-exists', async () => {
+        const rig = createRig(false);
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        rig.player.playOneTimeMidiFile(beatMidi());
+        rig.outputs.deliver();
+        const worker = rig.outputs.outputs[0].worker;
+        rig.player.setChannelMute(3, true);
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        rig.outputs.deliver();
+        rig.outputs.deliver();
+        const commands = rendererCommands(rig, 0);
+        expect(commands.indexOf('alphasynth.setMute')).toBeGreaterThanOrEqual(0);
+        // the replaced sound font is removed under the renderer's own bank id
+        expect(worker.handler.loadedBankBuffers.length).toBe(1);
+        rig.player.destroy();
+    });
+
+    it('mixed-renderer-starts-with-the-first-sound-font-and-follows-the-media', async () => {
+        const rig = createRig(false, true);
+        // the media plays without a sound font: no renderer
+        rig.advanceMedia(500);
+        expect(rig.outputs.outputs.length).toBe(0);
+        expect(rig.player.isReadyForPlayback).toBe(true);
+
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        expect(rig.outputs.outputs.length).toBe(1);
+        rig.outputs.deliver();
+        const worker = rig.outputs.outputs[0].worker;
+        const commands = rendererCommands(rig, 0);
+        expect(commands[0]).toBe('alphasynth.setPlaybackMode');
+        const bank = commands.indexOf('alphasynth.loadBank');
+        const song = commands.indexOf('alphasynth.loadMidi');
+        const sync = commands.indexOf('alphasynth.updateSyncPoints');
+        const line = commands.indexOf('alphasynth.mediaLine');
+        expect(commands.indexOf('alphasynth.setBankSelectMode')).toBeLessThan(bank);
+        expect(bank).toBeLessThan(song);
+        expect(song).toBeLessThan(sync);
+        expect(sync).toBeLessThan(line);
+        expect(worker.handler.playbackMode).toBe(2);
+        expect(worker.handler.loadedBankBuffers.length).toBe(1);
+
+        // every change of the media's line reaches the renderer
+        rig.player.play();
+        const lines = worker.sentOf('alphasynth.mediaLine').length;
+        rig.advanceMedia(50);
+        rig.advanceMedia(50);
+        rig.outputs.deliver();
+        expect(worker.sentOf('alphasynth.mediaLine').length).toBeGreaterThan(lines);
+        const last = worker.sentOf('alphasynth.mediaLine');
+        const latest = last[last.length - 1];
+        if (latest.cmd === 'alphasynth.mediaLine') {
+            expect(latest.line.moving).toBe(true);
+            expect(latest.line.mediaTimeMs).toBeCloseTo(rig.mediaTime, 6);
+        }
+        // the renderer plays the song: audio and voices
+        worker.play(500);
+        expect(worker.sink.peak).toBeGreaterThan(0);
+        rig.player.destroy();
+        expect(rig.outputs.outputs[0].worker.destroyed).toBe(true);
+    });
+
+    it('mixed-one-shots-play-on-the-renderer-and-a-release-keeps-it', async () => {
+        const rig = createRig(true, true);
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        rig.outputs.deliver();
+        rig.player.playOneTimeMidiFile(beatMidi());
+        rig.outputs.deliver();
+        const worker = rig.outputs.outputs[0].worker;
+        expect(worker.sink.oneShots.length).toBe(1);
+        rig.player.releaseOneTimeSynthesizer();
+        rig.outputs.deliver();
+        expect(worker.destroyed).toBe(false);
+        expect(worker.sentOf('alphasynth.releaseOneShot').length).toBe(1);
+        rig.player.playOneTimeMidiFile(beatMidi());
+        rig.outputs.deliver();
+        expect(rig.outputs.outputs.length).toBe(1);
+        expect(worker.sink.oneShots.length).toBe(2);
+        rig.player.destroy();
+    });
+
+    it('mixed-sound-font-removals-use-the-renderer-bank-ids', async () => {
+        const rig = createRig(false, true);
+        const sf2 = await TestPlatform.loadFile('test-data/audio/default.sf2');
+        rig.player.loadSoundFont(sf2, false);
+        rig.outputs.deliver();
+        const worker = rig.outputs.outputs[0].worker;
+        expect(worker.sentOf('alphasynth.loadBank').length).toBe(1);
+        // replacing the sound font removes the first one from the renderer as well; the
+        // renderer numbers its banks from a counter of its own, so the timeline's id would miss
+        rig.player.loadSoundFont(sf2, false);
+        rig.outputs.deliver();
+        rig.outputs.deliver();
+        expect(worker.sentOf('alphasynth.removeBank').length).toBe(1);
+        expect(worker.handler.loadedBankBuffers.length).toBe(1);
+        // appending keeps both
+        rig.player.loadSoundFont(sf2, true);
+        rig.outputs.deliver();
+        expect(worker.handler.loadedBankBuffers.length).toBe(2);
+        rig.player.resetSoundFonts();
+        rig.outputs.deliver();
+        expect(worker.handler.loadedBankBuffers.length).toBe(0);
+        rig.player.destroy();
+    });
+
+    it('mixed-activation-and-device-reach-the-renderer', async () => {
+        const rig = createRig(false, true);
+        // play() activated the player's audio before any renderer exists
+        expect(rig.outputs.outputs.length).toBe(0);
+        await rig.player.setSynthesizerOutputDevice(
+            new SynthPlayerOutputDevice({ deviceId: 'speakers', label: 'Speakers', isDefault: false })
+        );
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        const renderer = rig.outputs.outputs[0];
+        expect(renderer.activations).toBe(1);
+        rig.player.play();
+        expect(renderer.activations).toBe(2);
+        await rig.player.setSynthesizerOutputDevice(
+            new SynthPlayerOutputDevice({ deviceId: 'headphones', label: 'Headphones', isDefault: false })
+        );
+        expect(renderer.devices.indexOf('headphones')).toBeGreaterThanOrEqual(0);
+        rig.player.destroy();
+    });
+
+    /**
+     * Plays one media script and records what the user observes: positions, note-ons, states,
+     * finishes and media seeks. With `drive` the renderer gets its messages and plays its audio
+     * at every step.
+     */
+    function observeScript(rig: ExternalClockTestRig, drive: boolean): string[] {
+        const log: string[] = [];
+        rig.player.midiEventsPlayedFilter = [MidiEventType.NoteOn];
+        rig.player.positionChanged.on(e => {
+            log.push(`p:${Math.round(e.currentTime * 1000)}:${e.currentTick}:${e.isSeek}:${e.modifiedTempo}`);
+        });
+        rig.player.midiEventsPlayed.on(e => {
+            for (const ev of e.events) {
+                log.push(`e:${ev.tick}`);
+            }
+        });
+        rig.player.stateChanged.on(e => {
+            log.push(`s:${e.state as number}:${e.stopped}`);
+        });
+        rig.player.finished.on(() => {
+            log.push('f');
+        });
+        const step = (wallMs: number, mediaMs: number) => {
+            rig.stepMedia(wallMs, mediaMs);
+            if (drive) {
+                rig.outputs.deliver();
+                for (const output of rig.outputs.outputs) {
+                    output.worker.play(wallMs);
+                }
+                rig.outputs.deliver();
+            }
+            log.push(`t:${rig.player.timePosition}`);
+        };
+        rig.player.play();
+        for (let i = 0; i < 20; i++) {
+            step(50, 50);
+        }
+        rig.player.playOneTimeMidiFile(beatMidi());
+        for (let i = 0; i < 8; i++) {
+            step(250, 250);
+        }
+        rig.player.timePosition = 6000;
+        for (let i = 0; i < 6; i++) {
+            step(50, 50);
+        }
+        // the media jumps back on its own
+        step(50, -3000);
+        for (let i = 0; i < 6; i++) {
+            step(100, 100);
+        }
+        rig.player.pause();
+        step(100, 0);
+        rig.reportMedia(4500);
+        rig.player.play();
+        rig.player.playbackSpeed = 2;
+        for (let i = 0; i < 10; i++) {
+            step(100, 200);
+        }
+        rig.player.playbackSpeed = 1;
+        rig.player.isLooping = true;
+        const range = new PlaybackRange();
+        range.startTick = 3840;
+        range.endTick = 7680;
+        rig.player.playbackRange = range;
+        for (let i = 0; i < 30; i++) {
+            step(100, 100);
+        }
+        rig.player.stop();
+        step(50, 0);
+        for (const t of rig.seekTimes) {
+            log.push(`seek:${t}`);
+        }
+        return log;
+    }
+
+    async function testIdenticalReports(externalMedia: boolean) {
+        const sf2 = await TestPlatform.loadFile('test-data/audio/default.sf2');
+        const silent = createRig(externalMedia, false);
+        silent.player.loadSoundFont(sf2, false);
+        const mixed = createRig(externalMedia, true);
+        mixed.player.loadSoundFont(sf2, false);
+        mixed.outputs.deliver();
+        expect(mixed.outputs.outputs.length).toBe(1);
+
+        const expected = observeScript(silent, true);
+        const actual = observeScript(mixed, true);
+        expect(actual.length).toBeGreaterThan(200);
+        expect(actual).toEqual(expected);
+        // the renderer did play the song meanwhile
+        expect(mixed.outputs.outputs[0].worker.handler.mediaLineFollower.starts).toBeGreaterThan(1);
+        expect(mixed.outputs.outputs[0].worker.sink.peak).toBeGreaterThan(0);
+        silent.player.destroy();
+        mixed.player.destroy();
+    }
+
+    it('backing-track-reports-the-same-with-and-without-the-synthesizer', async () => {
+        await testIdenticalReports(false);
+    });
+
+    it('external-media-reports-the-same-with-and-without-the-synthesizer', async () => {
+        await testIdenticalReports(true);
+    });
 });
 
 /**
@@ -838,14 +1118,23 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
         }
     }
 
-    public activate(): void {}
+    /** The calls of {@link activate}. */
+    public activations: number = 0;
+    /** The ids of the devices set, `''` for the default device. */
+    public readonly devices: string[] = [];
+
+    public activate(): void {
+        this.activations++;
+    }
 
     public async enumerateOutputDevices(): Promise<SynthOutputDevice[]> {
         const empty: SynthOutputDevice[] = [];
         return empty;
     }
 
-    public async setOutputDevice(_device: SynthOutputDevice | null): Promise<void> {}
+    public async setOutputDevice(device: SynthOutputDevice | null): Promise<void> {
+        this.devices.push(device ? device.deviceId : '');
+    }
 
     public async getOutputDevice(): Promise<SynthOutputDevice | null> {
         return null;
@@ -887,6 +1176,8 @@ class ExternalClockTestOutputFactory implements ISynthPlayerOutputFactory {
 
     private _create(): ExternalClockTestHopOutput {
         const output = new ExternalClockTestHopOutput();
+        // the synthesis thread reads the time the media times are observed on
+        output.worker.handler.clock = this.time.createClock();
         this.outputs.push(output);
         return output;
     }
@@ -906,19 +1197,30 @@ class ExternalClockTestRig {
     public readonly media: ExternalClockTestMedia | null;
     private readonly _handler: ExternalClockTestHandler | null;
 
-    public constructor(externalMedia: boolean) {
+    /**
+     * @param withSynthesizer Whether the synthesizer plays the song with the media
+     * (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`).
+     */
+    public constructor(externalMedia: boolean, withSynthesizer: boolean = false) {
+        const settings = new Settings();
         if (externalMedia) {
+            settings.player.playerMode = withSynthesizer
+                ? PlayerMode.EnabledExternalMediaWithSynthesizer
+                : PlayerMode.EnabledExternalMedia;
             const output = new ExternalMediaSynthOutput();
             const handler = new ExternalClockTestHandler(output);
             output.handler = handler;
             this.media = null;
             this._handler = handler;
-            this.player = SynthPlayerFactory.createExternalPlayer(this.outputs, output, new Settings());
+            this.player = SynthPlayerFactory.createExternalPlayer(this.outputs, output, settings);
         } else {
+            settings.player.playerMode = withSynthesizer
+                ? PlayerMode.EnabledBackingTrackWithSynthesizer
+                : PlayerMode.EnabledBackingTrack;
             const media = new ExternalClockTestMedia();
             this.media = media;
             this._handler = null;
-            this.player = SynthPlayerFactory.createExternalPlayer(this.outputs, media, new Settings());
+            this.player = SynthPlayerFactory.createExternalPlayer(this.outputs, media, settings);
         }
     }
 

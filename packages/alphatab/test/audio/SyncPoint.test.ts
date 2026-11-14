@@ -20,9 +20,10 @@ import {
 import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
+import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { FlatMidiEventGenerator } from 'test/audio/FlatMidiEventGenerator';
-import { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
+import { InProcessSynthOutput, ManualSynthTime } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
@@ -390,8 +391,9 @@ describe('SyncPointTests', () => {
 });
 
 /**
- * A {@link SynthPlayerAdapter} on an in-process synthesis worker, following a backing track
- * or external media.
+ * A {@link SynthPlayerAdapter} on an in-process synthesis worker, or following a backing track
+ * or external media on the timeline host of the media players. The timeline's clock stands
+ * still: every media time arrives at the same moment and places the position exactly there.
  * @internal
  */
 class SyncPointTestRig {
@@ -405,7 +407,11 @@ class SyncPointTestRig {
     public seekMedia: (time: number) => void;
 
     public constructor(media: IBackingTrackSynthOutput | null) {
-        this.player = new SynthPlayerAdapter(this.output, media, 500);
+        this.player = new SynthPlayerAdapter(
+            media ? new MediaTimelinePlayerOutput(44100, new ManualSynthTime().createClock()) : this.output,
+            media,
+            500
+        );
         this.output.start();
         this.seekMedia = (_time: number) => {};
     }

@@ -266,4 +266,21 @@ describe('MediaClockTests', () => {
         expect(media.clock.predict(2000)).toBe(4000);
         expect(media.clock.isMoving(2000)).toBe(false);
     });
+
+    it('a-media-reporting-right-after-play-and-then-every-500-ms-keeps-moving-between-its-updates', () => {
+        const media = new MediaClockTestMedia();
+        media.clock.play(0);
+        // the first report follows play at once, all later ones every 500 ms
+        media.observe(media.truth(3), 3);
+        let t = 3;
+        for (let i = 0; i < 6; i++) {
+            t += 500;
+            expect(media.observe(media.truth(t), t)).toBe(MediaObservation.Sync);
+        }
+        // the interval is learned from the updates: the media counts as moving until the next one
+        expect(media.clock.horizonMs).toBeCloseTo(1000, 6);
+        expect(media.clock.isMoving(t + 450)).toBe(true);
+        expect(media.clock.predict(t + 450)).toBeCloseTo(media.truth(t + 450), 6);
+        expect(media.seeks()).toBe(0);
+    });
 });

@@ -1,5 +1,10 @@
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { CoreSettings } from '@coderline/alphatab/CoreSettings';
+import {
+    type ICursorHandler,
+    NonAnimatingCursorHandler,
+    ToNextBeatAnimatingCursorHandler
+} from '@coderline/alphatab/CursorHandler';
 import { Environment } from '@coderline/alphatab/Environment';
 import {
     EventEmitter,
@@ -41,21 +46,17 @@ import {
     type MidiTickLookupFindBeatResult,
     MidiTickLookupFindBeatResultCursorMode
 } from '@coderline/alphatab/midi/MidiTickLookup';
-
-import {
-    type ICursorHandler,
-    NonAnimatingCursorHandler,
-    ToNextBeatAnimatingCursorHandler
-} from '@coderline/alphatab/CursorHandler';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
+import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
 import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
 import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
-import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { ResizeEventArgs } from '@coderline/alphatab/ResizeEventArgs';
 import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
@@ -66,7 +67,6 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import type { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
 import type { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSystemBounds';
-import { ResizeEventArgs } from '@coderline/alphatab/ResizeEventArgs';
 import {
     HorizontalContinuousScrollHandler,
     HorizontalOffScreenScrollHandler,
@@ -92,7 +92,7 @@ import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Pl
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { Cursors } from '@coderline/alphatab/platform/Cursors';
+import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 
 /**
  * @internal
@@ -1714,9 +1714,11 @@ export class AlphaTabApiBase<TSettings> {
                     newPlayer = this.uiFacade.createWorkerPlayer();
                     break;
                 case PlayerMode.EnabledBackingTrack:
+                case PlayerMode.EnabledBackingTrackWithSynthesizer:
                     newPlayer = this.uiFacade.createBackingTrackPlayer();
                     break;
                 case PlayerMode.EnabledExternalMedia:
+                case PlayerMode.EnabledExternalMediaWithSynthesizer:
                     newPlayer = this.uiFacade.createExternalMediaPlayer();
                     break;
             }
@@ -2598,8 +2600,6 @@ export class AlphaTabApiBase<TSettings> {
             shouldScroll = !stop;
             shouldNotifyBeatChange = true;
         }
-
-
 
         const handler = this.customScrollHandler ?? this._defaultScrollHandler;
         if (shouldScroll && !this._isBeatMouseDown && handler) {
@@ -4510,6 +4510,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Use {@link enumerateOutputDevices} to load the list of available devices.
      *
+     * With {@link PlayerMode.EnabledBackingTrackWithSynthesizer} and {@link PlayerMode.EnabledExternalMediaWithSynthesizer}
+     * the device applies to the media and to the synthesizer playing with it.
+     *
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
      * @category Methods - Player
      * @since 1.5.0
@@ -4553,6 +4556,14 @@ export class AlphaTabApiBase<TSettings> {
      */
     public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
         await this._player.output.setOutputDevice(device);
+        const instance = this._player.instance;
+        if (
+            (this._actualPlayerMode === PlayerMode.EnabledBackingTrackWithSynthesizer ||
+                this._actualPlayerMode === PlayerMode.EnabledExternalMediaWithSynthesizer) &&
+            instance instanceof SynthPlayerAdapter
+        ) {
+            await instance.setSynthesizerOutputDevice(device);
+        }
     }
 
     /**

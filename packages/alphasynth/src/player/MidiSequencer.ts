@@ -71,9 +71,7 @@ export class MidiSequencer {
      * When `false`, the sequencer's event dispatch suppresses `noteOn`
      * forwarding to the synthesizer — channel-state events (CC, program,
      * pitch-bend, tempo, etc.) still reach the synth so the channel model
-     * stays in sync with the MIDI stream. Used by the worker handler in
-     * external-clock mode (`PlaybackMode.ExternalClockOnly`) to mute the
-     * synth without mutating `ISynthesizer`.
+     * stays in sync with the MIDI stream, without changing `ISynthesizer`.
      */
     private _noteOnEnabled: boolean = true;
     /** Key shift added to note keys at dispatch; null = none. */
@@ -160,14 +158,12 @@ export class MidiSequencer {
      * to update `_samplesPerTick` without any speed divisor.
      */
     setPlaybackSpeed(speed: number): void {
-        let s = speed;
-        if (s < SynthConstants.MinPlaybackSpeed) {
-            s = SynthConstants.MinPlaybackSpeed;
-        }
-        if (s > SynthConstants.MaxPlaybackSpeed) {
-            s = SynthConstants.MaxPlaybackSpeed;
-        }
-        this._playbackSpeed = s;
+        // Math.min/max keep the value a plain double: a handler following a media line sets the
+        // speed every block, and V8 would box a value merged with the constant bounds
+        this._playbackSpeed = Math.min(
+            Math.max(speed, SynthConstants.MinPlaybackSpeed),
+            SynthConstants.MaxPlaybackSpeed
+        );
     }
 
     get playbackSpeed(): number {
@@ -179,8 +175,7 @@ export class MidiSequencer {
      * event dispatch. Channel-state events (CC, program, pitch-bend, tempo)
      * continue to reach the synth regardless of this flag, so seek / resume
      * after the flag is flipped back on sees a correctly-configured channel
-     * model. Used by the worker handler to implement
-     * `PlaybackMode.ExternalClockOnly` without touching `ISynthesizer`.
+     * model.
      */
     setNoteOnEnabled(enabled: boolean): void {
         this._noteOnEnabled = enabled;

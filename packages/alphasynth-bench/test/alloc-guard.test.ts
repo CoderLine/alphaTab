@@ -1,8 +1,9 @@
 // Zero-allocation guard for the steady-state render path: runs the alloc.bench `delta` pass (exact heap
 // growth over a GC-free window, minus what the two heap readings allocate themselves) and fails above a
 // small threshold. Covered: the 64-voice poly scenes, the main-code song with effects (sequencer dispatch,
-// note-on/off, envelopes, filters, reverb/chorus) and the CC and pitch-bend storms (modulator
-// re-evaluation every block on every voice).
+// note-on/off, envelopes, filters, reverb/chorus), the CC and pitch-bend storms (modulator
+// re-evaluation every block on every voice) and the worker handler rendering that song while following a
+// media line (the follower's decision and tempo every block).
 //
 // The warm-up lets V8 finish tiering up; before that, unoptimised frames box doubles and the measured
 // rate reflects the JIT, not the engine. Functions that run once per note reach TurboFan late in a song
@@ -29,7 +30,8 @@ const SCENES: GuardScene[] = [
     { id: 'poly64-sf3-fx1', warmupS: 10, windowS: 5 },
     { id: 'song-sf3-fx1', warmupS: 145, windowS: 15 },
     { id: 'ev-cc-storm', warmupS: 20, windowS: 20 },
-    { id: 'ev-pitchbend-storm', warmupS: 20, windowS: 20 }
+    { id: 'ev-pitchbend-storm', warmupS: 20, windowS: 20 },
+    { id: 'worker-mixed-sf3-fx1', warmupS: 145, windowS: 15 }
 ];
 
 function measure(scene: GuardScene): { bytesPerSecond: number; gcs: number } {

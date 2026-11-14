@@ -5,7 +5,6 @@ import { type ILogger as ISynthLogger, Logger as SynthLogger } from '@coderline/
 import type { LogLevel as SynthLogLevel } from '@coderline/alphasynth/player/LogLevel';
 import { MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
-import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 import { PlayerState as SynthPlayerState } from '@coderline/alphasynth/player/PlayerState';
 import type { ISynthOutputDevices, SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import {
@@ -33,7 +32,6 @@ import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Playbac
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
@@ -148,15 +146,15 @@ export class SynthPlayerOutputView implements ISynthOutput {
  *
  * Synthesized playback renders through an {@link ISynthPlayerOutput} (on the web a
  * `WebAudioOutput`). With a backing-track output (audio element or external media
- * handler) the player runs in {@link PlaybackMode.ExternalClockOnly}: the media
- * time drives the sequencer and the worker's seeks, loops and stops move the media.
+ * handler) the player's output is a `MediaTimelinePlayerOutput`: the media time drives
+ * the player's timeline, whose seeks, loops and stops move the media, and the output
+ * renders one-shots and, where selected, the song with the media. Master volume and
+ * playback speed apply to the player and the media.
  *
  * One-time MIDI ({@link playOneTimeMidiFile}) plays as a one-shot on top of the
  * song, with the master volume, playback speed, channel volumes and transpositions
- * mirrored here. In synthesized mode it renders on the player's own synthesis
- * thread; with a backing-track output it plays on a separate preview player whose
- * output is created on the first one-shot (with copies of the loaded sound fonts)
- * and released by {@link releaseOneTimeSynthesizer}.
+ * mirrored here, on the player's synthesis thread; {@link releaseOneTimeSynthesizer}
+ * releases what it keeps between calls.
  *
  * State, position and loaded-song info are read from the player's mirrors; the
  * adapter maps them to alphaTab's types and semantics: the end of the count-in
@@ -193,11 +191,6 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     private readonly _channelVolumes: Map<number, number> = new Map<number, number>();
     private readonly _transposition: ChannelTransposition = new ChannelTransposition();
 
-    private readonly _createPreviewOutput: (() => ISynthPlayerOutput) | null;
-    private _previewOutput: ISynthPlayerOutput | null = null;
-    private _previewPlayer: SynthPlayer | null = null;
-    private _previewBankIds: number[] = [];
-
     private _loadedMidiInfoSource: PlaybackPosition | null = null;
     private _loadedMidiInfo?: PositionChangedEventArgs;
     private _currentPositionSource: PlaybackPosition | null = null;
@@ -226,17 +219,13 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      * {@link positionChanged} and {@link playbackRangeChanged} is called at once with
      * the current state (not a seek), position and playback range (only when a range
      * is set).
-     * @param createPreviewOutput Creates the audio output one-shots play on with a
-     * `backingTrackOutput`; without it they are not played in that mode.
      */
     public constructor(
         synthOutput: ISynthPlayerOutput,
         backingTrackOutput: IBackingTrackSynthOutput | null,
         bufferTimeInMilliseconds: number,
-        replayState: boolean = false,
-        createPreviewOutput: (() => ISynthPlayerOutput) | null = null
+        replayState: boolean = false
     ) {
-        this._createPreviewOutput = createPreviewOutput;
         if (!SynthLogger.log) {
             SynthLogger.log = new SynthLoggerBridge();
         }
@@ -269,7 +258,6 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         this._wirePlayerEvents();
         if (backingTrackOutput) {
             this._wireBackingTrackOutput(backingTrackOutput);
-            this._player.setPlaybackMode(PlaybackMode.ExternalClockOnly);
             backingTrackOutput.open(bufferTimeInMilliseconds);
         }
         this.logLevel = Logger.logLevel;
@@ -327,10 +315,9 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public set masterVolume(value: number) {
         value = Math.max(value, SynthConstants.MinVolume);
         this._masterVolume = value;
+        this._player.setMasterVolume(value * SynthPlayerAdapter.MasterVolumeUnity);
         if (this._backingTrackOutput) {
             this._backingTrackOutput.masterVolume = value;
-        } else {
-            this._player.setMasterVolume(value * SynthPlayerAdapter.MasterVolumeUnity);
         }
     }
 
@@ -364,7 +351,6 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         this._player.setPlaybackSpeed(value);
         if (this._backingTrackOutput) {
             this._backingTrackOutput.playbackRate = value;
-            this._player.setExternalRate(value);
         }
     }
 
@@ -447,7 +433,6 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             return;
         }
         this._destroyed = true;
-        this._releasePreview();
         this._player.destroy();
         this._synthOutput.destroy();
         this._backingTrackOutput?.destroy();
@@ -481,15 +466,8 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     }
 
     public playOneTimeMidiFile(midi: MidiFile): void {
-        let player: SynthPlayer | null = this._player;
-        if (this._backingTrackOutput) {
-            player = this._ensurePreviewPlayer();
-            if (!player) {
-                Logger.warning('AlphaSynth', 'One-time playback ignored: no sound font is loaded');
-                return;
-            }
-        }
         const converted = SynthMidiConverter.fromMidiFile(midi);
+        const player = this._player;
         player.activate();
         player.playOneShot(
             converted.events,
@@ -504,12 +482,22 @@ export class SynthPlayerAdapter implements IAlphaSynth {
 
     /**
      * Releases what one-time playback keeps between calls: the synthesizer on the
-     * synthesis thread and, with a backing-track output, the preview player with its
-     * output. The next one-time playback creates them again.
+     * synthesis thread and, for a player following a media without the synthesized
+     * song, the synthesis output itself. The next one-time playback creates them again.
      */
     public releaseOneTimeSynthesizer(): void {
         this._player.releaseOneShot();
-        this._releasePreview();
+    }
+
+    /**
+     * Plays the synthesized audio of a player following a media on `device`, so media
+     * and synthesizer share the device the media plays on. Not used in synthesized
+     * playback, whose {@link output} selects the device itself.
+     */
+    public async setSynthesizerOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
+        await this._synthOutput.setOutputDevice(
+            device ? { deviceId: device.deviceId, label: device.label, isDefault: device.isDefault } : null
+        );
     }
 
     private _oneShotOptions(): OneShotOptions {
@@ -530,60 +518,6 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     }
 
     /**
-     * The preview player of backing-track playback, created with copies of the sound
-     * fonts the timeline of this adapter keeps; `null` without sound fonts.
-     */
-    private _ensurePreviewPlayer(): SynthPlayer | null {
-        if (this._previewPlayer) {
-            return this._previewPlayer;
-        }
-        const synthOutput = this._synthOutput;
-        const create = this._createPreviewOutput;
-        if (!(synthOutput instanceof MediaTimelinePlayerOutput) || !create) {
-            return null;
-        }
-        const banks = synthOutput.loadedBankBuffers;
-        if (banks.length === 0) {
-            return null;
-        }
-        const output = create();
-        const player = new SynthPlayer();
-        player.setBankSelectMode(SynthPlayerAdapter.BankSelect);
-        player.logLevel = this._player.logLevel;
-        player.bankInfo.on(e => {
-            this._previewBankIds.push(e.bankId);
-        });
-        player.connect(output);
-        for (const bank of banks) {
-            player.loadSoundFont(bank.slice(0));
-        }
-        this._previewOutput = output;
-        this._previewPlayer = player;
-        return player;
-    }
-
-    private _releasePreview(): void {
-        const player = this._previewPlayer;
-        if (player) {
-            player.destroy();
-            this._previewOutput!.destroy();
-            this._previewPlayer = null;
-            this._previewOutput = null;
-            this._previewBankIds = [];
-        }
-    }
-
-    private _removePreviewBanks(): void {
-        const player = this._previewPlayer;
-        if (player) {
-            for (const id of this._previewBankIds) {
-                player.removeSoundBank(id);
-            }
-            this._previewBankIds = [];
-        }
-    }
-
-    /**
      * The media of the backing track ended before the song: stops playback
      * without a `finished` event (alphaTab semantics).
      */
@@ -597,18 +531,15 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         this.pause();
         if (!append) {
             this._removeSoundBanks();
-            this._removePreviewBanks();
         }
         // the player transfers the buffer, never hand out the caller's memory
         const copy = data.slice().buffer as ArrayBuffer;
         this._player.loadSoundFont(copy);
-        this._previewPlayer?.loadSoundFont(data.slice().buffer as ArrayBuffer);
     }
 
     public resetSoundFonts(): void {
         this.stop();
         this._removeSoundBanks();
-        this._removePreviewBanks();
         (this.soundFontLoaded as EventEmitter).trigger();
     }
 

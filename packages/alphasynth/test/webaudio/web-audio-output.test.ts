@@ -84,7 +84,8 @@ describe('WebAudioOutput connects before init (SEAM-106)', () => {
         expect(worker.posted.length).toBe(0);
 
         await output.init();
-        const cmds = worker.posted.map(m => m.cmd);
+        // the output latency the output reports to the worker on its own is not a player command
+        const cmds = worker.posted.map(m => m.cmd).filter(c => c !== 'alphasynth.setOutputLatency');
         expect(cmds).toEqual(['alphasynth.transport.initialize', 'alphasynth.setMasterVolume', 'alphasynth.seek']);
 
         worker.reply({ cmd: 'alphasynth.ready' });
@@ -161,6 +162,57 @@ describe('WebAudioOutput output devices (SEAM-108)', () => {
         await output.setOutputDevice(null);
         expect(context.sinks).toEqual(['hp', '']);
         expect(await output.getOutputDevice()).toBeNull();
+        output.destroy();
+    });
+});
+
+describe('WebAudioOutput reports its output latency', () => {
+    function latencies(worker: FakeWorker): number[] {
+        const values: number[] = [];
+        for (const m of worker.posted) {
+            if (m.cmd === 'alphasynth.setOutputLatency') {
+                values.push(m.latencyMs);
+            }
+        }
+        return values;
+    }
+
+    it('sends the latency of the running context and each change of a millisecond or more', async () => {
+        const { output, worker, context } = makeOutput();
+        const ctx = context as unknown as { outputLatency: number; baseLatency: number };
+        ctx.outputLatency = 0.02;
+        ctx.baseLatency = 0.005;
+        await output.init();
+        // 25 ms of the context plus one ScriptProcessor buffer of 4096 frames at 48 kHz
+        const scriptProcessorMs = (4096 / 48000) * 1000;
+        expect(latencies(worker).length).toBe(1);
+        expect(latencies(worker)[0]).toBeCloseTo(25 + scriptProcessorMs, 6);
+
+        ctx.outputLatency = 0.0204;
+        output.sendMessage({ cmd: 'alphasynth.play' }, []);
+        expect(latencies(worker).length).toBe(1);
+
+        ctx.outputLatency = 0.05;
+        worker.reply({ cmd: 'alphasynth.stateChanged', isPlaying: true, stopped: false });
+        expect(latencies(worker).length).toBe(2);
+        expect(latencies(worker)[1]).toBeCloseTo(55 + scriptProcessorMs, 6);
+
+        // a suspended context reports nothing
+        context.state = 'suspended';
+        ctx.outputLatency = 0.1;
+        output.sendMessage({ cmd: 'alphasynth.pause' }, []);
+        expect(latencies(worker).length).toBe(2);
+        output.destroy();
+    });
+});
+
+describe('WebAudioOutput applies a device chosen before init', () => {
+    it('routes the new context to it', async () => {
+        const { output, context } = makeOutput();
+        await output.setOutputDevice({ deviceId: 'speakers', label: 'Speakers', isDefault: false });
+        expect(context.sinks).toEqual([]);
+        await output.init();
+        expect(context.sinks).toEqual(['speakers']);
         output.destroy();
     });
 });

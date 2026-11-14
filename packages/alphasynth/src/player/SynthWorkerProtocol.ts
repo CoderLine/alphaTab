@@ -3,6 +3,7 @@ import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportC
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/BackingTrackSyncPoint';
 import type { LogLevel } from '@coderline/alphasynth/player/LogLevel';
+import type { MediaLine } from '@coderline/alphasynth/player/MediaClock';
 import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
@@ -92,6 +93,10 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.setExternalRate'; rate: number }
     | { cmd: 'alphasynth.setBackingTrackDuration'; durationMs: number }
     | { cmd: 'alphasynth.updateSyncPoints'; syncPoints: BackingTrackSyncPoint[] }
+    // the line a handler in `PlaybackMode.ExternalClockMixed` follows
+    | { cmd: 'alphasynth.mediaLine'; line: MediaLine }
+    // milliseconds between the output reporting frames as played and the listener hearing them
+    | { cmd: 'alphasynth.setOutputLatency'; latencyMs: number }
 
     // ─── worker → main ───────────────────────────────────────────────
     | { cmd: 'alphasynth.ready' }

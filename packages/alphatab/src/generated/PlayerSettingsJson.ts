@@ -98,6 +98,13 @@ export interface PlayerSettingsJson {
      * as reference to synchronize the external media with the internal time axis. Then the related APIs on the AlphaTabApi object need to be used
      * to update the playback state and exterrnal audio position during playback.
      *
+     * **Synthesizer together with a backing track or external media**
+     *
+     * With {@link PlayerMode.EnabledBackingTrackWithSynthesizer} and {@link PlayerMode.EnabledExternalMediaWithSynthesizer}
+     * the backing track or external media defines the time axis as above, and the synthesizer plays the song with it.
+     * The built-in players load the sound font for it when the player is ready (on the web the
+     * [player.soundFont](/docs/reference/settings/player/soundfont)); until a sound font is loaded only the media is heard.
+     *
      * **User Interface**
      *
      * AlphaTab does not ship a default UI for the player. The API must be hooked up to some UI controls to allow the user to interact with the player.
@@ -322,8 +329,8 @@ export interface PlayerSettingsJson {
      * every 64 milliseconds (about 70 milliseconds at 44.1 kHz).
      * @remarks
      * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
-     * configurations stay valid. In backing-track and external-media mode the position follows each media
-     * time update instead.
+     * configurations stay valid. In backing-track and external-media mode the position follows every media
+     * time update and, between updates, moves every 50 milliseconds.
      */
     positionUpdateIntervalInMilliseconds?: number;
     /**

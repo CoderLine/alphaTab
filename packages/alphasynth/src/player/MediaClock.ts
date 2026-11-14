@@ -211,8 +211,11 @@ export class MediaClock {
 
         const stalled = this._running && moment - this._lastChangeMoment > this.horizonMs;
         if (stalled) {
-            // the media stood still: the window before the stall says nothing about its rate now
+            // the media stood still: the window before the stall says nothing about its rate now;
+            // the gap still counts as an interval, so a media reporting rarely is learned, while the
+            // median keeps a single stall from widening the horizon
             this._clearPoints();
+            this._addInterval(moment - this._lastChangeMoment);
         } else if (this._pointMoments.length > 0) {
             this._addInterval(moment - this._lastChangeMoment);
         } else if (this._intervals.length === 0) {

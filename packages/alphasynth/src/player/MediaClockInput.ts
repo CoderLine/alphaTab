@@ -1,5 +1,5 @@
 import type { ITimelineClockInput } from '@coderline/alphasynth/player/ITimelineClockInput';
-import { MediaClock, MediaObservation } from '@coderline/alphasynth/player/MediaClock';
+import { MediaClock, type MediaLine, MediaObservation } from '@coderline/alphasynth/player/MediaClock';
 import type { PlaybackTimeline, PlaybackTimelineOutput } from '@coderline/alphasynth/player/PlaybackTimeline';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 
@@ -18,6 +18,11 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * is current when the update returns. Seeks the timeline makes itself are passed to the media
  * as `alphasynth.externalSeek`.
  *
+ * Whenever the clock's line changes (an update, a seek, a speed change, play, pause, or the
+ * media found standing still at a tick), the line is published through
+ * {@link PlaybackTimelineOutput.publishMediaLine}, so a renderer can play the song with the
+ * media.
+ *
  * @public
  */
 export class MediaClockInput implements ITimelineClockInput {
@@ -28,6 +33,7 @@ export class MediaClockInput implements ITimelineClockInput {
     private readonly _output: PlaybackTimelineOutput;
     private readonly _clock: MediaClock = new MediaClock();
     private _ticking: boolean = false;
+    private _published: MediaLine | null = null;
 
     public constructor(timeline: PlaybackTimeline, output: PlaybackTimelineOutput) {
         this._timeline = timeline;
@@ -42,6 +48,7 @@ export class MediaClockInput implements ITimelineClockInput {
     public handleMessage(msg: AlphaSynthWorkerMessage): boolean {
         if (msg.cmd === 'alphasynth.externalTimeUpdate') {
             this._onMediaTime(msg.timeMs);
+            this._publishLine();
             return true;
         }
         return false;
@@ -49,20 +56,24 @@ export class MediaClockInput implements ITimelineClockInput {
 
     public play(): void {
         this._clock.play(this._output.clock.now());
+        this._publishLine();
     }
 
     public pause(): void {
         this._clock.pause(this._output.clock.now());
         this._stopTicking();
+        this._publishLine();
     }
 
     public seek(syncTimeMs: number): void {
         this._clock.seek(syncTimeMs, this._output.clock.now());
         this._output.sendToMain({ cmd: 'alphasynth.externalSeek', timeMs: syncTimeMs });
+        this._publishLine();
     }
 
     public setPlaybackSpeed(speed: number): void {
         this._clock.setSpeed(speed, this._output.clock.now());
+        this._publishLine();
     }
 
     public tick(): void {
@@ -70,6 +81,7 @@ export class MediaClockInput implements ITimelineClockInput {
         const moment = this._output.clock.now();
         if (!timeline.isPlaying || !this._clock.isMoving(moment)) {
             this._stopTicking();
+            this._publishLine();
             return;
         }
         timeline.playTo(this._clock.predict(moment), false);
@@ -114,6 +126,25 @@ export class MediaClockInput implements ITimelineClockInput {
                 timeline.jumpTo(timeMs);
                 break;
         }
+    }
+
+    /** Publishes the clock's line if it differs from the one published last. */
+    private _publishLine(): void {
+        const line = this._clock.line(this._output.clock.now());
+        const last = this._published;
+        if (
+            last !== null &&
+            last.lineId === line.lineId &&
+            last.mediaTimeMs === line.mediaTimeMs &&
+            last.observedAtMs === line.observedAtMs &&
+            last.rate === line.rate &&
+            last.moving === line.moving &&
+            last.playing === line.playing
+        ) {
+            return;
+        }
+        this._published = line;
+        this._output.publishMediaLine(line);
     }
 
     private _stopTicking(): void {

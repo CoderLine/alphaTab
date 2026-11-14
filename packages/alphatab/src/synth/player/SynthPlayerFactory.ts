@@ -1,6 +1,7 @@
 import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
+import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
@@ -74,13 +75,29 @@ export class SynthPlayerFactory {
     }
 
     /**
+     * Whether `settings` select a player that plays the synthesized song together with a
+     * backing track or external media (`EnabledBackingTrackWithSynthesizer`,
+     * `EnabledExternalMediaWithSynthesizer`). The facades load their default sound font for
+     * these players.
+     */
+    public static rendersSongWithMedia(settings: Settings): boolean {
+        const mode = settings.player.playerMode;
+        return (
+            mode === PlayerMode.EnabledBackingTrackWithSynthesizer ||
+            mode === PlayerMode.EnabledExternalMediaWithSynthesizer
+        );
+    }
+
+    /**
      * A player following the time of `output` (backing track or external media). Its
      * position lives in the calling thread ({@link MediaTimelinePlayerOutput}): a media
      * time update has moved the player's position when it returns, and between updates
      * the position follows the media on a tick of the platform's clock. New subscribers
      * of its state, position and range events get the current value at once.
-     * @param outputs Creates the audio output of the one-time playback (`playBeat`,
-     * `playNote`), on its first use.
+     *
+     * The platform's audio output is created only when something is to be heard: for the
+     * one-time playback (`playBeat`, `playNote`) on its first use, and, when
+     * {@link rendersSongWithMedia}, for the song once a sound font is loaded.
      * @param mediaEnded Fired by the platform when the media of `output` played to its end;
      * the player then stops (see {@link SynthPlayerAdapter.onExternalMediaEnded}).
      */
@@ -90,13 +107,13 @@ export class SynthPlayerFactory {
         settings: Settings,
         mediaEnded: IEventEmitter | null = null
     ): SynthPlayerAdapter {
-        const player = new SynthPlayerAdapter(
-            new MediaTimelinePlayerOutput(output.sampleRate, outputs.createClock()),
-            output,
-            settings.player.bufferTimeInMilliseconds,
-            true,
-            () => outputs.createAudioOutput(settings)
+        const host = new MediaTimelinePlayerOutput(
+            output.sampleRate,
+            outputs.createClock(),
+            () => outputs.createAudioOutput(settings),
+            SynthPlayerFactory.rendersSongWithMedia(settings)
         );
+        const player = new SynthPlayerAdapter(host, output, settings.player.bufferTimeInMilliseconds, true);
         if (mediaEnded) {
             mediaEnded.on(() => {
                 player.onExternalMediaEnded();

@@ -5,7 +5,6 @@ import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
 import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
-import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
@@ -237,33 +236,5 @@ describe('SF3 decode is driven by the worker', () => {
         output.drain();
 
         expect(decoder.calls).toBeGreaterThan(before);
-    });
-});
-
-describe('external-clock position', () => {
-    it('reports whole ticks', () => {
-        const output = new AdapterSeamsHandlerOutput();
-        const handler = AdapterSeamsHelpers.handler(null);
-        AdapterSeamsHelpers.init(handler, output);
-        handler.handleMessage({
-            cmd: 'alphasynth.loadMidi',
-            events: [],
-            tempoMap: [{ ticks: 0, microsecondsPerBeat: 500_000 }],
-            timeSigMap: [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
-            ticksPerBeat: 480,
-            durationTicks: 4800
-        });
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackMode', mode: PlaybackMode.ExternalClockOnly });
-        handler.handleMessage({ cmd: 'alphasynth.play' });
-        output.messages.splice(0, output.messages.length);
-
-        handler.handleMessage({ cmd: 'alphasynth.externalTimeUpdate', timeMs: 50.3 });
-
-        const positions = output.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.positionUpdate');
-        expect(positions.length).toBe(1);
-        const pos = positions[0];
-        if (pos.cmd === 'alphasynth.positionUpdate') {
-            expect(pos.currentTick).toBe(48);
-        }
     });
 });

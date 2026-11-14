@@ -6,9 +6,11 @@
  */
 import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { EventEmitter, IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { MidiEventType, type NoteOnEvent } from '@coderline/alphatab/midi/MidiEvent';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
@@ -142,6 +144,19 @@ class MidiLoadTestUiFacade extends TestUiFacade {
     public override createWorkerRenderer(): IScoreRenderer {
         this.workerRenderer = new DeferredTestRenderer(this._settings!, this.log);
         return this.workerRenderer;
+    }
+
+    /** The media players created, by the name of the facade method. */
+    public readonly mediaPlayers: string[] = [];
+
+    public override createBackingTrackPlayer(): IAlphaSynth | null {
+        this.mediaPlayers.push('createBackingTrackPlayer');
+        return super.createBackingTrackPlayer();
+    }
+
+    public override createExternalMediaPlayer(): IAlphaSynth | null {
+        this.mediaPlayers.push('createExternalMediaPlayer');
+        return super.createExternalMediaPlayer();
     }
 
     public override createWorkerPlayer(): IAlphaSynth | null {
@@ -330,6 +345,80 @@ describe('AlphaTabApiMidiLoadTests', () => {
         const unchanged = await run(f, () => f.api.updateSettings());
         expect(unchanged).toEqual([]);
         f.api.destroy();
+    });
+
+    it('player-modes-with-synthesizer-create-the-media-players', async () => {
+        const f = await createApi(PlayerMode.EnabledBackingTrackWithSynthesizer);
+        await render(f, () => f.api.renderScore(createScore(f.api.settings)));
+        expect(f.facade.mediaPlayers).toEqual(['createBackingTrackPlayer']);
+        expect(f.api.actualPlayerMode).toBe(PlayerMode.EnabledBackingTrackWithSynthesizer);
+        expect(f.api.actualPlayerMode as number).toBe(5);
+
+        const switchTo = async (mode: PlayerMode) => {
+            f.facade.mediaPlayers.splice(0, f.facade.mediaPlayers.length);
+            await run(f, () => {
+                f.api.settings.player.playerMode = mode;
+                f.api.updateSettings();
+            });
+            return f.facade.mediaPlayers.slice();
+        };
+        expect(await switchTo(PlayerMode.EnabledExternalMediaWithSynthesizer)).toEqual(['createExternalMediaPlayer']);
+        expect(f.api.actualPlayerMode as number).toBe(6);
+        // switching between the silent and the mixed value creates the player anew
+        expect(await switchTo(PlayerMode.EnabledBackingTrack)).toEqual(['createBackingTrackPlayer']);
+        expect(f.api.actualPlayerMode).toBe(PlayerMode.EnabledBackingTrack);
+        expect(await switchTo(PlayerMode.EnabledBackingTrackWithSynthesizer)).toEqual(['createBackingTrackPlayer']);
+        expect(f.api.actualPlayerMode).toBe(PlayerMode.EnabledBackingTrackWithSynthesizer);
+        expect(await switchTo(PlayerMode.EnabledBackingTrackWithSynthesizer)).toEqual([]);
+        f.api.destroy();
+    });
+
+    it('a-first-player-mode-with-synthesizer-creates-the-media-player', async () => {
+        const log: string[] = [];
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = PlayerMode.EnabledExternalMediaWithSynthesizer;
+        const facade = new MidiLoadTestUiFacade(log);
+        facade.rootContainer.width = 1300;
+        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        await flush();
+        expect(facade.mediaPlayers).toEqual(['createExternalMediaPlayer']);
+        expect(api.actualPlayerMode).toBe(PlayerMode.EnabledExternalMediaWithSynthesizer);
+        api.destroy();
+    });
+
+    it('automatic-player-mode-never-chooses-the-synthesizer-with-media', async () => {
+        const f = await createApi(PlayerMode.EnabledAutomatic);
+        await render(f, () => f.api.renderScore(createScore(f.api.settings)));
+        expect(f.api.actualPlayerMode).toBe(PlayerMode.EnabledSynthesizer);
+        const score = createScore(f.api.settings);
+        score.backingTrack = new BackingTrack();
+        score.backingTrack.rawAudioFile = new Uint8Array(4);
+        await render(f, () => f.api.renderScore(score));
+        expect(f.api.actualPlayerMode).toBe(PlayerMode.EnabledBackingTrack);
+        f.api.destroy();
+    });
+
+    it('player-modes-with-synthesizer-survive-the-settings-json', () => {
+        const byValue = new Settings();
+        const player = new Map<string, unknown>();
+        player.set('playerMode', 5 as number);
+        const raw = new Map<string, unknown>();
+        raw.set('player', player);
+        SettingsSerializer.fromJson(byValue, raw);
+        expect(byValue.player.playerMode).toBe(PlayerMode.EnabledBackingTrackWithSynthesizer);
+
+        const byName = new Settings();
+        const playerByName = new Map<string, unknown>();
+        playerByName.set('playerMode', 'EnabledExternalMediaWithSynthesizer');
+        const rawByName = new Map<string, unknown>();
+        rawByName.set('player', playerByName);
+        SettingsSerializer.fromJson(byName, rawByName);
+        expect(byName.player.playerMode).toBe(PlayerMode.EnabledExternalMediaWithSynthesizer);
+
+        const json = SettingsSerializer.toJson(byName)!;
+        const written = json.get('player') as Map<string, unknown>;
+        expect(written.get('playermode')).toBe(6);
     });
 
     it('player-disabled', async () => {

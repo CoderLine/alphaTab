@@ -34,10 +34,11 @@ import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
-import { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
+import { InProcessSynthOutput, ManualSynthTime } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
@@ -155,7 +156,8 @@ class SynthAdapterTestSong {
 }
 
 /**
- * A {@link SynthPlayerAdapter} on an {@link InProcessSynthOutput}, recording its events.
+ * A {@link SynthPlayerAdapter} on an {@link InProcessSynthOutput}, or with a backing-track output
+ * on the timeline host of the media players (its clock stands still), recording its events.
  * @internal
  */
 class SynthAdapterRig {
@@ -167,7 +169,13 @@ class SynthAdapterRig {
     public finished: number = 0;
 
     public constructor(backingTrackOutput: IBackingTrackSynthOutput | null = null) {
-        this.adapter = new SynthPlayerAdapter(this.output, backingTrackOutput, 500);
+        this.adapter = new SynthPlayerAdapter(
+            backingTrackOutput
+                ? new MediaTimelinePlayerOutput(44100, new ManualSynthTime().createClock())
+                : this.output,
+            backingTrackOutput,
+            500
+        );
         this.adapter.stateChanged.on(e => {
             this.states.push(e);
         });
@@ -874,7 +882,9 @@ describe('SynthPlayerAdapterExternalClockTests', () => {
         output.backingTrackDuration = 42000;
         const rig = await prepare(output);
         expect(output.loadedBackingTrack).toBeTruthy();
-        expect(rig.output.sentOf('alphasynth.setPlaybackMode').length).toBe(1);
+        // the timeline host follows the media; no synthesis thread is switched to a media mode
+        expect(rig.adapter.followsMedia).toBe(true);
+        expect(rig.output.sent.length).toBe(0);
 
         expect(rig.adapter.play()).toBe(true);
         expect(output.playCalls).toBe(1);

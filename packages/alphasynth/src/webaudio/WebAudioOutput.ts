@@ -1,4 +1,5 @@
 import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
+import { Logger } from '@coderline/alphasynth/player/Logger';
 import type { ISynthOutputDevices, SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { PortAudioConsumer, type PortAudioConsumerStats } from '@coderline/alphasynth/webaudio/PortAudioConsumer';
@@ -75,6 +76,13 @@ interface SinkSelectableContext extends AudioContext {
  * played) and no one-shot sounds any more, and resumed on play, on a one-shot
  * request or on {@link activate}.
  *
+ * The worker counts frames when they are handed to the context; the delay
+ * from there to the listener, the context's `outputLatency + baseLatency`
+ * (plus one buffer of a ScriptProcessor), is
+ * sent to the worker as `alphasynth.setOutputLatency` when the context runs
+ * and whenever the value changes, so a handler following a media line renders
+ * for the moment its audio is heard.
+ *
  * A player can be connected before {@link init} finishes: control messages
  * sent earlier are kept and delivered in order once the worker exists, so
  * `player.connect(output); output.init()` needs no await in between.
@@ -105,6 +113,11 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
     private _mainPlaying: boolean = false;
     /** `performance.now()` time the last reported one-shot ends. */
     private _oneShotEnd: number = 0;
+    /** The device chosen before {@link init} created the context; applied by `init`. */
+    private _pendingDevice: SynthOutputDevice | null = null;
+    private _hasPendingDevice: boolean = false;
+    /** The output latency the worker uses in milliseconds; it starts at 0. */
+    private _sentLatencyMs: number = 0;
 
     onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
 
@@ -133,6 +146,17 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
         this._ownsContext = options.context === undefined || options.context === null;
         this._context = context;
         const sampleRate = context.sampleRate;
+        if (this._hasPendingDevice) {
+            this._hasPendingDevice = false;
+            const device = this._pendingDevice;
+            this._pendingDevice = null;
+            try {
+                await this.setOutputDevice(device);
+            } catch (e) {
+                // an unavailable device leaves the context on the default device
+                Logger.warning('WebAudioOutput', `output device not applied: ${(e as Error).message}`);
+            }
+        }
 
         const requested = options.outputMode ?? WebOutputMode.Auto;
         const addModule = options.addWorkletModule ?? null;
@@ -188,6 +212,9 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
             this._node = node;
         }
         this._node.connect(context.destination);
+        if (typeof context.addEventListener === 'function') {
+            context.addEventListener('statechange', () => this._updateLatency());
+        }
 
         const worker = options.createWorker();
         worker.onmessage = (e: MessageEvent<WebWorkerOutboundMessage>) => this._onWorkerMessage(e.data);
@@ -207,6 +234,7 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
         for (const q of queued) {
             this.sendMessage(q.msg, q.transfer);
         }
+        this._updateLatency();
     }
 
     sendMessage(msg: AlphaSynthWorkerMessage, transfer: ArrayBuffer[]): void {
@@ -220,6 +248,7 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
             this._resume();
         }
         this._post(msg, transfer);
+        this._updateLatency();
     }
 
     activate(): void {
@@ -252,10 +281,18 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
         return known ?? { deviceId: sinkId, label: sinkId, isDefault: false };
     }
 
-    /** Routes the context to `device` (`null` = system default); no-op where the browser cannot select devices. */
+    /**
+     * Routes the context to `device` (`null` = system default); no-op where the browser cannot
+     * select devices. Before {@link init} the device is kept and applied to the new context.
+     */
     async setOutputDevice(device: SynthOutputDevice | null): Promise<void> {
         const ctx = this._context as SinkSelectableContext | null;
-        if (ctx === null || typeof ctx.setSinkId !== 'function') {
+        if (ctx === null) {
+            this._pendingDevice = device;
+            this._hasPendingDevice = true;
+            return;
+        }
+        if (typeof ctx.setSinkId !== 'function') {
             return;
         }
         await ctx.setSinkId(device !== null ? device.deviceId : '');
@@ -374,6 +411,7 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
 
     private _onWorkerMessage(msg: WebWorkerOutboundMessage): void {
         this._received++;
+        this._updateLatency();
         if (msg.cmd === 'alphasynth.transport.workerStats') {
             this._statsWaiters.shift()?.(msg);
             return;
@@ -400,6 +438,24 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
         if (msg.cmd === 'alphasynth.transport.consumerStats') {
             this._consumerStatsWaiters.shift()?.(msg.stats);
         }
+    }
+
+    /** Sends the context's output latency to the worker when it runs and the value changed by a millisecond or more. */
+    private _updateLatency(): void {
+        const ctx = this._context;
+        if (ctx === null || this._worker === null || ctx.state !== 'running') {
+            return;
+        }
+        let latencyMs = ((ctx.outputLatency ?? 0) + (ctx.baseLatency ?? 0)) * 1000;
+        if (this._mode === WebOutputMode.ScriptProcessor) {
+            // a ScriptProcessor plays the buffer it filled one buffer later
+            latencyMs += (WebAudioOutput._scriptProcessorFrames / ctx.sampleRate) * 1000;
+        }
+        if (Math.abs(latencyMs - this._sentLatencyMs) < 1) {
+            return;
+        }
+        this._sentLatencyMs = latencyMs;
+        this._post({ cmd: 'alphasynth.setOutputLatency', latencyMs: latencyMs }, []);
     }
 
     private _resume(): void {

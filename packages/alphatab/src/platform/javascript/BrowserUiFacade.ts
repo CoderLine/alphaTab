@@ -1,42 +1,42 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
+import { CoreSettings, FontFileFormat } from '@coderline/alphatab/CoreSettings';
 import { Environment } from '@coderline/alphatab/Environment';
 import { EventEmitter, type IEventEmitter } from '@coderline/alphatab/EventEmitter';
+import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
+import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { Logger } from '@coderline/alphatab/Logger';
 import type { Font } from '@coderline/alphatab/model/Font';
+import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { Score } from '@coderline/alphatab/model/Score';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
+import { ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
-import { HtmlElementContainer } from '@coderline/alphatab/platform/javascript/HtmlElementContainer';
-import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
-import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRenderer';
-import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
-import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
-import { Settings } from '@coderline/alphatab/Settings';
-import { FontLoadingChecker } from '@coderline/alphatab/util/FontLoadingChecker';
-import { Logger } from '@coderline/alphatab/Logger';
 import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
 import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
 import type { AlphaTabApi } from '@coderline/alphatab/platform/javascript/AlphaTabApi';
-import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
-import type { BrowserMouseEventArgs } from '@coderline/alphatab/platform/javascript/BrowserMouseEventArgs';
-import { Cursors } from '@coderline/alphatab/platform/Cursors';
-import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
-import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
-import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
-import { ScalableHtmlElementContainer } from '@coderline/alphatab/platform/javascript/ScalableHtmlElementContainer';
-import { ScrollMode } from '@coderline/alphatab/PlayerSettings';
-import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
-import { CoreSettings, FontFileFormat } from '@coderline/alphatab/CoreSettings';
-import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
-import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
-import type { IAlphaTabRenderingWorker } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
+import type { BrowserMouseEventArgs } from '@coderline/alphatab/platform/javascript/BrowserMouseEventArgs';
 import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
-import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
-import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { DetachedPartialCache } from '@coderline/alphatab/platform/javascript/DetachedPartialCache';
+import { HtmlElementContainer } from '@coderline/alphatab/platform/javascript/HtmlElementContainer';
+import { ScalableHtmlElementContainer } from '@coderline/alphatab/platform/javascript/ScalableHtmlElementContainer';
+import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
+import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
+import type { IAlphaTabRenderingWorker } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
+import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
+import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRenderer';
+import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
+import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
+import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
+import { Settings } from '@coderline/alphatab/Settings';
+import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
+import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import { FontLoadingChecker } from '@coderline/alphatab/util/FontLoadingChecker';
 
 /**
  * @target web
@@ -787,11 +787,35 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
             return null;
         }
 
+        this._loadSoundFontOnReady(player);
+        return player;
+    }
+
+    /** Loads `player.soundFont` into `player` once it is ready. */
+    private _loadSoundFontOnReady(player: IAlphaSynth): void {
         player.ready.on(() => {
             if (this._api.settings.player.soundFont) {
                 (this._api as AlphaTabApi).loadSoundFontFromUrl(this._api.settings.player.soundFont, false);
             }
         });
+    }
+
+    /**
+     * A player following a media, with the sound font of its synthesizer when it plays the song
+     * with the media. Such a player is ready at once, before the API uses it, so the load waits
+     * for the next task.
+     */
+    private _withSynthesizerSoundFont(player: IAlphaSynth): IAlphaSynth {
+        if (SynthPlayerFactory.rendersSongWithMedia(this._api.settings)) {
+            player.ready.on(() => {
+                Environment.globalThis.setTimeout(() => {
+                    const soundFont = this._api.settings.player.soundFont;
+                    if (soundFont && this._api.player) {
+                        (this._api as AlphaTabApi).loadSoundFontFromUrl(soundFont, false);
+                    }
+                }, 0);
+            });
+        }
         return player;
     }
 
@@ -1099,7 +1123,9 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
 
     public createBackingTrackPlayer(): IAlphaSynth | null {
         try {
-            return AudioElementBackingTrackSynthOutput.createPlayer(this._synthOutputs(), this._api.settings);
+            return this._withSynthesizerSoundFont(
+                AudioElementBackingTrackSynthOutput.createPlayer(this._synthOutputs(), this._api.settings)
+            );
         } catch (e) {
             Logger.error('Player', 'Failed to create the backing track player', e);
             return null;
@@ -1108,10 +1134,12 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
 
     public createExternalMediaPlayer(): IAlphaSynth | null {
         try {
-            return SynthPlayerFactory.createExternalPlayer(
-                this._synthOutputs(),
-                new ExternalMediaSynthOutput(),
-                this._api.settings
+            return this._withSynthesizerSoundFont(
+                SynthPlayerFactory.createExternalPlayer(
+                    this._synthOutputs(),
+                    new ExternalMediaSynthOutput(),
+                    this._api.settings
+                )
             );
         } catch (e) {
             Logger.error('Player', 'Failed to create the external media player', e);

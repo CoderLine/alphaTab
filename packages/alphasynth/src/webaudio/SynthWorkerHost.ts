@@ -14,7 +14,9 @@ import type {
  *
  * Waits for `alphasynth.transport.initialize` (sample rate + the port to the
  * audio consumer), then renders into a {@link PortAudioSink} on that port and
- * forwards all other messages to the handler. Install it from any worker
+ * forwards all other messages to the handler. The handler's clock reads
+ * `performance.timeOrigin + performance.now()`, the clock the page observes
+ * media times on. Install it from any worker
  * script, so hosts (alphaTab, bundler setups) control how the worker is
  * loaded; `alphaSynth.worker.ts` is the standalone entry.
  */
@@ -28,6 +30,8 @@ export class SynthWorkerHost {
     static install(scope: ISynthWorkerScope, vorbisDecoder: IOggVorbisDecoder | null = null): SynthWorkerHandler {
         Logger.log = new ConsoleLogger();
         const handler = new SynthWorkerHandler(vorbisDecoder);
+        // one clock for the page and its workers (High Resolution Time), so the media line of the page applies here
+        handler.clock = { now: () => performance.timeOrigin + performance.now() };
         let sink: PortAudioSink | null = null;
         // Yields through a message task: chained `setTimeout(0)` calls are clamped to
         // 4 ms each, which stretches sliced SF3 decoding and render bursts.

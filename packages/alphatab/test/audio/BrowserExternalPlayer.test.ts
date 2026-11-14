@@ -7,6 +7,7 @@
 
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { WebPlayerClock } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -20,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 interface BrowserFacadeState {
     // biome-ignore lint/style/useNamingConvention: the private field of the facade
-    _api: { settings: Settings };
+    _api: { settings: Settings; player?: unknown; loadSoundFontFromUrl?: (url: string, append: boolean) => void };
 }
 
 describe('BrowserExternalPlayerTests', () => {
@@ -54,11 +55,42 @@ describe('BrowserExternalPlayerTests', () => {
     });
 
     /** A facade whose player factories run as in the browser, without a rendering container. */
-    function facade(): BrowserUiFacade {
+    function facade(settings: Settings = new Settings(), loads: string[] = []): BrowserUiFacade {
         const state = Object.create(BrowserUiFacade.prototype) as BrowserFacadeState;
-        state._api = { settings: new Settings() };
+        state._api = {
+            settings: settings,
+            player: {},
+            loadSoundFontFromUrl: (url: string, append: boolean) => {
+                loads.push(`${url}:${append}`);
+            }
+        };
         return state as unknown as BrowserUiFacade;
     }
+
+    async function soundFontLoads(mode: PlayerMode, externalMedia: boolean): Promise<string[]> {
+        const settings = new Settings();
+        settings.player.playerMode = mode;
+        settings.player.soundFont = 'sound.sf2';
+        const loads: string[] = [];
+        const f = facade(settings, loads);
+        const player = externalMedia ? f.createExternalMediaPlayer()! : f.createBackingTrackPlayer()!;
+        expect(player.isReady).toBe(true);
+        await new Promise<void>(resolve => setTimeout(resolve, 10));
+        // the synthesizer starts with the sound font only, no worker before
+        expect(workers).toBe(0);
+        player.destroy();
+        return loads;
+    }
+
+    it('media-players-with-synthesizer-load-the-sound-font-when-ready', async () => {
+        expect(await soundFontLoads(PlayerMode.EnabledBackingTrackWithSynthesizer, false)).toEqual(['sound.sf2:false']);
+        expect(await soundFontLoads(PlayerMode.EnabledExternalMediaWithSynthesizer, true)).toEqual(['sound.sf2:false']);
+    });
+
+    it('media-players-without-synthesizer-load-no-sound-font', async () => {
+        expect(await soundFontLoads(PlayerMode.EnabledBackingTrack, false)).toEqual([]);
+        expect(await soundFontLoads(PlayerMode.EnabledExternalMedia, true)).toEqual([]);
+    });
 
     it('backing-track-player-starts-no-worker', () => {
         const player: IAlphaSynth | null = facade().createBackingTrackPlayer();
