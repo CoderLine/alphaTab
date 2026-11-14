@@ -400,7 +400,9 @@ export class MidiSequencer {
     /**
      * Advances the sequencer by `blockSize` *wall-clock* samples, firing all
      * due MIDI events into `synth`. Returns `true` when the end of the
-     * sequence has been reached.
+     * sequence has been reached. With a `null` synthesizer the events are
+     * passed over without being dispatched; tempo changes still apply to
+     * {@link currentTick}.
      *
      * Playback speed enters here as the single multiplier `_playbackSpeed`
      * applied to `blockSize`. `blockSize` wall-clock samples correspond to
@@ -408,7 +410,7 @@ export class MidiSequencer {
      * baked to song-sample positions therefore fire at the correct wall-clock
      * time with no rescanning.
      */
-    advance(synth: ISynthesizer, blockSize: number): boolean {
+    advance(synth: ISynthesizer | null, blockSize: number): boolean {
         if (!this._playing) {
             return false;
         }
@@ -417,8 +419,12 @@ export class MidiSequencer {
         const blockEnd = this._currentSample + songStep;
 
         while (this._eventIndex < this._events.length && this._events[this._eventIndex].samplePosition < blockEnd) {
-            const synthEvent = this._events[this._eventIndex];
-            this._dispatch(synth, synthEvent.midiEvent);
+            const ev = this._events[this._eventIndex].midiEvent;
+            if (synth !== null) {
+                this._dispatch(synth, ev);
+            } else if (ev.type === 'tempoChange') {
+                this._samplesPerTick = ((ev.microsecondsPerBeat / 1_000_000) * this._sampleRate) / this._ticksPerBeat;
+            }
             this._eventIndex++;
         }
 

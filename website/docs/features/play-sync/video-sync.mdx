@@ -26,7 +26,7 @@ The demo below pairs the Bach BWV 999 score with a matching MP4 whose visualizat
 External-media mode plugs two pieces together:
 
 - **`IExternalMediaHandler`** — the object you implement. It exposes `backingTrackDuration`, `playbackRate`, `masterVolume`, `seekTo`, `play`, and `pause`. alphaTab calls into it whenever the score's transport changes.
-- **`api.player.output.updatePosition(ms)`** — the call you make on every media time update, roughly every 50 ms during playback and after every seek. This is how alphaTab moves the cursor.
+- **`api.player.output.updatePosition(ms)`** — the call you make on every media time update, as often as the media's time changes and after every seek. This is how alphaTab moves the cursor. More frequent updates notice seeks and stalls of the media sooner.
 
 Set `player.playerMode` to `PlayerMode.EnabledExternalMedia` and assign your handler to `api.player.output.handler`.
 

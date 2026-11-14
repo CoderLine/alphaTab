@@ -5,10 +5,14 @@
  * @target web
  */
 
+import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
+import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import { WebPlayerClock } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import { TestPlatform } from 'test/TestPlatform';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -70,6 +74,76 @@ describe('BrowserExternalPlayerTests', () => {
         expect(workers).toBe(0);
         expect(player!.isReady).toBe(true);
         player!.destroy();
+    });
+
+    it('web-player-clock-ticks-until-stopped', () => {
+        vi.useFakeTimers();
+        try {
+            const clock = new WebPlayerClock();
+            const first = clock.now();
+            expect(Math.abs(first - (performance.timeOrigin + performance.now()))).toBeLessThan(50);
+            let ticks = 0;
+            clock.startTicking(50, () => {
+                ticks++;
+            });
+            vi.advanceTimersByTime(120);
+            expect(ticks).toBe(2);
+            // a restart begins a new period
+            clock.startTicking(50, () => {
+                ticks += 10;
+            });
+            vi.advanceTimersByTime(40);
+            expect(ticks).toBe(2);
+            vi.advanceTimersByTime(10);
+            expect(ticks).toBe(12);
+            clock.stopTicking();
+            vi.advanceTimersByTime(500);
+            expect(ticks).toBe(12);
+            expect(clock.now()).toBeGreaterThanOrEqual(first);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('media-mode-sf3-loads-without-decoding', async () => {
+        // FluidR3Mono_GM.sf3 (14.6 MB) with a song of 14 programs and 10 drum keys
+        const sf3 = await TestPlatform.loadFile('../alphasynth/test-data/core/FluidR3Mono_GM.sf3');
+        const midi = new MidiFile();
+        const handler = new AlphaSynthMidiFileHandler(midi);
+        handler.addTempo(0, 120);
+        handler.addTimeSignature(0, 4, 4);
+        const programs = [0, 4, 25, 27, 29, 30, 33, 48, 52, 56, 61, 65, 73, 81];
+        for (let i = 0; i < programs.length; i++) {
+            const channel = i >= 9 ? i + 1 : i;
+            handler.addProgramChange(i, 0, channel, programs[i]);
+            for (let key = 40; key < 76; key += 3) {
+                handler.addNote(i, key * 10, 100, key, 100, channel);
+            }
+        }
+        for (const key of [35, 36, 38, 40, 42, 44, 46, 49, 51, 57]) {
+            handler.addNote(14, 100, 100, key, 100, 9);
+        }
+        handler.finishTrack(0, 3840);
+
+        const player = facade().createExternalMediaPlayer()!;
+        player.loadMidiFile(midi);
+        let loaded = 0;
+        let failed = 0;
+        player.soundFontLoaded.on(() => {
+            loaded++;
+        });
+        player.soundFontLoadFailed.on(() => {
+            failed++;
+        });
+        loaded = 0;
+        const start = performance.now();
+        player.loadSoundFont(sf3, false);
+        const elapsed = performance.now() - start;
+        expect(failed).toBe(0);
+        expect(loaded).toBe(1);
+        expect(elapsed).toBeLessThan(250);
+        expect(workers).toBe(0);
+        player.destroy();
     });
 
     it('audio-export-without-player-starts-a-worker', () => {

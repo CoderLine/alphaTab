@@ -11,7 +11,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 import { PlayerOutputMode } from '@coderline/alphatab/PlayerSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
-import type { ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import type { IPlayerClock, ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
  * A synthesis worker whose rendered chunks nobody plays. Serves audio exports,
@@ -72,6 +72,32 @@ export class WebSilentSynthOutput implements ISynthPlayerOutput {
 }
 
 /**
+ * The browser clock of a player following a media: `performance.timeOrigin + performance.now()`,
+ * one time for the page and its workers, and a `setInterval` tick on the page's event loop.
+ * @target web
+ * @internal
+ */
+export class WebPlayerClock implements IPlayerClock {
+    private _interval: ReturnType<typeof setInterval> | null = null;
+
+    public now(): number {
+        return performance.timeOrigin + performance.now();
+    }
+
+    public startTicking(intervalMs: number, onTick: () => void): void {
+        this.stopTicking();
+        this._interval = setInterval(onTick, intervalMs);
+    }
+
+    public stopTicking(): void {
+        if (this._interval !== null) {
+            clearInterval(this._interval);
+            this._interval = null;
+        }
+    }
+}
+
+/**
  * The browser outputs of the alphasynth player: a `WebAudioOutput` on alphaTab's
  * synthesis worker and audio worklet, or a worker without audio output.
  * @target web
@@ -121,5 +147,9 @@ export class WebSynthOutputFactory implements ISynthPlayerOutputFactory {
 
     public createSilentOutput(sampleRate: number): ISynthPlayerOutput {
         return new WebSilentSynthOutput(this._createWorker(this._settings), sampleRate);
+    }
+
+    public createClock(): IPlayerClock {
+        return new WebPlayerClock();
     }
 }

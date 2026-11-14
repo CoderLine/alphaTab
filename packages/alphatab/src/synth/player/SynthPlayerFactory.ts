@@ -1,16 +1,34 @@
+import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
-import { InProcessSynthPlayerOutput } from '@coderline/alphatab/synth/player/InProcessSynthPlayerOutput';
+import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { type ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
 
 /**
+ * The platform clock of a player following a media: its time (see {@link ISynthClock}) and a
+ * periodic tick on the thread that created it, the thread that receives the media times.
+ * @internal
+ */
+export interface IPlayerClock extends ISynthClock {
+    /**
+     * Calls `onTick` every `intervalMs` milliseconds on the calling thread until ticking is
+     * stopped. A call while ticking restarts the period with the new callback.
+     */
+    startTicking(intervalMs: number, onTick: () => void): void;
+
+    /** Ends the ticks; no tick arrives after this call, also none already on its way. */
+    stopTicking(): void;
+}
+
+/**
  * Creates the alphasynth outputs of a platform: the synthesis thread host plus,
- * for synthesized playback, the audio device it plays on.
+ * for synthesized playback, the audio device it plays on, and the clock of the
+ * players following a media.
  * @internal
  */
 export interface ISynthPlayerOutputFactory {
@@ -24,6 +42,11 @@ export interface ISynthPlayerOutputFactory {
      * the synthesis thread but need no audio device.
      */
     createSilentOutput(sampleRate: number): ISynthPlayerOutput;
+
+    /**
+     * A clock for one player following a media, ticking on the calling thread.
+     */
+    createClock(): IPlayerClock;
 }
 
 /**
@@ -51,10 +74,11 @@ export class SynthPlayerFactory {
     }
 
     /**
-     * A player following the clock of `output` (backing track or external media). Its
-     * synthesis worker runs in the calling thread ({@link InProcessSynthPlayerOutput}):
-     * a media time update has moved the player's position when it returns. New
-     * subscribers of its state, position and range events get the current value at once.
+     * A player following the time of `output` (backing track or external media). Its
+     * position lives in the calling thread ({@link MediaTimelinePlayerOutput}): a media
+     * time update has moved the player's position when it returns, and between updates
+     * the position follows the media on a tick of the platform's clock. New subscribers
+     * of its state, position and range events get the current value at once.
      * @param outputs Creates the audio output of the one-time playback (`playBeat`,
      * `playNote`), on its first use.
      * @param mediaEnded Fired by the platform when the media of `output` played to its end;
@@ -67,7 +91,7 @@ export class SynthPlayerFactory {
         mediaEnded: IEventEmitter | null = null
     ): SynthPlayerAdapter {
         const player = new SynthPlayerAdapter(
-            new InProcessSynthPlayerOutput(output.sampleRate),
+            new MediaTimelinePlayerOutput(output.sampleRate, outputs.createClock()),
             output,
             settings.player.bufferTimeInMilliseconds,
             true,
@@ -83,14 +107,15 @@ export class SynthPlayerFactory {
 
     /**
      * An audio exporter rendering on the synthesis thread of `synth` when it is an
-     * alphasynth player (its loaded sound fonts serve exports without own ones),
-     * otherwise on a synthesis thread created for and released with the exporter.
+     * alphasynth player of synthesized playback (its loaded sound fonts serve exports
+     * without own ones), otherwise on a synthesis thread created for and released with
+     * the exporter: a player following a media renders nothing.
      */
     public static createAudioExporter(
         outputs: ISynthPlayerOutputFactory,
         synth: IAlphaSynth | null
     ): IAudioExporterWorker {
-        if (synth instanceof SynthPlayerAdapter) {
+        if (synth instanceof SynthPlayerAdapter && !synth.followsMedia) {
             return new SynthPlayerAudioExporter(synth.player, null);
         }
         const output = outputs.createSilentOutput(SynthPlayerFactory.ExportWorkerSampleRate);

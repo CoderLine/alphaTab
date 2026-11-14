@@ -5,8 +5,15 @@ import alphaTab.alphaSynth.platform.SpscAudioSink
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
 import alphaTab.alphaSynth.player.SynthOutputDevice
 import alphaTab.core.ecmaScript.ArrayBuffer
+import alphaTab.synth.player.IPlayerClock
 import alphaTab.synth.player.ISynthPlayerOutput
 import alphaTab.synth.player.ISynthPlayerOutputFactory
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+import kotlin.math.max
+import kotlin.math.roundToLong
 
 /**
  * The audio device a synthesizer player plays on: pulls the ring of the synthesis thread for the
@@ -118,4 +125,51 @@ internal class JavaSynthPlayerOutputFactory(
 
     override fun createSilentOutput(sampleRate: Double): ISynthPlayerOutput =
         JavaSynthPlayerOutput(JavaThreadSynthOutput(sampleRate, SILENT_BUFFER_TIME_MILLISECONDS, postToMain), null)
+
+    override fun createClock(): IPlayerClock = JavaPlayerClock(postToMain)
+}
+
+/**
+ * The JVM clock of a player following a media: the time of [System.nanoTime], which all threads of
+ * the process share, and a scheduled tick posted to the UI thread. Start and stop are called on the
+ * UI thread; a tick posted before a stop or restart is dropped when it runs.
+ *
+ * @param postToMain Runs an action on the UI thread, asynchronously.
+ */
+@kotlin.contracts.ExperimentalContracts
+@kotlin.ExperimentalUnsignedTypes
+internal class JavaPlayerClock(private val postToMain: (() -> Unit) -> Unit) : IPlayerClock {
+    companion object {
+        /** One daemon thread schedules the ticks of all player clocks; it only posts them. */
+        private val scheduler: ScheduledExecutorService by lazy {
+            Executors.newSingleThreadScheduledExecutor { runnable ->
+                Thread(runnable, "alphaTab player clock").apply { isDaemon = true }
+            }
+        }
+    }
+
+    @Volatile
+    private var generation: Int = 0
+    private var future: ScheduledFuture<*>? = null
+
+    override fun now(): Double = System.nanoTime() / 1_000_000.0
+
+    override fun startTicking(intervalMs: Double, onTick: () -> Unit) {
+        stopTicking()
+        val ticking = generation
+        val period = max(1L, intervalMs.roundToLong())
+        future = scheduler.scheduleAtFixedRate({
+            postToMain {
+                if (generation == ticking) {
+                    onTick()
+                }
+            }
+        }, period, period, TimeUnit.MILLISECONDS)
+    }
+
+    override fun stopTicking() {
+        generation++
+        future?.cancel(false)
+        future = null
+    }
 }

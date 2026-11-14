@@ -33,7 +33,7 @@ import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Playbac
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { InProcessSynthPlayerOutput } from '@coderline/alphatab/synth/player/InProcessSynthPlayerOutput';
+import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
@@ -283,6 +283,13 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         return this._player;
     }
 
+    /**
+     * Whether this player follows a backing-track output instead of rendering synthesized audio.
+     */
+    public get followsMedia(): boolean {
+        return this._backingTrackOutput !== null;
+    }
+
     // ---- state ------------------------------------------------------------
 
     public get output(): ISynthOutput {
@@ -524,7 +531,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
 
     /**
      * The preview player of backing-track playback, created with copies of the sound
-     * fonts the synthesis worker of this adapter keeps; `null` without sound fonts.
+     * fonts the timeline of this adapter keeps; `null` without sound fonts.
      */
     private _ensurePreviewPlayer(): SynthPlayer | null {
         if (this._previewPlayer) {
@@ -532,7 +539,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         }
         const synthOutput = this._synthOutput;
         const create = this._createPreviewOutput;
-        if (!(synthOutput instanceof InProcessSynthPlayerOutput) || !create) {
+        if (!(synthOutput instanceof MediaTimelinePlayerOutput) || !create) {
             return null;
         }
         const banks = synthOutput.loadedBankBuffers;

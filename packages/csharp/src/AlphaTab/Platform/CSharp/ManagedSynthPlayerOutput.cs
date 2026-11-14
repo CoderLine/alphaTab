@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.AlphaSynth.Player;
@@ -147,5 +149,56 @@ internal sealed class ManagedSynthPlayerOutputFactory : ISynthPlayerOutputFactor
     {
         return new ManagedSynthPlayerOutput(
             new ManagedThreadSynthOutput(sampleRate, SilentBufferTimeMilliseconds, _postToMain), null);
+    }
+
+    public IPlayerClock CreateClock()
+    {
+        return new ManagedPlayerClock(_postToMain);
+    }
+}
+
+/// <summary>
+/// The .NET clock of a player following a media: the time of <see cref="Stopwatch"/>, which all
+/// threads of the process share, and a timer whose ticks are posted to the UI thread. Start and stop
+/// are called on the UI thread; a tick posted before a stop or restart is dropped when it runs.
+/// </summary>
+internal sealed class ManagedPlayerClock : IPlayerClock
+{
+    private static readonly double MillisecondsPerTimestamp = 1000.0 / Stopwatch.Frequency;
+
+    private readonly Action<Action> _postToMain;
+    private System.Threading.Timer? _timer;
+    private int _generation;
+
+    /// <param name="postToMain">Runs an action on the UI thread, asynchronously.</param>
+    public ManagedPlayerClock(Action<Action> postToMain)
+    {
+        _postToMain = postToMain;
+    }
+
+    public double Now()
+    {
+        return Stopwatch.GetTimestamp() * MillisecondsPerTimestamp;
+    }
+
+    public void StartTicking(double intervalMs, Action onTick)
+    {
+        StopTicking();
+        var generation = _generation;
+        var period = System.Math.Max(1, (int)System.Math.Round(intervalMs));
+        _timer = new System.Threading.Timer(_ => _postToMain(() =>
+        {
+            if (Volatile.Read(ref _generation) == generation)
+            {
+                onTick();
+            }
+        }), null, period, period);
+    }
+
+    public void StopTicking()
+    {
+        Interlocked.Increment(ref _generation);
+        _timer?.Dispose();
+        _timer = null;
     }
 }

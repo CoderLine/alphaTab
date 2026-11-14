@@ -5,7 +5,7 @@ import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynt
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
-import type { ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import type { IPlayerClock, ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
  * When an {@link InProcessSynthOutput} starts its synthesis worker.
@@ -269,8 +269,122 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
 }
 
 /**
+ * The time of the {@link ManualSynthClock}s of a test: it moves only when the test advances it,
+ * and the ticks due on the way run at their due moments, in order.
+ * @internal
+ */
+export class ManualSynthTime {
+    private _now: number = 0;
+    private readonly _clocks: ManualSynthClock[] = [];
+
+    /** The current time in milliseconds. */
+    public get now(): number {
+        return this._now;
+    }
+
+    /** Whether any clock on this time ticks. */
+    public get isTicking(): boolean {
+        return this._clocks.some((c: ManualSynthClock) => c.isTicking);
+    }
+
+    /** A clock on this time. */
+    public createClock(): ManualSynthClock {
+        const clock = new ManualSynthClock(this);
+        this._clocks.push(clock);
+        return clock;
+    }
+
+    /**
+     * Moves the time `ms` milliseconds forward. Ticks due before the new time run at their due
+     * time; a tick due exactly at the new time runs with the next advance, so a media update
+     * delivered right after this call comes first.
+     */
+    public advance(ms: number): void {
+        const target = this._now + ms;
+        while (true) {
+            let next: ManualSynthClock | null = null;
+            for (const clock of this._clocks) {
+                if (clock.isTicking && clock.nextTick < target && (next === null || clock.nextTick < next.nextTick)) {
+                    next = clock;
+                }
+            }
+            if (next === null) {
+                break;
+            }
+            this._now = next.nextTick;
+            next.runTick();
+        }
+        this._now = target;
+    }
+
+    /**
+     * Moves the time `ms` milliseconds forward without running the ticks due on the way, as when
+     * the thread receiving the ticks is blocked; the clocks tick again from the new time.
+     */
+    public stall(ms: number): void {
+        this._now += ms;
+        for (const clock of this._clocks) {
+            clock.skipTo(this._now);
+        }
+    }
+}
+
+/**
+ * An {@link IPlayerClock} on a {@link ManualSynthTime}.
+ * @internal
+ */
+export class ManualSynthClock implements IPlayerClock {
+    private readonly _time: ManualSynthTime;
+    private _onTick: (() => void) | null = null;
+    private _interval: number = 0;
+    /** The moment of the next tick while ticking. */
+    public nextTick: number = 0;
+    /** The number of ticks run so far. */
+    public ticks: number = 0;
+
+    public constructor(time: ManualSynthTime) {
+        this._time = time;
+    }
+
+    public get isTicking(): boolean {
+        return this._onTick !== null;
+    }
+
+    public now(): number {
+        return this._time.now;
+    }
+
+    public startTicking(intervalMs: number, onTick: () => void): void {
+        this._interval = intervalMs;
+        this._onTick = onTick;
+        this.nextTick = this._time.now + intervalMs;
+    }
+
+    public stopTicking(): void {
+        this._onTick = null;
+    }
+
+    /** Runs the tick due now and schedules the next one. */
+    public runTick(): void {
+        const onTick = this._onTick;
+        this.nextTick += this._interval;
+        this.ticks++;
+        if (onTick !== null) {
+            onTick();
+        }
+    }
+
+    /** Moves the next tick past `moment` without running the ones skipped. */
+    public skipTo(moment: number): void {
+        while (this._onTick !== null && this.nextTick < moment) {
+            this.nextTick += this._interval;
+        }
+    }
+}
+
+/**
  * Creates the synthesis workers of the players and exporters built by {@link SynthPlayerFactory}
- * as {@link InProcessSynthOutput}s.
+ * as {@link InProcessSynthOutput}s, and their clocks on one {@link ManualSynthTime}.
  * @internal
  */
 export class InProcessSynthOutputFactory implements ISynthPlayerOutputFactory {
@@ -278,6 +392,12 @@ export class InProcessSynthOutputFactory implements ISynthPlayerOutputFactory {
     public readonly outputs: InProcessSynthOutput[] = [];
     /** The start mode of the outputs created next. */
     public startMode: InProcessStart = InProcessStart.OnConnect;
+    /** The time of the clocks created. */
+    public readonly time: ManualSynthTime = new ManualSynthTime();
+
+    public createClock(): IPlayerClock {
+        return this.time.createClock();
+    }
 
     public createAudioOutput(_settings: Settings): ISynthPlayerOutput {
         return this._create();

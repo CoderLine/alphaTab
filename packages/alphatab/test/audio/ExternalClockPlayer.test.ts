@@ -10,6 +10,7 @@ import {
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
+import { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import type { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
@@ -26,14 +27,21 @@ import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackin
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
+import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import type { ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import {
+    type IPlayerClock,
     type ISynthPlayerOutputFactory,
     SynthPlayerFactory
 } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
-import { InProcessStart, InProcessSynthOutput, InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
+import {
+    InProcessStart,
+    InProcessSynthOutput,
+    InProcessSynthOutputFactory,
+    ManualSynthTime
+} from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
@@ -380,6 +388,321 @@ describe('ExternalClockPlayerTests', () => {
         expect(late).toEqual(['state:0', 'position:4100']);
         api.destroy();
     });
+
+    /*
+     * The media times below follow a synthetic media that plays from 0 at rate 1 from the moment
+     * of play (clock time 0), with one quarter note every 500 ms (960 ticks, 1920 ticks per second):
+     * beat k sounds at media time and clock time 500 k.
+     */
+
+    /** The note-on ticks of the beats in `[fromMs, toMs)` media time. */
+    function beatTicks(fromMs: number, toMs: number): number[] {
+        const ticks: number[] = [];
+        for (let ms = Math.ceil(fromMs / 500) * 500; ms < toMs; ms += 500) {
+            ticks.push((ms * 1920) / 1000);
+        }
+        return ticks;
+    }
+
+    /** The values of `list` from index `start` on. */
+    function numbersFrom(list: number[], start: number): number[] {
+        const result: number[] = [];
+        for (let i = start; i < list.length; i++) {
+            result.push(list[i]);
+        }
+        return result;
+    }
+
+    function joinNumbers(first: number[], second: number[]): number[] {
+        const result: number[] = [];
+        for (const v of first) {
+            result.push(v);
+        }
+        for (const v of second) {
+            result.push(v);
+        }
+        return result;
+    }
+
+    /** A playing rig recording from the moment of play on. */
+    function createRecordingRig(externalMedia: boolean): ExternalClockTestRig {
+        const rig = createRig(externalMedia);
+        rig.player.pause();
+        rig.record();
+        rig.player.play();
+        return rig;
+    }
+
+    /** The largest interval between two reports from index `from` on, in clock milliseconds. */
+    function largestGap(reports: ExternalClockTestReport[], from: number): number {
+        let gap = 0;
+        for (let i = from + 1; i < reports.length; i++) {
+            gap = Math.max(gap, reports[i].moment - reports[i - 1].moment);
+        }
+        return gap;
+    }
+
+    /**
+     * For each beat in `[fromMs, toMs)` of media time: the clock time of the first report showing
+     * it, minus the clock time the beat sounds (`beatMoment(ms)`).
+     */
+    function beatLateness(
+        rig: ExternalClockTestRig,
+        fromMs: number,
+        toMs: number,
+        beatMoment: (ms: number) => number
+    ): number[] {
+        const lateness: number[] = [];
+        for (let ms = Math.ceil(fromMs / 500) * 500; ms < toMs; ms += 500) {
+            const tick = (ms * 1920) / 1000;
+            const first = rig.reports.find(r => r.tick >= tick);
+            lateness.push(first ? first.moment - beatMoment(ms) : 99999);
+        }
+        return lateness;
+    }
+
+    function expectPlayThrough(externalMedia: boolean, interval: number) {
+        const rig = createRecordingRig(externalMedia);
+        while (rig.mediaTime + interval <= 8000) {
+            rig.advanceMedia(interval);
+            // after an on-time update the position is exactly the media time
+            expect(rig.player.timePosition).toBe(rig.mediaTime);
+        }
+        expect(rig.reports.filter(r => r.isSeek).length).toBe(0);
+        expect(rig.noteOnTicks).toEqual(beatTicks(0, rig.mediaTime));
+        // from the first update on: a position at least every 50 ms, each beat seen within 50 ms
+        expect(largestGap(rig.reports, 0)).toBeLessThanOrEqual(50);
+        for (const late of beatLateness(rig, interval, rig.mediaTime, ms => ms)) {
+            expect(late).toBeGreaterThanOrEqual(0);
+            expect(late).toBeLessThanOrEqual(50);
+        }
+        rig.player.destroy();
+    }
+
+    it('media-updates-every-50-ms-play-through', () => {
+        expectPlayThrough(false, 50);
+    });
+
+    it('media-updates-every-100-ms-play-through', () => {
+        expectPlayThrough(false, 100);
+    });
+
+    it('media-updates-every-101-ms-play-through', () => {
+        expectPlayThrough(false, 101);
+    });
+
+    it('media-updates-every-250-ms-play-through', () => {
+        expectPlayThrough(false, 250);
+    });
+
+    it('media-updates-every-500-ms-play-through', () => {
+        expectPlayThrough(false, 500);
+    });
+
+    it('external-media-updates-every-250-ms-play-through', () => {
+        expectPlayThrough(true, 250);
+    });
+
+    it('media-polled-every-50-ms-changing-every-250-ms-plays-through', () => {
+        const rig = createRecordingRig(false);
+        for (let wall = 50; wall <= 8000; wall += 50) {
+            rig.stepMedia(50, Math.floor(wall / 250) * 250 - rig.mediaTime);
+        }
+        expect(rig.reports.filter(r => r.isSeek).length).toBe(0);
+        expect(rig.noteOnTicks).toEqual(beatTicks(0, 8000));
+        expect(largestGap(rig.reports, 0)).toBeLessThanOrEqual(50);
+        for (const late of beatLateness(rig, 250, 8000, ms => ms)) {
+            expect(late).toBeGreaterThanOrEqual(0);
+            expect(late).toBeLessThanOrEqual(50);
+        }
+        rig.player.destroy();
+    });
+
+    it('media-updates-after-stalls-play-through', () => {
+        const rig = createRecordingRig(false);
+        for (let n = 0; rig.mediaTime < 8000; n++) {
+            if (n === 40) {
+                rig.stallMedia(150);
+            } else if (n === 80) {
+                rig.stallMedia(400);
+            } else {
+                rig.advanceMedia(50);
+            }
+        }
+        expect(rig.reports.filter(r => r.isSeek).length).toBe(0);
+        expect(rig.noteOnTicks).toEqual(beatTicks(0, rig.mediaTime));
+        rig.player.destroy();
+    });
+
+    it('user-seek-during-250-ms-updates-continues-with-events', () => {
+        const rig = createRecordingRig(false);
+        while (rig.mediaTime < 4000) {
+            rig.advanceMedia(250);
+        }
+        const before = rig.reports.length;
+        const seeksBefore = rig.seekTimes.length;
+        const notesBefore = rig.noteOnTicks.length;
+
+        rig.player.timePosition = 10000;
+        expect(numbersFrom(rig.seekTimes, seeksBefore)).toEqual([10000]);
+        for (let i = 0; i < 8; i++) {
+            rig.advanceMedia(250);
+        }
+
+        const after = rig.reports.slice(before);
+        expect(after.filter(r => r.isSeek).map(r => r.time)).toEqual([10000]);
+        expect(after[0].isSeek).toBe(true);
+        expect(numbersFrom(rig.seekTimes, seeksBefore)).toEqual([10000]);
+        expect(numbersFrom(rig.noteOnTicks, notesBefore)).toEqual(beatTicks(10000, 12000));
+        // continuous from the first update after the seek
+        expect(largestGap(after, 1)).toBeLessThanOrEqual(50);
+        rig.player.destroy();
+    });
+
+    it('media-jumping-back-on-its-own-is-one-seek', () => {
+        const rig = createRecordingRig(false);
+        while (rig.mediaTime < 6000) {
+            rig.advanceMedia(250);
+        }
+        const before = rig.reports.length;
+        const seeksBefore = rig.seekTimes.length;
+        const notesBefore = rig.noteOnTicks.length;
+
+        rig.stepMedia(250, -3000);
+        for (let i = 0; i < 6; i++) {
+            rig.advanceMedia(250);
+        }
+
+        const after = rig.reports.slice(before);
+        expect(after.filter(r => r.isSeek).map(r => r.time)).toEqual([3000]);
+        expect(rig.seekTimes.length).toBe(seeksBefore);
+        // until the jump arrives the position plays on from 6000 ms, then from 3000 ms
+        expect(numbersFrom(rig.noteOnTicks, notesBefore)).toEqual(
+            joinNumbers(beatTicks(6000, 6250), beatTicks(3000, 4500))
+        );
+        rig.player.destroy();
+    });
+
+    it('pause-holds-and-scrubbing-while-paused-places-the-position', () => {
+        const rig = createRecordingRig(false);
+        while (rig.mediaTime < 2000) {
+            rig.advanceMedia(250);
+        }
+        rig.player.pause();
+        const before = rig.reports.length;
+        const notesBefore = rig.noteOnTicks.length;
+        rig.outputs.time.advance(500);
+        expect(rig.reports.length).toBe(before);
+
+        // scrubbing the paused media: each time is placed exactly, without events
+        rig.reportMedia(5000);
+        rig.reportMedia(4000);
+        rig.reportMedia(4100);
+        expect(rig.reports.slice(before).map(r => `${r.time}${r.isSeek ? 's' : ''}`)).toEqual([
+            '5000s',
+            '4000s',
+            '4100'
+        ]);
+        expect(rig.player.timePosition).toBe(4100);
+        expect(rig.noteOnTicks.length).toBe(notesBefore);
+
+        // playing on from the scrubbed position
+        const resumed = rig.reports.length;
+        rig.player.play();
+        for (let i = 0; i < 4; i++) {
+            rig.advanceMedia(250);
+        }
+        expect(rig.reports.slice(resumed).filter(r => r.isSeek).length).toBe(0);
+        expect(numbersFrom(rig.noteOnTicks, notesBefore)).toEqual(beatTicks(4100, 5100));
+        rig.player.destroy();
+    });
+
+    it('ticks-run-only-while-playing', () => {
+        const rig = createRecordingRig(false);
+        expect(rig.outputs.time.isTicking).toBe(false);
+        rig.advanceMedia(250);
+        expect(rig.outputs.time.isTicking).toBe(true);
+        rig.player.pause();
+        expect(rig.outputs.time.isTicking).toBe(false);
+        rig.player.play();
+        rig.advanceMedia(250);
+        expect(rig.outputs.time.isTicking).toBe(true);
+        rig.player.destroy();
+        expect(rig.outputs.time.isTicking).toBe(false);
+    });
+
+    /** A rig playing the range of bars 2 and 3 (2000 to 4000 ms) with 300 ms media updates. */
+    function createRangeRig(loop: boolean): ExternalClockTestRig {
+        const rig = createRig(false);
+        rig.player.pause();
+        rig.player.isLooping = loop;
+        const range = new PlaybackRange();
+        range.startTick = 3840;
+        range.endTick = 7680;
+        rig.player.playbackRange = range;
+        expect(rig.mediaTime).toBe(2000);
+        rig.record();
+        rig.player.play();
+        return rig;
+    }
+
+    it('loop-restarts-within-50-ms-of-the-range-end', () => {
+        const rig = createRangeRig(true);
+        const start = rig.now;
+        const seeksBefore = rig.seekTimes.length;
+        while (rig.finishMoments.length === 0 && rig.now < start + 3000) {
+            rig.advanceMedia(300);
+        }
+        // the media reaches the range end 2000 ms after play
+        expect(rig.finishMoments.length).toBe(1);
+        expect(rig.finishMoments[0] - (start + 2000)).toBeGreaterThanOrEqual(0);
+        expect(rig.finishMoments[0] - (start + 2000)).toBeLessThanOrEqual(50);
+        expect(numbersFrom(rig.seekTimes, seeksBefore)).toEqual([2000]);
+        expect(rig.reports.filter(r => r.isSeek).map(r => r.time)).toEqual([2000]);
+        expect(rig.player.state).toBe(PlayerState.Playing);
+        rig.player.destroy();
+    });
+
+    it('range-end-stops-within-50-ms', () => {
+        const rig = createRangeRig(false);
+        const start = rig.now;
+        const seeksBefore = rig.seekTimes.length;
+        while (rig.finishMoments.length === 0 && rig.now < start + 3000) {
+            rig.advanceMedia(300);
+        }
+        expect(rig.finishMoments.length).toBe(1);
+        expect(rig.finishMoments[0] - (start + 2000)).toBeGreaterThanOrEqual(0);
+        expect(rig.finishMoments[0] - (start + 2000)).toBeLessThanOrEqual(50);
+        expect(numbersFrom(rig.seekTimes, seeksBefore)).toEqual([2000]);
+        expect(rig.reports.filter(r => r.isSeek).map(r => r.time)).toEqual([2000]);
+        expect(rig.player.state).toBe(PlayerState.Paused);
+        rig.player.destroy();
+    });
+
+    it('speed-2-follows-the-media', () => {
+        const rig = createRig(false);
+        rig.player.pause();
+        rig.player.playbackSpeed = 2;
+        rig.record();
+        rig.player.play();
+        // the media plays 200 ms per 100 ms of clock time
+        while (rig.mediaTime + 200 <= 8000) {
+            rig.stepMedia(100, 200);
+        }
+        expect(rig.reports.filter(r => r.isSeek).length).toBe(0);
+        expect(rig.noteOnTicks).toEqual(beatTicks(0, rig.mediaTime));
+        expect(largestGap(rig.reports, 0)).toBeLessThanOrEqual(50);
+        // the reported time is the song time divided by the speed: the clock time since play
+        for (const r of rig.reports) {
+            expect(r.time).toBeCloseTo(r.moment, 6);
+            expect(r.tick).toBeCloseTo(r.moment * 2 * 1.92, 0);
+        }
+        for (const late of beatLateness(rig, 500, rig.mediaTime, ms => ms / 2)) {
+            expect(late).toBeGreaterThanOrEqual(0);
+            expect(late).toBeLessThanOrEqual(50);
+        }
+        rig.player.destroy();
+    });
 });
 
 /**
@@ -391,7 +714,12 @@ class ExternalClockTestMedia implements IBackingTrackSynthOutput {
     public seekTimes: number[] = [];
 
     public advance(ms: number): void {
-        this.time += ms;
+        this.report(this.time + ms);
+    }
+
+    /** Sets the media time and reports it. */
+    public report(time: number): void {
+        this.time = time;
         (this.timeUpdate as EventEmitterOfT<number>).trigger(this.time);
     }
 
@@ -449,7 +777,12 @@ class ExternalClockTestHandler implements IExternalMediaHandler {
     }
 
     public advance(ms: number): void {
-        this.time += ms;
+        this.report(this.time + ms);
+    }
+
+    /** Sets the media time and reports it. */
+    public report(time: number): void {
+        this.time = time;
         this._output.updatePosition(this.time);
     }
 
@@ -530,6 +863,12 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
 class ExternalClockTestOutputFactory implements ISynthPlayerOutputFactory {
     /** Every output created, in order. */
     public readonly outputs: ExternalClockTestHopOutput[] = [];
+    /** The time of the clocks created. */
+    public readonly time: ManualSynthTime = new ManualSynthTime();
+
+    public createClock(): IPlayerClock {
+        return this.time.createClock();
+    }
 
     public createAudioOutput(_settings: Settings): ISynthPlayerOutput {
         return this._create();
@@ -591,12 +930,79 @@ class ExternalClockTestRig {
         return this.media !== null ? this.media.seekTimes : this._handler!.seekTimes;
     }
 
-    /** Lets the media play `ms` milliseconds and report its new time. */
+    /** Lets the media play `ms` milliseconds, as long as the clock advances, and report its new time. */
     public advanceMedia(ms: number): void {
+        this.outputs.time.advance(ms);
         if (this.media !== null) {
             this.media.advance(ms);
         } else {
             this._handler!.advance(ms);
         }
     }
+
+    /** Advances the clock `wallMs` milliseconds, then lets the media report `mediaMs` milliseconds more. */
+    public stepMedia(wallMs: number, mediaMs: number): void {
+        this.outputs.time.advance(wallMs);
+        this.reportMedia(this.mediaTime + mediaMs);
+    }
+
+    /**
+     * Blocks the thread receiving the media times for `ms` milliseconds (no tick runs), then
+     * delivers the media time the media reached meanwhile.
+     */
+    public stallMedia(ms: number): void {
+        this.outputs.time.stall(ms);
+        this.reportMedia(this.mediaTime + ms);
+    }
+
+    /** Lets the media report `time`. */
+    public reportMedia(time: number): void {
+        if (this.media !== null) {
+            this.media.report(time);
+        } else {
+            this._handler!.report(time);
+        }
+    }
+
+    /** The clock time in milliseconds. */
+    public get now(): number {
+        return this.outputs.time.now;
+    }
+
+    /** Records every position with the clock time of its report, the note-ons and the finishes from now on. */
+    public record(): void {
+        this.player.midiEventsPlayedFilter = [MidiEventType.NoteOn];
+        this.player.positionChanged.on(e => {
+            this.reports.push({ moment: this.now, time: e.currentTime, tick: e.currentTick, isSeek: e.isSeek });
+        });
+        this.player.midiEventsPlayed.on(e => {
+            for (const ev of e.events) {
+                this.noteOnTicks.push(ev.tick);
+            }
+        });
+        this.player.finished.on(() => {
+            this.finishMoments.push(this.now);
+        });
+        // external players replay the current position to new subscribers
+        this.reports.splice(0, this.reports.length);
+    }
+
+    /** The positions recorded by {@link record}. */
+    public readonly reports: ExternalClockTestReport[] = [];
+    /** The ticks of the note-ons reported since {@link record}. */
+    public readonly noteOnTicks: number[] = [];
+    /** The clock times of the finishes reported since {@link record}. */
+    public readonly finishMoments: number[] = [];
+}
+
+/**
+ * A reported position with the clock time of its report.
+ * @record
+ * @internal
+ */
+interface ExternalClockTestReport {
+    moment: number;
+    time: number;
+    tick: number;
+    isSeek: boolean;
 }

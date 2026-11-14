@@ -26,10 +26,13 @@ export enum PlaybackMode {
     /** Normal synthesized playback. Sequencer drives position from output frames. */
     Synthesized = 0,
     /**
-     * External-clock-only: backing track / video drives position; synth is
-     * muted (no voice allocation, render loop no-op) but sequencer still
-     * advances via external-time updates so channel state (CC, program,
-     * pitch-bend) and main-thread MIDI event dispatch stay in sync.
+     * External clock only: a backing track or video defines the position and
+     * nothing is rendered. Players following a media in alphaTab request it and
+     * run on a {@link PlaybackTimeline} in the thread receiving the media times,
+     * which follows the media through a {@link MediaClock}. A
+     * {@link SynthWorkerHandler} switched to it mutes its synthesizer (no voice
+     * allocation, render loop no-op) and advances its sequencer from the
+     * external-time updates, so channel state and the played events stay in sync.
      */
     ExternalClockOnly = 1,
     /**

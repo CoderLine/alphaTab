@@ -506,8 +506,8 @@ export class PlayerSettings {
      * every 64 milliseconds (about 70 milliseconds at 44.1 kHz).
      * @remarks
      * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
-     * configurations stay valid. In backing-track and external-media mode the position follows each media
-     * time update instead.
+     * configurations stay valid. In backing-track and external-media mode the position follows every media
+     * time update and, between updates, moves every 50 milliseconds.
      */
     public positionUpdateIntervalInMilliseconds: number = 10;
 

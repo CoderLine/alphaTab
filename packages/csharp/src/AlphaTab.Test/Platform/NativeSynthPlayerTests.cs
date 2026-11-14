@@ -647,6 +647,62 @@ public class NativeSynthPlayerTests
         }
     }
 
+    [TestMethod]
+    public void PlayerClockTicksOnThePostingThreadUntilStopped()
+    {
+        var loop = new NativeSynthTestLoop();
+        var outputs = new ManagedSynthPlayerOutputFactory(loop.Post, (_, _) => null);
+        var clock = outputs.CreateClock();
+        var uiThread = System.Environment.CurrentManagedThreadId;
+        var threads = new List<int>();
+
+        var before = clock.Now();
+        clock.StartTicking(20, () => threads.Add(System.Environment.CurrentManagedThreadId));
+        Assert.IsTrue(loop.RunUntil(() => threads.Count >= 3), "no ticks");
+        Assert.IsTrue(threads.TrueForAll(t => t == uiThread), "a tick ran off the UI thread");
+        Assert.IsTrue(clock.Now() - before >= 40, $"clock advanced {clock.Now() - before} ms");
+
+        // ticks posted but not yet run when the clock stops are dropped
+        System.Threading.Thread.Sleep(100);
+        clock.StopTicking();
+        var count = threads.Count;
+        loop.RunFor(150);
+        Assert.AreEqual(count, threads.Count);
+
+        // a restart ticks with the new callback only
+        var restarted = 0;
+        clock.StartTicking(20, () => restarted++);
+        Assert.IsTrue(loop.RunUntil(() => restarted >= 2), "no ticks after the restart");
+        clock.StopTicking();
+        Assert.AreEqual(count, threads.Count);
+    }
+
+    [TestMethod]
+    public void BackingTrackPlayerMovesBetweenMediaUpdatesUntilDestroyed()
+    {
+        var loop = new NativeSynthTestLoop();
+        var outputs = new ManagedSynthPlayerOutputFactory(loop.Post, (_, _) => null);
+        var media = new NativeSynthTestBackingTrackOutput { BackingTrackDuration = 8000 };
+        var player = SynthPlayerFactory.CreateExternalPlayer(outputs, media, new Settings());
+        var positions = new List<double>();
+        player.PositionChanged.On(e => positions.Add(e.CurrentTime));
+        Assert.IsTrue(loop.RunUntil(() => player.IsReady), "player not ready");
+        player.LoadMidiFile(NativeSynthTestRig.Midi(FourBars));
+        Assert.IsTrue(loop.RunUntil(() => player.IsReadyForPlayback), "not ready for playback");
+        Assert.IsTrue(player.Play());
+        media.SimulateTime(10);
+
+        // without further media updates the position follows the media on the clock's ticks
+        var afterUpdate = positions.Count;
+        Assert.IsTrue(loop.RunUntil(() => positions.Count >= afterUpdate + 2), "no positions between updates");
+        Assert.IsTrue(positions[^1] > 10, $"position {positions[^1]}");
+
+        player.Destroy();
+        var count = positions.Count;
+        loop.RunFor(200);
+        Assert.AreEqual(count, positions.Count);
+    }
+
     private static void AssertExport(NativeSynthTestLoop loop, IAudioExporterWorker exporter,
         AudioExportOptions options)
     {

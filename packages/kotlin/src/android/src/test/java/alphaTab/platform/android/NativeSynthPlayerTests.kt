@@ -589,6 +589,60 @@ class NativeSynthPlayerTests {
         }
     }
 
+    @Test
+    fun playerClockTicksOnThePostingThreadUntilStopped() {
+        val loop = NativeSynthTestLoop()
+        val outputs = JavaSynthPlayerOutputFactory(loop::post) { _, _ -> null }
+        val clock = outputs.createClock()
+        val uiThread = Thread.currentThread()
+        val threads = ArrayList<Thread>()
+
+        val before = clock.now()
+        clock.startTicking(20.0) { threads.add(Thread.currentThread()) }
+        assertTrue("no ticks", loop.runUntil { threads.size >= 3 })
+        assertTrue("a tick ran off the UI thread", threads.all { it === uiThread })
+        assertTrue("clock advanced ${clock.now() - before} ms", clock.now() - before >= 40)
+
+        // ticks posted but not yet run when the clock stops are dropped
+        Thread.sleep(100)
+        clock.stopTicking()
+        val count = threads.size
+        loop.runFor(150)
+        assertEquals(count, threads.size)
+
+        // a restart ticks with the new callback only
+        var restarted = 0
+        clock.startTicking(20.0) { restarted++ }
+        assertTrue("no ticks after the restart", loop.runUntil { restarted >= 2 })
+        clock.stopTicking()
+        assertEquals(count, threads.size)
+    }
+
+    @Test
+    fun backingTrackPlayerMovesBetweenMediaUpdatesUntilDestroyed() {
+        val loop = NativeSynthTestLoop()
+        val outputs = JavaSynthPlayerOutputFactory(loop::post) { _, _ -> null }
+        val media = NativeSynthTestBackingTrackOutput(8000.0)
+        val player = SynthPlayerFactory.createExternalPlayer(outputs, media, Settings())
+        val positions = ArrayList<Double>()
+        player.positionChanged.on { positions.add(it.currentTime) }
+        assertTrue("player not ready", loop.runUntil { player.isReady })
+        player.loadMidiFile(NativeSynthTestRig.midi(FOUR_BARS))
+        assertTrue("not ready for playback", loop.runUntil { player.isReadyForPlayback })
+        assertTrue(player.play())
+        media.simulateTime(10.0)
+
+        // without further media updates the position follows the media on the clock's ticks
+        val afterUpdate = positions.size
+        assertTrue("no positions between updates", loop.runUntil { positions.size >= afterUpdate + 2 })
+        assertTrue("position ${positions.last()}", positions.last() > 10)
+
+        player.destroy()
+        val count = positions.size
+        loop.runFor(200)
+        assertEquals(count, positions.size)
+    }
+
     private fun assertExport(loop: NativeSynthTestLoop, exporter: IAudioExporterWorker, options: AudioExportOptions) {
         options.sampleRate = 44100.0
         loop.await {
