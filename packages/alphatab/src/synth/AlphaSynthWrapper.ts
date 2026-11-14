@@ -17,6 +17,7 @@ import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Playbac
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
 /**
@@ -319,6 +320,16 @@ export class AlphaSynthWrapper implements IAlphaSynth {
     public playOneTimeMidiFile(midi: MidiFile): void {
         if (this._instance) {
             this._instance!.playOneTimeMidiFile(midi);
+        }
+    }
+
+    /**
+     * Releases what alphaTab's own player keeps for one-time playback; other players are not affected.
+     */
+    public releaseOneTimeSynthesizer(): void {
+        const instance = this._instance;
+        if (instance instanceof SynthPlayerAdapter) {
+            instance.releaseOneTimeSynthesizer();
         }
     }
 

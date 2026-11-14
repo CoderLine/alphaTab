@@ -56,6 +56,10 @@ export class ScriptedSinkReport {
  *
  * `writableFrames` = capacity minus every frame not yet played or dropped.
  *
+ * One-shots ({@link playOneShot}) reach the consumer at once and are added to
+ * the output of {@link consume} like the web consumer does: after the song
+ * frames, uncounted, untouched by flushes, a replaced one fading out.
+ *
  * @internal
  */
 export class ScriptedAudioSink implements ISynthAudioSink {
@@ -71,6 +75,16 @@ export class ScriptedAudioSink implements ISynthAudioSink {
     partialCommits: number = 0;
     /** Silent frames output while the consumer had nothing queued. */
     underrunFrames: number = 0;
+    /** Every one-shot handed to {@link playOneShot}, in call order (exactly `2 * frames` floats each). */
+    readonly oneShots: Array<Float32Array> = [];
+    /** Fade lengths passed with each one-shot. */
+    readonly oneShotFades: Array<number> = [];
+    /** One-shot frames mixed into the output so far. */
+    oneShotFramesPlayed: number = 0;
+    /** Output frames of {@link consume} so far (silence included). */
+    consumedFrames: number = 0;
+    /** {@link consumedFrames} when each one-shot arrived: the output frame it starts at. */
+    readonly oneShotStartFrames: Array<number> = [];
 
     private _handler: SynthWorkerHandler | null = null;
     private _scheduler: SynthWorkerOutput | null = null;
@@ -90,6 +104,13 @@ export class ScriptedAudioSink implements ISynthAudioSink {
     private _fadePlayed: number = 0;
     private _fadeRemaining: number = 0;
     private _fadeTotal: number = 0;
+
+    private _oneShot: Float32Array | null = null;
+    private _oneShotPos: number = 0;
+    private _oneShotFadeOut: Float32Array | null = null;
+    private _fadeOutPos: number = 0;
+    private _fadeOutRemaining: number = 0;
+    private _fadeOutTotal: number = 0;
 
     constructor(capacityFrames: number, chunkFrames: number, playFade: boolean) {
         this.capacityFrames = capacityFrames;
@@ -146,7 +167,30 @@ export class ScriptedAudioSink implements ISynthAudioSink {
         return this._producerEpoch;
     }
 
+    playOneShot(samples: Float32Array, frames: number, fadeFrames: number): void {
+        const copy = samples.slice(0, frames * 2);
+        this.oneShots.push(copy);
+        this.oneShotStartFrames.push(this.consumedFrames);
+        this.oneShotFades.push(fadeFrames);
+        const current = this._oneShot;
+        if (current !== null && this._oneShotPos < current.length / 2 && fadeFrames > 0) {
+            this._oneShotFadeOut = current;
+            this._fadeOutPos = this._oneShotPos;
+            this._fadeOutRemaining = Math.min(current.length / 2 - this._oneShotPos, fadeFrames);
+            this._fadeOutTotal = fadeFrames;
+        } else {
+            this._oneShotFadeOut = null;
+        }
+        this._oneShot = frames > 0 ? copy : null;
+        this._oneShotPos = 0;
+    }
+
     // ─── Inspection ──────────────────────────────────────────────────
+
+    /** True while a one-shot (or a replaced one fading out) sounds. */
+    get isPlayingOneShot(): boolean {
+        return this._oneShot !== null || this._oneShotFadeOut !== null;
+    }
 
     /** Consumer epoch (the last flush the consumer has seen). */
     get epoch(): number {
@@ -264,6 +308,8 @@ export class ScriptedAudioSink implements ISynthAudioSink {
                 this._queue.shift();
             }
         }
+        this._mixOneShot(frames, dest);
+        this.consumedFrames += frames;
         if (this._fading) {
             this._report(this._fadeEpoch, this._fadePlayed);
         } else {
@@ -283,6 +329,40 @@ export class ScriptedAudioSink implements ISynthAudioSink {
             const r = this._reports.shift()!;
             if (this._handler !== null) {
                 this._handler.onSamplesPlayed(r.epoch, r.played);
+            }
+        }
+    }
+
+    private _mixOneShot(frames: number, dest: Float32Array | null): void {
+        const fading = this._oneShotFadeOut;
+        if (fading !== null) {
+            const n = Math.min(frames, this._fadeOutRemaining);
+            for (let k = 0; k < n; k++) {
+                this._fadeOutRemaining--;
+                const gain = this._fadeOutRemaining / this._fadeOutTotal;
+                if (dest !== null) {
+                    dest[k * 2] += fading[(this._fadeOutPos + k) * 2] * gain;
+                    dest[k * 2 + 1] += fading[(this._fadeOutPos + k) * 2 + 1] * gain;
+                }
+            }
+            this._fadeOutPos += n;
+            this.oneShotFramesPlayed += n;
+            if (this._fadeOutRemaining <= 0) {
+                this._oneShotFadeOut = null;
+            }
+        }
+        const data = this._oneShot;
+        if (data !== null) {
+            const n = Math.min(frames, data.length / 2 - this._oneShotPos);
+            if (dest !== null) {
+                for (let k = 0; k < n * 2; k++) {
+                    dest[k] += data[this._oneShotPos * 2 + k];
+                }
+            }
+            this._oneShotPos += n;
+            this.oneShotFramesPlayed += n;
+            if (this._oneShotPos * 2 >= data.length) {
+                this._oneShot = null;
             }
         }
     }

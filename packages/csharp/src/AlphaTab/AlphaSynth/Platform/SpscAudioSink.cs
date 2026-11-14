@@ -28,12 +28,18 @@ namespace AlphaTab.AlphaSynth.Platform
     /// was handed.
     /// </para>
     /// <para>
-    /// Threading: <see cref="WritableFrames"/>, <see cref="Write"/>, <see cref="Commit"/> and
-    /// <see cref="Flush"/> are called on the synthesis thread only, <see cref="Read"/> on the audio
-    /// thread only, <see cref="TryTakeReport"/> on the synthesis thread only. The frame counters are
-    /// published with <see cref="Volatile"/>; flushes travel as an ordered linked list of immutable
-    /// requests allocated by the producer; reports travel in a fixed ring. <see cref="Read"/> never
-    /// blocks and never allocates.
+    /// One-shots (<see cref="PlayOneShot"/>) are mixed into the output after the ring copy, also
+    /// while the ring is empty. They are never counted as played, belong to no epoch and are not
+    /// touched by flushes; a new one replaces the sounding one, which fades out. The producer hands
+    /// a one-shot over through a single pending slot that <see cref="Read"/> swaps out.
+    /// </para>
+    /// <para>
+    /// Threading: <see cref="WritableFrames"/>, <see cref="Write"/>, <see cref="Commit"/>,
+    /// <see cref="Flush"/> and <see cref="PlayOneShot"/> are called on the synthesis thread only,
+    /// <see cref="Read"/> on the audio thread only, <see cref="TryTakeReport"/> on the synthesis
+    /// thread only. The frame counters are published with <see cref="Volatile"/>; flushes travel as
+    /// an ordered linked list of immutable requests allocated by the producer; reports travel in a
+    /// fixed ring. <see cref="Read"/> never blocks and never allocates.
     /// </para>
     /// <para>
     /// An audio device (<see cref="AlphaTab.Platform.CSharp.ISynthAudioDevice"/>) uses <see cref="Read"/>,
@@ -67,8 +73,33 @@ namespace AlphaTab.AlphaSynth.Platform
             }
         }
 
+        private sealed class OneShot
+        {
+            public readonly float[] Data;
+            public readonly int Offset;
+            public readonly int Frames;
+            public readonly int FadeFrames;
+
+            public OneShot(float[] data, int offset, int frames, int fadeFrames)
+            {
+                Data = data;
+                Offset = offset;
+                Frames = frames;
+                FadeFrames = fadeFrames;
+            }
+        }
+
         private readonly float[] _ring;
         private readonly int _capacityFrames;
+
+        // One-shot slot, producer -> audio thread, and the consumer's one-shot state.
+        private OneShot? _pendingOneShot;
+        private OneShot? _oneShot;
+        private int _oneShotPos;
+        private OneShot? _oneShotFadeOut;
+        private int _fadeOutPos;
+        private int _fadeOutRemaining;
+        private int _fadeOutTotal;
 
         // Producer state. _written is the absolute frame count written; published with Volatile.Write.
         private long _written;
@@ -237,6 +268,17 @@ namespace AlphaTab.AlphaSynth.Platform
 
         double ISynthAudioSink.Flush(double fadeFrames) => Flush(fadeFrames);
 
+        /// <inheritdoc cref="ISynthAudioSink.PlayOneShot" />
+        internal void PlayOneShot(Float32Array samples, double frames, double fadeFrames)
+        {
+            var data = samples.Data;
+            var oneShot = new OneShot(data.Array!, data.Offset, (int)frames, Math.Max(0, (int)fadeFrames));
+            Interlocked.Exchange(ref _pendingOneShot, oneShot);
+        }
+
+        void ISynthAudioSink.PlayOneShot(Float32Array samples, double frames, double fadeFrames) =>
+            PlayOneShot(samples, frames, fadeFrames);
+
         // ─── consumer (audio thread) ─────────────────────────────────────
 
         /// <summary>
@@ -298,6 +340,7 @@ namespace AlphaTab.AlphaSynth.Platform
             }
 
             Volatile.Write(ref _read, read);
+            MixOneShot(buffer, offset, frames);
             _deviceFrames += frames;
             var latency = Volatile.Read(ref _outputLatencyFrames);
             if (_fading)
@@ -316,6 +359,71 @@ namespace AlphaTab.AlphaSynth.Platform
             if (signal)
             {
                 DataConsumed?.Invoke();
+            }
+        }
+
+        private void MixOneShot(float[] buffer, int offset, int frames)
+        {
+            var pending = Interlocked.Exchange(ref _pendingOneShot, null);
+            if (pending != null)
+            {
+                var current = _oneShot;
+                var left = current != null ? current.Frames - _oneShotPos : 0;
+                if (current != null && left > 0 && pending.FadeFrames > 0)
+                {
+                    _oneShotFadeOut = current;
+                    _fadeOutPos = _oneShotPos;
+                    _fadeOutRemaining = Math.Min(left, pending.FadeFrames);
+                    _fadeOutTotal = pending.FadeFrames;
+                }
+                else
+                {
+                    _oneShotFadeOut = null;
+                }
+
+                _oneShot = pending.Frames > 0 ? pending : null;
+                _oneShotPos = 0;
+            }
+
+            var fading = _oneShotFadeOut;
+            if (fading != null)
+            {
+                var n = Math.Min(frames, _fadeOutRemaining);
+                var src = fading.Offset + _fadeOutPos * 2;
+                var dst = offset;
+                var remaining = _fadeOutRemaining;
+                for (var k = 0; k < n; k++)
+                {
+                    remaining--;
+                    var gain = (float)remaining / _fadeOutTotal;
+                    buffer[dst++] += fading.Data[src++] * gain;
+                    buffer[dst++] += fading.Data[src++] * gain;
+                }
+
+                _fadeOutPos += n;
+                _fadeOutRemaining = remaining;
+                if (remaining <= 0)
+                {
+                    _oneShotFadeOut = null;
+                }
+            }
+
+            var oneShot = _oneShot;
+            if (oneShot != null)
+            {
+                var n = Math.Min(frames, oneShot.Frames - _oneShotPos);
+                var src = oneShot.Offset + _oneShotPos * 2;
+                var dst = offset;
+                for (var k = 0; k < n * 2; k++)
+                {
+                    buffer[dst++] += oneShot.Data[src++];
+                }
+
+                _oneShotPos += n;
+                if (_oneShotPos >= oneShot.Frames)
+                {
+                    _oneShot = null;
+                }
             }
         }
 

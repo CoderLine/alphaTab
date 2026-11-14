@@ -99,7 +99,7 @@ describe('WebAudioOutput connects before init (SEAM-106)', () => {
         expect(worker.posted.length).toBe(0);
     });
 
-    it('keeps an owned context running while a preview plays', async () => {
+    it('keeps an owned context running while a one-shot plays', async () => {
         vi.useFakeTimers();
         const g = globalThis as { AudioContext?: unknown };
         const saved = g.AudioContext;
@@ -112,13 +112,12 @@ describe('WebAudioOutput connects before init (SEAM-106)', () => {
             });
             await output.init();
             const context = output.context as unknown as FakeContext;
-            // A preview started from playback: the main song pauses, the preview plays.
+            // The song pauses while a 2 s one-shot plays.
             worker.reply({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: false });
-            worker.reply({ cmd: 'alphasynth.previewChanged', isPreviewing: true });
-            vi.advanceTimersByTime(1000);
+            worker.reply({ cmd: 'alphasynth.oneShotStarted', durationMs: 2000 });
+            vi.advanceTimersByTime(2000);
             expect(context.suspends).toBe(0);
 
-            worker.reply({ cmd: 'alphasynth.previewChanged', isPreviewing: false });
             vi.advanceTimersByTime(1000);
             expect(context.suspends).toBe(1);
             output.destroy();

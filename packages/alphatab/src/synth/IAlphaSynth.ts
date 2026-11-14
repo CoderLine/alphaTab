@@ -186,7 +186,8 @@ export interface IAlphaSynth {
     stop(): void;
 
     /**
-     * Stops any ongoing playback and plays the given midi file instead.
+     * Plays the given midi file once, on top of any ongoing playback. The ongoing playback
+     * keeps playing: its state, position and events do not change.
      * @param midi The midi file to play
      */
     playOneTimeMidiFile(midi: MidiFile): void;

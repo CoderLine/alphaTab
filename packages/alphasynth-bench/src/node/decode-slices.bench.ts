@@ -48,6 +48,7 @@ class NullSink implements ISynthAudioSink {
     flush(_fade: number): number {
         return ++this.epoch;
     }
+    playOneShot(_s: Float32Array, _f: number, _fade: number): void {}
 }
 
 const songName = process.argv.includes('--song') ? process.argv[process.argv.indexOf('--song') + 1] : 'main-code';

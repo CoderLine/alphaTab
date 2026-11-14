@@ -54,6 +54,15 @@ A benchmark in the repository guards these numbers. It synthesizes fixed scenes 
 
 Each budget is the value measured on the development machine (Intel Core Ultra 7 258V, 8 cores, Linux, Node.js 24) plus 20 %. Where a value varied by more than 20 % between runs, the budget is the highest value of a run at normal load plus 20 %. The budgets apply to that machine only. To run the check, run `npm run bench -w packages/alphasynth-bench`, then `npm run check-budgets -w packages/alphasynth-bench -- results/<timestamp>.json` with the result file the benchmark writes.
 
+#### player: playBeat and playNote play on top of the song
+
+[`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) no longer interrupt the song. The beat or note is rendered on a synthesizer of its own and mixed on top of the playback, which keeps playing with an unchanged position, cursor and state. A new call replaces a beat that is still sounding. They now also work in backing-track and external-media mode once a SoundFont is loaded with [`loadSoundFont`](/docs/reference/api/loadsoundfont); the media keeps playing. See [Playing a beat or a note](/docs/features/play-sync/playing-a-beat-or-note).
+
+alphaTab keeps the synthesizer of these sounds between calls. Two additions control how long:
+
+* [`api.releaseOneTimeSynthesizer()`](/docs/reference/api/releaseonetimesynthesizer) releases it at once, in backing-track and external-media mode together with the audio output used for these sounds.
+* [`player.oneTimeSynthesizerIdleTimeoutInMilliseconds`](/docs/reference/settings/player/onetimesynthesizeridletimeoutinmilliseconds) releases it after the given time without `playBeat`/`playNote` (default 60000, at least 10000; `-1` never).
+
 #### player: bundle size
 
 With the new synthesizer, `alphaTab.core.min.mjs` in the npm package is 1240 KiB, or 325 KiB with gzip and 262 KiB with Brotli. That is 62 KiB more than in 1.9, or 21 KiB with gzip and 18 KiB with Brotli. All of the growth is the synthesizer: alphaSynth and alphaTab's code around it take 168 KiB of the minified file, where the old synthesizer took 104 KiB, and the rest of alphaTab has about the same size as in 1.9. The other bundles of the package, such as the UMD file `alphaTab.min.js`, grow by about the same amount.
@@ -63,6 +72,7 @@ The sizes compare the files of the published 1.9.0 package with a release build 
 ### Improvements & Bugfixes
 
 * player: with sync points, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) reports a new tempo from the tick of the tempo change on, and its `modifiedTempo` no longer keeps an outdated value. A seek lands on the requested tick instead of one tick after it.
+* player: [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play notes of transposed tracks at the pitch the song plays them with. Before, the track transposition (the staff transposition or [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches)) was applied twice, so a track transposed by 3 semitones previewed 3 semitones too high.
 * player: .NET orders events on the same tick in the same way as the web, because its array sort is now stable like JavaScript's. Before, a note could start before the program or bank change on the same tick.
 * platform: in the Kotlin library, `DoubleList.splice` removed the wrong elements when it deleted elements at the start or in the middle of a list.
 
@@ -99,6 +109,7 @@ The deprecated types still work and run on the new engine. The deprecated settin
 * Bank select messages keep their meaning from 1.9: alphaTab writes 14-bit bank numbers (CC 0 and CC 32), and percussion stays on bank 128.
 * On the web, the synthesizer keeps about half of [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds) rendered ahead of the playback position. On .NET and Android, the buffer time is the size of the buffer between the synthesis thread and the audio device; the 1.9 NAudio output buffered four times the setting.
 * Backing-track and external-media mode work as in 1.9: when the backing track or your code reports a new media time, the position has moved and [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) has fired by the time the call returns, and the players report their current state, position and playback range to new subscribers at once. Two things are new. [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) now fires in these modes, which in 1.9 it did not. When the backing track plays to its end, the player stops; external media has no end signal, as in 1.9. A media time update that lies more than 100 ms (multiplied by the playback speed) after the previous one counts as a seek: `playerPositionChanged` reports `isSeek`, and the MIDI events in between are not reported. If you drive external media, report its time about every 50 ms during playback, as the [video sync](/docs/features/play-sync/video-sync) page describes.
+* [`playBeat`](/docs/reference/api/playbeat), [`playNote`](/docs/reference/api/playnote) and [`IAlphaSynth.playOneTimeMidiFile`](/docs/reference/types/synth/ialphasynth#playonetimemidifile) no longer stop or pause the ongoing playback. The sound is mixed on top of the song, which keeps its state, position and events; call `pause()` first for the 1.9 behaviour. The sound honours the master volume, the track volume, the track transposition and the playback speed, but not track mute and solo, so a note clicked on a muted track sounds. Without a loaded SoundFont nothing plays and a warning is logged.
 * [`player.outputMode`](/docs/reference/settings/player/outputmode) behaves as in 1.9. Only the check whether the browser offers Audio Worklets is stricter: besides a secure context and `AudioWorkletNode`, the audio context must provide `audioWorklet`, otherwise alphaTab uses the ScriptProcessor.
 * .NET outside Windows: the render engine `"gdi"` is no longer registered, because System.Drawing works only on Windows on .NET 6 and later. A setting that asks for `"gdi"` falls back to the default render engine.
 

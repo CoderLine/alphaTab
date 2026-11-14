@@ -15,6 +15,8 @@ import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiE
 import { MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import type { MidiEvent, MidiFile, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
+import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
+import { OneShotRenderer } from '@coderline/alphasynth/player/OneShotRenderer';
 import { PlaybackMode, PositionSource } from '@coderline/alphasynth/player/PlaybackMode';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConverter';
@@ -45,17 +47,7 @@ enum GenerationPhase {
     /** End-of-song/range fade to silence (no loop). */
     FinishRamp = 4,
     /** Ramp complete, waiting for output to drain remaining audio. */
-    FinishDrain = 5,
-    /**
-     * One-time MIDI preview (editing-context). The main MIDI is preserved in
-     * `_savedEvents` and the main sequencer tick is captured in
-     * `_savedMainTick`; when the preview finishes naturally, the main MIDI is
-     * reloaded and seeked back to that tick. Loop, range, count-in, finish-ramp,
-     * and metronome are all disabled in this phase.
-     */
-    OneTime = 6,
-    /** The preview's sequence ended; the output plays the buffered tail before the main MIDI returns. */
-    OneTimeDrain = 7
+    FinishDrain = 5
 }
 
 /**
@@ -131,9 +123,12 @@ export interface SynthWorkerOutput {
  * **Loop** (stays in `Playing`): the render loop applies a micro fade-out
  * and seamlessly loops — no flush, no ramp, no phase change.
  *
- * **One-time preview** (`OneTime` → `OneTimeDrain`): pauses main playback,
- * plays the preview MIDI, lets the output play its buffered tail, then
- * restores the main MIDI at the paused position.
+ * **One-shots** (`playOneShot`): a {@link OneShotRenderer} with its own
+ * synthesizer renders the sound into one buffer, in slices of at most
+ * {@link oneShotFramesPerSlice} frames between the song's render bursts, and
+ * hands it to {@link ISynthAudioSink.playOneShot} when complete. Nothing on the
+ * song's path is shared, so the song's phase, position, epochs and played
+ * events are the same with and without one-shots.
  *
  * This class is fully transpilable to C#/Kotlin.
  *
@@ -154,7 +149,7 @@ export class SynthWorkerHandler {
 
     private _synth!: Synthesizer;
     private _sequencer!: MidiSequencer;
-    /** Song and live key shift applied by the sequencer to every note (main song, count-in, preview). */
+    /** Song and live key shift applied by the sequencer to every note (main song and count-in). */
     private readonly _transposition: ChannelTransposition = new ChannelTransposition();
     private readonly _vorbisDecoder: IOggVorbisDecoder | null;
     /** Decode requests not yet fully decoded, oldest first; the head is worked on. */
@@ -230,7 +225,7 @@ export class SynthWorkerHandler {
     private _countInResumeTick: number = 0;
     /** True once a `loadMidi` succeeded; `play` is rejected before. */
     private _midiLoaded: boolean = false;
-    /** Tick↔sample converter of the main MIDI, kept while a count-in or preview holds the sequencer. */
+    /** Tick↔sample converter of the main MIDI, kept while a count-in holds the sequencer. */
     private _mainConverter: TickSampleConverter | null = null;
     /** Saved MIDI data for reloading after count-in completes. */
     private _savedEvents: Array<MidiEvent> = [];
@@ -239,20 +234,26 @@ export class SynthWorkerHandler {
     private _savedTicksPerBeat: number = 480;
     private _savedDurationTicks: number = 0;
 
-    // ─── One-time MIDI preview (editing context) ─────────────────────
+    // ─── One-shots (playBeat / playNote) ─────────────────────────────
+    /** Default for {@link oneShotFramesPerSlice} (about 85 ms of audio at 48 kHz). */
+    static readonly DefaultOneShotFramesPerSlice: number = 4096;
     /**
-     * Main-sequencer tick at the moment {@link _handlePlayOneTime} transitioned
-     * out of `Idle`. When the preview finishes naturally (hard cut, no ramp),
-     * the main MIDI is reloaded from `_savedEvents` and the sequencer is seeked
-     * back to this tick with CC replay so the editor cursor returns to where
-     * the user started the preview.
-     *
-     * Re-entrance (calling `playOneTime` again while already in `OneTime`) does
-     * NOT overwrite this — only the first transition from Idle captures it.
+     * One-shot frames rendered per event-loop slice. Bounds how long a one-shot
+     * delays the song's next render burst; values below 128 are treated as 128.
      */
-    private _savedMainTick: number = 0;
-    /** Last `previewChanged` state sent to the main thread. */
-    private _previewReported: boolean = false;
+    oneShotFramesPerSlice: number = SynthWorkerHandler.DefaultOneShotFramesPerSlice;
+    /** Created on the first `playOneShot`, kept until `releaseOneShot` or {@link destroy}. */
+    private _oneShot: OneShotRenderer | null = null;
+    private readonly _oneShotTask: () => void;
+    private _oneShotScheduled: boolean = false;
+    /** The pending one-shot waits for the decode queue to drain. */
+    private _oneShotAwaitingDecode: boolean = false;
+    private static readonly _effectTypeUnset: number = -2;
+    /** Host reverb / chorus type for the one-shots; {@link _effectTypeUnset} until set. */
+    private _reverbType: number = SynthWorkerHandler._effectTypeUnset;
+    private _chorusType: number = SynthWorkerHandler._effectTypeUnset;
+    /** Consumer-side fade of a one-shot replaced by the next (10 ms). */
+    private static readonly _oneShotReplaceFadeSeconds: number = 0.01;
 
     // ─── Played-events report (midiEventsPlayed) ─────────────────────
     /** Filter mask indexed by `MidiEventTypeCode`; null = nothing is recorded. */
@@ -434,6 +435,24 @@ export class SynthWorkerHandler {
         // Assigned here: C# field initializers cannot reference `this`.
         this._renderTask = () => this._renderLoop();
         this._decodeTask = () => this._decodeSlice();
+        this._oneShotTask = () => this._oneShotSlice();
+    }
+
+    /**
+     * The bytes of the loaded sound banks, in load order (the inherit-path cache of the
+     * exporters). Owned by the handler; callers copy them before transferring.
+     * @internal
+     */
+    get loadedBankBuffers(): Array<ArrayBuffer> {
+        return this._loadedBankBuffers;
+    }
+
+    /**
+     * The renderer kept for one-shots; `null` before the first one-shot and after a release.
+     * @internal
+     */
+    get oneShotRenderer(): OneShotRenderer | null {
+        return this._oneShot;
     }
 
     /** Number of decode requests still waiting for samples to be decoded. */
@@ -484,6 +503,7 @@ export class SynthWorkerHandler {
                 // transferred buffer; the clone is what future inherit-path
                 // exporters receive.
                 const clone = msg.buffer.slice(0);
+                this._cancelOneShot();
                 try {
                     const info = this._synth.loadSoundBank(msg.buffer);
                     if (this._vorbisDecoder === null && this._synth.isSf3Bank(info.bankId)) {
@@ -589,6 +609,8 @@ export class SynthWorkerHandler {
 
             case 'alphasynth.setReverbType':
                 this._synth.setReverbType(msg.type);
+                this._reverbType = msg.type;
+                this._oneShot?.setReverbType(msg.type);
                 break;
 
             case 'alphasynth.setInterpolationMode':
@@ -609,6 +631,8 @@ export class SynthWorkerHandler {
 
             case 'alphasynth.setChorusType':
                 this._synth.setChorusType(msg.type);
+                this._chorusType = msg.type;
+                this._oneShot?.setChorusType(msg.type);
                 break;
 
             case 'alphasynth.setMasterTuning':
@@ -624,6 +648,7 @@ export class SynthWorkerHandler {
                 break;
 
             case 'alphasynth.removeBank': {
+                this._cancelOneShot();
                 this._synth.removeSoundBank(msg.bankId);
                 const idx = this._loadedBankIds.indexOf(msg.bankId);
                 if (idx >= 0) {
@@ -650,8 +675,20 @@ export class SynthWorkerHandler {
                 break;
             }
 
-            case 'alphasynth.playOneTime':
-                this._handlePlayOneTime(msg.events, msg.tempoMap, msg.timeSigMap, msg.ticksPerBeat, msg.durationTicks);
+            case 'alphasynth.playOneShot':
+                this._handlePlayOneShot(
+                    msg.events,
+                    msg.tempoMap,
+                    msg.timeSigMap,
+                    msg.ticksPerBeat,
+                    msg.durationTicks,
+                    msg.portCount,
+                    msg.options
+                );
+                break;
+
+            case 'alphasynth.releaseOneShot':
+                this._releaseOneShot();
                 break;
 
             case 'alphasynth.exporter.create':
@@ -852,7 +889,6 @@ export class SynthWorkerHandler {
         this._sequencer.pause();
         this._phase = GenerationPhase.Idle;
         this._countInDraining = false;
-        this._reportPreview(false);
         this._flushOutput(this._flushFadeFrames);
 
         this._playbackMode = mode;
@@ -1079,12 +1115,10 @@ export class SynthWorkerHandler {
             this._sendPlayed(totalFrames, false);
         }
 
-        // Count-in and preview audio is not song time.
+        // Count-in audio is not song time.
         if (
             this._phase !== GenerationPhase.CountIn &&
             !this._countInDraining &&
-            this._phase !== GenerationPhase.OneTime &&
-            this._phase !== GenerationPhase.OneTimeDrain &&
             (totalFrames - this._lastPositionFrames >= this._positionIntervalFrames ||
                 (this._lastPositionFrames === 0 && totalFrames > 0))
         ) {
@@ -1093,12 +1127,8 @@ export class SynthWorkerHandler {
         }
 
         // Generation is done and the output has consumed every frame of it.
-        if (totalFrames >= this._totalFramesGenerated) {
-            if (this._phase === GenerationPhase.FinishDrain) {
-                this._handlePlaybackFinished();
-            } else if (this._phase === GenerationPhase.OneTimeDrain) {
-                this._restoreMainAfterOneTime(true);
-            }
+        if (totalFrames >= this._totalFramesGenerated && this._phase === GenerationPhase.FinishDrain) {
+            this._handlePlaybackFinished();
         }
     }
 
@@ -1430,11 +1460,6 @@ export class SynthWorkerHandler {
         if (this._phase === GenerationPhase.Idle || this._phase === GenerationPhase.PauseFade) {
             return;
         }
-        // Pausing a preview ends it; the main MIDI returns at its position.
-        if (this._phase === GenerationPhase.OneTime || this._phase === GenerationPhase.OneTimeDrain) {
-            this._restoreMainAfterOneTime(false);
-            return;
-        }
         this._pauseEpoch = this._epoch;
         this._pausePlayed = this._outputFramesPlayed;
         this._pauseSeekSample = this._seekSample;
@@ -1490,20 +1515,20 @@ export class SynthWorkerHandler {
 
     /**
      * Stops playback and rewinds to the playback range start (tick 0 without
-     * a range), cancelling a count-in or one-time preview. Ignored before a
+     * a range), cancelling a count-in. Ignored before a
      * MIDI is loaded (alphaTab `AlphaSynthBase.stop`).
      */
     private _handleStop(): void {
         if (!this._midiLoaded) {
             return;
         }
-        // Reload the real MIDI first (in case we were in count-in or preview
-        // mode) so `_resetToStopped` seeks in the song.
+        // Reload the real MIDI first (in case a count-in holds the sequencer)
+        // so `_resetToStopped` seeks in the song.
         this._loadMainIntoSequencer();
         this._resetToStopped();
     }
 
-    /** Loads the saved main MIDI into the sequencer (after a count-in or preview). */
+    /** Loads the saved main MIDI into the sequencer (after a count-in). */
     private _loadMainIntoSequencer(): void {
         this._loadMidiIntoSequencer(
             this._savedEvents,
@@ -1526,7 +1551,6 @@ export class SynthWorkerHandler {
      */
     private _resetToStopped(): void {
         this._phase = GenerationPhase.Idle;
-        this._reportPreview(false);
         this._countInDraining = false;
 
         this._synth.startMasterRamp(1.0, 0);
@@ -1564,7 +1588,7 @@ export class SynthWorkerHandler {
     /**
      * Seeks to a main-song time in the reported (playback-speed scaled)
      * milliseconds of `positionUpdate.currentTime`, through the main MIDI's
-     * tempo map — also while a count-in or preview holds the sequencer.
+     * tempo map — also while a count-in holds the sequencer.
      */
     private _handleSeekTime(timeMs: number): void {
         const converter = this._mainConverter;
@@ -1584,12 +1608,6 @@ export class SynthWorkerHandler {
             } else if (tick > this._rangeEndTick) {
                 tick = this._rangeEndTick;
             }
-        }
-
-        // A seek during a preview moves the main position the preview returns to.
-        if (this._phase === GenerationPhase.OneTime || this._phase === GenerationPhase.OneTimeDrain) {
-            this._savedMainTick = tick;
-            return;
         }
 
         // Seeking during count-in restarts the count-in, now leading into the
@@ -1671,138 +1689,105 @@ export class SynthWorkerHandler {
         this._output.sendToMain({ cmd: 'alphasynth.countInFinished' });
     }
 
-    // ─── One-time MIDI preview (editing context) ─────────────────────
+    // ─── One-shots (playBeat / playNote) ─────────────────────────────
 
     /**
-     * Starts a one-time MIDI preview. Active main playback (including a
-     * count-in or a pause fade) is paused first, like alphaTab
-     * `AlphaSynthBase.playOneTimeMidiFile`: `stateChanged(paused)` is sent and
-     * the main position is remembered for the preview's end. The preview
-     * itself is reported only as `previewChanged(true)`: no `stateChanged` and
-     * no `positionUpdate` while it plays.
-     *
-     * A preview of zero duration ends after its first render block.
-     *
-     * Re-entrance (a preview is active): kills its voices via
-     * `resetForSeek()`, loads the new preview MIDI, and keeps the
-     * previously captured main tick. Only the latest preview's natural
-     * end fires `oneTimeFinished`.
-     *
-     * The preview ends without a finish ramp: the render loop writes a last
-     * block with a micro fade-out, the output plays everything buffered, then
-     * `_restoreMainAfterOneTime` brings the main MIDI back. The metronome is
-     * hard-silent during the preview.
+     * Starts rendering a one-shot, replacing one still rendering. Without a
+     * loaded sound font it logs a warning and does nothing else. On SF3 banks
+     * the presets it plays join the decode queue; rendering starts once the
+     * queue is empty.
      */
-    private _handlePlayOneTime(
+    private _handlePlayOneShot(
         events: Array<MidiEvent>,
         tempoMap: Array<MidiTempoEvent>,
         timeSigMap: Array<MidiTimeSigEvent>,
         ticksPerBeat: number,
-        durationTicks: number
+        durationTicks: number,
+        portCount: number,
+        options: OneShotOptions
     ): void {
-        const isReentrance = this._phase === GenerationPhase.OneTime || this._phase === GenerationPhase.OneTimeDrain;
-        if (isReentrance) {
-            // Kill the current preview's voices before loading the next.
-            this._synth.resetForSeek();
-        } else {
-            if (this._phase === GenerationPhase.PauseFade) {
-                this._completePause();
-            }
-            if (this._phase === GenerationPhase.Idle) {
-                this._savedMainTick = this._sequencer.currentTick;
-            } else {
-                this._savedMainTick = this._currentMainTick();
-                this._sequencer.pause();
-                this._countInDraining = false;
-                this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: false });
-            }
-        }
-
-        this._phase = GenerationPhase.OneTime;
-        this._countInDraining = false;
-        // Metronome is hard-silent during the preview (editing context has
-        // no use for it; restored by `_restoreMainAfterOneTime`).
-        this._synth.setMetronomeVolume(0);
-
-        // A zero-duration preview (all events at tick 0) is given one tick so that the sequencer reports its end.
-        this._loadMidiIntoSequencer(events, tempoMap, timeSigMap, ticksPerBeat, durationTicks > 0 ? durationTicks : 1);
-        this._enqueueDecode(DecodeRequestPlanner.fromEvents(events, this._synth.portCount, this._synth.bankSelectMode));
-        this._awaitingDecode = this._decodeQueue.length > 0;
-        this._seekSample = 0;
-        this._sequencer.play();
-        this._synth.startMasterRamp(1.0, 0);
-        this._flushOutput(this._flushFadeFrames);
-
-        this._reportPreview(true);
-        this._scheduleRender();
-    }
-
-    /**
-     * Sends `previewChanged` when the preview state differs from the last one
-     * reported. `stateChanged` and `positionUpdate` describe the main song only.
-     */
-    private _reportPreview(isPreviewing: boolean): void {
-        if (this._previewReported === isPreviewing) {
+        if (this._loadedBankIds.length === 0) {
+            Logger.warning('SynthWorker', 'one-time playback ignored: no sound font is loaded');
             return;
         }
-        this._previewReported = isPreviewing;
-        this._output.sendToMain({ cmd: 'alphasynth.previewChanged', isPreviewing: isPreviewing });
+        let renderer = this._oneShot;
+        if (renderer === null) {
+            renderer = new OneShotRenderer(this._synth);
+            if (this._reverbType !== SynthWorkerHandler._effectTypeUnset) {
+                renderer.setReverbType(this._reverbType);
+            }
+            if (this._chorusType !== SynthWorkerHandler._effectTypeUnset) {
+                renderer.setChorusType(this._chorusType);
+            }
+            this._oneShot = renderer;
+        }
+        renderer.start(events, tempoMap, timeSigMap, ticksPerBeat, durationTicks, portCount, options);
+        if (this._hasSf3Bank()) {
+            this._enqueueDecode(DecodeRequestPlanner.fromEvents(events, portCount, this._synth.bankSelectMode));
+        }
+        this._scheduleOneShot();
     }
 
-    /** Main-song tick the output is playing (or the count-in leads into). */
-    private _currentMainTick(): number {
-        if (this._phase === GenerationPhase.CountIn || this._countInDraining) {
-            return this._countInResumeTick;
+    private _hasSf3Bank(): boolean {
+        for (const id of this._loadedBankIds) {
+            if (this._synth.isSf3Bank(id)) {
+                return true;
+            }
         }
-        const converter = this._sequencer.converter;
-        if (converter === null) {
-            return 0;
+        return false;
+    }
+
+    private _scheduleOneShot(): void {
+        if (this._oneShotScheduled) {
+            return;
         }
-        return converter.samplesToTicks(this._clampSample(this._currentSegmentSample(this._outputFramesPlayed)));
+        this._oneShotScheduled = true;
+        this._output.scheduleTimeout(this._oneShotTask);
     }
 
     /**
-     * Ends the one-time preview: kill voices, reload the main MIDI from
-     * `_savedEvents`, seek the sequencer to `_savedMainTick` with CC replay,
-     * restore the metronome volume, and return to `Idle`. Main playback is
-     * NOT resumed — the host brings it out of paused state deliberately.
-     *
-     * Emits `oneTimeFinished` (natural end) or `stateChanged(paused)` (ended by
-     * `pause`), then `previewChanged(false)` and a seek-flagged `positionUpdate`
-     * carrying the restored main tick + main endTick.
+     * Renders one slice of the pending one-shot and yields to the event loop, so
+     * the song's render bursts, played-frame reports and control messages run
+     * between two slices. The complete buffer goes to the sink at once.
      */
-    private _restoreMainAfterOneTime(naturalEnd: boolean): void {
-        this._synth.resetForSeek();
-        this._sequencer.pause();
-
-        // Reload the main MIDI (durationTicks, endSamples, endTicks, endTimeMs
-        // are restored to main's values by `_loadMidiIntoSequencer`).
-        this._loadMainIntoSequencer();
-
-        // Seek back to where main was before the preview started. The CC
-        // replay (passing `_synth`) restores past program changes, pitch
-        // bend, and CC state onto the now-silenced synth.
-        this._sequencer.seek(this._savedMainTick, this._synth);
-        const converter = this._sequencer.converter;
-        this._seekSample = converter !== null ? converter.ticksToSamples(this._savedMainTick) : 0;
-
-        this._phase = GenerationPhase.Idle;
-        this._synth.setMetronomeVolume(this._metronomeVolume);
-        this._synth.startMasterRamp(1.0, 0);
-        this._flushOutput(this._flushFadeFrames);
-
-        if (naturalEnd) {
-            this._output.sendToMain({ cmd: 'alphasynth.oneTimeFinished' });
-        } else {
-            // alphaTab reports the pause that ends a preview; the main song stays paused either way.
-            this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: false });
+    private _oneShotSlice(): void {
+        this._oneShotScheduled = false;
+        const renderer = this._oneShot;
+        if (renderer === null || !renderer.isRendering) {
+            return;
         }
-        this._reportPreview(false);
-        this._sendPosition(
-            this._savedMainTick,
-            ((this._seekSample / this._sampleRate) * 1000) / this._playbackSpeed,
-            true
+        if (this._decodeQueue.length > 0) {
+            this._oneShotAwaitingDecode = true;
+            return;
+        }
+        const perSlice = this.oneShotFramesPerSlice < 128 ? 128 : this.oneShotFramesPerSlice;
+        if (!renderer.renderSlice(perSlice)) {
+            this._scheduleOneShot();
+            return;
+        }
+        const frames = renderer.frames;
+        this._sink.playOneShot(
+            renderer.takeSamples(),
+            frames,
+            Math.round(this._sampleRate * SynthWorkerHandler._oneShotReplaceFadeSeconds)
         );
+        this._output.sendToMain({ cmd: 'alphasynth.oneShotStarted', durationMs: (frames / this._sampleRate) * 1000 });
+    }
+
+    /** Drops a one-shot still rendering, so no slice plays from a changed bank set. */
+    private _cancelOneShot(): void {
+        this._oneShotAwaitingDecode = false;
+        this._oneShot?.cancel();
+    }
+
+    /** Releases the one-shot renderer; audio already handed to the sink plays to its end. */
+    private _releaseOneShot(): void {
+        this._oneShotAwaitingDecode = false;
+        const renderer = this._oneShot;
+        if (renderer !== null) {
+            renderer.release();
+            this._oneShot = null;
+        }
     }
 
     // ─── Loop (seamless, in render loop) ────────────────────────────
@@ -1902,9 +1887,15 @@ export class SynthWorkerHandler {
         }
         if (this._decodeQueue.length > 0) {
             this._scheduleDecode();
-        } else if (this._awaitingDecode) {
+            return;
+        }
+        if (this._awaitingDecode) {
             this._awaitingDecode = false;
             this._scheduleRender();
+        }
+        if (this._oneShotAwaitingDecode) {
+            this._oneShotAwaitingDecode = false;
+            this._scheduleOneShot();
         }
     }
 
@@ -1935,7 +1926,6 @@ export class SynthWorkerHandler {
         // Don't generate audio when idle, paused, or waiting for the output to drain.
         if (
             this._phase === GenerationPhase.FinishDrain ||
-            this._phase === GenerationPhase.OneTimeDrain ||
             this._phase === GenerationPhase.Idle ||
             this._phase === GenerationPhase.PauseFade
         ) {
@@ -1957,12 +1947,11 @@ export class SynthWorkerHandler {
             // During the finish ramp, skip advance and range checks — just
             // synthesize the fade-out audio until the ramp completes.
             if (this._phase !== GenerationPhase.FinishRamp) {
-                // Check range boundary (only during real song — not count-in
-                // or one-time preview, both of which ignore the main range).
+                // Check range boundary (only during the real song — the count-in
+                // ignores the main range).
                 let reachedEnd = false;
                 if (
                     this._phase !== GenerationPhase.CountIn &&
-                    this._phase !== GenerationPhase.OneTime &&
                     this._rangeEndTick > 0 &&
                     this._sequencer.currentTick >= this._rangeEndTick
                 ) {
@@ -1989,16 +1978,6 @@ export class SynthWorkerHandler {
                         this._switchToSong();
                         blocksRendered++;
                         continue;
-                    } else if (this._phase === GenerationPhase.OneTime) {
-                        // One-time preview finished: no finish ramp. A final
-                        // block with a micro fade-out keeps the voice kill at
-                        // the main-MIDI restore click-free; the output plays
-                        // the buffered tail before that restore.
-                        this._synth.synthesize(this._scratch);
-                        SynthWorkerHandler._applyFadeOut(this._scratch, block);
-                        this._writeBlock();
-                        this._phase = GenerationPhase.OneTimeDrain;
-                        break;
                     } else if (this._loopEnabled) {
                         // Seamless loop: synthesize the last block, apply a micro
                         // fade-out to prevent clicks (resetForSeek kills voices
@@ -2263,12 +2242,13 @@ export class SynthWorkerHandler {
     }
 
     /**
-     * Destroys all active exporters. Intended for handler teardown so the
+     * Destroys all active exporters and the one-shot renderer. Intended for handler teardown so the
      * worker process can exit without leaking isolated synths. Public because
      * the platform `synth-worker` entry point invokes it when the worker is
      * terminated.
      */
     destroy(): void {
+        this._releaseOneShot();
         for (const core of this._exporters.values()) {
             core.destroy();
         }

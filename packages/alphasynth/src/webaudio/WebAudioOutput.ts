@@ -71,8 +71,9 @@ interface SinkSelectableContext extends AudioContext {
  * audio in AudioWorklet mode (the main thread only relays control messages).
  *
  * The engine renders at the context's sample rate. An owned context is
- * suspended shortly after playback stops or pauses and no preview plays
- * (once the pause fade has played), and resumed on play or {@link activate}.
+ * suspended shortly after playback stops or pauses (once the pause fade has
+ * played) and no one-shot sounds any more, and resumed on play, on a one-shot
+ * request or on {@link activate}.
  *
  * A player can be connected before {@link init} finishes: control messages
  * sent earlier are kept and delivered in order once the worker exists, so
@@ -102,7 +103,8 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
     /** Control messages sent before {@link init} created the worker. */
     private _queued: Array<{ msg: AlphaSynthWorkerMessage; transfer: ArrayBuffer[] }> = [];
     private _mainPlaying: boolean = false;
-    private _previewing: boolean = false;
+    /** `performance.now()` time the last reported one-shot ends. */
+    private _oneShotEnd: number = 0;
 
     onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
 
@@ -214,7 +216,7 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
             }
             return;
         }
-        if (msg.cmd === 'alphasynth.play' || msg.cmd === 'alphasynth.playOneTime') {
+        if (msg.cmd === 'alphasynth.play' || msg.cmd === 'alphasynth.playOneShot') {
             this._resume();
         }
         this._post(msg, transfer);
@@ -379,14 +381,13 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
         if (msg.cmd === 'alphasynth.transport.consumerStats') {
             return;
         }
-        if (msg.cmd === 'alphasynth.stateChanged' || msg.cmd === 'alphasynth.previewChanged') {
+        if (msg.cmd === 'alphasynth.stateChanged' || msg.cmd === 'alphasynth.oneShotStarted') {
             if (msg.cmd === 'alphasynth.stateChanged') {
                 this._mainPlaying = msg.isPlaying;
             } else {
-                this._previewing = msg.isPreviewing;
+                this._oneShotEnd = Math.max(this._oneShotEnd, performance.now() + msg.durationMs);
             }
-            // `stateChanged` is main-song only: a preview keeps the context running.
-            if (this._mainPlaying || this._previewing) {
+            if (this._mainPlaying) {
                 this._clearSuspend();
             } else {
                 this._scheduleSuspend();
@@ -414,13 +415,14 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
             return;
         }
         this._clearSuspend();
+        const oneShotLeft = Math.max(0, this._oneShotEnd - performance.now());
         this._suspendTimer = setTimeout(() => {
             this._suspendTimer = null;
             const ctx = this._context;
             if (ctx !== null && ctx.state === 'running') {
                 void ctx.suspend();
             }
-        }, WebAudioOutput._suspendDelayMs);
+        }, WebAudioOutput._suspendDelayMs + oneShotLeft);
     }
 
     private _clearSuspend(): void {

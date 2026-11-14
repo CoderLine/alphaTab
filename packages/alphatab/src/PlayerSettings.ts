@@ -510,4 +510,17 @@ export class PlayerSettings {
      * time update instead.
      */
     public positionUpdateIntervalInMilliseconds: number = 10;
+
+    /**
+     * The time after the last `playBeat`/`playNote` after which alphaTab releases the resources kept for them.
+     * @since 1.10.0
+     * @defaultValue `60000`
+     * @category Player
+     * @remarks
+     * The time after the last `playBeat`/`playNote` after which alphaTab releases the resources kept for them
+     * (see `releaseOneTimeSynthesizer`). `-1` keeps them until `releaseOneTimeSynthesizer` is called or the player
+     * is destroyed. Values below 10000 are treated as 10000, so a sounding beat is never cut. Changes apply to the
+     * next `playBeat`/`playNote`.
+     */
+    public oneTimeSynthesizerIdleTimeoutInMilliseconds: number = 60000;
 }

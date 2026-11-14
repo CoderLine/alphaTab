@@ -6,6 +6,7 @@ import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alp
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { OneShotTestData } from 'test/test-helpers/OneShotTestData';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
 
@@ -208,20 +209,27 @@ describe('midiEventsPlayed reports what the output played (PAR-109)', () => {
         expect(lb.recorder.ticks()).toEqual([100000]);
     });
 
-    it('reports preview events during a preview, never the main song', () => {
+    it('reports the song events, never the events of a one-shot', () => {
         const lb = new PlayedEventsLoopback([MidiEventTypeCode.NoteOn]);
+        lb.player.loadSoundFont(OneShotTestData.bank());
         lb.load(PlayedEventsLoopback.notes([0, 4410, 8820]), 441000);
-        const preview: Array<MidiEvent> = [
+        lb.player.play();
+        const oneShot: Array<MidiEvent> = [
             { ticks: 2205, type: 'noteOn', channel: 1, key: 64, velocity: 90 },
             { ticks: 6615, type: 'noteOn', channel: 1, key: 67, velocity: 90 }
         ];
-        lb.player.playOneTimeMidi(preview, PlayedEventsLoopback.tempo(), PlayedEventsLoopback.timeSig(), 44100, 11025);
+        lb.player.playOneShot(
+            oneShot,
+            PlayedEventsLoopback.tempo(),
+            PlayedEventsLoopback.timeSig(),
+            44100,
+            11025,
+            1,
+            OneShotTestData.options()
+        );
         lb.play(44100);
-        expect(lb.player.isPreviewing).toBe(false);
-        const all = lb.recorder.all();
-        expect(all.length).toBe(2);
-        expect(all[0]).toBe(preview[0]);
-        expect(all[1]).toBe(preview[1]);
+        expect(lb.sink.oneShots.length).toBe(1);
+        expect(lb.recorder.ticks()).toEqual([0, 4410, 8820]);
     });
 
     it('carries user events at their tick without rendering them', () => {

@@ -449,7 +449,7 @@ describe('SynthPlayerAdapterTests', () => {
         expect(clicks).toBeGreaterThanOrEqual(4);
     });
 
-    it('one-time-preview', async () => {
+    it('one-time-while-paused', async () => {
         const rig = await readyRig();
         rig.adapter.tickPosition = 1920;
         rig.output.runPending();
@@ -457,18 +457,37 @@ describe('SynthPlayerAdapterTests', () => {
         const preview = SynthAdapterTestSong.fromTex('\\tempo 120 . :4 C4 D4').midi;
         rig.adapter.playOneTimeMidiFile(preview);
         rig.output.runPending();
-        // alphaTab reports Playing during a preview, without state or position events
-        expect(rig.adapter.state).toBe(PlayerState.Playing);
-        expect(rig.states.length).toBe(0);
         rig.output.play(400);
-        expect(rig.output.sink.peak).toBeGreaterThan(0.01);
-        expect(rig.positions.length).toBe(positionsBefore);
-        rig.output.play(2000);
+        // the one-shot neither starts the song nor reports a state or a position
         expect(rig.adapter.state).toBe(PlayerState.Paused);
-        expect(rig.adapter.player.isPreviewing).toBe(false);
-        // the main song position is kept
-        expect(rig.adapter.tickPosition).toBe(1920);
         expect(rig.states.length).toBe(0);
+        expect(rig.positions.length).toBe(positionsBefore);
+        expect(rig.adapter.tickPosition).toBe(1920);
+        expect(rig.output.sink.oneShots.length).toBe(1);
+        const oneShot = rig.output.sink.oneShots[0];
+        let peak = 0;
+        for (let i = 0; i < oneShot.length; i++) {
+            peak = Math.max(peak, Math.abs(oneShot[i]));
+        }
+        expect(peak).toBeGreaterThan(0.01);
+    });
+
+    it('one-time-while-playing', async () => {
+        const rig = await readyRig();
+        rig.adapter.play();
+        rig.output.play(500);
+        expect(rig.adapter.state).toBe(PlayerState.Playing);
+        const statesBefore = rig.states.length;
+        const tickBefore = rig.adapter.tickPosition;
+        const preview = SynthAdapterTestSong.fromTex('\\tempo 120 . :4 C4 D4').midi;
+        rig.adapter.playOneTimeMidiFile(preview);
+        rig.output.runPending();
+        rig.output.play(500);
+        // the song keeps playing: no state event, the position advances
+        expect(rig.states.length).toBe(statesBefore);
+        expect(rig.adapter.state).toBe(PlayerState.Playing);
+        expect(rig.adapter.tickPosition).toBeGreaterThan(tickBefore);
+        expect(rig.output.sink.oneShots.length).toBe(1);
     });
 
     it('transposition', async () => {

@@ -2082,11 +2082,19 @@ export class AlphaTabApiBase<TSettings> {
      * Triggers the play of the given beat.
      * @param beat the single beat to play
      * @remarks
-     * This will stop the any other current ongoing playback.
      * This method can be used in applications when individual beats need to be played for lesson or editor style purposes.
-     * The player will not report any change in state or playback position during the playback of the requested beat.
-     * It is a playback of audio separate to the main song playback.
-     * @returns true if the playback was started, otherwise false. Reasons for not starting can be that the player is not ready or already playing.
+     * The beat plays once, mixed on top of any ongoing playback, which keeps playing: the player state, the playback
+     * position, the cursor and the played MIDI events of the song do not change. Call `pause()` first to silence the
+     * song while the beat plays.
+     *
+     * The beat sounds as in the song: with the master volume, the track volume, the track transposition and the
+     * playback speed. Track mute and solo, the metronome and the count-in do not apply. A new `playBeat`/`playNote`
+     * replaces a beat that is still sounding. The beat plays in every player mode once a sound font is loaded; in
+     * backing-track and external-media mode load one with `loadSoundFont`. Without a sound font nothing plays and a
+     * warning is logged.
+     *
+     * alphaTab keeps the resources for these sounds between calls and releases them
+     * `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` after the last call, or on `releaseOneTimeSynthesizer()`.
      * @category Methods - Player
      * @since 1.1.0
      *
@@ -2120,19 +2128,30 @@ export class AlphaTabApiBase<TSettings> {
             this.settings,
             handler
         );
+        // the player applies the transposition pitches like for the song
+        generator.applyTranspositionPitches = false;
         generator.generateSingleBeat(beat);
 
-        this._player.playOneTimeMidiFile(midiFile);
+        this._playOneTime(midiFile);
     }
 
     /**
      * Triggers the play of the given note.
      * @param note the single note to play
      * @remarks
-     * This will stop the any other current ongoing playback.
      * This method can be used in applications when individual notes need to be played for lesson or editor style purposes.
-     * The player will not report any change in state or playback position during the playback of the requested note.
-     * It is a playback of audio separate to the main song playback.
+     * The note plays once, mixed on top of any ongoing playback, which keeps playing: the player state, the playback
+     * position, the cursor and the played MIDI events of the song do not change. Call `pause()` first to silence the
+     * song while the note plays.
+     *
+     * The note sounds as in the song: with the master volume, the track volume, the track transposition and the
+     * playback speed. Track mute and solo, the metronome and the count-in do not apply. A new `playBeat`/`playNote`
+     * replaces a note that is still sounding. The note plays in every player mode once a sound font is loaded; in
+     * backing-track and external-media mode load one with `loadSoundFont`. Without a sound font nothing plays and a
+     * warning is logged.
+     *
+     * alphaTab keeps the resources for these sounds between calls and releases them
+     * `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` after the last call, or on `releaseOneTimeSynthesizer()`.
      * @category Methods - Player
      * @since 1.1.0
      *
@@ -2166,9 +2185,73 @@ export class AlphaTabApiBase<TSettings> {
             this.settings,
             handler
         );
+        // the player applies the transposition pitches like for the song
+        generator.applyTranspositionPitches = false;
         generator.generateSingleNote(note);
 
+        this._playOneTime(midiFile);
+    }
+
+    /**
+     * Releases the resources `playBeat` and `playNote` keep between calls.
+     * @remarks
+     * Releases the resources `playBeat` and `playNote` keep between calls. In backing-track and external-media mode
+     * this includes the audio output used for these previews. A beat that is still sounding may stop. The next
+     * `playBeat`/`playNote` creates them again and needs a few hundred milliseconds longer in backing-track and
+     * external-media mode.
+     *
+     * alphaTab also releases them on its own once `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` passed after
+     * the last `playBeat`/`playNote`.
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.releaseOneTimeSynthesizer();
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ReleaseOneTimeSynthesizer();
+     * ```
+     *
+     * @example
+     * Android
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.releaseOneTimeSynthesizer()
+     * ```
+     */
+    public releaseOneTimeSynthesizer(): void {
+        this._player.releaseOneTimeSynthesizer();
+    }
+
+    private _oneTimeRelease: (() => void) | null = null;
+    private _oneTimeReleaseDelay: number = 0;
+
+    private _playOneTime(midiFile: MidiFile): void {
         this._player.playOneTimeMidiFile(midiFile);
+        const timeout = this.settings.player.oneTimeSynthesizerIdleTimeoutInMilliseconds;
+        if (timeout < 0) {
+            this._oneTimeReleaseDelay = -1;
+            return;
+        }
+        // a release never cuts a sounding one-shot (at most 10 s long)
+        const delay = Math.max(timeout, 10000);
+        if (!this._oneTimeRelease || this._oneTimeReleaseDelay !== delay) {
+            this._oneTimeReleaseDelay = delay;
+            this._oneTimeRelease = this.uiFacade.throttle(() => {
+                // a throttle armed before a setting change does not release
+                if (!this._isDestroyed && this._oneTimeReleaseDelay === delay) {
+                    this.releaseOneTimeSynthesizer();
+                }
+            }, delay);
+        }
+        this._oneTimeRelease();
     }
 
     private _cursorWrapper: IContainer | null = null;

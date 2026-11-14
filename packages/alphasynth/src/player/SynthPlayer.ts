@@ -20,6 +20,7 @@ import type { LogLevel } from '@coderline/alphasynth/player/LogLevel';
 import type { MidiEventsListener } from '@coderline/alphasynth/player/MidiEventsListener';
 import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
+import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
 import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 import { PlayerState } from '@coderline/alphasynth/player/PlayerState';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
@@ -129,8 +130,6 @@ export class SynthPlayer {
     private _isLooping: boolean = false;
     private _playbackRange: PlaybackRange | null = null;
     private _playbackSpeed: number = 1.0;
-    /** True while a one-time MIDI preview is active (from `playOneTimeMidi` to `previewChanged(false)`, `pause` or `stop`). */
-    private _isPreviewing: boolean = false;
     /** Active {@link PlaybackMode}. Updated synchronously by {@link setPlaybackMode}. */
     private _playbackMode: number = PlaybackMode.Synthesized;
     /** Raw load state — MIDI is the only file required for playback. */
@@ -262,35 +261,17 @@ export class SynthPlayer {
     public readonly countInFinished: IEventEmitter = new EventEmitter();
 
     /**
-     * Fires when a one-time MIDI preview finishes naturally (sequencer
-     * reached its end). Does NOT fire if the preview was cancelled via
-     * `stop()` or replaced via a re-entrant `playOneTimeMidi(...)`.
-     * @eventProperty
-     * @category Events - Playback
-     */
-    public readonly oneTimeFinished: IEventEmitter = new EventEmitter();
-
-    /**
      * Fires when the output plays MIDI events of the types selected by
      * {@link setMidiEventsFilter}, with the events in the order they were
      * dispatched (ascending tick): everything the synthesizer was given —
      * main song, count-in and generated metronome clicks, the events after a
-     * loop restart, one-time previews (never the main song while a preview
-     * plays) and `userEvent`s. Batches follow the output, at most one per
+     * loop restart and `userEvent`s; never the events of one-shots
+     * ({@link playOneShot}). Batches follow the output, at most one per
      * played-frames report; a seek, pause or stop drops events not yet heard.
      * @eventProperty
      * @category Events - Playback
      */
     public readonly midiEventsPlayed: IEventEmitterOfT<Array<MidiEvent>> = new EventEmitterOfT<Array<MidiEvent>>();
-
-    /**
-     * Fires when a one-time MIDI preview starts (`true`) and when it ends
-     * (`false`): naturally (after {@link oneTimeFinished}), through `pause()`,
-     * `stop()` or a new `loadMidi`. A preview replacing a running one fires nothing.
-     * @eventProperty
-     * @category Events - Playback
-     */
-    public readonly previewChanged: IEventEmitterOfT<boolean> = new EventEmitterOfT<boolean>();
 
     /**
      * Fires when the worker applied a {@link playbackRange} assignment, after
@@ -464,47 +445,46 @@ export class SynthPlayer {
     }
 
     /**
-     * Whether a one-time MIDI preview is active: `true` from `playOneTimeMidi`
-     * until the preview ends (natural end, `pause()`, `stop()`, a new
-     * `loadMidi`). {@link state}, {@link stateChanged} and {@link positionChanged}
-     * describe the main song only and do not change while a preview plays
-     * (alphaTab semantics); {@link previewChanged} reports the preview.
-     */
-    get isPreviewing(): boolean {
-        return this._isPreviewing;
-    }
-
-    /**
-     * Starts a one-time MIDI preview. Active main playback is paused first
-     * (`stateChanged(Paused)`), like alphaTab's `playOneTimeMidiFile`.
+     * Plays a short MIDI sequence once (a clicked beat or note) on top of
+     * whatever plays, in every {@link PlaybackMode}: the synthesis thread renders
+     * it with a synthesizer of its own from the loaded sound banks and mixes the
+     * complete sound into the output. State, position, played events, loop and
+     * range of the song are not affected, and mute, solo, metronome and count-in
+     * do not apply. A new call replaces a one-shot still rendering and fades out
+     * one still sounding. Without a loaded sound font nothing plays and the
+     * synthesis thread logs a warning.
      *
-     * When the preview ends naturally (after its buffered audio has played),
-     * the worker reloads the main MIDI at the paused position, then fires
-     * {@link oneTimeFinished}. Main playback is NOT auto-resumed. `pause()`
-     * and `stop()` end the preview early without that event; `seek()` during
-     * the preview moves the main position it returns to.
-     *
-     * Re-entrance (calling while a preview is already playing) replaces
-     * the current preview; only the latest preview's natural end fires
-     * {@link oneTimeFinished}. Loop / range / count-in / metronome are all
-     * bypassed during the preview.
+     * @param portCount Number of 16-channel ports the events address.
+     * @param options The mixer settings the song plays with.
      */
-    playOneTimeMidi(
+    playOneShot(
         events: Array<MidiEvent>,
         tempoMap: Array<MidiTempoEvent>,
         timeSigMap: Array<MidiTimeSigEvent>,
         ticksPerBeat: number,
-        durationTicks: number
+        durationTicks: number,
+        portCount: number,
+        options: OneShotOptions
     ): void {
-        this._isPreviewing = true;
         this._send({
-            cmd: 'alphasynth.playOneTime',
+            cmd: 'alphasynth.playOneShot',
             events,
             tempoMap,
             timeSigMap,
             ticksPerBeat,
-            durationTicks
+            durationTicks,
+            portCount,
+            options
         });
+    }
+
+    /**
+     * Releases the synthesizer the synthesis thread keeps for {@link playOneShot};
+     * the next one-shot creates it again. A one-shot already handed to the audio
+     * output plays to its end.
+     */
+    releaseOneShot(): void {
+        this._send({ cmd: 'alphasynth.releaseOneShot' });
     }
 
     /**
@@ -539,14 +519,12 @@ export class SynthPlayer {
      * playback is paused or stopped (alphaTab `play()` contract). The result
      * predicts that decision from the mirrored state, which can lag the
      * worker by one message round trip: `false` when no MIDI is loaded or
-     * being loaded, playback is running or a preview plays; `true` before {@link connect}.
+     * being loaded or playback is running; `true` before {@link connect}.
      */
     play(): boolean {
         const accepted =
             this._output === null ||
-            ((this._isMidiLoaded || this._midiLoadPending) &&
-                this._state === PlayerState.Paused &&
-                !this._isPreviewing);
+            ((this._isMidiLoaded || this._midiLoadPending) && this._state === PlayerState.Paused);
         this._send({ cmd: 'alphasynth.play' });
         return accepted;
     }
@@ -565,18 +543,12 @@ export class SynthPlayer {
         this._send({ cmd: 'alphasynth.setLogLevel', level: value });
     }
 
-    /** Pauses playback; ends an active one-time preview. No-op while paused. */
+    /** Pauses playback. No-op while paused. */
     pause(): void {
-        this._isPreviewing = false;
         this._send({ cmd: 'alphasynth.pause' });
     }
 
     stop(): void {
-        // Cancels any in-flight one-time preview without firing
-        // `oneTimeFinished` (host-cancel suppresses the natural-end event).
-        // The mirror is cleared unconditionally so consecutive getters reflect
-        // reality immediately; if no preview was active, the flag was already false.
-        this._isPreviewing = false;
         this._send({ cmd: 'alphasynth.stop' });
     }
 
@@ -591,7 +563,7 @@ export class SynthPlayer {
      * Seeks the main song to a time in the units of {@link timePosition}
      * (milliseconds as listened at the current {@link playbackSpeed}). The
      * worker converts it through the main MIDI's tempo map, also during a
-     * count-in or preview, and reports the resulting tick.
+     * count-in, and reports the resulting tick.
      */
     seekTime(timeMs: number): void {
         const ms = timeMs > 0 ? timeMs : 0;
@@ -1038,18 +1010,11 @@ export class SynthPlayer {
             case 'alphasynth.countInFinished':
                 (this.countInFinished as EventEmitter).trigger();
                 break;
-            case 'alphasynth.oneTimeFinished':
-                (this.oneTimeFinished as EventEmitter).trigger();
-                break;
             case 'alphasynth.midiEventsPlayed':
                 if (this._midiEventsListener !== null) {
                     this._midiEventsListener.onEvents(msg.events);
                 }
                 (this.midiEventsPlayed as EventEmitterOfT<Array<MidiEvent>>).trigger(msg.events);
-                break;
-            case 'alphasynth.previewChanged':
-                this._isPreviewing = msg.isPreviewing;
-                (this.previewChanged as EventEmitterOfT<boolean>).trigger(msg.isPreviewing);
                 break;
             case 'alphasynth.playbackRangeChanged': {
                 const range: PlaybackRange | null =

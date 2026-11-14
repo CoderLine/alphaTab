@@ -5,6 +5,7 @@ import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/Backing
 import type { LogLevel } from '@coderline/alphasynth/player/LogLevel';
 import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
+import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
 
 /**
  * Control protocol between the main-thread {@link SynthPlayer} and the
@@ -59,13 +60,16 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.setMidiEventsFilter'; mask: Int32Array }
     | { cmd: 'alphasynth.destroy' }
     | {
-          cmd: 'alphasynth.playOneTime';
+          cmd: 'alphasynth.playOneShot';
           events: MidiEvent[];
           tempoMap: MidiTempoEvent[];
           timeSigMap: MidiTimeSigEvent[];
           ticksPerBeat: number;
           durationTicks: number;
+          portCount: number;
+          options: OneShotOptions;
       }
+    | { cmd: 'alphasynth.releaseOneShot' }
 
     // ─── main → worker (audio exporter) ──────────────────────────────
     | {
@@ -118,8 +122,7 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.finished' }
     | { cmd: 'alphasynth.externalSeek'; timeMs: number }
     | { cmd: 'alphasynth.countInFinished' }
-    | { cmd: 'alphasynth.oneTimeFinished' }
-    | { cmd: 'alphasynth.previewChanged'; isPreviewing: boolean }
+    | { cmd: 'alphasynth.oneShotStarted'; durationMs: number }
     | { cmd: 'alphasynth.midiEventsPlayed'; events: MidiEvent[] }
     | { cmd: 'alphasynth.playbackRangeChanged'; startTick: number; endTick: number }
 

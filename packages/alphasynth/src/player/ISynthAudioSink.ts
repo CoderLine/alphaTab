@@ -17,6 +17,10 @@
  * counted before a flush never move the position after it. The epoch before
  * the first flush is 0.
  *
+ * One-shots ({@link playOneShot}) are a second input of the consumer: added to
+ * the output after the song frames are counted, they are never counted as
+ * played, belong to no epoch and are unaffected by {@link flush}.
+ *
  * @public
  */
 export interface ISynthAudioSink {
@@ -45,4 +49,12 @@ export interface ISynthAudioSink {
      * @returns The new epoch.
      */
     flush(fadeFrames: number): number;
+
+    /**
+     * Plays `frames` interleaved stereo frames from `samples[0..2*frames)` once,
+     * mixed on top of the song audio, also while no song audio plays. The sink
+     * takes ownership of `samples`. A one-shot still sounding fades out over
+     * `fadeFrames` output frames while the new one starts.
+     */
+    playOneShot(samples: Float32Array, frames: number, fadeFrames: number): void;
 }

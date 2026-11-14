@@ -683,6 +683,45 @@ describe('AlphaSynthCompatTests', () => {
         expect(output.sampleCount).toBe(sampleCount);
     });
 
+    it('one-time-midi-mixes-on-top-and-never-moves-the-position', async () => {
+        const output = new CompatCountingOutput();
+        const synth = new AlphaSynth(output, 500);
+        synth.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        synth.loadMidiFile(generate(ScoreLoader.loadAlphaTex(eighthsTex)));
+        synth.timePosition = 500;
+        const states: PlayerState[] = [];
+        synth.stateChanged.on(e => {
+            states.push(e.state);
+        });
+        // the player replays its state to new subscribers
+        states.splice(0, states.length);
+
+        // paused song: the one-shot frames go out alone, the position stays
+        synth.playOneTimeMidiFile(singleNoteMidi());
+        expect(output.playCalls).toBe(1);
+        const before = output.sampleCount;
+        for (let i = 0; i < 10; i++) {
+            output.next();
+        }
+        expect(output.sampleCount).toBeGreaterThan(before);
+        expect(synth.timePosition).toBe(500);
+        expect(synth.state).toBe(PlayerState.Paused);
+        expect(states.length).toBe(0);
+
+        // playing song: it keeps playing while a one-shot is mixed in
+        expect(synth.play()).toBe(true);
+        output.next();
+        const playing = synth.timePosition;
+        synth.playOneTimeMidiFile(singleNoteMidi());
+        for (let i = 0; i < 4; i++) {
+            output.next();
+        }
+        expect(synth.state).toBe(PlayerState.Playing);
+        expect(synth.timePosition).toBeGreaterThan(playing);
+        expect(states).toEqual([PlayerState.Playing]);
+        synth.destroy();
+    });
+
     it('replays-state-position-and-range', () => {
         const synth = new AlphaSynth(new TestOutput(), 500);
         synth.loadMidiFile(generate(ScoreLoader.loadAlphaTex(eighthsTex)));

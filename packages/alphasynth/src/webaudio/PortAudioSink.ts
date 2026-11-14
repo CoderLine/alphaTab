@@ -18,6 +18,7 @@ export interface IChunkPort {
  * dropped. The pool therefore bounds the buffered audio to
  * `chunkCount * chunkFrames` frames, and each returned chunk is both a render
  * credit ({@link onCredit}) and a position report ({@link onReport}).
+ * One-shot buffers are transferred on the same port, outside the pool.
  */
 export class PortAudioSink implements ISynthAudioSink {
     private readonly _port: IChunkPort;
@@ -95,6 +96,11 @@ export class PortAudioSink implements ISynthAudioSink {
         this._currentFrames = 0;
         this._post({ t: 'flush', epoch: this._epoch, fadeFrames: fadeFrames }, []);
         return this._epoch;
+    }
+
+    playOneShot(samples: Float32Array, frames: number, fadeFrames: number): void {
+        const buffer = samples.buffer as ArrayBuffer;
+        this._post({ t: 'oneShot', buffer: buffer, frames: frames, fadeFrames: fadeFrames }, [buffer]);
     }
 
     private _postCurrent(): void {

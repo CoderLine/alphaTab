@@ -297,23 +297,6 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
         }
     });
 
-    it('[PAR-108] a seek during a preview moves the main position the preview returns to', () => {
-        const rig = GapHelpers.setup(441000);
-        const preview: Array<MidiEvent> = [{ ticks: 0, type: 'noteOn', channel: 0, key: 64, velocity: 100 }];
-        rig.handler.handleMessage({
-            cmd: 'alphasynth.playOneTime',
-            events: preview,
-            tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
-            timeSigMap: [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
-            ticksPerBeat: 44100,
-            durationTicks: 4410
-        });
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 132300 });
-        GapHelpers.drive(rig, 40, 0, () => rig.output.ofType('alphasynth.oneTimeFinished').length > 0);
-        expect(rig.output.ofType('alphasynth.oneTimeFinished').length).toBe(1);
-        expect(GapHelpers.lastPositionTick(rig)).toBe(132300);
-    });
-
     it('[PAR-119] play() while playing is ignored: no flush, no second stateChanged', () => {
         const rig = GapHelpers.setup(441000);
         rig.handler.handleMessage({ cmd: 'alphasynth.play' });

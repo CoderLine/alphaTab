@@ -172,6 +172,67 @@ class FakePort implements IChunkPort {
     }
 }
 
+function oneShot(frames: number, value: number, fadeFrames: number): WebTransportPortMessage {
+    const data = new Float32Array(frames * 2).fill(value);
+    return { t: 'oneShot', buffer: data.buffer, frames, fadeFrames };
+}
+
+describe('PortAudioConsumer one-shots', () => {
+    it('adds the one-shot after the song frames and changes neither played counts nor reports', () => {
+        const withOneShot = new Posted();
+        const a = new PortAudioConsumer(withOneShot.post, () => 0);
+        const without = new Posted();
+        const b = new PortAudioConsumer(without.post, () => 0);
+        for (const c of [a, b]) {
+            c.receive(chunk(0, 256, 0));
+            c.receive(chunk(0, 256, 1000));
+        }
+        a.receive(oneShot(300, 0.25, 64));
+        const outA = render(a, 384);
+        const outB = render(b, 384);
+        for (const k of [0, 100, 299]) {
+            expect(outA.l[k]).toBeCloseTo(outB.l[k] + 0.25, 5);
+            expect(outA.r[k]).toBeCloseTo(outB.r[k] + 0.25, 5);
+        }
+        expect(outA.l[300]).toBe(outB.l[300]);
+        expect(a.played).toBe(b.played);
+        expect(withOneShot.msgs).toEqual(without.msgs);
+        expect(a.stats.oneShotFramesPlayed).toBe(300);
+    });
+
+    it('sounds while the song is paused and survives a flush', () => {
+        const p = new Posted();
+        const c = new PortAudioConsumer(p.post, () => 0);
+        c.receive(oneShot(1000, 0.5, 64));
+        const silent = render(c, 128);
+        expect(silent.l[0]).toBe(0.5);
+        expect(c.played).toBe(0);
+        c.receive({ t: 'flush', epoch: 1, fadeFrames: 128 });
+        const after = render(c, 128);
+        expect(after.l[127]).toBe(0.5);
+        expect(c.played).toBe(0);
+        expect(c.isPlayingOneShot).toBe(true);
+        const reports = p.ofType('flushed');
+        expect(reports.length).toBe(1);
+        const f = reports[0];
+        expect(f.t === 'flushed' && f.prevPlayed === 0 && f.played === 0).toBe(true);
+    });
+
+    it('a new one-shot fades out the sounding one over its fade frames', () => {
+        const p = new Posted();
+        const c = new PortAudioConsumer(p.post, () => 0);
+        c.receive(oneShot(1000, 1, 64));
+        render(c, 128);
+        c.receive(oneShot(1000, 0.25, 100));
+        const out = render(c, 256);
+        for (const k of [0, 49, 99]) {
+            expect(out.l[k]).toBeCloseTo(0.25 + (100 - 1 - k) / 100, 5);
+        }
+        expect(out.l[100]).toBe(0.25);
+        expect(out.l[255]).toBe(0.25);
+    });
+});
+
 describe('PortAudioSink', () => {
     it('posts full chunks, bounds writable frames by the pool, and turns returned chunks into credits and reports', () => {
         const port = new FakePort();
@@ -213,6 +274,15 @@ describe('PortAudioSink', () => {
         expect(sink.writableFrames).toBe(512);
         expect(credits).toBe(1);
         expect(reports).toEqual([[0, 256]]);
+    });
+
+    it('transfers a one-shot outside the pool', () => {
+        const port = new FakePort();
+        const sink = new PortAudioSink(port, 256, 2);
+        const samples = new Float32Array(600);
+        sink.playOneShot(samples, 300, 441);
+        expect(sink.writableFrames).toBe(512);
+        expect(port.sent).toEqual([{ t: 'oneShot', buffer: samples.buffer, frames: 300, fadeFrames: 441 }]);
     });
 
     it('flush drops the partial chunk, posts the fade and starts a new epoch on later chunks', () => {

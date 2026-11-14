@@ -117,6 +117,7 @@ class RingSink implements ISynthAudioSink {
         this.epoch++;
         return this.epoch;
     }
+    playOneShot(_samples: Float32Array, _frames: number, _fadeFrames: number): void {}
     get queued(): number {
         return this._queued;
     }

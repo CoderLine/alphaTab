@@ -34,6 +34,8 @@ export class InProcessSink implements ISynthAudioSink {
     /** Interleaved samples as written by the handler, up to {@link captureLimit} values. */
     public readonly captured: number[] = [];
     public captureLimit: number = 0;
+    /** The one-shots handed to the sink, `2 * frames` interleaved samples each. */
+    public readonly oneShots: Float32Array[] = [];
 
     private readonly _capacity: number;
     private readonly _scheduler: InProcessSynthOutput;
@@ -62,6 +64,10 @@ export class InProcessSink implements ISynthAudioSink {
     }
 
     public commit(): void {}
+
+    public playOneShot(samples: Float32Array, frames: number, _fadeFrames: number): void {
+        this.oneShots.push(samples.slice(0, frames * 2));
+    }
 
     public flush(_fadeFrames: number): number {
         const oldEpoch = this._epoch;

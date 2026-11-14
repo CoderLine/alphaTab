@@ -521,6 +521,7 @@ export class SerializerFill {
         SerializerFill.fillSlidePlaybackSettings(obj.slide, depth + 1);
         obj.playTripletFeel = !obj.playTripletFeel;
         obj.bufferTimeInMilliseconds = 7.25;
+        obj.oneTimeSynthesizerIdleTimeoutInMilliseconds = 7.25;
     }
     public static fillRenderingResources(obj: RenderingResources, depth: number = 0): void {
         if (depth > 8) {

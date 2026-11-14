@@ -41,6 +41,10 @@ export interface PortAudioConsumerStats {
     played: number;
     /** Frames currently queued for the current epoch. */
     queuedFrames: number;
+    /** One-shots received. */
+    oneShotsIn: number;
+    /** One-shot frames mixed into the output (a fading replaced one included). */
+    oneShotFramesPlayed: number;
 }
 
 /**
@@ -58,6 +62,11 @@ export interface PortAudioConsumerStats {
  * older epochs unplayed. When the fade ends it posts `flushed` with the final
  * frame count of the faded epoch. Underruns output silence and do not advance
  * the played count.
+ *
+ * One-shot: a `{t:'oneShot'}` buffer is added to the output after the song
+ * frames are filled, also while no song audio plays. It is not counted as
+ * played, not returned and not touched by flushes; a new one replaces it, the
+ * replaced one fading out over the message's `fadeFrames`.
  */
 export class PortAudioConsumer {
     private readonly _post: (msg: WebTransportPortMessage, transfer: Transferable[]) => void;
@@ -78,6 +87,14 @@ export class PortAudioConsumer {
     private _starvedCalls: number = 0;
     private _starvedFrames: number = 0;
 
+    private _oneShot: Float32Array | null = null;
+    private _oneShotFrames: number = 0;
+    private _oneShotPos: number = 0;
+    private _oneShotFadeOut: Float32Array | null = null;
+    private _fadeOutPos: number = 0;
+    private _fadeOutRemaining: number = 0;
+    private _fadeOutTotal: number = 0;
+
     readonly stats: PortAudioConsumerStats = {
         messagesIn: 0,
         messagesOut: 0,
@@ -91,7 +108,9 @@ export class PortAudioConsumer {
         epochStartTime: -1,
         epoch: 0,
         played: 0,
-        queuedFrames: 0
+        queuedFrames: 0,
+        oneShotsIn: 0,
+        oneShotFramesPlayed: 0
     };
 
     constructor(post: (msg: WebTransportPortMessage, transfer: Transferable[]) => void, clock: () => number) {
@@ -139,6 +158,73 @@ export class PortAudioConsumer {
             this._queuedFrames += msg.frames;
         } else if (msg.t === 'flush') {
             this._flush(msg.epoch, msg.fadeFrames);
+        } else if (msg.t === 'oneShot') {
+            this._startOneShot(new Float32Array(msg.buffer), msg.frames, msg.fadeFrames);
+        }
+    }
+
+    /** True while a one-shot (or a replaced one fading out) sounds. */
+    get isPlayingOneShot(): boolean {
+        return this._oneShot !== null || this._oneShotFadeOut !== null;
+    }
+
+    private _startOneShot(data: Float32Array, frames: number, fadeFrames: number): void {
+        this.stats.oneShotsIn++;
+        const current = this._oneShot;
+        const left = this._oneShotFrames - this._oneShotPos;
+        if (current !== null && left > 0 && fadeFrames > 0) {
+            this._oneShotFadeOut = current;
+            this._fadeOutPos = this._oneShotPos;
+            this._fadeOutRemaining = Math.min(left, fadeFrames);
+            this._fadeOutTotal = fadeFrames;
+        } else {
+            this._oneShotFadeOut = null;
+        }
+        this._oneShot = frames > 0 ? data : null;
+        this._oneShotFrames = frames;
+        this._oneShotPos = 0;
+    }
+
+    /** Adds the one-shot (and a replaced one fading out) to `left[0..frames)` / `right[0..frames)`. */
+    private _mixOneShot(left: Float32Array, right: Float32Array, frames: number): void {
+        const fading = this._oneShotFadeOut;
+        if (fading !== null) {
+            const n = Math.min(frames, this._fadeOutRemaining);
+            const total = this._fadeOutTotal;
+            let remaining = this._fadeOutRemaining;
+            let src = this._fadeOutPos * 2;
+            for (let k = 0; k < n; k++) {
+                remaining--;
+                const gain = remaining / total;
+                left[k] += fading[src] * gain;
+                if (right !== left) {
+                    right[k] += fading[src + 1] * gain;
+                }
+                src += 2;
+            }
+            this._fadeOutPos += n;
+            this._fadeOutRemaining = remaining;
+            this.stats.oneShotFramesPlayed += n;
+            if (remaining <= 0) {
+                this._oneShotFadeOut = null;
+            }
+        }
+        const data = this._oneShot;
+        if (data !== null) {
+            const n = Math.min(frames, this._oneShotFrames - this._oneShotPos);
+            let src = this._oneShotPos * 2;
+            for (let k = 0; k < n; k++) {
+                left[k] += data[src];
+                if (right !== left) {
+                    right[k] += data[src + 1];
+                }
+                src += 2;
+            }
+            this._oneShotPos += n;
+            this.stats.oneShotFramesPlayed += n;
+            if (this._oneShotPos >= this._oneShotFrames) {
+                this._oneShot = null;
+            }
         }
     }
 
@@ -180,6 +266,9 @@ export class PortAudioConsumer {
                 this._queue.shift();
                 this._return(head);
             }
+        }
+        if (this._oneShot !== null || this._oneShotFadeOut !== null) {
+            this._mixOneShot(left, right, frames);
         }
     }
 

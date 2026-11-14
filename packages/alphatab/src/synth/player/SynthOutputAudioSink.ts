@@ -13,6 +13,11 @@ import type { InProcessSynthPlayerOutput } from '@coderline/alphatab/synth/playe
  * end of the old epoch and the start of the new one, so a pause completes without a
  * consumer-side fade. Rendering runs in the thread that fires `sampleRequest`; the sink
  * is not thread-safe.
+ *
+ * One-shots are mixed into the frames handed over; while no song frames are staged, the
+ * one-shot frames go out alone. They never add to the frames handed over in the epoch,
+ * which bound the played frames reported, so they never move the position. A new
+ * one-shot replaces the sounding one, which fades out.
  * @internal
  */
 export class SynthOutputAudioSink implements ISynthAudioSink {
@@ -27,6 +32,13 @@ export class SynthOutputAudioSink implements ISynthAudioSink {
     private _epoch: number = 0;
     private _sent: number = 0;
     private _played: number = 0;
+    private _oneShot: Float32Array | null = null;
+    private _oneShotFrames: number = 0;
+    private _oneShotPos: number = 0;
+    private _fadeOut: Float32Array | null = null;
+    private _fadeOutPos: number = 0;
+    private _fadeOutRemaining: number = 0;
+    private _fadeOutTotal: number = 0;
 
     public constructor(output: ISynthOutput) {
         this._output = output;
@@ -91,20 +103,74 @@ export class SynthOutputAudioSink implements ISynthAudioSink {
         return this._epoch;
     }
 
+    public playOneShot(samples: Float32Array, frames: number, fadeFrames: number): void {
+        const current = this._oneShot;
+        const left = this._oneShotFrames - this._oneShotPos;
+        if (current !== null && left > 0 && fadeFrames > 0) {
+            this._fadeOut = current;
+            this._fadeOutPos = this._oneShotPos;
+            this._fadeOutRemaining = Math.min(left, fadeFrames);
+            this._fadeOutTotal = fadeFrames;
+        } else {
+            this._fadeOut = null;
+            this._fadeOutRemaining = 0;
+        }
+        this._oneShot = frames > 0 ? samples : null;
+        this._oneShotFrames = frames;
+        this._oneShotPos = 0;
+    }
+
     private _onSampleRequest(): void {
         const host = this._host;
         if (host === null) {
             return;
         }
         host.requestRender();
-        const frames = this._staged;
+        const staged = this._staged;
+        let frames = staged;
+        if (frames === 0 && (this._oneShot !== null || this._fadeOut !== null)) {
+            const oneShotLeft = this._oneShot !== null ? this._oneShotFrames - this._oneShotPos : 0;
+            frames = Math.min(SynthOutputAudioSink.ChunkFrames, Math.max(oneShotLeft, this._fadeOutRemaining));
+        }
         const samples = new Float32Array(frames * 2);
-        for (let i = 0; i < samples.length; i++) {
+        for (let i = 0; i < staged * 2; i++) {
             samples[i] = this._staging[i];
         }
+        this._mixOneShot(samples, frames);
         this._staged = 0;
-        this._sent += frames;
+        this._sent += staged;
         this._output.addSamples(samples);
+    }
+
+    private _mixOneShot(samples: Float32Array, frames: number): void {
+        const fading = this._fadeOut;
+        if (fading !== null) {
+            const n = Math.min(frames, this._fadeOutRemaining);
+            let src = this._fadeOutPos * 2;
+            for (let k = 0; k < n; k++) {
+                this._fadeOutRemaining--;
+                const gain = this._fadeOutRemaining / this._fadeOutTotal;
+                samples[k * 2] += fading[src] * gain;
+                samples[k * 2 + 1] += fading[src + 1] * gain;
+                src += 2;
+            }
+            this._fadeOutPos += n;
+            if (this._fadeOutRemaining <= 0) {
+                this._fadeOut = null;
+            }
+        }
+        const oneShot = this._oneShot;
+        if (oneShot !== null) {
+            const n = Math.min(frames, this._oneShotFrames - this._oneShotPos);
+            const src = this._oneShotPos * 2;
+            for (let k = 0; k < n * 2; k++) {
+                samples[k] += oneShot[src + k];
+            }
+            this._oneShotPos += n;
+            if (this._oneShotPos >= this._oneShotFrames) {
+                this._oneShot = null;
+            }
+        }
     }
 
     private _onSamplesPlayed(frames: number): void {

@@ -39,6 +39,65 @@ class SpscAudioSinkTest {
     }
 
     @Test
+    fun oneShotMixesOnTopWithoutChangingPlayedCountsOrReports() {
+        val a = SpscAudioSink(44100.0, 100.0)
+        val b = SpscAudioSink(44100.0, 100.0)
+        a.write(SinkTestData.constant(500, 0.5f), 500.0)
+        b.write(SinkTestData.constant(500, 0.5f), 500.0)
+        b.playOneShot(SinkTestData.constant(300, 0.25f), 300.0, 64.0)
+        val outA = FloatArray(512 * 2)
+        val outB = FloatArray(512 * 2)
+        for (r in 0 until 4) {
+            a.read(outA, r * 256, 128)
+            b.read(outB, r * 256, 128)
+        }
+        for (k in 0 until 512) {
+            val extra = if (k < 300) 0.25f else 0f
+            assertEquals("frame $k", (outA[k * 2] + extra).toDouble(), outB[k * 2].toDouble(), 1e-6)
+            assertEquals((outA[k * 2 + 1] + extra).toDouble(), outB[k * 2 + 1].toDouble(), 1e-6)
+        }
+        val reportsA = takeReports(a)
+        val reportsB = takeReports(b)
+        assertEquals(reportsA.size, reportsB.size)
+        for (i in reportsA.indices) {
+            assertArrayEquals(reportsA[i], reportsB[i])
+        }
+        assertEquals(a.framesPlayedTotal, b.framesPlayedTotal)
+    }
+
+    @Test
+    fun oneShotSoundsWhileTheRingIsEmptyAndThroughAFlush() {
+        val sink = SpscAudioSink(44100.0, 100.0)
+        sink.playOneShot(SinkTestData.constant(1000, 0.5f), 1000.0, 64.0)
+        val output = FloatArray(128 * 2)
+        sink.read(output, 0, 128)
+        assertEquals(0.5f, output[0])
+        assertEquals(0.5f, output[255])
+        sink.flush(128.0)
+        sink.read(output, 0, 128)
+        assertEquals(0.5f, output[255])
+        assertEquals(0L, sink.framesPlayedTotal)
+        for (report in takeReports(sink)) {
+            assertEquals(0L, report[1])
+        }
+    }
+
+    @Test
+    fun newOneShotFadesOutTheSoundingOne() {
+        val sink = SpscAudioSink(44100.0, 100.0)
+        sink.playOneShot(SinkTestData.constant(1000, 1f), 1000.0, 64.0)
+        val output = FloatArray(256 * 2)
+        sink.read(output, 0, 128)
+        sink.playOneShot(SinkTestData.constant(1000, 0.25f), 1000.0, 100.0)
+        sink.read(output, 0, 256)
+        for (k in listOf(0, 49, 99)) {
+            assertEquals("frame $k", 0.25 + (100 - 1 - k) / 100.0, output[k * 2].toDouble(), 1e-6)
+        }
+        assertEquals(0.25f, output[100 * 2])
+        assertEquals(0.25f, output[255 * 2])
+    }
+
+    @Test
     fun outputLatencyHoldsReportsBackUntilTheDevicePlayedTheFrames() {
         val sink = SpscAudioSink(44100.0, 100.0)
         sink.outputLatencyFrames = 256

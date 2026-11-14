@@ -65,6 +65,17 @@ export type WebTransportPortMessage =
           fadeFrames: number;
       }
     | {
+          /**
+           * worker → consumer: play `frames` interleaved stereo frames once on top of
+           * the song (`ISynthAudioSink.playOneShot`); a one-shot still sounding fades
+           * out over `fadeFrames`. Outside the pool, the epochs and the reports.
+           */
+          t: 'oneShot';
+          buffer: ArrayBuffer;
+          frames: number;
+          fadeFrames: number;
+      }
+    | {
           /** consumer → worker: a chunk back to the pool, plus a position report. */
           t: 'return';
           buffer: ArrayBuffer;

@@ -156,10 +156,12 @@ describe('JsonConverterTest', () => {
         expected.player.scrollElement = 'scroll';
         expected.player.vibrato.noteSlightAmplitude = 10;
         expected.player.slide.simpleSlideDurationRatio = 8;
+        expected.player.oneTimeSynthesizerIdleTimeoutInMilliseconds = 12345;
 
         const expectedJson = JsonConverter.settingsToJsObject(expected);
         const actual = JsonConverter.jsObjectToSettings(expectedJson);
         const actualJson = JsonConverter.settingsToJsObject(actual);
+        expect(actual.player.oneTimeSynthesizerIdleTimeoutInMilliseconds).toBe(12345);
 
         ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '', null);
     });

@@ -27,7 +27,6 @@ export class EventRecorder {
     public stateChanges: Array<PlayerStateChangedEventArgs> = [];
     public playbackEndedCalls: number = 0;
     public countInFinishedCalls: number = 0;
-    public oneTimeFinishedCalls: number = 0;
     public playbackRangeChanges: Array<PlaybackRangeChangedEventArgs> = [];
 
     private readonly _disposers: Array<() => void> = [];
@@ -89,11 +88,6 @@ export class EventRecorder {
             })
         );
         this._disposers.push(
-            player.oneTimeFinished.on(() => {
-                this.oneTimeFinishedCalls++;
-            })
-        );
-        this._disposers.push(
             player.playbackRangeChanged.on((arg: PlaybackRangeChangedEventArgs) => {
                 this.playbackRangeChanges.push(arg);
             })
@@ -113,7 +107,6 @@ export class EventRecorder {
         this.stateChanges = [];
         this.playbackEndedCalls = 0;
         this.countInFinishedCalls = 0;
-        this.oneTimeFinishedCalls = 0;
         this.playbackRangeChanges = [];
     }
 

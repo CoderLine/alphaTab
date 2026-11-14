@@ -9,6 +9,7 @@ import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { OneShotTestData } from 'test/test-helpers/OneShotTestData';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { TestData } from 'test/test-helpers/TestData';
 import { describe, expect, it } from 'vitest';
@@ -212,7 +213,7 @@ describe('SF3 decode is driven by the worker', () => {
         expect(decoder.calls).toBeGreaterThan(0);
     });
 
-    it('queues the presets of a one-time preview', () => {
+    it('queues the presets of a one-shot', () => {
         const output = new AdapterSeamsHandlerOutput();
         const decoder = new AdapterSeamsCountingDecoder();
         const handler = AdapterSeamsHelpers.handler(decoder);
@@ -224,12 +225,14 @@ describe('SF3 decode is driven by the worker', () => {
         const before = decoder.calls;
 
         handler.handleMessage({
-            cmd: 'alphasynth.playOneTime',
+            cmd: 'alphasynth.playOneShot',
             events: AdapterSeamsHelpers.program40Song(),
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
             timeSigMap: [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
             ticksPerBeat: 44100,
-            durationTicks: 44100
+            durationTicks: 44100,
+            portCount: 1,
+            options: OneShotTestData.options()
         });
         output.drain();
 

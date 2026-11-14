@@ -292,39 +292,6 @@ describe('SynthWorkerHandler on ISynthAudioSink — flush epochs', () => {
         }
         expect(wraps).toBeGreaterThanOrEqual(2);
     });
-
-    it('[BUG-400] the end of a one-time preview plays its buffered tail; stale preview reports do not move the main position', () => {
-        const rig = SinkTestHelpers.setup(441000, false);
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 10000 });
-        const preview: Array<MidiEvent> = [{ ticks: 0, type: 'noteOn', channel: 0, key: 64, velocity: 100 }];
-        rig.handler.handleMessage({
-            cmd: 'alphasynth.playOneTime',
-            events: preview,
-            tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
-            timeSigMap: [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
-            ticksPerBeat: 44100,
-            durationTicks: 8820
-        });
-        const previewEpoch = rig.sink.producerEpoch;
-        let consumed = 0;
-        for (let i = 0; i < 40 && rig.output.ofType('alphasynth.oneTimeFinished').length === 0; i++) {
-            SinkTestHelpers.play(rig, 1024);
-            consumed += 1024;
-        }
-        expect(rig.output.ofType('alphasynth.oneTimeFinished').length).toBe(1);
-        // The sink is filled ~255 ms ahead; the preview (200 ms) returns only after
-        // the output played all of it, and the restore flush finds nothing to drop.
-        expect(consumed).toBeGreaterThanOrEqual(8820);
-        expect(rig.sink.underrunFrames).toBeGreaterThan(0);
-        expect(rig.sink.producerEpoch).toBe(previewEpoch + 1);
-        expect(SinkTestHelpers.lastTick(rig)).toBe(10000);
-
-        const after = rig.output.messages.length;
-        rig.handler.onSamplesPlayed(previewEpoch, 8000);
-        SinkTestHelpers.play(rig, 4410);
-        expect(rig.output.messages.length).toBe(after);
-        expect(rig.sink.heldFrames).toBe(0);
-    });
 });
 
 describe('SynthWorkerHandler on ISynthAudioSink — position cadence', () => {
@@ -446,21 +413,6 @@ describe('SynthWorkerHandler on ISynthAudioSink — pause at the output', () => 
         expect(later.filter((m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.finished').length).toBe(0);
         expect(SinkTestHelpers.lastTick(rig)).toBe(seekTick);
         expect(rig.sink.heldFrames).toBe(0);
-
-        // Paused means idle: an editor preview is accepted.
-        const preview: Array<MidiEvent> = [{ ticks: 0, type: 'noteOn', channel: 0, key: 64, velocity: 100 }];
-        rig.handler.handleMessage({
-            cmd: 'alphasynth.playOneTime',
-            events: preview,
-            tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
-            timeSigMap: [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
-            ticksPerBeat: 44100,
-            durationTicks: 4410
-        });
-        const started = rig.output
-            .ofType('alphasynth.stateChanged')
-            .filter((m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.stateChanged' && m.isPlaying);
-        expect(started.length).toBeGreaterThan(0);
     });
 
     it('seek while paused moves the position only; play resumes from the seek target', () => {

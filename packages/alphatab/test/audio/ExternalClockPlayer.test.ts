@@ -8,6 +8,7 @@ import {
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { Logger } from '@coderline/alphatab/Logger';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
@@ -35,6 +36,7 @@ import {
 import { InProcessStart, InProcessSynthOutput, InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
+import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -143,6 +145,100 @@ describe('ExternalClockPlayerTests', () => {
         rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf3'), false);
         expect(failed.length).toBe(0);
         expect(rig.player.player.numberOfSoundFontsLoaded).toBe(1);
+    });
+
+    function beatMidi(): MidiFile {
+        const score = ScoreLoader.loadAlphaTex(tex);
+        const midi = new MidiFile();
+        const generator = new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi));
+        generator.applyTranspositionPitches = false;
+        generator.generateSingleBeat(score.tracks[0].staves[0].bars[0].voices[0].beats[0]);
+        return midi;
+    }
+
+    function testOneTimeWithoutSoundFont(externalMedia: boolean) {
+        const previous = Logger.log;
+        const logger = new WarningCollectingLogger();
+        Logger.log = logger;
+        try {
+            const rig = createRig(externalMedia);
+            rig.advanceMedia(500);
+            rig.player.playOneTimeMidiFile(beatMidi());
+            rig.outputs.deliver();
+            expect(rig.outputs.outputs.length).toBe(0);
+            expect(logger.warnings.length).toBe(1);
+            // the media keeps driving the position, and playback control keeps working
+            rig.advanceMedia(500);
+            expect(rig.player.timePosition).toBe(1000);
+            rig.player.pause();
+            rig.outputs.deliver();
+            expect(rig.player.play()).toBe(true);
+            rig.player.destroy();
+        } finally {
+            Logger.log = previous;
+        }
+    }
+
+    it('backing-track-one-time-without-sound-font', () => {
+        testOneTimeWithoutSoundFont(false);
+    });
+
+    it('external-media-one-time-without-sound-font', () => {
+        testOneTimeWithoutSoundFont(true);
+    });
+
+    async function testOneTimeWithSoundFont(externalMedia: boolean) {
+        const rig = createRig(externalMedia);
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        rig.outputs.deliver();
+        rig.player.play();
+        rig.outputs.deliver();
+        rig.advanceMedia(500);
+        rig.positions.splice(0, rig.positions.length);
+        rig.seekTimes.splice(0, rig.seekTimes.length);
+        const states: number[] = [];
+        rig.player.stateChanged.on(e => {
+            states.push(e.state as number);
+        });
+        // external players replay the current state to new subscribers
+        states.splice(0, states.length);
+
+        rig.player.playOneTimeMidiFile(beatMidi());
+        rig.outputs.deliver();
+        expect(rig.outputs.outputs.length).toBe(1);
+        const preview = rig.outputs.outputs[0].worker;
+        const commands = preview.sent.map(m => m.cmd);
+        expect(commands.indexOf('alphasynth.loadBank')).toBeGreaterThanOrEqual(0);
+        expect(commands.indexOf('alphasynth.loadBank')).toBeLessThan(commands.indexOf('alphasynth.playOneShot'));
+        expect(preview.sink.oneShots.length).toBe(1);
+
+        // the media and the position are untouched while the beat sounds
+        rig.advanceMedia(50);
+        expect(rig.positions).toEqual(['550']);
+        expect(rig.seekTimes.length).toBe(0);
+        expect(states.length).toBe(0);
+
+        rig.player.playOneTimeMidiFile(beatMidi());
+        rig.outputs.deliver();
+        expect(rig.outputs.outputs.length).toBe(1);
+        expect(preview.sink.oneShots.length).toBe(2);
+
+        rig.player.releaseOneTimeSynthesizer();
+        expect(preview.destroyed).toBe(true);
+        rig.player.playOneTimeMidiFile(beatMidi());
+        rig.outputs.deliver();
+        expect(rig.outputs.outputs.length).toBe(2);
+        expect(rig.outputs.outputs[1].worker.sink.oneShots.length).toBe(1);
+        rig.player.destroy();
+        expect(rig.outputs.outputs[1].worker.destroyed).toBe(true);
+    }
+
+    it('backing-track-one-time-with-sound-font', async () => {
+        await testOneTimeWithSoundFont(false);
+    });
+
+    it('external-media-one-time-with-sound-font', async () => {
+        await testOneTimeWithSoundFont(true);
     });
 
     it('external-players-request-no-synthesis-thread', () => {
@@ -379,6 +475,11 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
 
     public constructor() {
         this._worker.startMode = InProcessStart.OnConnect;
+    }
+
+    /** The synthesis thread behind the hop. */
+    public get worker(): InProcessSynthOutput {
+        return this._worker;
     }
 
     public get sampleRate(): number {

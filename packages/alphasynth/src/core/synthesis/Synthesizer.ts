@@ -98,7 +98,9 @@ export class Synthesizer implements ISynthesizer {
     /** Interpolation applied to voices started from now on. */
     private _interpolationMode: InterpolationMode = InterpolationMode.Linear;
     private _bankSelectMode: BankSelectMode = BankSelectMode.Gs;
-    private readonly _bankManager: SoundBankManager;
+    private _bankManager: SoundBankManager;
+    /** False once {@link shareSoundBanks} made this synthesizer use the banks of another one. */
+    private _ownsBanks: boolean = true;
     /**
      * Scratch array reused by `noteOn` for `IPreset.findRegions` output.
      * Cleared (length reset to 0) before each call; no allocation in steady state.
@@ -281,6 +283,21 @@ export class Synthesizer implements ISynthesizer {
 
     removeSoundBank(bankId: number): void {
         this._bankManager.removeBank(bankId);
+    }
+
+    /**
+     * Makes this synthesizer play from the sound banks of `source`: both use the
+     * same bank registry, so banks loaded into or removed from either are visible
+     * to both at once, without copying sample data. The banks stay owned by
+     * `source`; {@link destroy} on this synthesizer leaves them intact. The banks
+     * this synthesizer loaded before are released.
+     */
+    shareSoundBanks(source: Synthesizer): void {
+        if (this._ownsBanks) {
+            this._bankManager.destroy();
+        }
+        this._bankManager = source._bankManager;
+        this._ownsBanks = false;
     }
 
     /**
@@ -629,6 +646,11 @@ export class Synthesizer implements ISynthesizer {
 
     setInterpolationMode(mode: InterpolationMode): void {
         this._interpolationMode = mode;
+    }
+
+    /** Interpolation applied to voices started from now on. */
+    get interpolationMode(): InterpolationMode {
+        return this._interpolationMode;
     }
 
     setBankSelectMode(mode: BankSelectMode): void {
@@ -1063,11 +1085,14 @@ export class Synthesizer implements ISynthesizer {
     }
 
     /**
-     * Resets all playback state and destroys all loaded sound banks.
+     * Resets all playback state and destroys all loaded sound banks, unless they
+     * are shared from another synthesizer ({@link shareSoundBanks}).
      * The synthesizer must not be used after this call.
      */
     destroy(): void {
         this.reset();
-        this._bankManager.destroy();
+        if (this._ownsBanks) {
+            this._bankManager.destroy();
+        }
     }
 }

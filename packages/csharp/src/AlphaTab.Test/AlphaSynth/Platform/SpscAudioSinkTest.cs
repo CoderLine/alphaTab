@@ -2,6 +2,7 @@ using System;
 using Math = System.Math;
 using System.Collections.Generic;
 using System.Threading;
+using AlphaTab.AlphaSynth.Player;
 using AlphaTab.Core.EcmaScript;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TestClassAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
@@ -36,6 +37,78 @@ namespace AlphaTab.AlphaSynth.Platform
             }
 
             return played;
+        }
+
+        [TestMethod]
+        public void OneShotMixesOnTopWithoutChangingPlayedCountsOrReports()
+        {
+            var a = new SpscAudioSink(44100, 100);
+            var b = new SpscAudioSink(44100, 100);
+            a.Write(SinkTestData.Constant(500, 0.5f), 500);
+            b.Write(SinkTestData.Constant(500, 0.5f), 500);
+            ((ISynthAudioSink)b).PlayOneShot(SinkTestData.Constant(300, 0.25f), 300, 64);
+            var outA = new float[512 * 2];
+            var outB = new float[512 * 2];
+            for (var r = 0; r < 4; r++)
+            {
+                a.Read(outA, r * 256, 128);
+                b.Read(outB, r * 256, 128);
+            }
+
+            for (var k = 0; k < 512; k++)
+            {
+                var expected = outA[k * 2] + (k < 300 ? 0.25f : 0f);
+                Assert.AreEqual(expected, outB[k * 2], 1e-6, $"frame {k}");
+                Assert.AreEqual(outA[k * 2 + 1] + (k < 300 ? 0.25f : 0f), outB[k * 2 + 1], 1e-6);
+            }
+
+            var reportsA = TakeReports(a);
+            var reportsB = TakeReports(b);
+            Assert.AreEqual(reportsA.Count, reportsB.Count);
+            for (var i = 0; i < reportsA.Count; i++)
+            {
+                CollectionAssert.AreEqual(reportsA[i], reportsB[i]);
+            }
+
+            Assert.AreEqual(a.FramesPlayedTotal, b.FramesPlayedTotal);
+        }
+
+        [TestMethod]
+        public void OneShotSoundsWhileTheRingIsEmptyAndThroughAFlush()
+        {
+            var sink = new SpscAudioSink(44100, 100);
+            ((ISynthAudioSink)sink).PlayOneShot(SinkTestData.Constant(1000, 0.5f), 1000, 64);
+            var output = new float[128 * 2];
+            sink.Read(output, 0, 128);
+            Assert.AreEqual(0.5f, output[0]);
+            Assert.AreEqual(0.5f, output[255]);
+            sink.Flush(128);
+            sink.Read(output, 0, 128);
+            Assert.AreEqual(0.5f, output[255]);
+            Assert.AreEqual(0, sink.FramesPlayedTotal);
+            foreach (var report in TakeReports(sink))
+            {
+                Assert.AreEqual(0, report[1]);
+            }
+        }
+
+        [TestMethod]
+        public void NewOneShotFadesOutTheSoundingOne()
+        {
+            var sink = new SpscAudioSink(44100, 100);
+            var oneShots = (ISynthAudioSink)sink;
+            oneShots.PlayOneShot(SinkTestData.Constant(1000, 1f), 1000, 64);
+            var output = new float[256 * 2];
+            sink.Read(output, 0, 128);
+            oneShots.PlayOneShot(SinkTestData.Constant(1000, 0.25f), 1000, 100);
+            sink.Read(output, 0, 256);
+            foreach (var k in new[] { 0, 49, 99 })
+            {
+                Assert.AreEqual(0.25 + (100 - 1 - k) / 100.0, output[k * 2], 1e-6, $"frame {k}");
+            }
+
+            Assert.AreEqual(0.25f, output[100 * 2]);
+            Assert.AreEqual(0.25f, output[255 * 2]);
         }
 
         [TestMethod]

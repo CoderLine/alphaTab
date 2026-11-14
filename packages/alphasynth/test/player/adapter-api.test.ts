@@ -5,6 +5,7 @@ import { PlayerState } from '@coderline/alphasynth/player/PlayerState';
 import { type PlaybackPosition, SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { OneShotTestData } from 'test/test-helpers/OneShotTestData';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
 
@@ -183,69 +184,12 @@ describe('SynthPlayer load info and time seek (SEAM-104)', () => {
         player.seek(-5);
         expect(player.tickPosition).toBe(0);
     });
-
-    it('seekTime during a preview moves the main position the preview returns to', () => {
-        const lb = new AdapterApiLoopback();
-        lb.load(AdapterApiLoopback.note(), AdapterApiLoopback.unitTempo(), 441000);
-        lb.player.playOneTimeMidi(
-            AdapterApiLoopback.note(),
-            AdapterApiLoopback.unitTempo(),
-            AdapterApiLoopback.timeSig(),
-            44100,
-            44100
-        );
-        lb.player.seekTime(2000);
-        lb.play(44100 * 2);
-        expect(lb.count('alphasynth.oneTimeFinished')).toBe(1);
-        expect(lb.player.tickPosition).toBe(88200);
-    });
 });
 
-describe('SynthPlayer preview state (SEAM-107)', () => {
-    it('state stays the main song state while a preview plays; isPreviewing and previewChanged report it', () => {
+describe('SynthPlayer one-shots (SEAM-107)', () => {
+    it('a one-shot leaves the state, the position and the play() decision of the song alone', () => {
         const lb = new AdapterApiLoopback();
-        lb.load(AdapterApiLoopback.note(), AdapterApiLoopback.unitTempo(), 441000);
-        const states: Array<PlayerState> = [];
-        const flags: Array<number> = [];
-        let positions = 0;
-        lb.player.stateChanged.on((e: PlayerStateChangedEventArgs) => {
-            states.push(e.state);
-        });
-        lb.player.previewChanged.on((v: boolean) => {
-            flags.push(v ? 1 : 0);
-        });
-        lb.player.positionChanged.on((_p: PlaybackPosition) => {
-            positions++;
-        });
-        states.splice(0, states.length);
-
-        lb.player.playOneTimeMidi(
-            AdapterApiLoopback.note(),
-            AdapterApiLoopback.unitTempo(),
-            AdapterApiLoopback.timeSig(),
-            44100,
-            22050
-        );
-        expect(lb.player.isPreviewing).toBe(true);
-        expect(lb.player.state).toBe(PlayerState.Paused);
-        expect(lb.player.play()).toBe(false);
-        lb.play(4410);
-        expect(lb.player.state).toBe(PlayerState.Paused);
-        expect(positions).toBe(0);
-
-        lb.play(44100);
-        expect(lb.count('alphasynth.oneTimeFinished')).toBe(1);
-        expect(lb.player.isPreviewing).toBe(false);
-        expect(flags).toEqual([1, 0]);
-        expect(states.length).toBe(0);
-        // The restored main position only.
-        expect(positions).toBe(1);
-        expect(lb.player.tickPosition).toBe(0);
-        expect(lb.player.currentPosition.endTick).toBe(441000);
-    });
-
-    it('a preview started from playback pauses the main song once', () => {
-        const lb = new AdapterApiLoopback();
+        lb.player.loadSoundFont(OneShotTestData.bank());
         lb.load(AdapterApiLoopback.note(), AdapterApiLoopback.unitTempo(), 441000);
         lb.player.play();
         lb.play(22050);
@@ -255,17 +199,45 @@ describe('SynthPlayer preview state (SEAM-107)', () => {
             states.push(e.state);
         });
         states.splice(0, states.length);
+        const tickBefore = lb.player.tickPosition;
 
-        lb.player.playOneTimeMidi(
+        lb.player.playOneShot(
             AdapterApiLoopback.note(),
             AdapterApiLoopback.unitTempo(),
             AdapterApiLoopback.timeSig(),
             44100,
-            22050
+            22050,
+            1,
+            OneShotTestData.options()
+        );
+        expect(lb.player.state).toBe(PlayerState.Playing);
+        expect(lb.player.play()).toBe(false);
+        lb.play(44100);
+        expect(lb.count('alphasynth.oneShotStarted')).toBe(1);
+        expect(lb.sink.oneShots.length).toBe(1);
+        expect(states.length).toBe(0);
+        expect(lb.player.state).toBe(PlayerState.Playing);
+        expect(lb.player.tickPosition).toBeGreaterThan(tickBefore + 22050);
+    });
+
+    it('a one-shot while paused does not start the song', () => {
+        const lb = new AdapterApiLoopback();
+        lb.player.loadSoundFont(OneShotTestData.bank());
+        lb.load(AdapterApiLoopback.note(), AdapterApiLoopback.unitTempo(), 441000);
+        lb.player.playOneShot(
+            AdapterApiLoopback.note(),
+            AdapterApiLoopback.unitTempo(),
+            AdapterApiLoopback.timeSig(),
+            44100,
+            22050,
+            1,
+            OneShotTestData.options()
         );
         lb.play(44100);
-        expect(lb.count('alphasynth.oneTimeFinished')).toBe(1);
-        expect(states).toEqual([PlayerState.Paused]);
+        expect(lb.count('alphasynth.oneShotStarted')).toBe(1);
+        expect(lb.count('alphasynth.stateChanged')).toBe(0);
         expect(lb.player.state).toBe(PlayerState.Paused);
+        expect(lb.player.tickPosition).toBe(0);
+        expect(lb.player.play()).toBe(true);
     });
 });

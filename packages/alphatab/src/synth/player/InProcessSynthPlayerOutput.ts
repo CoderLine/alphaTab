@@ -7,7 +7,7 @@ import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthP
 
 /**
  * The audio sink of an {@link InProcessSynthPlayerOutput}: it accepts no audio and
- * nobody plays from it, so it never reports played frames.
+ * nobody plays from it, so it never reports played frames and drops one-shots.
  * @internal
  */
 export class InProcessNullAudioSink implements ISynthAudioSink {
@@ -25,6 +25,8 @@ export class InProcessNullAudioSink implements ISynthAudioSink {
         this._epoch++;
         return this._epoch;
     }
+
+    public playOneShot(_samples: Float32Array, _frames: number, _fadeFrames: number): void {}
 }
 
 /**
@@ -68,6 +70,15 @@ export class InProcessSynthPlayerOutput implements ISynthPlayerOutput, SynthWork
         this.sampleRate = sampleRate;
         this._sink = sink ?? new InProcessNullAudioSink();
         this._startRequested = startOnConnect;
+    }
+
+    /**
+     * The bytes of the sound fonts the handler has loaded, in load order (kept for audio
+     * exports). They stay owned by the handler; callers copy them before transferring.
+     * @internal
+     */
+    public get loadedBankBuffers(): ArrayBuffer[] {
+        return this._handler.loadedBankBuffers;
     }
 
     public get onMessage(): ((msg: AlphaSynthWorkerMessage) => void) | null {

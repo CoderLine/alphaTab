@@ -3,6 +3,7 @@ package alphaTab.alphaSynth.platform
 import alphaTab.alphaSynth.player.ISynthAudioSink
 import alphaTab.core.ecmaScript.Float32Array
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -23,8 +24,13 @@ import kotlin.math.min
  * what is audible and never decreases within an epoch. The reports of a flush and of a fade are not
  * delayed: a pause or seek resumes after every frame the device was handed.
  *
- * Threading: [writableFrames], [write], [commit], [flush] and [tryTakeReport] are called on the
- * synthesis thread only, [read] on the audio thread only. Frame counters are volatile; flushes
+ * One-shots ([playOneShot]) are mixed into the output after the ring copy, also while the ring is
+ * empty. They are never counted as played, belong to no epoch and are not touched by flushes; a
+ * new one replaces the sounding one, which fades out. The producer hands a one-shot over through a
+ * single pending slot that [read] swaps out.
+ *
+ * Threading: [writableFrames], [write], [commit], [flush], [playOneShot] and [tryTakeReport] are
+ * called on the synthesis thread only, [read] on the audio thread only. Frame counters are volatile; flushes
  * travel as an ordered linked list of immutable requests allocated by the producer; reports travel
  * in a fixed ring. [read] never blocks and never allocates.
  *
@@ -49,6 +55,17 @@ internal class SpscAudioSink(sampleRate: Double, bufferTimeMilliseconds: Double)
         @Volatile
         var next: FlushRequest? = null
     }
+
+    private class OneShot(val data: FloatArray, val frames: Int, val fadeFrames: Int)
+
+    // One-shot slot, producer -> audio thread, and the consumer's one-shot state.
+    private val _pendingOneShot = AtomicReference<OneShot?>(null)
+    private var _oneShot: OneShot? = null
+    private var _oneShotPos = 0
+    private var _oneShotFadeOut: OneShot? = null
+    private var _fadeOutPos = 0
+    private var _fadeOutRemaining = 0
+    private var _fadeOutTotal = 0
 
     /** Ring size in stereo frames (the target buffer fill). */
     public val capacityFrames: Int
@@ -188,6 +205,10 @@ internal class SpscAudioSink(sampleRate: Double, bufferTimeMilliseconds: Double)
         return _producerEpoch.toDouble()
     }
 
+    override fun playOneShot(samples: Float32Array, frames: Double, fadeFrames: Double) {
+        _pendingOneShot.set(OneShot(samples.data, frames.toInt(), max(0, fadeFrames.toInt())))
+    }
+
     /**
      * Takes the oldest pending consumer report (synthesis thread) into [out] as
      * `[epoch, played]`. Reports arrive in the order the consumer produced them; the final count
@@ -254,6 +275,7 @@ internal class SpscAudioSink(sampleRate: Double, bufferTimeMilliseconds: Double)
         }
 
         _read = read
+        mixOneShot(buffer, offset, frames)
         _deviceFrames += frames
         val latency = outputLatencyFrames
         if (_fading) {
@@ -265,6 +287,57 @@ internal class SpscAudioSink(sampleRate: Double, bufferTimeMilliseconds: Double)
         }
         if (signal) {
             dataConsumed?.invoke()
+        }
+    }
+
+    private fun mixOneShot(buffer: FloatArray, offset: Int, frames: Int) {
+        val pending = _pendingOneShot.getAndSet(null)
+        if (pending != null) {
+            val current = _oneShot
+            val left = if (current != null) current.frames - _oneShotPos else 0
+            if (current != null && left > 0 && pending.fadeFrames > 0) {
+                _oneShotFadeOut = current
+                _fadeOutPos = _oneShotPos
+                _fadeOutRemaining = min(left, pending.fadeFrames)
+                _fadeOutTotal = pending.fadeFrames
+            } else {
+                _oneShotFadeOut = null
+            }
+            _oneShot = if (pending.frames > 0) pending else null
+            _oneShotPos = 0
+        }
+
+        val fading = _oneShotFadeOut
+        if (fading != null) {
+            val n = min(frames, _fadeOutRemaining)
+            var src = _fadeOutPos * 2
+            var dst = offset
+            var remaining = _fadeOutRemaining
+            for (k in 0 until n) {
+                remaining--
+                val gain = remaining.toFloat() / _fadeOutTotal
+                buffer[dst++] += fading.data[src++] * gain
+                buffer[dst++] += fading.data[src++] * gain
+            }
+            _fadeOutPos += n
+            _fadeOutRemaining = remaining
+            if (remaining <= 0) {
+                _oneShotFadeOut = null
+            }
+        }
+
+        val oneShot = _oneShot
+        if (oneShot != null) {
+            val n = min(frames, oneShot.frames - _oneShotPos)
+            var src = _oneShotPos * 2
+            var dst = offset
+            for (k in 0 until n * 2) {
+                buffer[dst++] += oneShot.data[src++]
+            }
+            _oneShotPos += n
+            if (_oneShotPos >= oneShot.frames) {
+                _oneShot = null
+            }
         }
     }
 
