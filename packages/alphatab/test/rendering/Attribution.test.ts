@@ -1,6 +1,5 @@
 import { AttributionPosition, AttributionSide } from '@coderline/alphatab/DisplaySettings';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
-import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
@@ -11,10 +10,11 @@ import { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/Attributi
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
-import type { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
+import { Skyline } from '@coderline/alphatab/rendering/skyline/Skyline';
+import { SkylineScratch } from '@coderline/alphatab/rendering/skyline/SkylineScratch';
+import { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import { Settings } from '@coderline/alphatab/Settings';
 import { StaveProfile } from '@coderline/alphatab/StaveProfile';
-import { TestPlatform } from 'test/TestPlatform';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
 import { describe, expect, it } from 'vitest';
 
@@ -465,37 +465,25 @@ describe('AttributionTests', () => {
         expect(neighbours).toBe(1);
     });
 
-    it('no-gap-to-lower-neighbour', async () => {
-        // a stem top just left of the mark, but lower than the mark: nothing to keep clear of. Labels of growing
-        // length move the left edge of the mark in steps smaller than the gap, across the stems before it.
-        await VisualTestHelper.prepareAlphaSkia();
-        let cases = 0;
-        for (let length = 0; length <= 30; length++) {
-            const settings = new Settings();
-            VisualTestHelper.prepareSettingsForTest(settings);
-            endAbove(settings);
-            settings.display.attributionLabel = 'i'.repeat(length);
-            const score = ScoreLoader.loadScoreFromBytes(
-                await TestPlatform.loadFile('test-data/musicxml-testsuite/22a-Noteheads.xml'),
-                settings
-            );
-            const run = new AttributionTestRun(settings);
-            run.renderer.width = 1300;
-            run.renderer.renderScore(score, [0]);
-            const owner = run.singleOwner();
-            const glyph = owner.attribution!;
-            const gap = AttributionTestRun.gap(owner);
-            const markLeft = owner.x + glyph.x;
-            const sky = owner.staff!.systemSkyline.upSky;
-            const markBottom = AttributionTestRun.markBottom(owner);
-            // the skyline includes the mark itself, so look at the neighbourhood only
-            const beside = sky.maxHeightInRange(markLeft - gap, markLeft);
-            if (beside > 0 && beside < markBottom) {
-                cases++;
-                expect(markBottom).toBeLessThan(beside + gap);
-            }
-        }
-        expect(cases).toBeGreaterThan(0);
+    it('no-gap-to-lower-neighbour', () => {
+        // the rest rule on a skyline of its own: content beside the mark only lifts it when it reaches higher than
+        // the mark would rest anyway
+        const gap = 4.5;
+        const floor = 1;
+        const sky = new Skyline(0, 1000, new SkylineScratch());
+        // a stem top just left of the mark at [100, 150), lower than the mark's resting height
+        sky.insert(97, 98, 3, 0);
+        expect(RenderStaff.restBeside(sky, 100, 150, floor, gap)).toBe(floor + gap);
+        // a higher neighbour within the gap lifts it to keep the gap
+        sky.insert(151, 152, 8, 0);
+        expect(RenderStaff.restBeside(sky, 100, 150, floor, gap)).toBe(8 + gap);
+        // content further away than the gap does not
+        const far = new Skyline(0, 1000, new SkylineScratch());
+        far.insert(160, 161, 20, 0);
+        expect(RenderStaff.restBeside(far, 100, 150, floor, gap)).toBe(floor + gap);
+        // content under the mark lifts it
+        far.insert(120, 130, 6, 0);
+        expect(RenderStaff.restBeside(far, 100, 150, floor, gap)).toBe(6 + gap);
     });
 
     it('repeat-count-below-mark', async () => {

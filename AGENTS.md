@@ -229,7 +229,7 @@ implement an accepted issue, the documentation is part of the change:
 
 ## Attribution watermark
 
-Scores rendered by alphaTab carry a small "♪ alphaTab" attribution in the first
+Scores rendered by alphaTab carry a small "♪ αlphαTab" attribution in the first
 system, by default at its end; settings change its position and add a label,
 but none removes it. Songs with up to 10 bars are rendered
 without it, unless more than 2 tracks are shown. It must stay visible in the

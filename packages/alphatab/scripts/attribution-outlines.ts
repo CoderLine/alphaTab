@@ -95,7 +95,8 @@ const textFont = await loadFont('font/noto-sans/NotoSans-Regular.otf');
 const markFont = await loadFont('font/bravura/Bravura.otf');
 
 const textUpm = textFont.unitsPerEm;
-const text = encode(textFont.getPath('alphaTab', 0, 0, textUpm, { kerning: true }));
+// the logo writes both a of "alpha" as the Greek letter alpha (U+03B1)
+const text = encode(textFont.getPath('\u03b1lph\u03b1Tab', 0, 0, textUpm, { kerning: true }));
 
 const markUpm = markFont.unitsPerEm;
 const markGlyph = markFont.charToGlyph(String.fromCodePoint(0xeca7));

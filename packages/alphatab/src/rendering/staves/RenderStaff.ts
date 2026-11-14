@@ -522,7 +522,7 @@ export class RenderStaff implements IStaffDisplayContext {
         const downSky = placement.systemSkyline.downSky;
         const floor = r.staffBottomClearance;
         const gap = r.smuflMetrics.oneStaffSpace * 0.5;
-        const rest = RenderStaff._restBeside(downSky, xStart, xStart + glyph.width, floor, gap);
+        const rest = RenderStaff.restBeside(downSky, xStart, xStart + glyph.width, floor, gap);
         const reserved = Math.max(downSky.maxHeight(), this.bottomOverflow, floor);
         const fitsBelow = rest + glyph.height <= reserved + 0.01;
         if (side === AttributionSide.Automatic && natural === AttributionSide.Below && !fitsBelow && glyph.fitsAbove) {
@@ -562,12 +562,12 @@ export class RenderStaff implements IStaffDisplayContext {
     ): number {
         const xEnd = xStart + glyph.width;
         const gap = r.smuflMetrics.oneStaffSpace * 0.5;
-        const rest = RenderStaff._restBeside(placement.systemSkyline.upSky, xStart, xEnd, r.staffTopClearance, gap);
+        const rest = RenderStaff.restBeside(placement.systemSkyline.upSky, xStart, xEnd, r.staffTopClearance, gap);
         return Math.min(rest, placement.freeAbove(this, xStart, xEnd, glyph.height, gap, r.staffTopClearance));
     }
 
     /** The lowest distance from the staff at which a box over `[xStart, xEnd)` clears the skyline by `gap`. */
-    private static _restBeside(sky: Skyline, xStart: number, xEnd: number, floor: number, gap: number): number {
+    public static restBeside(sky: Skyline, xStart: number, xEnd: number, floor: number, gap: number): number {
         let rest = Math.max(sky.maxHeightInRange(xStart, xEnd), floor) + gap;
         // marks beside it which reach out next to it keep the same gap horizontally
         const beside = Math.max(sky.maxHeightInRange(xStart - gap, xStart), sky.maxHeightInRange(xEnd, xEnd + gap));

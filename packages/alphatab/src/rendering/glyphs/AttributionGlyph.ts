@@ -7,7 +7,7 @@ import type { ScrambledPath } from '@coderline/alphatab/rendering/utils/Scramble
 import type { TextMeasures } from '@coderline/alphatab/rendering/utils/TextMeasures';
 
 /**
- * The "♪ alphaTab" attribution with an optional label in front of it. `x`/`y` are the renderer-local top-left of
+ * The "♪ αlphαTab" attribution with an optional label in front of it. `x`/`y` are the renderer-local top-left of
  * the box holding logo and label. The logo is filled together with the staff lines of the bar carrying it; the
  * label is painted separately, as ordinary text, by another bar ({@link BarRendererBase.attributionLabel}).
  *

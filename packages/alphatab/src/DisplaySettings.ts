@@ -63,7 +63,7 @@ export enum AttributionSide {
 /**
  * The display settings control how the general layout and display of alphaTab is done.
  * @remarks
- * The "♪ alphaTab" attribution in the rendered score cannot be turned off. Its position and an optional label are
+ * The "♪ αlphαTab" attribution in the rendered score cannot be turned off. Its position and an optional label are
  * configurable ({@link attributionPosition}, {@link attributionSide}, {@link attributionLabel}). It must stay visible
  * in the rendered output; removing, hiding, covering or cropping it requires permission from the alphaTab
  * maintainers, see [Attribution](https://alphatab.net/docs/attribution).
@@ -553,7 +553,7 @@ export class DisplaySettings {
     public systemsLayoutMode: SystemsLayoutMode = SystemsLayoutMode.Automatic;
 
     /**
-     * Where in the first system the "♪ alphaTab" attribution is placed.
+     * Where in the first system the "♪ αlphαTab" attribution is placed.
      * @since 1.10.0
      * @category Display
      * @defaultValue `AttributionPosition.FirstSystemEnd`
@@ -565,7 +565,7 @@ export class DisplaySettings {
     public attributionPosition: AttributionPosition = AttributionPosition.FirstSystemEnd;
 
     /**
-     * On which side of the first system the "♪ alphaTab" attribution is placed.
+     * On which side of the first system the "♪ αlphαTab" attribution is placed.
      * @since 1.10.0
      * @category Display
      * @defaultValue `AttributionSide.Automatic`
@@ -573,7 +573,7 @@ export class DisplaySettings {
     public attributionSide: AttributionSide = AttributionSide.Automatic;
 
     /**
-     * A text shown in front of the "♪ alphaTab" attribution, for example `rendered by`.
+     * A text shown in front of the "♪ αlphαTab" attribution, for example `rendered by`.
      * @since 1.10.0
      * @category Display
      * @defaultValue `""`
