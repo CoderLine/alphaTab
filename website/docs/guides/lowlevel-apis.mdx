@@ -221,7 +221,9 @@ SaveToFile(midiFile);
 
 ## Playing MIDI files {#playing-files}
 
-alphaTab's synthesizer, alphaSynth, plays SoundFont 2 and SoundFont 3 files and runs behind the player of the API object. Since 1.10 there is no public class that creates a synthesizer on its own: the `AlphaSynth` class of earlier versions and its outputs (`AlphaSynthWebWorkerApi`, `AlphaSynthAudioWorkletOutput`, `NAudioSynthOutput` and the others) are removed.
+alphaTab's synthesizer, alphaSynth, plays SoundFont 2 and SoundFont 3 files and runs behind the player of the API object. The player of the API is the recommended way to play MIDI files: it synthesizes in a Web Worker or a thread of its own and plays through the platform's audio device. Without an API object, the deprecated `AlphaSynth` class described [below](#alphasynth) remains.
+
+### With the API object
 
 To play a `MidiFile` that you generated yourself, use the player of an API instance. [`api.player`](/docs/reference/api/player) is an `IAlphaSynth`: load a SoundFont and the MIDI file into it and start playback once [`playerReady`](/docs/reference/api/playerready) fires. Loading a score into the same API instance replaces the MIDI file with the one alphaTab generates for the score. To render a song to audio samples instead, use [`api.exportAudio`](/docs/reference/api/exportaudio).
 
@@ -258,6 +260,92 @@ var soundFont = /* Load the SoundFont as Uint8Array here */;
 api.PlayerReady.On(() => api.Player!.Play());
 api.Player!.LoadSoundFont(soundFont, false);
 api.Player!.LoadMidiFile(midiFile);
+```
+
+</TabItem>
+</Tabs>
+
+### Without the API object (deprecated) {#alphasynth}
+
+[`AlphaSynth`](/docs/reference/types/synth/alphasynth) is the synthesizer class of alphaTab 1.9 and earlier. Since 1.10 it is deprecated and runs the new engine in the thread that uses it, without a worker. It plays through an [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) that you pass to the constructor: the synthesizer renders audio whenever the output fires `sampleRequest`, passes it to the output's `addSamples`, and moves its position by the frames the output reports through `samplesPlayed`. The class is not thread-safe. alphaTab ships one such output, `NAudioSynthOutput` for .NET on Windows. On the web and on Android you implement the output yourself, because the Web Audio and Android outputs of 1.9 are removed.
+
+`AlphaSynth.exportAudio` returns an [`IAlphaSynthAudioExporter`](/docs/reference/types/synth/ialphasynthaudioexporter) whose `render` call synthesizes the requested milliseconds synchronously in the calling thread and returns `undefined` at the end of the song. It needs neither a worker nor an audio device, so it renders audio headless, for example in Node.js or on a server. The output passed to the constructor can then be one that never becomes ready. On .NET and Android, the class `AlphaSynthAudioExporter` can also be used directly.
+
+<Tabs
+  defaultValue="js"
+  values={[
+    { label: 'JavaScript', value: 'js', },
+    { label: 'C#', value: 'cs', }
+  ]
+}>
+<TabItem value="js">
+
+```js
+const midiFile = /* Load score and convert it to midi here */;
+const soundFont = /* Load the SoundFont as Uint8Array here */;
+
+// An output without audio device, enough for exports
+class NoOpEmitter {
+    on(listener) { return () => {}; }
+    off(listener) {}
+}
+class NoAudioOutput {
+    sampleRate = 44100;
+    ready = new NoOpEmitter();
+    samplesPlayed = new NoOpEmitter();
+    sampleRequest = new NoOpEmitter();
+    open(bufferTimeInMilliseconds) {}
+    play() {}
+    pause() {}
+    destroy() {}
+    activate() {}
+    addSamples(samples) {}
+    resetSamples() {}
+    async enumerateOutputDevices() { return []; }
+    async setOutputDevice(device) {}
+    async getOutputDevice() { return null; }
+}
+
+const synth = new alphaTab.synth.AlphaSynth(new NoAudioOutput(), 500);
+const options = new alphaTab.synth.AudioExportOptions();
+options.sampleRate = 44100;
+options.soundFonts = [soundFont];
+
+const exporter = synth.exportAudio(options, midiFile, [], new Map());
+const chunks = [];
+for (let chunk = exporter.render(500); chunk !== undefined; chunk = exporter.render(500)) {
+    chunks.push(chunk.samples); // interleaved stereo float samples
+}
+synth.destroy();
+```
+
+</TabItem>
+<TabItem value="cs">
+
+```cs
+var midiFile = /* Load score and convert it to midi here */;
+var soundFont = /* Load the SoundFont as Uint8Array here */;
+
+// Playback through DirectSound (AlphaTab.Windows). NAudioSynthOutput raises
+// SampleRequest on NAudio's playback thread, so the audio is rendered there.
+#pragma warning disable CS0618 // AlphaSynth and NAudioSynthOutput are obsolete
+var player = new AlphaTab.Synth.AlphaSynth(new AlphaTab.NAudioSynthOutput(), 500);
+player.ReadyForPlayback.On(() => player.Play());
+player.LoadSoundFont(soundFont, false);
+player.LoadMidiFile(midiFile);
+
+// Headless export, synchronous in the calling thread
+var options = new AlphaTab.Synth.AudioExportOptions();
+options.SampleRate = 44100;
+var exporter = new AlphaTab.Synth.AlphaSynthAudioExporter(options);
+exporter.LoadSoundFont(soundFont);
+exporter.LoadMidiFile(midiFile);
+exporter.Setup();
+for (var chunk = exporter.Render(500); chunk != null; chunk = exporter.Render(500))
+{
+    Write(chunk.Samples); // interleaved stereo float samples
+}
+#pragma warning restore CS0618
 ```
 
 </TabItem>

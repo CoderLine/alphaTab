@@ -63,7 +63,7 @@ api.scoreLoaded.on(async () => {
 
 `AudioExportOptions` mirrors the runtime mixer, but with export-specific defaults:
 
-- `soundFonts` — SF2 buffers to load into the offline synth. If omitted, the exporter reuses whatever the current synthesizer already has loaded.
+- `soundFonts` — SoundFont buffers (SF2 or SF3) to load into the offline synth. If omitted, the exporter reuses whatever the current synthesizer already has loaded.
 - `sampleRate` — output rate in Hz. Defaults to `44100`.
 - `masterVolume`, `metronomeVolume` — mix knobs applied to the offline synth. Metronome defaults to `0`; enable it to bake the click into the render.
 - `playbackRange` — limit the export to a tick range. Omit for the whole song.
@@ -82,3 +82,4 @@ Hand the chunks to a codec library (LAME, OggEncoder, Opus) instead when you wan
 - [Backing-track audio](/docs/features/play-sync/backing-track-audio) — combine exported audio with sync points for hybrid playback.
 - [`AlphaTabApi.exportAudio`](/docs/reference/api/exportaudio) and the [`player.playerMode`](/docs/reference/settings/player/playermode) that has to be enabled for it.
 - [`AudioExportOptions`](/docs/reference/types/synth/audioexportoptions), [`AudioExportChunk`](/docs/reference/types/synth/audioexportchunk), and [`IAudioExporter`](/docs/reference/types/synth/iaudioexporter) in the API reference.
+- [Low-level APIs](/docs/guides/lowlevel-apis#alphasynth) — rendering audio without an API object, for example in Node.js or on a server.

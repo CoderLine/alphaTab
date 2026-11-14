@@ -31,7 +31,7 @@ Two very different UIs move the same playhead: a chapter-marker list that jumps 
 
 ## The position event
 
-`playerPositionChanged` fires on every internal tick update. The event args carry `currentTick`, `endTick`, `currentTime`, `endTime`, and an `isSeek` flag that distinguishes an ordinary time step from a jump you (or another handler) triggered.
+`playerPositionChanged` fires after every seek and, during synthesized playback, every 50 ms of played audio; with a backing track or external media it fires on every media time update. The event args carry `currentTick`, `endTick`, `currentTime`, `endTime`, and an `isSeek` flag that distinguishes an ordinary time step from a jump you (or another handler) triggered.
 
 Update the progress UI from the event; don't poll `tickPosition` on a timer.
 

@@ -4,7 +4,7 @@ title: v1.10
 
 ## 1.10.0
 
-This release replaces alphaTab's synthesizer. The new engine, alphaSynth, is written from scratch for alphaTab and follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9. It plays on the web, on .NET and on Android from the same code. The player API stays the same, but a few low-level types and hooks for custom integrations are removed, and playback sounds different. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecation and the changed behaviour.
+This release replaces alphaTab's synthesizer. The new engine, alphaSynth, is written from scratch for alphaTab and follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9. It plays on the web, on .NET and on Android from the same code. The player API stays the same. The low-level synthesizer classes of 1.9 are deprecated and run on the new engine, a few hooks for custom integrations are removed, and playback sounds different. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
 
 ### Player
 
@@ -12,10 +12,14 @@ This release replaces alphaTab's synthesizer. The new engine, alphaSynth, is wri
 
 alphaTab still turns the score into MIDI and plays it with a SoundFont, but the synthesizer that renders the audio is new. Compared with 1.9 it adds:
 
-* the SoundFont 2 modulators, including the ten default modulators of the specification, so velocity, the modulation wheel, channel pressure and the other controllers shape the sound as the SoundFont author intended;
-* reverb and chorus. Every channel starts with the GS default reverb send, so playback sounds less dry than in 1.9;
-* portamento, the sostenuto pedal and the GM and GS system messages: GM and GS reset, the GS reverb and chorus types and the GS drum channel assignment;
-* 24-bit samples of SoundFont 2.04 files.
+* the SoundFont 2 modulators, including the ten default modulators of the specification, so velocity and the controllers shape the sound as the SoundFont author intended;
+* reverb, chorus and a delay. Every channel starts with the GS default reverb send, so playback sounds less dry than in 1.9;
+* volume and modulation envelopes that are computed for every sample, with the decay and release shapes of the specification;
+* the sustain, sostenuto and soft pedals, the modulation wheel, portamento and the sound controllers 71 to 78;
+* voice stealing: when many notes sound at the same time, alphaSynth reuses released and quiet voices, up to 512 voices;
+* 24-bit samples of SoundFont 2.04 files. SoundFont 2 samples are no longer copied when the SoundFont loads, which halves their memory.
+
+alphaTab's MIDI generator writes notes, program and bank changes, pitch bends, volume, pan and expression, so every score benefits from the modulators, the envelopes, the effects and the voice handling. The other controllers take effect in MIDI files that you build yourself and load into [`api.player`](/docs/reference/api/player). The engine also understands the GM and GS system exclusive messages, but alphaTab does not pass system exclusive events to the synthesizer.
 
 With SF3 SoundFonts, alphaTab decodes only the instruments the song uses, in small steps in the background that keep the player responsive.
 
@@ -28,6 +32,8 @@ The synthesizer is part of alphaTab's core bundle. There is no separate package 
 #### player: synthesis in a worker, without SharedArrayBuffer
 
 In the browser, alphaSynth renders the audio in a Web Worker and sends it straight to the Audio Worklet over a message channel. The page only passes control messages, so a busy main thread no longer starves the audio. No `SharedArrayBuffer` is involved, so the page needs no cross-origin isolation. Where Audio Worklets are not available, for example outside a secure context, alphaTab falls back to a ScriptProcessor, as [`player.outputMode`](/docs/reference/settings/player/outputmode) describes. On .NET and Android, the synthesizer runs on a thread of its own and the audio device pulls the audio from a lock-free buffer.
+
+In backing-track and external-media mode, no audio is synthesized, and alphaTab starts no worker or thread: it follows the media on the calling thread, as in 1.9.
 
 #### player: performance
 
@@ -50,9 +56,9 @@ Each budget is the value measured on the development machine (Intel Core Ultra 7
 
 #### player: bundle size
 
-With the new synthesizer, the minified core bundle `alphaTab.core` is 1374 KiB, or 339 KiB with gzip and 275 KiB with Brotli. That is about 81 KiB more than in 1.9, or about 22 KiB with gzip. alphaSynth itself takes about 172 KiB of the minified bundle, or about 43 KiB with gzip. The old synthesizer is no longer part of it.
+With the new synthesizer, `alphaTab.core.min.mjs` in the npm package is 1240 KiB, or 325 KiB with gzip and 262 KiB with Brotli. That is 62 KiB more than in 1.9, or 21 KiB with gzip and 18 KiB with Brotli. All of the growth is the synthesizer: alphaSynth and alphaTab's code around it take 168 KiB of the minified file, where the old synthesizer took 104 KiB, and the rest of alphaTab has about the same size as in 1.9. The other bundles of the package, such as the UMD file `alphaTab.min.js`, grow by about the same amount.
 
-Both versions were measured the same way: the core bundle built and minified with esbuild for ES2022, compressed with gzip at level 9 and Brotli at quality 11. The files in the npm package are built differently, so their sizes differ from these numbers.
+The sizes compare the files of the published 1.9.0 package with a release build of 1.10, compressed with gzip at level 9 and Brotli at quality 11.
 
 ### Improvements & Bugfixes
 
@@ -64,37 +70,39 @@ Both versions were measured the same way: the core bundle built and minified wit
 
 #### Removed types and hooks
 
-The old synthesizer and its outputs are removed on all platforms.
+The old synthesizer engine and its outputs are removed on all platforms. The 1.9 classes that applications used directly are kept as deprecated classes on the new engine, see [Deprecations](#deprecations).
 
-* `alphaTab.synth.AlphaSynth`, `alphaTab.synth.AlphaSynthBase` and `alphaTab.synth.IAlphaSynthAudioExporter` are removed. They were part of the public typings on all platforms. Use the player of the API ([`api.player`](/docs/reference/api/player) and the playback methods of the API) and [`api.exportAudio`](/docs/reference/api/exportaudio) instead.
-* `AlphaSynthWebWorkerApi`, `AlphaSynthWebAudioOutputBase`, `AlphaSynthScriptProcessorOutput`, `AlphaSynthAudioWorkletOutput` and `CircularSampleBuffer` are removed from the `alphaTab.synth` namespace of the JavaScript bundle. They were not part of the typings, but code could reach them at runtime.
-* There is no longer a public way to create a synthesizer without the API object. The [low-level API guide](/docs/guides/lowlevel-apis#playing-files) describes what remains.
-* The Audio Worklet processor is registered under the name `'alphasynth'` instead of `'alphatab'`. This only matters if your code creates the worklet node itself or checks the registered name. The page, the worker and the worklet must load the same alphaTab version.
-* [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) stays for compatibility, but alphaTab no longer pushes samples through it: the synthesizer delivers its audio to the platform's audio device itself. Custom outputs that implemented `ISynthOutput` to receive samples no longer receive any.
+* `alphaTab.synth.AlphaSynthBase` is removed on all platforms. Code that derived from it or overrode its protected members (`sequencer`, `synthesizer`, `onSampleRequest`, `checkForFinish` and the others) no longer compiles. Plain use of [`AlphaSynth`](/docs/reference/types/synth/alphasynth) still works.
+* `AlphaSynthWebWorkerApi`, `AlphaSynthWebAudioOutputBase`, `AlphaSynthScriptProcessorOutput`, `AlphaSynthAudioWorkletOutput` and `CircularSampleBuffer` are removed from the `alphaTab.synth` namespace of the JavaScript bundle. They were not part of the typings, but code could reach them at runtime. alphaTab ships no Web Audio output for the deprecated `AlphaSynth`; on the web it plays through an [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) that you provide.
+* The Audio Worklet processor is registered under the name `'alphasynth'` instead of `'alphatab'`, and the messages between the page, the synthesis worker and the worklet are new. This only matters if your code creates the worklet node itself, checks the registered name or posts messages to the worker. The page, the worker and the worklet must load the same alphaTab version.
+* In synthesized playback, [`api.player.output`](/docs/reference/types/synth/ialphasynth#output) no longer receives the audio: the synthesizer delivers it to the platform's audio device itself. alphaTab does not call its `addSamples`, its `samplesPlayed` and `sampleRequest` events never fire, and on the web it is no longer the Web Audio output object, so it does not lead to the `AudioContext`. Custom outputs that implemented [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) to receive samples, and code that captured the played audio by wrapping `addSamples`, no longer receive any. Only the deprecated `AlphaSynth` pushes samples into an `ISynthOutput`.
 
 #### Custom UI facades
 
-* [`IUiFacade`](/docs/reference/types/platform/iuifacade) has a new member `createExternalMediaPlayer(): IAlphaSynth | null`, which creates the player for [`PlayerMode.EnabledExternalMedia`](/docs/reference/types/playermode). Custom facades must implement it. Return `null` if your host does not support external media; alphaTab then runs without a player in that mode. The facades that ship with alphaTab implement it. See [Custom UI facade](/docs/features/extend/custom-ui-facade#playback).
+* [`IUiFacade`](/docs/reference/types/platform/iuifacade) has a new member `createExternalMediaPlayer(): IAlphaSynth | null`, which creates the player for [`PlayerMode.EnabledExternalMedia`](/docs/reference/types/playermode). Custom facades must implement it. Return `null` if your host does not support external media; alphaTab then runs without a player in that mode. In JavaScript, a facade without the member fails with a `TypeError` when the player mode switches to external media. The facades that ship with alphaTab implement it. See [Custom UI facade](/docs/features/extend/custom-ui-facade#playback).
 * .NET: `ManagedUiFacade.CreateSynthOutput()` is removed. A facade that derives from `ManagedUiFacade` overrides the new `protected virtual ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)` instead and returns a device that pulls the audio from `sink`. Without an override, the player runs but plays no sound. The WinForms and WPF facades return a DirectSound device. See [NAudio (.NET)](/docs/features/play-sync/naudio-net#custom-audio-device).
-* .NET: `NAudioSynthOutput` is removed. The WinForms and WPF controls play through NAudio's DirectSound output as before; there is nothing to change if you use them.
 * Android: the old audio output classes (`AndroidSynthOutput`, `AndroidAudioWorker` and the synthesizer worker thread) are removed. They were internal, so no public Kotlin API changes apart from the removed types above.
 
 #### Deprecations
 
-The deprecated member still works.
+The deprecated types still work and run on the new engine. The deprecated setting is still accepted but has no effect.
 
-* [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) has no effect. The synthesizer reports the played position itself. The setting stays so that existing settings objects and JSON configurations remain valid.
+* [`AlphaSynth`](/docs/reference/types/synth/alphasynth) is deprecated. It keeps the 1.9 constructor `new AlphaSynth(output, bufferTimeInMilliseconds)` and runs the new engine in the calling thread, without a worker. It opens the given [`ISynthOutput`](/docs/reference/types/synth/isynthoutput), renders the audio whenever the output fires `sampleRequest`, passes it to `addSamples`, and moves the position by the frames the output reports through `samplesPlayed`. `isReady` and `state` are read-only, as [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth) declares them. Use the player of the API ([`api.player`](/docs/reference/api/player) and the playback methods of the API) instead.
+* [`IAlphaSynthAudioExporter`](/docs/reference/types/synth/ialphasynthaudioexporter), which `AlphaSynth.exportAudio` returns, and the class `AlphaSynthAudioExporter` (public on .NET and Android) are deprecated. They render synchronously in the calling thread and need neither an API object, a worker nor an audio device, so audio can again be rendered headless, for example in Node.js or on a server. Use [`api.exportAudio`](/docs/reference/api/exportaudio) where an API object exists. The [low-level API guide](/docs/guides/lowlevel-apis#playing-files) shows both.
+* .NET: `NAudioSynthOutput` is deprecated. It is the `ISynthOutput` that plays the deprecated `AlphaSynth` through DirectSound on Windows. The WinForms and WPF controls do not use it; they play through their own DirectSound device, and there is nothing to change if you use them.
+* [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) has no effect. The synthesizer reports the played position itself, at a fixed interval of 50 ms of played audio, so [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) fires about 20 times per second during playback. In 1.9 the Audio Worklet output followed the setting (10 ms by default), and the ScriptProcessor, NAudio and Android outputs reported once per audio buffer. The beat cursor still moves smoothly, because alphaTab animates it between the updates. The setting stays so that existing settings objects and JSON configurations remain valid.
 
 #### Behaviour changes
 
 * Playback and exported audio sound different with the same SoundFont, mainly because of the modulators, the default reverb and the new volume envelope. The peak level of an exported song can differ; on our test song it is lower than in 1.9.
 * A released note ends once it has faded by 71 dB, not at the 96 dB of the SoundFont specification. An automatic check on five songs, with and without effects, confirms that the difference is far below what can be heard: it peaks below −60 dBFS, and in every short window it stays at least 30 dB below the music or below −90 dBFS.
 * Bank select messages keep their meaning from 1.9: alphaTab writes 14-bit bank numbers (CC 0 and CC 32), and percussion stays on bank 128.
-* In backing-track and external-media mode, alphaTab runs a synthesis worker (on .NET and Android a thread) that plays no audio. It keeps the position, the beat cursor and the MIDI events in step with the media.
-* [`player.outputMode`](/docs/reference/settings/player/outputmode): `PlayerOutputMode.WebAudioAudioWorklets` uses the Audio Worklet where the browser offers it and otherwise the ScriptProcessor; `PlayerOutputMode.WebAudioScriptProcessor` always uses the ScriptProcessor. In both modes, the audio is rendered in the worker.
+* On the web, the synthesizer keeps about half of [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds) rendered ahead of the playback position. On .NET and Android, the buffer time is the size of the buffer between the synthesis thread and the audio device; the 1.9 NAudio output buffered four times the setting.
+* Backing-track and external-media mode work as in 1.9: when the backing track or your code reports a new media time, the position has moved and [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) has fired by the time the call returns, and the players report their current state, position and playback range to new subscribers at once. Two things are new. [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) now fires in these modes, which in 1.9 it did not. When the backing track plays to its end, the player stops; external media has no end signal, as in 1.9. A media time update that lies more than 100 ms (multiplied by the playback speed) after the previous one counts as a seek: `playerPositionChanged` reports `isSeek`, and the MIDI events in between are not reported. If you drive external media, report its time about every 50 ms during playback, as the [video sync](/docs/features/play-sync/video-sync) page describes.
+* [`player.outputMode`](/docs/reference/settings/player/outputmode) behaves as in 1.9. Only the check whether the browser offers Audio Worklets is stricter: besides a secure context and `AudioWorkletNode`, the audio context must provide `audioWorklet`, otherwise alphaTab uses the ScriptProcessor.
 * .NET outside Windows: the render engine `"gdi"` is no longer registered, because System.Drawing works only on Windows on .NET 6 and later. A setting that asks for `"gdi"` falls back to the default render engine.
 
 #### Package changes
 
 * NuGet: the `AlphaTab` package targets `netstandard2.0` and `net8.0`. Apps on .NET 8 and later get the `net8.0` build, which relies on the span and memory APIs built into the platform. The `netstandard2.0` build, which .NET Framework, .NET versions before 8, Mono and Unity use, depends on `System.Memory` (and with it on `System.Runtime.CompilerServices.Unsafe`) in addition to `Microsoft.CSharp`. The `net8.0` build needs neither.
-* Android: the AAR grows by about 18 % (5.3 MB to 6.3 MB), because it contains collection classes for integer and float values that the synthesizer's translated code uses.
+* Android: the AAR grows by about 9 % (4.9 MB to 5.4 MB). Most of the growth is the code of the new synthesizer; a smaller part are collection classes for integer and float values that the translated code uses.
