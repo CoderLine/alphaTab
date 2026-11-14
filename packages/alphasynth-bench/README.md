@@ -6,7 +6,7 @@ public `@coderline/alphasynth` exports.
 ## Release-end check (`src/check/release-end.mjs`)
 
 ```
-npm run check:release-end -w packages/alphasynth-bench               # exit 1 when a gate fails (~1 min)
+npm run check:release-end -w packages/alphasynth-bench               # exit 1 when a gate fails (~1.5 min)
 npm run check:release-end -w packages/alphasynth-bench -- --song <file.mid> --json <out.json>
 ```
 
@@ -21,13 +21,16 @@ and off, and requires for every render:
 | b    | deviation energy relative to the reference signal                      | ≤ −80 dB                                         |
 | c    | per 2048-frame window, deviation energy (approximate masked threshold) | ≥ 30 dB below the window's signal, or < −90 dBFS |
 
-Songs: `nightwish.gp5`, the first track of `canon.gp5` and `Dichterliebe01.xml` from
-`packages/alphatab/test-data` (converted through alphaTab's importer and MIDI generator), plus
-`main-code` (`korp-main-code.mid`) and `theme-song` (`nene-theme-song-8bit.mid`) from
-[`test-data`](test-data/README.md).
+Songs, all from [`test-data`](test-data/README.md): `fight-harder` (`r0rque-fight-harder.mid`, 16
+channels with drums), the distortion guitar of `resprenselessness` (`korp-resprenselessness.mid`,
+channel 2 only), `dichterliebe-01` (`openscore-dichterliebe-01.mxl`, voice and piano with sustain
+pedal, converted through alphaTab's importer and MIDI generator), `main-code` (`korp-main-code.mid`)
+and `theme-song` (`nene-theme-song-8bit.mid`).
 The check renders with `FluidR3Mono_GM.sf3`, decoding the presets each song selects first. At 71 dB
-the narrowest margins are 0.9 dB (gate b, `main-code` with effects) and 4.6 dB (gate c, end of
-`main-code` without effects); at 70 dB gate b fails (`main-code` with effects, −79.9 dB).
+the narrowest margins are 0.2 dB (gate b, `resprenselessness` solo, −80.2 dB with and without
+effects) and 1.3 dB (gate c, end of `fight-harder` without effects); at 70 dB gate b fails
+(`resprenselessness` solo, −79.3 dB with and without effects, and `main-code` with effects,
+−79.9 dB).
 
 ## Node real-time-factor bench (`src/node/rtf.bench.ts`)
 

@@ -18,19 +18,21 @@ const repo = resolve(here, '../../../..');
 const bench = resolve(here, '../..');
 const alphasynthSrc = resolve(repo, 'packages/alphasynth/src');
 const bankPath = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
-const testData = resolve(repo, 'packages/alphatab/test-data');
 const benchData = resolve(bench, 'test-data');
 
 const REFERENCE_END_CB = 960;
 const GATE = { peakDbfs: -60, errDb: -80, window: 2048, belowSignalDb: 30, absoluteDbfs: -90 };
 
-/** Scores converted through alphaTab, then the bench MIDI files. */
+/**
+ * The bench test-data songs: scores are converted through alphaTab (`track` < 0: all tracks), MIDI files
+ * play all channels or only `channel` (0-based).
+ */
 const SONGS = [
-    { name: 'nightwish.gp5', score: resolve(testData, 'guitarpro5/nightwish.gp5'), track: -1 },
-    { name: 'canon.gp5 (solo)', score: resolve(testData, 'guitarpro5/canon.gp5'), track: 0 },
-    { name: 'Dichterliebe01.xml', score: resolve(testData, 'musicxml-samples/Dichterliebe01.xml'), track: -1 },
-    { name: 'main-code', midi: resolve(benchData, 'korp-main-code.mid') },
-    { name: 'theme-song', midi: resolve(benchData, 'nene-theme-song-8bit.mid') }
+    { name: 'fight-harder', midi: resolve(benchData, 'r0rque-fight-harder.mid'), channel: -1 },
+    { name: 'resprenselessness (solo)', midi: resolve(benchData, 'korp-resprenselessness.mid'), channel: 1 },
+    { name: 'dichterliebe-01', score: resolve(benchData, 'openscore-dichterliebe-01.mxl'), track: -1 },
+    { name: 'main-code', midi: resolve(benchData, 'korp-main-code.mid'), channel: -1 },
+    { name: 'theme-song', midi: resolve(benchData, 'nene-theme-song-8bit.mid'), channel: -1 }
 ];
 
 async function bundle(outfile, endCb) {
@@ -133,7 +135,7 @@ async function main(argv) {
     for (let i = 0; i < argv.length; i++) {
         if (argv[i] === '--song') {
             const p = resolve(argv[++i] ?? '');
-            songs.push({ name: basename(p), midi: p });
+            songs.push({ name: basename(p), midi: p, channel: -1 });
         } else if (argv[i] === '--json') {
             jsonOut = resolve(argv[++i] ?? '');
         } else {
@@ -161,8 +163,9 @@ async function main(argv) {
                 ? reference.scoreToMidi(new Uint8Array(readFileSync(input)), song.track).slice().buffer
                 : readAb(input);
             for (const effects of [false, true]) {
-                const ref = reference.renderSong(bank.slice(0), midi, effects);
-                const cur = current.renderSong(bank.slice(0), midi, effects);
+                const channel = song.channel ?? -1;
+                const ref = reference.renderSong(bank.slice(0), midi, effects, channel);
+                const cur = current.renderSong(bank.slice(0), midi, effects, channel);
                 const m = compare(ref.samples, cur.samples, current.SAMPLE_RATE);
                 const row = {
                     song: song.name,
@@ -174,7 +177,7 @@ async function main(argv) {
                 rows.push(row);
                 const f = x => (Number.isFinite(x) ? x.toFixed(1) : String(x));
                 console.log(
-                    `${row.pass ? 'pass' : 'FAIL'}  ${song.name.padEnd(20)} fx ${effects ? 'on ' : 'off'}` +
+                    `${row.pass ? 'pass' : 'FAIL'}  ${song.name.padEnd(24)} fx ${effects ? 'on ' : 'off'}` +
                         `  peak ${f(m.peakDbfs)} dBFS  errDb ${f(m.errDb)} dB` +
                         `  worst window ${f(m.worstWindowMarginDb)} dB @ ${m.worstWindowAtS.toFixed(2)} s` +
                         `  voice time -${row.voiceSecondsSavedPct} %`

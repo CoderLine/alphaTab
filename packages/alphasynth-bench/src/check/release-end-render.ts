@@ -43,15 +43,19 @@ export function scoreToMidi(score: Uint8Array, track: number): Uint8Array {
 
 /**
  * Renders `midi` through a fresh synthesizer; `effects` selects GS reverb Hall 2 + chorus 1 or no effects.
- * SF3 presets the song selects are decoded before rendering.
+ * `channel` >= 0 plays only the notes of that MIDI channel (0-based). SF3 presets the song selects are
+ * decoded before rendering.
  */
-export function renderSong(bank: ArrayBuffer, midi: ArrayBuffer, effects: boolean): Rendered {
+export function renderSong(bank: ArrayBuffer, midi: ArrayBuffer, effects: boolean, channel: number): Rendered {
     const synth = new Synthesizer(SAMPLE_RATE);
     const info = synth.loadSoundBank(bank);
     synth.reset();
     synth.setReverbType(effects ? 4 : -1);
     synth.setChorusType(effects ? 0 : -1);
     const midiFile = MidiParser.parse(midi);
+    if (channel >= 0) {
+        midiFile.events = midiFile.events.filter(e => e.type !== 'noteOn' || e.channel === channel);
+    }
     if (synth.isSf3Bank(info.bankId)) {
         const decoder = new VorbisDecoder();
         for (const r of DecodeRequestPlanner.fromEvents(midiFile.events, midiFile.portCount, BankSelectMode.Gs)) {
