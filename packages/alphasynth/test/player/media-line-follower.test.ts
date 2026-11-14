@@ -61,6 +61,12 @@ class FollowerSimCase {
     public excludeMs: number = 1500;
     /** Song milliseconds per media millisecond, through two sync points (1: no sync points). */
     public songPerMedia: number = 1;
+    /** The media stands still after play until this clock time, then plays at its rate. */
+    public startDelayMs: number = 0;
+    /** Moments of the media's first reports after play; the regular reports follow one interval after the last. */
+    public startMoments: Array<number> = [];
+    /** The media times of {@link startMoments}. */
+    public startValues: Array<number> = [];
 }
 
 /**
@@ -150,7 +156,9 @@ class FollowerSimulation {
         const pendingValue: Array<number> = [];
         let media = 0;
         let mediaRate = sc.mediaRate * (1 + sc.mediaDrift);
-        let nextReport = 0;
+        const scripted = sc.startMoments.length;
+        let scriptedIndex = 0;
+        let nextReport = scripted > 0 ? sc.startMoments[scripted - 1] + sc.intervalMs : 0;
         let nextTick = 0;
         let speedChanged = false;
         let seeked = false;
@@ -172,13 +180,18 @@ class FollowerSimulation {
                 follower.setLine(clock.line(t));
             }
             if (!stalled) {
-                media += mediaRate * dt;
+                media += mediaRate * Math.min(dt, Math.max(0, t + dt - sc.startDelayMs));
             }
             if (sc.seekAt > 0 && !seeked && t >= sc.seekAt) {
                 seeked = true;
                 media = sc.seekTo;
             }
             // reports, delivered after a random delay
+            while (scriptedIndex < scripted && sc.startMoments[scriptedIndex] <= t) {
+                pendingAt.push(t);
+                pendingValue.push(sc.startValues[scriptedIndex]);
+                scriptedIndex++;
+            }
             if (t >= nextReport) {
                 const value = sc.staircaseMs > 0 ? Math.floor(media / sc.staircaseMs) * sc.staircaseMs : media;
                 pendingAt.push(t + rng.next() * sc.jitterMs);
@@ -412,6 +425,20 @@ describe('MediaLineFollowerTests', () => {
         expectInSync(result);
         expect(result.waits).toBe(1);
         expect(result.starts).toBe(2);
+    });
+
+    it('a-media-starting-its-output-restarts-at-most-once', () => {
+        const sc = steady(50);
+        // an audio element in headless Chromium after play (recorded): 17.5 ms in the first 100 ms,
+        // then standing still until it plays from 167 ms on
+        sc.startMoments = [50.9, 100.7, 200.6, 250.7, 260.5, 300.7];
+        sc.startValues = [7.8, 17.5, 46.9, 84.2, 95.8, 128.2];
+        sc.startDelayMs = 167.35;
+        sc.settleMs = 1000;
+        const result = FollowerSimulation.run(sc);
+        expect(result.restarts).toBeLessThanOrEqual(1);
+        expect(result.starts).toBe(1);
+        expectInSync(result);
     });
 
     it('a-paused-line-waits', () => {

@@ -71,6 +71,8 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
     private _activated: boolean = false;
     private _device: SynthOutputDevice | null = null;
     private _deviceSet: boolean = false;
+    /** Counts the device requests, so an application can tell whether a later one arrived meanwhile. */
+    private _deviceGeneration: number = 0;
 
     /**
      * @param sampleRate The sample rate of the timeline's tick↔sample conversion.
@@ -178,9 +180,10 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
     public async setOutputDevice(device: SynthOutputDevice | null): Promise<void> {
         this._device = device;
         this._deviceSet = true;
+        this._deviceGeneration++;
         const renderer = this._renderer;
         if (renderer !== null) {
-            await renderer.setOutputDevice(device);
+            await this._applyLatestDevice(renderer);
         }
     }
 
@@ -421,9 +424,22 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
 
     private async _applyDevice(renderer: ISynthPlayerOutput): Promise<void> {
         try {
-            await renderer.setOutputDevice(this._device);
+            await this._applyLatestDevice(renderer);
         } catch (e) {
             Logger.warning('AlphaSynth', 'The output device could not be applied to the synthesizer', e);
+        }
+    }
+
+    /**
+     * Applies the latest requested device to `renderer`, again whenever a later request arrived
+     * while applying: applications run concurrently on some platforms, and the one finishing last
+     * decides the device.
+     */
+    private async _applyLatestDevice(renderer: ISynthPlayerOutput): Promise<void> {
+        let generation = -1;
+        while (generation !== this._deviceGeneration && renderer === this._renderer) {
+            generation = this._deviceGeneration;
+            await renderer.setOutputDevice(this._device);
         }
     }
 

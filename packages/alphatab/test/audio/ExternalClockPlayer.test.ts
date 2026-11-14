@@ -881,6 +881,28 @@ describe('ExternalClockPlayerTests', () => {
         rig.player.destroy();
     });
 
+    it('mixed-device-requests-end-on-the-latest-device-whichever-finishes-last', async () => {
+        const rig = createRig(false, true);
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        const renderer = rig.outputs.outputs[0];
+        renderer.heldDeviceCalls = 2;
+        const first = rig.player.setSynthesizerOutputDevice(
+            new SynthPlayerOutputDevice({ deviceId: 'speakers', label: 'Speakers', isDefault: false })
+        );
+        await renderer.deviceRequested(0);
+        const second = rig.player.setSynthesizerOutputDevice(
+            new SynthPlayerOutputDevice({ deviceId: 'headphones', label: 'Headphones', isDefault: false })
+        );
+        await renderer.deviceRequested(1);
+        // the later request finishes first, the earlier one last
+        renderer.releaseDevice(1);
+        await second;
+        renderer.releaseDevice(0);
+        await first;
+        expect(renderer.devices[renderer.devices.length - 1]).toBe('headphones');
+        rig.player.destroy();
+    });
+
     /**
      * Plays one media script and records what the user observes: positions, note-ons, states,
      * finishes and media seeks. With `drive` the renderer gets its messages and plays its audio
@@ -1120,8 +1142,33 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
 
     /** The calls of {@link activate}. */
     public activations: number = 0;
-    /** The ids of the devices set, `''` for the default device. */
+    /** The ids of the devices set, `''` for the default device, in the order the applications finished. */
     public readonly devices: string[] = [];
+    /** The first this many device applications finish only on {@link releaseDevice}. */
+    public heldDeviceCalls: number = 0;
+    private _deviceCalls: number = 0;
+    private readonly _deviceRequested: Promise<boolean>[] = [];
+    private readonly _resolveDeviceRequested: (() => void)[] = [];
+    private readonly _releaseDevice: (() => void)[] = [];
+
+    /** Resolves once the device application `index` (from 0) has started. */
+    public deviceRequested(index: number): Promise<boolean> {
+        this._deviceRequestSlot(index);
+        return this._deviceRequested[index];
+    }
+
+    /** Finishes the held device application `index`. */
+    public releaseDevice(index: number): void {
+        this._releaseDevice[index]();
+    }
+
+    private _deviceRequestSlot(index: number): void {
+        while (this._deviceRequested.length <= index) {
+            const requested = Promise.withResolvers<boolean>();
+            this._deviceRequested.push(requested.promise);
+            this._resolveDeviceRequested.push(() => requested.resolve(true));
+        }
+    }
 
     public activate(): void {
         this.activations++;
@@ -1133,6 +1180,17 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
     }
 
     public async setOutputDevice(device: SynthOutputDevice | null): Promise<void> {
+        const index = this._deviceCalls;
+        this._deviceCalls++;
+        this._deviceRequestSlot(index);
+        if (index < this.heldDeviceCalls) {
+            const released = Promise.withResolvers<boolean>();
+            this._releaseDevice.push(() => released.resolve(true));
+            this._resolveDeviceRequested[index]();
+            await released.promise;
+        } else {
+            this._resolveDeviceRequested[index]();
+        }
         this.devices.push(device ? device.deviceId : '');
     }
 

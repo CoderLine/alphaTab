@@ -48,8 +48,13 @@ export interface MediaLine {
  * requested speed is still followed. The measured rate survives seeks and restarts at a speed
  * change. Seeks requested by the player ({@link seek}) anchor the line at their target.
  *
- * After play or a seek the line moves once an observation shows the media advancing. When the
- * media stops advancing unannounced, {@link isMoving} turns false after {@link horizonMs}.
+ * After play, a seek or a stall the line moves once the media advances, since its previous change
+ * or the play or seek, at {@link MinStartRateFraction} of the line's rate or faster, or has
+ * advanced {@link MinToleranceMs} in all. A media starting its output may first report a few
+ * milliseconds and then stand still for up to 200 ms (an audio element in Chromium); until it
+ * advances at its rate the line stays at its latest time with the rate unchanged, so start-up
+ * progress neither puts the line ahead of the media nor enters the measured rate. When the media
+ * stops advancing unannounced, {@link isMoving} turns false after {@link horizonMs}.
  * Tolerance and horizon are one quantity: twice the median of the last eight intervals between
  * media changes, at least {@link MinToleranceMs} of media time, so a follower that ran on during a
  * stall is never further ahead than the tolerance. Free of platform dependencies; moments come
@@ -60,6 +65,8 @@ export interface MediaLine {
 export class MediaClock {
     /** Lower bound of the tolerance in media milliseconds. */
     public static readonly MinToleranceMs: number = 250;
+    /** Progress slower than this fraction of the line's rate after play, a seek or a stall is start-up progress. */
+    public static readonly MinStartRateFraction: number = 0.5;
     /** Number of intervals between media changes the median is taken over. */
     private static readonly _intervalCount: number = 8;
     /** Observations older than this (clock milliseconds) leave the rate window. */
@@ -74,8 +81,10 @@ export class MediaClock {
     private _lineId: number = 0;
     private _anchorMedia: number = 0;
     private _anchorMoment: number = 0;
-    /** Moment of the last play or seek; the media is expected to advance from then on. */
+    /** Moment of the last play or seek, or of the latest change while the line does not move; the media is expected to advance from then on. */
     private _armedMoment: number = 0;
+    /** The media time at the last play, seek or stall. */
+    private _startMedia: number = 0;
     private _lastMedia: number = 0;
     private _lastChangeMoment: number = 0;
     private readonly _intervals: Array<number> = [];
@@ -142,6 +151,7 @@ export class MediaClock {
         this._armedMoment = moment;
         this._anchorMedia = this._lastMedia;
         this._anchorMoment = moment;
+        this._startMedia = this._lastMedia;
         this._clearPoints();
     }
 
@@ -216,10 +226,30 @@ export class MediaClock {
             // median keeps a single stall from widening the horizon
             this._clearPoints();
             this._addInterval(moment - this._lastChangeMoment);
+            this._running = false;
+            this._anchorMedia = this._lastMedia;
+            this._armedMoment = this._lastChangeMoment;
+            this._startMedia = this._lastMedia;
         } else if (this._pointMoments.length > 0) {
             this._addInterval(moment - this._lastChangeMoment);
         } else if (this._intervals.length === 0) {
             this._addInterval(moment - this._armedMoment);
+        }
+        this._lastMedia = m;
+        this._lastChangeMoment = moment;
+        if (!this._running) {
+            const progress = m - this._anchorMedia;
+            const started =
+                progress >= MediaClock.MinStartRateFraction * this._rate * (moment - this._armedMoment) ||
+                m - this._startMedia >= MediaClock.MinToleranceMs;
+            this._anchorMedia = m;
+            this._anchorMoment = moment;
+            this._armedMoment = moment;
+            this._clearPoints();
+            this._pointMedia.push(m);
+            this._pointMoments.push(moment);
+            this._running = started;
+            return MediaObservation.Sync;
         }
         this._pointMedia.push(m);
         this._pointMoments.push(moment);
@@ -227,8 +257,6 @@ export class MediaClock {
             this._pointMedia.shift();
             this._pointMoments.shift();
         }
-        this._lastMedia = m;
-        this._lastChangeMoment = moment;
 
         const span = moment - this._pointMoments[0];
         if (span >= MediaClock._minRateSpanMs) {
@@ -244,11 +272,10 @@ export class MediaClock {
         }
         this._anchorMedia = sum / this._pointMoments.length;
         this._anchorMoment = moment;
-        this._running = true;
         return MediaObservation.Sync;
     }
 
-    /** Whether the media is seen advancing at `moment`: playing, advanced since play or seek, within the horizon. */
+    /** Whether the media is seen advancing at `moment`: playing, started since play, seek or stall, within the horizon. */
     public isMoving(moment: number): boolean {
         return this._playing && this._running && moment <= this._lastChangeMoment + this.horizonMs;
     }
@@ -292,6 +319,7 @@ export class MediaClock {
         this._lastMedia = mediaTimeMs;
         this._lastChangeMoment = moment;
         this._armedMoment = moment;
+        this._startMedia = mediaTimeMs;
         this._running = false;
         this._clearPoints();
         this._lineId++;
