@@ -124,7 +124,7 @@ report (counter `droppedReports`; 256 slots ≈ 2.5 s of 10 ms callbacks).
 - **No cross-origin isolation required**: nothing uses `SharedArrayBuffer` or `Atomics`, so the page needs no COOP/COEP headers.
 - One `MessageChannel` is created on the main thread; `port1` goes to the worker (`alphasynth.transport.initialize`), `port2` to the consumer (`alphasynth.transport.connect`). Audio traffic bypasses the main thread, so main-thread jank cannot starve an AudioWorklet consumer; the ScriptProcessor fallback runs on the main thread and underruns under main-thread jank by construction.
 - The pool bounds the buffered audio: a chunk belongs to the consumer until returned, so credits cannot drift; stale chunks (older epoch) are returned unplayed.
-- Worker render bursts are ≤ 16 blocks, then `setTimeout(0)`, to stay responsive to messages.
+- Worker render bursts are ≤ 16 blocks, and SF3 decode slices are bounded by a packet budget; between them the worker yields through a worker-local `MessageChannel` message (not `setTimeout(0)`, whose chained calls are clamped to 4 ms) to stay responsive to messages.
 - The engine renders at the `AudioContext` rate (device rate unless the host injects a context).
 
 ---

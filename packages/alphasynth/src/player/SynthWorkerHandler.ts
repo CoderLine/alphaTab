@@ -82,7 +82,10 @@ export interface SynthWorkerOutput {
     sendToMain(msg: AlphaSynthWorkerMessage): void;
     /** Schedules a callback to run on the next microtask. */
     scheduleMicrotask(callback: () => void): void;
-    /** Schedules a callback to run after yielding to the event loop. */
+    /**
+     * Schedules a callback to run after yielding to the event loop, so pending messages
+     * are handled first. No minimum delay is needed.
+     */
     scheduleTimeout(callback: () => void): void;
 }
 
@@ -186,7 +189,10 @@ export class SynthWorkerHandler {
     // ─── Output epochs ───────────────────────────────────────────────
     /** Epoch returned by the last `sink.flush`; reports of other epochs are stale. */
     private _epoch: number = 0;
-    /** `_outputFramesPlayed` at the last periodic `positionUpdate` (throttling). */
+    /**
+     * `_outputFramesPlayed` at the last periodic `positionUpdate` (throttling); 0 until the
+     * epoch's first report, which goes out with the first played frames.
+     */
     private _lastPositionFrames: number = 0;
     /** Epoch whose audio is fading out while `PauseFade` is active. */
     private _pauseEpoch: number = 0;
@@ -1079,7 +1085,8 @@ export class SynthWorkerHandler {
             !this._countInDraining &&
             this._phase !== GenerationPhase.OneTime &&
             this._phase !== GenerationPhase.OneTimeDrain &&
-            totalFrames - this._lastPositionFrames >= this._positionIntervalFrames
+            (totalFrames - this._lastPositionFrames >= this._positionIntervalFrames ||
+                (this._lastPositionFrames === 0 && totalFrames > 0))
         ) {
             this._lastPositionFrames = totalFrames;
             this._sendPositionForSample(this._clampSample(this._currentSegmentSample(totalFrames)), false);
@@ -1871,19 +1878,27 @@ export class SynthWorkerHandler {
     }
 
     /**
-     * Decodes one bounded slice of the head request and yields to the event
-     * loop, so control messages and credit-driven rendering run between slices.
+     * Works through the queue in request order until the slice's packet budget
+     * is spent, then yields to the event loop, so control messages and
+     * credit-driven rendering run between slices. A request with nothing left
+     * to decode costs no packets and does not end the slice.
      */
     private _decodeSlice(): void {
         this._decodeScheduled = false;
         if (this._vorbisDecoder === null || this._decodeQueue.length === 0) {
             return;
         }
-        const req = this._decodeQueue[0];
-        req.maxPackets = this.decodePacketsPerSlice < 1 ? 1 : this.decodePacketsPerSlice;
-        this._synth.decodeSamples(req, this._vorbisDecoder);
-        if (req.pendingStreams === 0) {
-            this._decodeQueue.shift();
+        let budget = this.decodePacketsPerSlice < 1 ? 1 : this.decodePacketsPerSlice;
+        while (this._decodeQueue.length > 0 && budget > 0) {
+            const req = this._decodeQueue[0];
+            req.maxPackets = budget;
+            this._synth.decodeSamples(req, this._vorbisDecoder);
+            if (req.pendingStreams === 0) {
+                this._decodeQueue.shift();
+            } else if (req.spentPackets === 0) {
+                break;
+            }
+            budget -= req.spentPackets;
         }
         if (this._decodeQueue.length > 0) {
             this._scheduleDecode();

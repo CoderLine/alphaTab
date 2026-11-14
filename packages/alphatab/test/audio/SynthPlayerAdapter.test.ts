@@ -393,7 +393,9 @@ describe('SynthPlayerAdapterTests', () => {
         rig.output.play(4500);
         expect(rig.finished).toBeGreaterThanOrEqual(1);
         expect(minTick).toBeGreaterThanOrEqual(3840);
-        expect(maxTick).toBeLessThanOrEqual(7680);
+        // A report can fall into the last two 128-frame render blocks before the wrap, which
+        // play past the range end: 256 frames at 44.1 kHz and 1920 ticks/s are < 12 ticks.
+        expect(maxTick).toBeLessThanOrEqual(7680 + 12);
         expect(rig.adapter.state).toBe(PlayerState.Playing);
 
         // without looping the range end stops at the range start

@@ -316,8 +316,10 @@ export interface PlayerSettingsJson {
      * @since 1.9.0
      * @defaultValue `10`
      * @category Player
-     * @deprecated The synthesizer reports the played position itself, at a fixed interval of 50 milliseconds
-     * of played audio; this setting has no effect.
+     * @deprecated The synthesizer reports the played position itself; this setting has no effect. The first
+     * report follows the first played audio after play or a seek. Later reports come with the next audio chunk
+     * the output plays once 50 milliseconds have passed since the previous report, which in browsers is about
+     * every 64 milliseconds (about 70 milliseconds at 44.1 kHz).
      * @remarks
      * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
      * configurations stay valid. In backing-track and external-media mode the position follows each media

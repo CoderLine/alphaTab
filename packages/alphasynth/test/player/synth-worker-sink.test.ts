@@ -327,6 +327,43 @@ describe('SynthWorkerHandler on ISynthAudioSink — flush epochs', () => {
     });
 });
 
+describe('SynthWorkerHandler on ISynthAudioSink — position cadence', () => {
+    it('reports the first position with the first chunk played after play, then every 50 ms of played audio', () => {
+        const rig = SinkTestHelpers.setup(441000, false);
+        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.drain();
+        const from = rig.output.messages.length;
+
+        // 1 tick = 1 frame; the 50 ms interval is 2205 frames, longer than one 1024-frame chunk.
+        rig.sink.consume(1024, null);
+        rig.output.drain();
+        expect(SinkTestHelpers.nonSeekTicksAfter(rig, from)).toEqual([1024]);
+
+        rig.sink.consume(1024, null);
+        rig.output.drain();
+        rig.sink.consume(1024, null);
+        rig.output.drain();
+        expect(SinkTestHelpers.nonSeekTicksAfter(rig, from)).toEqual([1024]);
+
+        rig.sink.consume(1024, null);
+        rig.output.drain();
+        expect(SinkTestHelpers.nonSeekTicksAfter(rig, from)).toEqual([1024, 4096]);
+    });
+
+    it('reports the first position with the first chunk played after a seek', () => {
+        const rig = SinkTestHelpers.setup(441000, false);
+        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        SinkTestHelpers.play(rig, 22050);
+
+        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 44100 });
+        rig.output.drain();
+        const from = rig.output.messages.length;
+        rig.sink.consume(1024, null);
+        rig.output.drain();
+        expect(SinkTestHelpers.nonSeekTicksAfter(rig, from)).toEqual([44100 + 1024]);
+    });
+});
+
 describe('SynthWorkerHandler on ISynthAudioSink — pause at the output', () => {
     it('pause stops generation, fades the heard audio over 80 ms, then seeks to the frames played', () => {
         const rig = SinkTestHelpers.setup(441000, true);

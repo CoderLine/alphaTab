@@ -2,6 +2,7 @@ import type { IOggVorbisDecodeJob } from '@coderline/alphasynth/core/audio/IOggV
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import { VorbisDecodeJob } from '@coderline/alphasynth/core/audio/ogg/VorbisDecodeJob';
 import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
@@ -245,6 +246,101 @@ describe('SynthWorkerHandler — incremental SF3 decode', () => {
         expect(slices).toBeGreaterThan(decoder.calls);
         expect(metronomeDoneAfter).toBeGreaterThan(0);
         expect(metronomeDoneAfter).toBeLessThan(decoder.calls);
+    });
+
+    it('drains requests with nothing to decode within one slice (SF2 bank)', () => {
+        const output = new SynthWorkerDecodeOutput();
+        const decoder = new SynthWorkerDecodeCountingDecoder();
+        const handler = new SynthWorkerHandler(decoder);
+        SynthWorkerDecodeHelpers.init(handler, output, ScriptedAudioSink.forMilliseconds(500, 44100));
+        handler.handleMessage({
+            cmd: 'alphasynth.loadBank',
+            buffer: TestData.loadArrayBuffer('test-data/core/sf_spec_test.sf2')
+        });
+        output.drain();
+
+        const requests: Array<SerializedDecodeRequest> = [];
+        for (let program = 0; program < 10; program++) {
+            requests.push({ midiBank: 0, midiProgram: program, keys: null });
+        }
+        handler.handleMessage({ cmd: 'alphasynth.decodeSamples', requests: requests });
+        expect(handler.pendingDecodeRequests).toBe(11);
+
+        output.runOne();
+        expect(handler.pendingDecodeRequests).toBe(0);
+        expect(output.pending.length).toBe(0);
+        expect(decoder.calls).toBe(0);
+    });
+
+    it('drains already decoded SF3 requests within one slice', () => {
+        const output = new SynthWorkerDecodeOutput();
+        const decoder = new SynthWorkerDecodeCountingDecoder();
+        const handler = new SynthWorkerHandler(decoder);
+        SynthWorkerDecodeHelpers.init(handler, output, ScriptedAudioSink.forMilliseconds(500, 44100));
+        handler.handleMessage({ cmd: 'alphasynth.loadBank', buffer: SynthWorkerDecodeHelpers.sf3() });
+        handler.handleMessage({
+            cmd: 'alphasynth.decodeSamples',
+            requests: [
+                { midiBank: 0, midiProgram: 0, keys: null },
+                { midiBank: 0, midiProgram: 40, keys: null }
+            ]
+        });
+        output.drain();
+        expect(handler.pendingDecodeRequests).toBe(0);
+        const units = decoder.units;
+
+        handler.handleMessage({
+            cmd: 'alphasynth.decodeSamples',
+            requests: [
+                { midiBank: 0, midiProgram: 0, keys: null },
+                { midiBank: 0, midiProgram: 40, keys: null },
+                { midiBank: 0, midiProgram: 0, keys: null },
+                { midiBank: 0, midiProgram: 40, keys: null }
+            ]
+        });
+        expect(handler.pendingDecodeRequests).toBe(5);
+
+        output.runOne();
+        expect(handler.pendingDecodeRequests).toBe(0);
+        expect(output.pending.length).toBe(0);
+        expect(decoder.units).toBe(units);
+    });
+
+    it('spends the full packet budget in every slice but the last, across request boundaries', () => {
+        const output = new SynthWorkerDecodeOutput();
+        const decoder = new SynthWorkerDecodeCountingDecoder();
+        const handler = new SynthWorkerHandler(decoder);
+        SynthWorkerDecodeHelpers.init(handler, output, ScriptedAudioSink.forMilliseconds(500, 44100));
+        handler.handleMessage({ cmd: 'alphasynth.loadBank', buffer: SynthWorkerDecodeHelpers.sf3() });
+        handler.decodePacketsPerSlice = 20;
+
+        // Metronome, then real work interleaved with duplicates that have nothing left to decode.
+        handler.handleMessage({
+            cmd: 'alphasynth.decodeSamples',
+            requests: [
+                { midiBank: 0, midiProgram: 40, keys: null },
+                { midiBank: 0, midiProgram: 40, keys: null },
+                { midiBank: 0, midiProgram: 0, keys: null },
+                { midiBank: 0, midiProgram: 40, keys: null },
+                { midiBank: 0, midiProgram: 0, keys: null }
+            ]
+        });
+
+        const spent: Array<number> = [];
+        while (output.pending.length > 0 && spent.length < 5000) {
+            const before = decoder.units;
+            output.runOne();
+            spent.push(decoder.units - before);
+        }
+
+        expect(handler.pendingDecodeRequests).toBe(0);
+        expect(spent.length).toBeGreaterThan(3);
+        for (let i = 0; i < spent.length; i++) {
+            expect(spent[i]).toBeLessThanOrEqual(20 + VorbisDecodeJob.SetupCost);
+            if (i < spent.length - 1) {
+                expect(spent[i]).toBeGreaterThanOrEqual(20);
+            }
+        }
     });
 
     it('holds playback until pending decoding finishes, then renders', () => {

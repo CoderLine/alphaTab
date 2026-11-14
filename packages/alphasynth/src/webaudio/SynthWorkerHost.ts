@@ -29,6 +29,16 @@ export class SynthWorkerHost {
         Logger.log = new ConsoleLogger();
         const handler = new SynthWorkerHandler(vorbisDecoder);
         let sink: PortAudioSink | null = null;
+        // Yields through a message task: chained `setTimeout(0)` calls are clamped to
+        // 4 ms each, which stretches sliced SF3 decoding and render bursts.
+        const yieldChannel = new MessageChannel();
+        const yielded: Array<() => void> = [];
+        yieldChannel.port1.onmessage = () => {
+            const callback = yielded.shift();
+            if (callback !== undefined) {
+                callback();
+            }
+        };
         let mainPosted = 0;
         let mainReceived = 0;
         const post = (m: WebWorkerOutboundMessage): void => {
@@ -47,7 +57,8 @@ export class SynthWorkerHost {
                     sendToMain: post,
                     scheduleMicrotask: (callback: () => void) => queueMicrotask(callback),
                     scheduleTimeout: (callback: () => void) => {
-                        setTimeout(callback, 0);
+                        yielded.push(callback);
+                        yieldChannel.port2.postMessage(null);
                     }
                 });
                 return;
