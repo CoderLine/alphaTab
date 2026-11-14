@@ -104,6 +104,16 @@ export abstract class ScoreLayout {
     }
 
     /**
+     * The bottom page padding left after the attribution took the height it adds to the first system, so the score
+     * keeps its height.
+     */
+    protected get pagePaddingBottomBesideAttribution(): number {
+        const padding = this.pagePadding![3];
+        const systems = this.systems;
+        return systems.length > 0 ? Math.max(0, padding - systems[0].attributionHeight) : padding;
+    }
+
+    /**
      * The index of the bar renderer within each staff of `system` that carries the attribution, or -1.
      */
     public attributionRendererIndex(system: StaffSystem): number {

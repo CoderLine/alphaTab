@@ -474,7 +474,8 @@ export class RenderStaff implements IStaffDisplayContext {
     /**
      * Places the attribution of the layout on the first system: above its first visible staff or below its last one,
      * at the bar chosen by the layout, after the effect placement so that it never displaces notation. Space the
-     * staves reserve anyway, including the system padding on that side, is used first; only the rest adds height.
+     * staves reserve anyway is used first; the height it adds beyond that is recorded on the system
+     * ({@link StaffSystem.attributionHeight}) and taken from the bottom page margin by the layout.
      * The side is decided once both staves are known: the first visible staff records whether the mark fits above,
      * the last one whether it fits below.
      */
@@ -504,8 +505,7 @@ export class RenderStaff implements IStaffDisplayContext {
                 const top = this.barRenderers[index];
                 const topStart = RenderStaff._attributionStart(glyph, top, layout.attributionAtSystemEnd);
                 const restAbove = this._attributionRestAbove(placement, glyph, top, topStart);
-                const reservedAbove =
-                    Math.max(placement.systemSkyline.upSky.maxHeight(), top.staffTopClearance) + this._paddingAbove();
+                const reservedAbove = Math.max(placement.systemSkyline.upSky.maxHeight(), top.staffTopClearance);
                 glyph.restAbove = restAbove;
                 glyph.fitsAbove = restAbove + glyph.height <= reservedAbove + 0.01;
                 if (side === AttributionSide.Above || (natural === AttributionSide.Above && glyph.fitsAbove)) {
@@ -523,7 +523,7 @@ export class RenderStaff implements IStaffDisplayContext {
         const floor = r.staffBottomClearance;
         const gap = r.smuflMetrics.oneStaffSpace * 0.5;
         const rest = RenderStaff._restBeside(downSky, xStart, xStart + glyph.width, floor, gap);
-        const reserved = Math.max(downSky.maxHeight(), this.bottomOverflow, floor) + this._paddingBelow();
+        const reserved = Math.max(downSky.maxHeight(), this.bottomOverflow, floor);
         const fitsBelow = rest + glyph.height <= reserved + 0.01;
         if (side === AttributionSide.Automatic && natural === AttributionSide.Below && !fitsBelow && glyph.fitsAbove) {
             const first = this.system.firstVisibleStaff!;
@@ -543,7 +543,7 @@ export class RenderStaff implements IStaffDisplayContext {
         this._carryAttribution(glyph, r, xStart);
         glyph.y = r.height + rest;
         downSky.insert(xStart, xStart + glyph.width, outer, 0);
-        this.registerOverflowBottom(Math.ceil(outer - this._paddingBelow()));
+        this.registerOverflowBottom(Math.ceil(outer));
     }
 
     private static _attributionStart(glyph: AttributionGlyph, r: BarRendererBase, atEnd: boolean): number {
@@ -595,7 +595,7 @@ export class RenderStaff implements IStaffDisplayContext {
         glyph.y = -top;
         if (live) {
             placement.systemSkyline.upSky.insert(xStart, xStart + glyph.width, top, 0);
-            staff.registerOverflowTop(Math.ceil(top - staff._paddingAbove()));
+            staff.registerOverflowTop(Math.ceil(top));
         } else {
             staff.systemSkyline.upSky.insert(xStart, xStart + glyph.width, top, 0);
         }
@@ -613,14 +613,24 @@ export class RenderStaff implements IStaffDisplayContext {
         }
     }
 
-    /** The padding between this staff and the next content above it, which the attribution may use. */
-    private _paddingAbove(): number {
-        return this.topPadding + (this.isFirstInSystem ? this.system.topPadding : 0);
-    }
-
-    /** The padding between this staff and the next content below it, which the attribution may use. */
-    private _paddingBelow(): number {
-        return this.bottomPadding + (this._isLastVisibleInSystem() ? this.system.bottomPadding : 0);
+    /** The height the attribution on this staff adds beyond what its bars reserve. */
+    private _recordAttributionHeight(): void {
+        for (let i = 0; i < this.barRenderers.length; i++) {
+            const a = this.barRenderers[i].attribution;
+            if (a !== null && a.renderer.staff === this) {
+                let reserved = 0;
+                const above = a.y < 0;
+                for (let k = 0; k < this.barRenderers.length; k++) {
+                    const r = this.barRenderers[k];
+                    reserved = Math.max(reserved, above ? r.topOverflow : r.bottomOverflow);
+                }
+                const extra = (above ? this.topOverflow : this.bottomOverflow) - reserved;
+                if (extra > this.system.attributionHeight) {
+                    this.system.attributionHeight = extra;
+                }
+                return;
+            }
+        }
     }
 
     private _isLastVisibleInSystem(): boolean {
@@ -667,6 +677,7 @@ export class RenderStaff implements IStaffDisplayContext {
         placement.place(this);
         this._placeAttribution(placement);
         placement.apply(this);
+        this._recordAttributionHeight();
         this.systemSkyline.copyFrom(sky);
 
         if (this.height > 0) {

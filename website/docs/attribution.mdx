@@ -50,7 +50,7 @@ A song with 12 bars shows the attribution below the clef, key and time signature
 
 - **Placement:** below the first bar of the first system, aligned with the start of the staff. With several staves, below the lowest one. The horizontal layout places it the same way, so it is in the first frame of a video made from the score.
 - **Style:** drawn in the [staff line color](/docs/reference/types/renderingresources/#stafflinecolor), so it follows your theme and dark mode. It scales with [`display.scale`](/docs/reference/settings/display/scale).
-- **Space:** it uses room the score already reserves: around the clef, next to notes reaching out of the staff, and the padding below the system. It adds height only for the part that does not fit, at most a few pixels, for example when the lowest staff is tablature with nothing below it.
+- **Space:** it uses room the score already reserves: around the clef and next to notes reaching out of the staff. When it needs more, for example when the lowest staff is tablature with nothing below it, the first system grows by that amount and the bottom [page padding](/docs/reference/settings/display/padding) shrinks by the same amount, so the score keeps its height.
 - **Small scores:** songs with up to 10 bars render without it, unless more than 2 tracks are shown. Exercises, lesson snippets and previews stay clean.
 - **Everywhere:** the same on web, .NET, the JVM and Android, on screen, in print and in rendered images.
 

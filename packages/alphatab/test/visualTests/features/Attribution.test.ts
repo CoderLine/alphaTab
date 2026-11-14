@@ -255,14 +255,14 @@ describe('AttributionTests', () => {
         );
     });
 
-    it('bare-tab-system-padding', async () => {
+    it('bare-tab-page-margin', async () => {
         const s = settings();
         s.display.staveProfile = StaveProfile.Tab;
         s.notation.elements.set(NotationElement.BarNumber, false);
         s.notation.elements.set(NotationElement.EffectDynamics, false);
         await VisualTestHelper.runVisualTestTex(
             `:8 0.3 2.3 0.2 2.2 0.3 2.3 0.2 2.2 | 0.3 2.3 0.2 2.2 0.3 2.3 0.2 2.2 ${filler}`,
-            'test-data/visual-tests/attribution/bare-tab-system-padding.png',
+            'test-data/visual-tests/attribution/bare-tab-page-margin.png',
             s,
             firstSystem([2])
         );

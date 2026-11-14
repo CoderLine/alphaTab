@@ -468,8 +468,8 @@ export interface DisplaySettingsJson {
      * @defaultValue `AttributionPosition.FirstBar`
      * @remarks
      * The attribution is always placed in the first system, see [Attribution](https://alphatab.net/docs/attribution).
-     * It uses space the score reserves anyway (clefs, bar numbers, notes reaching out of the staff, system padding)
-     * and adds height only for the part that does not fit.
+     * It uses space the score reserves anyway (clefs, bar numbers, notes reaching out of the staff). Height it adds to
+     * the first system beyond that is taken from the bottom {@link padding}, so the score keeps its height.
      */
     attributionPosition?:
         | AttributionPosition

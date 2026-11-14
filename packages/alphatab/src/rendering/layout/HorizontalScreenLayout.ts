@@ -183,7 +183,7 @@ export class HorizontalScreenLayout extends ScoreLayout {
 
         this.height = this.layoutAndRenderBottomScoreInfo(this.height);
 
-        this.height += this.pagePadding![3];
+        this.height += this.pagePaddingBottomBesideAttribution;
 
         this.height *= this.renderer.settings.display.scale;
     }

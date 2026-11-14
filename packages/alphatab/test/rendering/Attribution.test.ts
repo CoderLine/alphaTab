@@ -761,18 +761,31 @@ describe('AttributionPlacementTests', () => {
         run.expectSingleMarkBelow();
     });
 
-    it('below-uses-system-padding', async () => {
-        // bare tab reserves nothing below the staff: the mark reaches into the padding below the system
-        const run = await render(bareTab, (s, _score) => {
+    it('added-height-taken-from-page-margin', async () => {
+        // bare tab reserves nothing below the staff: the mark adds height to the first system, which the layout
+        // takes from the bottom page margin. The same score without attribution (10 bars) has the same height.
+        const oneSystem = (s: Settings, _score: Score) => {
             bare(s);
-        });
-        const owner = run.expectSingleMarkBelow();
-        const staff = owner.staff!;
-        const system = staff.system;
-        const outer = AttributionTestRun.markTopBelow(owner) + owner.attribution!.height;
-        expect(system.bottomPadding).toBeGreaterThan(0);
-        expect(staff.bottomOverflow).toBeLessThan(outer);
-        expect(staff.bottomOverflow).toBeGreaterThanOrEqual(Math.ceil(outer - system.bottomPadding));
+            s.display.barsPerRow = 12;
+        };
+        const tab = ' | :8 0.3 2.3 0.2 2.2 0.3 2.3 0.2 2.2';
+        const withMark = await render(tab.repeat(11).substring(3), oneSystem);
+        const without = await render(tab.repeat(10).substring(3), oneSystem);
+        withMark.expectSingleMarkBelow();
+        expect(without.owners().length).toBe(0);
+
+        const systemWith = withMark.renderer.layout!.systems[0];
+        const systemWithout = without.renderer.layout!.systems[0];
+        expect(systemWith.attributionHeight).toBeGreaterThan(0);
+        expect(systemWithout.attributionHeight).toBe(0);
+        expect(systemWith.height).toBe(systemWithout.height + systemWith.attributionHeight);
+        expect(withMark.renderer.layout!.height).toBe(without.renderer.layout!.height);
+    });
+
+    it('no-added-height-when-room', async () => {
+        const run = await render(fourBars);
+        run.expectSingleMarkBelow();
+        expect(run.renderer.layout!.systems[0].attributionHeight).toBe(0);
     });
 
     it('settings-from-json', () => {
