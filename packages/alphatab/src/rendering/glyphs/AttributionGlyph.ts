@@ -7,7 +7,7 @@ import type { ScrambledPath } from '@coderline/alphatab/rendering/utils/Scramble
 import type { TextMeasures } from '@coderline/alphatab/rendering/utils/TextMeasures';
 
 /**
- * The "♪ αlphαTab" attribution with an optional label in front of it. `x`/`y` are the renderer-local top-left of
+ * The alphaTab logo as attribution, with an optional label in front of it. `x`/`y` are the renderer-local top-left of
  * the box holding logo and label. The logo is filled together with the staff lines of the bar carrying it; the
  * label is painted separately, as ordinary text, by another bar ({@link BarRendererBase.attributionLabel}).
  *
@@ -18,14 +18,13 @@ import type { TextMeasures } from '@coderline/alphatab/rendering/utils/TextMeasu
  * @internal
  */
 export class AttributionGlyph extends Glyph {
-    private static readonly _logoTextSize: number = 10;
+    /** The cap height of "Tab" in the logo, in pixels at scale 1. */
+    private static readonly _logoCapHeight: number = 7.14;
     /** The default size of the label font; larger fonts enlarge the logo by the same factor. */
     private static readonly _labelReferenceSize: number = 11;
     public static readonly maxLabelLength: number = 40;
 
-    private readonly _textScale: number;
-    private readonly _markScale: number;
-    private readonly _textOffsetX: number;
+    private readonly _logoScale: number;
     private readonly _inkLeft: number;
     private readonly _inkTop: number;
     private _logoX: number = 0;
@@ -62,19 +61,16 @@ export class AttributionGlyph extends Glyph {
         this._labelColor = labelColor;
 
         const labelSize = labelFont.size;
-        const size =
+        const capHeight =
             this._label.length > 0
-                ? AttributionGlyph._logoTextSize * Math.max(1, labelSize / AttributionGlyph._labelReferenceSize)
-                : AttributionGlyph._logoTextSize;
-        const mark = AttributionOutlines.markBounds;
-        const text = AttributionOutlines.textBounds;
-        this._markScale = (size * 1.15) / AttributionOutlines.markUnitsPerEm;
-        this._textScale = size / AttributionOutlines.textUnitsPerEm;
-        this._textOffsetX = AttributionOutlines.markAdvance * this._markScale + size / 6;
-        this._inkLeft = Math.min(mark[0] * this._markScale, this._textOffsetX + text[0] * this._textScale);
-        this._inkTop = Math.min(mark[1] * this._markScale, text[1] * this._textScale);
-        const inkRight = Math.max(mark[2] * this._markScale, this._textOffsetX + text[2] * this._textScale);
-        const inkBottom = Math.max(mark[3] * this._markScale, text[3] * this._textScale);
+                ? AttributionGlyph._logoCapHeight * Math.max(1, labelSize / AttributionGlyph._labelReferenceSize)
+                : AttributionGlyph._logoCapHeight;
+        const bounds = AttributionOutlines.logoBounds;
+        this._logoScale = capHeight / AttributionOutlines.capHeight;
+        this._inkLeft = bounds[0] * this._logoScale;
+        this._inkTop = bounds[1] * this._logoScale;
+        const inkRight = bounds[2] * this._logoScale;
+        const inkBottom = bounds[3] * this._logoScale;
         const logoWidth = inkRight - this._inkLeft;
         const logoHeight = inkBottom - this._inkTop;
 
@@ -118,14 +114,7 @@ export class AttributionGlyph extends Glyph {
     public appendTo(path: ScrambledPath, cx: number, cy: number): void {
         const originX = cx + this.x + this._logoX - this._inkLeft;
         const originY = cy + this.y + this._logoY - this._inkTop;
-        AttributionGlyph._appendOutline(path, AttributionOutlines.mark, this._markScale, originX, originY);
-        AttributionGlyph._appendOutline(
-            path,
-            AttributionOutlines.text,
-            this._textScale,
-            originX + this._textOffsetX,
-            originY
-        );
+        AttributionGlyph._appendOutline(path, AttributionOutlines.logo, this._logoScale, originX, originY);
     }
 
     /**

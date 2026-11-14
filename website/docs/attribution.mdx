@@ -1,6 +1,6 @@
 ---
 title: Attribution
-description: What the "♪ αlphαTab" attribution in rendered scores is, where it appears, how to position it and add a label, why alphaTab asks for it, and how to agree on an alternative credit.
+description: What the alphaTab logo in rendered scores (the attribution) is, where it appears, how to position it and add a label, why alphaTab asks for it, and how to agree on an alternative credit.
 keywords:
   - alphaTab
   - attribution
@@ -17,12 +17,12 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 import { BrandAssets } from '@site/src/components/BrandAssets';
 import { MaintainerEmail } from '@site/src/components/MaintainerEmail';
 
-Scores rendered by alphaTab carry a small "♪ αlphαTab" credit. This page explains why, what we ask of you, and how to agree on a different credit when the default does not fit your app.
+Scores rendered by alphaTab carry a small alphaTab logo as credit. This page explains why, what we ask of you, and how to agree on a different credit when the default does not fit your app.
 
 ## At a glance
 
 - alphaTab is free, also for commercial products. In return, we ask for a visible credit.
-- Rendered scores show a small "♪ αlphαTab" at the end of the first system, above or below it, wherever there is room. You can move it to the first bar, choose the side and put a label like "rendered by" in front of it. Songs with up to 10 bars and at most 2 rendered tracks show none.
+- Rendered scores show a small alphaTab logo at the end of the first system, above or below it, wherever there is room. You can move it to the first bar, choose the side and put a label like "rendered by" in front of it. Songs with up to 10 bars and at most 2 rendered tracks show none.
 - Keep it visible. Do not hide, cover, crop or remove it without our permission.
 - If it does not fit your app, [ask for an alternative credit](#request). We are open to it.
 - Extra credits in your about page, docs or store listing are always welcome.
@@ -49,7 +49,7 @@ A song with 12 bars shows the attribution at the end of the first system:
 `}</AlphaTab>
 
 - **Placement:** at the end of the first system, aligned with the end of its last bar: above the top staff when there is room, otherwise below the lowest staff. The horizontal layout has no end of the first system and places it below the first bar, so it is in the first frame of a video made from the score.
-- **Logo:** "♪ αlphαTab", the alphaTab name with both a of "alpha" written as the Greek letter α.
+- **Logo:** the [official alphaTab logo](#official-logo), drawn in one color.
 - **Style:** drawn in the [staff line color](/docs/reference/types/renderingresources/#stafflinecolor), so it follows your theme and dark mode. It scales with [`display.scale`](/docs/reference/settings/display/scale).
 - **Space:** it uses room the score already reserves: around the clef and next to notes reaching out of the staff. When it needs more, for example when the lowest staff is tablature with nothing below it, the first system grows by that amount and the bottom [page padding](/docs/reference/settings/display/padding) shrinks by the same amount, so the score keeps its height.
 - **Small scores:** songs with up to 10 bars render without it, unless more than 2 tracks are shown. Exercises, lesson snippets and previews stay clean.

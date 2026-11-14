@@ -12,7 +12,7 @@ import { AttributionSide } from '@coderline/alphatab/DisplaySettings';
 /**
  * The display settings control how the general layout and display of alphaTab is done.
  * @remarks
- * The "♪ αlphαTab" attribution in the rendered score cannot be turned off. Its position and an optional label are
+ * The alphaTab logo in the rendered score (the attribution) cannot be turned off. Its position and an optional label are
  * configurable ({@link attributionPosition}, {@link attributionSide}, {@link attributionLabel}). It must stay visible
  * in the rendered output; removing, hiding, covering or cropping it requires permission from the alphaTab
  * maintainers, see [Attribution](https://alphatab.net/docs/attribution).
@@ -462,7 +462,7 @@ export interface DisplaySettingsJson {
      */
     systemsLayoutMode?: SystemsLayoutMode | keyof typeof SystemsLayoutMode | Lowercase<keyof typeof SystemsLayoutMode>;
     /**
-     * Where in the first system the "♪ αlphαTab" attribution is placed.
+     * Where in the first system the attribution, the alphaTab logo, is placed.
      * @since 1.10.0
      * @category Display
      * @defaultValue `AttributionPosition.FirstSystemEnd`
@@ -476,14 +476,14 @@ export interface DisplaySettingsJson {
         | keyof typeof AttributionPosition
         | Lowercase<keyof typeof AttributionPosition>;
     /**
-     * On which side of the first system the "♪ αlphαTab" attribution is placed.
+     * On which side of the first system the attribution, the alphaTab logo, is placed.
      * @since 1.10.0
      * @category Display
      * @defaultValue `AttributionSide.Automatic`
      */
     attributionSide?: AttributionSide | keyof typeof AttributionSide | Lowercase<keyof typeof AttributionSide>;
     /**
-     * A text shown in front of the "♪ αlphαTab" attribution, for example `rendered by`.
+     * A text shown in front of the attribution, the alphaTab logo, for example `rendered by`.
      * @since 1.10.0
      * @category Display
      * @defaultValue `""`
