@@ -2,6 +2,7 @@ import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRe
 import { Logger } from '@coderline/alphasynth/player/Logger';
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 import { PortAudioConsumer, type PortAudioConsumerStats } from '@coderline/alphasynth/webaudio/PortAudioConsumer';
 import type {
     WebTransportPortMessage,
@@ -73,8 +74,8 @@ interface SinkSelectableContext extends AudioContext {
  *
  * The engine renders at the context's sample rate. An owned context is
  * suspended shortly after playback stops or pauses (once the pause fade has
- * played) and no one-shot sounds any more, and resumed on play, on a one-shot
- * request or on {@link activate}.
+ * played) and no one-shot sounds any more, and resumed on play (also a transport
+ * play), on a one-shot request or on {@link activate}.
  *
  * The worker counts frames when they are handed to the context; the delay
  * from there to the listener, the context's `outputLatency + baseLatency`
@@ -246,7 +247,7 @@ export class WebAudioOutput implements ISynthRendererOutput {
             }
             return;
         }
-        if (msg.cmd === 'alphasynth.play' || msg.cmd === 'alphasynth.playOneShot') {
+        if (WebAudioOutput._startsPlayback(msg)) {
             this._resume();
         }
         this._post(msg, transfer);
@@ -255,6 +256,20 @@ export class WebAudioOutput implements ISynthRendererOutput {
 
     activate(): void {
         this._resume();
+    }
+
+    /**
+     * Whether `msg` starts audio: play, a one-shot, or the transport play of a timeline host,
+     * which also starts the sound of a sound font joining a silent playback.
+     */
+    private static _startsPlayback(msg: AlphaSynthWorkerMessage): boolean {
+        if (msg.cmd === 'alphasynth.play' || msg.cmd === 'alphasynth.playOneShot') {
+            return true;
+        }
+        return (
+            msg.cmd === 'alphasynth.transport' &&
+            (msg.action === TransportAction.Play || msg.action === TransportAction.PlayWithCountIn)
+        );
     }
 
     /** Whether the browser can route a context to a chosen device (`AudioContext.setSinkId`). */

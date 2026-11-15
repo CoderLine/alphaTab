@@ -497,4 +497,53 @@ describe('MediaLineFollowerTests', () => {
         // heard after the latency: 1000 + (10 + 40) ms of media
         expect(follower.restartSongMs).toBeCloseTo(1050, 6);
     });
+
+    it('the-head-holds-while-the-media-plays-before-the-song-start', () => {
+        // the song starts 400 ms into the media; 128 frames at 48 kHz are 8/3 ms
+        const sequencer = new MidiSequencer();
+        sequencer.load(
+            {
+                format: 0,
+                ticksPerBeat: 960,
+                tempoMap: [{ ticks: 0, microsecondsPerBeat: 500000 }],
+                timeSigMap: [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
+                events: [],
+                durationTicks: 1920 * 4,
+                portCount: 1
+            },
+            48000
+        );
+        const first: BackingTrackSyncPoint = {
+            synthTick: 0,
+            synthTime: 0,
+            synthBpm: 120,
+            syncTime: 400,
+            syncBpm: 120,
+            masterBarIndex: 0,
+            masterBarOccurence: 0
+        };
+        const second: BackingTrackSyncPoint = {
+            synthTick: 1920,
+            synthTime: 1000,
+            synthBpm: 120,
+            syncTime: 1400,
+            syncBpm: 120,
+            masterBarIndex: 1,
+            masterBarOccurence: 0
+        };
+        sequencer.setSyncPoints([first, second]);
+        sequencer.play();
+        const follower = new MediaLineFollower(48000);
+        follower.setLine({ lineId: 1, mediaTimeMs: 96, observedAtMs: 0, rate: 1, moving: true, playing: true });
+        expect(follower.next(0, 128, sequencer)).toBe(MediaLineAction.Restart);
+        expect(follower.restartSongMs).toBe(0);
+        // the blocks heard from media 96 ms to 400 ms hold the head; the next starts the song
+        for (let block = 0; block < 114; block++) {
+            expect(follower.next(block * 128, 128, sequencer)).toBe(MediaLineAction.Hold);
+            expect(follower.speed).toBe(0);
+        }
+        expect(follower.next(114 * 128, 128, sequencer)).toBe(MediaLineAction.Render);
+        expect(follower.speed).toBeCloseTo(1, 6);
+        expect(follower.restarts).toBe(0);
+    });
 });

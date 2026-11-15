@@ -373,6 +373,40 @@ describe('AlphaTabApiMidiLoadTests', () => {
         f.api.destroy();
     });
 
+    it('player-mode-switches-fire-the-ready-events-once', async () => {
+        const f = await createApi(PlayerMode.EnabledSynthesizer);
+        f.api.soundFontLoaded.on(() => f.log.push('soundFontLoaded'));
+        await render(f, () => f.api.renderScore(createScore(f.api.settings)));
+        const soundFont = await TestPlatform.loadFile('test-data/audio/default.sf2');
+        const loadSoundFont = async () => {
+            return await run(f, () => {
+                f.api.loadSoundFont(soundFont, false);
+                for (const output of f.facade.synthOutputs.outputs) {
+                    output.runPending();
+                }
+            });
+        };
+        const switchTo = async (mode: PlayerMode) => {
+            return await run(f, () => {
+                f.api.settings.player.playerMode = mode;
+                f.api.updateSettings();
+            });
+        };
+        const ready = (events: string[]) => events.filter(e => e === 'playerReady' || e === 'soundFontLoaded');
+
+        // the synthesizer needs a sound font: the media is playable with the song, the sound font
+        // is signalled once it is loaded and makes the player ready again
+        expect(ready(await switchTo(PlayerMode.EnabledExternalMediaWithSynthesizer))).toEqual(['playerReady']);
+        expect(ready(await loadSoundFont())).toEqual(['soundFontLoaded', 'playerReady']);
+
+        // the media alone needs no sound font, signalled with the song as in 1.9
+        expect(ready(await switchTo(PlayerMode.EnabledExternalMedia))).toEqual(['playerReady', 'soundFontLoaded']);
+
+        expect(ready(await switchTo(PlayerMode.EnabledSynthesizer))).toEqual([]);
+        expect(ready(await loadSoundFont())).toEqual(['soundFontLoaded', 'playerReady']);
+        f.api.destroy();
+    });
+
     it('a-first-player-mode-with-synthesizer-creates-the-media-player', async () => {
         const log: string[] = [];
         const settings = new Settings();

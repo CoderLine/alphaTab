@@ -821,7 +821,8 @@ export class SynthWorkerHandler {
 
     /**
      * Renders the song following the media line: each block asks the {@link MediaLineFollower}
-     * whether to wait, restart or render at which speed. Bounded like the synthesized render loop.
+     * whether to wait, restart, hold the song or render at which speed. Bounded like the
+     * synthesized render loop.
      */
     private _renderFollowingLine(clock: ISynthClock): void {
         const block = SynthWorkerHandler._renderBlock;
@@ -839,15 +840,17 @@ export class SynthWorkerHandler {
                 this._restartAt();
                 action = follower.next(0, block, sequencer);
             }
-            if (action !== MediaLineAction.Render) {
+            if (action !== MediaLineAction.Render && action !== MediaLineAction.Hold) {
                 this._stopFollowing();
                 break;
             }
             if (sink.writableFrames < block) {
                 break;
             }
-            sequencer.setPlaybackSpeed(follower.speed);
-            sequencer.advance(this._synth, block);
+            if (action === MediaLineAction.Render) {
+                sequencer.setPlaybackSpeed(follower.speed);
+                sequencer.advance(this._synth, block);
+            }
             this._synth.synthesize(this._scratch);
             this._writeBlock();
             blocksRendered++;

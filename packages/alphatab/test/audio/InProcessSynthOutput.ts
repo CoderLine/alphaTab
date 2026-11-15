@@ -36,6 +36,13 @@ export class InProcessSink implements ISynthAudioSink {
     public captureLimit: number = 0;
     /** The one-shots handed to the sink, `2 * frames` interleaved samples each. */
     public readonly oneShots: Float32Array[] = [];
+    /** Whether {@link consume} records what the device plays into {@link played}. */
+    public recordPlayed: boolean = false;
+    /**
+     * The interleaved samples the device played while {@link recordPlayed} was set, one frame per
+     * frame consumed, silence where it ran out of queued frames.
+     */
+    public readonly played: number[] = [];
 
     private readonly _capacity: number;
     private readonly _scheduler: InProcessSynthOutput;
@@ -100,6 +107,9 @@ export class InProcessSink implements ISynthAudioSink {
                 if (a > this.peak) {
                     this.peak = a;
                 }
+                if (this.recordPlayed) {
+                    this.played.push(head[i]);
+                }
             }
             this._headPos += n;
             left -= n;
@@ -109,6 +119,11 @@ export class InProcessSink implements ISynthAudioSink {
             if (this._headPos >= headFrames) {
                 this._queue.shift();
                 this._headPos = 0;
+            }
+        }
+        if (this.recordPlayed) {
+            for (let i = 0; i < left * 2; i++) {
+                this.played.push(0);
             }
         }
         this._report(this._epoch, this._played);

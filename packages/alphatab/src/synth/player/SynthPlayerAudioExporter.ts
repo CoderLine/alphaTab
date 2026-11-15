@@ -23,10 +23,6 @@ import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
  * @internal
  */
 export class SynthPlayerAudioExporter implements IAudioExporterWorker {
-    /** GS reverb and chorus types the live engine selects on reset. */
-    private static readonly _defaultReverbType = 4;
-    private static readonly _defaultChorusType = 0;
-
     private readonly _player: SynthPlayer;
     private readonly _ownedOutput: ISynthPlayerOutput | null;
     private _exporter: AudioExporter | null = null;
@@ -72,8 +68,8 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
     /**
      * Maps alphaTab's export options to alphasynth's: track transpositions are
      * added to the song transposition, sync points are passed only with
-     * `useSyncPoints`, effects match the live engine defaults, banks are 14-bit
-     * as on the live player ({@link SynthPlayerAdapter.BankSelect}).
+     * `useSyncPoints`, the effects and the 14-bit banks are those of the live player
+     * ({@link SynthPlayerAdapter.ReverbType}, {@link SynthPlayerAdapter.BankSelect}).
      */
     public static buildOptions(
         options: AudioExportOptions,
@@ -111,8 +107,8 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
             portCount: midi.portCount,
             soundFontBuffers,
             playbackSpeed: 1,
-            reverbType: SynthPlayerAudioExporter._defaultReverbType,
-            chorusType: SynthPlayerAudioExporter._defaultChorusType,
+            reverbType: SynthPlayerAdapter.ReverbType,
+            chorusType: SynthPlayerAdapter.ChorusType,
             masterTuning: 0,
             bankSelectMode: SynthPlayerAdapter.BankSelect,
             syncPoints: options.useSyncPoints ? SynthMidiConverter.convertSyncPoints(syncPoints) : []

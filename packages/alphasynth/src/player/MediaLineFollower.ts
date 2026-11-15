@@ -15,7 +15,12 @@ export enum MediaLineAction {
      */
     Restart = 1,
     /** Render the block at {@link MediaLineFollower.speed}. */
-    Render = 2
+    Render = 2,
+    /**
+     * The song does not move along the line here (the media plays before the song start): render
+     * the block without advancing the song.
+     */
+    Hold = 3
 }
 
 /**
@@ -31,7 +36,9 @@ export enum MediaLineAction {
  * that song time and the render head, at most {@link MaxCorrection} and closing the difference
  * within about {@link CorrectionTimeMs}. A new line (a seek or speed change) and a difference
  * above {@link RestartThresholdMs} restart the head at the song time heard after the output
- * latency; while the line does not move or playback is not requested, the follower waits.
+ * latency; while the line does not move or playback is not requested, the follower waits. Where
+ * the sync points keep the song still along the moving line, before the song start, the head holds
+ * and moves off once the media reaches the song start.
  *
  * Allocation-free; the line is kept by reference. Moments are milliseconds of the
  * {@link ISynthClock} the line was observed on.
@@ -152,6 +159,11 @@ export class MediaLineFollower {
         const nextTarget = sequencer.syncTimeToSynthTimeMs(media + rate * blockMs);
         // past the song end the sync points give no tempo: the head keeps the line's rate
         const base = pastEnd ? rate : (nextTarget - target) / blockMs;
+        if (base <= 0) {
+            this.correction = 0;
+            this.speed = 0;
+            return MediaLineAction.Hold;
+        }
         // Math.min/max keep every branch a plain double, so V8 boxes nothing per block
         const max = MediaLineFollower.MaxCorrection;
         const correction = pastEnd ? 0 : Math.min(Math.max(error / MediaLineFollower.CorrectionTimeMs, -max), max);

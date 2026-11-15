@@ -1,4 +1,5 @@
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
+import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 import { WebAudioOutput, WebOutputMode } from '@coderline/alphasynth/webaudio/WebAudioOutput';
 import type { WebWorkerInboundMessage } from '@coderline/alphasynth/webaudio/WebTransportProtocol';
 import { describe, expect, it, vi } from 'vitest';
@@ -32,6 +33,7 @@ class FakeContext {
     sinkId = '';
     sinks: string[] = [];
     suspends = 0;
+    resumes = 0;
 
     createScriptProcessor(): FakeNode {
         return new FakeNode();
@@ -43,6 +45,7 @@ class FakeContext {
     }
 
     async resume(): Promise<void> {
+        this.resumes++;
         this.state = 'running';
     }
 
@@ -126,6 +129,43 @@ describe('WebAudioOutput connects before init (SEAM-106)', () => {
             g.AudioContext = saved;
             vi.useRealTimers();
         }
+    });
+});
+
+describe('WebAudioOutput resumes a suspended context', () => {
+    function transport(action: TransportAction): {
+        cmd: 'alphasynth.transport';
+        action: TransportAction;
+        tick: number;
+        generation: number;
+    } {
+        return { cmd: 'alphasynth.transport', action, tick: 0, generation: 1 };
+    }
+
+    it('on a transport command that starts playback', async () => {
+        // a sound font joining a silent player starts the renderer with a transport Play, not alphasynth.play
+        for (const action of [TransportAction.Play, TransportAction.PlayWithCountIn]) {
+            const { output, worker, context } = makeOutput();
+            await output.init();
+            context.state = 'suspended';
+            output.sendMessage(transport(action), []);
+            expect(context.resumes, TransportAction[action]).toBe(1);
+            expect(context.state).toBe('running');
+            expect(worker.posted.some(m => m.cmd === 'alphasynth.transport')).toBe(true);
+            output.destroy();
+        }
+    });
+
+    it('not on a transport command that does not start playback', async () => {
+        const { output, context } = makeOutput();
+        await output.init();
+        context.state = 'suspended';
+        for (const action of [TransportAction.Pause, TransportAction.Seek, TransportAction.Stop]) {
+            output.sendMessage(transport(action), []);
+        }
+        expect(context.resumes).toBe(0);
+        expect(context.state).toBe('suspended');
+        output.destroy();
     });
 });
 

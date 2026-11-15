@@ -172,6 +172,15 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public static readonly BankSelect: BankSelectMode = BankSelectMode.Mma;
 
     /**
+     * The GS reverb type of every alphasynth player and export: Hall 2, which a GS reset
+     * selects. alphaTab's MIDI carries no reset or effect type message.
+     */
+    public static readonly ReverbType: number = 4;
+
+    /** The GS chorus type of every alphasynth player and export: Chorus 1, see {@link ReverbType}. */
+    public static readonly ChorusType: number = 0;
+
+    /**
      * How far, in milliseconds of playback, the song end may lie behind the end of a backing
      * track for the end of the media to end the song (see {@link onExternalMediaEnded}).
      */
@@ -263,6 +272,8 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         }
         this._player = new SynthPlayer();
         this._player.setBankSelectMode(SynthPlayerAdapter.BankSelect);
+        this._player.setReverbType(SynthPlayerAdapter.ReverbType);
+        this._player.setChorusType(SynthPlayerAdapter.ChorusType);
         this._wirePlayerEvents();
         if (backingTrackOutput) {
             this._wireBackingTrackOutput(backingTrackOutput);
@@ -284,6 +295,12 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      */
     public get followsMedia(): boolean {
         return this._backingTrackOutput !== null;
+    }
+
+    /** Whether this player follows a media and plays the song with the synthesizer, which needs a sound font. */
+    private get _rendersSongWithMedia(): boolean {
+        const output = this._synthOutput;
+        return this._backingTrackOutput !== null && output instanceof TimelinePlayerOutput && output.rendersSong;
     }
 
     /**
@@ -626,8 +643,8 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             converted.ticksPerBeat,
             converted.durationTicks
         );
-        if (this._backingTrackOutput) {
-            // backing-track playback needs no sound font
+        if (this._backingTrackOutput && !this._rendersSongWithMedia) {
+            // the media alone needs no sound font
             (this.soundFontLoaded as EventEmitter).trigger();
         }
     }
