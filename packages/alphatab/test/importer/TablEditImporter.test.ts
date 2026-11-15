@@ -2473,17 +2473,18 @@ describe('TablEditImporterTest', () => {
     it('lyrics', async () => {
         const score = await load('lyrics');
         const lyrics = (bar: number) => beats(score, bar).map(b => b.lyrics);
-        expect(lyrics(0)).toEqual([['Hel-', 'Verse'], ['lo', 'two'], ['my-'], ['world']]);
+        // TablEdit draws the verse numbers "1." and "2." on the first note, the first syllables on the second
+        expect(lyrics(0)).toEqual([['1.', '2.'], ['Hel-', 'Verse'], ['lo', 'two'], ['my-']]);
         // rest and tie destination get no syllable
-        expect(lyrics(1)).toEqual([['New York'], ['a'], null, null]);
+        expect(lyrics(1)).toEqual([['world'], ['New York'], null, null]);
         expect(beats(score, 1)[2].isRest).toBe(true);
         expect(single(beats(score, 1)[3]).isTieDestination).toBe(true);
         // grace beat first, then the main note
         expect(beats(score, 2)[0].graceType).toBe(GraceType.OnBeat);
-        expect(lyrics(2)).toEqual([null, ['gain'], ['sec-'], ['ond'], ['']]);
-        expect(lyrics(3)).toEqual([['line'], null, null, null]);
+        expect(lyrics(2)).toEqual([null, ['a'], ['gain'], ['sec-'], ['ond']]);
+        expect(lyrics(3)).toEqual([[''], ['line'], null, null]);
 
-        const chord = beats(score, 2)[2].chord!;
+        const chord = beats(score, 2)[3].chord!;
         expect(chord.name).toBe('C');
         expect(chord.showDiagram).toBe(false);
     });
@@ -2502,8 +2503,8 @@ describe('TablEditImporterTest', () => {
         expect(world).toBeGreaterThan(0);
         data[world + 3] = 0x3e;
         const score = readBytes(data);
-        expect(beats(score, 0).map(b => b.lyrics)).toEqual([['Hel-', 'Verse'], ['lo', 'two'], ['my-'], ['wor>d']]);
-        expect(beats(score, 3)[0].lyrics).toEqual(['line']);
+        expect(beats(score, 1)[0].lyrics).toEqual(['wor>d']);
+        expect(beats(score, 3)[1].lyrics).toEqual(['line']);
     });
 
     it('lyrics-sections', async () => {

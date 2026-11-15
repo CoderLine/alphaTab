@@ -493,9 +493,9 @@ export class TefBarBuilder {
             const verses: string[] = [];
             for (let i = 1; i < lines.length; i++) {
                 const line = lines[i].split('\r').join('');
-                const verseStart = TefBarBuilder._verseStart(line);
-                if (verseStart > 0) {
-                    verses.push(line.substring(verseStart));
+                const verseNumber = TefBarBuilder._verseNumber(line);
+                if (verseNumber.length > 0) {
+                    verses.push(verseNumber);
                 } else if (verses.length === 0) {
                     verses.push(line);
                 } else {
@@ -519,9 +519,10 @@ export class TefBarBuilder {
     }
 
     /**
-     * Returns the length of a leading verse number like "2. ", or 0.
+     * Returns a line starting with a verse number like "2. " with the number as its own syllable, which takes
+     * the first note of the verse, or an empty string for any other line.
      */
-    private static _verseStart(line: string): number {
+    private static _verseNumber(line: string): string {
         let i = 0;
         while (i < line.length && line.charAt(i) === ' ') {
             i++;
@@ -531,13 +532,14 @@ export class TefBarBuilder {
             i++;
         }
         if (i === digits || i >= line.length || line.charAt(i) !== '.') {
-            return 0;
+            return '';
         }
+        const number = line.substring(digits, i + 1);
         i++;
         while (i < line.length && line.charAt(i) === ' ') {
             i++;
         }
-        return i;
+        return `${number} ${line.substring(i)}`;
     }
 
     /**
