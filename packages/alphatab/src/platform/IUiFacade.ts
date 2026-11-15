@@ -121,6 +121,7 @@ export interface IUiFacade<TSettings> {
      * latter the built-in facades create a player whose synthesizer plays the song with the media
      * and load its sound font when the player is ready; a facade returning the plain player makes
      * the media play without the synthesizer.
+     * @since 1.10.0
      * @returns
      */
     createExternalMediaPlayer(): IAlphaSynth | null;

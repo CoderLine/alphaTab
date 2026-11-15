@@ -54,8 +54,9 @@ export interface PlayerSettingsJson {
      *   worklets (they need a secure context) and falls back to a ScriptProcessor otherwise.
      * * `PlayerOutputMode.WebAudioScriptProcessor` always plays through a ScriptProcessor on the UI thread.
      *
-     * The setting has no effect on backing tracks and external media, which play through the audio element
-     * or the external media handler.
+     * In backing-track and external-media mode the setting applies to the audio output of `playBeat`/`playNote`
+     * and, in `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`, of the song; the
+     * media itself plays through the audio element or the external media handler.
      */
     outputMode?: PlayerOutputMode | keyof typeof PlayerOutputMode | Lowercase<keyof typeof PlayerOutputMode>;
     /**
@@ -67,7 +68,7 @@ export interface PlayerSettingsJson {
      * @remarks
      * This setting configures whether the player feature is enabled or not. Depending on the platform enabling the player needs some additional actions of the developer.
      * For the JavaScript version the [player.soundFont](/docs/reference/settings/player/soundfont) property must be set to the URL of the sound font that should be used or it must be loaded manually via API.
-     * For .net manually the soundfont must be loaded.
+     * On .NET and Android the player loads the embedded default sound font.
      *
      * AlphaTab does not ship a default UI for the player. The API must be hooked up to some UI controls to allow the user to interact with the player.
      */
@@ -85,7 +86,7 @@ export interface PlayerSettingsJson {
      * If the synthesizer is used (via {@link PlayerMode.EnabledAutomatic} or {@link PlayerMode.EnabledSynthesizer}) a sound font is needed so that the midi synthesizer can produce the audio samples.
      *
      * For the JavaScript version the [player.soundFont](/docs/reference/settings/player/soundfont) property must be set to the URL of the sound font that should be used or it must be loaded manually via API.
-     * For .net manually the soundfont must be loaded.
+     * On .NET and Android the player loads the embedded default sound font.
      *
      * **Backing Track**
      *
@@ -325,8 +326,9 @@ export interface PlayerSettingsJson {
      * @category Player
      * @deprecated The synthesizer reports the played position itself; this setting has no effect. The first
      * report follows the first played audio after play or a seek. Later reports come with the next audio chunk
-     * the output plays once 50 milliseconds have passed since the previous report, which in browsers is about
-     * every 64 milliseconds (about 70 milliseconds at 44.1 kHz).
+     * the output plays once 50 milliseconds have passed since the previous report, which with the Audio Worklet is
+     * about every 64 milliseconds at 48 kHz (about 70 milliseconds at 44.1 kHz); the ScriptProcessor output reports
+     * once per buffer of 4096 frames, about every 85 milliseconds (93 milliseconds at 44.1 kHz).
      * @remarks
      * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
      * configurations stay valid. In backing-track and external-media mode the position follows every media
@@ -340,7 +342,7 @@ export interface PlayerSettingsJson {
      * @category Player
      * @remarks
      * The time after the last `playBeat`/`playNote` after which alphaTab releases the resources kept for them
-     * (see `releaseOneTimeSynthesizer`). `-1` keeps them until `releaseOneTimeSynthesizer` is called or the player
+     * (see `releaseOneTimeSynthesizer`). A negative value keeps them until `releaseOneTimeSynthesizer` is called or the player
      * is destroyed. Values below 10000 are treated as 10000, so a sounding beat is never cut. Changes apply to the
      * next `playBeat`/`playNote`.
      */

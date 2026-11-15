@@ -78,9 +78,9 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
     public abstract IAlphaSynth? CreateBackingTrackPlayer();
 
     /// <summary>
-    /// A player following the clock of <paramref name="output"/>. An output implementing
-    /// <see cref="IBackingTrackMediaEnd"/> stops the player when its media ends. When the player mode
-    /// plays the song with the synthesizer, the player gets the default sound font once it is ready.
+    /// A player following the clock of <paramref name="output"/>. When an output implementing
+    /// <see cref="IBackingTrackMediaEnd"/> ends its media, the song finishes or the player stops. When the
+    /// player mode plays the song with the synthesizer, the player gets the default sound font once it is ready.
     /// </summary>
     internal IAlphaSynth CreateBackingTrackPlayer(IBackingTrackSynthOutput output)
     {

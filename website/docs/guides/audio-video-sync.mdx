@@ -21,7 +21,7 @@ alphaTab has built-in support for audio backing tracks. To play alphaTab with an
 
 1. The data model ships the backing track audio file.
 2. The data model ships sync points which aligns the external audio track with the music notation.
-3. You enabled the backing track via either `PlayerMode.EnabledAutomatic` or `PlayerMode.EnabledBackingTrack`.
+3. You enabled the backing track via `PlayerMode.EnabledAutomatic`, `PlayerMode.EnabledBackingTrack` or `PlayerMode.EnabledBackingTrackWithSynthesizer`.
 4. Your platform (browser, operating system,...) has to support the embedded audio file. OGG Vorbis and MP3s are quite widely supported, and if used, there shouldn't be major problems.
 
 To tackle 1. and 2. you can use the Media Sync Editor we provide on our [Playground](/playground). Learn more about the editor [here](./media-sync-editor.mdx)
@@ -31,7 +31,7 @@ To tackle 1. and 2. you can use the Media Sync Editor we provide on our [Playgro
 Since Version 8 Guitar Pro provides built-in audio tracks with the possibility to synchronize the backing track with the music sheet. If the audio file is embedded into the GP file, alphaTab can load and use 
 both the audio file and the sync point information. 
 
-As mentioned above, alphaTab can only play **either** the external audio file **or** the synthesized audio. Also we do not support changes in the audio (like adjusting the pitch).
+In `PlayerMode.EnabledBackingTrack` alphaTab plays only the audio file; `PlayerMode.EnabledBackingTrackWithSynthesizer` plays the synthesized audio together with it. Changes to the audio itself (like adjusting the pitch) are not supported.
 
 Beside that you can load Guitar Pro 8 files and directly benefit from the enhanced sound experience.
 

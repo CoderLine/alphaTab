@@ -89,6 +89,7 @@ video.addEventListener('seeked', pushPosition);
 - The master volume reaches your handler's `masterVolume` and the synthesizer; track volume, mute and solo apply to the synthesizer. The metronome can be heard; the count-in is skipped.
 - The external media offers no output devices: the synthesizer plays on the default device unless you set one with [`setOutputDevice`](/docs/reference/api/setoutputdevice).
 - A loop is not seamless: when the range starts over, alphaTab seeks the video through your handler, and the synthesizer waits until the reported time moves on from the loop start.
+- After each play or seek, the synthesizer joins once the reported times show the video moving, so it joins sooner when your handler reports often. In Chromium, with a handler reporting every 50 ms and right after a seek, it was heard about 140–200 ms after the play or seek, most of it the latency of its audio output. Notes that start before it joins are heard from their middle or, when short, not at all.
 
 ```js
 const api = new alphaTab.AlphaTabApi(container, {
@@ -122,4 +123,4 @@ After the last sync point alphaTab maps the rest of the song onto the rest of th
 - [Backing-track audio](backing-track-audio) — when the audio lives inside the score file or you can control the audio element directly.
 - [Sync points at runtime](sync-points-at-runtime) — aligning the video's time axis with the score's bars.
 - [Seeking by tick and time](seeking-by-tick-and-time) — the same `timePosition` axis your handler feeds back through `updatePosition`.
-- [`PlayerMode.EnabledExternalMedia`](/docs/reference/settings/player/playermode), [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler), and [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput) in the reference.
+- [`player.playerMode`](/docs/reference/settings/player/playermode), [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler), and [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput) in the reference.

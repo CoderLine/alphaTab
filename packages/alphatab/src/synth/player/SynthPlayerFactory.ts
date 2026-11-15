@@ -99,7 +99,7 @@ export class SynthPlayerFactory {
      * one-time playback (`playBeat`, `playNote`) on its first use, and, when
      * {@link rendersSongWithMedia}, for the song once a sound font is loaded.
      * @param mediaEnded Fired by the platform when the media of `output` played to its end;
-     * the player then stops (see {@link SynthPlayerAdapter.onExternalMediaEnded}).
+     * the song then finishes or the player stops (see {@link SynthPlayerAdapter.onExternalMediaEnded}).
      */
     public static createExternalPlayer(
         outputs: ISynthPlayerOutputFactory,

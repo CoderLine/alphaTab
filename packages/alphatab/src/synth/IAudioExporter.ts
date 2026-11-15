@@ -9,8 +9,10 @@ import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 export class AudioExportOptions {
     /**
      * The soundfonts to load and use for generating the audio.
-     * If not provided, the already loaded soundfonts of the synthesizer will be used.
-     * If no existing synthesizer is initialized, the generated audio might not contain any hearable audio.
+     * If not provided, the soundfonts loaded into the player are used: those of the synthesizer
+     * (`EnabledSynthesizer`), or those loaded for the synthesizer or one-time playback of a backing
+     * track or external media player. Without any soundfont the export is silent; outside
+     * `EnabledSynthesizer` a warning is logged then.
      */
     public soundFonts?: Uint8Array[];
 

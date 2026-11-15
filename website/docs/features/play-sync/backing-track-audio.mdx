@@ -75,6 +75,7 @@ api.scoreLoaded.on((score) => {
 - The master volume applies to both, track volume, mute and solo to the synthesizer. The metronome can be heard; the count-in is skipped.
 - [`setOutputDevice`](/docs/reference/api/setoutputdevice) moves the backing track and the synthesizer to the same device.
 - A loop is not seamless: when the range starts over, the synthesizer waits until the backing track has seeked back to the loop start.
+- After each play or seek, the synthesizer joins once the backing track is seen moving. In Chromium it was heard about 370–390 ms after the play or seek (about 250 ms until it starts, plus the latency of its audio output), and about 660 ms when the backing track reports its time only every 250 ms. Notes that start before it joins are heard from their middle or, when short, not at all.
 - Without a backing track in the file, the mode behaves like `EnabledBackingTrack`.
 
 ```js
@@ -102,7 +103,7 @@ function shiftSyncPoints(api, offsetMs) {
 }
 ```
 
-The sync points must reach to the end of the song: after the last sync point alphaTab maps the rest of the song onto the rest of the audio. Guitar Pro 8 files and the [Media Sync Editor](/playground) produce such sync points; a score without sync points has nothing to shift, so create them first. The synthesizer's own output latency needs no offset; alphaTab measures and compensates it.
+The sync points must reach to the end of the song: after the last sync point alphaTab maps the rest of the song onto the rest of the audio. Guitar Pro 8 files and the [Media Sync Editor](/playground) produce such sync points; a score without sync points has nothing to shift, so create them first. The synthesizer's own output latency needs no offset; alphaTab compensates it with the latency the browser or Android reports, on .NET with the configured latency of the DirectSound device.
 
 ## Where to look next
 
@@ -110,4 +111,4 @@ The sync points must reach to the end of the song: after the last sync point alp
 - [Sync points at runtime](sync-points-at-runtime) — building and updating the sync-point list programmatically.
 - [The MIDI event stream](midi-event-stream) — even in backing-track mode, alphaTab still emits the score's MIDI events for tracking.
 - [Media Sync Editor](/playground) — the interactive tool for creating sync points against a waveform.
-- [`PlayerMode`](/docs/reference/settings/player/playermode) and [`BackingTrack`](/docs/reference/types/model/backingtrack) in the reference.
+- [`player.playerMode`](/docs/reference/settings/player/playermode) and [`BackingTrack`](/docs/reference/types/model/backingtrack) in the reference.

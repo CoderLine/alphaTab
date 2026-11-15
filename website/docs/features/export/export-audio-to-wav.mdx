@@ -63,7 +63,7 @@ api.scoreLoaded.on(async () => {
 
 `AudioExportOptions` mirrors the runtime mixer, but with export-specific defaults:
 
-- `soundFonts` — SoundFont buffers (SF2 or SF3) to load into the offline synth. If omitted, the exporter reuses whatever the current synthesizer already has loaded.
+- `soundFonts` — SoundFont buffers (SF2 or SF3) to load into the offline synth. If omitted, the exporter uses the SoundFonts loaded into the player, also in backing-track and external-media mode; without any, the export is silent and, outside synthesized mode, a warning is logged.
 - `sampleRate` — output rate in Hz. Defaults to `44100`.
 - `masterVolume`, `metronomeVolume` — mix knobs applied to the offline synth. Metronome defaults to `0`; enable it to bake the click into the render.
 - `playbackRange` — limit the export to a tick range. Omit for the whole song.
