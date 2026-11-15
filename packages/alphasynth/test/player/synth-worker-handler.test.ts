@@ -1,7 +1,7 @@
 import type { MidiEvent, MidiFile } from '@coderline/alphasynth/player/MidiTypes';
-import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { PositionUpdates } from 'test/test-helpers/PositionUpdates';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { TestData } from 'test/test-helpers/TestData';
@@ -16,56 +16,8 @@ import { describe, expect, it } from 'vitest';
  */
 interface HandlerRig {
     handler: SynthWorkerHandler;
-    output: SynthWorkerHandlerMockOutput;
+    output: HostedHandlerOutput;
     reader: ScriptedAudioSink;
-}
-
-/**
- * Mock output that captures messages and lets tests drive the render loop
- * synchronously by executing scheduled callbacks on demand.
- *
- * @internal
- */
-class SynthWorkerHandlerMockOutput implements SynthWorkerOutput {
-    messages: Array<AlphaSynthWorkerMessage> = [];
-    private _pending: Array<() => void> = [];
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.messages.push(msg);
-    }
-
-    scheduleMicrotask(callback: () => void): void {
-        this._pending.push(callback);
-    }
-
-    scheduleTimeout(callback: () => void): void {
-        this._pending.push(callback);
-    }
-
-    /** Execute all pending callbacks until none remain (max 500 iterations). */
-    drain(): void {
-        let iterations = 0;
-        while (this._pending.length > 0 && iterations < 500) {
-            const cb = this._pending.shift()!;
-            cb();
-            iterations++;
-        }
-    }
-
-    /** Number of pending callbacks. */
-    get pendingCount(): number {
-        return this._pending.length;
-    }
-
-    /** Return all messages with a specific cmd. */
-    ofType(cmd: string): Array<AlphaSynthWorkerMessage> {
-        return this.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd);
-    }
-
-    /** Clear captured messages. */
-    clear(): void {
-        this.messages.splice(0, this.messages.length);
-    }
 }
 
 /**
@@ -107,7 +59,7 @@ class SynthWorkerHandlerTestHelpers {
      */
     static driveUntil(
         handler: SynthWorkerHandler,
-        output: SynthWorkerHandlerMockOutput,
+        output: HostedHandlerOutput,
         reader: ScriptedAudioSink,
         condition: () => boolean,
         maxIterations: number
@@ -134,18 +86,18 @@ class SynthWorkerHandlerTestHelpers {
 
 describe('SynthWorkerHandler — state change signals', () => {
     let handler: SynthWorkerHandler;
-    let output: SynthWorkerHandlerMockOutput;
+    let output: HostedHandlerOutput;
 
     function setupEach(): void {
         handler = new SynthWorkerHandler();
-        output = new SynthWorkerHandlerMockOutput();
+        output = new HostedHandlerOutput(handler);
         const sink = ScriptedAudioSink.forMilliseconds(500, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(sink, SynthWorkerHandlerTestHelpers.sampleRate, output);
         sink.attach(handler, output);
         output.clear(); // discard 'ready' message
 
         // Load minimal MIDI so the sequencer is ready.
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: SynthWorkerHandlerTestHelpers.makeSimpleMidi().events,
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -158,7 +110,7 @@ describe('SynthWorkerHandler — state change signals', () => {
 
     it('play sends stateChanged(true)', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         const stateMessages = output.ofType('alphasynth.stateChanged');
         expect(stateMessages.length).toBe(1);
@@ -170,10 +122,10 @@ describe('SynthWorkerHandler — state change signals', () => {
 
     it('pause sends stateChanged(false)', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.pause' });
+        output.send({ cmd: 'alphasynth.pause' });
 
         const stateMessages = output.ofType('alphasynth.stateChanged');
         expect(stateMessages.length).toBe(1);
@@ -185,10 +137,10 @@ describe('SynthWorkerHandler — state change signals', () => {
 
     it('stop sends stateChanged(false)', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.stop' });
+        output.send({ cmd: 'alphasynth.stop' });
 
         const stateMessages = output.ofType('alphasynth.stateChanged');
         expect(stateMessages.length).toBe(1);
@@ -200,10 +152,10 @@ describe('SynthWorkerHandler — state change signals', () => {
 
     it('stop also sends positionUpdate with isSeek=true and tick=0', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.stop' });
+        output.send({ cmd: 'alphasynth.stop' });
 
         const posMessages = output.ofType('alphasynth.positionUpdate');
         expect(posMessages.length).toBe(1);
@@ -217,19 +169,19 @@ describe('SynthWorkerHandler — state change signals', () => {
 
 describe('SynthWorkerHandler — render loop idle guard', () => {
     let handler: SynthWorkerHandler;
-    let output: SynthWorkerHandlerMockOutput;
+    let output: HostedHandlerOutput;
     let reader: ScriptedAudioSink;
 
     function setupEach(): void {
         handler = new SynthWorkerHandler();
-        output = new SynthWorkerHandlerMockOutput();
+        output = new HostedHandlerOutput(handler);
         // Use a large buffer so ramp can complete without needing consumption.
         reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: SynthWorkerHandlerTestHelpers.makeSimpleMidi().events,
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -242,7 +194,7 @@ describe('SynthWorkerHandler — render loop idle guard', () => {
 
     it('render loop generates audio when playing', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
 
         expect(reader.availableForRead()).toBeGreaterThan(0);
@@ -250,11 +202,11 @@ describe('SynthWorkerHandler — render loop idle guard', () => {
 
     it('render loop does not generate audio after stop', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
 
         // Stop and drain the ring buffer.
-        handler.handleMessage({ cmd: 'alphasynth.stop' });
+        output.send({ cmd: 'alphasynth.stop' });
         const afterStop = reader.availableForRead();
 
         // Trigger a render request (simulating AudioWorklet needData).
@@ -268,18 +220,18 @@ describe('SynthWorkerHandler — render loop idle guard', () => {
 
 describe('SynthWorkerHandler — position updates skip when paused', () => {
     let handler: SynthWorkerHandler;
-    let output: SynthWorkerHandlerMockOutput;
+    let output: HostedHandlerOutput;
     let reader: ScriptedAudioSink;
 
     function setupEach(): void {
         handler = new SynthWorkerHandler();
-        output = new SynthWorkerHandlerMockOutput();
+        output = new HostedHandlerOutput(handler);
         reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: SynthWorkerHandlerTestHelpers.makeSimpleMidi().events,
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -292,7 +244,7 @@ describe('SynthWorkerHandler — position updates skip when paused', () => {
 
     it('onSamplesPlayed sends positionUpdate while playing', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
         output.clear();
 
@@ -304,7 +256,7 @@ describe('SynthWorkerHandler — position updates skip when paused', () => {
 
     it('onSamplesPlayed does not send positionUpdate after pause ramp', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
 
         // Consume some data to make room for the pause ramp (~28 blocks).
@@ -315,7 +267,7 @@ describe('SynthWorkerHandler — position updates skip when paused', () => {
         }
 
         // Pause and complete the ramp.
-        handler.handleMessage({ cmd: 'alphasynth.pause' });
+        output.send({ cmd: 'alphasynth.pause' });
         output.drain();
         output.clear();
 
@@ -330,13 +282,13 @@ describe('SynthWorkerHandler — position updates skip when paused', () => {
 describe('SynthWorkerHandler — pause seeks to output position', () => {
     it('resumes from the output position, not the generation position', () => {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: SynthWorkerHandlerTestHelpers.makeSimpleMidi().events,
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -347,7 +299,7 @@ describe('SynthWorkerHandler — pause seeks to output position', () => {
         output.clear();
 
         // Play and let the render loop fill the ring buffer (generation ahead of output).
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
 
         // The ring buffer should have audio — generation is ahead of output.
@@ -361,7 +313,7 @@ describe('SynthWorkerHandler — pause seeks to output position', () => {
         reader.read(consumeBuf, consumedFrames * 2);
 
         // Pause — ramp completes in render loop.
-        handler.handleMessage({ cmd: 'alphasynth.pause' });
+        output.send({ cmd: 'alphasynth.pause' });
         output.drain();
 
         // Find the final positionUpdate sent after pause ramp.
@@ -381,14 +333,14 @@ describe('SynthWorkerHandler — pause seeks to output position', () => {
 describe('SynthWorkerHandler — playback finish sends stateChanged', () => {
     it('sends stateChanged(false) when playback ends naturally', () => {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
 
         // Very short MIDI: 128 ticks = 129 samples at 1:1 mapping.
         // The render loop will detect end, ramp down, then signal finish.
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: [{ ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 100 }],
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -400,7 +352,7 @@ describe('SynthWorkerHandler — playback finish sends stateChanged', () => {
 
         // Step 1: Play and drain — render loop detects end, ramps down,
         // then stops generating (generationFinished = true).
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
 
         // Step 2: Simulate output consuming all generated audio.
@@ -447,14 +399,14 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
 
     function setupWithCountIn(): HandlerRig {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(3000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
         const midi = make4QuarterMidi();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: midi.events,
             tempoMap: midi.tempoMap,
@@ -464,9 +416,9 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
         });
 
         // Enable count-in (1 bar).
-        handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
         // Enable metronome so we can verify it works after count-in.
-        handler.handleMessage({ cmd: 'alphasynth.setMetronome', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.setMetronome', volume: 0.8 });
         output.clear();
 
         return { handler, output, reader };
@@ -482,7 +434,7 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
      */
     function runUntil(
         handler: SynthWorkerHandler,
-        output: SynthWorkerHandlerMockOutput,
+        output: HostedHandlerOutput,
         reader: ScriptedAudioSink,
         condition: () => boolean,
         maxIterations: number
@@ -511,7 +463,7 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
         const output = result1.output;
         const reader = result1.reader;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Run until countInFinished is received.
         runUntil(handler, output, reader, () => output.ofType('alphasynth.countInFinished').length > 0, 200);
@@ -525,7 +477,7 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
         const output = result2.output;
         const reader = result2.reader;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Render WITHOUT consuming — just fill the ring buffer until countInFinished.
         let framesBeforeCountInFinished = 0;
@@ -544,7 +496,7 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
 
     it('count-in produces 4 audible clicks in 4/4 time', () => {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         // Large buffer: holds entire count-in + song without needing consumption.
         const reader = ScriptedAudioSink.forMilliseconds(5000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
@@ -552,10 +504,10 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
 
         // Load a real soundfont so percussion voices produce audio.
         const sf2Ab = TestData.loadArrayBuffer('test-data/core/sonivox.sf2');
-        handler.handleMessage({ cmd: 'alphasynth.loadBank', buffer: sf2Ab });
+        output.send({ cmd: 'alphasynth.loadBank', buffer: sf2Ab });
 
         const midi = make4QuarterMidi();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: midi.events,
             tempoMap: midi.tempoMap,
@@ -563,12 +515,12 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
             ticksPerBeat: midi.ticksPerBeat,
             durationTicks: midi.durationTicks
         });
-        handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
-        handler.handleMessage({ cmd: 'alphasynth.setMetronome', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.setMetronome', volume: 0.8 });
         output.clear();
 
         // Play and render WITHOUT consuming — just fill the ring buffer.
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         // Drive the render loop until countInFinished (no consumption needed).
         for (let i = 0; i < 500 && output.ofType('alphasynth.countInFinished').length === 0; i++) {
             handler.requestRender();
@@ -609,7 +561,7 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
         const output = result3.output;
         const reader = result3.reader;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Run through count-in + enough song to get a position update.
         // Position updates only fire once outputSample >= 0 (count-in audio drained).
@@ -642,7 +594,7 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
         const output = result4.output;
         const reader = result4.reader;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Run through count-in + entire song.
         runUntil(handler, output, reader, () => output.ofType('alphasynth.finished').length > 0, 500);
@@ -663,7 +615,7 @@ describe('SynthWorkerHandler — count-in with 4/4 MIDI', () => {
         const output = result5.output;
         const reader = result5.reader;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Run everything to completion.
         runUntil(handler, output, reader, () => output.ofType('alphasynth.finished').length > 0, 500);
@@ -693,14 +645,14 @@ describe('SynthWorkerHandler — loop transitions', () => {
 
     function setupForLoop(): HandlerRig {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
         const midi = makeShortMidi();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: midi.events,
             tempoMap: midi.tempoMap,
@@ -708,7 +660,7 @@ describe('SynthWorkerHandler — loop transitions', () => {
             ticksPerBeat: midi.ticksPerBeat,
             durationTicks: midi.durationTicks
         });
-        handler.handleMessage({ cmd: 'alphasynth.setLoopEnabled', enabled: true });
+        output.send({ cmd: 'alphasynth.setLoopEnabled', enabled: true });
         output.clear();
 
         return { handler, output, reader };
@@ -720,7 +672,7 @@ describe('SynthWorkerHandler — loop transitions', () => {
         const output = result6.output;
         const reader = result6.reader;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Run until first 'finished' event.
         SynthWorkerHandlerTestHelpers.driveUntil(
@@ -752,7 +704,7 @@ describe('SynthWorkerHandler — loop transitions', () => {
         const output = result7.output;
         const reader = result7.reader;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Run through first loop iteration and into the second.
         SynthWorkerHandlerTestHelpers.driveUntil(
@@ -780,7 +732,7 @@ describe('SynthWorkerHandler — loop transitions', () => {
 describe('SynthWorkerHandler — range boundaries', () => {
     it('range boundary triggers finish when loop disabled', () => {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
@@ -788,7 +740,7 @@ describe('SynthWorkerHandler — range boundaries', () => {
 
         // 10s MIDI with range end at 5s (220500 ticks at 1:1 mapping).
         const midi = SynthWorkerHandlerTestHelpers.makeSimpleMidi();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: midi.events,
             tempoMap: midi.tempoMap,
@@ -796,10 +748,10 @@ describe('SynthWorkerHandler — range boundaries', () => {
             ticksPerBeat: midi.ticksPerBeat,
             durationTicks: midi.durationTicks
         });
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackRange', startTick: 0, endTick: 220500 });
+        output.send({ cmd: 'alphasynth.setPlaybackRange', startTick: 0, endTick: 220500 });
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         SynthWorkerHandlerTestHelpers.driveUntil(
             handler,
@@ -834,14 +786,14 @@ describe('SynthWorkerHandler — range boundaries', () => {
 
     it('range + loop repeats the range segment', () => {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
         const midi = SynthWorkerHandlerTestHelpers.makeSimpleMidi();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: midi.events,
             tempoMap: midi.tempoMap,
@@ -850,11 +802,11 @@ describe('SynthWorkerHandler — range boundaries', () => {
             durationTicks: midi.durationTicks
         });
         // Short range: 1s (44100 ticks at 1:1 mapping).
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackRange', startTick: 0, endTick: 44100 });
-        handler.handleMessage({ cmd: 'alphasynth.setLoopEnabled', enabled: true });
+        output.send({ cmd: 'alphasynth.setPlaybackRange', startTick: 0, endTick: 44100 });
+        output.send({ cmd: 'alphasynth.setLoopEnabled', enabled: true });
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Run until at least 2 finished events (proves loop fired more than once).
         SynthWorkerHandlerTestHelpers.driveUntil(
@@ -900,14 +852,14 @@ describe('SynthWorkerHandler — count-in edge cases', () => {
 
     function setupWithCountIn(): HandlerRig {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(3000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
         const midi = make4QuarterMidi();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: midi.events,
             tempoMap: midi.tempoMap,
@@ -915,8 +867,8 @@ describe('SynthWorkerHandler — count-in edge cases', () => {
             ticksPerBeat: midi.ticksPerBeat,
             durationTicks: midi.durationTicks
         });
-        handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
-        handler.handleMessage({ cmd: 'alphasynth.setMetronome', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.setMetronome', volume: 0.8 });
         output.clear();
 
         return { handler, output, reader };
@@ -924,13 +876,12 @@ describe('SynthWorkerHandler — count-in edge cases', () => {
 
     it('seek during count-in cancels count-in', () => {
         const result8 = setupWithCountIn();
-        const handler = result8.handler;
         const output = result8.output;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Seek immediately (before any render drains), cancelling the count-in.
-        handler.handleMessage({ cmd: 'alphasynth.seek', tick: 960 });
+        output.send({ cmd: 'alphasynth.seek', tick: 960 });
 
         // No countInFinished should have been sent.
         expect(output.ofType('alphasynth.countInFinished').length).toBe(0);
@@ -952,7 +903,7 @@ describe('SynthWorkerHandler — count-in edge cases', () => {
         const output = result9.output;
         const reader = result9.reader;
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         // Drive a few render iterations (not enough to finish count-in).
         for (let i = 0; i < 5; i++) {
@@ -968,7 +919,7 @@ describe('SynthWorkerHandler — count-in edge cases', () => {
         }
 
         // Pause during count-in.
-        handler.handleMessage({ cmd: 'alphasynth.pause' });
+        output.send({ cmd: 'alphasynth.pause' });
         output.drain();
 
         // stateChanged(false) should have been sent.
@@ -984,14 +935,14 @@ describe('SynthWorkerHandler — count-in edge cases', () => {
 describe('SynthWorkerHandler — stop during ramp', () => {
     it('stop during finish ramp resets cleanly', () => {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
         // Very short MIDI: 128 ticks.
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: [{ ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 100 }],
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -1002,11 +953,11 @@ describe('SynthWorkerHandler — stop during ramp', () => {
         output.clear();
 
         // Play and let the render loop detect end + start ramp.
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
 
         // Stop before output has consumed all frames.
-        handler.handleMessage({ cmd: 'alphasynth.stop' });
+        output.send({ cmd: 'alphasynth.stop' });
 
         // stateChanged(false) should have been sent.
         const stopMessages = output
@@ -1035,13 +986,13 @@ describe('SynthWorkerHandler — stop during ramp', () => {
 describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
     function setupPlayingSimple(): HandlerRig {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: SynthWorkerHandlerTestHelpers.makeSimpleMidi().events,
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -1049,7 +1000,7 @@ describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
             ticksPerBeat: 44100,
             durationTicks: 441000
         });
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
 
         return { handler, output, reader };
@@ -1065,7 +1016,7 @@ describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
         const reader = result10.reader;
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.loadBank', buffer: sf2Ab });
+        output.send({ cmd: 'alphasynth.loadBank', buffer: sf2Ab });
         output.drain();
 
         // Seamless swap: no stateChanged(false), bankLoaded received.
@@ -1092,7 +1043,7 @@ describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
 
         // Load a DIFFERENT MIDI with a different duration.
         const NewDurationTicks = 220500;
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: [{ ticks: 0, type: 'noteOn', channel: 0, key: 64, velocity: 100 }],
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -1131,14 +1082,14 @@ describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
     // T-C3: stop → setVolume → loadMidi → play → no race on the applied volume.
     it('stop → setVolume → loadMidi → play carries the volume (C.8 race audit)', () => {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
         // Cold load + start + stop.
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: SynthWorkerHandlerTestHelpers.makeSimpleMidi().events,
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -1146,16 +1097,16 @@ describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
             ticksPerBeat: 44100,
             durationTicks: 441000
         });
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
-        handler.handleMessage({ cmd: 'alphasynth.stop' });
+        output.send({ cmd: 'alphasynth.stop' });
 
         // Per-channel volume set between stop and loadMidi: the message is
         // simply applied to the Synthesizer. loadMidi + play do not clobber it.
-        handler.handleMessage({ cmd: 'alphasynth.setVolume', channel: 0, volume: 0.25 });
+        output.send({ cmd: 'alphasynth.setVolume', channel: 0, volume: 0.25 });
 
         // Load a fresh MIDI and play. No exception, no drop.
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: [{ ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 100 }],
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -1164,7 +1115,7 @@ describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
             durationTicks: 44100
         });
         output.clear();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
 
         const stateMessages = output.ofType('alphasynth.stateChanged');
         expect(stateMessages.length).toBe(1);
@@ -1182,7 +1133,7 @@ describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
         const reader = result12.reader;
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.resetChannelStates' });
+        output.send({ cmd: 'alphasynth.resetChannelStates' });
 
         // No stateChanged / positionUpdate emitted — the message is a pure
         // state reset.
@@ -1202,7 +1153,7 @@ describe('SynthWorkerHandler — loadBank / loadMidi / reset parity', () => {
         const output = result13.output;
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.setPortCount', count: 2 });
+        output.send({ cmd: 'alphasynth.setPortCount', count: 2 });
 
         // Render a few more blocks — no exception.
         handler.requestRender();
@@ -1246,17 +1197,17 @@ describe('SynthWorkerHandler — seek during count-in', () => {
     it('seek during count-in restarts count-in and reports the song-side target', () => {
         // The count-in restarts, now leading into the requested tick. The seek
         // positionUpdate surfaces that target (so the UI cursor reflects the
-        // user's action), but endTick remains the count-in duration —
-        // `countInFinished` has not been emitted yet.
+        // user's action) with the song's end — `countInFinished` has not been
+        // emitted yet.
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(3000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
         const midi = make2BarMidi();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: midi.events,
             tempoMap: midi.tempoMap,
@@ -1264,11 +1215,11 @@ describe('SynthWorkerHandler — seek during count-in', () => {
             ticksPerBeat: midi.ticksPerBeat,
             durationTicks: midi.durationTicks
         });
-        handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
-        handler.handleMessage({ cmd: 'alphasynth.seek', tick: 2400 });
+        output.send({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.seek', tick: 2400 });
 
         // countInFinished was NOT emitted — the count-in restarted, did not cancel.
         expect(output.ofType('alphasynth.countInFinished').length).toBe(0);
@@ -1281,15 +1232,14 @@ describe('SynthWorkerHandler — seek during count-in', () => {
         if (last.cmd === 'alphasynth.positionUpdate') {
             // Song-side seek target is surfaced for the UI cursor.
             expect(last.currentTick).toBe(2400);
-            // endTick stays at the count-in duration until the song takes over:
-            // tick 2400 is beat 2 of bar 2, so one bar plus one beat of clicks.
-            expect(last.endTick).toBe(480 * 5);
+            // the song's end: two 4/4 bars of 480 ticks per beat
+            expect(last.endTick).toBe(480 * 8);
         }
     });
 
     it('song resumes at the seek target after the restarted count-in ends', () => {
         const handler = new SynthWorkerHandler();
-        const output = new SynthWorkerHandlerMockOutput();
+        const output = new HostedHandlerOutput(handler);
         // Generous ring so the full count-in can buffer without consumption.
         const reader = ScriptedAudioSink.forMilliseconds(5000, SynthWorkerHandlerTestHelpers.sampleRate);
         handler.init(reader, SynthWorkerHandlerTestHelpers.sampleRate, output);
@@ -1297,7 +1247,7 @@ describe('SynthWorkerHandler — seek during count-in', () => {
         output.clear();
 
         const midi = make2BarMidi();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: midi.events,
             tempoMap: midi.tempoMap,
@@ -1305,9 +1255,9 @@ describe('SynthWorkerHandler — seek during count-in', () => {
             ticksPerBeat: midi.ticksPerBeat,
             durationTicks: midi.durationTicks
         });
-        handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
-        handler.handleMessage({ cmd: 'alphasynth.play' });
-        handler.handleMessage({ cmd: 'alphasynth.seek', tick: 2400 });
+        output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.seek', tick: 2400 });
         output.clear();
 
         // Drive render + consumption until count-in completes and the song

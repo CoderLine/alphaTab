@@ -76,6 +76,8 @@ export interface PlaybackTimelineOutput extends SynthWorkerOutput {
 export class PlaybackTimeline {
     private _output!: PlaybackTimelineOutput;
     private _input!: ITimelineClockInput;
+    /** Whether {@link init} or {@link useClockInput} gave the timeline an input. */
+    private _hasInput: boolean = false;
     private _sampleRate: number = 44100;
     private readonly _sequencer: MidiSequencer = new MidiSequencer();
     private _mainConverter: TickSampleConverter | null = null;
@@ -170,6 +172,7 @@ export class PlaybackTimeline {
         this._sampleRate = sampleRate;
         this._output = output;
         this._input = input ?? new MediaClockInput(this, output);
+        this._hasInput = true;
         output.sendToMain({ cmd: 'alphasynth.ready' });
     }
 
@@ -179,6 +182,7 @@ export class PlaybackTimeline {
      */
     public useClockInput(input: ITimelineClockInput): void {
         this._input = input;
+        this._hasInput = true;
     }
 
     /** Called by the host on every tick it was asked for. */
@@ -445,7 +449,9 @@ export class PlaybackTimeline {
             return;
         }
         this._playing = false;
-        this._input?.destroy();
+        if (this._hasInput) {
+            this._input.destroy();
+        }
         this._destroyed = true;
         this._bankBuffers.splice(0, this._bankBuffers.length);
         this._bankIds.splice(0, this._bankIds.length);
@@ -561,7 +567,11 @@ export class PlaybackTimeline {
         this._inCountIn = false;
     }
 
+    /** Pauses a playing timeline; ignored while paused, as alphaTab's `AlphaSynth.pause`. */
     private _pause(): void {
+        if (!this._playing) {
+            return;
+        }
         this._playing = false;
         this._inCountIn = false;
         this._sequencer.pause();

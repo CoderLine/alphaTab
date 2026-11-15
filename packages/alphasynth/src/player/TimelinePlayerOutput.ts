@@ -4,7 +4,7 @@ import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRe
 import type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
 import { Logger } from '@coderline/alphasynth/player/Logger';
 import type { MediaLine } from '@coderline/alphasynth/player/MediaClock';
-import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
+import { MediaClockInput } from '@coderline/alphasynth/player/MediaClockInput';
 import { PlaybackTimeline, type PlaybackTimelineOutput } from '@coderline/alphasynth/player/PlaybackTimeline';
 import { PlayedFramesClockInput } from '@coderline/alphasynth/player/PlayedFramesClockInput';
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
@@ -51,8 +51,10 @@ import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockS
  * fonts are kept creates it, and `releaseOneShot` destroys it with its thread and device. Without
  * kept sound fonts a one-shot logs a warning and creates nothing. With song rendering
  * (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`) the first kept
- * sound font creates the renderer in {@link PlaybackMode.ExternalClockMixed}; it gets the song,
- * the sync points, the backing-track duration and every media line the timeline publishes, and
+ * sound font creates the renderer; its first message is the media's current line, which makes it
+ * follow lines instead of transport commands, then it gets the kept mixer state and sound fonts,
+ * the song, the backing-track duration, the sync points and the line again, then every media line
+ * the timeline publishes, and
  * `releaseOneShot` releases only its one-shot synthesizer. {@link activate} and
  * {@link setOutputDevice} apply to the renderer, also to one created later.
  *
@@ -121,10 +123,8 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             this._queue.enqueue(this._tickWork);
         };
         if (clockSource === TimelineClockSource.Renderer && createRenderer !== null) {
-            const input = new PlayedFramesClockInput(this._timeline, this);
-            this._playedInput = input;
+            this._playedInput = new PlayedFramesClockInput(this._timeline, this);
             this._startRenderer();
-            input.attach();
         } else {
             this._playedInput = null;
         }
@@ -520,7 +520,10 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             });
         };
         if (this._rendersSong) {
-            renderer.sendMessage({ cmd: 'alphasynth.setPlaybackMode', mode: PlaybackMode.ExternalClockMixed }, []);
+            const line = this._currentLine();
+            if (line !== null) {
+                renderer.sendMessage({ cmd: 'alphasynth.mediaLine', line: line }, []);
+            }
         }
         for (const msg of this._mixer.values()) {
             renderer.sendMessage(msg, []);
@@ -540,8 +543,10 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             if (this._syncPoints !== null) {
                 renderer.sendMessage(this._syncPoints, []);
             }
-            if (this._line !== null) {
-                renderer.sendMessage({ cmd: 'alphasynth.mediaLine', line: this._line }, []);
+            // again with the song loaded, so the renderer renders from it at once
+            const line = this._currentLine();
+            if (line !== null) {
+                renderer.sendMessage({ cmd: 'alphasynth.mediaLine', line: line }, []);
             }
         }
         if (this._activated) {
@@ -551,6 +556,22 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             this._applyDevice(renderer);
         }
         return renderer;
+    }
+
+    /**
+     * The media's line: the last one published, else the media clock's line now (the clock
+     * publishes only on changes).
+     */
+    private _currentLine(): MediaLine | null {
+        if (this._line !== null) {
+            return this._line;
+        }
+        const input = this._timeline.clockInput;
+        const clock = this._clock;
+        if (input instanceof MediaClockInput && clock !== null) {
+            return input.mediaClock.line(clock.now());
+        }
+        return null;
     }
 
     private async _applyDevice(renderer: ISynthRendererOutput): Promise<void> {

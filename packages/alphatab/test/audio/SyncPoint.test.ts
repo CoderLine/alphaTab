@@ -23,8 +23,14 @@ import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynt
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import { FlatMidiEventGenerator } from 'test/audio/FlatMidiEventGenerator';
-import { InProcessSynthOutput, ManualSynthTime } from 'test/audio/InProcessSynthOutput';
+import {
+    InProcessStart,
+    InProcessSynthOutput,
+    InProcessSynthOutputFactory,
+    ManualSynthTime
+} from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
@@ -398,7 +404,7 @@ describe('SyncPointTests', () => {
  * @internal
  */
 class SyncPointTestRig {
-    public readonly output: InProcessSynthOutput = new InProcessSynthOutput();
+    public readonly output: InProcessSynthOutput;
     public readonly player: SynthPlayerAdapter;
     /** The media times the player asked the media to seek to. */
     public seekTimes: number[] = [];
@@ -408,19 +414,27 @@ class SyncPointTestRig {
     public seekMedia: (time: number) => void;
 
     public constructor(media: IBackingTrackSynthOutput | null) {
-        this.player = new SynthPlayerAdapter(
-            media
-                ? new TimelinePlayerOutput(
-                      TimelineClockSource.Media,
-                      44100,
-                      new ManualSynthTime().createClock(),
-                      null,
-                      false
-                  )
-                : this.output,
-            media,
-            500
-        );
+        if (media) {
+            this.output = new InProcessSynthOutput();
+            this.player = new SynthPlayerAdapter(
+                new TimelinePlayerOutput(
+                    TimelineClockSource.Media,
+                    44100,
+                    new ManualSynthTime().createClock(),
+                    null,
+                    false
+                ),
+                media,
+                500
+            );
+        } else {
+            const outputs = new InProcessSynthOutputFactory();
+            outputs.startMode = InProcessStart.Manual;
+            const settings = new Settings();
+            settings.player.bufferTimeInMilliseconds = 500;
+            this.player = SynthPlayerFactory.createPlayer(outputs, settings);
+            this.output = outputs.last;
+        }
         this.output.start();
         this.seekMedia = (_time: number) => {};
     }

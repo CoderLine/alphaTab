@@ -2,9 +2,9 @@ import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
-import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
 
@@ -38,23 +38,22 @@ interface E2Handles {
 }
 
 /** @internal */
-class E2Output implements SynthWorkerOutput {
+class E2Output {
     messages: Array<E2Stamped> = [];
     consumed: number = 0;
-    private _pending: Array<() => void> = [];
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.messages.push(new E2Stamped(this.consumed, msg));
+    readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
+    readonly hosted: HostedHandlerOutput;
+    constructor() {
+        this.hosted = new HostedHandlerOutput(this.handler, 44100);
+        this.hosted.playerOutput.onMessage = (msg: AlphaSynthWorkerMessage) => {
+            this.messages.push(new E2Stamped(this.consumed, msg));
+        };
     }
-    scheduleMicrotask(callback: () => void): void {
-        this._pending.push(callback);
-    }
-    scheduleTimeout(callback: () => void): void {
-        this._pending.push(callback);
+    send(msg: AlphaSynthWorkerMessage): void {
+        this.hosted.send(msg);
     }
     drain(): void {
-        while (this._pending.length > 0) {
-            this._pending.shift()!();
-        }
+        this.hosted.drain(1000000);
     }
 }
 
@@ -74,12 +73,12 @@ class E2Rig {
     static readonly sr: number = 44100;
     /** 120 BPM, 4/4, 44100 ticks per beat: one beat = 22050 frames = 44100 ticks. */
     static setup(output: E2Output): E2Handles {
-        const handler = new SynthWorkerHandler();
+        const handler = output.handler;
         const reader = ScriptedAudioSink.forMilliseconds(1000, E2Rig.sr);
-        handler.init(reader, E2Rig.sr, output);
-        reader.attach(handler, output);
+        handler.init(reader, E2Rig.sr, output.hosted);
+        reader.attach(handler, output.hosted);
         const events: Array<MidiEvent> = [{ ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 100 }];
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: events,
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 500000 }],
@@ -137,10 +136,10 @@ describe('alphaTab synth fix replay (E2)', () => {
         // timePosition = sequencer.currentTime of the main state when the count-in ends.
         const output = new E2Output();
         const rig = E2Rig.setup(output);
-        rig.handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 88200 });
+        output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.seek', tick: 88200 });
         output.messages.splice(0, output.messages.length);
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         E2Rig.run(output, rig.handler, rig.reader, 60);
 
         expect(E2Rig.firstSongTick(output)).toBeGreaterThanOrEqual(88200 - 2000);
@@ -151,10 +150,10 @@ describe('alphaTab synth fix replay (E2)', () => {
         // 0 500 1000 1500 2000 2500 ms, count-in ends at 3000 ms = 132300 frames @44.1 kHz.
         const output = new E2Output();
         const rig = E2Rig.setup(output);
-        rig.handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 88200 });
+        output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        output.send({ cmd: 'alphasynth.seek', tick: 88200 });
         output.messages.splice(0, output.messages.length);
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         E2Rig.run(output, rig.handler, rig.reader, 80);
 
         expect(E2Rig.songStartFrame(output, 88200)).toBeGreaterThan(130000);

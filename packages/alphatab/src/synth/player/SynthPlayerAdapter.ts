@@ -141,11 +141,12 @@ export class SynthPlayerOutputView implements ISynthOutput {
 /**
  * An {@link IAlphaSynth} on top of alphasynth's {@link SynthPlayer}.
  *
- * Synthesized playback renders through an {@link ISynthPlayerOutput} (on the web a
- * `WebAudioOutput`). With a backing-track output (audio element or external media
- * handler) the player's output is a `TimelinePlayerOutput`: the media time drives
- * the player's timeline, whose seeks, loops and stops move the media, and the output
- * renders one-shots and, where selected, the song with the media. Master volume and
+ * The player's output is a `TimelinePlayerOutput`, which hosts the player's timeline in
+ * the calling thread. In synthesized playback its renderer, an {@link ISynthPlayerOutput}
+ * (on the web a `WebAudioOutput`), plays the song and the frames it played move the
+ * timeline. With a backing-track output (audio element or external media handler) the
+ * media time drives the timeline, whose seeks, loops and stops move the media, and the
+ * renderer plays one-shots and, where selected, the song with the media. Master volume and
  * playback speed apply to the player and the media.
  *
  * One-time MIDI ({@link playOneTimeMidiFile}) plays as a one-shot on top of the

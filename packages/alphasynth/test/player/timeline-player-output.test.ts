@@ -2,6 +2,7 @@ import type { PlayerStateChangedEventArgs } from '@coderline/alphasynth/player/e
 import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRendererOutput';
 import { MidiEventTypeCode, MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
+import { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';
 import { PlayerState } from '@coderline/alphasynth/player/PlayerState';
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { PlaybackPosition } from '@coderline/alphasynth/player/SynthPlayer';
@@ -102,6 +103,26 @@ class TimelineHostTestRenderer implements ISynthRendererOutput, SynthWorkerOutpu
             } else {
                 this._pending.shift()!();
             }
+        }
+    }
+
+    /** The replies the handler sent that were not delivered yet. */
+    public get undelivered(): Array<AlphaSynthWorkerMessage> {
+        return this._replies;
+    }
+
+    /** Lets the consumer play `frames` in 128-frame quanta without delivering the handler's replies. */
+    public playUndelivered(frames: number): void {
+        for (let done = 0; done < frames; done += 128) {
+            let iterations = 0;
+            while (this._pending.length > 0 && iterations < 10000) {
+                iterations++;
+                this._pending.shift()!();
+            }
+            this.sink.consume(128, null);
+        }
+        while (this._pending.length > 0) {
+            this._pending.shift()!();
         }
     }
 
@@ -233,8 +254,9 @@ describe('TimelinePlayerOutput with the renderer as clock', () => {
         mask[MidiEventTypeCode.NoteOn] = 1;
         rig.player.setMidiEventsFilter(mask);
         rig.player.play();
+        // played in 128-frame quanta: 24064 frames, past the end of the block of the note at 24000
         rig.renderer.play(24000);
-        expect(rig.noteTicks).toEqual([0, 4800, 9600, 14400, 19200]);
+        expect(rig.noteTicks).toEqual([0, 4800, 9600, 14400, 19200, 24000]);
         for (let i = 1; i < rig.positions.length; i++) {
             expect(rig.positions[i].currentTick).toBeGreaterThanOrEqual(rig.positions[i - 1].currentTick);
         }
@@ -253,6 +275,38 @@ describe('TimelinePlayerOutput with the renderer as clock', () => {
         expect(rig.renderer.received.indexOf('alphasynth.transport')).toBeGreaterThanOrEqual(0);
     });
 
+    it('keeps playing from a seek made while the report of the renderer stopping on its own is under way', () => {
+        const rig = new TimelineHostRig(48000);
+        rig.renderer.start();
+        rig.loadSong(24000);
+        rig.player.play();
+        rig.renderer.play(12000);
+        // the renderer plays the end and its 80 ms ramp, reports the end and stops on its own;
+        // the report has not reached the host
+        rig.renderer.playUndelivered(24000);
+        const ends = rig.renderer.undelivered.filter(
+            (m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.played' && m.part === PlayedPart.End
+        );
+        expect(ends.length).toBe(1);
+        expect(rig.finished).toBe(0);
+        rig.player.seek(4800);
+        expect(rig.player.tickPosition).toBe(4800);
+        const from = rig.positions.length;
+        // the seek follows a play command: the renderer starts again at the seek target, and the
+        // end report of the older command is dropped
+        rig.renderer.play(9600);
+        expect(rig.finished).toBe(0);
+        expect(rig.player.state).toBe(PlayerState.Playing);
+        expect(rig.states).toEqual(['playing']);
+        const ticks = rig.positions.slice(from).map((p: PlaybackPosition) => p.currentTick);
+        expect(ticks.length).toBeGreaterThan(1);
+        expect(ticks[ticks.length - 1]).toBeGreaterThan(4800 + 9600 - 2400 - 128);
+        expect(ticks[ticks.length - 1]).toBeLessThanOrEqual(4800 + 9600 + 128);
+        for (let i = 1; i < ticks.length; i++) {
+            expect(ticks[i]).toBeGreaterThanOrEqual(ticks[i - 1]);
+        }
+    });
+
     it('forwards sound-font replies and keeps transport messages from the renderer', () => {
         const rig = new TimelineHostRig(48000);
         rig.renderer.start();
@@ -266,7 +320,8 @@ describe('TimelinePlayerOutput with the renderer as clock', () => {
         expect(rig.renderer.received.indexOf('alphasynth.play')).toBe(-1);
         expect(rig.renderer.received.indexOf('alphasynth.pause')).toBe(-1);
         expect(rig.renderer.received.indexOf('alphasynth.stop')).toBe(-1);
-        expect(rig.renderer.received.filter((c: string) => c === 'alphasynth.transport').length).toBe(4);
+        // play, pause, stop: one command per transport change
+        expect(rig.renderer.received.filter((c: string) => c === 'alphasynth.transport').length).toBe(3);
         rig.player.destroy();
         expect(rig.renderer.destroyed).toBe(true);
     });

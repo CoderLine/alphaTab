@@ -21,7 +21,7 @@ export enum MediaLineAction {
 /**
  * Steers the song rendered together with a media so that what the listener hears matches what
  * the media plays at that moment: the audio half of the correction rule of the playback sync
- * design, used by {@link SynthWorkerHandler} in {@link PlaybackMode.ExternalClockMixed}.
+ * design, used by a {@link SynthWorkerHandler} once it follows a media line.
  *
  * For each block it computes the moment the listener hears the block (now, plus the audio
  * buffered after the frames the output reported as played, plus {@link outputLatencyMs}), the

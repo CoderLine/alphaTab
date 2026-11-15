@@ -56,14 +56,20 @@ export class SynthPlayerFactory {
     public static readonly ExportWorkerSampleRate: number = 44100;
 
     /**
-     * A player rendering synthesized audio on the platform's audio device.
+     * A player rendering synthesized audio on the platform's audio device. Its position lives in
+     * the calling thread ({@link TimelinePlayerOutput}) and follows the frames the device played:
+     * state changes and seeks are reported before the call causing them returns.
      */
     public static createPlayer(outputs: ISynthPlayerOutputFactory, settings: Settings): SynthPlayerAdapter {
-        return new SynthPlayerAdapter(
-            outputs.createAudioOutput(settings),
-            null,
-            settings.player.bufferTimeInMilliseconds
+        const renderer = outputs.createAudioOutput(settings);
+        const host = new TimelinePlayerOutput(
+            TimelineClockSource.Renderer,
+            renderer.sampleRate,
+            outputs.createClock(),
+            () => renderer,
+            true
         );
+        return new SynthPlayerAdapter(host, null, settings.player.bufferTimeInMilliseconds);
     }
 
     /**

@@ -5,6 +5,7 @@ import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecode
 import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { TestData } from 'test/test-helpers/TestData';
 import { describe, expect, it } from 'vitest';
@@ -357,7 +358,7 @@ describe('SynthWorkerHandler — incremental SF3 decode', () => {
             requests: [{ midiBank: 0, midiProgram: 0, keys: null }]
         });
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        handler.handleMessage({ cmd: 'alphasynth.transport', action: TransportAction.Play, tick: 0, generation: 1 });
         handler.requestRender();
         output.drain();
 
@@ -378,7 +379,7 @@ describe('SynthWorkerHandler — render scheduling allocation', () => {
             buffer: TestData.loadArrayBuffer('test-data/core/sf_spec_test.sf2')
         });
         SynthWorkerDecodeHelpers.loadSimpleMidi(handler);
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        handler.handleMessage({ cmd: 'alphasynth.transport', action: TransportAction.Play, tick: 0, generation: 1 });
 
         for (let i = 0; i < 20; i++) {
             handler.requestRender();

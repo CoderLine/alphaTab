@@ -11,8 +11,13 @@ import type { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';
 import type { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 
 /**
- * Control protocol between the main-thread {@link SynthPlayer} and the
- * synthesis-thread {@link SynthWorkerHandler}, in both directions.
+ * The messages between a {@link SynthPlayer}, its {@link PlaybackTimeline} and the timeline's
+ * renderer, a {@link SynthWorkerHandler} on the synthesis thread. Four directions use it: the
+ * player's commands go to the timeline's host, which hands them to the timeline and, where they
+ * concern rendering (mixer, sound fonts, one-shots, exports, the song and what is rendered
+ * ahead), to the renderer; the host moves the renderer by transport commands or media lines;
+ * the renderer reports what the output played and replies to sound-font, one-shot and export
+ * messages; the timeline reports positions, events, state and ends to the player.
  *
  * Follows the alphaTab discriminated union pattern — all messages are
  * variants of a single type discriminated by the `cmd` field. Setting up
@@ -24,7 +29,7 @@ import type { TransportAction } from '@coderline/alphasynth/player/TransportActi
  * @public
  */
 export type AlphaSynthWorkerMessage =
-    // ─── main → worker (control) ─────────────────────────────────────
+    // ─── player → host (control; the host routes to timeline and renderer) ──
     | { cmd: 'alphasynth.loadBank'; buffer: ArrayBuffer }
     | {
           cmd: 'alphasynth.loadMidi';
@@ -74,7 +79,7 @@ export type AlphaSynthWorkerMessage =
       }
     | { cmd: 'alphasynth.releaseOneShot' }
 
-    // ─── main → worker (audio exporter) ──────────────────────────────
+    // ─── player → renderer (audio exporter) ──────────────────────────
     | {
           cmd: 'alphasynth.exporter.create';
           exporterId: number;
@@ -89,12 +94,13 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.exporter.render'; exporterId: number; milliseconds: number }
     | { cmd: 'alphasynth.exporter.dispose'; exporterId: number }
 
-    // ─── main → worker (external-media sync) ────────────────────────
-    | { cmd: 'alphasynth.setPlaybackMode'; mode: number }
+    // ─── player → timeline (external-media sync) ────────────────────
     | { cmd: 'alphasynth.externalTimeUpdate'; timeMs: number }
     | { cmd: 'alphasynth.setBackingTrackDuration'; durationMs: number }
     | { cmd: 'alphasynth.updateSyncPoints'; syncPoints: BackingTrackSyncPoint[] }
-    // the line a handler in `PlaybackMode.ExternalClockMixed` follows
+    // ─── timeline's host → renderer (media line) ────────────────────
+    // the line of the media the renderer plays the song with; the first one makes it follow
+    // lines for the rest of its life
     | { cmd: 'alphasynth.mediaLine'; line: MediaLine }
     // milliseconds between the output reporting frames as played and the listener hearing them
     | { cmd: 'alphasynth.setOutputLatency'; latencyMs: number }
@@ -121,7 +127,10 @@ export type AlphaSynthWorkerMessage =
     // the count-in of the last play command is rendered; the song follows it seamlessly
     | { cmd: 'alphasynth.countInRendered'; generation: number }
 
-    // ─── worker → main ───────────────────────────────────────────────
+    // ─── renderer → host and timeline → player ──────────────────────
+    // `ready`, `destroyed` and `stateChanged` come from both; the sound-font replies from the
+    // owner of the sound fonts (the renderer, or the timeline when it follows a media); the rest
+    // from the timeline, except `oneShotStarted` from the renderer
     | { cmd: 'alphasynth.ready' }
     | { cmd: 'alphasynth.destroyed' }
     | { cmd: 'alphasynth.bankLoaded' }
@@ -154,7 +163,7 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.midiEventsPlayed'; events: MidiEvent[] }
     | { cmd: 'alphasynth.playbackRangeChanged'; startTick: number; endTick: number }
 
-    // ─── worker → main (audio exporter) ──────────────────────────────
+    // ─── renderer → player (audio exporter) ──────────────────────────
     | { cmd: 'alphasynth.exporter.created'; exporterId: number }
     | { cmd: 'alphasynth.exporter.rendered'; exporterId: number; chunk: AudioExportChunk | null }
     | { cmd: 'alphasynth.exporter.error'; exporterId: number; message: string };

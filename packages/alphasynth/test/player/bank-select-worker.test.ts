@@ -1,12 +1,12 @@
 import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
-import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { BankSelectBank } from 'test/test-helpers/BankSelectBank';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
 
@@ -17,20 +17,21 @@ import { describe, expect, it } from 'vitest';
  *
  * @internal
  */
-class BankSelectWorkerHarness implements ISynthOutput, SynthWorkerOutput {
+class BankSelectWorkerHarness implements SynthWorkerOutput {
     static readonly rate: number = 44100;
     static readonly tempoMap: Array<MidiTempoEvent> = [{ ticks: 0, microsecondsPerBeat: 1_000_000 }];
     static readonly timeSigMap: Array<MidiTimeSigEvent> = [{ ticks: 0, numerator: 4, denominatorPow: 2 }];
-    readonly sampleRate: number = BankSelectWorkerHarness.rate;
-    onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
     readonly player: SynthPlayer = new SynthPlayer();
     readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
     readonly sink: ScriptedAudioSink = ScriptedAudioSink.forMilliseconds(100, BankSelectWorkerHarness.rate);
+    readonly hosted: HostedHandlerOutput;
     private readonly _pending: Array<() => void> = [];
 
     constructor() {
-        this.handler.init(this.sink, BankSelectWorkerHarness.rate, this);
-        this.sink.attach(this.handler, this);
+        this.hosted = new HostedHandlerOutput(this.handler, BankSelectWorkerHarness.rate);
+        this.hosted.scheduler = this;
+        this.handler.init(this.sink, BankSelectWorkerHarness.rate, this.hosted);
+        this.sink.attach(this.handler, this.hosted);
     }
 
     static note(channel: number, ccs: Array<number>): Array<MidiEvent> {
@@ -45,7 +46,7 @@ class BankSelectWorkerHarness implements ISynthOutput, SynthWorkerOutput {
 
     /** Loads the bank and `events` through the player, plays 0.2 s and returns the bank that sounds. */
     playedBank(events: Array<MidiEvent>): number {
-        this.player.connect(this);
+        this.player.connect(this.hosted.playerOutput);
         this.player.setReverbType(-1);
         this.player.setChorusType(-1);
         this.player.loadSoundFont(BankSelectBank.build());
@@ -71,18 +72,7 @@ class BankSelectWorkerHarness implements ISynthOutput, SynthWorkerOutput {
         return BankSelectBank.identifyTail(left, BankSelectWorkerHarness.rate, 4410);
     }
 
-    sendMessage(msg: AlphaSynthWorkerMessage, _transfer: Array<ArrayBuffer>): void {
-        this.handler.handleMessage(msg);
-        this._runPending();
-    }
-
-    activate(): void {}
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        if (this.onMessage !== null) {
-            this.onMessage(msg);
-        }
-    }
+    sendToMain(_msg: AlphaSynthWorkerMessage): void {}
 
     scheduleMicrotask(callback: () => void): void {
         this._pending.push(callback);

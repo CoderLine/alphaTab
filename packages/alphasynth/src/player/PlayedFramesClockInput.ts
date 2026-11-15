@@ -44,19 +44,6 @@ export class PlayedFramesClockInput implements ITimelineClockInput {
         return this._generation;
     }
 
-    /**
-     * Makes the renderer follow transport commands from now on: a stop at tick 0 in the current
-     * generation, before any other message reaches it.
-     */
-    public attach(): void {
-        this._output.sendToRenderer({
-            cmd: 'alphasynth.transport',
-            action: TransportAction.Stop,
-            tick: 0,
-            generation: this._generation
-        });
-    }
-
     public play(countIn: boolean): void {
         this._send(countIn ? TransportAction.PlayWithCountIn : TransportAction.Play, 0);
     }

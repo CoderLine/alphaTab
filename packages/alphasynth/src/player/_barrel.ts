@@ -33,7 +33,6 @@ export { MidiEventTypeCode, MidiEventTypeCodes } from '@coderline/alphasynth/pla
 export { MidiParser } from '@coderline/alphasynth/player/MidiParser';
 export { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 export type { MidiEvent, MidiFile, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
-export { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 export { PlaybackTimeline, type PlaybackTimelineOutput } from '@coderline/alphasynth/player/PlaybackTimeline';
 export { PlayedFramesClockInput } from '@coderline/alphasynth/player/PlayedFramesClockInput';
 export { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';

@@ -1,5 +1,7 @@
 import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
+import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
+import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
@@ -76,9 +78,16 @@ export class AlphaSynth implements IAlphaSynth {
     public constructor(output: ISynthOutput, bufferTimeInMilliseconds: number) {
         this._output = output;
         const sink = new SynthOutputAudioSink(output);
-        const host = new InProcessSynthPlayerOutput(output.sampleRate, sink, false);
-        sink.attach(host);
+        const renderer = new InProcessSynthPlayerOutput(output.sampleRate, sink, false);
+        sink.attach(renderer);
         this._sink = sink;
+        const host = new TimelinePlayerOutput(
+            TimelineClockSource.Renderer,
+            output.sampleRate,
+            null,
+            () => renderer,
+            true
+        );
         const player = new SynthPlayerAdapter(host, null, bufferTimeInMilliseconds, true);
         this._player = player;
 
@@ -106,7 +115,7 @@ export class AlphaSynth implements IAlphaSynth {
         wired = true;
 
         output.ready.on(() => {
-            host.start();
+            renderer.start();
         });
         output.open(bufferTimeInMilliseconds);
     }

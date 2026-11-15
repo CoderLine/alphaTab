@@ -21,7 +21,6 @@ import type { MidiEventsListener } from '@coderline/alphasynth/player/MidiEvents
 import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
-import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 import { PlayerState } from '@coderline/alphasynth/player/PlayerState';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 
@@ -102,9 +101,11 @@ interface QueuedMessage {
  * event without an aggregator. `.on()` returns a disposer for `useEffect`-
  * style cleanup.
  *
- * **Not an orchestrator** — all position tracking, finish detection, and
- * loop logic lives in {@link SynthWorkerHandler} (the worker). Commands
- * issued before {@link connect} are queued and delivered in order on connect.
+ * **Not an orchestrator** — position tracking, finish detection, loop and
+ * count-in logic live in the {@link PlaybackTimeline} its output hosts
+ * ({@link TimelinePlayerOutput}), which alone reports them; rendering lives in
+ * the timeline's renderer. Commands issued before {@link connect} are queued
+ * and delivered in order on connect.
  *
  * This class is fully transpilable to C#/Kotlin — it contains no platform APIs.
  *
@@ -130,8 +131,6 @@ export class SynthPlayer {
     private _isLooping: boolean = false;
     private _playbackRange: PlaybackRange | null = null;
     private _playbackSpeed: number = 1.0;
-    /** Active {@link PlaybackMode}. Updated synchronously by {@link setPlaybackMode}. */
-    private _playbackMode: number = PlaybackMode.Synthesized;
     /** Raw load state — MIDI is the only file required for playback. */
     private _isMidiLoaded: boolean = false;
     private _loadedMidiInfo: PlaybackPosition | null = null;
@@ -446,7 +445,7 @@ export class SynthPlayer {
 
     /**
      * Plays a short MIDI sequence once (a clicked beat or note) on top of
-     * whatever plays, in every {@link PlaybackMode}: the synthesis thread renders
+     * whatever plays, in every mode: the synthesis thread renders
      * it with a synthesizer of its own from the loaded sound banks and mixes the
      * complete sound into the output. State, position, played events, loop and
      * range of the song are not affected, and mute, solo, metronome and count-in
@@ -725,27 +724,6 @@ export class SynthPlayer {
     }
 
     // ─── External-media sync ─────────────────────────────────────────
-
-    /**
-     * Active {@link PlaybackMode}. Mirrored locally for immediate reads.
-     */
-    get playbackMode(): number {
-        return this._playbackMode;
-    }
-
-    /**
-     * Selects the time reference of the synthesis thread: {@link PlaybackMode.Synthesized}
-     * or {@link PlaybackMode.ExternalClockMixed}, which renders the song following the
-     * media line the player's host publishes. Any transition kills voices and flushes the
-     * output; other values are ignored.
-     */
-    setPlaybackMode(mode: number): void {
-        if (mode !== PlaybackMode.Synthesized && mode !== PlaybackMode.ExternalClockMixed) {
-            return;
-        }
-        this._playbackMode = mode;
-        this._send({ cmd: 'alphasynth.setPlaybackMode', mode });
-    }
 
     /**
      * Reports the time of the media the player follows. Received by the

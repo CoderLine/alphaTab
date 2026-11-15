@@ -4,8 +4,11 @@ import alphaTab.alphaSynth.player.AlphaSynthWorkerMessageSetMasterVolume
 import alphaTab.alphaSynth.player.MidiParser
 import alphaTab.alphaSynth.player.PlayerState
 import alphaTab.alphaSynth.player.SynthPlayer
+import alphaTab.alphaSynth.player.TimelineClockSource
+import alphaTab.alphaSynth.player.TimelinePlayerOutput
 import alphaTab.alphaSynth.testHelpers.TestData
 import alphaTab.core.ecmaScript.ArrayBuffer
+import alphaTab.platform.android.JavaSynthPlayerOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,13 +23,18 @@ class JavaThreadSynthHostTest {
         const val SAMPLE_RATE = 44100.0
     }
 
-    /** A player on a Java worker thread, pulled by a headless real-time output. */
+    /**
+     * A player whose timeline host runs on the main loop and follows a renderer on a Java worker
+     * thread, pulled by a headless real-time output.
+     */
     private class Host : AutoCloseable {
         val main = MainThreadLoop()
         val output = JavaThreadSynthOutput(SAMPLE_RATE, 200.0) { action -> main.post(action) }
         val device = HeadlessAudioOutput(output.sink, SAMPLE_RATE, 441)
         val player = SynthPlayer()
         val probe = PlayerProbe(player)
+        private val renderer = JavaSynthPlayerOutput(output, null)
+        val timeline = TimelinePlayerOutput(TimelineClockSource.Renderer, SAMPLE_RATE, null, { renderer }, true)
 
         @Volatile
         var peak = 0f
@@ -45,7 +53,7 @@ class JavaThreadSynthHostTest {
                     peak = p
                 }
             }
-            player.connect(output)
+            player.connect(timeline)
             device.start()
         }
 

@@ -14,7 +14,7 @@ import { Session } from 'node:inspector';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AlphaSynthWorkerMessage, ISynthAudioSink, MidiFile, SynthWorkerOutput } from '@coderline/alphasynth';
-import { PlaybackMode, SampleDecodeRequest, SynthWorkerHandler, VorbisDecoder } from '@coderline/alphasynth';
+import { SampleDecodeRequest, SynthWorkerHandler, TransportAction, VorbisDecoder } from '@coderline/alphasynth';
 import { LoadedBank, loadSong, PolyDriver, Prng, readArrayBuffer, SF3_PATH, SongDriver } from '../scenes';
 
 const SR = 48000;
@@ -172,13 +172,14 @@ function makeRunner(def: SceneDef): Runner {
         // Runs the decode slices the MIDI load scheduled, so no decode work lands in the measured window.
         out.run();
         if (def.kind === 'mixed') {
-            h.handleMessage({ cmd: 'alphasynth.setPlaybackMode', mode: PlaybackMode.ExternalClockMixed });
+            // the first media line makes the handler follow lines
             h.handleMessage({
                 cmd: 'alphasynth.mediaLine',
                 line: { lineId: 1, mediaTimeMs: 0, observedAtMs: 0, rate: 1, moving: true, playing: true }
             });
         } else {
-            h.handleMessage({ cmd: 'alphasynth.play' });
+            // the timeline's play command; the handler answers with played reports
+            h.handleMessage({ cmd: 'alphasynth.transport', action: TransportAction.Play, tick: 0, generation: 1 });
         }
         const dest = new Float32Array(FRAMES * 2);
         let sincePos = 0;

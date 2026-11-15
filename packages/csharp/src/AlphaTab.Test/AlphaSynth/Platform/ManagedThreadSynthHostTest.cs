@@ -4,6 +4,7 @@ using System.Threading;
 using AlphaTab.AlphaSynth.Platform.Windows;
 using AlphaTab.AlphaSynth.Player;
 using AlphaTab.AlphaSynth.TestHelpers;
+using AlphaTab.Platform.CSharp;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TestClassAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
 using TestMethodAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute;
@@ -16,11 +17,15 @@ namespace AlphaTab.AlphaSynth.Platform
     {
         private const int SampleRate = 44100;
 
-        /// <summary>A player on a managed worker thread, pulled by a headless real-time output.</summary>
+        /// <summary>
+        /// A player whose timeline host runs on the main loop and follows a renderer on a managed
+        /// worker thread, pulled by a headless real-time output.
+        /// </summary>
         private sealed class Host : IDisposable
         {
             public readonly MainThreadLoop Main = new();
             public readonly ManagedThreadSynthOutput Output;
+            public readonly TimelinePlayerOutput Timeline;
             public readonly HeadlessAudioOutput Device;
             public readonly SynthPlayer Player = new();
             public readonly PlayerProbe Probe;
@@ -46,7 +51,9 @@ namespace AlphaTab.AlphaSynth.Platform
                     }
                 };
                 Probe = new PlayerProbe(Player);
-                Player.Connect(Output);
+                var renderer = new ManagedSynthPlayerOutput(Output, null);
+                Timeline = new TimelinePlayerOutput(TimelineClockSource.Renderer, SampleRate, null, () => renderer, true);
+                Player.Connect(Timeline);
                 Device.Start();
             }
 

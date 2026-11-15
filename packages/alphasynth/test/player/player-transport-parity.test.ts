@@ -2,9 +2,9 @@ import type { PlaybackRangeChangedEventArgs } from '@coderline/alphasynth/player
 import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
-import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
 
@@ -21,39 +21,8 @@ import { describe, expect, it } from 'vitest';
  */
 interface Rig {
     handler: SynthWorkerHandler;
-    output: GapMockOutput;
+    output: HostedHandlerOutput;
     reader: ScriptedAudioSink;
-}
-
-/** @internal */
-class GapMockOutput implements SynthWorkerOutput {
-    messages: Array<AlphaSynthWorkerMessage> = [];
-    private _pending: Array<() => void> = [];
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.messages.push(msg);
-    }
-
-    scheduleMicrotask(callback: () => void): void {
-        this._pending.push(callback);
-    }
-
-    scheduleTimeout(callback: () => void): void {
-        this._pending.push(callback);
-    }
-
-    drain(): void {
-        let iterations = 0;
-        while (this._pending.length > 0 && iterations < 500) {
-            const cb = this._pending.shift()!;
-            cb();
-            iterations++;
-        }
-    }
-
-    ofType(cmd: string): Array<AlphaSynthWorkerMessage> {
-        return this.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd);
-    }
 }
 
 /** @internal */
@@ -77,12 +46,12 @@ class GapHelpers {
     /** 1 tick = 1 sample (ticksPerBeat 44100 at 60 BPM); one note, `durationTicks` long. */
     static setup(durationTicks: number): Rig {
         const handler = new SynthWorkerHandler();
-        const output = new GapMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const reader = ScriptedAudioSink.forMilliseconds(1000, GapHelpers.sampleRate);
         handler.init(reader, GapHelpers.sampleRate, output);
         reader.attach(handler, output);
         const events: Array<MidiEvent> = [{ ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 100 }];
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: events,
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -128,7 +97,7 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
         // alphaTab AlphaSynth.ts:565-566: finished.trigger() followed by stop(), and stop() emits
         // PlayerStateChangedEventArgs(Paused, stopped=true) (AlphaSynth.ts:381-384).
         const rig = GapHelpers.setup(4410);
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.play' });
         GapHelpers.drive(rig, 50, 0, () => rig.output.ofType('alphasynth.finished').length > 0);
 
         const msgs = rig.output.messages;
@@ -148,11 +117,11 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
     it('[PAR-103] stop() rewinds to the playback range start', () => {
         // alphaTab AlphaSynth.ts:381: tickPosition = mainPlaybackRange ? mainPlaybackRange.startTick : 0.
         const rig = GapHelpers.setup(441000);
-        rig.handler.handleMessage({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 220500 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 44100 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 220500 });
+        rig.output.send({ cmd: 'alphasynth.seek', tick: 44100 });
+        rig.output.send({ cmd: 'alphasynth.play' });
         GapHelpers.drive(rig, 10, 0, GapHelpers.never);
-        rig.handler.handleMessage({ cmd: 'alphasynth.stop' });
+        rig.output.send({ cmd: 'alphasynth.stop' });
 
         expect(GapHelpers.lastPositionTick(rig)).toBe(44100);
     });
@@ -160,9 +129,9 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
     it('[PAR-103] natural end of a playback range (no loop) rewinds to the range start', () => {
         // alphaTab AlphaSynth.ts:565-566 calls stop() at the end, which applies the range start (AlphaSynth.ts:381).
         const rig = GapHelpers.setup(441000);
-        rig.handler.handleMessage({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 66150 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 44100 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 66150 });
+        rig.output.send({ cmd: 'alphasynth.seek', tick: 44100 });
+        rig.output.send({ cmd: 'alphasynth.play' });
         GapHelpers.drive(rig, 100, 0, () => rig.output.ofType('alphasynth.finished').length > 0);
 
         expect(rig.output.ofType('alphasynth.finished').length).toBeGreaterThan(0);
@@ -173,7 +142,7 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
         // alphaTab AlphaSynth.ts:184-192: playbackRange setter assigns tickPosition = value.startTick
         // (a seek) and triggers playbackRangeChanged.
         const rig = GapHelpers.setup(441000);
-        rig.handler.handleMessage({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 220500 });
+        rig.output.send({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 220500 });
 
         const seeks = rig.output
             .ofType('alphasynth.positionUpdate')
@@ -187,15 +156,15 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
         // the count-in runs on a separate state; when it ends, AlphaSynth.ts:541-542 restores
         // timePosition = sequencer.currentTime of the main state, i.e. the paused position.
         const rig = GapHelpers.setup(441000);
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.play' });
         let consumed = GapHelpers.drive(rig, 30, 0, GapHelpers.never);
-        rig.handler.handleMessage({ cmd: 'alphasynth.pause' });
+        rig.output.send({ cmd: 'alphasynth.pause' });
         consumed = GapHelpers.drive(rig, 20, consumed, GapHelpers.never);
         const pausedTick = GapHelpers.lastPositionTick(rig);
         expect(pausedTick).toBeGreaterThan(44100);
 
-        rig.handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        rig.output.send({ cmd: 'alphasynth.play' });
         const beforeResume = rig.output.messages.length;
         GapHelpers.drive(rig, 120, 0, () => {
             const after = rig.output.messages.slice(beforeResume);
@@ -222,13 +191,13 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
     it('[PAR-119] play() without a loaded MIDI is a no-op', () => {
         // alphaTab AlphaSynth.ts:316-319: play() returns false and changes nothing when no MIDI is loaded.
         const handler = new SynthWorkerHandler();
-        const output = new GapMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const sink = ScriptedAudioSink.forMilliseconds(1000, GapHelpers.sampleRate);
         handler.init(sink, GapHelpers.sampleRate, output);
         sink.attach(handler, output);
         output.messages.splice(0, output.messages.length);
 
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
 
         const playing = output
@@ -240,18 +209,18 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
     it('[PAR-104] seeks are clamped into the playback range', () => {
         // alphaTab MidiFileSequencer.mainSeek clamps to playbackRangeStartTime/EndTime.
         const rig = GapHelpers.setup(441000);
-        rig.handler.handleMessage({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 220500 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 1000 });
+        rig.output.send({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 220500 });
+        rig.output.send({ cmd: 'alphasynth.seek', tick: 1000 });
         expect(GapHelpers.lastPositionTick(rig)).toBe(44100);
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 300000 });
+        rig.output.send({ cmd: 'alphasynth.seek', tick: 300000 });
         expect(GapHelpers.lastPositionTick(rig)).toBe(220500);
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 100000 });
+        rig.output.send({ cmd: 'alphasynth.seek', tick: 100000 });
         expect(GapHelpers.lastPositionTick(rig)).toBe(100000);
     });
 
     it('[PAR-104] playbackRangeChanged follows the range seek; clearing the range reports null', () => {
         const rig = GapHelpers.setup(441000);
-        rig.handler.handleMessage({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 220500 });
+        rig.output.send({ cmd: 'alphasynth.setPlaybackRange', startTick: 44100, endTick: 220500 });
         const msgs = rig.output.messages;
         const seekIdx = msgs.findIndex((m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.positionUpdate');
         const rangeIdx = msgs.findIndex((m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.playbackRangeChanged');
@@ -274,16 +243,16 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
 
     it('[PAR-105] pause during the count-in keeps the position the count-in leads into', () => {
         const rig = GapHelpers.setup(441000);
-        rig.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 88200 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.seek', tick: 88200 });
+        rig.output.send({ cmd: 'alphasynth.setCountIn', volume: 0.8 });
+        rig.output.send({ cmd: 'alphasynth.play' });
         GapHelpers.drive(rig, 10, 0, GapHelpers.never);
-        rig.handler.handleMessage({ cmd: 'alphasynth.pause' });
+        rig.output.send({ cmd: 'alphasynth.pause' });
         GapHelpers.drive(rig, 10, 0, GapHelpers.never);
         expect(GapHelpers.lastPositionTick(rig)).toBe(88200);
 
         const before = rig.output.messages.length;
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.play' });
         GapHelpers.drive(rig, 120, 0, () => rig.output.ofType('alphasynth.countInFinished').length > 0);
         GapHelpers.drive(rig, 10, 0, GapHelpers.never);
         const songTicks = rig.output.messages
@@ -299,11 +268,11 @@ describe('Player transport parity vs alphaTab AlphaSynthBase', () => {
 
     it('[PAR-119] play() while playing is ignored: no flush, no second stateChanged', () => {
         const rig = GapHelpers.setup(441000);
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.play' });
         GapHelpers.drive(rig, 5, 0, GapHelpers.never);
         const flushes = rig.reader.flushFades.length;
         const states = rig.output.ofType('alphasynth.stateChanged').length;
-        rig.handler.handleMessage({ cmd: 'alphasynth.play' });
+        rig.output.send({ cmd: 'alphasynth.play' });
         expect(rig.reader.flushFades.length).toBe(flushes);
         expect(rig.output.ofType('alphasynth.stateChanged').length).toBe(states);
     });

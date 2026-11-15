@@ -39,7 +39,13 @@ import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/Positio
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
-import { InProcessSynthOutput, ManualSynthTime } from 'test/audio/InProcessSynthOutput';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import {
+    InProcessStart,
+    InProcessSynthOutput,
+    InProcessSynthOutputFactory,
+    ManualSynthTime
+} from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
@@ -157,12 +163,14 @@ class SynthAdapterTestSong {
 }
 
 /**
- * A {@link SynthPlayerAdapter} on an {@link InProcessSynthOutput}, or with a backing-track output
- * on the timeline host of the media players (its clock stands still), recording its events.
+ * A {@link SynthPlayerAdapter} of synthesized playback ({@link SynthPlayerFactory.createPlayer})
+ * whose renderer is an {@link InProcessSynthOutput}, or with a backing-track output on the
+ * timeline host of the media players (its clock stands still), recording its events.
  * @internal
  */
 class SynthAdapterRig {
-    public readonly output: InProcessSynthOutput = new InProcessSynthOutput();
+    public readonly outputs: InProcessSynthOutputFactory = new InProcessSynthOutputFactory();
+    public readonly output: InProcessSynthOutput;
     public readonly adapter: SynthPlayerAdapter;
     public readonly states: PlayerStateChangedEventArgs[] = [];
     public readonly positions: PositionChangedEventArgs[] = [];
@@ -170,19 +178,26 @@ class SynthAdapterRig {
     public finished: number = 0;
 
     public constructor(backingTrackOutput: IBackingTrackSynthOutput | null = null) {
-        this.adapter = new SynthPlayerAdapter(
-            backingTrackOutput
-                ? new TimelinePlayerOutput(
-                      TimelineClockSource.Media,
-                      44100,
-                      new ManualSynthTime().createClock(),
-                      null,
-                      false
-                  )
-                : this.output,
-            backingTrackOutput,
-            500
-        );
+        this.outputs.startMode = InProcessStart.Manual;
+        if (backingTrackOutput) {
+            this.output = new InProcessSynthOutput();
+            this.adapter = new SynthPlayerAdapter(
+                new TimelinePlayerOutput(
+                    TimelineClockSource.Media,
+                    44100,
+                    new ManualSynthTime().createClock(),
+                    null,
+                    false
+                ),
+                backingTrackOutput,
+                500
+            );
+        } else {
+            const settings = new Settings();
+            settings.player.bufferTimeInMilliseconds = 500;
+            this.adapter = SynthPlayerFactory.createPlayer(this.outputs, settings);
+            this.output = this.outputs.last;
+        }
         this.adapter.stateChanged.on(e => {
             this.states.push(e);
         });

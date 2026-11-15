@@ -1,4 +1,3 @@
-import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEventsListener } from '@coderline/alphasynth/player/MidiEventsListener';
 import { MidiEventTypeCode, MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
@@ -6,6 +5,7 @@ import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alp
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { OneShotTestData } from 'test/test-helpers/OneShotTestData';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
@@ -59,36 +59,26 @@ class PlayedEventsRecorder implements MidiEventsListener {
  *
  * @internal
  */
-class PlayedEventsLoopback implements ISynthOutput, SynthWorkerOutput {
+class PlayedEventsLoopback implements SynthWorkerOutput {
     static readonly rate: number = 44100;
-    readonly sampleRate: number = PlayedEventsLoopback.rate;
-    onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
     readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
     readonly sink: ScriptedAudioSink = ScriptedAudioSink.forMilliseconds(300, PlayedEventsLoopback.rate);
     readonly player: SynthPlayer = new SynthPlayer();
     readonly recorder: PlayedEventsRecorder = new PlayedEventsRecorder();
+    readonly hosted: HostedHandlerOutput;
     private readonly _pending: Array<() => void> = [];
 
     constructor(codes: Array<number>) {
-        this.handler.init(this.sink, PlayedEventsLoopback.rate, this);
-        this.sink.attach(this.handler, this);
-        this.player.connect(this);
+        this.hosted = new HostedHandlerOutput(this.handler, PlayedEventsLoopback.rate);
+        this.hosted.scheduler = this;
+        this.handler.init(this.sink, PlayedEventsLoopback.rate, this.hosted);
+        this.sink.attach(this.handler, this.hosted);
+        this.player.connect(this.hosted.playerOutput);
         this.player.setMidiEventsListener(this.recorder);
         this.player.setMidiEventsFilter(MidiEventTypeCodes.buildFilter(new Int32Array(codes)));
     }
 
-    sendMessage(msg: AlphaSynthWorkerMessage, _transfer: Array<ArrayBuffer>): void {
-        this.handler.handleMessage(msg);
-        this.runPending();
-    }
-
-    activate(): void {}
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        if (this.onMessage !== null) {
-            this.onMessage(msg);
-        }
-    }
+    sendToMain(_msg: AlphaSynthWorkerMessage): void {}
 
     scheduleMicrotask(callback: () => void): void {
         this._pending.push(callback);

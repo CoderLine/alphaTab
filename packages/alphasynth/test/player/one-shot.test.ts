@@ -6,6 +6,7 @@ import { OneShotRenderer } from '@coderline/alphasynth/player/OneShotRenderer';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { AuditRender } from 'test/test-helpers/AuditRender';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { OneShotTestData } from 'test/test-helpers/OneShotTestData';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
@@ -20,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 class OneShotHarness implements SynthWorkerOutput {
     readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
     readonly sink: ScriptedAudioSink;
-    readonly messages: Array<AlphaSynthWorkerMessage> = [];
+    readonly hosted: HostedHandlerOutput;
     /** Every frame played, interleaved stereo. */
     output: Float32Array = new Float32Array(0);
     private _outputFrames: number = 0;
@@ -29,12 +30,17 @@ class OneShotHarness implements SynthWorkerOutput {
 
     constructor(bufferMs: number) {
         this.sink = new ScriptedAudioSink(Math.floor(((bufferMs / 1000) * OneShotTestData.rate) / 128) * 128, 0, true);
-        this.handler.init(this.sink, OneShotTestData.rate, this);
-        this.sink.attach(this.handler, this);
+        this.hosted = new HostedHandlerOutput(this.handler, OneShotTestData.rate);
+        this.hosted.scheduler = this;
+        this.handler.init(this.sink, OneShotTestData.rate, this.hosted);
+        this.sink.attach(this.handler, this.hosted);
     }
 
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.messages.push(msg);
+    sendToMain(_msg: AlphaSynthWorkerMessage): void {}
+
+    /** The host's messages towards the player, in order. */
+    get messages(): Array<AlphaSynthWorkerMessage> {
+        return this.hosted.messages;
     }
 
     scheduleMicrotask(callback: () => void): void {
@@ -46,7 +52,7 @@ class OneShotHarness implements SynthWorkerOutput {
     }
 
     send(msg: AlphaSynthWorkerMessage): void {
-        this.handler.handleMessage(msg);
+        this.hosted.send(msg);
         this.runMicrotasks();
     }
 
@@ -95,8 +101,10 @@ class OneShotHarness implements SynthWorkerOutput {
         this._consume(frames);
     }
 
+    /** The messages towards the player with command `cmd`; `oneShotStarted` only the renderer sends. */
     count(cmd: string): number {
-        return this.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd).length;
+        const source = cmd === 'alphasynth.oneShotStarted' ? this.hosted.replies : this.messages;
+        return source.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd).length;
     }
 
     loadSong(events: Array<MidiEvent>, durationTicks: number): void {
@@ -132,7 +140,7 @@ class OneShotHarness implements SynthWorkerOutput {
         return result;
     }
 
-    /** The song messages: everything but `oneShotStarted`, one line each. */
+    /** The song messages, one line each. */
     songMessages(): Array<string> {
         const lines: Array<string> = [];
         for (const m of this.messages) {

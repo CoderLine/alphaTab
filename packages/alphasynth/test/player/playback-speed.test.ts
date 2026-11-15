@@ -6,9 +6,8 @@ import type { SoundBankInfo } from '@coderline/alphasynth/core/playback/SoundBan
 import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import type { MidiEvent, MidiFile, MidiTempoEvent } from '@coderline/alphasynth/player/MidiTypes';
-import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
-import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
 
@@ -112,39 +111,6 @@ class PlaybackSpeedTestHelpers {
             durationTicks: durationTicks,
             portCount: 1
         };
-    }
-}
-
-/**
- * Mock worker output that captures messages and allows draining scheduled callbacks.
- *
- * @internal
- */
-class PlaybackSpeedMockOutput implements SynthWorkerOutput {
-    messages: Array<AlphaSynthWorkerMessage> = [];
-    private _pending: Array<() => void> = [];
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.messages.push(msg);
-    }
-    scheduleMicrotask(cb: () => void): void {
-        this._pending.push(cb);
-    }
-    scheduleTimeout(cb: () => void): void {
-        this._pending.push(cb);
-    }
-    drain(): void {
-        let iter = 0;
-        while (this._pending.length > 0 && iter < 500) {
-            this._pending.shift()!();
-            iter++;
-        }
-    }
-    ofType(cmd: string): Array<AlphaSynthWorkerMessage> {
-        return this.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd);
-    }
-    clear(): void {
-        this.messages.splice(0, this.messages.length);
     }
 }
 
@@ -409,19 +375,19 @@ describe('MidiSequencer — invariants over speed ∈ {0.25, 0.5, 0.75, 1.0, 1.5
 
 describe('SynthWorkerHandler — alphasynth.setPlaybackSpeed', () => {
     let handler: SynthWorkerHandler;
-    let output: PlaybackSpeedMockOutput;
+    let output: HostedHandlerOutput;
     let reader: ScriptedAudioSink;
 
     function setupEach(): void {
         handler = new SynthWorkerHandler();
-        output = new PlaybackSpeedMockOutput();
+        output = new HostedHandlerOutput(handler);
         reader = ScriptedAudioSink.forMilliseconds(2000, PlaybackSpeedTestHelpers.sampleRate);
         handler.init(reader, PlaybackSpeedTestHelpers.sampleRate, output);
         reader.attach(handler, output);
         output.clear();
 
         // Load a MIDI with 1:1 tick=sample mapping.
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: [{ ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 100 }],
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -434,14 +400,14 @@ describe('SynthWorkerHandler — alphasynth.setPlaybackSpeed', () => {
 
     it('does NOT flush the ring buffer on speed change', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         // Drain the play-time flush.
         output.drain();
         const flushCountBefore = reader.availableForRead();
 
         // Now change speed mid-playback — MUST NOT flush.
         const flushesBefore = reader.flushFades.length;
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: 2.0 });
+        output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: 2.0 });
 
         expect(reader.flushFades.length).toBe(flushesBefore);
         // Ring buffer state is unchanged by the speed-change itself.
@@ -450,11 +416,11 @@ describe('SynthWorkerHandler — alphasynth.setPlaybackSpeed', () => {
 
     it('emits a positionUpdate with endTime scaled by 1/speed', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.play' });
+        output.send({ cmd: 'alphasynth.play' });
         output.drain();
         output.clear();
 
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: 2.0 });
+        output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: 2.0 });
 
         const posMsgs = output.ofType('alphasynth.positionUpdate');
         expect(posMsgs.length).toBeGreaterThan(0);
@@ -471,9 +437,9 @@ describe('SynthWorkerHandler — alphasynth.setPlaybackSpeed', () => {
     it('emits positionUpdate whose currentTick ≈ pre-change tick immediately after a seek + speed change', () => {
         setupEach();
         // Seek to tick 1000, then change speed. Expect next positionUpdate.currentTick ≈ 1000.
-        handler.handleMessage({ cmd: 'alphasynth.seek', tick: 1000 });
+        output.send({ cmd: 'alphasynth.seek', tick: 1000 });
         output.clear();
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: 2.0 });
+        output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: 2.0 });
 
         const posMsgs = output.ofType('alphasynth.positionUpdate');
         expect(posMsgs.length).toBeGreaterThan(0);
@@ -487,27 +453,27 @@ describe('SynthWorkerHandler — alphasynth.setPlaybackSpeed', () => {
 
     it('clamps an out-of-range speed before applying (MaxPlaybackSpeed upper)', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: 100 });
+        output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: 100 });
         output.clear();
         // Issuing the exact max value is a no-op (same clamped speed) and must
         // not emit another positionUpdate.
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: SynthConstants.MaxPlaybackSpeed });
+        output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: SynthConstants.MaxPlaybackSpeed });
         const posAfterNoOp = output.ofType('alphasynth.positionUpdate');
         expect(posAfterNoOp.length).toBe(0);
     });
 
     it('setPlaybackSpeed(1.0) when already at 1.0 is a no-op (no positionUpdate, no ramp)', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: 1.0 });
+        output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: 1.0 });
         const posMsgs = output.ofType('alphasynth.positionUpdate');
         expect(posMsgs.length).toBe(0);
     });
 
     it('endTime updates correctly with successive speed changes', () => {
         setupEach();
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: 2.0 });
+        output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: 2.0 });
         output.clear();
-        handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: 0.5 });
+        output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: 0.5 });
 
         const posMsgs = output.ofType('alphasynth.positionUpdate');
         expect(posMsgs.length).toBeGreaterThan(0);

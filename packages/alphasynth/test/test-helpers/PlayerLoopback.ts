@@ -2,46 +2,50 @@ import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
-import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { TestData } from 'test/test-helpers/TestData';
 
 /**
- * Connects a {@link SynthPlayer} to a real {@link SynthWorkerHandler} in the
- * same thread; the handler's replies reach the player synchronously.
+ * Connects a {@link SynthPlayer} to a {@link TimelinePlayerOutput} whose renderer is a real
+ * {@link SynthWorkerHandler} in the same thread ({@link HostedHandlerOutput}); the host's
+ * replies reach the player synchronously. The handler's scheduled work never runs, so nothing
+ * is rendered and the position moves only by loads and seeks.
  *
  * @internal
  */
-export class LoopbackOutput implements ISynthOutput, SynthWorkerOutput {
+export class LoopbackOutput implements ISynthOutput {
     readonly sampleRate: number = 44100;
-    onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
     readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
-    readonly replies: Array<AlphaSynthWorkerMessage> = [];
+    readonly hosted: HostedHandlerOutput;
 
     constructor() {
         const sink = ScriptedAudioSink.forMilliseconds(500, 44100);
-        this.handler.init(sink, 44100, this);
-        sink.attach(this.handler, this);
+        this.hosted = new HostedHandlerOutput(this.handler, 44100);
+        this.handler.init(sink, 44100, this.hosted);
+        sink.attach(this.handler, this.hosted);
+    }
+
+    /** The host's messages towards the player, in order. */
+    get replies(): Array<AlphaSynthWorkerMessage> {
+        return this.hosted.messages;
+    }
+
+    get onMessage(): ((msg: AlphaSynthWorkerMessage) => void) | null {
+        return this.hosted.playerOutput.onMessage;
+    }
+
+    set onMessage(value: ((msg: AlphaSynthWorkerMessage) => void) | null) {
+        this.hosted.playerOutput.onMessage = value;
     }
 
     sendMessage(msg: AlphaSynthWorkerMessage, _transfer: Array<ArrayBuffer>): void {
-        this.handler.handleMessage(msg);
+        this.hosted.send(msg);
     }
 
     activate(): void {}
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.replies.push(msg);
-        if (this.onMessage !== null) {
-            this.onMessage(msg);
-        }
-    }
-
-    scheduleMicrotask(_callback: () => void): void {}
-
-    scheduleTimeout(_callback: () => void): void {}
 }
 
 /**

@@ -2,39 +2,10 @@ import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/Backing
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import type { MidiEvent, MidiFile } from '@coderline/alphasynth/player/MidiTypes';
 import { SyncPointMath } from '@coderline/alphasynth/player/SyncPointMath';
-import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
-import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
-
-/**
- * Named implementation of {@link SynthWorkerOutput} for tests. The interface
- * is not `@record`-annotated, so object literals satisfying it have no
- * lowering target for C#/Kotlin transpilation — every test needs a class.
- *
- * @internal
- */
-class SyncPointsMockOutput implements SynthWorkerOutput {
-    messages: Array<AlphaSynthWorkerMessage> = [];
-    private _pending: Array<() => void> = [];
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.messages.push(msg);
-    }
-    scheduleMicrotask(callback: () => void): void {
-        this._pending.push(callback);
-    }
-    scheduleTimeout(callback: () => void): void {
-        this._pending.push(callback);
-    }
-    ofType(cmd: string): Array<AlphaSynthWorkerMessage> {
-        return this.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd);
-    }
-    clear(): void {
-        this.messages.splice(0, this.messages.length);
-    }
-}
 
 /**
  * BackingTrackSyncPoint interpolation.
@@ -235,11 +206,11 @@ describe('SynthWorkerHandler — updateSyncPoints in synthesized playback', () =
     it('updateSyncPoints does not emit a positionUpdate', () => {
         // synthesized playback follows the sheet timing; sync points only map a media's time
         const handler = new SynthWorkerHandler();
-        const output = new SyncPointsMockOutput();
+        const output = new HostedHandlerOutput(handler);
         const sink = ScriptedAudioSink.forMilliseconds(1000, 44_100);
         handler.init(sink, 44_100, output);
         sink.attach(handler, output);
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.loadMidi',
             events: [],
             tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
@@ -248,7 +219,7 @@ describe('SynthWorkerHandler — updateSyncPoints in synthesized playback', () =
             durationTicks: 441_000
         });
         output.clear();
-        handler.handleMessage({
+        output.send({
             cmd: 'alphasynth.updateSyncPoints',
             syncPoints: [SyncPointsTestHelpers.makePoint(0, 0, 0)]
         });

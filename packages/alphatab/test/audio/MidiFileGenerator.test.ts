@@ -32,7 +32,6 @@ import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import {
     FlatControlChangeEvent,
@@ -46,7 +45,7 @@ import {
     FlatTimeSignatureEvent,
     FlatTrackEndEvent
 } from 'test/audio/FlatMidiEventGenerator';
-import { InProcessSynthOutput, InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
+import { InProcessStart, InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
@@ -2175,9 +2174,12 @@ describe('MidiFileGeneratorTest', () => {
 
     it('synthwrapper-mapping', () => {
         const wrapper = new AlphaSynthWrapper();
-        const output = new InProcessSynthOutput();
-        const synth = new SynthPlayerAdapter(output, null, 100);
-        output.start();
+        const outputs = new InProcessSynthOutputFactory();
+        outputs.startMode = InProcessStart.Manual;
+        const settings = new Settings();
+        settings.player.bufferTimeInMilliseconds = 100;
+        const synth = SynthPlayerFactory.createPlayer(outputs, settings);
+        outputs.last.start();
         wrapper.instance = synth;
 
         const score = parseTex(`

@@ -1,6 +1,5 @@
 import { MidiEventTypeCode, MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
-import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 import { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';
 import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
@@ -190,11 +189,11 @@ describe('SynthWorkerHandler transport reports', () => {
         rig.transport(TransportAction.Play, 0);
         rig.consume(19 * 1000 + 512);
         const eventReports = rig.output.reports.filter((r: RendererReport) => !r.periodic);
-        // each note-on at tick n·1000 is dispatched with the block starting at frame
-        // 128·floor(n·1000/128); the report goes out when the output has played up to that frame
+        // each note-on at tick n·1000 is dispatched with the block ending at frame
+        // 128·(floor(n·1000/128) + 1); the report goes out when the output has played up to that frame
         const expectedFrames: Array<number> = [];
         for (let n = 1; n < 20; n++) {
-            expectedFrames.push(Math.floor((n * 1000) / 128) * 128);
+            expectedFrames.push((Math.floor((n * 1000) / 128) + 1) * 128);
         }
         const periodicFrames = rig.output.reports
             .filter((r: RendererReport) => r.periodic)
@@ -370,7 +369,10 @@ describe('SynthWorkerHandler transport reports', () => {
 
     it('ignores transport commands while following a media line', () => {
         const rig = new RendererReportRig(441000, false, []);
-        rig.handler.handleMessage({ cmd: 'alphasynth.setPlaybackMode', mode: PlaybackMode.ExternalClockMixed });
+        rig.handler.handleMessage({
+            cmd: 'alphasynth.mediaLine',
+            line: { lineId: 1, mediaTimeMs: 0, observedAtMs: 0, rate: 1, moving: false, playing: false }
+        });
         rig.output.clear();
         rig.transport(TransportAction.Play, 0);
         rig.consume(8192);

@@ -965,7 +965,6 @@ describe('ExternalClockPlayerTests', () => {
         }
         // the renderer of one-shots never gets the song
         expect(commands.indexOf('alphasynth.loadMidi')).toBe(-1);
-        expect(commands.indexOf('alphasynth.setPlaybackMode')).toBe(-1);
         expect(commands.indexOf('alphasynth.mediaLine')).toBe(-1);
         rig.player.destroy();
     });
@@ -999,16 +998,22 @@ describe('ExternalClockPlayerTests', () => {
         rig.outputs.deliver();
         const worker = rig.outputs.outputs[0].worker;
         const commands = rendererCommands(rig, 0);
-        expect(commands[0]).toBe('alphasynth.setPlaybackMode');
+        // the media's line comes first: the renderer follows lines from then on
+        expect(commands[0]).toBe('alphasynth.mediaLine');
         const bank = commands.indexOf('alphasynth.loadBank');
         const song = commands.indexOf('alphasynth.loadMidi');
         const sync = commands.indexOf('alphasynth.updateSyncPoints');
-        const line = commands.indexOf('alphasynth.mediaLine');
+        let line = -1;
+        for (let i = 0; i < commands.length; i++) {
+            if (commands[i] === 'alphasynth.mediaLine') {
+                line = i;
+            }
+        }
         expect(commands.indexOf('alphasynth.setBankSelectMode')).toBeLessThan(bank);
         expect(bank).toBeLessThan(song);
         expect(song).toBeLessThan(sync);
         expect(sync).toBeLessThan(line);
-        expect(worker.handler.playbackMode).toBe(2);
+        expect(worker.handler.followsMediaLine).toBe(true);
         expect(worker.handler.loadedBankBuffers.length).toBe(1);
 
         // every change of the media's line reaches the renderer

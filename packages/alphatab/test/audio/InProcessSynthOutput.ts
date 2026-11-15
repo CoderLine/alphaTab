@@ -130,11 +130,13 @@ export class InProcessSink implements ISynthAudioSink {
  * A {@link ISynthPlayerOutput} running alphasynth's synthesis worker handler synchronously in
  * the calling thread. Messages pass by reference in both directions; the handler's microtasks
  * and timeouts run when the test calls {@link runPending} or plays audio with {@link play}.
- * Messages sent before {@link start} are kept and delivered when the worker starts.
+ * Messages sent before {@link start} are kept and delivered when the worker starts. With
+ * {@link deferReplies} the handler's replies wait for the test's next {@link runPending} or
+ * {@link play}, as a worker's arrive after the call that caused them returned.
  * @internal
  */
 export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutput {
-    public readonly sampleRate: number = 44100;
+    public readonly sampleRate: number;
     public readonly handler: SynthWorkerHandler;
     public readonly sink: InProcessSink;
     /** Every message the player sent, in order. */
@@ -142,14 +144,18 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
     public destroyed: boolean = false;
     /** Applies when the player connects, see {@link InProcessStart}. */
     public startMode: InProcessStart = InProcessStart.Manual;
+    /** Whether the handler's replies are delivered only by {@link runPending}. */
+    public deferReplies: boolean = false;
 
     private readonly _pending: (() => void)[] = [];
+    private readonly _replies: AlphaSynthWorkerMessage[] = [];
     private readonly _queued: AlphaSynthWorkerMessage[] = [];
     private _started: boolean = false;
     private _startScheduled: boolean = false;
     private _onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
 
-    public constructor() {
+    public constructor(sampleRate: number = 44100) {
+        this.sampleRate = sampleRate;
         this.handler = new SynthWorkerHandler(new VorbisDecoder());
         this.sink = new InProcessSink(Math.floor((0.25 * this.sampleRate) / 128) * 128, this);
         this.sink.handler = this.handler;
@@ -189,7 +195,7 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
             this.handler.handleMessage(msg);
         }
         this._queued.splice(0, this._queued.length);
-        this.runPending();
+        this._runScheduled();
     }
 
     public sendMessage(msg: AlphaSynthWorkerMessage, _transfer: ArrayBuffer[]): void {
@@ -199,7 +205,7 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
             return;
         }
         this.handler.handleMessage(msg);
-        this.runPending();
+        this._runScheduled();
     }
 
     public activate(): void {}
@@ -220,6 +226,14 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
     }
 
     public sendToMain(msg: AlphaSynthWorkerMessage): void {
+        if (this.deferReplies) {
+            this._replies.push(msg);
+            return;
+        }
+        this._deliver(msg);
+    }
+
+    private _deliver(msg: AlphaSynthWorkerMessage): void {
         const onMessage = this._onMessage;
         if (onMessage) {
             onMessage(msg);
@@ -235,9 +249,20 @@ export class InProcessSynthOutput implements ISynthPlayerOutput, SynthWorkerOutp
     }
 
     /**
-     * Runs the scheduled microtasks and timeouts, including those they schedule.
+     * Runs the scheduled microtasks and timeouts, including those they schedule, and delivers the
+     * deferred replies.
      */
     public runPending(): void {
+        this._runScheduled();
+        let guard = 0;
+        while (this._replies.length > 0 && guard < 100000) {
+            this._deliver(this._replies.shift()!);
+            this._runScheduled();
+            guard++;
+        }
+    }
+
+    private _runScheduled(): void {
         let guard = 0;
         while (this._pending.length > 0 && guard < 100000) {
             const callback = this._pending.shift()!;
@@ -392,6 +417,10 @@ export class InProcessSynthOutputFactory implements ISynthPlayerOutputFactory {
     public readonly outputs: InProcessSynthOutput[] = [];
     /** The start mode of the outputs created next. */
     public startMode: InProcessStart = InProcessStart.OnConnect;
+    /** The sample rate of the outputs created next. */
+    public sampleRate: number = 44100;
+    /** {@link InProcessSynthOutput.deferReplies} of the outputs created next. */
+    public deferReplies: boolean = false;
     /** The time of the clocks created. */
     public readonly time: ManualSynthTime = new ManualSynthTime();
 
@@ -413,8 +442,9 @@ export class InProcessSynthOutputFactory implements ISynthPlayerOutputFactory {
     }
 
     private _create(): InProcessSynthOutput {
-        const output = new InProcessSynthOutput();
+        const output = new InProcessSynthOutput(this.sampleRate);
         output.startMode = this.startMode;
+        output.deferReplies = this.deferReplies;
         this.outputs.push(output);
         return output;
     }

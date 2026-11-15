@@ -2,6 +2,7 @@ import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { AuditRender } from 'test/test-helpers/AuditRender';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { Sf2Builder } from 'test/test-helpers/Sf2Builder';
 import { describe, expect, it } from 'vitest';
@@ -20,14 +21,16 @@ class TranspositionHarness implements SynthWorkerOutput {
     static readonly rate: number = 44100;
     readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
     readonly sink: ScriptedAudioSink = ScriptedAudioSink.forMilliseconds(100, TranspositionHarness.rate);
-    readonly messages: Array<AlphaSynthWorkerMessage> = [];
+    readonly hosted: HostedHandlerOutput;
     private readonly _pending: Array<() => void> = [];
     /** Left channel of every frame played so far. */
     left: Float32Array = new Float32Array(0);
 
     constructor(events: Array<MidiEvent>) {
-        this.handler.init(this.sink, TranspositionHarness.rate, this);
-        this.sink.attach(this.handler, this);
+        this.hosted = new HostedHandlerOutput(this.handler, TranspositionHarness.rate);
+        this.hosted.scheduler = this;
+        this.handler.init(this.sink, TranspositionHarness.rate, this.hosted);
+        this.sink.attach(this.handler, this.hosted);
         this.send({ cmd: 'alphasynth.loadBank', buffer: TranspositionHarness.bank() });
         this.send({
             cmd: 'alphasynth.loadMidi',
@@ -59,12 +62,15 @@ class TranspositionHarness implements SynthWorkerOutput {
     }
 
     send(msg: AlphaSynthWorkerMessage): void {
-        this.handler.handleMessage(msg);
+        this.hosted.send(msg);
         this.runPending();
     }
 
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.messages.push(msg);
+    sendToMain(_msg: AlphaSynthWorkerMessage): void {}
+
+    /** The host's messages towards the player, in order. */
+    get messages(): Array<AlphaSynthWorkerMessage> {
+        return this.hosted.messages;
     }
 
     scheduleMicrotask(callback: () => void): void {

@@ -32,10 +32,11 @@ export class InProcessNullAudioSink implements ISynthAudioSink {
 
 /**
  * An {@link ISynthPlayerOutput} hosting alphasynth's {@link SynthWorkerHandler} in the
- * calling thread, for the deprecated {@link AlphaSynth} rendering into the caller's output.
- * The handler renders into its sink whenever the host calls {@link requestRender}; with the
- * default sink, which accepts no audio, it only keeps the song position. The OGG/Vorbis
- * decoder is kept so that SF3 sound fonts load.
+ * calling thread: the renderer of the deprecated {@link AlphaSynth}, whose
+ * {@link TimelinePlayerOutput} follows the frames the caller's output reports as played.
+ * The handler renders into its sink whenever the sink calls {@link requestRender}; with the
+ * default sink, which accepts no audio, it renders nothing. The OGG/Vorbis decoder is kept so
+ * that SF3 sound fonts load.
  *
  * Delivery is synchronous in both directions: {@link sendMessage} hands the message to
  * the handler, the handler's replies reach {@link onMessage} at once, and the microtasks

@@ -4,9 +4,9 @@ import { Logger } from '@coderline/alphasynth/player/Logger';
 import { LogLevel } from '@coderline/alphasynth/player/LogLevel';
 import type { MidiTempoEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
-import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import type { PositionUpdateView } from 'test/test-helpers/PositionUpdates';
 import { PositionUpdates } from 'test/test-helpers/PositionUpdates';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
@@ -15,16 +15,10 @@ import { describe, expect, it } from 'vitest';
 /**
  * @internal
  */
-class CarrierMockOutput implements SynthWorkerOutput {
-    messages: Array<AlphaSynthWorkerMessage> = [];
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.messages.push(msg);
+class CarrierMockOutput extends HostedHandlerOutput {
+    constructor(handler: SynthWorkerHandler, sampleRate: number) {
+        super(handler, sampleRate);
     }
-
-    scheduleMicrotask(_callback: () => void): void {}
-
-    scheduleTimeout(_callback: () => void): void {}
 
     count(cmd: string): number {
         return this.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd).length;
@@ -32,10 +26,6 @@ class CarrierMockOutput implements SynthWorkerOutput {
 
     positions(): Array<PositionUpdateView> {
         return PositionUpdates.collect(this.messages);
-    }
-
-    clear(): void {
-        this.messages.splice(0, this.messages.length);
     }
 }
 
@@ -48,13 +38,14 @@ class CarrierHarness {
     static readonly unitTempo: Array<MidiTempoEvent> = [{ ticks: 0, microsecondsPerBeat: 1_000_000 }];
 
     readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
-    readonly output: CarrierMockOutput = new CarrierMockOutput();
+    readonly output: CarrierMockOutput;
 
     constructor(tempoMap: Array<MidiTempoEvent>, durationTicks: number) {
+        this.output = new CarrierMockOutput(this.handler, CarrierHarness.sampleRate);
         const sink = ScriptedAudioSink.forMilliseconds(1000, CarrierHarness.sampleRate);
         this.handler.init(sink, CarrierHarness.sampleRate, this.output);
         sink.attach(this.handler, this.output);
-        this.handler.handleMessage({
+        this.output.send({
             cmd: 'alphasynth.loadMidi',
             events: [],
             tempoMap: tempoMap,
@@ -80,19 +71,19 @@ describe('position events carry tempo (PAR-111)', () => {
 
     it('reports the tempo-map BPM at the seek tick', () => {
         const h = new CarrierHarness(tempoMap, 441000);
-        h.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 44100 });
+        h.output.send({ cmd: 'alphasynth.seek', tick: 44100 });
         expect(h.last().originalTempo).toBeCloseTo(120, 9);
         expect(h.last().modifiedTempo).toBeCloseTo(120, 9);
 
-        h.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 100000 });
+        h.output.send({ cmd: 'alphasynth.seek', tick: 100000 });
         expect(h.last().originalTempo).toBeCloseTo(60, 9);
         expect(h.last().modifiedTempo).toBeCloseTo(60, 9);
     });
 
     it('scales modifiedTempo by the playback speed and keeps originalTempo', () => {
         const h = new CarrierHarness(tempoMap, 441000);
-        h.handler.handleMessage({ cmd: 'alphasynth.setPlaybackSpeed', speed: 0.5 });
-        h.handler.handleMessage({ cmd: 'alphasynth.seek', tick: 44100 });
+        h.output.send({ cmd: 'alphasynth.setPlaybackSpeed', speed: 0.5 });
+        h.output.send({ cmd: 'alphasynth.seek', tick: 44100 });
         expect(h.last().originalTempo).toBeCloseTo(120, 9);
         expect(h.last().modifiedTempo).toBeCloseTo(60, 9);
     });
@@ -153,7 +144,7 @@ describe('log level and diagnostics (PAR-118)', () => {
             Logger.log = null;
             Logger.logLevel = LogLevel.Debug;
             const h = new CarrierHarness(CarrierHarness.unitTempo, 441000);
-            h.handler.handleMessage({ cmd: 'alphasynth.play' });
+            h.output.send({ cmd: 'alphasynth.play' });
             expect(Logger.isEnabled(LogLevel.Error)).toBe(false);
         });
     });
@@ -193,7 +184,7 @@ describe('log level and diagnostics (PAR-118)', () => {
             Logger.log = sink;
             Logger.logLevel = LogLevel.Error;
             const h = new CarrierHarness(CarrierHarness.unitTempo, 441000);
-            h.handler.handleMessage({
+            h.output.send({
                 cmd: 'alphasynth.loadMidi',
                 events: [],
                 tempoMap: [],
@@ -202,8 +193,10 @@ describe('log level and diagnostics (PAR-118)', () => {
                 durationTicks: 0
             });
             expect(h.output.count('alphasynth.midiLoadFailed')).toBe(1);
-            expect(sink.lines.length).toBe(1);
-            expect(sink.lines[0].startsWith('E SynthWorker MIDI load failed')).toBe(true);
+            // the timeline, which reports the failure, and the renderer both log it
+            expect(sink.lines.length).toBe(2);
+            expect(sink.lines[0].startsWith('E PlaybackTimeline MIDI load failed')).toBe(true);
+            expect(sink.lines[1].startsWith('E SynthWorker MIDI load failed')).toBe(true);
         });
     });
 

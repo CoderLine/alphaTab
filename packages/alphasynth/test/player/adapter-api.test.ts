@@ -1,10 +1,10 @@
 import type { PlayerStateChangedEventArgs } from '@coderline/alphasynth/player/events/PlayerStateChangedEventArgs';
-import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { PlayerState } from '@coderline/alphasynth/player/PlayerState';
 import { type PlaybackPosition, SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { OneShotTestData } from 'test/test-helpers/OneShotTestData';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
@@ -16,34 +16,27 @@ import { describe, expect, it } from 'vitest';
  *
  * @internal
  */
-class AdapterApiLoopback implements ISynthOutput, SynthWorkerOutput {
+class AdapterApiLoopback implements SynthWorkerOutput {
     static readonly rate: number = 44100;
-    readonly sampleRate: number = AdapterApiLoopback.rate;
-    onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
     readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
     readonly sink: ScriptedAudioSink = ScriptedAudioSink.forMilliseconds(300, AdapterApiLoopback.rate);
-    readonly replies: Array<AlphaSynthWorkerMessage> = [];
     readonly player: SynthPlayer = new SynthPlayer();
+    readonly hosted: HostedHandlerOutput;
     private readonly _pending: Array<() => void> = [];
 
     constructor() {
-        this.handler.init(this.sink, AdapterApiLoopback.rate, this);
-        this.sink.attach(this.handler, this);
-        this.player.connect(this);
+        this.hosted = new HostedHandlerOutput(this.handler, AdapterApiLoopback.rate);
+        this.hosted.scheduler = this;
+        this.handler.init(this.sink, AdapterApiLoopback.rate, this.hosted);
+        this.sink.attach(this.handler, this.hosted);
+        this.player.connect(this.hosted.playerOutput);
     }
 
-    sendMessage(msg: AlphaSynthWorkerMessage, _transfer: Array<ArrayBuffer>): void {
-        this.handler.handleMessage(msg);
-        this.runPending();
-    }
+    sendToMain(_msg: AlphaSynthWorkerMessage): void {}
 
-    activate(): void {}
-
-    sendToMain(msg: AlphaSynthWorkerMessage): void {
-        this.replies.push(msg);
-        if (this.onMessage !== null) {
-            this.onMessage(msg);
-        }
+    /** The host's messages towards the player, in order. */
+    get replies(): Array<AlphaSynthWorkerMessage> {
+        return this.hosted.messages;
     }
 
     scheduleMicrotask(callback: () => void): void {
@@ -76,6 +69,11 @@ class AdapterApiLoopback implements ISynthOutput, SynthWorkerOutput {
 
     count(cmd: string): number {
         return this.replies.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd).length;
+    }
+
+    /** The handler's replies with command `cmd`, also those the host consumes. */
+    rendererCount(cmd: string): number {
+        return this.hosted.replies.filter((m: AlphaSynthWorkerMessage) => m.cmd === cmd).length;
     }
 
     /** 1 tick = 1 sample at 44100 ticks per beat and 1 s per beat, unless a tempo map is given. */
@@ -213,7 +211,7 @@ describe('SynthPlayer one-shots (SEAM-107)', () => {
         expect(lb.player.state).toBe(PlayerState.Playing);
         expect(lb.player.play()).toBe(false);
         lb.play(44100);
-        expect(lb.count('alphasynth.oneShotStarted')).toBe(1);
+        expect(lb.rendererCount('alphasynth.oneShotStarted')).toBe(1);
         expect(lb.sink.oneShots.length).toBe(1);
         expect(states.length).toBe(0);
         expect(lb.player.state).toBe(PlayerState.Playing);
@@ -234,7 +232,7 @@ describe('SynthPlayer one-shots (SEAM-107)', () => {
             OneShotTestData.options()
         );
         lb.play(44100);
-        expect(lb.count('alphasynth.oneShotStarted')).toBe(1);
+        expect(lb.rendererCount('alphasynth.oneShotStarted')).toBe(1);
         expect(lb.count('alphasynth.stateChanged')).toBe(0);
         expect(lb.player.state).toBe(PlayerState.Paused);
         expect(lb.player.tickPosition).toBe(0);
