@@ -2518,6 +2518,51 @@ describe('TablEditImporterTest', () => {
         }
     });
 
+    /**
+     * The lyrics of reading-list-written-out.tef, per measure and note: verse 1 and verse 2 each on their own line,
+     * then the syllable beyond the last note of each verse on a line after both verses, starting at the first note
+     * (TablEdit shows it directly below its verse). The tie destination at 2:0 gets no syllable, the text '>mark4'
+     * at 4:0 goes on the line below verse 2.
+     */
+    const writtenOutLyrics: (string[] | null)[][] = [
+        [
+            ['1.', '2.', 'm6a', 'v2m6a'],
+            ['m1a', 'v2m1a'],
+            ['m1b', 'v2m1b'],
+            ['m1c', 'v2m1c']
+        ],
+        [null, ['m1d', 'v2m1d'], ['m2b', 'v2m2b'], ['m2c', 'v2m2c']],
+        [
+            ['m2d', 'v2m2d'],
+            ['m3a', 'v2m3a'],
+            ['m3b', 'v2m3b'],
+            ['m3c', 'v2m3c']
+        ],
+        [
+            ['m3d', 'v2m3d', 'mark4'],
+            ['m4a', 'v2m4a'],
+            ['m4b', 'v2m4b'],
+            ['m4c', 'v2m4c']
+        ],
+        [
+            ['m4d', 'v2m4d'],
+            ['m5a', 'v2m5a'],
+            ['m5b', 'v2m5b'],
+            ['m5c', 'v2m5c']
+        ],
+        [['m5d', 'v2m5d']]
+    ];
+
+    it('lyrics-lines', async () => {
+        const score = await load('reading-list-written-out');
+        for (let m = 0; m < writtenOutLyrics.length; m++) {
+            expect(
+                beats(score, m).map(b => b.lyrics),
+                `measure ${m + 1}`
+            ).toEqual(writtenOutLyrics[m]);
+        }
+    });
+
     describe('reading-list', () => {
         it('reading-list-voltas', async () => {
             const score = await load('reading-list-voltas');

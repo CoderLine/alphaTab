@@ -198,6 +198,20 @@ class TefBeatRecord {
 }
 
 /**
+ * A text starting with '>' that shows as lyrics from its beat on.
+ * @internal
+ */
+class TefLyricText {
+    public beat: Beat;
+    public text: string;
+
+    public constructor(beat: Beat, text: string) {
+        this.beat = beat;
+        this.text = text;
+    }
+}
+
+/**
  * Builds the bars, voices and beats of each track from the TablEdit grid.
  * @internal
  */
@@ -299,6 +313,7 @@ export class TefBarBuilder {
      * Per bar, the beats of the track being built, voice by voice in time order.
      */
     private _beats: TefBeatRecord[][] = [];
+    private _lyricTexts: TefLyricText[] = [];
 
     /**
      * Bars flagged as pick-up measures. They keep their nominal size on the grid.
@@ -474,11 +489,14 @@ export class TefBarBuilder {
 
     /**
      * Applies the lyrics block: sections are lines starting with '>' and the track letter. TablEdit shows only
-     * the first section of a track.
+     * the first section of a track. Each verse has its own lyrics line, and syllables beyond the last note continue
+     * from the first note on a line after all verses, so that the verse lines stay aligned. The texts starting with '>'
+     * go on the line below the last verse.
      */
     public applyLyrics(text: string): void {
         const sections = `\n${text}`.split(TefBarBuilder._lyricsSectionStart);
         const applied = new Set<number>();
+        const textLines = new Map<number, number>();
         for (let s = 1; s < sections.length; s++) {
             const section = sections[s];
             if (section.length === 0) {
@@ -512,9 +530,22 @@ export class TefBarBuilder {
                     }
                 }
             }
+            let overflowLine = verses.length;
             for (let v = 0; v < verses.length; v++) {
-                TefBarBuilder._applySyllables(beats, 0, v, verses[v]);
+                overflowLine = TefBarBuilder._applySyllables(beats, 0, v, verses[v], overflowLine);
             }
+            textLines.set(trackIndex, verses.length);
+        }
+        for (const lyricText of this._lyricTexts) {
+            const beats = lyricText.beat.voice.beats;
+            const textLine = textLines.get(lyricText.beat.voice.bar.staff.track.index);
+            TefBarBuilder._applySyllables(
+                beats,
+                beats.indexOf(lyricText.beat),
+                textLine === undefined ? 0 : textLine,
+                lyricText.text,
+                -1
+            );
         }
     }
 
@@ -545,28 +576,54 @@ export class TefBarBuilder {
     /**
      * Assigns one syllable per sounding note, starting at the given beat. Chord names in brackets
      * are attached to the note of the syllable that follows them.
+     * @param overflowLine The line where the syllables beyond the last beat continue from the start beat, each further
+     * wrap on the line after it, or -1 to drop them.
+     * @returns the line after the last overflow line used.
      */
-    private static _applySyllables(beats: Beat[], startIndex: number, verse: number, text: string): void {
+    private static _applySyllables(
+        beats: Beat[],
+        startIndex: number,
+        line: number,
+        text: string,
+        overflowLine: number
+    ): number {
         const chordNames: string[] = [];
         const syllables = TefBarBuilder._syllables(text, chordNames);
+        let lyricsLine = line;
+        let nextOverflowLine = overflowLine;
+        let lineHasSyllable = false;
         let index = 0;
-        for (let i = startIndex; i < beats.length && index < syllables.length; i++) {
+        let i = startIndex;
+        while (index < syllables.length) {
+            if (i >= beats.length) {
+                if (overflowLine < 0 || !lineHasSyllable) {
+                    break;
+                }
+                lyricsLine = nextOverflowLine;
+                nextOverflowLine++;
+                lineHasSyllable = false;
+                i = startIndex;
+                continue;
+            }
             const beat = beats[i];
+            i++;
             if (beat.isRest || beat.graceType !== GraceType.None || beat.notes.every(n => n.isTieDestination)) {
                 continue;
             }
             if (!beat.lyrics) {
                 beat.lyrics = [];
             }
-            while (beat.lyrics.length <= verse) {
+            while (beat.lyrics.length <= lyricsLine) {
                 beat.lyrics.push('');
             }
-            beat.lyrics[verse] = syllables[index];
+            beat.lyrics[lyricsLine] = syllables[index];
             if (chordNames[index].length > 0 && !beat.chordId) {
                 TefBarBuilder._attachChordName(beat, chordNames[index]);
             }
+            lineHasSyllable = true;
             index++;
         }
+        return nextOverflowLine;
     }
 
     private static _attachChordName(beat: Beat, name: string): void {
@@ -781,8 +838,7 @@ export class TefBarBuilder {
                 if (index < this.texts.length) {
                     const text = TefBarBuilder._plainText(this.texts[index]);
                     if (text.startsWith(TefBarBuilder._lyricsTextPrefix)) {
-                        const beats = beat.voice.beats;
-                        TefBarBuilder._applySyllables(beats, beats.indexOf(beat), 0, text.substring(1));
+                        this._lyricTexts.push(new TefLyricText(beat, text.substring(1)));
                     } else if (text.length > 0) {
                         beat.text = beat.text ? `${beat.text} ${text}` : text;
                     }
