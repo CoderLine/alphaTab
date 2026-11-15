@@ -1,61 +1,79 @@
+import { InProcessWorkQueue } from '@coderline/alphasynth/player/InProcessWorkQueue';
 import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
+import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRendererOutput';
+import type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
+import { Logger } from '@coderline/alphasynth/player/Logger';
 import type { MediaLine } from '@coderline/alphasynth/player/MediaClock';
 import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 import { PlaybackTimeline, type PlaybackTimelineOutput } from '@coderline/alphasynth/player/PlaybackTimeline';
+import { PlayedFramesClockInput } from '@coderline/alphasynth/player/PlayedFramesClockInput';
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
-import { Logger } from '@coderline/alphatab/Logger';
-import { InProcessWorkQueue } from '@coderline/alphatab/synth/player/InProcessWorkQueue';
-import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
-import type { IPlayerClock } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
+import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 
 /**
- * The {@link ISynthPlayerOutput} of the players following a media (backing track, external
- * media): it hosts alphasynth's {@link PlaybackTimeline} in the calling thread and owns the
- * renderer, the platform's synthesis output, which it creates only when something is to be
- * heard.
+ * The {@link ISynthOutput} a {@link SynthPlayer} connects to: it hosts the player's
+ * {@link PlaybackTimeline} in the calling thread, gives it its clock input and owns the renderer,
+ * the platform's synthesis output.
  *
  * Delivery is synchronous in both directions and runs to completion on an
  * {@link InProcessWorkQueue}: the timeline's replies reach {@link onMessage} at once, and a
  * message arriving while the timeline is busy (from a callback it triggered) is handled after
- * the current work, before the outermost call returns. The ticks of the {@link IPlayerClock} and
- * the renderer's replies are queued as work as well. The timeline starts and reports `ready`
- * when a callback is first assigned to {@link onMessage}.
+ * the current work, before the outermost call returns. The ticks of the {@link ITickingClock} and
+ * the renderer's replies are queued as work as well.
+ *
+ * Two parameters make a player. The clock source ({@link TimelineClockSource}) says what moves the
+ * timeline, and whether the renderer plays the song says what is heard. With the media as clock
+ * the timeline starts and reports `ready` when a callback is first assigned to {@link onMessage}
+ * and follows the media's times through a {@link MediaClockInput}. With the renderer as clock the
+ * renderer is created with this output and plays the song; the timeline starts when the renderer
+ * reports `ready` (and a callback is assigned), at the renderer's sample rate, and follows the
+ * frames the renderer played through a {@link PlayedFramesClockInput}; what the player sends
+ * before waits in the queue.
  *
  * Messages are routed by what they concern. Transport, song position, sync points, media times,
- * the played-events filter and the speed go to the timeline, which alone answers the player.
- * Mixer messages and one-shots go to the renderer; the last mixer message of each kind (per
- * channel where it has one) is kept. Sound fonts are validated and kept by the timeline, and
- * the renderer gets a copy; as the renderer numbers its banks itself, removals are translated
- * through a map from the timeline's bank ids to the renderer's. A renderer created late gets the
- * kept mixer state, then the kept sound fonts, so it sounds like one that existed from the
- * start. The renderer's replies are consumed here.
+ * the played-events filter and the speed go to the timeline, which alone answers the player about
+ * them; with the renderer as clock the renderer also gets the song, the playback range, the loop
+ * flag, the count-in volume and the events filter, which it needs to render ahead. Mixer messages
+ * and one-shots go to the renderer.
  *
- * Without song rendering (`EnabledBackingTrack`, `EnabledExternalMedia`) the renderer exists only
- * for one-shots: the first one-shot while sound fonts are kept creates it, and `releaseOneShot`
- * destroys it with its thread and device. Without kept sound fonts a one-shot logs a warning and
- * creates nothing. With song rendering (`EnabledBackingTrackWithSynthesizer`,
- * `EnabledExternalMediaWithSynthesizer`) the first kept sound font creates the renderer in
- * {@link PlaybackMode.ExternalClockMixed}; it gets the song, the sync points, the backing-track
- * duration and every media line the timeline publishes, and `releaseOneShot` releases only its
- * one-shot synthesizer. {@link activate} and {@link setOutputDevice} apply to the renderer, also
- * to one created later.
- * @internal
+ * Sound fonts have one owner. With the renderer as clock it is the renderer: sound-font and audio
+ * export messages go to it and its replies reach the player unchanged; its other replies are
+ * consumed. With the media as clock the timeline validates and keeps the sound fonts and the
+ * renderer gets a copy; as the renderer numbers its banks itself, removals are translated through
+ * a map from the timeline's bank ids to the renderer's. The last mixer message of each kind (per
+ * channel where it has one) is kept, and a renderer created late gets the kept mixer state, then
+ * the kept sound fonts, so it sounds like one that existed from the start. All replies of such a
+ * renderer are consumed.
+ *
+ * With the media as clock and without song rendering (`EnabledBackingTrack`,
+ * `EnabledExternalMedia`) the renderer exists only for one-shots: the first one-shot while sound
+ * fonts are kept creates it, and `releaseOneShot` destroys it with its thread and device. Without
+ * kept sound fonts a one-shot logs a warning and creates nothing. With song rendering
+ * (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`) the first kept
+ * sound font creates the renderer in {@link PlaybackMode.ExternalClockMixed}; it gets the song,
+ * the sync points, the backing-track duration and every media line the timeline publishes, and
+ * `releaseOneShot` releases only its one-shot synthesizer. {@link activate} and
+ * {@link setOutputDevice} apply to the renderer, also to one created later.
+ *
+ * @public
  */
-export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTimelineOutput {
-    public readonly sampleRate: number;
-
+export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimelineOutput {
+    private readonly _clockSource: TimelineClockSource;
+    private readonly _sampleRate: number;
     private readonly _timeline: PlaybackTimeline = new PlaybackTimeline();
-    private readonly _clock: IPlayerClock;
+    private readonly _clock: ITickingClock | null;
     private readonly _queue: InProcessWorkQueue = new InProcessWorkQueue();
     private readonly _onTick: () => void;
     private readonly _tickWork: () => void;
-    private readonly _createRenderer: (() => ISynthPlayerOutput) | null;
+    private readonly _createRenderer: (() => ISynthRendererOutput) | null;
     private readonly _rendersSong: boolean;
+    private readonly _playedInput: PlayedFramesClockInput | null;
     private _onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
     private _destroyed: boolean = false;
 
-    private _renderer: ISynthPlayerOutput | null = null;
+    private _renderer: ISynthRendererOutput | null = null;
+    private _rendererReady: boolean = false;
     /** The renderer's id of each bank, by the timeline's id. */
     private readonly _rendererBankIds: Map<number, number> = new Map<number, number>();
     /** Timeline ids of the banks sent to the renderer whose `bankInfo` has not arrived, in load order. */
@@ -75,33 +93,61 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
     private _deviceGeneration: number = 0;
 
     /**
-     * @param sampleRate The sample rate of the timeline's tick↔sample conversion.
-     * @param clock The clock of this player; it ticks on the calling thread.
+     * @param clockSource What moves the timeline.
+     * @param sampleRate The sample rate of the timeline's tick↔sample conversion with the media as
+     * clock; with the renderer as clock the renderer's sample rate is used.
+     * @param clock The platform clock of this player; it ticks on the calling thread. A host
+     * following a media needs one.
      * @param createRenderer Creates the platform's synthesis output; without it nothing but the
-     * media is ever heard.
-     * @param rendersSong Whether the renderer plays the song with the media.
+     * media is ever heard. With the renderer as clock it is called once, here.
+     * @param rendersSong Whether the renderer plays the song; always with the renderer as clock.
      */
     public constructor(
+        clockSource: TimelineClockSource,
         sampleRate: number,
-        clock: IPlayerClock,
-        createRenderer: (() => ISynthPlayerOutput) | null = null,
-        rendersSong: boolean = false
+        clock: ITickingClock | null,
+        createRenderer: (() => ISynthRendererOutput) | null,
+        rendersSong: boolean
     ) {
-        this.sampleRate = sampleRate;
+        this._clockSource = clockSource;
+        this._sampleRate = sampleRate;
         this._clock = clock;
         this._createRenderer = createRenderer;
-        this._rendersSong = rendersSong && createRenderer !== null;
+        this._rendersSong = createRenderer !== null && (rendersSong || clockSource === TimelineClockSource.Renderer);
         this._tickWork = () => {
             this._timeline.tick();
         };
         this._onTick = () => {
             this._queue.enqueue(this._tickWork);
         };
+        if (clockSource === TimelineClockSource.Renderer && createRenderer !== null) {
+            const input = new PlayedFramesClockInput(this._timeline, this);
+            this._playedInput = input;
+            this._startRenderer();
+            input.attach();
+        } else {
+            this._playedInput = null;
+        }
+    }
+
+    /** The sample rate of the timeline: the renderer's with the renderer as clock. */
+    public get sampleRate(): number {
+        const renderer = this._renderer;
+        if (this._clockSource === TimelineClockSource.Renderer && renderer !== null) {
+            return renderer.sampleRate;
+        }
+        return this._sampleRate;
+    }
+
+    /** What moves the timeline. */
+    public get clockSource(): TimelineClockSource {
+        return this._clockSource;
     }
 
     /**
-     * The bytes of the sound fonts the timeline keeps, in load order. They stay owned by the
-     * timeline; callers copy them before transferring.
+     * The bytes of the sound fonts the timeline keeps, in load order; empty with the renderer as
+     * clock, whose renderer owns the sound fonts. They stay owned by the timeline; callers copy
+     * them before transferring.
      */
     public get loadedBankBuffers(): ArrayBuffer[] {
         return this._timeline.loadedBankBuffers;
@@ -113,16 +159,16 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
     }
 
     /** The renderer, while it exists. */
-    public get renderer(): ISynthPlayerOutput | null {
+    public get renderer(): ISynthRendererOutput | null {
         return this._renderer;
     }
 
-    /** Whether the renderer plays the song with the media. */
+    /** Whether the renderer plays the song. */
     public get rendersSong(): boolean {
         return this._rendersSong;
     }
 
-    public get clock(): ISynthClock {
+    public get clock(): ISynthClock | null {
         return this._clock;
     }
 
@@ -132,34 +178,38 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
 
     public set onMessage(value: ((msg: AlphaSynthWorkerMessage) => void) | null) {
         this._onMessage = value;
-        if (value !== null && !this._queue.isStarted && !this._destroyed) {
-            this._queue.start(() => {
-                this._timeline.init(this.sampleRate, this);
-            });
-        }
+        this._tryStart();
     }
 
     public sendMessage(msg: AlphaSynthWorkerMessage, _transfer: ArrayBuffer[]): void {
         this._queue.enqueue(() => {
-            this._route(msg);
+            if (this._clockSource === TimelineClockSource.Renderer) {
+                this._routeRendererClock(msg);
+            } else {
+                this._route(msg);
+            }
         });
     }
 
     public startTicking(intervalMs: number): void {
-        if (!this._destroyed) {
+        if (!this._destroyed && this._clock !== null) {
             this._clock.startTicking(intervalMs, this._onTick);
         }
     }
 
     public stopTicking(): void {
-        this._clock.stopTicking();
+        this._clock?.stopTicking();
     }
 
     public publishMediaLine(line: MediaLine): void {
         this._line = line;
-        if (this._rendersSong) {
+        if (this._rendersSong && this._clockSource === TimelineClockSource.Media) {
             this._renderer?.sendMessage({ cmd: 'alphasynth.mediaLine', line: line }, []);
         }
+    }
+
+    public sendToRenderer(msg: AlphaSynthWorkerMessage): void {
+        this._renderer?.sendMessage(msg, []);
     }
 
     public activate(): void {
@@ -198,7 +248,7 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
     public destroy(): void {
         this._destroyed = true;
         this._onMessage = null;
-        this._clock.stopTicking();
+        this._clock?.stopTicking();
         this._timeline.destroy();
         this._queue.destroy();
         this._destroyRenderer();
@@ -208,10 +258,7 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
         if (msg.cmd === 'alphasynth.bankInfo') {
             this._onBankKept(msg.bankId);
         }
-        const onMessage = this._onMessage;
-        if (onMessage !== null) {
-            onMessage(msg);
-        }
+        this._forward(msg);
     }
 
     public scheduleMicrotask(callback: () => void): void {
@@ -222,8 +269,74 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
         this._queue.schedule(callback);
     }
 
+    private _forward(msg: AlphaSynthWorkerMessage): void {
+        const onMessage = this._onMessage;
+        if (onMessage !== null) {
+            onMessage(msg);
+        }
+    }
+
+    /** Starts the timeline once the player is connected and, with the renderer as clock, the renderer is ready. */
+    private _tryStart(): void {
+        if (this._onMessage === null || this._queue.isStarted || this._destroyed) {
+            return;
+        }
+        if (this._clockSource === TimelineClockSource.Media) {
+            this._queue.start(() => {
+                this._timeline.init(this._sampleRate, this, null);
+            });
+            return;
+        }
+        const renderer = this._renderer;
+        const input = this._playedInput;
+        if (this._rendererReady && renderer !== null && input !== null) {
+            this._queue.start(() => {
+                this._timeline.init(renderer.sampleRate, this, input);
+            });
+        }
+    }
+
     // ─── routing ─────────────────────────────────────────────────────
 
+    /** Routes a message of the player while the renderer is the clock. */
+    private _routeRendererClock(msg: AlphaSynthWorkerMessage): void {
+        switch (msg.cmd) {
+            case 'alphasynth.play':
+            case 'alphasynth.pause':
+            case 'alphasynth.stop':
+            case 'alphasynth.seek':
+            case 'alphasynth.seekTime':
+            case 'alphasynth.setPlaybackSpeed':
+            case 'alphasynth.externalTimeUpdate':
+                this._timeline.handleMessage(msg);
+                break;
+            case 'alphasynth.setPlaybackRange':
+            case 'alphasynth.setLoopEnabled':
+            case 'alphasynth.setCountIn':
+            case 'alphasynth.setMidiEventsFilter':
+            case 'alphasynth.setLogLevel':
+            case 'alphasynth.updateSyncPoints':
+            case 'alphasynth.setBackingTrackDuration':
+                // the renderer stores what it renders ahead with before the timeline acts on it
+                this._renderer?.sendMessage(msg, []);
+                this._timeline.handleMessage(msg);
+                break;
+            case 'alphasynth.loadMidi':
+                // a playing timeline stops first, so its stop reaches the renderer before the song
+                this._timeline.handleMessage(msg);
+                this._renderer?.sendMessage(msg, []);
+                break;
+            case 'alphasynth.destroy':
+                this._timeline.handleMessage(msg);
+                this._destroyRenderer();
+                break;
+            default:
+                this._renderer?.sendMessage(msg, []);
+                break;
+        }
+    }
+
+    /** Routes a message of the player while a media is the clock. */
     private _route(msg: AlphaSynthWorkerMessage): void {
         switch (msg.cmd) {
             case 'alphasynth.setVolume':
@@ -347,7 +460,7 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
 
     /** The timeline kept the sound font `bankId`: the renderer gets a copy, or is created with it. */
     private _onBankKept(bankId: number): void {
-        if (this._destroyed) {
+        if (this._destroyed || this._clockSource !== TimelineClockSource.Media) {
             return;
         }
         const renderer = this._renderer;
@@ -361,7 +474,7 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
         }
     }
 
-    private _sendBank(renderer: ISynthPlayerOutput, bankId: number, buffer: ArrayBuffer): void {
+    private _sendBank(renderer: ISynthRendererOutput, bankId: number, buffer: ArrayBuffer): void {
         const copy = buffer.slice(0);
         this._pendingBankIds.push(bankId);
         renderer.sendMessage({ cmd: 'alphasynth.loadBank', buffer: copy }, [copy]);
@@ -379,10 +492,28 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
 
     // ─── renderer ────────────────────────────────────────────────────
 
-    /** Creates the renderer and brings it to the kept state: mixer, sound fonts, song and line. */
-    private _startRenderer(): ISynthPlayerOutput {
+    /**
+     * Creates the renderer. With the media as clock it is brought to the kept state: mixer, sound
+     * fonts, song and line.
+     */
+    private _startRenderer(): ISynthRendererOutput {
         const renderer = this._createRenderer!();
         this._renderer = renderer;
+        if (this._clockSource === TimelineClockSource.Renderer) {
+            renderer.onMessage = (msg: AlphaSynthWorkerMessage) => {
+                if (msg.cmd === 'alphasynth.ready') {
+                    if (renderer === this._renderer) {
+                        this._rendererReady = true;
+                        this._tryStart();
+                    }
+                    return;
+                }
+                this._queue.enqueue(() => {
+                    this._onRendererClockMessage(renderer, msg);
+                });
+            };
+            return renderer;
+        }
         renderer.onMessage = (msg: AlphaSynthWorkerMessage) => {
             this._queue.enqueue(() => {
                 this._onRendererMessage(renderer, msg);
@@ -422,11 +553,12 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
         return renderer;
     }
 
-    private async _applyDevice(renderer: ISynthPlayerOutput): Promise<void> {
+    private async _applyDevice(renderer: ISynthRendererOutput): Promise<void> {
         try {
             await this._applyLatestDevice(renderer);
         } catch (e) {
-            Logger.warning('AlphaSynth', 'The output device could not be applied to the synthesizer', e);
+            const message = e instanceof Error ? e.message : String(e);
+            Logger.warning('AlphaSynth', `The output device could not be applied to the synthesizer: ${message}`);
         }
     }
 
@@ -435,7 +567,7 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
      * while applying: applications run concurrently on some platforms, and the one finishing last
      * decides the device.
      */
-    private async _applyLatestDevice(renderer: ISynthPlayerOutput): Promise<void> {
+    private async _applyLatestDevice(renderer: ISynthRendererOutput): Promise<void> {
         let generation = -1;
         while (generation !== this._deviceGeneration && renderer === this._renderer) {
             generation = this._deviceGeneration;
@@ -443,8 +575,33 @@ export class MediaTimelinePlayerOutput implements ISynthPlayerOutput, PlaybackTi
         }
     }
 
+    /**
+     * Takes a reply of the renderer while the renderer is the clock: played reports go to the
+     * timeline, sound-font and export replies to the player; the rest is consumed.
+     */
+    private _onRendererClockMessage(renderer: ISynthRendererOutput, msg: AlphaSynthWorkerMessage): void {
+        if (renderer !== this._renderer) {
+            return;
+        }
+        switch (msg.cmd) {
+            case 'alphasynth.played':
+            case 'alphasynth.countInRendered':
+                this._timeline.handleMessage(msg);
+                break;
+            case 'alphasynth.bankInfo':
+            case 'alphasynth.bankLoaded':
+            case 'alphasynth.bankRemoved':
+            case 'alphasynth.soundFontLoadFailed':
+            case 'alphasynth.exporter.created':
+            case 'alphasynth.exporter.rendered':
+            case 'alphasynth.exporter.error':
+                this._forward(msg);
+                break;
+        }
+    }
+
     /** Takes a reply of the renderer: `bankInfo` fills the bank-id map, everything else is consumed. */
-    private _onRendererMessage(renderer: ISynthPlayerOutput, msg: AlphaSynthWorkerMessage): void {
+    private _onRendererMessage(renderer: ISynthRendererOutput, msg: AlphaSynthWorkerMessage): void {
         if (renderer !== this._renderer || this._pendingBankIds.length === 0) {
             return;
         }

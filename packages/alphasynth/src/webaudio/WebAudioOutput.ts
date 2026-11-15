@@ -1,6 +1,6 @@
-import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
+import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRendererOutput';
 import { Logger } from '@coderline/alphasynth/player/Logger';
-import type { ISynthOutputDevices, SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
+import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { PortAudioConsumer, type PortAudioConsumerStats } from '@coderline/alphasynth/webaudio/PortAudioConsumer';
 import type {
@@ -87,7 +87,7 @@ interface SinkSelectableContext extends AudioContext {
  * sent earlier are kept and delivered in order once the worker exists, so
  * `player.connect(output); output.init()` needs no await in between.
  */
-export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
+export class WebAudioOutput implements ISynthRendererOutput {
     /** Frames per transport chunk (8 render quanta). */
     static readonly ChunkFrames: number = 1024;
     private static readonly _scriptProcessorFrames: number = 4096;

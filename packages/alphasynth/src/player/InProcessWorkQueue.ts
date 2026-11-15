@@ -1,8 +1,9 @@
 /**
- * Runs the work of an alphasynth worker that lives in the calling thread to completion: work
- * arriving while other work runs (from a callback it triggered) is queued and runs in order,
- * after the current work and the work it scheduled, before the outermost call returns. Work
- * arriving before {@link start} is kept until then.
+ * Runs work in the calling thread to completion, for a {@link SynthWorkerHandler} or a
+ * {@link PlaybackTimeline} hosted there: work arriving while other work runs (from a callback it
+ * triggered) is queued and runs in order, after the current work and the work it scheduled,
+ * before the outermost call returns. Work arriving before {@link start} is kept until then.
+ *
  * @internal
  */
 export class InProcessWorkQueue {
@@ -47,7 +48,7 @@ export class InProcessWorkQueue {
     }
 
     /**
-     * Queues `callback` as work the running work scheduled (a microtask or timeout of the worker):
+     * Queues `callback` as work the running work scheduled (a microtask or timeout of a handler):
      * it runs before the next queued work.
      */
     public schedule(callback: () => void): void {

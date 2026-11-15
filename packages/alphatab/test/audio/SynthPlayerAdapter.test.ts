@@ -1,3 +1,5 @@
+import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
+import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import {
     EventEmitter,
     EventEmitterOfT,
@@ -34,7 +36,6 @@ import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
@@ -171,7 +172,13 @@ class SynthAdapterRig {
     public constructor(backingTrackOutput: IBackingTrackSynthOutput | null = null) {
         this.adapter = new SynthPlayerAdapter(
             backingTrackOutput
-                ? new MediaTimelinePlayerOutput(44100, new ManualSynthTime().createClock())
+                ? new TimelinePlayerOutput(
+                      TimelineClockSource.Media,
+                      44100,
+                      new ManualSynthTime().createClock(),
+                      null,
+                      false
+                  )
                 : this.output,
             backingTrackOutput,
             500

@@ -3,6 +3,7 @@ export { AudioExporter, type AudioExporterTransport } from '@coderline/alphasynt
 export { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 export type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 export type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/BackingTrackSyncPoint';
+export { type CountInPlan, CountInPlanner } from '@coderline/alphasynth/player/CountInPlanner';
 export { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
 export {
     EventEmitter,
@@ -18,6 +19,8 @@ export { GmProgramNames } from '@coderline/alphasynth/player/GmProgramNames';
 export type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSink';
 export type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
 export type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
+export type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRendererOutput';
+export type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
 export type { ITimelineClockInput } from '@coderline/alphasynth/player/ITimelineClockInput';
 export { type ILogger, Logger } from '@coderline/alphasynth/player/Logger';
 export { LogLevel } from '@coderline/alphasynth/player/LogLevel';
@@ -32,6 +35,8 @@ export { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 export type { MidiEvent, MidiFile, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 export { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
 export { PlaybackTimeline, type PlaybackTimelineOutput } from '@coderline/alphasynth/player/PlaybackTimeline';
+export { PlayedFramesClockInput } from '@coderline/alphasynth/player/PlayedFramesClockInput';
+export { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';
 export { PlayerState } from '@coderline/alphasynth/player/PlayerState';
 export { SyncPointMath } from '@coderline/alphasynth/player/SyncPointMath';
 export type { SynthEvent } from '@coderline/alphasynth/player/SynthEvent';
@@ -41,5 +46,8 @@ export type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorker
 export { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 export type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 export { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConverter';
+export { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
+export { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
+export { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 export type { WavExportConfigurator } from '@coderline/alphasynth/player/WavExporter';
 export { WavExporter } from '@coderline/alphasynth/player/WavExporter';

@@ -1,5 +1,6 @@
 import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { Sf2Reader } from '@coderline/alphasynth/core/soundfont/Sf2Reader';
+import { CountInPlanner } from '@coderline/alphasynth/player/CountInPlanner';
 import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
 import type { ITimelineClockInput } from '@coderline/alphasynth/player/ITimelineClockInput';
 import { Logger } from '@coderline/alphasynth/player/Logger';
@@ -15,13 +16,19 @@ import type { TickSampleConverter } from '@coderline/alphasynth/player/TickSampl
 
 /**
  * The host of a {@link PlaybackTimeline}: the message channel to the player, plus the clock the
- * timeline's input reads and a periodic tick it can request.
+ * timeline's input reads, a periodic tick it can request and the channel to the renderer.
  *
  * @public
  */
 export interface PlaybackTimelineOutput extends SynthWorkerOutput {
-    /** The clock moments of media times and ticks are read from. */
-    readonly clock: ISynthClock;
+    /** The clock moments of media times and ticks are read from; `null` for a host without one. */
+    readonly clock: ISynthClock | null;
+
+    /**
+     * Sends `msg` to the renderer, for an input whose clock is the renderer
+     * ({@link PlayedFramesClockInput}). Dropped while the host has no renderer.
+     */
+    sendToRenderer(msg: AlphaSynthWorkerMessage): void;
 
     /**
      * Requests {@link PlaybackTimeline.tick} every `intervalMs` milliseconds, queued like all other
@@ -40,18 +47,23 @@ export interface PlaybackTimelineOutput extends SynthWorkerOutput {
 }
 
 /**
- * The song position of a player whose time is defined by a media (backing track or external
- * media), kept in the thread that receives the media times and speaking the worker protocol of
- * {@link SynthPlayer}, so the player and its host stay as they are.
+ * The song position of a player, kept in the thread that hosts the player and speaking the worker
+ * protocol of {@link SynthPlayer}, so the player and its host stay as they are.
  *
  * The timeline holds the song as a {@link MidiSequencer} without a synthesizer, the play state,
- * the position, loop and playback range, sync points, playback speed and the played-events
- * filter, and it alone reports `positionUpdate`, `midiEventsPlayed`, `stateChanged`, `finished`,
- * `playbackRangeChanged`, `midiLoaded` and `externalSeek`, and it publishes the media's line
- * ({@link PlaybackTimelineOutput.publishMediaLine}). It moves only through two operations,
- * playing through to a position ({@link playTo}) and jumping to one ({@link jumpTo}); when to call
- * them is decided by its {@link ITimelineClockInput}, a {@link MediaClockInput}. Loop, range end
- * and song end are checked on every move.
+ * the position, loop and playback range, sync points, playback speed, the count-in volume and the
+ * played-events filter, and it alone reports `positionUpdate`, `midiEventsPlayed`, `stateChanged`,
+ * `finished`, `countInFinished`, `playbackRangeChanged`, `midiLoaded` and `externalSeek`, and it
+ * publishes the media's line ({@link PlaybackTimelineOutput.publishMediaLine}). When to move is
+ * decided by its {@link ITimelineClockInput}, which the host gives it. A {@link MediaClockInput}
+ * moves it by media time, playing through to a position ({@link playTo}) or jumping to one
+ * ({@link jumpTo}); loop, range end and song end are then checked on every move. A
+ * {@link PlayedFramesClockInput} moves it by the song samples its renderer reports as played
+ * ({@link followSample}, {@link passLoopSeams}, {@link settleAt}, {@link endAt} and the count-in
+ * operations); the renderer renders ahead, so it decides loop seams and ends, and positions use
+ * the renderer's formula (tick from the sample through the tempo map, time divided by the speed,
+ * both clamped to the end). A play with a count-in volume above 0 starts with a count-in planned
+ * by {@link CountInPlanner}, whose clicks the timeline reports from its own copy of it.
  *
  * Sound fonts are validated and kept as bytes, never decoded: `loadBank` answers `bankInfo` and
  * `bankLoaded` with an id of the timeline's own counter, or `soundFontLoadFailed`. Mixer,
@@ -87,6 +99,19 @@ export class PlaybackTimeline {
     /** Filter mask indexed by `MidiEventTypeCode`; null = nothing is reported. */
     private _playedFilter: Int32Array | null = null;
 
+    private _countInVolume: number = 0;
+    /** The count-in of the current play while {@link _inCountIn}; no song positions meanwhile. */
+    private readonly _countIn: MidiSequencer = new MidiSequencer();
+    private _inCountIn: boolean = false;
+    /** The renderer reported the count-in as rendered; a seek then goes to the song directly. */
+    private _countInRendered: boolean = false;
+
+    /** The song as loaded, for planning count-ins. */
+    private _events: Array<MidiEvent> = [];
+    private _tempoMap: Array<MidiTempoEvent> = [];
+    private _timeSigMap: Array<MidiTimeSigEvent> = [];
+    private _ticksPerBeat: number = 480;
+
     private readonly _bankBuffers: Array<ArrayBuffer> = [];
     private readonly _bankIds: Array<number> = [];
     private _nextBankId: number = 0;
@@ -104,6 +129,16 @@ export class PlaybackTimeline {
     /** The current position in MIDI ticks. */
     public get currentTick(): number {
         return this._sequencer.currentTick;
+    }
+
+    /** The current position in song samples. */
+    public get currentSample(): number {
+        return this._sequencer.currentSample;
+    }
+
+    /** Whether a play's count-in is in progress: its clicks are reported, no song positions. */
+    public get isInCountIn(): boolean {
+        return this._inCountIn;
     }
 
     /**
@@ -127,13 +162,23 @@ export class PlaybackTimeline {
     /**
      * Connects the timeline to its host and reports `ready`.
      *
-     * @param sampleRate The sample rate of the song's tick↔sample conversion.
+     * @param sampleRate The sample rate of the song's tick↔sample conversion; for an input whose
+     * clock is a renderer, the renderer's sample rate.
+     * @param input The clock input moving the timeline; `null` for a {@link MediaClockInput}.
      */
-    public init(sampleRate: number, output: PlaybackTimelineOutput): void {
+    public init(sampleRate: number, output: PlaybackTimelineOutput, input: ITimelineClockInput | null = null): void {
         this._sampleRate = sampleRate;
         this._output = output;
-        this._input = new MediaClockInput(this, output);
+        this._input = input ?? new MediaClockInput(this, output);
         output.sendToMain({ cmd: 'alphasynth.ready' });
+    }
+
+    /**
+     * Moves the timeline by `input` from now on; the previous input gets no further calls and is
+     * not destroyed.
+     */
+    public useClockInput(input: ITimelineClockInput): void {
+        this._input = input;
     }
 
     /** Called by the host on every tick it was asked for. */
@@ -160,6 +205,9 @@ export class PlaybackTimeline {
                 break;
             case 'alphasynth.setMidiEventsFilter':
                 this._setPlayedFilter(msg.mask);
+                break;
+            case 'alphasynth.setCountIn':
+                this._countInVolume = msg.volume;
                 break;
             case 'alphasynth.loadBank':
                 this._loadBank(msg.buffer);
@@ -214,8 +262,10 @@ export class PlaybackTimeline {
                 break;
             case 'alphasynth.updateSyncPoints':
                 this._sequencer.setSyncPoints(msg.syncPoints);
-                // the mapping of the media time to the song changed: report the position anew
-                this._emitPosition(this._positionSyncMs, true);
+                if (!this._input.rendersAhead) {
+                    // the mapping of the media time to the song changed: report the position anew
+                    this._emitPosition(this._positionSyncMs, true);
+                }
                 break;
             case 'alphasynth.exporter.create':
                 this._output.sendToMain({
@@ -263,7 +313,7 @@ export class PlaybackTimeline {
                 }
                 const firstEvent = sequencer.eventIndex;
                 sequencer.advance(null, samples);
-                this._reportPlayed(firstEvent);
+                this._reportPlayed(sequencer, firstEvent);
             }
         }
         if (moved || reportAlways) {
@@ -309,6 +359,83 @@ export class PlaybackTimeline {
     public reportPosition(): void {
         if (this._sequencer.converter !== null) {
             this._emitPosition(this._positionSyncMs, false);
+        }
+    }
+
+    /**
+     * Plays a playing timeline through to song sample `sample` if it lies ahead, reporting the
+     * events in between; a count-in in progress ends first, with its remaining clicks. With
+     * `periodic`, the position is reported. Loop, range end and song end are not checked: a
+     * renderer reports them.
+     */
+    public followSample(sample: number, periodic: boolean): void {
+        if (!this._playing || this._sequencer.converter === null) {
+            return;
+        }
+        if (this._inCountIn) {
+            this._leaveCountIn();
+        }
+        this._advanceTo(this._sequencer, sample);
+        if (periodic) {
+            this._sendPositionForSample(this._sequencer.currentSample, false);
+        }
+    }
+
+    /**
+     * The listener heard `count` loop seams: for each, the remaining events of the pass up to song
+     * sample `passEndSample` are reported, then `finished`, and the timeline continues at the loop
+     * start without reporting a seek.
+     */
+    public passLoopSeams(count: number, passEndSample: number): void {
+        if (!this._playing || this._sequencer.converter === null) {
+            return;
+        }
+        const sequencer = this._sequencer;
+        const startTick = this._rangeEndTick > 0 ? this._rangeStartTick : 0;
+        for (let i = 0; i < count; i++) {
+            this._advanceTo(sequencer, passEndSample);
+            this._output.sendToMain({ cmd: 'alphasynth.finished' });
+            sequencer.seek(startTick);
+        }
+    }
+
+    /** A pause faded out at song sample `sample`: a paused timeline places itself there, reported as a seek. */
+    public settleAt(sample: number): void {
+        const converter = this._sequencer.converter;
+        if (this._playing || converter === null) {
+            return;
+        }
+        this._sequencer.seek(converter.samplesToTicks(sample));
+        this._sendPositionForSample(sample, true);
+    }
+
+    /**
+     * The listener heard the end of the song or playback range at song sample `sample`: the
+     * timeline plays through to it ({@link followSample}), reports `finished` and stops at the
+     * range start.
+     */
+    public endAt(sample: number, periodic: boolean): void {
+        if (!this._playing) {
+            return;
+        }
+        this.followSample(sample, periodic);
+        Logger.debug('PlaybackTimeline', 'the renderer reached the end');
+        this._output.sendToMain({ cmd: 'alphasynth.finished' });
+        this._resetToStopped();
+    }
+
+    /** Plays the count-in in progress through to its sample `sample`, reporting its clicks. */
+    public playCountInTo(sample: number): void {
+        if (this._playing && this._inCountIn) {
+            this._advanceTo(this._countIn, sample);
+        }
+    }
+
+    /** The renderer rendered the whole count-in: `countInFinished` is reported. */
+    public countInRendered(): void {
+        if (this._playing && this._inCountIn && !this._countInRendered) {
+            this._countInRendered = true;
+            this._output.sendToMain({ cmd: 'alphasynth.countInFinished' });
         }
     }
 
@@ -358,6 +485,10 @@ export class PlaybackTimeline {
         if (this._playing) {
             this._resetToStopped();
         }
+        this._events = events;
+        this._tempoMap = tempoMap;
+        this._timeSigMap = timeSigMap;
+        this._ticksPerBeat = ticksPerBeat;
         const midiFile: MidiFile = {
             format: 0,
             ticksPerBeat: ticksPerBeat,
@@ -390,19 +521,49 @@ export class PlaybackTimeline {
 
     // ─── transport ───────────────────────────────────────────────────
 
-    /** Starts playing at the position; ignored without a song or while playing. No count-in. */
+    /**
+     * Starts playing at the position, after a count-in when the count-in volume is above 0;
+     * ignored without a song or while playing.
+     */
     private _play(): void {
         if (!this._midiLoaded || this._playing) {
             return;
         }
         this._playing = true;
+        const countIn = this._countInVolume > 0;
+        if (countIn) {
+            this._startCountIn(this._sequencer.currentTick);
+        }
         this._sequencer.play();
         this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: true, stopped: false });
-        this._input.play();
+        this._input.play(countIn);
+    }
+
+    /** Starts the count-in leading into `tick`; its clicks are reported as the input plays it. */
+    private _startCountIn(tick: number): void {
+        const plan = CountInPlanner.plan(
+            this._events,
+            this._tempoMap,
+            this._timeSigMap,
+            this._ticksPerBeat,
+            this._endTicks,
+            tick
+        );
+        this._countIn.load(CountInPlanner.toMidiFile(plan), this._sampleRate);
+        this._countIn.play();
+        this._inCountIn = true;
+        this._countInRendered = false;
+    }
+
+    /** Ends the count-in in progress, reporting its clicks not reported yet. */
+    private _leaveCountIn(): void {
+        this._advanceTo(this._countIn, this._countIn.durationSamples);
+        this._inCountIn = false;
     }
 
     private _pause(): void {
         this._playing = false;
+        this._inCountIn = false;
         this._sequencer.pause();
         this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: false });
         this._input.pause();
@@ -410,23 +571,26 @@ export class PlaybackTimeline {
 
     /**
      * Stops at the playback range start (tick 0 without a range): the position is reported as a
-     * seek, then the stopped state, then the media is asked to seek there.
+     * seek, then the stopped state, then the input is stopped there.
      */
     private _resetToStopped(): void {
         this._playing = false;
-        this._input.pause();
+        this._inCountIn = false;
         const sequencer = this._sequencer;
         sequencer.pause();
         const startTick = this._rangeEndTick > 0 ? this._rangeStartTick : 0;
         sequencer.seek(startTick);
         this._sendPosition(startTick, this._timeOfTick(startTick), true);
         this._output.sendToMain({ cmd: 'alphasynth.stateChanged', isPlaying: false, stopped: true });
-        this._moveInputTo(startTick);
+        const syncTimeMs = this._syncTimeOfTick(startTick);
+        this._positionSyncMs = syncTimeMs;
+        this._input.stop(startTick, syncTimeMs);
     }
 
     /**
-     * Seeks to `requestedTick`, kept inside the playback range; reported as a seek, then the media
-     * is asked to follow. Playback continues from there.
+     * Seeks to `requestedTick`, kept inside the playback range; reported as a seek, then the input
+     * is asked to follow. Playback continues from there; a count-in not yet rendered restarts
+     * towards the new tick.
      */
     private _seek(requestedTick: number): void {
         let tick = requestedTick > 0 ? requestedTick : 0;
@@ -435,6 +599,13 @@ export class PlaybackTimeline {
                 tick = this._rangeStartTick;
             } else if (tick > this._rangeEndTick) {
                 tick = this._rangeEndTick;
+            }
+        }
+        if (this._inCountIn) {
+            if (this._countInRendered) {
+                this._inCountIn = false;
+            } else {
+                this._startCountIn(tick);
             }
         }
         this._sequencer.seek(tick);
@@ -482,7 +653,11 @@ export class PlaybackTimeline {
         this._playbackSpeed = clamped;
         this._endTimeMs = ((this._endSamples / this._sampleRate) * 1000) / clamped;
         this._input.setPlaybackSpeed(clamped);
-        this._emitPosition(this._positionSyncMs, true);
+        if (this._input.rendersAhead) {
+            this._sendPositionForSample(this._sequencer.currentSample, true);
+        } else {
+            this._emitPosition(this._positionSyncMs, true);
+        }
     }
 
     /**
@@ -491,7 +666,7 @@ export class PlaybackTimeline {
      * either way the media is asked to seek there. Only a playing timeline finishes.
      */
     private _checkEnd(tick: number): void {
-        if (!this._playing) {
+        if (!this._playing || this._input.rendersAhead) {
             return;
         }
         const endTick = this._rangeEndTick > 0 ? this._rangeEndTick : this._endTicks;
@@ -512,11 +687,33 @@ export class PlaybackTimeline {
 
     /** Moves the position to `tick` in the media's time and lets the clock input follow. */
     private _moveInputTo(tick: number): void {
+        const syncTimeMs = this._syncTimeOfTick(tick);
+        this._positionSyncMs = syncTimeMs;
+        this._input.seek(tick, syncTimeMs);
+    }
+
+    /** The media time of `tick`, through the sync points. */
+    private _syncTimeOfTick(tick: number): number {
         const converter = this._sequencer.converter;
         const synthTimeMs = converter !== null ? (converter.ticksToSamples(tick) / this._sampleRate) * 1000 : 0;
-        const syncTimeMs = this._sequencer.synthTimeToSyncTimeMs(synthTimeMs);
-        this._positionSyncMs = syncTimeMs;
-        this._input.seek(syncTimeMs);
+        return this._sequencer.synthTimeToSyncTimeMs(synthTimeMs);
+    }
+
+    /**
+     * Plays `sequencer` through to its sample `sample` if it lies ahead, reporting the events in
+     * between that pass the filter.
+     */
+    private _advanceTo(sequencer: MidiSequencer, sample: number): void {
+        const samples = sample - sequencer.currentSample;
+        if (samples <= 0) {
+            return;
+        }
+        if (!sequencer.isPlaying) {
+            sequencer.play();
+        }
+        const firstEvent = sequencer.eventIndex;
+        sequencer.advance(null, samples);
+        this._reportPlayed(sequencer, firstEvent);
     }
 
     // ─── reports ─────────────────────────────────────────────────────
@@ -532,13 +729,12 @@ export class PlaybackTimeline {
         this._playedFilter = any ? mask : null;
     }
 
-    /** Reports the events the sequencer passed from index `firstEvent` that pass the filter. */
-    private _reportPlayed(firstEvent: number): void {
+    /** Reports the events `sequencer` passed from index `firstEvent` that pass the filter. */
+    private _reportPlayed(sequencer: MidiSequencer, firstEvent: number): void {
         const mask = this._playedFilter;
         if (mask === null) {
             return;
         }
-        const sequencer = this._sequencer;
         const end = sequencer.eventIndex;
         const events: Array<MidiEvent> = [];
         for (let i = firstEvent; i < end; i++) {
@@ -558,6 +754,20 @@ export class PlaybackTimeline {
         const converter = this._sequencer.converter;
         const samples = converter !== null ? converter.ticksToSamples(tick) : 0;
         return ((samples / this._sampleRate) * 1000) / this._playbackSpeed;
+    }
+
+    /**
+     * Reports the position of song sample `sample` as a renderer computes it: the tick through the
+     * tempo map and the song time divided by the playback speed, both clamped to the song's end.
+     */
+    private _sendPositionForSample(sample: number, isSeek: boolean): void {
+        const converter = this._sequencer.converter;
+        if (converter === null) {
+            return;
+        }
+        const tick = converter.samplesToTicks(sample);
+        const timeMs = ((sample / this._sampleRate) * 1000) / this._playbackSpeed;
+        this._sendPosition(Math.min(tick, this._endTicks), Math.min(timeMs, this._endTimeMs), isSeek);
     }
 
     /**

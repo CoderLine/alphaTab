@@ -10,6 +10,7 @@ export {
     WebOutputMode,
     type WebTransportStats
 } from '@coderline/alphasynth/webaudio/WebAudioOutput';
+export { WebPlayerClock } from '@coderline/alphasynth/webaudio/WebPlayerClock';
 export type {
     ISynthWorkerScope,
     WebTransportPortMessage,

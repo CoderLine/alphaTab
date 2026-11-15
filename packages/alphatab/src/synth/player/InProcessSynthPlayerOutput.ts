@@ -1,9 +1,9 @@
 import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { InProcessWorkQueue } from '@coderline/alphasynth/player/InProcessWorkQueue';
 import type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSink';
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
-import { InProcessWorkQueue } from '@coderline/alphatab/synth/player/InProcessWorkQueue';
 import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 
 /**

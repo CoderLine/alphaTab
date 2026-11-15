@@ -7,6 +7,8 @@ import type { MediaLine } from '@coderline/alphasynth/player/MediaClock';
 import type { SerializedDecodeRequest } from '@coderline/alphasynth/player/MidiEventType';
 import type { MidiEvent, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
 import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
+import type { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';
+import type { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 
 /**
  * Control protocol between the main-thread {@link SynthPlayer} and the
@@ -96,6 +98,28 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.mediaLine'; line: MediaLine }
     // milliseconds between the output reporting frames as played and the listener hearing them
     | { cmd: 'alphasynth.setOutputLatency'; latencyMs: number }
+
+    // ─── timeline's host → renderer (transport) ─────────────────────
+    // a transport change of the timeline; `generation` counts the commands of the sender
+    | { cmd: 'alphasynth.transport'; action: TransportAction; tick: number; generation: number }
+
+    // ─── renderer → timeline's host (played frames) ─────────────────
+    // `generation` is the one of the last transport command carried out; `frames` the frames
+    // played since the last flush; `sample` the sample of the last played frame (see `part`);
+    // `seams` the loop seams played since the command, `seamEndSample` the song sample the pass
+    // before the last of them ended at; `periodic` whether the report carries a periodic position
+    | {
+          cmd: 'alphasynth.played';
+          generation: number;
+          part: PlayedPart;
+          frames: number;
+          sample: number;
+          seams: number;
+          seamEndSample: number;
+          periodic: boolean;
+      }
+    // the count-in of the last play command is rendered; the song follows it seamlessly
+    | { cmd: 'alphasynth.countInRendered'; generation: number }
 
     // ─── worker → main ───────────────────────────────────────────────
     | { cmd: 'alphasynth.ready' }

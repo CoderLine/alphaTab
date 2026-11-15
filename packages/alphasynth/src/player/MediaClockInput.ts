@@ -40,6 +40,10 @@ export class MediaClockInput implements ITimelineClockInput {
         this._output = output;
     }
 
+    public get rendersAhead(): boolean {
+        return false;
+    }
+
     /** The media clock this input feeds. */
     public get mediaClock(): MediaClock {
         return this._clock;
@@ -54,31 +58,37 @@ export class MediaClockInput implements ITimelineClockInput {
         return false;
     }
 
-    public play(): void {
-        this._clock.play(this._output.clock.now());
+    public play(_countIn: boolean): void {
+        this._clock.play(this._now());
         this._publishLine();
     }
 
     public pause(): void {
-        this._clock.pause(this._output.clock.now());
+        this._clock.pause(this._now());
         this._stopTicking();
         this._publishLine();
     }
 
-    public seek(syncTimeMs: number): void {
-        this._clock.seek(syncTimeMs, this._output.clock.now());
+    public seek(_tick: number, syncTimeMs: number): void {
+        this._clock.seek(syncTimeMs, this._now());
         this._output.sendToMain({ cmd: 'alphasynth.externalSeek', timeMs: syncTimeMs });
         this._publishLine();
     }
 
+    /** A stop is a pause of the media followed by a seek to the rewind position. */
+    public stop(tick: number, syncTimeMs: number): void {
+        this.pause();
+        this.seek(tick, syncTimeMs);
+    }
+
     public setPlaybackSpeed(speed: number): void {
-        this._clock.setSpeed(speed, this._output.clock.now());
+        this._clock.setSpeed(speed, this._now());
         this._publishLine();
     }
 
     public tick(): void {
         const timeline = this._timeline;
-        const moment = this._output.clock.now();
+        const moment = this._now();
         if (!timeline.isPlaying || !this._clock.isMoving(moment)) {
             this._stopTicking();
             this._publishLine();
@@ -93,7 +103,7 @@ export class MediaClockInput implements ITimelineClockInput {
 
     private _onMediaTime(timeMs: number): void {
         const timeline = this._timeline;
-        const moment = this._output.clock.now();
+        const moment = this._now();
         const kind = this._clock.observe(timeMs, moment);
         if (!timeline.isPlaying) {
             if (kind === MediaObservation.Unchanged) {
@@ -130,7 +140,7 @@ export class MediaClockInput implements ITimelineClockInput {
 
     /** Publishes the clock's line if it differs from the one published last. */
     private _publishLine(): void {
-        const line = this._clock.line(this._output.clock.now());
+        const line = this._clock.line(this._now());
         const last = this._published;
         if (
             last !== null &&
@@ -145,6 +155,11 @@ export class MediaClockInput implements ITimelineClockInput {
         }
         this._published = line;
         this._output.publishMediaLine(line);
+    }
+
+    /** The host's clock; a host following a media always has one. */
+    private _now(): number {
+        return this._output.clock!.now();
     }
 
     private _stopTicking(): void {

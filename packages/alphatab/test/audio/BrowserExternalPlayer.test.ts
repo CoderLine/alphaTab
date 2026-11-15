@@ -5,10 +5,10 @@
  * @target web
  */
 
+import { WebPlayerClock } from '@coderline/alphasynth/webaudio/WebPlayerClock';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
-import { WebPlayerClock } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';

@@ -3,6 +3,7 @@
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { WebAudioOutput, WebOutputMode } from '@coderline/alphasynth/webaudio/WebAudioOutput';
+import { WebPlayerClock } from '@coderline/alphasynth/webaudio/WebPlayerClock';
 import type {
     WebWorkerInboundMessage,
     WebWorkerOutboundMessage
@@ -68,32 +69,6 @@ export class WebSilentSynthOutput implements ISynthPlayerOutput {
         this._worker = null;
         this._channel.port2.close();
         this.onMessage = null;
-    }
-}
-
-/**
- * The browser clock of a player following a media: `performance.timeOrigin + performance.now()`,
- * one time for the page and its workers, and a `setInterval` tick on the page's event loop.
- * @target web
- * @internal
- */
-export class WebPlayerClock implements IPlayerClock {
-    private _interval: ReturnType<typeof setInterval> | null = null;
-
-    public now(): number {
-        return performance.timeOrigin + performance.now();
-    }
-
-    public startTicking(intervalMs: number, onTick: () => void): void {
-        this.stopTicking();
-        this._interval = setInterval(onTick, intervalMs);
-    }
-
-    public stopTicking(): void {
-        if (this._interval !== null) {
-            clearInterval(this._interval);
-            this._interval = null;
-        }
     }
 }
 

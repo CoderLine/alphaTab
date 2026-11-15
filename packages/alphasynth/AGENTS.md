@@ -101,7 +101,11 @@ These apply to `src/core/`, `src/player/` and their tests under `test/core/` and
   `MathTables` or `Math.pow` outside hot paths).
 - `Promise<T>`-returning methods are allowed BUT must be marked `@async` in their TSDoc (transpiles
   to Kotlin `suspend fun` / C# `Task`-returning methods). Construct Promises explicitly via
-  `new Promise<T>(...)` or `Promise.withResolvers()`; the `async`/`await` keywords remain forbidden.
+  `new Promise<T>(...)` or `Promise.withResolvers()`; the `async`/`await` keywords remain forbidden,
+  with one exception: a class method that implements an `@async` interface member (and the private
+  helpers it awaits) is written `async`, because only `async` class methods transpile to Kotlin
+  `suspend fun`; an `@async`-tagged class method becomes `Deferred<T>` and cannot override the
+  interface's `suspend` member (transpiler fixture `annotations/async-tag`).
 - FORBIDDEN in transpiled code: top-level functions and variables (use static class methods or
   static readonly fields instead), string literal union types (`'a' | 'b'` — use a numeric enum),
   numeric literal unions (`0 | 1` — use `number`), anonymous return types (`(): { x: number }` —

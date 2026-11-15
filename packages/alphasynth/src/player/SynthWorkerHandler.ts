@@ -7,6 +7,7 @@ import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportC
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import { ChannelTransposition } from '@coderline/alphasynth/player/ChannelTransposition';
+import { CountInPlanner } from '@coderline/alphasynth/player/CountInPlanner';
 import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
 import type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSink';
 import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
@@ -21,8 +22,10 @@ import type { MidiEvent, MidiFile, MidiTempoEvent, MidiTimeSigEvent } from '@cod
 import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
 import { OneShotRenderer } from '@coderline/alphasynth/player/OneShotRenderer';
 import { PlaybackMode } from '@coderline/alphasynth/player/PlaybackMode';
+import { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConverter';
+import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 
 /**
  * Generation-side playback phase of the synthesis worker.
@@ -133,6 +136,19 @@ export interface SynthWorkerOutput {
  * song's path is shared, so the song's phase, position, epochs and played
  * events are the same with and without one-shots.
  *
+ * **Transport commands** (`alphasynth.transport`): once a command has arrived, the
+ * handler is the renderer of a {@link PlaybackTimeline} that reports everything the
+ * player observes. Play (with or without count-in, as the command says), pause, seek
+ * and stop come as commands with a generation number; the playback range and loop flag
+ * are only stored. Instead of positions, played events, `finished`, `countInFinished`,
+ * `playbackRangeChanged` and the song-load replies, the handler sends `alphasynth.played`
+ * reports, stamped with the generation of the last command it carried out: at the first
+ * played frames after a command, every 50 ms of song output, when the output reaches a
+ * block with an event the filter selects, when the part (count-in or song) changes or a
+ * loop seam is played, after a pause fade (the settled position) and after the end ramp
+ * (the end, after which it stops at the range start on its own). `countInRendered`
+ * tells when the count-in has been rendered. `stateChanged` stays.
+ *
  * **Following a media** ({@link PlaybackMode.ExternalClockMixed}): the song is
  * rendered together with a backing track or external media whose time the
  * player's {@link PlaybackTimeline} reports. The timeline's media line
@@ -224,7 +240,39 @@ export class SynthWorkerHandler {
     private readonly _segmentFrames: Float64Array = new Float64Array(SynthWorkerHandler._maxSegments);
     private readonly _segmentSamples: Float64Array = new Float64Array(SynthWorkerHandler._maxSegments);
     private readonly _segmentKinds: Int32Array = new Int32Array(SynthWorkerHandler._maxSegments);
+    /** Song sample the pass before each queued loop segment ended at. */
+    private readonly _segmentPassEnds: Float64Array = new Float64Array(SynthWorkerHandler._maxSegments);
     private _segmentCount: number = 0;
+
+    // ─── Transport commands (`alphasynth.transport`) ─────────────────
+    /**
+     * Set by the first transport command: the handler is the renderer of a
+     * {@link PlaybackTimeline} and reports `played` instead of positions, played events, ends,
+     * count-in ends, ranges and song loads.
+     */
+    private _transportDriven: boolean = false;
+    /** Generation of the last transport command carried out; stamped on every `played` report. */
+    private _generation: number = 0;
+    /** The last play command is not yet followed by a pause or stop. */
+    private _commandedPlaying: boolean = false;
+    /** Loop seams the output played since the last command, and how many of them were reported. */
+    private _seams: number = 0;
+    private _seamsReported: number = 0;
+    /** Song sample the pass before the last played seam ended at. */
+    private _seamEndSample: number = 0;
+    /** {@link PlayedPart} of the last report since the last command. */
+    private _reportedPart: PlayedPart = PlayedPart.Song;
+    /** Whether a report went out since the last command. */
+    private _reportedSinceCommand: boolean = false;
+    private static readonly _maxSelectedFrames: number = 256;
+    /**
+     * Output frames of the rendered blocks that dispatched an event the filter selects and that
+     * the output has not played yet, oldest first, as a ring; a report goes out when the output
+     * reaches one. Blocks beyond the capacity are not tracked, their events go with a later report.
+     */
+    private readonly _selectedFrames: Float64Array = new Float64Array(SynthWorkerHandler._maxSelectedFrames);
+    private _selectedHead: number = 0;
+    private _selectedCount: number = 0;
 
     // ─── Count-in (playlist-style) ───────────────────────────────────
     /**
@@ -498,8 +546,14 @@ export class SynthWorkerHandler {
                     this._midiLoaded = false;
                     const message = err instanceof Error ? err.message : String(err);
                     Logger.error('SynthWorker', `MIDI load failed: ${message}`);
-                    this._output.sendToMain({ cmd: 'alphasynth.midiLoadFailed', message });
+                    if (!this._transportDriven) {
+                        this._output.sendToMain({ cmd: 'alphasynth.midiLoadFailed', message });
+                    }
                 }
+                break;
+
+            case 'alphasynth.transport':
+                this._handleTransport(msg.action, msg.tick, msg.generation);
                 break;
 
             case 'alphasynth.play':
@@ -708,6 +762,7 @@ export class SynthWorkerHandler {
     /** The messages a media line replaces in {@link PlaybackMode.ExternalClockMixed}. */
     private static _isTransport(msg: AlphaSynthWorkerMessage): boolean {
         switch (msg.cmd) {
+            case 'alphasynth.transport':
             case 'alphasynth.play':
             case 'alphasynth.pause':
             case 'alphasynth.stop':
@@ -976,6 +1031,11 @@ export class SynthWorkerHandler {
             return;
         }
 
+        if (this._transportDriven) {
+            this._reportPlayedFrames(totalFrames);
+            return;
+        }
+
         this._activateSegments(totalFrames);
         if (this._playedHead < this._playedEvents.length) {
             this._sendPlayed(totalFrames, false);
@@ -998,13 +1058,99 @@ export class SynthWorkerHandler {
         }
     }
 
+    /**
+     * Reports the frames played of a transport-driven handler: at the first played frames after a
+     * command, every {@link _positionIntervalSeconds} of song output (periodic), when the output
+     * reaches a block with a selected event, when the part changes or a loop seam is played, and
+     * at the end, after which the handler stops at the playback range start.
+     */
+    private _reportPlayedFrames(frames: number): void {
+        this._activateSegments(frames);
+        if (frames <= 0) {
+            return;
+        }
+        const part =
+            this._phase === GenerationPhase.CountIn || this._countInDraining ? PlayedPart.CountIn : PlayedPart.Song;
+        let periodic = false;
+        if (
+            part === PlayedPart.Song &&
+            (frames - this._lastPositionFrames >= this._positionIntervalFrames || this._lastPositionFrames === 0)
+        ) {
+            this._lastPositionFrames = frames;
+            periodic = true;
+        }
+        const selected = this._takeSelectedFrames(frames);
+        const sample = this._clampSample(this._currentSegmentSample(frames));
+        if (frames >= this._totalFramesGenerated && this._phase === GenerationPhase.FinishDrain) {
+            this._sendPlayedReport(PlayedPart.End, frames, sample, periodic);
+            this._synth.setMetronomeVolume(0);
+            Logger.debug('SynthWorker', 'playback finished');
+            this._resetToStopped(this._rangeStart());
+            return;
+        }
+        if (
+            periodic ||
+            selected ||
+            !this._reportedSinceCommand ||
+            part !== this._reportedPart ||
+            this._seams !== this._seamsReported
+        ) {
+            this._sendPlayedReport(part, frames, sample, periodic);
+        }
+    }
+
+    private _sendPlayedReport(part: PlayedPart, frames: number, sample: number, periodic: boolean): void {
+        this._reportedPart = part;
+        this._reportedSinceCommand = true;
+        this._seamsReported = this._seams;
+        this._output.sendToMain({
+            cmd: 'alphasynth.played',
+            generation: this._generation,
+            part: part,
+            frames: frames,
+            sample: sample,
+            seams: this._seams,
+            seamEndSample: this._seamEndSample,
+            periodic: periodic
+        });
+    }
+
+    /** Records that the block starting at output frame `frame` dispatched a selected event, if it did. */
+    private _recordSelectedFrame(firstEvent: number, frame: number): void {
+        const mask = this._playedFilter!;
+        const sequencer = this._sequencer;
+        const end = sequencer.eventIndex;
+        for (let i = firstEvent; i < end; i++) {
+            const code = MidiEventTypeCodes.fromTag(sequencer.eventAt(i).type);
+            if (code >= 0 && code < mask.length && mask[code] === 1) {
+                if (this._selectedCount < SynthWorkerHandler._maxSelectedFrames) {
+                    const index = (this._selectedHead + this._selectedCount) % SynthWorkerHandler._maxSelectedFrames;
+                    this._selectedFrames[index] = frame;
+                    this._selectedCount++;
+                }
+                return;
+            }
+        }
+    }
+
+    /** Drops the tracked blocks the output has reached at `frames`; returns whether there were any. */
+    private _takeSelectedFrames(frames: number): boolean {
+        let taken = false;
+        while (this._selectedCount > 0 && this._selectedFrames[this._selectedHead] <= frames) {
+            this._selectedHead = (this._selectedHead + 1) % SynthWorkerHandler._maxSelectedFrames;
+            this._selectedCount--;
+            taken = true;
+        }
+        return taken;
+    }
+
     /** Song sample of output frame `frames` in the current position segment. */
     private _currentSegmentSample(frames: number): number {
         return this._seekSample + (frames - this._baselineFramesPlayed) * this._playbackSpeed;
     }
 
     /** Queues a position segment starting at output frame `startFrame` of the current epoch. */
-    private _queueSegment(startFrame: number, songSample: number, kind: OutputSegmentKind): void {
+    private _queueSegment(startFrame: number, songSample: number, kind: OutputSegmentKind, passEnd: number): void {
         if (this._segmentCount === SynthWorkerHandler._maxSegments) {
             // More transitions buffered than tracked (loops far shorter than the
             // buffer): drop the oldest, its audio is reported as the next part.
@@ -1014,6 +1160,7 @@ export class SynthWorkerHandler {
         this._segmentFrames[i] = startFrame;
         this._segmentSamples[i] = songSample;
         this._segmentKinds[i] = kind;
+        this._segmentPassEnds[i] = passEnd;
         this._segmentCount++;
     }
 
@@ -1028,14 +1175,21 @@ export class SynthWorkerHandler {
         this._baselineFramesPlayed = this._segmentFrames[0];
         this._seekSample = this._segmentSamples[0];
         const kind = this._segmentKinds[0];
+        const passEnd = this._segmentPassEnds[0];
         for (let i = 1; i < this._segmentCount; i++) {
             this._segmentFrames[i - 1] = this._segmentFrames[i];
             this._segmentSamples[i - 1] = this._segmentSamples[i];
             this._segmentKinds[i - 1] = this._segmentKinds[i];
+            this._segmentPassEnds[i - 1] = this._segmentPassEnds[i];
         }
         this._segmentCount--;
         if (kind === OutputSegmentKind.Loop) {
-            this._output.sendToMain({ cmd: 'alphasynth.finished' });
+            if (this._transportDriven) {
+                this._seams++;
+                this._seamEndSample = passEnd;
+            } else {
+                this._output.sendToMain({ cmd: 'alphasynth.finished' });
+            }
         } else {
             this._countInDraining = false;
         }
@@ -1054,6 +1208,7 @@ export class SynthWorkerHandler {
         this._playedFilter = any ? mask : null;
         if (!any) {
             this._clearPlayed();
+            this._selectedCount = 0;
         }
     }
 
@@ -1125,7 +1280,7 @@ export class SynthWorkerHandler {
         if (this._playbackMode === PlaybackMode.ExternalClockMixed) {
             this._stopFollowing();
         } else if (wasActive) {
-            this._resetToStopped();
+            this._resetToStopped(this._rangeStart());
         }
 
         // Save for count-in replay.
@@ -1149,6 +1304,9 @@ export class SynthWorkerHandler {
         this._sendPosition(0, 0, true);
 
         Logger.info('SynthWorker', `MIDI loaded: ${events.length} events, ${durationTicks} ticks`);
+        if (this._transportDriven) {
+            return;
+        }
         const converter = this._mainConverter;
         const originalTempo = converter !== null ? converter.tempoBpmAtTick(0) : 0;
         this._output.sendToMain({
@@ -1213,6 +1371,11 @@ export class SynthWorkerHandler {
      * `AlphaSynthBase.play` returns `false` in that case.
      */
     private _handlePlay(): void {
+        this._startPlayback(this._countInVolume > 0);
+    }
+
+    /** Starts playback at the current position, after a count-in when `countIn` is set. */
+    private _startPlayback(countIn: boolean): void {
         if (!this._midiLoaded) {
             return;
         }
@@ -1222,7 +1385,7 @@ export class SynthWorkerHandler {
         if (this._phase !== GenerationPhase.Idle) {
             return;
         }
-        if (this._countInVolume > 0) {
+        if (countIn) {
             this._startCountIn(this._sequencer.currentTick, false);
         } else {
             this._phase = GenerationPhase.Playing;
@@ -1254,57 +1417,27 @@ export class SynthWorkerHandler {
         this._synth.resetForSeek();
         this._sequencer.seek(songTick, this._synth);
 
-        const tpb = this._savedTicksPerBeat;
-        const tempoUs = SynthWorkerHandler._tempoAt(this._savedTempoMap, songTick);
-        let numerator = 4;
-        let denomPow = 2;
-        for (let i = 0; i < this._savedTimeSigMap.length && this._savedTimeSigMap[i].ticks <= songTick; i++) {
-            numerator = this._savedTimeSigMap[i].numerator;
-            denomPow = this._savedTimeSigMap[i].denominatorPow;
-        }
-        let intervalTicks = tpb * (4 / (1 << denomPow));
-        let clicks = numerator;
-        let shortenTicks = 0;
-        // One tick of tolerance for the rounding of seek positions.
-        const next = MidiSequencer.findMetronomeClick(
+        const plan = CountInPlanner.plan(
             this._savedEvents,
+            this._savedTempoMap,
             this._savedTimeSigMap,
-            tpb,
+            this._savedTicksPerBeat,
             this._savedDurationTicks,
-            songTick - 1
+            songTick
         );
-        if (next !== null) {
-            const distance = next.tick > songTick ? next.tick - songTick : 0;
-            if (distance < next.intervalTicks) {
-                numerator = next.beatsPerBar;
-                denomPow = next.denominatorPow;
-                intervalTicks = next.intervalTicks;
-                clicks = numerator + next.beatInBar;
-                shortenTicks = distance;
-            }
-        }
-
+        const countIn = CountInPlanner.toMidiFile(plan);
         this._loadMidiIntoSequencer(
-            [],
-            [{ ticks: 0, microsecondsPerBeat: tempoUs }],
-            [{ ticks: 0, numerator: numerator, denominatorPow: denomPow }],
-            tpb,
-            clicks * intervalTicks - shortenTicks
+            countIn.events,
+            countIn.tempoMap,
+            countIn.timeSigMap,
+            countIn.ticksPerBeat,
+            countIn.durationTicks
         );
         this._phase = GenerationPhase.CountIn;
         this._countInDraining = false;
         this._synth.setMetronomeVolume(this._countInVolume);
         this._sequencer.play();
         this._synth.startMasterRamp(1.0, 0);
-    }
-
-    /** Tempo (µs per beat, sanitised) in effect at `tick`. */
-    private static _tempoAt(tempoMap: Array<MidiTempoEvent>, tick: number): number {
-        let us = tempoMap.length > 0 ? tempoMap[0].microsecondsPerBeat : 500000;
-        for (let i = 1; i < tempoMap.length && tempoMap[i].ticks <= tick; i++) {
-            us = tempoMap[i].microsecondsPerBeat;
-        }
-        return TickSampleConverter.sanitizeMicrosecondsPerBeat(us);
     }
 
     private _handlePause(): void {
@@ -1362,7 +1495,11 @@ export class SynthWorkerHandler {
         this._seekSample = seekTo;
         this._baselineFramesPlayed = this._outputFramesPlayed;
         this._segmentCount = 0;
-        this._sendCurrentPosition();
+        if (this._transportDriven) {
+            this._sendPlayedReport(PlayedPart.Settled, this._outputFramesPlayed, seekTo, false);
+        } else {
+            this._sendCurrentPosition();
+        }
     }
 
     /**
@@ -1377,7 +1514,50 @@ export class SynthWorkerHandler {
         // Reload the real MIDI first (in case a count-in holds the sequencer)
         // so `_resetToStopped` seeks in the song.
         this._loadMainIntoSequencer();
-        this._resetToStopped();
+        this._resetToStopped(this._rangeStart());
+    }
+
+    /** The playback range start, tick 0 without a range: where stop, end and loop return to. */
+    private _rangeStart(): number {
+        return this._rangeEndTick > 0 ? this._rangeStartTick : 0;
+    }
+
+    /**
+     * Carries out a transport command of the {@link PlaybackTimeline} this handler renders for.
+     * The command's generation is taken after the command is carried out, so a report the command
+     * causes at once (the settling of a pending pause) carries the previous one. A seek while the
+     * last command was a play restarts playback when the handler stopped on its own meanwhile.
+     */
+    private _handleTransport(action: TransportAction, tick: number, generation: number): void {
+        this._transportDriven = true;
+        switch (action) {
+            case TransportAction.Play:
+            case TransportAction.PlayWithCountIn:
+                this._commandedPlaying = true;
+                this._startPlayback(action === TransportAction.PlayWithCountIn);
+                break;
+            case TransportAction.Pause:
+                this._commandedPlaying = false;
+                this._handlePause();
+                break;
+            case TransportAction.Seek:
+                this._handleSeek(tick);
+                if (this._commandedPlaying && this._phase === GenerationPhase.Idle) {
+                    this._startPlayback(false);
+                }
+                break;
+            case TransportAction.Stop:
+                this._commandedPlaying = false;
+                if (this._midiLoaded) {
+                    this._loadMainIntoSequencer();
+                    this._resetToStopped(tick);
+                }
+                break;
+        }
+        this._generation = generation;
+        this._seams = 0;
+        this._seamsReported = 0;
+        this._reportedSinceCommand = false;
     }
 
     /** Loads the saved main MIDI into the sequencer (after a count-in). */
@@ -1401,14 +1581,13 @@ export class SynthWorkerHandler {
      * callers that need the underlying sequencer content swapped must invoke
      * `_loadMidiIntoSequencer(...)` first.
      */
-    private _resetToStopped(): void {
+    private _resetToStopped(startTick: number): void {
         this._phase = GenerationPhase.Idle;
         this._countInDraining = false;
 
         this._synth.startMasterRamp(1.0, 0);
         this._sequencer.pause();
         this._synth.resetForSeek();
-        const startTick = this._rangeEndTick > 0 ? this._rangeStartTick : 0;
         this._sequencer.seek(startTick, this._synth);
         const converter = this._sequencer.converter;
         this._seekSample = converter !== null ? converter.ticksToSamples(startTick) : 0;
@@ -1428,6 +1607,9 @@ export class SynthWorkerHandler {
         const start = end > 0 && startTick > 0 ? (startTick < end ? startTick : end) : 0;
         this._rangeStartTick = start;
         this._rangeEndTick = end;
+        if (this._transportDriven) {
+            return;
+        }
         if (end > 0 && this._midiLoaded) {
             this._handleSeek(start);
         }
@@ -1525,13 +1707,18 @@ export class SynthWorkerHandler {
         this._queueSegment(
             countInFrames,
             converter !== null ? converter.ticksToSamples(tick) : 0,
-            OutputSegmentKind.SongStart
+            OutputSegmentKind.SongStart,
+            0
         );
         this._countInDraining = true;
         this._synth.setMetronomeVolume(this._metronomeVolume);
         this._sequencer.play();
         this._synth.startMasterRamp(1.0, 0);
-        this._output.sendToMain({ cmd: 'alphasynth.countInFinished' });
+        if (this._transportDriven) {
+            this._output.sendToMain({ cmd: 'alphasynth.countInRendered', generation: this._generation });
+        } else {
+            this._output.sendToMain({ cmd: 'alphasynth.countInFinished' });
+        }
     }
 
     // ─── One-shots (playBeat / playNote) ─────────────────────────────
@@ -1644,9 +1831,10 @@ export class SynthWorkerHandler {
      * `finished`) when the output reaches the first frame of the new pass.
      */
     private _loopToStart(): void {
-        const startTick = this._rangeEndTick > 0 ? this._rangeStartTick : 0;
+        const startTick = this._rangeStart();
         const conv = this._sequencer.converter;
         const startSample = conv !== null ? conv.ticksToSamples(startTick) : 0;
+        const passEnd = this._sequencer.currentSample;
 
         // Reset first, then seek with replay so the loop point inherits any CCs
         // / programs / pitch bend set before `startTick`. For loops starting at
@@ -1655,7 +1843,7 @@ export class SynthWorkerHandler {
         this._sequencer.seek(startTick, this._synth);
         this._synth.resetMetronomePosition();
 
-        this._queueSegment(this._totalFramesGenerated, startSample, OutputSegmentKind.Loop);
+        this._queueSegment(this._totalFramesGenerated, startSample, OutputSegmentKind.Loop, passEnd);
 
         this._synth.startMasterRamp(1.0, 0);
         this._synth.setMetronomeVolume(this._metronomeVolume);
@@ -1673,7 +1861,7 @@ export class SynthWorkerHandler {
         this._synth.setMetronomeVolume(0);
         Logger.debug('SynthWorker', 'playback finished');
         this._output.sendToMain({ cmd: 'alphasynth.finished' });
-        this._resetToStopped();
+        this._resetToStopped(this._rangeStart());
     }
 
     // ─── Incremental SF3 decode ──────────────────────────────────────
@@ -1809,7 +1997,11 @@ export class SynthWorkerHandler {
                     const firstEvent = this._sequencer.eventIndex;
                     const ended = this._sequencer.advance(this._synth, block);
                     if (this._playedFilter !== null) {
-                        this._recordPlayed(firstEvent, this._totalFramesGenerated);
+                        if (this._transportDriven) {
+                            this._recordSelectedFrame(firstEvent, this._totalFramesGenerated);
+                        } else {
+                            this._recordPlayed(firstEvent, this._totalFramesGenerated);
+                        }
                     }
                     if (ended) {
                         reachedEnd = true;
@@ -1892,6 +2084,7 @@ export class SynthWorkerHandler {
     /** Drops buffered output after a consumer-side fade and starts a new epoch with zeroed counters. */
     private _flushOutput(fadeFrames: number): void {
         this._clearPlayed();
+        this._selectedCount = 0;
         this._epoch = this._sink.flush(fadeFrames);
         this._totalFramesGenerated = 0;
         this._outputFramesPlayed = 0;
@@ -1936,7 +2129,7 @@ export class SynthWorkerHandler {
      * media line reports no positions.
      */
     private _sendPosition(tick: number, timeMs: number, isSeek: boolean): void {
-        if (this._playbackMode === PlaybackMode.ExternalClockMixed) {
+        if (this._playbackMode === PlaybackMode.ExternalClockMixed || this._transportDriven) {
             return;
         }
         const converter = this._sequencer.converter;

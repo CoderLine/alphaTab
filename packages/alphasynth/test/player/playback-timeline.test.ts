@@ -45,7 +45,7 @@ class TimelineTestOutput implements PlaybackTimelineOutput, ISynthClock {
     private _interval: number = 0;
     private _nextTick: number = 0;
 
-    public get clock(): ISynthClock {
+    public get clock(): ISynthClock | null {
         return this;
     }
 
@@ -90,6 +90,8 @@ class TimelineTestOutput implements PlaybackTimelineOutput, ISynthClock {
         this.lines.push(line);
         this.lineMoments.push(this.moment);
     }
+
+    public sendToRenderer(_msg: AlphaSynthWorkerMessage): void {}
 
     public get lastLine(): MediaLine {
         return this.lines[this.lines.length - 1];

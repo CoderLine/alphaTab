@@ -1,30 +1,22 @@
-import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
+import type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
+import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
+import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
-import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { type ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
 
 /**
- * The platform clock of a player following a media: its time (see {@link ISynthClock}) and a
- * periodic tick on the thread that created it, the thread that receives the media times.
+ * The platform clock of a player: its time and a periodic tick on the thread that created it, as
+ * alphasynth's {@link ITickingClock}.
  * @internal
  */
-export interface IPlayerClock extends ISynthClock {
-    /**
-     * Calls `onTick` every `intervalMs` milliseconds on the calling thread until ticking is
-     * stopped. A call while ticking restarts the period with the new callback.
-     */
-    startTicking(intervalMs: number, onTick: () => void): void;
-
-    /** Ends the ticks; no tick arrives after this call, also none already on its way. */
-    stopTicking(): void;
-}
+export interface IPlayerClock extends ITickingClock {}
 
 /**
  * Creates the alphasynth outputs of a platform: the synthesis thread host plus,
@@ -90,7 +82,7 @@ export class SynthPlayerFactory {
 
     /**
      * A player following the time of `output` (backing track or external media). Its
-     * position lives in the calling thread ({@link MediaTimelinePlayerOutput}): a media
+     * position lives in the calling thread ({@link TimelinePlayerOutput}): a media
      * time update has moved the player's position when it returns, and between updates
      * the position follows the media on a tick of the platform's clock. New subscribers
      * of its state, position and range events get the current value at once.
@@ -107,7 +99,8 @@ export class SynthPlayerFactory {
         settings: Settings,
         mediaEnded: IEventEmitter | null = null
     ): SynthPlayerAdapter {
-        const host = new MediaTimelinePlayerOutput(
+        const host = new TimelinePlayerOutput(
+            TimelineClockSource.Media,
             output.sampleRate,
             outputs.createClock(),
             () => outputs.createAudioOutput(settings),

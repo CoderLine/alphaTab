@@ -1,17 +1,19 @@
 import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { ChannelTransposition } from '@coderline/alphasynth/player/ChannelTransposition';
-import type { ISynthOutput as ISynthEngineOutput } from '@coderline/alphasynth/player/ISynthOutput';
+import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRendererOutput';
 import { type ILogger as ISynthLogger, Logger as SynthLogger } from '@coderline/alphasynth/player/Logger';
 import type { LogLevel as SynthLogLevel } from '@coderline/alphasynth/player/LogLevel';
 import { MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions';
 import { PlayerState as SynthPlayerState } from '@coderline/alphasynth/player/PlayerState';
-import type { ISynthOutputDevices, SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
+import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import {
     type PlaybackPosition,
     type PlaybackRange as SynthPlaybackRange,
     SynthPlayer
 } from '@coderline/alphasynth/player/SynthPlayer';
+import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
+import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import {
     EventEmitter,
     EventEmitterOfT,
@@ -32,24 +34,18 @@ import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Playbac
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
 /**
- * The alphasynth output a {@link SynthPlayerAdapter} runs on: the transport to
- * the synthesis worker, the device selection (empty where the platform has none)
- * and the release of the synthesis thread and audio device. Implemented per
- * platform (web: alphasynth's `WebAudioOutput`; .NET and Android: the managed and
- * Java thread hosts).
+ * The synthesis output of a platform: the transport to the synthesis worker, the
+ * device selection (empty where the platform has none) and the release of the
+ * synthesis thread and audio device, as alphasynth's {@link ISynthRendererOutput}.
+ * Implemented per platform (web: alphasynth's `WebAudioOutput`; .NET and Android:
+ * the managed and Java thread hosts).
  * @internal
  */
-export interface ISynthPlayerOutput extends ISynthEngineOutput, ISynthOutputDevices {
-    /**
-     * Releases the synthesis thread and any audio resources.
-     */
-    destroy(): void;
-}
+export interface ISynthPlayerOutput extends ISynthRendererOutput {}
 
 /**
  * Forwards the alphasynth log of the main thread to alphaTab's {@link Logger}.
@@ -97,9 +93,9 @@ export class SynthPlayerOutputView implements ISynthOutput {
     public readonly samplesPlayed: IEventEmitterOfT<number> = new EventEmitterOfT<number>();
     public readonly sampleRequest: IEventEmitter = new EventEmitter();
 
-    private readonly _output: ISynthPlayerOutput;
+    private readonly _output: ISynthRendererOutput;
 
-    public constructor(output: ISynthPlayerOutput) {
+    public constructor(output: ISynthRendererOutput) {
         this._output = output;
     }
 
@@ -147,7 +143,7 @@ export class SynthPlayerOutputView implements ISynthOutput {
  *
  * Synthesized playback renders through an {@link ISynthPlayerOutput} (on the web a
  * `WebAudioOutput`). With a backing-track output (audio element or external media
- * handler) the player's output is a `MediaTimelinePlayerOutput`: the media time drives
+ * handler) the player's output is a `TimelinePlayerOutput`: the media time drives
  * the player's timeline, whose seeks, loops and stops move the media, and the output
  * renders one-shots and, where selected, the song with the media. Master volume and
  * playback speed apply to the player and the media.
@@ -180,7 +176,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public static readonly MediaEndToleranceMs: number = 50;
 
     private readonly _player: SynthPlayer;
-    private readonly _synthOutput: ISynthPlayerOutput;
+    private readonly _synthOutput: ISynthRendererOutput;
     private readonly _output: ISynthOutput;
     private readonly _backingTrackOutput: IBackingTrackSynthOutput | null;
 
@@ -231,7 +227,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      * is set).
      */
     public constructor(
-        synthOutput: ISynthPlayerOutput,
+        synthOutput: ISynthRendererOutput,
         backingTrackOutput: IBackingTrackSynthOutput | null,
         bufferTimeInMilliseconds: number,
         replayState: boolean = false
@@ -296,7 +292,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public get mediaSoundFonts(): Uint8Array[] {
         const soundFonts: Uint8Array[] = [];
         const output = this._synthOutput;
-        if (output instanceof MediaTimelinePlayerOutput) {
+        if (output instanceof TimelinePlayerOutput && output.clockSource === TimelineClockSource.Media) {
             for (const buffer of output.loadedBankBuffers) {
                 soundFonts.push(new Uint8Array(buffer));
             }

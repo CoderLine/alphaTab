@@ -1,3 +1,5 @@
+import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
+import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import {
     EventEmitter,
     EventEmitterOfT,
@@ -20,7 +22,6 @@ import {
 import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
-import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { FlatMidiEventGenerator } from 'test/audio/FlatMidiEventGenerator';
 import { InProcessSynthOutput, ManualSynthTime } from 'test/audio/InProcessSynthOutput';
@@ -408,7 +409,15 @@ class SyncPointTestRig {
 
     public constructor(media: IBackingTrackSynthOutput | null) {
         this.player = new SynthPlayerAdapter(
-            media ? new MediaTimelinePlayerOutput(44100, new ManualSynthTime().createClock()) : this.output,
+            media
+                ? new TimelinePlayerOutput(
+                      TimelineClockSource.Media,
+                      44100,
+                      new ManualSynthTime().createClock(),
+                      null,
+                      false
+                  )
+                : this.output,
             media,
             500
         );
