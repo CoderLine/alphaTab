@@ -582,7 +582,7 @@ export class TefBarBuilder {
     }
 
     /**
-     * Splits lyrics into one entry per note: spaces and hyphens move to the next note,
+     * Splits lyrics into one entry per note: spaces (any number of them) and hyphens move to the next note,
      * '+' and '_' are a space and a hyphen within the syllable.
      * @param chordNames receives the chord name given before each syllable, or an empty string.
      */
@@ -592,7 +592,6 @@ export class TefBarBuilder {
         let inChord = false;
         let chordName = '';
         let pendingChord = '';
-        let pendingSpace = false;
         for (let i = 0; i < text.length; i++) {
             const c = text.charAt(i);
             if (inChord) {
@@ -616,12 +615,7 @@ export class TefBarBuilder {
                         chordNames.push(pendingChord);
                         pendingChord = '';
                         current = '';
-                    } else if (pendingSpace) {
-                        syllables.push('');
-                        chordNames.push(pendingChord);
-                        pendingChord = '';
                     }
-                    pendingSpace = true;
                     break;
                 case '-':
                 case '~':
@@ -629,7 +623,6 @@ export class TefBarBuilder {
                     chordNames.push(pendingChord);
                     pendingChord = '';
                     current = '';
-                    pendingSpace = false;
                     break;
                 case '+':
                     current += ' ';
@@ -639,7 +632,6 @@ export class TefBarBuilder {
                     break;
                 default:
                     current += c;
-                    pendingSpace = false;
                     break;
             }
         }

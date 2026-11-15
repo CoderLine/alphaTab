@@ -2482,7 +2482,8 @@ describe('TablEditImporterTest', () => {
         // grace beat first, then the main note
         expect(beats(score, 2)[0].graceType).toBe(GraceType.OnBeat);
         expect(lyrics(2)).toEqual([null, ['a'], ['gain'], ['sec-'], ['ond']]);
-        expect(lyrics(3)).toEqual([[''], ['line'], null, null]);
+        // the two spaces before "line" move on by one note only
+        expect(lyrics(3)).toEqual([['line'], null, null, null]);
 
         const chord = beats(score, 2)[3].chord!;
         expect(chord.name).toBe('C');
@@ -2504,7 +2505,7 @@ describe('TablEditImporterTest', () => {
         data[world + 3] = 0x3e;
         const score = readBytes(data);
         expect(beats(score, 1)[0].lyrics).toEqual(['wor>d']);
-        expect(beats(score, 3)[1].lyrics).toEqual(['line']);
+        expect(beats(score, 3)[0].lyrics).toEqual(['line']);
     });
 
     it('lyrics-sections', async () => {
