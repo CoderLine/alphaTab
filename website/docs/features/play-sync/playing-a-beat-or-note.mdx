@@ -34,7 +34,7 @@ Auditioning a beat during active playback is safe: the song keeps playing and th
 
 ## Auditions in backing-track and external-media mode
 
-Auditions need a loaded SoundFont in every player mode. In synthesized mode, and in the modes that play the synthesizer together with the media (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`), the player loads one anyway, and the auditions play on the synthesizer output of the song. In backing-track and external-media mode alphaTab loads none on its own: call [`loadSoundFont`](/docs/reference/api/loadsoundfont) once, before playback, as loading pauses the player (as in 1.9). The first audition then starts a separate synthesizer output for the auditions while the media keeps playing. Without a SoundFont, `playBeat` and `playNote` log a warning and play nothing.
+Auditions need a loaded SoundFont in every player mode. In synthesized mode, and in the modes that play the synthesizer together with the media (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`), the player loads one anyway, and the auditions play on the synthesizer output of the song. In backing-track and external-media mode alphaTab loads none on its own: call [`loadSoundFont`](/docs/reference/api/loadsoundfont) once. Loading the first SoundFont does not pause the media; loading one while a SoundFont is loaded pauses the player, as in 1.9. The first audition then starts a separate synthesizer output for the auditions while the media keeps playing. Without a SoundFont, `playBeat` and `playNote` log a warning and play nothing.
 
 ## Releasing the audition resources
 

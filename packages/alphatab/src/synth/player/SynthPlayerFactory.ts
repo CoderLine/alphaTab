@@ -20,8 +20,8 @@ export interface IPlayerClock extends ITickingClock {}
 
 /**
  * Creates the alphasynth outputs of a platform: the synthesis thread host plus,
- * for synthesized playback, the audio device it plays on, and the clock of the
- * players following a media.
+ * for synthesized playback, the audio device it plays on, and the clock of each
+ * player.
  * @internal
  */
 export interface ISynthPlayerOutputFactory {
@@ -37,7 +37,8 @@ export interface ISynthPlayerOutputFactory {
     createSilentOutput(sampleRate: number): ISynthPlayerOutput;
 
     /**
-     * A clock for one player following a media, ticking on the calling thread.
+     * A clock for one player, ticking on the calling thread: it moves a player following a media
+     * between media updates, and a synthesized player while no sound font is loaded.
      */
     createClock(): IPlayerClock;
 }
@@ -57,8 +58,9 @@ export class SynthPlayerFactory {
 
     /**
      * A player rendering synthesized audio on the platform's audio device. Its position lives in
-     * the calling thread ({@link TimelinePlayerOutput}) and follows the frames the device played:
-     * state changes and seeks are reported before the call causing them returns.
+     * the calling thread ({@link TimelinePlayerOutput}) and follows the frames the device played,
+     * and the platform clock while no sound font is loaded: state changes and seeks are reported
+     * before the call causing them returns.
      */
     public static createPlayer(outputs: ISynthPlayerOutputFactory, settings: Settings): SynthPlayerAdapter {
         const renderer = outputs.createAudioOutput(settings);

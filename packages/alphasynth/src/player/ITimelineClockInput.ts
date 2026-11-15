@@ -4,7 +4,7 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * What moves a {@link PlaybackTimeline}: the timeline reports positions, events, loops and ends,
  * but it never decides on its own when to move. Its clock input decides, through the timeline's
  * operations: playing through to a media time ({@link PlaybackTimeline.playTo}) or jumping to one
- * ({@link PlaybackTimeline.jumpTo}) for an input following a media, and following the song
+ * ({@link PlaybackTimeline.jumpTo}) for an input following a media or the platform clock, and following the song
  * samples a renderer played ({@link PlaybackTimeline.followSample} and the operations next to it)
  * for an input that renders ahead.
  *

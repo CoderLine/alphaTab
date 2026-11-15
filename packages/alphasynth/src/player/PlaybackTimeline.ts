@@ -55,9 +55,10 @@ export interface PlaybackTimelineOutput extends SynthWorkerOutput {
  * played-events filter, and it alone reports `positionUpdate`, `midiEventsPlayed`, `stateChanged`,
  * `finished`, `countInFinished`, `playbackRangeChanged`, `midiLoaded` and `externalSeek`, and it
  * publishes the media's line ({@link PlaybackTimelineOutput.publishMediaLine}). When to move is
- * decided by its {@link ITimelineClockInput}, which the host gives it. A {@link MediaClockInput}
- * moves it by media time, playing through to a position ({@link playTo}) or jumping to one
- * ({@link jumpTo}); loop, range end and song end are then checked on every move. A
+ * decided by its {@link ITimelineClockInput}, which the host gives it and can switch. A
+ * {@link MediaClockInput} moves it by media time, playing through to a position ({@link playTo})
+ * or jumping to one ({@link jumpTo}), and a {@link WallClockInput} plays it through on the
+ * platform clock; loop, range end and song end are then checked on every move. A
  * {@link PlayedFramesClockInput} moves it by the song samples its renderer reports as played
  * ({@link followSample}, {@link passLoopSeams}, {@link settleAt}, {@link endAt} and the count-in
  * operations); the renderer renders ahead, so it decides loop seams and ends, and positions use
@@ -143,6 +144,26 @@ export class PlaybackTimeline {
         return this._inCountIn;
     }
 
+    /** The length of the count-in in progress, in its samples. */
+    public get countInSamples(): number {
+        return this._countIn.durationSamples;
+    }
+
+    /** The sample the count-in in progress has been played through to. */
+    public get countInSample(): number {
+        return this._countIn.currentSample;
+    }
+
+    /** The sample rate of the tick↔sample conversion, given by {@link init}. */
+    public get sampleRate(): number {
+        return this._sampleRate;
+    }
+
+    /** The playback speed, which divides the reported song times. */
+    public get playbackSpeed(): number {
+        return this._playbackSpeed;
+    }
+
     /**
      * The bytes of the loaded sound fonts, in load order. Owned by the timeline; callers copy them
      * before transferring.
@@ -178,11 +199,15 @@ export class PlaybackTimeline {
 
     /**
      * Moves the timeline by `input` from now on; the previous input gets no further calls and is
-     * not destroyed.
+     * not destroyed. An input that does not render ahead continues from the current position.
      */
     public useClockInput(input: ITimelineClockInput): void {
         this._input = input;
         this._hasInput = true;
+        if (!input.rendersAhead && this._sequencer.converter !== null) {
+            const synthTimeMs = (this._sequencer.currentSample / this._sampleRate) * 1000;
+            this._positionSyncMs = this._sequencer.synthTimeToSyncTimeMs(synthTimeMs);
+        }
     }
 
     /** Called by the host on every tick it was asked for. */
@@ -296,7 +321,7 @@ export class PlaybackTimeline {
      * Plays through to `syncTimeMs` (media milliseconds) if it lies ahead of the position: the
      * sequencer advances and the events in between are reported in order, then the position;
      * loop, range end and song end are checked. A target at or behind the position leaves it
-     * where it is.
+     * where it is. A count-in in progress ends first, with its remaining clicks.
      *
      * @param reportAlways Whether the position is reported also when it did not move.
      */
@@ -304,6 +329,9 @@ export class PlaybackTimeline {
         const sequencer = this._sequencer;
         if (sequencer.converter === null) {
             return;
+        }
+        if (this._inCountIn) {
+            this._leaveCountIn();
         }
         let moved = false;
         if (syncTimeMs > this._positionSyncMs) {

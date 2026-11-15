@@ -895,6 +895,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * AlphaTab only supports SoundFont2 and SoundFont3 {@since 1.4.0} encoded soundfonts for loading. To load a soundfont the player must be enabled in advance.
      *
+     * Loading a soundfont while one is loaded pauses a playing player. The first soundfont does not pause it: a playback that
+     * started without one continues, and the sound joins at the current position.
+     *
      * @param data The data object to decode. The supported data types is depending on the platform.
      *
      * * A `ArrayBuffer` or `Uint8Array` (all platforms, native byte array or input streams on other platforms)
@@ -1248,6 +1251,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Gets whether the synthesizer is ready for playback. The player is ready for playback when
      * all background workers are started, the audio output is initialized, a soundfont is loaded, and a song was loaded into the player as midi file.
+     *
+     * {@link play} works before: with the song loaded and no soundfont yet, the synthesizer plays silently, the cursor,
+     * {@link playerPositionChanged} and {@link midiEventsPlayed} move in time, and the sound joins when the soundfont is loaded.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1957,6 +1963,10 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * Starts the playback of the current song.
+     * @remarks
+     * The song must be loaded into the player. In synthesizer mode a SoundFont is not needed to start: until one is loaded
+     * the playback is silent while the cursor, {@link playerPositionChanged} and {@link midiEventsPlayed} move in time, also
+     * when the browser keeps the audio context suspended. The sound joins at the current position when the SoundFont is loaded.
      * @returns true if the playback was started, otherwise false. Reasons for not starting can be that the player is not ready or already playing.
      * @category Methods - Player
      * @since 0.9.4
@@ -3890,6 +3900,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This event is fired when all required data for playback is loaded and ready. The player is ready for playback when
      * all background workers are started, the audio output is initialized, a soundfont is loaded, and a song was loaded into the player as midi file.
+     *
+     * {@link play} works before this event: without a soundfont the playback is silent, and the sound joins when the soundfont
+     * is loaded. If playback is already running then, it keeps running and this event fires with the sound joining.
      *
      * @eventProperty
      * @category Events - Player

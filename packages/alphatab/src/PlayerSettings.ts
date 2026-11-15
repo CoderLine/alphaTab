@@ -550,7 +550,8 @@ export class PlayerSettings {
      * @remarks
      * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
      * configurations stay valid. In backing-track and external-media mode the position follows every media
-     * time update and, between updates, moves every 50 milliseconds.
+     * time update and, between updates, moves every 50 milliseconds. A synthesizer player without a loaded SoundFont
+     * moves every 50 milliseconds as well.
      */
     public positionUpdateIntervalInMilliseconds: number = 10;
 

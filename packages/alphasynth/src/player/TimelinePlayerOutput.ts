@@ -2,6 +2,7 @@ import { InProcessWorkQueue } from '@coderline/alphasynth/player/InProcessWorkQu
 import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
 import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRendererOutput';
 import type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
+import type { ITimelineClockInput } from '@coderline/alphasynth/player/ITimelineClockInput';
 import { Logger } from '@coderline/alphasynth/player/Logger';
 import type { MediaLine } from '@coderline/alphasynth/player/MediaClock';
 import { MediaClockInput } from '@coderline/alphasynth/player/MediaClockInput';
@@ -10,6 +11,7 @@ import { PlayedFramesClockInput } from '@coderline/alphasynth/player/PlayedFrame
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
+import { WallClockInput } from '@coderline/alphasynth/player/WallClockInput';
 
 /**
  * The {@link ISynthOutput} a {@link SynthPlayer} connects to: it hosts the player's
@@ -30,6 +32,19 @@ import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockS
  * reports `ready` (and a callback is assigned), at the renderer's sample rate, and follows the
  * frames the renderer played through a {@link PlayedFramesClockInput}; what the player sends
  * before waits in the queue.
+ *
+ * With the renderer as clock and a platform clock, the timeline moves on the platform clock
+ * through a {@link WallClockInput} while the renderer holds no sound font, and the renderer gets
+ * no transport command: a player with nothing to hear moves also while the audio device consumes
+ * no frames. When the renderer reports its first loaded sound font, the switch to the
+ * {@link PlayedFramesClockInput} is queued behind the forwarded `bankLoaded`, so what the player
+ * sends in reaction reaches the renderer first. A paused timeline only moves the renderer to its
+ * tick, if the platform clock moved it; a playing one keeps its state and position, the renderer
+ * gets a seek to the timeline's tick and a play without count-in, and the position holds until
+ * the renderer's first report. A count-in of the platform clock in progress ends first. When the renderer's last sound font is
+ * removed, a playing renderer is paused and the platform clock takes over from the position.
+ * Without a platform clock (the deprecated `AlphaSynth`) the renderer's played frames move the
+ * timeline also without a sound font.
  *
  * Messages are routed by what they concern. Transport, song position, sync points, media times,
  * the played-events filter and the speed go to the timeline, which alone answers the player about
@@ -71,6 +86,13 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     private readonly _createRenderer: (() => ISynthRendererOutput) | null;
     private readonly _rendersSong: boolean;
     private readonly _playedInput: PlayedFramesClockInput | null;
+    private readonly _wallInput: WallClockInput | null;
+    /** The ids of the banks the renderer holds, with the renderer as clock. */
+    private readonly _rendererBanks: Set<number> = new Set<number>();
+    /** Whether the renderer reported a loaded sound font it still holds. */
+    private _rendererHasSound: boolean = false;
+    /** The switch to the renderer's clock waits for the platform clock's count-in to end. */
+    private _joinPending: boolean = false;
     private _onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
     private _destroyed: boolean = false;
 
@@ -124,9 +146,16 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         };
         if (clockSource === TimelineClockSource.Renderer && createRenderer !== null) {
             this._playedInput = new PlayedFramesClockInput(this._timeline, this);
+            this._wallInput =
+                clock !== null
+                    ? new WallClockInput(this._timeline, this, () => {
+                          this._onWallCountInEnded();
+                      })
+                    : null;
             this._startRenderer();
         } else {
             this._playedInput = null;
+            this._wallInput = null;
         }
     }
 
@@ -288,8 +317,10 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             return;
         }
         const renderer = this._renderer;
-        const input = this._playedInput;
-        if (this._rendererReady && renderer !== null && input !== null) {
+        const played = this._playedInput;
+        if (this._rendererReady && renderer !== null && played !== null) {
+            const wall = this._wallInput;
+            const input: ITimelineClockInput = wall !== null ? wall : played;
             this._queue.start(() => {
                 this._timeline.init(renderer.sampleRate, this, input);
             });
@@ -610,14 +641,97 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
                 this._timeline.handleMessage(msg);
                 break;
             case 'alphasynth.bankInfo':
+                this._rendererBanks.add(msg.bankId);
+                this._forward(msg);
+                break;
             case 'alphasynth.bankLoaded':
+                this._forward(msg);
+                if (!this._rendererHasSound && this._rendererBanks.size > 0) {
+                    this._rendererHasSound = true;
+                    this._queue.enqueue(() => {
+                        this._useRendererClock();
+                    });
+                }
+                break;
             case 'alphasynth.bankRemoved':
+                this._rendererBanks.delete(msg.bankId);
+                this._forward(msg);
+                if (this._rendererHasSound && this._rendererBanks.size === 0) {
+                    this._rendererHasSound = false;
+                    this._queue.enqueue(() => {
+                        this._useWallClock();
+                    });
+                }
+                break;
             case 'alphasynth.soundFontLoadFailed':
             case 'alphasynth.exporter.created':
             case 'alphasynth.exporter.rendered':
             case 'alphasynth.exporter.error':
                 this._forward(msg);
                 break;
+        }
+    }
+
+    /**
+     * The renderer holds a sound font: the timeline follows its played frames from the current
+     * position, after the platform clock's count-in.
+     */
+    private _useRendererClock(): void {
+        const wall = this._wallInput;
+        const played = this._playedInput;
+        const timeline = this._timeline;
+        if (
+            this._destroyed ||
+            !this._rendererHasSound ||
+            wall === null ||
+            played === null ||
+            timeline.clockInput !== wall
+        ) {
+            return;
+        }
+        if (timeline.isPlaying && wall.isInCountIn) {
+            this._joinPending = true;
+            return;
+        }
+        this._joinPending = false;
+        wall.detach();
+        timeline.useClockInput(played);
+        played.setPlaybackSpeed(timeline.playbackSpeed);
+        if (timeline.isPlaying || wall.hasMoved) {
+            played.seek(timeline.currentTick, timeline.positionSyncMs);
+        }
+        if (timeline.isPlaying) {
+            played.play(false);
+        }
+    }
+
+    /** The renderer holds no sound font any more: the platform clock moves the timeline from its position. */
+    private _useWallClock(): void {
+        const wall = this._wallInput;
+        const played = this._playedInput;
+        const timeline = this._timeline;
+        this._joinPending = false;
+        if (
+            this._destroyed ||
+            this._rendererHasSound ||
+            wall === null ||
+            played === null ||
+            timeline.clockInput !== played
+        ) {
+            return;
+        }
+        if (timeline.isPlaying) {
+            played.pause();
+        }
+        timeline.useClockInput(wall);
+        wall.attach();
+    }
+
+    private _onWallCountInEnded(): void {
+        if (this._joinPending) {
+            this._queue.enqueue(() => {
+                this._useRendererClock();
+            });
         }
     }
 

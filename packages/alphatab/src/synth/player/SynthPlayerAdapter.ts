@@ -144,7 +144,8 @@ export class SynthPlayerOutputView implements ISynthOutput {
  * The player's output is a `TimelinePlayerOutput`, which hosts the player's timeline in
  * the calling thread. In synthesized playback its renderer, an {@link ISynthPlayerOutput}
  * (on the web a `WebAudioOutput`), plays the song and the frames it played move the
- * timeline. With a backing-track output (audio element or external media handler) the
+ * timeline; until it holds a sound font, the platform clock moves the timeline and the
+ * playback is silent. With a backing-track output (audio element or external media handler) the
  * media time drives the timeline, whose seeks, loops and stops move the media, and the
  * renderer plays one-shots and, where selected, the song with the media. Master volume and
  * playback speed apply to the player and the media.
@@ -584,8 +585,14 @@ export class SynthPlayerAdapter implements IAlphaSynth {
 
     // ---- loading ----------------------------------------------------------
 
+    /**
+     * Loads a sound font; a playing player pauses first only when a sound font is already loaded,
+     * so the first one joins a playback that runs without sound.
+     */
     public loadSoundFont(data: Uint8Array, append: boolean): void {
-        this.pause();
+        if (this._player.numberOfSoundFontsLoaded > 0) {
+            this.pause();
+        }
         if (!append) {
             this._removeSoundBanks();
         }

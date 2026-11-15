@@ -48,5 +48,6 @@ export { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConv
 export { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 export { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 export { TransportAction } from '@coderline/alphasynth/player/TransportAction';
+export { WallClockInput } from '@coderline/alphasynth/player/WallClockInput';
 export type { WavExportConfigurator } from '@coderline/alphasynth/player/WavExporter';
 export { WavExporter } from '@coderline/alphasynth/player/WavExporter';
