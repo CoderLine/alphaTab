@@ -9,6 +9,7 @@ import {
 } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
+import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
@@ -171,8 +172,11 @@ describe('ExternalClockPlayerTests', () => {
 
     function testOneTimeWithoutSoundFont(externalMedia: boolean) {
         const previous = Logger.log;
+        const previousLevel = Logger.logLevel;
         const logger = new WarningCollectingLogger();
         Logger.log = logger;
+        // the level is global: test files that ran before in the same worker may have lowered it
+        Logger.logLevel = LogLevel.Info;
         try {
             const rig = createRig(externalMedia);
             rig.advanceMedia(500);
@@ -189,6 +193,7 @@ describe('ExternalClockPlayerTests', () => {
             rig.player.destroy();
         } finally {
             Logger.log = previous;
+            Logger.logLevel = previousLevel;
         }
     }
 
@@ -1091,10 +1096,14 @@ describe('ExternalClockPlayerTests', () => {
         expect(renderer.activations).toBe(1);
         rig.player.play();
         expect(renderer.activations).toBe(2);
+        // the device chosen before the renderer existed is applied in the background, on Android
+        // on another thread: wait for it before the next request
+        await renderer.deviceApplied(0);
+        expect(renderer.devices).toEqual(['speakers']);
         await rig.player.setSynthesizerOutputDevice(
             new SynthPlayerOutputDevice({ deviceId: 'headphones', label: 'Headphones', isDefault: false })
         );
-        expect(renderer.devices.indexOf('headphones')).toBeGreaterThanOrEqual(0);
+        expect(renderer.devices).toEqual(['speakers', 'headphones']);
         rig.player.destroy();
     });
 
@@ -1350,6 +1359,17 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
 
     public constructor() {
         this._worker.startMode = InProcessStart.OnConnect;
+        for (let i = 0; i < 4; i++) {
+            const requested = Promise.withResolvers<boolean>();
+            this._deviceRequested.push(requested.promise);
+            this._resolveDeviceRequested.push(() => requested.resolve(true));
+            const applied = Promise.withResolvers<boolean>();
+            this._deviceApplied.push(applied.promise);
+            this._resolveDeviceApplied.push(() => applied.resolve(true));
+            const released = Promise.withResolvers<boolean>();
+            this._deviceReleased.push(released.promise);
+            this._releaseDevice.push(() => released.resolve(true));
+        }
     }
 
     /** The synthesis thread behind the hop. */
@@ -1387,27 +1407,28 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
     /** The first this many device applications finish only on {@link releaseDevice}. */
     public heldDeviceCalls: number = 0;
     private _deviceCalls: number = 0;
+    // Filled once in the constructor: on Android a device application of the player may run on
+    // another thread than the test, so these lists must not grow while it runs.
     private readonly _deviceRequested: Promise<boolean>[] = [];
     private readonly _resolveDeviceRequested: (() => void)[] = [];
+    private readonly _deviceApplied: Promise<boolean>[] = [];
+    private readonly _resolveDeviceApplied: (() => void)[] = [];
+    private readonly _deviceReleased: Promise<boolean>[] = [];
     private readonly _releaseDevice: (() => void)[] = [];
 
     /** Resolves once the device application `index` (from 0) has started. */
     public deviceRequested(index: number): Promise<boolean> {
-        this._deviceRequestSlot(index);
         return this._deviceRequested[index];
+    }
+
+    /** Resolves once the device application `index` (from 0) has finished and is in {@link devices}. */
+    public deviceApplied(index: number): Promise<boolean> {
+        return this._deviceApplied[index];
     }
 
     /** Finishes the held device application `index`. */
     public releaseDevice(index: number): void {
         this._releaseDevice[index]();
-    }
-
-    private _deviceRequestSlot(index: number): void {
-        while (this._deviceRequested.length <= index) {
-            const requested = Promise.withResolvers<boolean>();
-            this._deviceRequested.push(requested.promise);
-            this._resolveDeviceRequested.push(() => requested.resolve(true));
-        }
     }
 
     public activate(): void {
@@ -1422,16 +1443,12 @@ class ExternalClockTestHopOutput implements ISynthPlayerOutput {
     public async setOutputDevice(device: SynthOutputDevice | null): Promise<void> {
         const index = this._deviceCalls;
         this._deviceCalls++;
-        this._deviceRequestSlot(index);
+        this._resolveDeviceRequested[index]();
         if (index < this.heldDeviceCalls) {
-            const released = Promise.withResolvers<boolean>();
-            this._releaseDevice.push(() => released.resolve(true));
-            this._resolveDeviceRequested[index]();
-            await released.promise;
-        } else {
-            this._resolveDeviceRequested[index]();
+            await this._deviceReleased[index];
         }
         this.devices.push(device ? device.deviceId : '');
+        this._resolveDeviceApplied[index]();
     }
 
     public async getOutputDevice(): Promise<SynthOutputDevice | null> {
