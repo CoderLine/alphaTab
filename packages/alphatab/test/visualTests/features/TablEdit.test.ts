@@ -14,6 +14,10 @@ describe('TablEditTests', () => {
         await VisualTestHelper.runVisualTest('tabledit/reading-list-voltas.tef');
     });
 
+    it('reading-list-written-out', async () => {
+        await VisualTestHelper.runVisualTest('tabledit/reading-list-written-out.tef');
+    });
+
     it('chords', async () => {
         await VisualTestHelper.runVisualTest('tabledit/markers-text-chords.tef');
     });
