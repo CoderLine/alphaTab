@@ -4,14 +4,14 @@ import type { AudioExportOptions as SynthAudioExportOptions } from '@coderline/a
 import type { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
-import { SynthPlayerAdapter, type ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
-import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import {
     AudioExportChunk,
     type AudioExportOptions,
     type IAudioExporterWorker
 } from '@coderline/alphatab/synth/IAudioExporter';
+import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
+import { type ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
 /**

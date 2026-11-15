@@ -1,15 +1,15 @@
-import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
-import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
-import type { PlayerState } from '@coderline/alphatab/synth/PlayerState';
-import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
-import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
-import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
-import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
-import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
+import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
+import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
+import type { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
+import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 
 /**
  * Rerpresents a point to sync the alphaTab time axis with an external backing track.
