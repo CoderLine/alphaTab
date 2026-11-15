@@ -22,7 +22,10 @@ export enum MediaObservation {
  * @public
  */
 export interface MediaLine {
-    /** Changes with every seek and speed change, so a follower can tell a new line from a corrected one. */
+    /**
+     * Changes with every seek and speed change, and when a media settles away from the line of a
+     * speed change, so a follower can tell a new line from a corrected one.
+     */
     lineId: number;
     /** Media time of the anchor in milliseconds. */
     mediaTimeMs: number;
@@ -41,20 +44,26 @@ export interface MediaLine {
  * moment it was observed, and predicts its time for any later moment.
  *
  * Each media time is compared with the prediction for the moment it was observed: earlier than
- * the previous time is a backward seek, beyond the prediction by more than {@link toleranceMs} a
- * forward seek, anything else a sync, also when it arrives late or carries a stale value. A sync
- * anchors the line on the observations of the last seconds; the rate starts at the requested
- * playback speed and is then measured from the media's own progress, so a media ignoring the
- * requested speed is still followed. The measured rate survives seeks and restarts at a speed
- * change. Seeks requested by the player ({@link seek}) anchor the line at their target.
+ * the previous time by a millisecond or more is a backward seek, beyond the prediction by more
+ * than {@link toleranceMs} a forward seek, anything else a sync, also when it arrives late or
+ * carries a stale value. A sync anchors the line on the observations of the last seconds; the
+ * rate starts at the requested playback speed and is then measured from the media's own
+ * progress, so a media ignoring the requested speed is still followed. The measured rate
+ * survives seeks and restarts at a speed change. Seeks requested by the player ({@link seek})
+ * anchor the line at their target.
  *
- * After play, a seek or a stall the line moves once the media advances, since its previous change
- * or the play or seek, at {@link MinStartRateFraction} of the line's rate or faster, or has
- * advanced {@link MinToleranceMs} in all. A media starting its output may first report a few
- * milliseconds and then stand still for up to 200 ms (an audio element in Chromium); until it
- * advances at its rate the line stays at its latest time with the rate unchanged, so start-up
- * progress neither puts the line ahead of the media nor enters the measured rate. When the media
- * stops advancing unannounced, {@link isMoving} turns false after {@link horizonMs}.
+ * After play, a seek or a stall the line moves once the media advances at
+ * {@link MinStartRateFraction} of the line's rate or faster over a step of at least
+ * {@link MinStartStepMs} of clock or media time (since the previous such step, or the play or
+ * seek), or has advanced {@link MinToleranceMs} in all. A media starting its output may first
+ * report a few milliseconds at about half its rate and then stand still for up to 300 ms (an
+ * audio element in Chromium); until it advances at its rate the line stays at its latest time
+ * with the rate unchanged, so start-up progress neither puts the line ahead of the media nor
+ * enters the measured rate. After a speed change a media may play on at its old rate for up to 250 ms
+ * (Chromium): for {@link SpeedSettleMs} the line follows the latest media time at the new speed,
+ * then the rate window starts afresh, and a media settled {@link SpeedResyncMs} or more away from
+ * the line the speed change started gets a new line, so a follower restarts where it is. When
+ * the media stops advancing unannounced, {@link isMoving} turns false after {@link horizonMs}.
  * Tolerance and horizon are one quantity: twice the median of the last eight intervals between
  * media changes, at least {@link MinToleranceMs} of media time, so a follower that ran on during a
  * stall is never further ahead than the tolerance. Free of platform dependencies; moments come
@@ -66,7 +75,15 @@ export class MediaClock {
     /** Lower bound of the tolerance in media milliseconds. */
     public static readonly MinToleranceMs: number = 250;
     /** Progress slower than this fraction of the line's rate after play, a seek or a stall is start-up progress. */
-    public static readonly MinStartRateFraction: number = 0.5;
+    public static readonly MinStartRateFraction: number = 0.65;
+    /** A start-up step shorter than this in clock and in media milliseconds is measured together with the next one. */
+    public static readonly MinStartStepMs: number = 2;
+    /** After a speed change the rate window restarts with the first media time at least this many clock milliseconds later. */
+    public static readonly SpeedSettleMs: number = 250;
+    /** A media settled this many media milliseconds or more away from the line of its speed change starts a new line. */
+    public static readonly SpeedResyncMs: number = 20;
+    /** A media time less than this many milliseconds before the previous one counts as unchanged: media round their time. */
+    private static readonly _roundingMs: number = 1;
     /** Number of intervals between media changes the median is taken over. */
     private static readonly _intervalCount: number = 8;
     /** Observations older than this (clock milliseconds) leave the rate window. */
@@ -81,10 +98,16 @@ export class MediaClock {
     private _lineId: number = 0;
     private _anchorMedia: number = 0;
     private _anchorMoment: number = 0;
-    /** Moment of the last play or seek, or of the latest change while the line does not move; the media is expected to advance from then on. */
+    /** Moment of the last play, seek or stall, or of the end of the latest start-up step; the media is expected to advance from then on. */
     private _armedMoment: number = 0;
     /** The media time at the last play, seek or stall. */
     private _startMedia: number = 0;
+    /** The media time at {@link _armedMoment}: where the current start-up step began. */
+    private _stepMedia: number = 0;
+    /** Whether the line follows the latest media time at the requested speed since a speed change. */
+    private _settling: boolean = false;
+    private _speedMoment: number = 0;
+    private _speedMedia: number = 0;
     private _lastMedia: number = 0;
     private _lastChangeMoment: number = 0;
     private readonly _intervals: Array<number> = [];
@@ -148,10 +171,12 @@ export class MediaClock {
     public play(moment: number): void {
         this._playing = true;
         this._running = false;
+        this._settling = false;
         this._armedMoment = moment;
         this._anchorMedia = this._lastMedia;
         this._anchorMoment = moment;
         this._startMedia = this._lastMedia;
+        this._stepMedia = this._lastMedia;
         this._clearPoints();
     }
 
@@ -159,6 +184,7 @@ export class MediaClock {
     public pause(moment: number): void {
         this._playing = false;
         this._running = false;
+        this._settling = false;
         this._anchorMedia = this._lastMedia;
         this._anchorMoment = moment;
         this._clearPoints();
@@ -171,7 +197,8 @@ export class MediaClock {
 
     /**
      * A playback speed change: the line restarts at its prediction for `moment` with the new speed
-     * as rate, and the rate is measured anew.
+     * as rate. A media may play on at its old rate for a moment, so for {@link SpeedSettleMs} the
+     * line follows the latest media time at the new speed, and the rate is measured from then on.
      */
     public setSpeed(speed: number, moment: number): void {
         let media: number;
@@ -180,6 +207,7 @@ export class MediaClock {
         } else if (this._playing) {
             media = this._anchorMedia + this._rate * (moment - this._armedMoment);
             this._armedMoment = moment;
+            this._stepMedia = media;
         } else {
             media = this._anchorMedia;
         }
@@ -188,10 +216,9 @@ export class MediaClock {
         this._anchorMedia = media;
         this._anchorMoment = moment;
         this._clearPoints();
-        if (this._running) {
-            this._pointMedia.push(media);
-            this._pointMoments.push(moment);
-        }
+        this._settling = this._running;
+        this._speedMoment = moment;
+        this._speedMedia = media;
         this._lineId++;
     }
 
@@ -200,7 +227,7 @@ export class MediaClock {
      */
     public observe(mediaTimeMs: number, moment: number): MediaObservation {
         const m = mediaTimeMs;
-        if (m === this._lastMedia) {
+        if (m <= this._lastMedia && m > this._lastMedia - MediaClock._roundingMs) {
             return MediaObservation.Unchanged;
         }
         if (m < this._lastMedia) {
@@ -227,9 +254,11 @@ export class MediaClock {
             this._clearPoints();
             this._addInterval(moment - this._lastChangeMoment);
             this._running = false;
+            this._settling = false;
             this._anchorMedia = this._lastMedia;
             this._armedMoment = this._lastChangeMoment;
             this._startMedia = this._lastMedia;
+            this._stepMedia = this._lastMedia;
         } else if (this._pointMoments.length > 0) {
             this._addInterval(moment - this._lastChangeMoment);
         } else if (this._intervals.length === 0) {
@@ -238,18 +267,31 @@ export class MediaClock {
         this._lastMedia = m;
         this._lastChangeMoment = moment;
         if (!this._running) {
-            const progress = m - this._anchorMedia;
+            const step = moment - this._armedMoment;
+            const progress = m - this._stepMedia;
+            const measurable = step >= MediaClock.MinStartStepMs || progress >= MediaClock.MinStartStepMs;
             const started =
-                progress >= MediaClock.MinStartRateFraction * this._rate * (moment - this._armedMoment) ||
+                (measurable && progress >= MediaClock.MinStartRateFraction * this._rate * step) ||
                 m - this._startMedia >= MediaClock.MinToleranceMs;
-            this._anchorMedia = m;
-            this._anchorMoment = moment;
-            this._armedMoment = moment;
-            this._clearPoints();
-            this._pointMedia.push(m);
-            this._pointMoments.push(moment);
+            if (measurable) {
+                this._stepMedia = m;
+                this._armedMoment = moment;
+            }
+            this._followLatest(m, moment);
             this._running = started;
             return MediaObservation.Sync;
+        }
+        if (this._settling) {
+            if (moment - this._speedMoment < MediaClock.SpeedSettleMs) {
+                this._followLatest(m, moment);
+                return MediaObservation.Sync;
+            }
+            this._settling = false;
+            this._clearPoints();
+            const offset = m - (this._speedMedia + this._speed * (moment - this._speedMoment));
+            if (offset >= MediaClock.SpeedResyncMs || -offset >= MediaClock.SpeedResyncMs) {
+                this._lineId++;
+            }
         }
         this._pointMedia.push(m);
         this._pointMoments.push(moment);
@@ -313,6 +355,15 @@ export class MediaClock {
         return this._anchorMedia + this._rate * (capped - this._anchorMoment);
     }
 
+    /** Anchors the line at the media time `m` observed at `moment` and restarts the rate window with it. */
+    private _followLatest(m: number, moment: number): void {
+        this._anchorMedia = m;
+        this._anchorMoment = moment;
+        this._clearPoints();
+        this._pointMedia.push(m);
+        this._pointMoments.push(moment);
+    }
+
     private _restart(mediaTimeMs: number, moment: number): void {
         this._anchorMedia = mediaTimeMs;
         this._anchorMoment = moment;
@@ -320,7 +371,9 @@ export class MediaClock {
         this._lastChangeMoment = moment;
         this._armedMoment = moment;
         this._startMedia = mediaTimeMs;
+        this._stepMedia = mediaTimeMs;
         this._running = false;
+        this._settling = false;
         this._clearPoints();
         this._lineId++;
     }

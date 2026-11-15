@@ -118,6 +118,8 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
     private _hasPendingDevice: boolean = false;
     /** The output latency the worker uses in milliseconds; it starts at 0. */
     private _sentLatencyMs: number = 0;
+    /** The last non-zero `outputLatency` of the context in seconds; 0 before the first. */
+    private _knownOutputLatency: number = 0;
 
     onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
 
@@ -440,13 +442,22 @@ export class WebAudioOutput implements ISynthOutput, ISynthOutputDevices {
         }
     }
 
-    /** Sends the context's output latency to the worker when it runs and the value changed by a millisecond or more. */
+    /**
+     * Sends the context's output latency to the worker when it runs and the value changed by a millisecond or more.
+     * Chromium reports an `outputLatency` of 0 for a moment after a resume; the last non-zero value stands in for it.
+     */
     private _updateLatency(): void {
         const ctx = this._context;
         if (ctx === null || this._worker === null || ctx.state !== 'running') {
             return;
         }
-        let latencyMs = ((ctx.outputLatency ?? 0) + (ctx.baseLatency ?? 0)) * 1000;
+        let outputLatency = ctx.outputLatency ?? 0;
+        if (outputLatency > 0) {
+            this._knownOutputLatency = outputLatency;
+        } else {
+            outputLatency = this._knownOutputLatency;
+        }
+        let latencyMs = (outputLatency + (ctx.baseLatency ?? 0)) * 1000;
         if (this._mode === WebOutputMode.ScriptProcessor) {
             // a ScriptProcessor plays the buffer it filled one buffer later
             latencyMs += (WebAudioOutput._scriptProcessorFrames / ctx.sampleRate) * 1000;

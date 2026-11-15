@@ -57,6 +57,8 @@ class FollowerSimCase {
     /** The requested speed and the media's rate change to {@link speedChangeTo} at {@link speedChangeAt} (0: never). */
     public speedChangeAt: number = 0;
     public speedChangeTo: number = 1;
+    /** The media plays on at its old rate for this many milliseconds after the speed change. */
+    public speedLagMs: number = 0;
     /** Errors within this many milliseconds after a stall, seek or speed change are not measured. */
     public excludeMs: number = 1500;
     /** Song milliseconds per media millisecond, through two sync points (1: no sync points). */
@@ -161,6 +163,7 @@ class FollowerSimulation {
         let nextReport = scripted > 0 ? sc.startMoments[scripted - 1] + sc.intervalMs : 0;
         let nextTick = 0;
         let speedChanged = false;
+        let rateChanged = false;
         let seeked = false;
 
         const result = new FollowerSimResult();
@@ -174,10 +177,13 @@ class FollowerSimulation {
             const stalled = sc.stallMs > 0 && t >= sc.stallAt && t < sc.stallAt + sc.stallMs;
             if (sc.speedChangeAt > 0 && !speedChanged && t >= sc.speedChangeAt) {
                 speedChanged = true;
-                mediaRate = sc.speedChangeTo * (1 + sc.mediaDrift);
                 startsBeforeChange = follower.starts;
                 clock.setSpeed(sc.speedChangeTo, t);
                 follower.setLine(clock.line(t));
+            }
+            if (speedChanged && !rateChanged && t >= sc.speedChangeAt + sc.speedLagMs) {
+                rateChanged = true;
+                mediaRate = sc.speedChangeTo * (1 + sc.mediaDrift);
             }
             if (!stalled) {
                 media += mediaRate * Math.min(dt, Math.max(0, t + dt - sc.startDelayMs));
@@ -228,7 +234,7 @@ class FollowerSimulation {
                 follower.nowMs = t;
                 let action = follower.next(generated - reported, block, sequencer);
                 if (action === MediaLineAction.Restart) {
-                    if (speedChanged && startsBeforeChange >= 0 && follower.starts === startsBeforeChange + 1) {
+                    if (rateChanged && startsBeforeChange >= 0 && follower.starts === startsBeforeChange + 1) {
                         // the media the listener hears after the output latency
                         const heardMedia = media + mediaRate * FollowerSimulation.latencyMs;
                         result.speedChangeJumpMs = follower.restartSongMs - heardMedia * sc.songPerMedia;
@@ -439,6 +445,41 @@ describe('MediaLineFollowerTests', () => {
         expect(result.restarts).toBeLessThanOrEqual(1);
         expect(result.starts).toBe(1);
         expectInSync(result);
+    });
+
+    it('a-media-creeping-at-half-its-rate-after-play-starts-without-restarts', () => {
+        const sc = steady(50);
+        // an audio element in headless Chromium after a seek (recorded): 4 ms within 8 ms, then
+        // 16.5 ms in 200 ms, playing from 147 ms on
+        sc.startMoments = [7.7, 51.8, 107.5, 151.9, 207.6];
+        sc.startValues = [4, 5.8, 20.2, 20.5, 53.8];
+        sc.startDelayMs = 147.4;
+        sc.settleMs = 1000;
+        const result = FollowerSimulation.run(sc);
+        expect(result.restarts).toBe(0);
+        expect(result.starts).toBe(1);
+        expectInSync(result);
+    });
+
+    it('a-media-playing-on-at-its-old-rate-after-a-speed-change-is-in-sync-after-half-a-second', () => {
+        const from = [0.75, 1];
+        const to = [1, 0.75];
+        for (let i = 0; i < from.length; i++) {
+            const sc = steady(50);
+            sc.speed = from[i];
+            sc.mediaRate = from[i];
+            sc.speedChangeAt = 15000;
+            sc.speedChangeTo = to[i];
+            // an audio element in headless Chromium plays on at the old rate for 150 to 250 ms (recorded)
+            sc.speedLagMs = 200;
+            sc.excludeMs = 500;
+            const result = FollowerSimulation.run(sc);
+            expect(result.restarts).toBe(0);
+            // the speed change, and a new line where the media settled away from it
+            expect(result.speedChangeStarts).toBeLessThanOrEqual(2);
+            expect(result.maxMs).toBeLessThan(30);
+            expect(result.rmsMs).toBeLessThanOrEqual(6);
+        }
     });
 
     it('a-paused-line-waits', () => {

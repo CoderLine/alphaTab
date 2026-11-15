@@ -204,6 +204,39 @@ describe('WebAudioOutput reports its output latency', () => {
         expect(latencies(worker).length).toBe(2);
         output.destroy();
     });
+
+    it('keeps the last output latency while a resumed context reports none', async () => {
+        // Chromium (recorded): 120 ms output latency plus 512 frames at 48 kHz; right after a resume
+        // `outputLatency` reads 0 for a few milliseconds
+        const { output, worker, context } = makeOutput();
+        const ctx = context as unknown as { outputLatency: number; baseLatency: number };
+        ctx.outputLatency = 0.12;
+        ctx.baseLatency = 512 / 48000;
+        await output.init();
+        const scriptProcessorMs = (4096 / 48000) * 1000;
+        expect(latencies(worker).length).toBe(1);
+        expect(latencies(worker)[0]).toBeCloseTo(130.6667 + scriptProcessorMs, 3);
+
+        context.state = 'suspended';
+        ctx.outputLatency = 0;
+        output.sendMessage({ cmd: 'alphasynth.play' }, []);
+        expect(context.state).toBe('running');
+        worker.reply({ cmd: 'alphasynth.stateChanged', isPlaying: true, stopped: false });
+        ctx.outputLatency = 0.12;
+        worker.reply({ cmd: 'alphasynth.stateChanged', isPlaying: true, stopped: false });
+        expect(latencies(worker).length).toBe(1);
+        output.destroy();
+    });
+
+    it('reports the base latency of a context without an output latency', async () => {
+        const { output, worker, context } = makeOutput();
+        const ctx = context as unknown as { baseLatency: number };
+        ctx.baseLatency = 0.005;
+        await output.init();
+        expect(latencies(worker).length).toBe(1);
+        expect(latencies(worker)[0]).toBeCloseTo(5 + (4096 / 48000) * 1000, 6);
+        output.destroy();
+    });
 });
 
 describe('WebAudioOutput applies a device chosen before init', () => {
