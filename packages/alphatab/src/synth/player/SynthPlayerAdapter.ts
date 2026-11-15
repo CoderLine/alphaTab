@@ -32,6 +32,7 @@ import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Playbac
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { MediaTimelinePlayerOutput } from '@coderline/alphatab/synth/player/MediaTimelinePlayerOutput';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
@@ -172,6 +173,12 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      */
     public static readonly BankSelect: BankSelectMode = BankSelectMode.Mma;
 
+    /**
+     * How far, in milliseconds of playback, the song end may lie behind the end of a backing
+     * track for the end of the media to end the song (see {@link onExternalMediaEnded}).
+     */
+    public static readonly MediaEndToleranceMs: number = 50;
+
     private readonly _player: SynthPlayer;
     private readonly _synthOutput: ISynthPlayerOutput;
     private readonly _output: ISynthOutput;
@@ -182,6 +189,9 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     private _destroyed = false;
     private _readyForPlaybackEmitted = false;
     private _backingTrackDuration = -1;
+    private _finishes = 0;
+    /** {@link _finishes} before the last media time was handled. */
+    private _finishesBeforeMediaTime = 0;
 
     private _masterVolume = 1;
     private _metronomeVolume = 0;
@@ -276,6 +286,22 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      */
     public get followsMedia(): boolean {
         return this._backingTrackOutput !== null;
+    }
+
+    /**
+     * The sound fonts a player following a media keeps, in load order: views on bytes it owns,
+     * to be copied before they are transferred. Empty for synthesized playback, whose sound fonts
+     * live on its synthesis thread.
+     */
+    public get mediaSoundFonts(): Uint8Array[] {
+        const soundFonts: Uint8Array[] = [];
+        const output = this._synthOutput;
+        if (output instanceof MediaTimelinePlayerOutput) {
+            for (const buffer of output.loadedBankBuffers) {
+                soundFonts.push(new Uint8Array(buffer));
+            }
+        }
+        return soundFonts;
     }
 
     // ---- state ------------------------------------------------------------
@@ -518,11 +544,45 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     }
 
     /**
-     * The media of the backing track ended before the song: stops playback
-     * without a `finished` event (alphaTab semantics).
+     * The media of the backing track played to its end. Its duration is the final media time:
+     * a song ending there, or at most {@link MediaEndToleranceMs} later, finishes as at any media
+     * time (`finished`, then a stop or, when looping, a restart of the media at the loop start).
+     * A media ending clearly before the song stops playback without a `finished` event. When the
+     * song already finished and looped since the last media time, the end belongs to that finish:
+     * the media only starts again at the loop start.
      */
     public onExternalMediaEnded(): void {
-        this._player.stop();
+        const output = this._backingTrackOutput;
+        const player = this._player;
+        const duration = output !== null ? output.backingTrackDuration : 0;
+        if (
+            output !== null &&
+            player.state === SynthPlayerState.Playing &&
+            this._finishes !== this._finishesBeforeMediaTime
+        ) {
+            output.pause();
+            output.play();
+            return;
+        }
+        if (output !== null && duration > 0 && player.state === SynthPlayerState.Playing) {
+            const finishes = this._finishes;
+            this._onMediaTime(output, duration);
+            if (this._finishes === finishes && player.state === SynthPlayerState.Playing) {
+                const position = this.currentPosition;
+                if (position.endTime - position.currentTime <= SynthPlayerAdapter.MediaEndToleranceMs) {
+                    this._onMediaTime(output, duration + SynthPlayerAdapter.MediaEndToleranceMs * this._playbackSpeed);
+                }
+            }
+            if (this._finishes !== finishes) {
+                if (player.state === SynthPlayerState.Playing) {
+                    // the song looped: the ended media starts again at the loop start it was seeked to
+                    output.pause();
+                    output.play();
+                }
+                return;
+            }
+        }
+        player.stop();
     }
 
     // ---- loading ----------------------------------------------------------
@@ -685,6 +745,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         });
 
         player.playbackEnded.on(() => {
+            this._finishes++;
             (this.finished as EventEmitter).trigger();
         });
 
@@ -716,12 +777,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     private _wireBackingTrackOutput(output: IBackingTrackSynthOutput): void {
         const player = this._player;
         output.timeUpdate.on(timeMs => {
-            const duration = output.backingTrackDuration;
-            if (duration > 0 && duration !== this._backingTrackDuration) {
-                this._backingTrackDuration = duration;
-                player.setBackingTrackDuration(duration);
-            }
-            player.updateExternalTime(timeMs);
+            this._onMediaTime(output, timeMs);
         });
         player.externalSeekRequested.on(e => {
             output.seekTo(e.timeMs);
@@ -734,6 +790,16 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             }
         });
         wired = true;
+    }
+
+    private _onMediaTime(output: IBackingTrackSynthOutput, timeMs: number): void {
+        this._finishesBeforeMediaTime = this._finishes;
+        const duration = output.backingTrackDuration;
+        if (duration > 0 && duration !== this._backingTrackDuration) {
+            this._backingTrackDuration = duration;
+            this._player.setBackingTrackDuration(duration);
+        }
+        this._player.updateExternalTime(timeMs);
     }
 
     private _reportReadyForPlayback(): void {

@@ -10,11 +10,11 @@ import { WebAudioHelper } from '@coderline/alphatab/platform/javascript/WebAudio
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
+import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import {
     type ISynthPlayerOutputFactory,
     SynthPlayerFactory
 } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
-import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 
 /**
  * A {@link IBackingTrackSynthOutput} which uses a HTMLAudioElement as playback mechanism.
@@ -38,8 +38,9 @@ export interface IAudioElementBackingTrackSynthOutput extends IBackingTrackSynth
 export class AudioElementBackingTrackSynthOutput implements IAudioElementBackingTrackSynthOutput {
     /**
      * Creates a backing track player which plays through a new audio element output.
-     * The player falls back to paused when the browser refuses to start the audio
-     * and stops when the audio ends.
+     * The player falls back to paused when the browser refuses to start the audio,
+     * and the end of the audio ends the song or stops the player
+     * (see `SynthPlayerAdapter.onExternalMediaEnded`).
      */
     public static createPlayer(outputs: ISynthPlayerOutputFactory, settings: Settings): IAlphaSynth {
         const output = new AudioElementBackingTrackSynthOutput();
@@ -103,7 +104,10 @@ export class AudioElementBackingTrackSynthOutput implements IAudioElementBacking
             this._updatePosition();
         });
         audioElement.addEventListener('ended', () => {
-            (this.ended as EventEmitter).trigger();
+            // a seek from the last time update (a loop restart) keeps the element playing
+            if (audioElement.paused || audioElement.ended) {
+                (this.ended as EventEmitter).trigger();
+            }
         });
         this.audioElement = audioElement;
         (this.ready as EventEmitter).trigger();

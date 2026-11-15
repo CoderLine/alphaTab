@@ -23,6 +23,7 @@ import {
     type IExternalMediaSynthOutput
 } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
@@ -393,6 +394,108 @@ describe('ExternalClockPlayerTests', () => {
         api.destroy();
     });
 
+    /** An API in `mode` on a backing track, with a rendered two-bar song. */
+    async function createExportApi(mode: PlayerMode): Promise<AlphaTabApiBase<unknown>> {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = mode;
+        const facade = new TestUiFacade();
+        facade.backingTrackOutput = new ExternalClockTestMedia();
+        facade.rootContainer.width = 1300;
+        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const score = ScoreLoader.loadAlphaTex('\\tempo 120 . C4.4 D4.4 E4.4 F4.4 | G4.4 A4.4 B4.4 C5.4', settings);
+        const rendered = Promise.withResolvers<Score>();
+        api.postRenderFinished.on(() => {
+            rendered.resolve(score);
+        });
+        api.error.on(e => rendered.reject(e));
+        api.renderScore(score);
+        await rendered.promise;
+        return api;
+    }
+
+    /** The samples of a complete export of the API's song. */
+    async function exportSamples(api: AlphaTabApiBase<unknown>, soundFonts: Uint8Array[] | null): Promise<number[]> {
+        const options = new AudioExportOptions();
+        options.sampleRate = 44100;
+        if (soundFonts !== null) {
+            options.soundFonts = soundFonts;
+        }
+        const exporter = await api.exportAudio(options);
+        const samples: number[] = [];
+        for (let i = 0; i < 100; i++) {
+            const chunk = await exporter.render(500);
+            if (!chunk) {
+                break;
+            }
+            for (let j = 0; j < chunk.samples.length; j++) {
+                samples.push(chunk.samples[j]);
+            }
+        }
+        exporter.destroy();
+        return samples;
+    }
+
+    function peakOf(samples: number[]): number {
+        let peak = 0;
+        for (const sample of samples) {
+            peak = Math.max(peak, Math.abs(sample));
+        }
+        return peak;
+    }
+
+    async function testExportUsesLoadedSoundFonts(mode: PlayerMode) {
+        const api = await createExportApi(mode);
+        const soundFont = await TestPlatform.loadFile('test-data/audio/default.sf2');
+        api.player!.loadSoundFont(soundFont, false);
+        const loaded = await exportSamples(api, null);
+        const explicit = await exportSamples(api, [soundFont]);
+        expect(peakOf(loaded)).toBeGreaterThan(0.05);
+        expect(loaded.length).toBe(explicit.length);
+        let differing = 0;
+        for (let i = 0; i < loaded.length; i++) {
+            if (loaded[i] !== explicit[i]) {
+                differing++;
+            }
+        }
+        expect(differing).toBe(0);
+        api.destroy();
+    }
+
+    it('backing-track-export-uses-the-loaded-sound-fonts', async () => {
+        await testExportUsesLoadedSoundFonts(PlayerMode.EnabledBackingTrack);
+    });
+
+    it('backing-track-with-synthesizer-export-uses-the-loaded-sound-fonts', async () => {
+        await testExportUsesLoadedSoundFonts(PlayerMode.EnabledBackingTrackWithSynthesizer);
+    });
+
+    async function testExportWithoutSoundFontWarns(mode: PlayerMode) {
+        const api = await createExportApi(mode);
+        const previous = Logger.log;
+        const logger = new WarningCollectingLogger();
+        Logger.log = logger;
+        try {
+            const samples = await exportSamples(api, null);
+            expect(samples.length).toBeGreaterThan(0);
+            expect(peakOf(samples)).toBe(0);
+            expect(logger.warnings.filter(w => w.startsWith('AudioExport'))).toEqual([
+                'AudioExport: The audio export is silent: no sound font is loaded'
+            ]);
+        } finally {
+            Logger.log = previous;
+        }
+        api.destroy();
+    }
+
+    it('backing-track-export-without-sound-font-warns', async () => {
+        await testExportWithoutSoundFontWarns(PlayerMode.EnabledBackingTrack);
+    });
+
+    it('backing-track-with-synthesizer-export-without-sound-font-warns', async () => {
+        await testExportWithoutSoundFontWarns(PlayerMode.EnabledBackingTrackWithSynthesizer);
+    });
+
     /*
      * The media times below follow a synthetic media that plays from 0 at rate 1 from the moment
      * of play (clock time 0), with one quarter note every 500 ms (960 ticks, 1920 ticks per second):
@@ -680,6 +783,115 @@ describe('ExternalClockPlayerTests', () => {
         expect(numbersFrom(rig.seekTimes, seeksBefore)).toEqual([2000]);
         expect(rig.reports.filter(r => r.isSeek).map(r => r.time)).toEqual([2000]);
         expect(rig.player.state).toBe(PlayerState.Paused);
+        rig.player.destroy();
+    });
+
+    /**
+     * Plays the song (16000 ms) along a backing track of `durationMs` with media updates every
+     * 250 ms. The clock runs on to 20 ms before the end of the media, whose final time is never
+     * reported, and the media ends.
+     */
+    function playToMediaEnd(rig: ExternalClockTestRig, durationMs: number, loop: boolean): void {
+        const media = rig.media!;
+        rig.player.pause();
+        rig.player.isLooping = loop;
+        media.backingTrackDuration = durationMs;
+        rig.record();
+        rig.player.play();
+        while (rig.mediaTime + 250 < durationMs) {
+            rig.advanceMedia(250);
+        }
+        rig.outputs.time.advance(durationMs - 20 - rig.mediaTime);
+        expect(rig.player.timePosition).toBeLessThan(durationMs - 10);
+        expect(rig.finishMoments.length).toBe(0);
+        media.end();
+    }
+
+    function expectFinishedAtMediaEnd(rig: ExternalClockTestRig) {
+        expect(rig.finishMoments.length).toBe(1);
+        expect(rig.states).toEqual(['1', '0:stopped']);
+        expect(rig.player.state).toBe(PlayerState.Paused);
+        expect(rig.player.tickPosition).toBe(0);
+        expect(rig.seekTimes[rig.seekTimes.length - 1]).toBe(0);
+        // the events up to the song end are reported before the finish
+        expect(rig.noteOnTicks).toEqual(beatTicks(0, 16000));
+    }
+
+    it('backing-track-end-with-sparse-updates-finishes-the-song', () => {
+        const rig = createRig(false);
+        playToMediaEnd(rig, 16000, false);
+        expectFinishedAtMediaEnd(rig);
+        rig.player.destroy();
+    });
+
+    it('backing-track-with-synthesizer-end-with-sparse-updates-finishes-the-song', async () => {
+        const rig = createRig(false, true);
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        rig.outputs.deliver();
+        expect(rig.outputs.outputs.length).toBe(1);
+        playToMediaEnd(rig, 16000, false);
+        expectFinishedAtMediaEnd(rig);
+        rig.player.destroy();
+    });
+
+    it('backing-track-ending-within-the-tolerance-before-the-song-end-finishes-the-song', () => {
+        const rig = createRig(false);
+        playToMediaEnd(rig, 16000 - 30, false);
+        expectFinishedAtMediaEnd(rig);
+        rig.player.destroy();
+    });
+
+    it('backing-track-shorter-than-the-song-stops-without-finish', () => {
+        const rig = createRig(false);
+        playToMediaEnd(rig, 12000, false);
+        expect(rig.finishMoments.length).toBe(0);
+        expect(rig.states).toEqual(['1', '0:stopped']);
+        expect(rig.player.state).toBe(PlayerState.Paused);
+        expect(rig.player.tickPosition).toBe(0);
+        expect(rig.seekTimes[rig.seekTimes.length - 1]).toBe(0);
+        rig.player.destroy();
+    });
+
+    it('backing-track-end-with-sparse-updates-loops-and-restarts-the-media', () => {
+        const rig = createRig(false);
+        const media = rig.media!;
+        const playCalls = media.playCalls;
+        playToMediaEnd(rig, 16000, true);
+        expect(rig.finishMoments.length).toBe(1);
+        expect(rig.states).toEqual(['1']);
+        expect(rig.player.state).toBe(PlayerState.Playing);
+        expect(rig.seekTimes[rig.seekTimes.length - 1]).toBe(0);
+        // the ended media plays again from the loop start
+        expect(media.playCalls).toBe(playCalls + 2);
+        rig.advanceMedia(250);
+        expect(rig.player.timePosition).toBeGreaterThan(0);
+        expect(rig.player.timePosition).toBeLessThanOrEqual(250);
+        expect(rig.finishMoments.length).toBe(1);
+        rig.player.destroy();
+    });
+
+    it('backing-track-end-signal-after-the-final-time-loops-once', () => {
+        const rig = createRig(false);
+        const media = rig.media!;
+        rig.player.pause();
+        rig.player.isLooping = true;
+        rig.record();
+        rig.player.play();
+        while (rig.finishMoments.length === 0 && rig.now < 20000) {
+            rig.advanceMedia(250);
+        }
+        // the final time finished the song and the loop seeked the media back to the start
+        expect(rig.finishMoments.length).toBe(1);
+        expect(rig.seekTimes[rig.seekTimes.length - 1]).toBe(0);
+        const playCalls = media.playCalls;
+        const seeks = rig.seekTimes.length;
+        media.signalEnd();
+        expect(rig.finishMoments.length).toBe(1);
+        expect(rig.seekTimes.length).toBe(seeks);
+        expect(rig.player.state).toBe(PlayerState.Playing);
+        expect(rig.player.tickPosition).toBe(0);
+        // a media that stopped at its end plays again from the loop start
+        expect(media.playCalls).toBe(playCalls + 1);
         rig.player.destroy();
     });
 
@@ -1041,13 +1253,36 @@ class ExternalClockTestMedia implements IBackingTrackSynthOutput {
             (this.timeUpdate as EventEmitterOfT<number>).trigger(this.time);
         }
     }
+    /** Fired when the media played to its end ({@link end}). */
+    public readonly ended: IEventEmitter = new EventEmitter();
+    public playCalls: number = 0;
+    public pauseCalls: number = 0;
+
+    /**
+     * Plays the media to its end and fires {@link ended}, without reporting the final time, as a
+     * throttled update timer misses it.
+     */
+    public end(): void {
+        this.time = this.backingTrackDuration;
+        this.signalEnd();
+    }
+
+    /** Fires {@link ended} only, as the end signal of a media that reported its final time before. */
+    public signalEnd(): void {
+        (this.ended as EventEmitter).trigger();
+    }
+
     public loadBackingTrack(_backingTrack: BackingTrack): void {}
     public open(_bufferTimeInMilliseconds: number): void {
         (this.ready as EventEmitter).trigger();
     }
-    public play(): void {}
+    public play(): void {
+        this.playCalls++;
+    }
     public destroy(): void {}
-    public pause(): void {}
+    public pause(): void {
+        this.pauseCalls++;
+    }
     public addSamples(_samples: Float32Array): void {}
     public resetSamples(): void {}
     public activate(): void {}
@@ -1278,7 +1513,7 @@ class ExternalClockTestRig {
             const media = new ExternalClockTestMedia();
             this.media = media;
             this._handler = null;
-            this.player = SynthPlayerFactory.createExternalPlayer(this.outputs, media, settings);
+            this.player = SynthPlayerFactory.createExternalPlayer(this.outputs, media, settings, media.ended);
         }
     }
 
@@ -1343,9 +1578,16 @@ class ExternalClockTestRig {
         this.player.finished.on(() => {
             this.finishMoments.push(this.now);
         });
-        // external players replay the current position to new subscribers
+        this.player.stateChanged.on(e => {
+            this.states.push(`${e.state as number}${e.stopped ? ':stopped' : ''}`);
+        });
+        // external players replay the current state and position to new subscribers
         this.reports.splice(0, this.reports.length);
+        this.states.splice(0, this.states.length);
     }
+
+    /** The states recorded by {@link record}: `{state}` plus `:stopped` for stops. */
+    public readonly states: string[] = [];
 
     /** The positions recorded by {@link record}. */
     public readonly reports: ExternalClockTestReport[] = [];

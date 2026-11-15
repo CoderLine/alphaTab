@@ -5,9 +5,12 @@
  * @target web
  */
 
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { type ILogger, Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
+import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
@@ -93,12 +96,26 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
 
     const audioElementListeners = new Map<string, () => void>();
 
-    function createPlayer(playResult: () => Promise<void>): IAlphaSynth {
+    /** 8 bars at 120 bpm: 16 s. */
+    function songMidi(): MidiFile {
+        const score = ScoreLoader.loadAlphaTex('\\tempo 120 . C4.1 | C4.1 | C4.1 | C4.1 | C4.1 | C4.1 | C4.1 | C4.1');
+        const midi = new MidiFile();
+        new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi)).generate();
+        return midi;
+    }
+
+    function createPlayer(
+        playResult: () => Promise<void>,
+        durationSeconds: number = 10,
+        playsOn: boolean = false
+    ): IAlphaSynth {
         audioElementListeners.clear();
         const audioElement = {
             style: {},
-            duration: 10,
+            duration: durationSeconds,
             currentTime: 0,
+            paused: !playsOn,
+            ended: !playsOn,
             play: playResult,
             pause: () => {},
             addEventListener: (type: string, listener: () => void) => {
@@ -113,7 +130,7 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
             new InProcessSynthOutputFactory(),
             new Settings()
         );
-        player.loadMidiFile(new MidiFile());
+        player.loadMidiFile(songMidi());
         return player;
     }
 
@@ -157,7 +174,7 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         expect(logger.warnings).toEqual(['BackingTrack: Starting audio playback failed']);
     });
 
-    it('ended-media-stops-player', async () => {
+    it('ended-media-shorter-than-the-song-stops-player', async () => {
         const player = createPlayer(() => Promise.resolve());
         const states: PlayerState[] = [];
         const stopped: boolean[] = [];
@@ -177,5 +194,39 @@ describe('AudioElementBackingTrackSynthOutputTests', () => {
         expect(states).toEqual([PlayerState.Paused, PlayerState.Playing, PlayerState.Paused]);
         expect(stopped[stopped.length - 1]).toBe(true);
         expect(finished).toBe(0);
+    });
+
+    it('ended-media-at-the-song-end-finishes-the-song', async () => {
+        const player = createPlayer(() => Promise.resolve(), 16);
+        const stopped: boolean[] = [];
+        player.stateChanged.on(e => {
+            stopped.push(e.stopped);
+        });
+        let finished = 0;
+        player.finished.on(() => {
+            finished++;
+        });
+
+        expect(player.play()).toBe(true);
+        audioElementListeners.get('ended')!();
+
+        expect(finished).toBe(1);
+        expect(player.state).toBe(PlayerState.Paused);
+        expect(stopped[stopped.length - 1]).toBe(true);
+        expect(player.tickPosition).toBe(0);
+    });
+
+    it('ended-of-an-element-playing-on-after-a-seek-is-ignored', async () => {
+        const player = createPlayer(() => Promise.resolve(), 16, true);
+        let finished = 0;
+        player.finished.on(() => {
+            finished++;
+        });
+
+        expect(player.play()).toBe(true);
+        audioElementListeners.get('ended')!();
+
+        expect(finished).toBe(0);
+        expect(player.state).toBe(PlayerState.Playing);
     });
 });

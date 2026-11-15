@@ -2197,8 +2197,10 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * Releases the resources `playBeat` and `playNote` keep between calls.
      * @remarks
-     * Releases the resources `playBeat` and `playNote` keep between calls. In backing-track and external-media mode
-     * this includes the audio output used for these previews. A beat that is still sounding may stop. The next
+     * Releases the resources `playBeat` and `playNote` keep between calls. In `EnabledBackingTrack` and
+     * `EnabledExternalMedia` this includes the audio output used for these previews; in
+     * `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` only their synthesizer is
+     * released, and the audio output keeps playing the song. A beat that is still sounding may stop. The next
      * `playBeat`/`playNote` creates them again and needs a few hundred milliseconds longer in backing-track and
      * external-media mode.
      *
@@ -4626,12 +4628,21 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         let exporter: IAudioExporterWorker;
+        let soundFonts = options.soundFonts;
 
         switch (this._actualPlayerMode) {
             case PlayerMode.EnabledSynthesizer:
                 exporter = this.uiFacade.createWorkerAudioExporter(this._player.instance!);
                 break;
             default:
+                // a player following a media renders nothing itself: the export gets the sound fonts it keeps
+                if (!soundFonts) {
+                    const instance = this._player.instance;
+                    soundFonts = instance instanceof SynthPlayerAdapter ? instance.mediaSoundFonts : [];
+                    if (soundFonts.length === 0) {
+                        Logger.warning('AudioExport', 'The audio export is silent: no sound font is loaded');
+                    }
+                }
                 exporter = this.uiFacade.createWorkerAudioExporter(null);
                 break;
         }
@@ -4645,7 +4656,7 @@ export class AlphaTabApiBase<TSettings> {
         generator.generate();
 
         const optionsWithChannels = new AudioExportOptions();
-        optionsWithChannels.soundFonts = options.soundFonts;
+        optionsWithChannels.soundFonts = soundFonts;
         optionsWithChannels.sampleRate = options.sampleRate;
         optionsWithChannels.useSyncPoints = options.useSyncPoints;
         optionsWithChannels.masterVolume = options.masterVolume;

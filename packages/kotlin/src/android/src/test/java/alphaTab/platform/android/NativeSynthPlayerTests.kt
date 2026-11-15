@@ -494,7 +494,8 @@ class NativeSynthPlayerTests {
     fun backingTrackPlayerFollowsTheMedia() {
         val loop = NativeSynthTestLoop()
         val outputs = JavaSynthPlayerOutputFactory(loop::post) { _, _ -> null }
-        val media = NativeSynthTestBackingTrackOutput(8000.0)
+        // the media (5 s) is shorter than the song (8 s)
+        val media = NativeSynthTestBackingTrackOutput(5000.0)
         val settings = Settings()
         val player = SynthPlayerFactory.createExternalPlayer(outputs, media, settings, media.mediaEnded)
         val states = ArrayList<PlayerStateChangedEventArgs>()

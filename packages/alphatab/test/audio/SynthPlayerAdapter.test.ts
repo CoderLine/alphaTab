@@ -912,14 +912,14 @@ describe('SynthPlayerAdapterExternalClockTests', () => {
         expect(output.pauseCalls).toBeGreaterThanOrEqual(1);
         expect(rig.adapter.state).toBe(PlayerState.Paused);
 
-        // the media ended before the song: stop without finished
+        // the media ended: the sync points map its duration to the song end, the song finishes
         rig.adapter.play();
         rig.output.runPending();
         rig.adapter.onExternalMediaEnded();
         rig.output.runPending();
         expect(rig.adapter.state).toBe(PlayerState.Paused);
         expect(rig.states[rig.states.length - 1].stopped).toBe(true);
-        expect(rig.finished).toBe(0);
+        expect(rig.finished).toBe(1);
 
         rig.adapter.playbackSpeed = 2;
         rig.adapter.masterVolume = 0.5;

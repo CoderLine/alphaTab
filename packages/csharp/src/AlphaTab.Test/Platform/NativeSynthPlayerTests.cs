@@ -545,7 +545,8 @@ public class NativeSynthPlayerTests
     {
         var loop = new NativeSynthTestLoop();
         var outputs = new ManagedSynthPlayerOutputFactory(loop.Post, (_, _) => null);
-        var media = new NativeSynthTestBackingTrackOutput { BackingTrackDuration = 8000 };
+        // the media (5 s) is shorter than the song (8 s)
+        var media = new NativeSynthTestBackingTrackOutput { BackingTrackDuration = 5000 };
         var settings = new Settings();
         var player = SynthPlayerFactory.CreateExternalPlayer(outputs, media, settings, media.MediaEnded);
         var states = new List<PlayerStateChangedEventArgs>();
