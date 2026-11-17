@@ -1,7 +1,7 @@
 import { Logger } from '@coderline/alphatab/Logger';
 import { MidiPlaybackController } from '@coderline/alphatab/midi/MidiPlaybackController';
 import { Direction } from '@coderline/alphatab/model/Direction';
-import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Section } from '@coderline/alphatab/model/Section';
 
@@ -75,41 +75,55 @@ export class TefReadingList {
     private static readonly _codaTargets = [Direction.TargetCoda, Direction.TargetDoubleCoda];
 
     /**
-     * Applies the structure before the score is finished.
+     * Adds the master bars of the score with the structure of the reading list. The passages that repeats, endings
+     * and jumps cannot express are written out, and measures the list never plays get no bar. A label goes to the
+     * bar where its entry is played.
+     * @returns the TablEdit measure of every master bar.
      */
-    public static apply(score: Score, items: TefReadingListItem[], guides: TefReadingGuide[]): void {
-        const runs = TefReadingList._runs(score, items);
+    public static apply(score: Score, items: TefReadingListItem[], measureCount: number): number[] {
+        const bars: MasterBar[] = [];
+        const measures: number[] = [];
+        for (let m = 0; m < measureCount; m++) {
+            bars.push(new MasterBar());
+            measures.push(m);
+        }
+        const runs = TefReadingList._runs(measureCount, items);
+        if (runs.length > 0) {
+            TefReadingList._derive(bars, measures, runs);
+        }
+        // an entry after the end of the list labels the first bar of its measure
+        const played = TefReadingList.expand(runs);
+        let position = 0;
         for (const item of items) {
+            const bar = position < played.length ? played[position] : measures.indexOf(item.first);
             const label = item.label;
-            if (
-                label.length > 0 &&
-                label.charAt(0) !== ' ' &&
-                item.first >= 0 &&
-                item.first < score.masterBars.length
-            ) {
+            if (bar >= 0 && label.length > 0 && label.charAt(0) !== ' ') {
                 const section = new Section();
                 section.text = label.trim();
-                score.masterBars[item.first].section = section;
+                bars[bar].section = section;
+            }
+            if (position < played.length) {
+                position += Math.min(item.last, measureCount - 1) - item.first + 1;
             }
         }
-        if (runs.length === 0) {
-            TefReadingList._applyGuides(score, guides);
-            return;
+        for (const bar of bars) {
+            score.addMasterBar(bar);
         }
-        TefReadingList._derive(score.masterBars, runs);
+        return measures;
     }
 
     /**
      * Compares the playback order of the finished score with the reading list.
-     * @returns true if alphaTab plays the bars in the order of the reading list.
+     * @param measures The TablEdit measure of every master bar.
+     * @returns true if alphaTab plays the measures in the order of the reading list.
      */
-    public static verify(score: Score, items: TefReadingListItem[]): boolean {
-        const runs = TefReadingList._runs(score, items);
+    public static verify(score: Score, items: TefReadingListItem[], measureCount: number, measures: number[]): boolean {
+        const runs = TefReadingList._runs(measureCount, items);
         if (runs.length === 0) {
             return true;
         }
         const expected = TefReadingList.expand(runs);
-        const actual = TefReadingList.playbackOrder(score, expected.length * 2 + 16);
+        const actual = TefReadingList.playbackOrder(score, expected.length * 2 + 16).map(b => measures[b]);
         let same = expected.length === actual.length;
         for (let i = 0; same && i < expected.length; i++) {
             same = expected[i] === actual[i];
@@ -152,9 +166,8 @@ export class TefReadingList {
     /**
      * Validates the items and merges ranges that continue each other.
      */
-    private static _runs(score: Score, items: TefReadingListItem[]): number[][] {
+    private static _runs(barCount: number, items: TefReadingListItem[]): number[][] {
         const runs: number[][] = [];
-        const barCount = score.masterBars.length;
         for (const item of items) {
             if (item.first < 0 || item.first >= barCount || item.last < item.first) {
                 break;
@@ -166,10 +179,6 @@ export class TefReadingList {
                 runs.push([item.first, last]);
             }
         }
-        // a list which simply plays everything once needs no structure
-        if (runs.length === 1 && runs[0][0] === 0 && runs[0][1] === barCount - 1) {
-            return [];
-        }
         return runs;
     }
 
@@ -178,12 +187,19 @@ export class TefReadingList {
      * Before a jump and after a coda playback is normal: going back becomes a repeat, or a D.C./D.S. when a repeat
      * cannot express it. After a jump repeats play only their final pass, so skipping the first ending needs no
      * marking, any other skip forward is the To Coda and its coda, and the end of the list is the Fine.
+     * Where none of them expresses the list, the bars still to be played are written out, so the runs stay the
+     * bars played in order.
+     * @param measures The TablEdit measure of every bar, kept in step with the bars.
      */
-    private static _derive(bars: MasterBar[], runs: number[][]): void {
+    private static _derive(bars: MasterBar[], measures: number[], runs: number[][]): void {
         const passes: TefJumpPass[] = [];
         let pass: TefJumpPass | null = null;
         let furthest = -1;
         let lastRepeatEnd = -1;
+        if (runs[0][0] > 0) {
+            // the list starts late
+            TefReadingList._writeOut(bars, measures, runs, 0, -1);
+        }
         let i = 0;
         while (i < runs.length) {
             const last = runs[i][1];
@@ -198,6 +214,8 @@ export class TefReadingList {
                 if (pass && last < bars.length - 1) {
                     bars[last].addDirection(Direction.TargetFine);
                     TefReadingList._replaceJump(bars[pass.jump], Direction.TargetFine);
+                } else if (last === furthest) {
+                    TefReadingList._writeOut(bars, measures, runs, i + 1, last);
                 }
                 break;
             }
@@ -214,7 +232,10 @@ export class TefReadingList {
             }
 
             if (nextFirst > last) {
-                // skipping bars without a jump cannot be expressed
+                // bars skipped without a jump are dropped
+                if (last === furthest) {
+                    TefReadingList._writeOut(bars, measures, runs, i + 1, last);
+                }
                 i++;
                 continue;
             }
@@ -228,9 +249,98 @@ export class TefReadingList {
                 }
             }
 
-            pass = TefReadingList._addJump(bars, passes, last, nextFirst);
+            if (
+                TefReadingList._canJump(bars, passes, runs, i) ||
+                last !== furthest ||
+                !TefReadingList._writeOut(bars, measures, runs, i + 1, last)
+            ) {
+                pass = TefReadingList._addJump(bars, passes, last, nextFirst);
+            }
             i++;
         }
+    }
+
+    /**
+     * Whether a D.C. or D.S. at the end of the run at the given index plays the runs that follow: a bar jumps only
+     * once, and as repeats play only their final pass after the jump, the pass can neither go back nor play a first
+     * ending before its To Coda or the end of the list.
+     */
+    private static _canJump(bars: MasterBar[], passes: TefJumpPass[], runs: number[][], i: number): boolean {
+        if (passes.some(p => p.jump === runs[i][1])) {
+            return false;
+        }
+        for (let k = i + 1; k < runs.length; k++) {
+            for (let b = runs[k][0]; b <= runs[k][1]; b++) {
+                if (bars[b].alternateEndings === TefReadingList._firstEnding) {
+                    return false;
+                }
+            }
+            if (k + 1 >= runs.length) {
+                return true;
+            }
+            const nextFirst = runs[k + 1][0];
+            if (nextFirst <= runs[k][1]) {
+                return false;
+            }
+            if (!TefReadingList._isFirstEnding(bars, runs[k][1] + 1, nextFirst)) {
+                return true;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Writes the bars played by the runs from the given index on after the given bar, which must be the furthest bar
+     * played, and drops the bars after it. The written bars hold the bars played once each, in order. A run moves
+     * onto them if it starts at or after the first bar of the run at the given index and either plays beyond the given
+     * bar or comes before the first run that does; all other runs keep their bars.
+     * @returns false if a run that keeps its bars plays bars after the given bar, nothing is changed then.
+     */
+    private static _writeOut(
+        bars: MasterBar[],
+        measures: number[],
+        runs: number[][],
+        from: number,
+        after: number
+    ): boolean {
+        const first = from < runs.length ? runs[from][0] : bars.length;
+        const moves: boolean[] = [];
+        const plays = new Array<boolean>(bars.length).fill(false);
+        let beyond = false;
+        for (let k = from; k < runs.length; k++) {
+            const move = runs[k][0] >= first && (!beyond || runs[k][1] > after);
+            if (!move && runs[k][1] > after) {
+                return false;
+            }
+            beyond = beyond || runs[k][1] > after;
+            moves.push(move);
+            if (move) {
+                for (let b = runs[k][0]; b <= runs[k][1]; b++) {
+                    plays[b] = true;
+                }
+            }
+        }
+        const moved: number[] = [];
+        const written: number[] = [];
+        for (let b = 0; b < bars.length; b++) {
+            moved.push(after + 1 + written.length);
+            if (plays[b]) {
+                written.push(measures[b]);
+            }
+        }
+        bars.splice(after + 1, bars.length - after - 1);
+        measures.splice(after + 1, measures.length - after - 1);
+        for (const measure of written) {
+            bars.push(new MasterBar());
+            measures.push(measure);
+        }
+        for (let k = from; k < runs.length; k++) {
+            if (moves[k - from]) {
+                runs[k][0] = moved[runs[k][0]];
+                runs[k][1] = moved[runs[k][1]];
+            }
+        }
+        return true;
     }
 
     /**
@@ -271,14 +381,12 @@ export class TefReadingList {
             if (k + 1 < runs.length && runs[k + 1][0] === nextFirst && runs[k + 1][1] > last) {
                 passes++;
                 k++;
-                runs[k][0] = last + 1;
             }
             bars[last].repeatCount = passes;
             return k;
         }
         // the second pass continues after the repeat
         bars[last].repeatCount = 2;
-        runs[i + 1][0] = last + 1;
         return i + 1;
     }
 
@@ -473,7 +581,7 @@ export class TefReadingList {
     /**
      * Without a reading list, the graphical repeat signs are shown as they are.
      */
-    private static _applyGuides(score: Score, guides: TefReadingGuide[]): void {
+    public static applyGuides(score: Score, guides: TefReadingGuide[]): void {
         for (const guide of guides) {
             if (guide.bar >= score.masterBars.length) {
                 continue;

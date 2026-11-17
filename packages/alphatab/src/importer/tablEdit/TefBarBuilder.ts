@@ -491,12 +491,22 @@ export class TefBarBuilder {
      * Applies the lyrics block: sections are lines starting with '>' and the track letter. TablEdit shows only
      * the first section of a track. Each verse has its own lyrics line, and syllables beyond the last note continue
      * from the first note on a line after all verses, so that the verse lines stay aligned. The texts starting with '>'
-     * go on the line below the last verse.
+     * go on the line below the last verse. The syllables fall on the measures in the order of the file, and every bar of a measure gets them.
+     * @param measures The TablEdit measure of every bar.
      */
-    public applyLyrics(text: string): void {
+    public applyLyrics(text: string, measures: number[]): void {
         const sections = `\n${text}`.split(TefBarBuilder._lyricsSectionStart);
         const applied = new Set<number>();
         const textLines = new Map<number, number>();
+        const firstBars: number[] = [];
+        for (let b = 0; b < measures.length; b++) {
+            while (firstBars.length <= measures[b]) {
+                firstBars.push(-1);
+            }
+            if (firstBars[measures[b]] < 0) {
+                firstBars[measures[b]] = b;
+            }
+        }
         for (let s = 1; s < sections.length; s++) {
             const section = sections[s];
             if (section.length === 0) {
@@ -520,10 +530,10 @@ export class TefBarBuilder {
                     verses[verses.length - 1] += ` ${line}`;
                 }
             }
-            const track = this._tracks[trackIndex].track;
+            const bars = this._tracks[trackIndex].track.staves[0].bars;
             const beats: Beat[] = [];
-            for (const bar of track.staves[0].bars) {
-                const voice = bar.voices.find(v => v.beats.length > 0);
+            for (const b of firstBars) {
+                const voice = b >= 0 ? bars[b].voices.find(v => v.beats.length > 0) : undefined;
                 if (voice) {
                     for (const beat of voice.beats) {
                         beats.push(beat);
@@ -535,6 +545,11 @@ export class TefBarBuilder {
                 overflowLine = TefBarBuilder._applySyllables(beats, 0, v, verses[v], overflowLine);
             }
             textLines.set(trackIndex, verses.length);
+            for (let b = 0; b < bars.length; b++) {
+                if (firstBars[measures[b]] !== b) {
+                    TefBarBuilder._copyLyrics(bars[firstBars[measures[b]]], bars[b]);
+                }
+            }
         }
         for (const lyricText of this._lyricTexts) {
             const beats = lyricText.beat.voice.beats;
@@ -546,6 +561,26 @@ export class TefBarBuilder {
                 lyricText.text,
                 -1
             );
+        }
+    }
+
+    /**
+     * Gives the beats of a bar the syllables, and the chord names given in the lyrics, of a bar of the same measure.
+     */
+    private static _copyLyrics(source: Bar, target: Bar): void {
+        const from = source.voices.find(v => v.beats.length > 0);
+        const to = target.voices.find(v => v.beats.length > 0);
+        if (!from || !to) {
+            return;
+        }
+        for (let i = 0; i < from.beats.length && i < to.beats.length; i++) {
+            const beat = from.beats[i];
+            if (beat.lyrics) {
+                to.beats[i].lyrics = beat.lyrics.slice();
+            }
+            if (beat.chordId && !to.beats[i].chordId) {
+                to.beats[i].chordId = beat.chordId;
+            }
         }
     }
 
@@ -1052,11 +1087,18 @@ export class TefBarBuilder {
      * The bar the given grid position falls into.
      */
     public barOf(position: number): number {
+        return TefBarBuilder.measureAt(this._measureStarts, position);
+    }
+
+    /**
+     * The index of the measure holding the grid position, given the ascending grid starts of the measures.
+     */
+    public static measureAt(starts: number[], position: number): number {
         let lo = 0;
-        let hi = this._measureStarts.length - 1;
+        let hi = starts.length - 1;
         while (lo < hi) {
             const mid = (lo + hi + 1) >> 1;
-            if (this._measureStarts[mid] <= position) {
+            if (starts[mid] <= position) {
                 lo = mid;
             } else {
                 hi = mid - 1;

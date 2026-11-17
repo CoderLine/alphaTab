@@ -2676,7 +2676,7 @@ describe('TablEditImporterTest', () => {
                 item.last = range[1] - 1;
                 return item;
             });
-            expect(TefReadingList.verify(score, items)).toBe(true);
+            expect(TefReadingList.verify(score, items, 8, range(0, 7))).toBe(true);
             // a label starting with a space is hidden
             expect(score.masterBars.map(m => m.section?.text ?? null)).toEqual([
                 'Intro',
@@ -3109,7 +3109,10 @@ describe('TablEditImporterTest', () => {
                     return item;
                 });
                 expect(TefReadingList.playbackOrder(score, 1000), name).toEqual(s.alphaTab ?? s.tablEdit);
-                expect(TefReadingList.verify(score, items), name).toBe(s.alphaTab === undefined);
+                expect(
+                    TefReadingList.verify(score, items, score.masterBars.length, range(0, score.masterBars.length - 1)),
+                    name
+                ).toBe(s.alphaTab === undefined);
 
                 const repeatCount = s.repeatCount ? new Map(s.repeatCount) : new Map<number, number>();
                 const endings = s.endings ? new Map(s.endings) : new Map<number, number>();

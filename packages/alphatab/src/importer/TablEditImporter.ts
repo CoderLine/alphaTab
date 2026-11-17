@@ -14,7 +14,7 @@ import { Clef } from '@coderline/alphatab/model/Clef';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
-import { BeamingRules, MasterBar } from '@coderline/alphatab/model/MasterBar';
+import { BeamingRules, type MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Score } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
@@ -62,6 +62,18 @@ export class TablEditImporter extends ScoreImporter {
     private _cells: TefCell[] = [];
     private _lyrics: string = '';
     private _readingList: TefReadingListItem[] = [];
+    /**
+     * The TablEdit measure of every master bar.
+     */
+    private _measures: number[] = [];
+    /**
+     * The grid position of every TablEdit measure in the file.
+     */
+    private _fileStarts: number[] = [];
+    /**
+     * For every TablEdit measure, the grid offset from its cells in the file to each of its bars.
+     */
+    private _cellShifts: number[][] = [];
     private _measureStarts: number[] = [];
     private _measureSizes: number[] = [];
     private _length: number = 0;
@@ -95,6 +107,7 @@ export class TablEditImporter extends ScoreImporter {
 
         this._score = new Score();
         this._readInformation();
+        this._readingList = this._readReadingList(d.u32(128));
         this._readMeasures(d.u32(92));
         this._readInstruments(d.u32(96));
         this._cells = this._readContents(d.u32(60));
@@ -105,10 +118,9 @@ export class TablEditImporter extends ScoreImporter {
         builder.chords = this._readChords(d.u32(88));
         builder.version = version;
         this._lyrics = this._readString(d.u32(80));
-        this._readingList = this._readReadingList(d.u32(128));
         builder.pickupBars = this._pickupBars;
         builder.build(this._cells);
-        builder.applyLyrics(this._lyrics);
+        builder.applyLyrics(this._lyrics, this._measures);
 
         for (const info of this._tracks) {
             const bars = info.track.staves[0].bars;
@@ -119,16 +131,14 @@ export class TablEditImporter extends ScoreImporter {
         }
 
         const readingList = this._readingList;
-        TefReadingList.apply(
-            this._score,
-            readingList,
-            readingList.length > 0 ? [] : TablEditImporter._readGuides(this._cells, builder)
-        );
+        if (readingList.length === 0) {
+            TefReadingList.applyGuides(this._score, TablEditImporter._readGuides(this._cells, builder));
+        }
 
         ModelUtils.consolidate(this._score);
         this._score.finish(this.settings);
         this._score.rebuildRepeatGroups();
-        TefReadingList.verify(this._score, readingList);
+        TefReadingList.verify(this._score, readingList, this._fileStarts.length, this._measures);
         return this._score;
     }
 
@@ -170,26 +180,32 @@ export class TablEditImporter extends ScoreImporter {
             throw new FormatError('TablEdit file without measures');
         }
         TefBinary.ensureLoopBoundary(count, TablEditImporter._maxMeasureCount, 'measure count');
-        let p = offset + 8;
-        for (let i = 0; i < count; i++) {
+        const records = offset + 8;
+        for (let m = 0; m < count; m++) {
+            this._fileStarts.push(this._length);
+            this._cellShifts.push([]);
+            this._length += this._measureSize(records + m * recordSize);
+        }
+        this._measures = TefReadingList.apply(this._score, this._readingList, count);
+        let start = 0;
+        for (let i = 0; i < this._measures.length; i++) {
+            const measure = this._measures[i];
+            const p = records + measure * recordSize;
             const denominator = d.u8(p + 4) > 0 ? d.u8(p + 4) : 4;
             const numerator = d.u8(p + 5) > 0 ? d.u8(p + 5) : 4;
-            let size = (64 / denominator) * numerator;
-            if (size <= 0 || size > 1024 || size !== Math.floor(size)) {
-                size = 64;
-            }
+            const size = this._measureSize(p);
             const flags = d.u8(p);
-            const masterBar = new MasterBar();
+            const masterBar = this._score.masterBars[i];
             masterBar.timeSignatureNumerator = numerator;
             masterBar.timeSignatureDenominator = denominator;
             if ((flags & TablEditImporter._minorFlag) !== 0) {
                 this._minorBars.add(i);
             }
-            this._score.addMasterBar(masterBar);
             this._keys.push(d.s8(p + 2));
-            this._measureStarts.push(this._length);
+            this._measureStarts.push(start);
             this._measureSizes.push(size);
-            this._length += size;
+            this._cellShifts[measure].push(start - this._fileStarts[measure]);
+            start += size;
             if ((flags & TablEditImporter._pickupFlag) !== 0) {
                 masterBar.isAnacrusis = true;
                 this._pickupBars.add(i);
@@ -201,8 +217,17 @@ export class TablEditImporter extends ScoreImporter {
                     (flags & TablEditImporter._halfBarBeamingFlag) !== 0
                 );
             }
-            p += recordSize;
         }
+    }
+
+    /**
+     * The number of grid cells of the measure whose record starts at the given offset.
+     */
+    private _measureSize(p: number): number {
+        const denominator = this._data.u8(p + 4) > 0 ? this._data.u8(p + 4) : 4;
+        const numerator = this._data.u8(p + 5) > 0 ? this._data.u8(p + 5) : 4;
+        const size = (64 / denominator) * numerator;
+        return size <= 0 || size > 1024 || size !== Math.floor(size) ? 64 : size;
     }
 
     /**
@@ -445,12 +470,18 @@ export class TablEditImporter extends ScoreImporter {
             }
             TefBinary.ensureLoopBoundary(cells.length, TablEditImporter._maxCellCount, 'cell count');
             const slot = Math.floor(location / 8);
-            const cell = new TefCell();
-            cell.position = Math.floor(slot / this._totalStrings);
-            cell.row = slot % this._totalStrings;
-            cell.data = this._data.bytes.subarray(p + 4, p + TablEditImporter._cellSize);
-            if (cell.position < this._length) {
-                cells.push(cell);
+            const position = Math.floor(slot / this._totalStrings);
+            const data = this._data.bytes.subarray(p + 4, p + TablEditImporter._cellSize);
+            if (position < this._length) {
+                // an extension belongs to the cell before it, which may end the previous measure
+                const owner = data[0] === TefCell.extensionMarker ? position - 1 : position;
+                for (const shift of this._cellShifts[TefBarBuilder.measureAt(this._fileStarts, owner)]) {
+                    const cell = new TefCell();
+                    cell.position = position + shift;
+                    cell.row = slot % this._totalStrings;
+                    cell.data = data;
+                    cells.push(cell);
+                }
             }
             p += TablEditImporter._cellSize;
         }
