@@ -16,7 +16,7 @@ alphaTab reads `.tef` files saved by TablEdit 3. Files of TablEdit 1 and 2 are n
 **Compatibility Level:** New, tested against the MIDI and MusicXML exports of TablEdit itself.
 
 TablEdit stores the notes on a fine time grid instead of in beats. alphaTab rebuilds beats and voices from that grid: notes of different length that sound together are placed in additional voices.
-The playback order of a TablEdit file comes from its reading list. alphaTab expresses it through repeats, alternate endings and jump directions, and logs a warning when an order cannot be expressed exactly.
+The playback order of a TablEdit file comes from its reading list. alphaTab expresses it through repeats, alternate endings and jump directions, and writes out the passages these cannot express.
 
 ## Feature Table
 
@@ -850,6 +850,18 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               render={[FeatureStatus.Supported]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Supported]} />
+        <FileFormatFeatureRow feature="Verse numbers (take the first note of the verse)"
+                              model={[FeatureStatus.Supported]}
+                              reading={[FeatureStatus.Supported]}
+                              render={[FeatureStatus.Supported]}
+                              audio={[FeatureStatus.Ignored]}
+                              tex={[FeatureStatus.Supported]} />
+        <FileFormatFeatureRow feature="Syllables beyond the last note (continued from the first note on an extra line)"
+                              model={[FeatureStatus.Supported]}
+                              reading={[FeatureStatus.Supported]}
+                              render={[FeatureStatus.Partial, "", "alphaTab puts these lines after all verses so that the verse lines stay aligned, TablEdit shows each directly below its verse"]}
+                              audio={[FeatureStatus.Ignored]}
+                              tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Space, hyphen and extender characters"
                               model={[FeatureStatus.Partial, "", "The extender line is not drawn, alphaTab has no extenders"]}
                               reading={[FeatureStatus.Supported]}
@@ -896,11 +908,23 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               audio={[FeatureStatus.Supported]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Orders that repeat signs cannot express"
-                              model={[FeatureStatus.NotSupported, "", "alphaTab plays the closest structure and logs a warning. After a D.C. or D.S. alphaTab plays every repeat once until the coda, so sections that the reading list repeats again after a jump are played once. alphaTab also cannot start playback after the first bar, skip bars without a jump, or stop before the last bar without a jump (it plays on to the end)"]}
-                              reading={[FeatureStatus.Partial, "", "alphaTab plays the closest structure and logs a warning. After a D.C. or D.S. alphaTab plays every repeat once until the coda, so sections that the reading list repeats again after a jump are played once. alphaTab also cannot start playback after the first bar, skip bars without a jump, or stop before the last bar without a jump (it plays on to the end)"]}
-                              render={[FeatureStatus.Partial, "", "alphaTab plays the closest structure and logs a warning. After a D.C. or D.S. alphaTab plays every repeat once until the coda, so sections that the reading list repeats again after a jump are played once. alphaTab also cannot start playback after the first bar, skip bars without a jump, or stop before the last bar without a jump (it plays on to the end)"]}
-                              audio={[FeatureStatus.Partial, "", "alphaTab plays the closest structure and logs a warning. After a D.C. or D.S. alphaTab plays every repeat once until the coda, so sections that the reading list repeats again after a jump are played once. alphaTab also cannot start playback after the first bar, skip bars without a jump, or stop before the last bar without a jump (it plays on to the end)"]}
-                              tex={[FeatureStatus.NotSupported, "", "alphaTab plays the closest structure and logs a warning. After a D.C. or D.S. alphaTab plays every repeat once until the coda, so sections that the reading list repeats again after a jump are played once. alphaTab also cannot start playback after the first bar, skip bars without a jump, or stop before the last bar without a jump (it plays on to the end)"]} />
+                              model={[FeatureStatus.Partial, "", "Written out: alphaTab has no playback order apart from its bars, so the passages are repeated as bars in the order they are played, with repeats, endings and jumps where they suffice. Bar numbers count the written bars, measures the reading list never plays are left out, and texts, tempo changes and chords are shown on every copy of their measure"]}
+                              reading={[FeatureStatus.Supported]}
+                              render={[FeatureStatus.Partial, "", "Written out: alphaTab has no playback order apart from its bars, so the passages are repeated as bars in the order they are played, with repeats, endings and jumps where they suffice. Bar numbers count the written bars, measures the reading list never plays are left out, and texts, tempo changes and chords are shown on every copy of their measure"]}
+                              audio={[FeatureStatus.Supported]}
+                              tex={[FeatureStatus.Partial, "", "Written out: alphaTab has no playback order apart from its bars, so the passages are repeated as bars in the order they are played, with repeats, endings and jumps where they suffice. Bar numbers count the written bars, measures the reading list never plays are left out, and texts, tempo changes and chords are shown on every copy of their measure"]} />
+        <FileFormatFeatureRow feature="Labels of written-out passages (on the bar where the entry is played)"
+                              model={[FeatureStatus.Supported]}
+                              reading={[FeatureStatus.Supported]}
+                              render={[FeatureStatus.Supported]}
+                              audio={[FeatureStatus.Ignored]}
+                              tex={[FeatureStatus.Supported]} />
+        <FileFormatFeatureRow feature="Lyrics of written-out passages (the same syllables on every copy of a measure)"
+                              model={[FeatureStatus.Partial, "", "A measure that the reading list never plays is left out with its notes, while TablEdit still gives them syllables, so when it comes before measures with lyrics, the syllables after it fall on earlier notes"]}
+                              reading={[FeatureStatus.Partial, "", "A measure that the reading list never plays is left out with its notes, while TablEdit still gives them syllables, so when it comes before measures with lyrics, the syllables after it fall on earlier notes"]}
+                              render={[FeatureStatus.Partial, "", "A measure that the reading list never plays is left out with its notes, while TablEdit still gives them syllables, so when it comes before measures with lyrics, the syllables after it fall on earlier notes"]}
+                              audio={[FeatureStatus.Ignored]}
+                              tex={[FeatureStatus.Partial, "", "A measure that the reading list never plays is left out with its notes, while TablEdit still gives them syllables, so when it comes before measures with lyrics, the syllables after it fall on earlier notes"]} />
         <FileFormatFeatureRow feature="Labels"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
