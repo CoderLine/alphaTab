@@ -7,6 +7,8 @@ import { UnsupportedFormatError } from '@coderline/alphatab/importer/Unsupported
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { OverflowError } from '@coderline/alphatab/io/IReadable';
+import { Logger } from '@coderline/alphatab/Logger';
+import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
@@ -41,6 +43,7 @@ import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
 import { TestPlatform } from 'test/TestPlatform';
+import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -62,7 +65,10 @@ interface ReadingListStructure {
     file?: string;
     list: [number, number][];
     tablEdit: number[];
-    alphaTab?: number[];
+    /**
+     * The TablEdit measures of the bars when the list is written out.
+     */
+    written?: number[];
     repeatStart?: number[];
     repeatCount?: [number, number][];
     endings?: [number, number][];
@@ -2604,13 +2610,22 @@ describe('TablEditImporterTest', () => {
         [['m5d', 'v2m5d']]
     ];
 
+    /**
+     * The TablEdit measures of the written bars of reading-list-written-out.tef, derived by hand from the
+     * write-out rule. Its list plays the runs 1-2, 1-4, 1-2, 1-6. A repeat of 1-2 on the measures of the file
+     * expresses 1-2, 1-4. Going back from 4 to 1 would need a D.C., whose pass plays 1-2 and then has to go back
+     * again, which a pass after a jump cannot. So the runs 1-2, 1-6 are written after measure 4, on measures 1-6
+     * with a repeat of 1-2, and the measures 5-6 after measure 4 in the file are dropped.
+     */
+    const writtenOutMeasures = [0, 1, 2, 3, 0, 1, 2, 3, 4, 5];
+
     it('lyrics-lines', async () => {
         const score = await load('reading-list-written-out');
-        for (let m = 0; m < writtenOutLyrics.length; m++) {
+        for (let b = 0; b < writtenOutMeasures.length; b++) {
             expect(
-                beats(score, m).map(b => b.lyrics),
-                `measure ${m + 1}`
-            ).toEqual(writtenOutLyrics[m]);
+                beats(score, b).map(x => x.lyrics),
+                `bar ${b + 1}`
+            ).toEqual(writtenOutLyrics[writtenOutMeasures[b]]);
         }
     });
 
@@ -2655,6 +2670,118 @@ describe('TablEditImporterTest', () => {
         async function withReadingList(entries: [number, number][], file: string): Promise<Score> {
             return readBytes(withBlock(await loadData(file), readingListPointer, readingListBlock(entries)));
         }
+
+        describe('reading-list-written-out', () => {
+            // as entered: [string, fret] of the notes of each measure, 2:0 tied to 1:48
+            const measureNotes = [
+                [
+                    [6, 1],
+                    [6, 2],
+                    [6, 3],
+                    [6, 4]
+                ],
+                [
+                    [6, 4],
+                    [6, 6],
+                    [6, 7],
+                    [6, 8]
+                ],
+                [
+                    [5, 1],
+                    [5, 2],
+                    [5, 3],
+                    [5, 4]
+                ],
+                [
+                    [5, 5],
+                    [5, 6],
+                    [5, 7],
+                    [5, 8]
+                ],
+                [
+                    [4, 1],
+                    [4, 2],
+                    [4, 3],
+                    [4, 4]
+                ],
+                [[4, 5]]
+            ];
+
+            it('written-bars', async () => {
+                const score = await load('reading-list-written-out');
+                expect(score.masterBars.length).toBe(writtenOutMeasures.length);
+                for (let b = 0; b < writtenOutMeasures.length; b++) {
+                    expect(
+                        beats(score, b).map(x => [single(x).string, single(x).fret]),
+                        `bar ${b + 1}`
+                    ).toEqual(measureNotes[writtenOutMeasures[b]]);
+                }
+                // repeats of 1-2 in both segments, no endings or jumps
+                expect(score.masterBars.map(m => m.isRepeatStart)).toEqual([
+                    true,
+                    false,
+                    false,
+                    false,
+                    true,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false
+                ]);
+                expect(score.masterBars.map(m => m.repeatCount)).toEqual([0, 2, 0, 0, 0, 2, 0, 0, 0, 0]);
+                expect(score.masterBars.every(m => m.alternateEndings === 0 && directionsOf(m).length === 0)).toBe(
+                    true
+                );
+            });
+
+            it('playback-order', async () => {
+                const logger = new WarningCollectingLogger();
+                const previousLogger = Logger.log;
+                const previousLogLevel = Logger.logLevel;
+                Logger.log = logger;
+                Logger.logLevel = LogLevel.Info;
+                try {
+                    const score = await load('reading-list-written-out');
+                    expect(logger.warnings.join('\n')).toBe('');
+                    // the expanded reading list 1-2, 1-2, 3-4, 1-2, 1-2, 3-4, 5-6
+                    expect(TefReadingList.playbackOrder(score, 100).map(b => writtenOutMeasures[b])).toEqual([
+                        0, 1, 0, 1, 2, 3, 0, 1, 0, 1, 2, 3, 4, 5
+                    ]);
+                } finally {
+                    Logger.log = previousLogger;
+                    Logger.logLevel = previousLogLevel;
+                }
+            });
+
+            it('labels', async () => {
+                // each label on the written bar where its entry is played; ' hidden' (bar 7) has a leading space
+                const score = await load('reading-list-written-out');
+                expect(score.masterBars.map(m => (m.section ? m.section.text : null))).toEqual([
+                    'Verse',
+                    null,
+                    'Chorus',
+                    null,
+                    'Again',
+                    null,
+                    null,
+                    null,
+                    'Outro',
+                    null
+                ]);
+            });
+
+            it('ties', async () => {
+                const score = await load('reading-list-written-out');
+                for (let b = 0; b < writtenOutMeasures.length; b++) {
+                    if (writtenOutMeasures[b] === 1) {
+                        const note = single(beats(score, b)[0]);
+                        expect(note.isTieDestination, `bar ${b + 1}`).toBe(true);
+                        expect(note.tieOrigin, `bar ${b + 1}`).toBe(single(beats(score, b - 1)[3]));
+                    }
+                }
+            });
+        });
 
         it('reading-list-labels', async () => {
             const score = await load('reading-list');
@@ -2943,17 +3070,17 @@ describe('TablEditImporterTest', () => {
                     [4, 8]
                 ],
                 tablEdit: [0, 1, ...range(3, 7)],
-                alphaTab: range(0, 7)
+                written: [0, 1, ...range(3, 7)]
             },
             'S13 late start': {
                 list: [[2, 8]],
                 tablEdit: range(1, 7),
-                alphaTab: range(0, 7)
+                written: range(1, 7)
             },
             'S14 early stop': {
                 list: [[1, 4]],
                 tablEdit: range(0, 3),
-                alphaTab: range(0, 7)
+                written: range(0, 3)
             },
             'S15 invalid entry ends the list': {
                 list: [
@@ -2963,7 +3090,7 @@ describe('TablEditImporterTest', () => {
                     [3, 8]
                 ],
                 tablEdit: [0, 1, 0, 1],
-                alphaTab: [0, 1, 0, 1, ...range(2, 7)],
+                written: [0, 1],
                 repeatStart: [0],
                 repeatCount: [[1, 2]]
             },
@@ -3108,11 +3235,17 @@ describe('TablEditImporterTest', () => {
                     item.last = entry[1] - 1;
                     return item;
                 });
-                expect(TefReadingList.playbackOrder(score, 1000), name).toEqual(s.alphaTab ?? s.tablEdit);
+                // reading-list-voltas.tef has 8 measures, measure m holds fret m + 1
+                const measureCount = s.file ? score.masterBars.length : 8;
+                const measures = score.masterBars.map(m =>
+                    s.written ? single(beats(score, m.index)[0]).fret - 1 : m.index
+                );
+                expect(measures, name).toEqual(s.written ?? range(0, measureCount - 1));
                 expect(
-                    TefReadingList.verify(score, items, score.masterBars.length, range(0, score.masterBars.length - 1)),
+                    TefReadingList.playbackOrder(score, 1000).map(b => measures[b]),
                     name
-                ).toBe(s.alphaTab === undefined);
+                ).toEqual(s.tablEdit);
+                expect(TefReadingList.verify(score, items, measureCount, measures), name).toBe(true);
 
                 const repeatCount = s.repeatCount ? new Map(s.repeatCount) : new Map<number, number>();
                 const endings = s.endings ? new Map(s.endings) : new Map<number, number>();
