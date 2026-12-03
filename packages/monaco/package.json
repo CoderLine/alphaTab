@@ -35,12 +35,12 @@
         "@coderline/alphatab": "^1.10.0",
         "@coderline/alphatab-language-server": "^1.10.0",
         "monaco-editor": "^0.58.0",
-        "vscode-languageserver": "^11.0.0",
+        "vscode-languageserver": "^11.0.2",
         "vscode-languageserver-protocol": "^3.18.4",
         "vscode-languageserver-textdocument": "^1.0.15",
         "vscode-languageserver-types": "^3.17.5",
         "vscode-oniguruma": "^2.0.1",
-        "vscode-textmate": "^9.3.2"
+        "vscode-textmate": "^9.4.0"
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.4",
