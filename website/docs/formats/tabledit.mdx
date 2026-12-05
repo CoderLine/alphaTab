@@ -369,9 +369,9 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Slide"
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.Supported]}
+                              reading={[FeatureStatus.Supported, "", "As in TablEdit playback, a slide leads into the next note on its string only if that note starts where the slide ends, else it slides out downwards (TablEdit still draws the line to the next note). A thumb or finger stroke on that note strikes it again"]}
                               render={[FeatureStatus.Supported]}
-                              audio={[FeatureStatus.Partial, "", "alphaTab glides continuously, TablEdit steps through the frets"]}
+                              audio={[FeatureStatus.Partial, "", "alphaTab glides continuously, TablEdit steps through the frets. A slide at the end of the bar before alternate endings leads only into the next bar of the score, so alphaTab strikes the first note of the other endings, where TablEdit slides into it"]}
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Slide from or to nowhere"
                               model={[FeatureStatus.Supported]}

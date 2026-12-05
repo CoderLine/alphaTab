@@ -1735,7 +1735,7 @@ export class TefBarBuilder {
             hasParameterByte = true;
         }
 
-        TefBarBuilder._applyEffect(beat, note, e, unit, effect, parameter, hasParameterByte);
+        this._applyEffect(beat, note, e, unit, effect, parameter, hasParameterByte);
         switch (combination) {
             case 3:
                 TefBarBuilder._applyBrush(
@@ -1751,7 +1751,7 @@ export class TefBarBuilder {
                 note.harmonicValue = 12;
                 break;
             default:
-                TefBarBuilder._applyEffect(
+                this._applyEffect(
                     beat,
                     note,
                     e,
@@ -1818,7 +1818,7 @@ export class TefBarBuilder {
         }
     }
 
-    private static _applyEffect(
+    private _applyEffect(
         beat: Beat,
         note: Note,
         e: TefEvent,
@@ -1833,9 +1833,14 @@ export class TefBarBuilder {
                 note.isHammerPullOrigin = true;
                 break;
             case 3:
-                // the destination is only struck again when it carries a pick stroke
-                note.slideOutType =
-                    e.next && TefBarBuilder._hasPickStroke(e.next) ? SlideOutType.Shift : SlideOutType.Legato;
+                // TablEdit slides out downwards unless the next note starts where the slide ends
+                if (!this._isFollowedDirectly(e)) {
+                    note.slideOutType = SlideOutType.OutDown;
+                } else {
+                    note.slideOutType = TefBarBuilder._hasFingerStroke(e.next!)
+                        ? SlideOutType.Shift
+                        : SlideOutType.Legato;
+                }
                 break;
             case 4:
                 TefBarBuilder._addBend(note, Math.max(1, parameter & 0x0f), false);
@@ -1930,8 +1935,30 @@ export class TefBarBuilder {
         beat.brushDuration = speed * TefBarBuilder._strumTicksPerSpeed * Math.max(0, unit.events.length - 1);
     }
 
-    private static _hasPickStroke(e: TefEvent): boolean {
-        return TefBarBuilder._pickStrokeOf(e.cell.data[6]) !== PickStroke.None;
+    /**
+     * Whether the next note on the string of the event starts where the event ends.
+     */
+    private _isFollowedDirectly(e: TefEvent): boolean {
+        const next = e.next;
+        if (!next) {
+            return false;
+        }
+        if (next.bar === e.bar) {
+            return next.realStart === e.realEnd;
+        }
+        return (
+            next.bar === e.bar + 1 &&
+            next.realStart === 0 &&
+            e.realEnd === this._measureSizes[e.bar] * TefBarBuilder.subUnitsPerCell
+        );
+    }
+
+    /**
+     * Whether the note is struck with the thumb or another finger, which TablEdit plays as a new attack after a slide.
+     */
+    private static _hasFingerStroke(e: TefEvent): boolean {
+        const stroke = e.cell.data[6] >> 5;
+        return stroke === 1 || stroke === 2;
     }
 
     private static _pickStrokeOf(value: number): PickStroke {

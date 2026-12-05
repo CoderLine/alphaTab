@@ -1197,13 +1197,13 @@ describe('TablEditImporterTest', () => {
             expect(bar1[0].hammerPullDestination).toBe(bar1[1]);
             expect(bar1[2].hammerPullDestination).toBe(bar1[3]);
 
-            // a slide whose target carries a pick stroke strikes the target again
+            // a pick stroke on the slide target keeps the slide legato
             const bar2 = beats(score, 1);
             expect(bar2.map(b => single(b).fret)).toEqual([5, 7, 5, 7]);
             expect(bar2.map(b => single(b).slideOutType)).toEqual([
                 SlideOutType.Legato,
                 SlideOutType.None,
-                SlideOutType.Shift,
+                SlideOutType.Legato,
                 SlideOutType.None
             ]);
             expect(bar2.map(b => b.pickStroke)).toEqual([
@@ -1327,6 +1327,57 @@ describe('TablEditImporterTest', () => {
             expect(single(bar3[2]).isGhost).toBe(true);
             expect(single(bar3[2]).slideOutType).toBe(SlideOutType.None);
             expectNoNoteEffect(bar3[3]);
+        });
+
+        it('slides', async () => {
+            // string 2 in eighths: a slide connects only to a note starting where it ends, a thumb or other-finger
+            // stroke on that note strikes it again, a gap (empty eighth or rest) makes a slide out downwards
+            const score = await load('slides');
+            const notes: Note[] = [];
+            for (const bar of score.tracks[0].staves[0].bars) {
+                for (const b of bar.voices[0].beats) {
+                    notes.push(...b.notes);
+                }
+            }
+            expect(notes.map(n => n.fret)).toEqual([2, 4, 5, 7, 8, 10, 11, 13, 12, 14, 1, 3, 6, 9, 15, 17]);
+            expect(notes.map(n => n.slideOutType)).toEqual([
+                SlideOutType.Legato,
+                SlideOutType.None,
+                SlideOutType.OutDown,
+                SlideOutType.None,
+                SlideOutType.OutDown,
+                SlideOutType.None,
+                SlideOutType.Shift,
+                SlideOutType.None,
+                SlideOutType.Shift,
+                SlideOutType.None,
+                SlideOutType.Legato,
+                SlideOutType.None,
+                SlideOutType.Legato,
+                SlideOutType.None,
+                SlideOutType.OutDown,
+                SlideOutType.None
+            ]);
+            for (let i = 0; i < notes.length; i += 2) {
+                const linked = notes[i].slideOutType !== SlideOutType.OutDown;
+                expect(notes[i].slideTarget, `note ${i}`).toBe(linked ? notes[i + 1] : null);
+            }
+            // the pick strokes stay on their notes (frets 3 and 9), thumb and other finger are no pick strokes
+            expect(notes.map(n => n.beat.pickStroke).filter(p => p !== PickStroke.None)).toEqual([
+                PickStroke.Down,
+                PickStroke.Up
+            ]);
+
+            // the targets of the legato slides (frets 4, 3 and 9) are not struck
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, handler).generate();
+            const struck: number[] = [];
+            for (const e of handler.midiEvents) {
+                if (e instanceof FlatNoteEvent) {
+                    struck.push(e.key);
+                }
+            }
+            expect(struck).toEqual([61, 64, 66, 67, 69, 70, 72, 71, 73, 60, 65, 74, 76]);
         });
 
         it('effects-combination', async () => {
