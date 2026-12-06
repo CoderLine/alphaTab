@@ -598,12 +598,19 @@ describe('Gp8ImporterTest', () => {
         const score = (await prepareImporterWithFile('guitarpro8/accentuations.gp')).readScore();
         const notes = score.tracks[0].staves[0].bars.flatMap(b => b.voices[0].beats.map(beat => beat.notes[0]));
 
-        expect(notes.map(n => [n.accentuated, n.staccato])).toEqual([
-            [AccentuationType.Normal, StaccatoType.None],
-            [AccentuationType.Heavy, StaccatoType.None],
-            [AccentuationType.None, StaccatoType.Staccato],
-            [AccentuationType.None, StaccatoType.Staccatissimo],
-            [AccentuationType.Tenuto, StaccatoType.None]
+        expect(notes.map(n => n.accentuated)).toEqual([
+            AccentuationType.Normal,
+            AccentuationType.Heavy,
+            AccentuationType.None,
+            AccentuationType.None,
+            AccentuationType.Tenuto
+        ]);
+        expect(notes.map(n => n.staccato)).toEqual([
+            StaccatoType.None,
+            StaccatoType.None,
+            StaccatoType.Staccato,
+            StaccatoType.Staccatissimo,
+            StaccatoType.None
         ]);
     });
 });

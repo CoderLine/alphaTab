@@ -1357,7 +1357,13 @@ describe('MidiFileGeneratorTest', () => {
     function noteEvents(tex: string): FlatNoteEvent[] {
         const handler = new FlatMidiEventGenerator();
         new MidiFileGenerator(parseTex(tex), null, handler).generate();
-        return handler.midiEvents.filter(e => e instanceof FlatNoteEvent) as FlatNoteEvent[];
+        const notes: FlatNoteEvent[] = [];
+        for (const evt of handler.midiEvents) {
+            if (evt instanceof FlatNoteEvent) {
+                notes.push(evt as FlatNoteEvent);
+            }
+        }
+        return notes;
     }
 
     it('staccato-durations', () => {
@@ -1379,9 +1385,9 @@ describe('MidiFileGeneratorTest', () => {
     });
 
     it('palm-mute-precedes-staccatissimo', () => {
-        const [palmMute, palmMuteStaccatissimo] = noteEvents(':4 3.3{pm} 3.3{pm sti}');
-        expect(palmMuteStaccatissimo.length).toBe(palmMute.length);
-        expect(palmMute.length).toBeLessThan(320);
+        const events = noteEvents(':4 3.3{pm} 3.3{pm sti}');
+        expect(events[1].length).toBe(events[0].length);
+        expect(events[0].length).toBeLessThan(320);
     });
 
     it('has-valid-dynamics', () => {
