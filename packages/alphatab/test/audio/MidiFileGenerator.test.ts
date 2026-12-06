@@ -1354,6 +1354,36 @@ describe('MidiFileGeneratorTest', () => {
         expect(tempoChanges.map(t => t.tempo).join(',')).toBe('60,80');
     });
 
+    function noteEvents(tex: string): FlatNoteEvent[] {
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(parseTex(tex), null, handler).generate();
+        return handler.midiEvents.filter(e => e instanceof FlatNoteEvent) as FlatNoteEvent[];
+    }
+
+    it('staccato-durations', () => {
+        const events = noteEvents(':4 3.3 3.3{st} 3.3{sti} 3.3{st ac}');
+        expect(events.map(e => e.length)).toEqual([960, 480, 320, 480]);
+
+        const velocity = events[0].velocity;
+        expect(events.map(e => e.velocity)).toEqual([
+            velocity,
+            velocity,
+            velocity,
+            velocity + MidiUtils.VelocityIncrement
+        ]);
+    });
+
+    it('staccatissimo-cuts-tie', () => {
+        expect(noteEvents(':4 3.3 -.3').map(e => e.length)).toEqual([1920]);
+        expect(noteEvents(':4 3.3{sti} -.3').map(e => e.length)).toEqual([320]);
+    });
+
+    it('palm-mute-precedes-staccatissimo', () => {
+        const [palmMute, palmMuteStaccatissimo] = noteEvents(':4 3.3{pm} 3.3{pm sti}');
+        expect(palmMuteStaccatissimo.length).toBe(palmMute.length);
+        expect(palmMute.length).toBeLessThan(320);
+    });
+
     it('has-valid-dynamics', () => {
         const tex: string = ':2 1.1{dy fff ac} 1.1{dy ppp g}';
         const score: Score = parseTex(tex);

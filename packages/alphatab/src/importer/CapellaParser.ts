@@ -10,6 +10,7 @@ import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { Score } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
@@ -808,7 +809,7 @@ export class CapellaParser {
                 case 'articulation':
                     switch (c.getAttribute('type')) {
                         case 'staccato':
-                            articulation.isStaccato = true;
+                            articulation.staccato = StaccatoType.Staccato;
                             break;
                         case 'normalAccent':
                             articulation.accentuated = AccentuationType.Normal;
@@ -862,7 +863,7 @@ export class CapellaParser {
         const pitch = ModelUtils.parsePitch(element.getAttribute('pitch'));
         note.octave = pitch!.noteOctave - 1;
         note.tone = pitch!.noteTone;
-        note.isStaccato = articulation.isStaccato;
+        note.staccato = articulation.staccato;
         note.accentuated = articulation.accentuated;
         beat.addNote(note);
 

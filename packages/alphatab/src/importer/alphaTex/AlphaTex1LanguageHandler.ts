@@ -74,6 +74,7 @@ import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { BeamingRules, type MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -2561,7 +2562,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 note.isPalmMute = true;
                 return ApplyNodeResult.Applied;
             case 'st':
-                note.isStaccato = true;
+                note.staccato = StaccatoType.Staccato;
+                return ApplyNodeResult.Applied;
+            case 'sti':
+                note.staccato = StaccatoType.Staccatissimo;
                 return ApplyNodeResult.Applied;
             case 'lr':
                 note.isLetRing = true;
@@ -3770,8 +3774,13 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             Atnf.prop(properties, 'pm');
         }
 
-        if (note.isStaccato) {
-            Atnf.prop(properties, 'st');
+        switch (note.staccato) {
+            case StaccatoType.Staccato:
+                Atnf.prop(properties, 'st');
+                break;
+            case StaccatoType.Staccatissimo:
+                Atnf.prop(properties, 'sti');
+                break;
         }
 
         if (note.isLetRing) {

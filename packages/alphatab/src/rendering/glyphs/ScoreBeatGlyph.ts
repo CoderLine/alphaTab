@@ -8,6 +8,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
@@ -434,7 +435,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         const noteHeads = this.noteHeads!;
         const outsideIsBelow = sr.getBeatDirection(this.container.beat) === BeamDirection.Up;
 
-        if (n.isStaccato && !noteHeads.belowBeatEffects.has('Staccato')) {
+        if (n.staccato !== StaccatoType.None && !noteHeads.belowBeatEffects.has('Staccato')) {
             ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('Staccato', new ArticStaccatoAboveGlyph(0, 0));
         }
         if (n.accentuated === AccentuationType.Normal && !noteHeads.belowBeatEffects.has('Accent')) {

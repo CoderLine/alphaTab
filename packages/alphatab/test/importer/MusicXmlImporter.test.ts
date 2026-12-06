@@ -2,6 +2,7 @@ import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { BendType } from '@coderline/alphatab/model/BendType';
@@ -19,6 +20,7 @@ import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent, FlatTempoEvent } from 'test/audio/FlatMidiEventGenerator';
@@ -619,6 +621,33 @@ describe('MusicXmlImporterTests', () => {
         expect(notes[0].hammerPullDestination).toBe(notes[1]);
         expect(notes[1].hammerPullDestination).toBe(notes[2]);
         expect(notes[3].isHammerPullDestination).toBe(false);
+    });
+
+    it('staccato-articulations', () => {
+        const note = (articulations: string) =>
+            '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type>' +
+            `<notations><articulations>${articulations}</articulations></notations></note>`;
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    ${note('')}
+    ${note('<staccato/>')}
+    ${note('<staccatissimo/>')}
+    ${note('<staccatissimo/><accent/>')}
+  </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        const notes = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
+
+        expect(notes.map(n => n.staccato)).toEqual([
+            StaccatoType.None,
+            StaccatoType.Staccato,
+            StaccatoType.Staccatissimo,
+            StaccatoType.Staccatissimo
+        ]);
+        expect(notes[3].accentuated).toBe(AccentuationType.Normal);
     });
 
     it('harmonics', () => {

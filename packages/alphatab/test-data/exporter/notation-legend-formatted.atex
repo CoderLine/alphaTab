@@ -587,12 +587,12 @@
         (2.5 5.4).2{ch "G(no5)/B" beam Up}
       |
         // Bar 90 / Voice 1 contents
-        5.5.8{beam Up}
-        6.5.8{beam Up}
-        8.5.8{beam Up}
-        10.5.8{beam Up}
-        12.5.4{beam Up}
-        13.5.4{beam Up}
+        5.5{sti}.8{beam Up}
+        6.5{sti}.8{beam Up}
+        8.5{sti}.8{beam Up}
+        10.5{sti}.8{beam Up}
+        12.5{sti}.4{beam Up}
+        13.5{sti}.4{beam Up}
       |
         // Bar 91 / Voice 1 contents
         5.5.8{waho beam Up}

@@ -137,6 +137,7 @@ import { sod } from '@coderline/alphatab-alphatex//properties/note/sod';
 import { sou } from '@coderline/alphatab-alphatex//properties/note/sou';
 import { ss } from '@coderline/alphatab-alphatex//properties/note/ss';
 import { st } from '@coderline/alphatab-alphatex//properties/note/st';
+import { sti } from '@coderline/alphatab-alphatex//properties/note/sti';
 import { string } from '@coderline/alphatab-alphatex//properties/note/string';
 import { tiedNoteDash, t } from '@coderline/alphatab-alphatex//properties/note/t';
 import { ten } from '@coderline/alphatab-alphatex//properties/note/ten';
@@ -336,6 +337,7 @@ export const noteProperties = properties(
     tr,
     pm,
     st,
+    sti,
     lr,
     x,
     t,
