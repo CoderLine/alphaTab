@@ -456,7 +456,8 @@ export class Beat {
 
     /**
      * Sets the syllables sung on this beat: entry `i` goes to the `i`-th verse of the staff and voice, which is
-     * created if needed. A trailing `-` gives a {@link LyricsConnector.Hyphen}.
+     * created if needed. A trailing `-` gives a {@link LyricsConnector.Hyphen}, a trailing `_` a
+     * {@link LyricsConnector.Extender}.
      * @deprecated Use the verses of `Staff.lyrics`, for example {@link Lyrics.setSyllableAt}.
      */
     public set lyrics(value: string[] | null) {
@@ -525,6 +526,14 @@ export class Beat {
     private static _setLegacySyllable(verse: Lyrics, beat: Beat, text: string): void {
         if (text.length > 0 && text.charAt(text.length - 1) === '-') {
             verse.setSyllableAt(beat, text.substring(0, text.length - 1), LyricsConnector.Hyphen);
+            return;
+        }
+        let end = text.length;
+        while (end > 0 && text.charAt(end - 1) === '_') {
+            end--;
+        }
+        if (end < text.length) {
+            verse.setSyllableAt(beat, text.substring(0, end), LyricsConnector.Extender);
         } else {
             verse.setSyllableAt(beat, text, LyricsConnector.None);
         }

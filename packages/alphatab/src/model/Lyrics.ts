@@ -497,6 +497,26 @@ export class Lyrics {
         return true;
     }
 
+    /**
+     * Whether this verse sings the same syllable texts on the same beats of the staff as the other one.
+     * @internal
+     */
+    public singsSameSyllables(other: Lyrics, staff: Staff): boolean {
+        const first = this._firstOrdinal(staff);
+        const otherFirst = other._firstOrdinal(staff);
+        if (first < 0 || otherFirst < 0 || this.voice !== other.voice) {
+            return false;
+        }
+        const start = Math.min(first, otherFirst);
+        const end = Math.max(first + this._syllables.length, otherFirst + other._syllables.length);
+        for (let ordinal = start; ordinal < end; ordinal++) {
+            if (this.getSyllable(ordinal - first) !== other.getSyllable(ordinal - otherFirst)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private _firstOrdinal(staff: Staff): number {
         if (this.startBar < 0 || this.voice < 0) {
             return -1;
