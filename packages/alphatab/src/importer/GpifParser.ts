@@ -1,5 +1,6 @@
 import { BeatCloner } from '@coderline/alphatab/generated/model/BeatCloner';
 import { NoteCloner } from '@coderline/alphatab/generated/model/NoteCloner';
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { Logger } from '@coderline/alphatab/Logger';
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
@@ -211,7 +212,7 @@ export class GpifParser {
      */
     private _applyLyrics(trackId: string, track: Track): void {
         const texts = this._lyricsByTrack.has(trackId)
-            ? Lyrics.withoutTrailingEmpty(this._lyricsByTrack.get(trackId)!)
+            ? GuitarProLyrics.withoutTrailingEmpty(this._lyricsByTrack.get(trackId)!)
             : null;
         if (texts === null) {
             return;
@@ -1052,7 +1053,7 @@ export class GpifParser {
                     lyrics.startBar = GpifParser._parseIntSafe(c.innerText, 0);
                     break;
                 case 'Text':
-                    lyrics.text = Lyrics.fromGuitarProText(c.innerText);
+                    lyrics.text = GuitarProLyrics.toLyricSyntax(c.innerText);
                     break;
             }
         }
@@ -1966,7 +1967,7 @@ export class GpifParser {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Line':
-                    lines.push(c.innerText);
+                    lines.push(GuitarProLyrics.toLyricSyntax(c.innerText));
                     break;
             }
         }

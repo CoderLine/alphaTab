@@ -1,3 +1,4 @@
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { ScoreImporter } from '@coderline/alphatab/importer/ScoreImporter';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
@@ -206,7 +207,7 @@ export class Gp3To5Importer extends ScoreImporter {
         ModelUtils.consolidate(this._score);
         this._score.finish(this.settings);
         if (this._lyricsTrack >= 0) {
-            this._score.tracks[this._lyricsTrack].staves[0].lyrics = Lyrics.withoutTrailingEmpty(this._lyrics);
+            this._score.tracks[this._lyricsTrack].staves[0].lyrics = GuitarProLyrics.withoutTrailingEmpty(this._lyrics);
         }
         for (const s of this._beatTextSyllables) {
             const beat = s.beat;
@@ -347,7 +348,7 @@ export class Gp3To5Importer extends ScoreImporter {
         for (let i: number = 0; i < 5; i++) {
             const lyrics: Lyrics = new Lyrics();
             lyrics.startBar = IOHelper.readInt32LE(this.data) - 1;
-            lyrics.text = Lyrics.fromGuitarProText(
+            lyrics.text = GuitarProLyrics.toLyricSyntax(
                 GpBinaryHelpers.gpReadStringInt(
                     this.data,
                     this._stringEncoding,
@@ -995,7 +996,7 @@ export class Gp3To5Importer extends ScoreImporter {
             if (beatTextAsLyrics) {
                 // the syllables go to this and the next singable beats, empty syllables are dropped
                 const parsed = new Lyrics();
-                parsed.text = Lyrics.fromGuitarProText(text.trim());
+                parsed.text = GuitarProLyrics.toLyricSyntax(text.trim());
                 const syllables = new Lyrics();
                 for (let i = 0; i < parsed.syllableCount; i++) {
                     if (parsed.getSyllable(i).length > 0) {

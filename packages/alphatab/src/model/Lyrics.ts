@@ -17,13 +17,13 @@ enum LyricsState {
  * A verse of lyrics: the syllables sung on the singable beats of one voice of a staff.
  * @remarks
  * Syllable `i` is sung on the `i`-th singable beat of the voice, counted from the first beat of
- * {@link startBar}. Singable beats are all beats except rests and empty beats; tied notes and grace notes
+ * {@link startBar}. Singable beats are the beats with notes, hidden notes included; tied notes and grace notes
  * count. Lyrics therefore flow with the music: inserting a note shifts the following syllables by one.
  *
  * Changes to the music (added or removed notes) need a `score.finish()` before the verse maps its syllables
  * to the new beats. Changes to the verse need only a new render.
  *
- * The {@link text} uses the Guitar Pro lyric syntax with escapes:
+ * The {@link text} uses this lyric syntax:
  *
  * | Written | Meaning |
  * |---|---|
@@ -327,6 +327,19 @@ export class Lyrics {
     }
 
     /**
+     * Sets the syllable sung on a beat from one syllable in lyric syntax, like {@link setSyllableAt}.
+     * @param beat A singable beat of a finished score, on the staff and voice of the verse. Other beats are
+     * ignored.
+     * @param chunk The syllable in lyric syntax, spaces included: a trailing `-` gives a
+     * {@link LyricsConnector.Hyphen}, trailing `_` a {@link LyricsConnector.Extender}.
+     * @internal
+     */
+    public setChunkAt(beat: Beat, chunk: string): void {
+        const connector = Lyrics._chunkConnector(chunk, 0, chunk.length);
+        this.setSyllableAt(beat, Lyrics._chunkText(chunk, 0, chunk.length, connector), connector);
+    }
+
+    /**
      * The syllable whose hyphen or extender run contains a syllable. A run starts at a syllable with a
      * connector and contains the empty syllables following it, up to the next syllable with text.
      * @param index The index of the syllable.
@@ -434,70 +447,6 @@ export class Lyrics {
     }
 
     /**
-     * The verses up to the last one that has a syllable with text or a connector; null if none has one.
-     * @internal
-     */
-    public static withoutTrailingEmpty(verses: Lyrics[]): Lyrics[] | null {
-        let count = verses.length;
-        while (count > 0 && verses[count - 1]._singsNothing()) {
-            count--;
-        }
-        return count > 0 ? verses.slice(0, count) : null;
-    }
-
-    /**
-     * Converts a Guitar Pro lyric text into the lyric syntax. Guitar Pro has no escapes, so its backslashes
-     * and tildes are literal characters.
-     * @internal
-     */
-    public static fromGuitarProText(text: string): string {
-        let result = '';
-        let segmentStart = 0;
-        for (let p = 0; p < text.length; p++) {
-            const c = text.charCodeAt(p);
-            if (c === Lyrics._charCodeBackslash || c === Lyrics._charCodeTilde) {
-                result += `${text.substring(segmentStart, p)}\\`;
-                segmentStart = p;
-            }
-        }
-        return result + text.substring(segmentStart);
-    }
-
-    /**
-     * Converts a text in lyric syntax into a Guitar Pro lyric text: escapes are removed and elisions are
-     * written as U+203F. Escaped `-`, `_`, `+` and `[` have their special meaning in Guitar Pro.
-     * @internal
-     */
-    public static toGuitarProText(text: string): string {
-        let result = '';
-        let segmentStart = 0;
-        let p = 0;
-        while (p < text.length) {
-            const c = text.charCodeAt(p);
-            if (c === Lyrics._charCodeBackslash) {
-                // the escaped character starts the next segment
-                result += text.substring(segmentStart, p);
-                p++;
-                segmentStart = p;
-            } else if (c === Lyrics._charCodeTilde) {
-                result += text.substring(segmentStart, p) + Lyrics._elision;
-                segmentStart = p + 1;
-            }
-            p++;
-        }
-        return result + text.substring(segmentStart);
-    }
-
-    private _singsNothing(): boolean {
-        for (let i = 0; i < this._syllables.length; i++) {
-            if (this._syllables[i].length > 0 || this._connectors[i] !== (LyricsConnector.None as number)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
      * Whether this verse sings the same syllable texts on the same beats of the staff as the other one.
      * @internal
      */
@@ -554,11 +503,7 @@ export class Lyrics {
 
         let state: LyricsState = LyricsState.Begin;
         let skipSpace: boolean = false;
-        // the text of the current syllable is `decoded` plus the raw characters from `segmentStart`
-        let decoded: string = '';
-        let segmentStart: number = 0;
-        let trailingUnderscores: number = 0;
-        let dashes: number = 0;
+        let syllableStart: number = 0;
 
         let p: number = 0;
         while (p < str.length) {
@@ -579,9 +524,7 @@ export class Lyrics {
                     break;
                 case LyricsState.Begin:
                     if (c !== Lyrics._charCodeBrackedOpen) {
-                        decoded = '';
-                        segmentStart = p;
-                        trailingUnderscores = 0;
+                        syllableStart = p;
                         state = LyricsState.Text;
                         continue;
                     }
@@ -595,80 +538,112 @@ export class Lyrics {
                 case LyricsState.Text:
                     switch (c) {
                         case Lyrics._charCodeDash:
-                            decoded += str.substring(segmentStart, p);
-                            dashes = 1;
                             state = LyricsState.Dash;
                             break;
                         case Lyrics._charCodeCR:
                         case Lyrics._charCodeLF:
                         case Lyrics._charCodeSpace:
-                            this._addParsedSyllable(decoded + str.substring(segmentStart, p), trailingUnderscores);
+                            this._addChunk(str, syllableStart, p);
                             state = LyricsState.IgnoreSpaces;
                             break;
                         case Lyrics._charCodeBackslash:
-                            // the escaped character starts the next raw segment
-                            decoded += str.substring(segmentStart, p);
+                            // the escaped character is part of the syllable
                             if (p + 1 < str.length) {
                                 p++;
                             }
-                            segmentStart = p;
-                            trailingUnderscores = 0;
-                            break;
-                        case Lyrics._charCodePlus:
-                            decoded += `${str.substring(segmentStart, p)} `;
-                            segmentStart = p + 1;
-                            trailingUnderscores = 0;
-                            break;
-                        case Lyrics._charCodeTilde:
-                            decoded += str.substring(segmentStart, p) + Lyrics._elision;
-                            segmentStart = p + 1;
-                            trailingUnderscores = 0;
-                            break;
-                        case Lyrics._charCodeUnderscore:
-                            trailingUnderscores++;
-                            break;
-                        default:
-                            trailingUnderscores = 0;
                             break;
                     }
                     break;
                 case LyricsState.Dash:
                     if (c !== Lyrics._charCodeDash) {
-                        this._addHyphenSyllable(decoded, dashes);
+                        this._addChunk(str, syllableStart, p);
                         skipSpace = true;
                         state = LyricsState.IgnoreSpaces;
                         continue;
                     }
-                    dashes++;
                     break;
             }
             p += 1;
         }
 
-        switch (state) {
-            case LyricsState.Text:
-                this._addParsedSyllable(decoded + str.substring(segmentStart, p), trailingUnderscores);
-                break;
-            case LyricsState.Dash:
-                this._addHyphenSyllable(decoded, dashes);
-                break;
+        if (state === LyricsState.Text || state === LyricsState.Dash) {
+            this._addChunk(str, syllableStart, p);
         }
     }
 
-    private _addParsedSyllable(text: string, trailingUnderscores: number): void {
-        if (trailingUnderscores > 0) {
-            this._addSyllable(text.substring(0, text.length - trailingUnderscores), LyricsConnector.Extender);
-        } else {
-            this._addSyllable(text, LyricsConnector.None);
-        }
+    private _addChunk(str: string, start: number, end: number): void {
+        const connector = Lyrics._chunkConnector(str, start, end);
+        this._addSyllable(Lyrics._chunkText(str, start, end, connector), connector);
     }
 
-    private _addHyphenSyllable(text: string, dashes: number): void {
-        let syllable = text;
-        for (let i = 1; i < dashes; i++) {
-            syllable += '-';
+    /**
+     * The connector of one syllable in lyric syntax: a trailing `-` is a hyphen, trailing `_` an extender,
+     * unless escaped.
+     */
+    private static _chunkConnector(str: string, start: number, end: number): LyricsConnector {
+        if (end <= start) {
+            return LyricsConnector.None;
         }
-        this._addSyllable(syllable, LyricsConnector.Hyphen);
+        const last = str.charCodeAt(end - 1);
+        if (last === Lyrics._charCodeDash && !Lyrics._isEscaped(str, start, end - 1)) {
+            return LyricsConnector.Hyphen;
+        }
+        if (last === Lyrics._charCodeUnderscore && !Lyrics._isEscaped(str, start, end - 1)) {
+            return LyricsConnector.Extender;
+        }
+        return LyricsConnector.None;
+    }
+
+    /**
+     * The text of one syllable in lyric syntax: without its connector (one `-`, or all trailing `_`), with
+     * escapes resolved, `+` as space and `~` as elision.
+     */
+    private static _chunkText(str: string, start: number, end: number, connector: LyricsConnector): string {
+        let textEnd = end;
+        if (connector === LyricsConnector.Hyphen) {
+            textEnd--;
+        } else if (connector === LyricsConnector.Extender) {
+            while (
+                textEnd > start &&
+                str.charCodeAt(textEnd - 1) === Lyrics._charCodeUnderscore &&
+                !Lyrics._isEscaped(str, start, textEnd - 1)
+            ) {
+                textEnd--;
+            }
+        }
+
+        let text = '';
+        let segmentStart = start;
+        for (let p = start; p < textEnd; p++) {
+            switch (str.charCodeAt(p)) {
+                case Lyrics._charCodeBackslash:
+                    // the escaped character starts the next segment, a backslash at the end stays
+                    if (p + 1 < textEnd) {
+                        text += str.substring(segmentStart, p);
+                        p++;
+                        segmentStart = p;
+                    }
+                    break;
+                case Lyrics._charCodePlus:
+                    text += `${str.substring(segmentStart, p)} `;
+                    segmentStart = p + 1;
+                    break;
+                case Lyrics._charCodeTilde:
+                    text += str.substring(segmentStart, p) + Lyrics._elision;
+                    segmentStart = p + 1;
+                    break;
+            }
+        }
+        return text + str.substring(segmentStart, textEnd);
+    }
+
+    // whether the character at index is escaped by an odd number of backslashes before it
+    private static _isEscaped(str: string, start: number, index: number): boolean {
+        let backslashes = 0;
+        for (let p = index - 1; p >= start && str.charCodeAt(p) === Lyrics._charCodeBackslash; p--) {
+            backslashes++;
+        }
+        return backslashes % 2 === 1;
     }
 
     private _encode(): string {

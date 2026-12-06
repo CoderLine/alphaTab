@@ -927,6 +927,30 @@ describe('Gp7ImporterTest', () => {
         expect(textOnly.getConnector(0)).toBe(LyricsConnector.Extender);
     });
 
+    it('lyrics-beat-lines-literal', () => {
+        const source = ScoreLoader.loadAlphaTex('\\track "T" \\instrument piano C4 D4 E4 F4');
+        const sourceStaff = source.tracks[0].staves[0];
+        const sourceVerse = sourceStaff.getOrAddVerse(0, 0, 0);
+        sourceVerse.setSyllable(0, 'a\\b', LyricsConnector.Hyphen);
+        sourceVerse.setSyllable(1, 'c~d');
+        sourceVerse.setSyllable(2, 'e‿f', LyricsConnector.Extender);
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        // a text that differs from the beat lines, so the verse comes from the beat lines
+        const tracks = doc.firstElement!.findChildElement('Tracks')!.getElementsByTagName('Track');
+        tracks[0].findChildElement('Lyrics')!.getElementsByTagName('Text', true)[0].setCData('x');
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+        const verse = parser.score.tracks[0].staves[0].lyrics![0];
+        expect(verse.getSyllable(0)).toBe('a\\b');
+        expect(verse.getConnector(0)).toBe(LyricsConnector.Hyphen);
+        expect(verse.getSyllable(1)).toBe('c~d');
+        expect(verse.getConnector(1)).toBe(LyricsConnector.None);
+        expect(verse.getSyllable(2)).toBe('e‿f');
+        expect(verse.getConnector(2)).toBe(LyricsConnector.Extender);
+    });
+
     it('track-mixer-roundtrip', () => {
         const score = ScoreLoader.loadAlphaTex(`
             \\track "Full Left" { volume 16 balance 0 } 3.1.4 5.1.4 | 7.1.2

@@ -1,5 +1,6 @@
 import { GpifSoundMapper } from '@coderline/alphatab/exporter/GpifSoundMapper';
 import { VersionInfo } from '@coderline/alphatab/generated/VersionInfo';
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { Logger } from '@coderline/alphatab/Logger';
 import { GeneralMidi } from '@coderline/alphatab/midi/GeneralMidi';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
@@ -26,7 +27,6 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
-import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
@@ -1546,7 +1546,7 @@ export class GpifWriter {
             for (const verse of verses) {
                 if (verse.voice === 0) {
                     const line = lyrics.addElement('Line');
-                    line.addElement('Text').setCData(Lyrics.toGuitarProText(verse.text));
+                    line.addElement('Text').setCData(GuitarProLyrics.fromLyricSyntax(verse.text));
                     line.addElement('Offset').innerText = Math.max(0, verse.startBar).toString();
                 }
             }

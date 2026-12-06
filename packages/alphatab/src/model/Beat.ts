@@ -456,8 +456,9 @@ export class Beat {
 
     /**
      * Sets the syllables sung on this beat: entry `i` goes to the `i`-th verse of the staff and voice, which is
-     * created if needed. A trailing `-` gives a {@link LyricsConnector.Hyphen}, a trailing `_` a
-     * {@link LyricsConnector.Extender}.
+     * created if needed. Each entry is one syllable in lyric syntax (see {@link Lyrics}), spaces included: a
+     * trailing `-` gives a {@link LyricsConnector.Hyphen}, a trailing `_` a {@link LyricsConnector.Extender},
+     * and a backslash makes the following character literal.
      * @deprecated Use the verses of `Staff.lyrics`, for example {@link Lyrics.setSyllableAt}.
      */
     public set lyrics(value: string[] | null) {
@@ -500,7 +501,7 @@ export class Beat {
                 const text = value !== null && rank < value.length ? value[rank] : '';
                 const index = verse.getSyllableIndex(this);
                 if (text.length > 0 || (index >= 0 && index < verse.syllableCount)) {
-                    Beat._setLegacySyllable(verse, this, text);
+                    verse.setChunkAt(this, text);
                 }
                 rank++;
             }
@@ -517,25 +518,9 @@ export class Beat {
             staff.lyrics!.push(verse);
             const text = value![rank];
             if (text.length > 0) {
-                Beat._setLegacySyllable(verse, this, text);
+                verse.setChunkAt(this, text);
             }
             rank++;
-        }
-    }
-
-    private static _setLegacySyllable(verse: Lyrics, beat: Beat, text: string): void {
-        if (text.length > 0 && text.charAt(text.length - 1) === '-') {
-            verse.setSyllableAt(beat, text.substring(0, text.length - 1), LyricsConnector.Hyphen);
-            return;
-        }
-        let end = text.length;
-        while (end > 0 && text.charAt(end - 1) === '_') {
-            end--;
-        }
-        if (end < text.length) {
-            verse.setSyllableAt(beat, text.substring(0, end), LyricsConnector.Extender);
-        } else {
-            verse.setSyllableAt(beat, text, LyricsConnector.None);
         }
     }
 

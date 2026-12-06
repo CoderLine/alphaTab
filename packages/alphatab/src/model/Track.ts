@@ -1,5 +1,5 @@
 import { Color } from '@coderline/alphatab/model/Color';
-import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Staff } from '@coderline/alphatab/model/Staff';
@@ -192,16 +192,16 @@ export class Track {
 
     /**
      * Sets the verses of the first staff. Existing verses of the first voice are replaced in order, the others
-     * are kept. Verses at the end of the list that sing nothing are not added.
-     * @param lyrics The verses to set.
+     * are kept.
+     * @param lyrics The verses to set; the list itself is not changed.
      * @deprecated Set `staves[0].lyrics` instead.
      */
     public applyLyrics(lyrics: Lyrics[]): void {
-        const verses = Lyrics.withoutTrailingEmpty(lyrics);
-        if (verses === null) {
+        const count = lyrics.length;
+        if (count === 0) {
             return;
         }
-        const count = verses.length;
+        const verses = lyrics.slice();
         const staff: Staff = this.staves[0];
         for (const verse of verses) {
             verse.staff = staff;
