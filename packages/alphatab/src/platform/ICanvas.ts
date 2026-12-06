@@ -78,7 +78,7 @@ export class MeasuredText {
      * @param ascent The extent above the alphabetic baseline. Defaults to 80% of the height when omitted.
      * @param descent The extent below the alphabetic baseline. Defaults to 20% of the height when omitted.
      */
-    public constructor(width: number, height: number, ascent?: number, descent?: number) {
+    public constructor(width: number, height: number, ascent: number | null = null, descent: number | null = null) {
         this.width = width;
         this.height = height;
         this.ascent = ascent ?? height * 0.8;
