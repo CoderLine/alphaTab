@@ -93,7 +93,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Dynamics, hairpins, and accents](https://alphatab.net/docs/features/render/coverage-dynamics): ppp-fff, crescendo / decrescendo, sudden accents.
 - [Grace notes, tuplets, and ornaments](https://alphatab.net/docs/features/render/coverage-grace-tuplets-ornaments): Grace positioning, tuplet brackets, trills, mordents, turns.
 - [Repeats and structural elements](https://alphatab.net/docs/features/render/coverage-repeats): Repeats, alternate endings, D.C./D.S., segno, coda, markers.
-- [Lyrics](https://alphatab.net/docs/features/render/coverage-lyrics): Multi-verse lyrics aligned to beats.
+- [Lyrics](https://alphatab.net/docs/features/render/coverage-lyrics): Multi-verse lyrics aligned to beats with hyphens, melisma lines and elisions, the lyric syntax and the verse editing API.
 - [Special notes](https://alphatab.net/docs/features/render/coverage-special-notes): Harmonics, ghost notes, dead notes, tied notes.
 - [Rests and full-bar notes](https://alphatab.net/docs/features/render/coverage-rests): Centered full-bar notes and rests, explicit rest positions per beat, and rest placement with several voices.
 - [Special tracks](https://alphatab.net/docs/features/render/coverage-special-tracks): Drums, percussion, piano grand staff, string instruments with unusual tunings.

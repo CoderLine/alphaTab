@@ -28,7 +28,7 @@ MusicXML lets any tool encode the same music in multiple ways, so the importer i
 - **Tempo and tempo changes** — read from `sound` and `metronome` markers so the score plays back at the intended feel.
 - **Guitar techniques** — string and fret from `technical`, string numbers on standard notation staves, dead notes, harmonics, fingering, and let ring or palm mute lines. Coverage extended in 1.9.
 - **Jumps and measure numbers** — D.C., D.S., coda, segno, and fine from `sound` elements play back. Since 1.9 this includes a `sound` inside a `direction`, as MuseScore writes it, and the measure numbers from the file are shown as bar numbers.
-- **Lyrics** — multiple verses attached to notes via `lyric` elements are aligned to beats on import.
+- **Lyrics** — one verse per lyric number, staff and voice, read from the `lyric` elements of the notes, with hyphens (`syllabic`), held syllables (`extend`) and elisions. Since 1.10 lyrics on rests are dropped, as verses are sung on notes only.
 - **Part groups** — braces and brackets grouping multiple parts. By default each part becomes a track. Set `importer.mergePartGroupsInMusicXml` to `true` to merge grouped parts into a single track with multiple staves (piano-style grand staff, for example).
 
 For the exhaustive element table, see the [MusicXML compatibility page](/docs/formats/musicxml).

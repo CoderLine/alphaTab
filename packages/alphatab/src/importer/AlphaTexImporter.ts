@@ -43,6 +43,7 @@ import { Clef } from '@coderline/alphatab/model/Clef';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
@@ -156,6 +157,7 @@ class AlphaTexImportState implements IAlphaTexImporterState {
 
     public readonly slurs = new Map<string, Note>();
     public readonly lyrics = new Map<number, Lyrics[]>();
+    public readonly beatLyrics = new Map<Beat, Lyrics>();
     public readonly sustainPedalToBeat = new Map<SustainPedalMarker, Beat>();
     public readonly staffTuningApplied = new Set<Staff>();
     public readonly staffNoteKind = new Map<Staff, AlphaTexStaffNoteKind>();
@@ -297,6 +299,16 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         this._state.score.applyFlatSyncPoints(this._state.syncPoints);
         for (const [track, lyrics] of this._state.lyrics) {
             this._state.score.tracks[track].applyLyrics(lyrics);
+        }
+        for (const [beat, syllables] of this._state.beatLyrics) {
+            const staff = beat.voice.bar.staff;
+            for (let i = 0; i < syllables.syllableCount; i++) {
+                const text = syllables.getSyllable(i);
+                const connector = syllables.getConnector(i);
+                if (text.length > 0 || connector !== LyricsConnector.None) {
+                    staff.getOrAddVerse(beat.voice.index, i, beat.voice.bar.index).setSyllableAt(beat, text, connector);
+                }
+            }
         }
         for (const [sustainPedal, beat] of this._state.sustainPedalToBeat) {
             if (sustainPedal.ratioPosition < 1) {

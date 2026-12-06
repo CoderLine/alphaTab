@@ -615,7 +615,7 @@ export class AlphaTex1LanguageDefinitions {
             ]
         ],
         ['capo', null],
-        ['lyrics', null],
+        ['lyrics', [['voice', [[[[106], 0]]]]]],
         ['articulation', null],
         ['displaytranspose', null],
         ['transpose', null],

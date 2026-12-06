@@ -486,7 +486,11 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 } else {
                     lyrics.text = (metaData.arguments!.arguments[0] as AlphaTexTextNode).text;
                 }
-                importer.state.lyrics.get(staff.track.index)!.push(lyrics);
+                this._lyricsProperties(importer, lyrics, metaData);
+                if (staff.lyrics === null) {
+                    staff.lyrics = [];
+                }
+                staff.lyrics!.push(lyrics);
 
                 return ApplyNodeResult.Applied;
             case 'chord':
@@ -1317,6 +1321,53 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
     }
 
+    private _lyricsProperties(importer: IAlphaTexImporter, lyrics: Lyrics, metaData: AlphaTexMetaDataNode) {
+        if (!metaData.properties) {
+            return;
+        }
+
+        for (const p of metaData.properties.properties) {
+            if (!this._checkProperty(importer, [AlphaTex1LanguageDefinitions.metaDataProperties.get('lyrics')!], p)) {
+                continue;
+            }
+
+            switch (p.property.text.toLowerCase()) {
+                case 'voice':
+                    lyrics.voice = (p.arguments!.arguments[0] as AlphaTexNumberLiteral).value;
+                    break;
+            }
+        }
+    }
+
+    /**
+     * Parses the value of the beat property `lyrics`: one syllable in lyric syntax, its spaces belong to the
+     * syllable.
+     */
+    private static _parseBeatSyllable(value: string): Lyrics {
+        const text = value.trim();
+        let joined = '';
+        let segmentStart = 0;
+        let p = 0;
+        while (p < text.length) {
+            switch (text.charCodeAt(p)) {
+                case 0x5c /* \ */:
+                    p++;
+                    break;
+                case 0x09 /* \t */:
+                case 0x0a /* \n */:
+                case 0x0d /* \r */:
+                case 0x20 /* space */:
+                    joined += `${text.substring(segmentStart, p)}+`;
+                    segmentStart = p + 1;
+                    break;
+            }
+            p++;
+        }
+        const syllable = new Lyrics();
+        syllable.text = joined + text.substring(segmentStart);
+        return syllable;
+    }
+
     private static _booleanLikeValue(args: IAlphaTexArgumentValue[], i: number): boolean {
         if (i >= args.length) {
             return true;
@@ -1873,15 +1924,14 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     lyricsText = (p.arguments!.arguments[0] as AlphaTexTextNode).text;
                 }
 
-                if (!beat.lyrics) {
-                    beat.lyrics = [];
+                // beats are mapped to syllables when the score is finished
+                if (!importer.state.beatLyrics.has(beat)) {
+                    importer.state.beatLyrics.set(beat, new Lyrics());
                 }
-
-                while (beat.lyrics!.length <= lyricsLine) {
-                    beat.lyrics.push('');
-                }
-
-                beat.lyrics[lyricsLine] = lyricsText;
+                const syllable = AlphaTex1LanguageHandler._parseBeatSyllable(lyricsText);
+                importer.state.beatLyrics
+                    .get(beat)!
+                    .setSyllable(lyricsLine, syllable.getSyllable(0), syllable.getConnector(0));
                 return ApplyNodeResult.Applied;
             case 'dd':
                 beat.dots = 2;
@@ -3284,6 +3334,21 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             }
         }
 
+        if (staff.lyrics !== null) {
+            for (const verse of staff.lyrics!) {
+                const lyrics = Atnf.meta(
+                    'lyrics',
+                    verse.startBar !== 0
+                        ? Atnf.args([Atnf.number(verse.startBar), Atnf.string(verse.text)])
+                        : Atnf.stringValue(verse.text)
+                );
+                if (verse.voice !== 0) {
+                    lyrics.properties = Atnf.props([['voice', Atnf.numberValue(verse.voice)]]);
+                }
+                nodes.push(lyrics);
+            }
+        }
+
         AlphaTex1LanguageHandler._buildStaffDisplayNodes(nodes, undefined, staff, undefined, false);
         if (firstStaffMetaIndex < nodes.length) {
             nodes[firstStaffMetaIndex].leadingComments = [
@@ -3888,16 +3953,6 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
         if (beat.text != null) {
             Atnf.prop(properties, 'txt', Atnf.stringValue(beat.text));
-        }
-
-        if (beat.lyrics != null && beat.lyrics!.length > 0) {
-            if (beat.lyrics.length > 1) {
-                for (let i = 0; i < beat.lyrics.length; i++) {
-                    Atnf.prop(properties, 'lyrics', Atnf.args([Atnf.number(i), Atnf.string(beat.lyrics[i])]));
-                }
-            } else {
-                Atnf.prop(properties, 'lyrics', Atnf.stringValue(beat.lyrics[0]));
-            }
         }
 
         if (beat.graceType !== GraceType.None) {

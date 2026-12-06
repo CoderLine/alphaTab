@@ -6,16 +6,18 @@ export const beatLyrics: PropertyDefinition = {
     snippet: 'lyrics "$1"$0',
     shortDescription: 'Lyrics',
     longDescription: `
-    Adds a lyric text to the beat.
+    Sets the syllable sung on this beat.
 
-    This is an alternative way of applying the exact lyrics to beats instead of using the \`\\lyrics\` metadata where a special syntax is used to spread the text across beats.
+    This is an alternative to the \`\\lyrics\` metadata for writing the syllables directly on the beats. The value sets the syllable of the given verse (default: the first) of the voice at this beat; the verse is added to the staff if it does not exist yet. Rests have no syllables.
+
+    The value is one syllable in the [lyric syntax](https://alphatab.net/docs/alphatex/staff-metadata#lyrics), spaces belong to the syllable: \`"re-"\` is \`re\` followed by a hyphen, \`"love_"\` is \`love\` held with a melisma line, \`"di~a"\` is an elision.
     `,
     signatures: [
         {
             parameters: [
                 {
                     name: 'text',
-                    shortDescription: 'The lyrics to show',
+                    shortDescription: 'The syllable in lyric syntax',
                     type: alphaTab.importer.alphaTex.AlphaTexNodeType.String,
                     parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
                 }
@@ -25,13 +27,13 @@ export const beatLyrics: PropertyDefinition = {
             parameters: [
                 {
                     name: 'line',
-                    shortDescription: 'The line number (e.g. for multiple verses)',
+                    shortDescription: 'The index of the verse, starting at 0',
                     type: alphaTab.importer.alphaTex.AlphaTexNodeType.Number,
                     parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
                 },
                 {
                     name: 'text',
-                    shortDescription: 'The lyrics to show',
+                    shortDescription: 'The syllable in lyric syntax',
                     type: alphaTab.importer.alphaTex.AlphaTexNodeType.String,
                     parseMode: alphaTab.importer.alphaTex.ArgumentListParseTypesMode.Required
                 }
@@ -39,13 +41,13 @@ export const beatLyrics: PropertyDefinition = {
         }
     ],
     examples: `
-        C4 {lyrics "Do"} 
-        D4 {lyrics "Re"} 
-        E4 {lyrics "Mi"} 
-        F4 {lyrics "Fa"} |
-        G4 {lyrics 0 "So" lyrics 1 "G"}
+        C4 {lyrics "Do"}
+        D4 {lyrics "Re"}
+        E4 {lyrics "Glo-"}
+        F4 {lyrics "ri-"} |
+        G4 {lyrics 0 "a" lyrics 1 "G"}
         A4 {lyrics 0 "La" lyrics 1 "A"}
-        B4 {lyrics 0 "Ti" lyrics 1 "B"}
-        r
+        B4 {lyrics 0 "Ti_" lyrics 1 "B"}
+        C5
         `
 };

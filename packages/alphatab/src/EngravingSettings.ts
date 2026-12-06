@@ -155,6 +155,14 @@ export class EngravingSettings {
     public legerLineExtension = 0;
 
     /**
+     * The thickness of the lyric extender line which shows that a syllable is held over several notes.
+     * With `0` (default) the line follows the lyrics font: 1/16 of its size, about the weight of a text
+     * underline, so it matches the syllables it extends instead of the staff lines.
+     * @since 1.10.0
+     */
+    public lyricLineThickness = 0;
+
+    /**
      * The thickness of the dashed line used for an octave line
      * @smufl 1.4
      */
@@ -319,7 +327,7 @@ export class EngravingSettings {
         this.hairpinThickness = smufl.engravingDefaults.hairpinThickness * this.oneStaffSpace;
         this.legerLineExtension = smufl.engravingDefaults.legerLineExtension * this.oneStaffSpace;
         this.legerLineThickness = smufl.engravingDefaults.legerLineThickness * this.oneStaffSpace;
-        // unused lyricLineThickness
+        // lyricLineThickness stays 0 to follow the lyrics font, the SMuFL default is a staff-relative weight
         this.octaveLineThickness = smufl.engravingDefaults.octaveLineThickness * this.oneStaffSpace;
         this.pedalLineThickness = smufl.engravingDefaults.pedalLineThickness * this.oneStaffSpace;
         this.repeatBarlineDotSeparation = smufl.engravingDefaults.repeatBarlineDotSeparation * this.oneStaffSpace;

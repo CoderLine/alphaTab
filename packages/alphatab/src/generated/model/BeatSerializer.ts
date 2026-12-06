@@ -265,7 +265,6 @@ export class BeatSerializer {
         w.endArray();
         w.numberField(8, obj.dots);
         w.numberField(10, obj.fade as number);
-        w.valueField(11, obj.lyrics);
         w.booleanField(12, obj.pop);
         w.booleanField(13, obj.slap);
         w.booleanField(14, obj.tap);

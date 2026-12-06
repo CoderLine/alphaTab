@@ -1,6 +1,5 @@
-import type { Beat } from '@coderline/alphatab/model/Beat';
 import { Color } from '@coderline/alphatab/model/Color';
-import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Staff } from '@coderline/alphatab/model/Staff';
@@ -191,33 +190,36 @@ export class Track {
         }
     }
 
+    /**
+     * Sets the verses of the first staff. Existing verses of the first voice are replaced in order, the others
+     * are kept. Verses at the end of the list that sing nothing are not added.
+     * @param lyrics The verses to set.
+     * @deprecated Set `staves[0].lyrics` instead.
+     */
     public applyLyrics(lyrics: Lyrics[]): void {
-        for (const lyric of lyrics) {
-            lyric.finish();
+        const verses = Lyrics.withoutTrailingEmpty(lyrics);
+        if (verses === null) {
+            return;
         }
+        const count = verses.length;
         const staff: Staff = this.staves[0];
-        for (let li: number = 0; li < lyrics.length; li++) {
-            const lyric: Lyrics = lyrics[li];
-            if (lyric.startBar >= 0 && lyric.startBar < staff.bars.length) {
-                let beat: Beat | null = staff.bars[lyric.startBar].voices[0].beats[0];
-                for (let ci: number = 0; ci < lyric.chunks.length && beat; ci++) {
-                    // skip rests and empty beats
-                    while (beat && (beat.isEmpty || beat.isRest)) {
-                        beat = beat.nextBeat;
+        for (const verse of verses) {
+            verse.staff = staff;
+        }
+        const existing = staff.lyrics;
+        if (existing !== null) {
+            let rank = 0;
+            for (const verse of existing) {
+                if (verse.voice !== 0) {
+                    verses.push(verse);
+                } else {
+                    if (rank >= count) {
+                        verses.push(verse);
                     }
-                    // mismatch between chunks and beats might lead to missing beats
-                    if (beat) {
-                        // initialize lyrics list for beat if required
-                        if (!beat.lyrics) {
-                            beat.lyrics = new Array<string>(lyrics.length);
-                            beat.lyrics.fill('');
-                        }
-                        // assign chunk
-                        beat.lyrics[li] = lyric.chunks[ci];
-                        beat = beat.nextBeat;
-                    }
+                    rank++;
                 }
             }
         }
+        staff.lyrics = verses;
     }
 }

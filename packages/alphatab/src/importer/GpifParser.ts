@@ -29,6 +29,7 @@ import { InstrumentArticulation, TechniqueSymbolPlacement } from '@coderline/alp
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { BeamingRules, MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
@@ -141,7 +142,9 @@ export class GpifParser {
     private _soundsByTrack!: Map<string, Map<string, GpifSound>>;
     private _hasAnacrusis: boolean = false;
     private _articulationByName!: Map<string, InstrumentArticulation>;
-    private _skipApplyLyrics: boolean = false;
+    private _beatLyricsById!: Map<string, string[]>;
+    private _beatLyrics!: Map<Beat, string[]>;
+    private _tracksWithBeatLyrics!: Set<Track>;
     private _backingTrackPadding: number = 0;
 
     /** Marks the input as a Guitar Pro 6 file. Also auto-detected from the GPIF header. */
@@ -175,7 +178,9 @@ export class GpifParser {
         this._tappedNotes = new Set<string>();
         this._lyricsByTrack = new Map<string, Lyrics[]>();
         this._soundsByTrack = new Map<string, Map<string, GpifSound>>();
-        this._skipApplyLyrics = false;
+        this._beatLyricsById = new Map<string, string[]>();
+        this._beatLyrics = new Map<Beat, string[]>();
+        this._tracksWithBeatLyrics = new Set<Track>();
 
         const dom: XmlDocument = new XmlDocument();
         try {
@@ -199,12 +204,95 @@ export class GpifParser {
             this._assignFingeringForGp6();
         }
         this.score.finish(settings);
-        if (!this._skipApplyLyrics && this._lyricsByTrack.size > 0) {
-            for (const [t, lyrics] of this._lyricsByTrack) {
-                const track: Track = this._tracksById.get(t)!;
-                track.applyLyrics(lyrics);
+        for (const trackId of this._tracksMapping) {
+            if (trackId) {
+                this._applyLyrics(trackId, this._tracksById.get(trackId)!);
             }
         }
+    }
+
+    /**
+     * Guitar Pro stores the lyric text of a track and its syllables per beat as dispatched from it. The text
+     * is kept when it produces the syllables of the beats, otherwise the syllables of the beats are used.
+     */
+    private _applyLyrics(trackId: string, track: Track): void {
+        const staff = track.staves[0];
+        const verses = this._lyricsByTrack.has(trackId)
+            ? Lyrics.withoutTrailingEmpty(this._lyricsByTrack.get(trackId)!)
+            : null;
+        if (!this._tracksWithBeatLyrics.has(track) || this._textProducesBeatLyrics(track, verses)) {
+            staff.lyrics = verses;
+            return;
+        }
+
+        for (const s of track.staves) {
+            for (const bar of s.bars) {
+                for (const voice of bar.voices) {
+                    for (const beat of voice.beats) {
+                        if (!this._beatLyrics.has(beat)) {
+                            continue;
+                        }
+                        const lines = this._beatLyrics.get(beat)!;
+                        for (let l = 0; l < lines.length; l++) {
+                            const syllable = GpifParser._beatLyricsSyllable(lines[l]);
+                            const connector = GpifParser._beatLyricsConnector(lines[l]);
+                            if (syllable.length > 0 || connector !== LyricsConnector.None) {
+                                s.getOrAddVerse(voice.index, l, bar.index).setSyllableAt(beat, syllable, connector);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private _textProducesBeatLyrics(track: Track, verses: Lyrics[] | null): boolean {
+        for (const staff of track.staves) {
+            for (const bar of staff.bars) {
+                for (const voice of bar.voices) {
+                    const verseCount = verses !== null && staff.index === 0 && voice.index === 0 ? verses.length : 0;
+                    for (const beat of voice.beats) {
+                        const lines = this._beatLyrics.has(beat) ? this._beatLyrics.get(beat)! : null;
+                        const lineCount = lines !== null ? lines.length : 0;
+                        const count = Math.max(lineCount, verseCount);
+                        for (let l = 0; l < count; l++) {
+                            const expected = l < verseCount ? verses![l].getSyllableAt(beat) : '';
+                            const actual = l < lineCount ? GpifParser._beatLyricsSyllable(lines![l]) : '';
+                            if (expected !== actual) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The connector of a line of beat lyrics: a trailing `-` is a hyphen, trailing `_` an extender.
+     */
+    private static _beatLyricsConnector(line: string): LyricsConnector {
+        const text = line.trim();
+        if (text.endsWith('-')) {
+            return LyricsConnector.Hyphen;
+        }
+        return text.endsWith('_') ? LyricsConnector.Extender : LyricsConnector.None;
+    }
+
+    /**
+     * The syllable of a line of beat lyrics, which is literal text followed by its connector.
+     */
+    private static _beatLyricsSyllable(line: string): string {
+        const text = line.trim();
+        if (text.endsWith('-')) {
+            return text.substring(0, text.length - 1);
+        }
+        let end = text.length;
+        while (end > 0 && text.charAt(end - 1) === '_') {
+            end--;
+        }
+        return text.substring(0, end);
     }
 
     private _parseDom(dom: XmlDocument): void {
@@ -1025,7 +1113,7 @@ export class GpifParser {
                     lyrics.startBar = GpifParser._parseIntSafe(c.innerText, 0);
                     break;
                 case 'Text':
-                    lyrics.text = c.innerText;
+                    lyrics.text = Lyrics.fromGuitarProText(c.innerText);
                     break;
             }
         }
@@ -1883,8 +1971,7 @@ export class GpifParser {
                     }
                     break;
                 case 'Lyrics':
-                    beat.lyrics = this._parseBeatLyrics(c);
-                    this._skipApplyLyrics = true;
+                    this._beatLyricsById.set(beatId, this._parseBeatLyrics(c));
                     break;
                 case 'Slashed':
                     beat.slashed = true;
@@ -2738,6 +2825,10 @@ export class GpifParser {
     private _attachBeatToVoice(voice: Voice, beatId: string, staff: Staff): void {
         const beat: Beat = BeatCloner.clone(this._beatById.get(beatId)!);
         voice.addBeat(beat);
+        if (this._beatLyricsById.has(beatId)) {
+            this._beatLyrics.set(beat, this._beatLyricsById.get(beatId)!);
+            this._tracksWithBeatLyrics.add(staff.track);
+        }
         const rhythmId: string = this._rhythmOfBeat.get(beatId)!;
         const rhythm: GpifRhythm = this._rhythmById.get(rhythmId)!;
         beat.duration = rhythm.value;

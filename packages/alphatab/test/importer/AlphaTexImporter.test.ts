@@ -60,6 +60,7 @@ import { StaveProfile } from '@coderline/alphatab/StaveProfile';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
 import { describe, expect, it } from 'vitest';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 
 describe('AlphaTexImporterTest', () => {
     /**
@@ -2391,6 +2392,97 @@ describe('AlphaTexImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].lyrics![0]).toBe('E');
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].lyrics![1]).toBe('F');
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].lyrics![2]).toBe('G');
+
+        testExportRoundtrip(score);
+    });
+
+    it('beat-lyrics-syntax', () => {
+        const score = parseTex(`
+            \\instrument piano
+            .
+            C4 {lyrics "re-"} D4 {lyrics "ceive"} E4 {lyrics "love_"} F4 |
+            r G4 {lyrics "di~a"} A4 {lyrics 1 "C\\\\+\\\\+ fun"} B4 {lyrics "\\\\-x"}
+        `);
+        const staff = score.tracks[0].staves[0];
+        const verse = staff.lyrics![0];
+        const bar0 = staff.bars[0].voices[0].beats;
+        const bar1 = staff.bars[1].voices[0].beats;
+        expect(verse.getSyllableAt(bar0[0])).toBe('re');
+        expect(verse.getConnectorAt(bar0[0])).toBe(LyricsConnector.Hyphen);
+        expect(verse.getSyllableAt(bar0[1])).toBe('ceive');
+        expect(verse.getConnectorAt(bar0[1])).toBe(LyricsConnector.None);
+        expect(verse.getSyllableAt(bar0[2])).toBe('love');
+        expect(verse.getConnectorAt(bar0[2])).toBe(LyricsConnector.Extender);
+        expect(verse.getSyllableAt(bar1[1])).toBe('di‿a');
+        // spaces belong to the syllable of the beat, escapes are literal characters
+        expect(staff.lyrics![1].getSyllableAt(bar1[2])).toBe('C++ fun');
+        expect(verse.getSyllableAt(bar1[3])).toBe('-x');
+        expect(verse.text).toBe('re-ceive love_  di~a  \\-x');
+
+        testExportRoundtrip(score);
+        const tex = new AlphaTexExporter().exportToString(score);
+        expect(tex).toContain('\\lyrics "re-ceive love_  di~a  \\\\-x"');
+        expect(tex).not.toContain('lyrics 0');
+    });
+
+    it('lyrics-voice', () => {
+        const score = parseTex(`
+            \\instrument piano
+            \\lyrics "Glo-ri-a"
+            \\lyrics 1 "A-men" { voice 1 }
+            .
+            \\voice C5 D5 E5 F5 | C5 D5 E5 F5
+            \\voice C4.2 G3.2 | C4.2 G3.2
+        `);
+        const staff = score.tracks[0].staves[0];
+        expect(staff.lyrics!.map(v => v.voice)).toEqual([0, 1]);
+        expect(staff.lyrics!.map(v => v.startBar)).toEqual([0, 1]);
+        const second = staff.lyrics![1];
+        expect(second.getSyllableAt(staff.bars[0].voices[1].beats[0])).toBe('');
+        expect(second.getSyllableAt(staff.bars[1].voices[1].beats[0])).toBe('A');
+        expect(second.getConnectorAt(staff.bars[1].voices[1].beats[0])).toBe(LyricsConnector.Hyphen);
+        expect(second.getSyllableAt(staff.bars[1].voices[0].beats[0])).toBe('');
+        expect(staff.lyrics![0].getSyllableAt(staff.bars[0].voices[0].beats[1])).toBe('ri');
+
+        testExportRoundtrip(score);
+        const tex = new AlphaTexExporter().exportToString(score);
+        expect(tex).toContain('\\lyrics (1 "A-men") {');
+        expect(tex).toContain('voice 1');
+    });
+
+    it('lyrics-per-staff', () => {
+        const score = parseTex(`
+            \\track "Piano"
+            \\staff {score} \\instrument piano
+            \\lyrics "Up-per"
+            C5 D5 E5 F5
+            \\staff {score}
+            \\lyrics "Low-er staff"
+            C3 D3 E3 F3
+        `);
+        const track = score.tracks[0];
+        expect(track.staves[0].lyrics!.map(v => v.text)).toEqual(['Up-per']);
+        expect(track.staves[1].lyrics!.map(v => v.text)).toEqual(['Low-er staff']);
+        expect(track.staves[1].lyrics![0].getSyllableAt(track.staves[1].bars[0].voices[0].beats[2])).toBe('staff');
+
+        testExportRoundtrip(score);
+    });
+
+    it('lyrics-escapes', () => {
+        // alphaTex doubles the backslash of the lyric syntax
+        const score = parseTex(`
+            \\instrument piano
+            \\lyrics "C\\\\+\\\\+ is fun\\\\_ \\\\[x] a\\\\\\\\b"
+            .
+            C4 D4 E4 F4 G4 A4
+        `);
+        const verse = score.tracks[0].staves[0].lyrics![0];
+        const syllables: string[] = [];
+        for (let i = 0; i < verse.syllableCount; i++) {
+            syllables.push(verse.getSyllable(i));
+        }
+        expect(syllables).toEqual(['C++', 'is', 'fun_', '[x]', 'a\\b']);
+        expect(verse.getConnector(2)).toBe(LyricsConnector.None);
 
         testExportRoundtrip(score);
     });

@@ -36,7 +36,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Lyrics (with special syntax)" 
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.Supported]}
+                              reading={[FeatureStatus.Supported, "1.10.0", "Per track: the track text is kept, comments included, when it produces the syllables of the beats; otherwise the syllables of the beats are used and the text is rebuilt. A backslash or tilde in the text stays a literal character. The exporter writes the verses of the first staff and voice as text without escapes and as syllables per beat; elisions are written as ‿, and literal -, _ and + inside syllables cannot be expressed."]}
                               render={[FeatureStatus.Supported]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Supported]} />
