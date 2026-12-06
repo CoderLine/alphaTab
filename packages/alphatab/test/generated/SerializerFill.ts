@@ -113,6 +113,8 @@ import { FermataType } from "@coderline/alphatab/model/Fermata";
 import { InstrumentArticulation } from "@coderline/alphatab/model/InstrumentArticulation";
 import { InstrumentArticulationSerializer } from "@coderline/alphatab/generated/model/InstrumentArticulationSerializer";
 import { TechniqueSymbolPlacement } from "@coderline/alphatab/model/InstrumentArticulation";
+import { Lyrics } from "@coderline/alphatab/model/Lyrics";
+import { LyricsSerializer } from "@coderline/alphatab/generated/model/LyricsSerializer";
 import { BeamingRules } from "@coderline/alphatab/model/MasterBar";
 import { BeamingRulesSerializer } from "@coderline/alphatab/generated/model/BeamingRulesSerializer";
 import { MasterBar } from "@coderline/alphatab/model/MasterBar";
@@ -221,6 +223,7 @@ export class SerializerFill {
         { name: 'ElementDisplay', write: (o: unknown, w: IObjectWriter) => ElementDisplaySerializer.write(o as ElementDisplay, w), read: (o: unknown, r: IObjectReader) => ElementDisplaySerializer.read(o as ElementDisplay, r), fromJson: (o: unknown, r: IObjectReader) => ElementDisplaySerializer.readFlexible(o as ElementDisplay, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillElementDisplay(o as ElementDisplay) },
         { name: 'Fermata', write: (o: unknown, w: IObjectWriter) => FermataSerializer.write(o as Fermata, w), read: (o: unknown, r: IObjectReader) => FermataSerializer.read(o as Fermata, r), fromJson: (o: unknown, r: IObjectReader) => FermataSerializer.read(o as Fermata, r), create: () => new Fermata() as unknown, fill: (o: unknown) => SerializerFill.fillFermata(o as Fermata) },
         { name: 'InstrumentArticulation', write: (o: unknown, w: IObjectWriter) => InstrumentArticulationSerializer.write(o as InstrumentArticulation, w), read: (o: unknown, r: IObjectReader) => InstrumentArticulationSerializer.read(o as InstrumentArticulation, r), fromJson: (o: unknown, r: IObjectReader) => InstrumentArticulationSerializer.read(o as InstrumentArticulation, r), create: () => new InstrumentArticulation() as unknown, fill: (o: unknown) => SerializerFill.fillInstrumentArticulation(o as InstrumentArticulation) },
+        { name: 'Lyrics', write: (o: unknown, w: IObjectWriter) => LyricsSerializer.write(o as Lyrics, w), read: (o: unknown, r: IObjectReader) => LyricsSerializer.read(o as Lyrics, r), fromJson: (o: unknown, r: IObjectReader) => LyricsSerializer.read(o as Lyrics, r), create: () => new Lyrics() as unknown, fill: (o: unknown) => SerializerFill.fillLyrics(o as Lyrics) },
         { name: 'BeamingRules', write: (o: unknown, w: IObjectWriter) => BeamingRulesSerializer.write(o as BeamingRules, w), read: (o: unknown, r: IObjectReader) => BeamingRulesSerializer.read(o as BeamingRules, r), fromJson: (o: unknown, r: IObjectReader) => BeamingRulesSerializer.read(o as BeamingRules, r), create: () => new BeamingRules() as unknown, fill: (o: unknown) => SerializerFill.fillBeamingRules(o as BeamingRules) },
         { name: 'MasterBar', write: (o: unknown, w: IObjectWriter) => MasterBarSerializer.write(o as MasterBar, w), read: (o: unknown, r: IObjectReader) => MasterBarSerializer.read(o as MasterBar, r), fromJson: (o: unknown, r: IObjectReader) => MasterBarSerializer.read(o as MasterBar, r), create: () => new MasterBar() as unknown, fill: (o: unknown) => SerializerFill.fillMasterBar(o as MasterBar) },
         { name: 'NoteStyle', write: (o: unknown, w: IObjectWriter) => NoteStyleSerializer.write(o as NoteStyle, w), read: (o: unknown, r: IObjectReader) => NoteStyleSerializer.read(o as NoteStyle, r), fromJson: (o: unknown, r: IObjectReader) => NoteStyleSerializer.read(o as NoteStyle, r), create: () => new NoteStyle() as unknown, fill: (o: unknown) => SerializerFill.fillNoteStyle(o as NoteStyle) },
@@ -334,6 +337,7 @@ export class SerializerFill {
         obj.hairpinThickness = 7.25;
         obj.legerLineThickness = 7.25;
         obj.legerLineExtension = 7.25;
+        obj.lyricLineThickness = 7.25;
         obj.octaveLineThickness = 7.25;
         obj.pedalLineThickness = 7.25;
         obj.repeatBarlineDotSeparation = 7.25;
@@ -778,9 +782,6 @@ export class SerializerFill {
         }
         obj.dots = 7.25;
         obj.fade = SerializerFill.otherEnumValue(FadeType, obj.fade) as FadeType;
-        {
-            obj.lyrics = ['x ä€𝄞'];
-        }
         obj.pop = !obj.pop;
         obj.slap = !obj.slap;
         obj.tap = !obj.tap;
@@ -885,6 +886,14 @@ export class SerializerFill {
         obj.techniqueSymbol = SerializerFill.otherEnumValue(MusicFontSymbol, obj.techniqueSymbol) as MusicFontSymbol;
         obj.techniqueSymbolPlacement = SerializerFill.otherEnumValue(TechniqueSymbolPlacement, obj.techniqueSymbolPlacement) as TechniqueSymbolPlacement;
         obj.outputMidiNumber = 7.25;
+    }
+    public static fillLyrics(obj: Lyrics, depth: number = 0): void {
+        if (depth > 8) {
+            return;
+        }
+        obj.startBar = 7.25;
+        obj.voice = 7.25;
+        obj.text = 'x ä€𝄞';
     }
     public static fillBeamingRules(obj: BeamingRules, depth: number = 0): void {
         if (depth > 8) {
@@ -1200,6 +1209,12 @@ export class SerializerFill {
         }
         obj.isPercussion = !obj.isPercussion;
         obj.standardNotationLineCount = 7.25;
+        {
+            const v0 = new Lyrics();
+            SerializerFill.fillLyrics(v0, depth + 1);
+            obj.lyrics = [];
+            obj.lyrics.push(v0);
+        }
     }
     public static fillScoreStaffConfig(obj: ScoreStaffConfig, depth: number = 0): void {
         if (depth > 8) {

@@ -8,6 +8,7 @@ import { FermataType } from '@coderline/alphatab/model/Fermata';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
@@ -870,14 +871,84 @@ describe('Gp7ImporterTest', () => {
     it('beat-lyrics', async () => {
         const reader = await prepareImporterWithFile('guitarpro7/beat-lyrics.gp');
         const score: Score = reader.readScore();
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].lyrics![0]).toBe('This');
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].lyrics![0]).toBe('is');
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].lyrics![0]).toBe('a');
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].lyrics![0]).toBe('test file');
-        expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].lyrics![0]).toBe('for');
-        expect(score.tracks[0].staves[0].bars[1].voices[0].beats[1].lyrics![0]).toBe('lyrics');
-        expect(score.tracks[0].staves[0].bars[1].voices[0].beats[2].lyrics).toBe(null);
-        expect(score.tracks[0].staves[0].bars[1].voices[0].beats[3].lyrics).toBe(null);
+        const staff = score.tracks[0].staves[0];
+        // the track text does not produce the lyrics of the beats, the beats win and the text is rebuilt
+        expect(staff.lyrics!.length).toBe(1);
+        const verse = staff.lyrics![0];
+        expect(verse.text).toBe('This is a test+file for lyrics');
+        expect(verse.getSyllableAt(staff.bars[0].voices[0].beats[0])).toBe('This');
+        expect(verse.getSyllableAt(staff.bars[0].voices[0].beats[3])).toBe('test file');
+        expect(verse.getSyllableAt(staff.bars[1].voices[0].beats[1])).toBe('lyrics');
+        expect(verse.getSyllableAt(staff.bars[1].voices[0].beats[2])).toBe('');
+    });
+
+    it('lyrics-null', async () => {
+        // five lines of blank text (some with line breaks) are no lyrics
+        const score = (await prepareImporterWithFile('guitarpro7/lyrics-null.gp')).readScore();
+        expect(score.tracks[0].staves[0].lyrics).toBe(null);
+        const template = (await prepareImporterWithFile('guitarpro7/lyrics-template.gp')).readScore();
+        for (const track of template.tracks) {
+            expect(track.staves[0].lyrics).toBe(null);
+        }
+    });
+
+    it('lyrics-per-track-decision', () => {
+        const source = ScoreLoader.loadAlphaTex(`
+            \\track "Consistent" \\instrument piano \\lyrics "[Chorus]Hal-le-lu-jah" C4 D4 E4 F4
+            \\track "Changed" \\instrument piano \\lyrics "Joy to the world" C4 D4 E4 F4
+            \\track "TextOnly" \\instrument piano \\lyrics "Ah_ _ men" C4 D4 E4 F4
+        `);
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        const tracks = doc.firstElement!.findChildElement('Tracks')!.getElementsByTagName('Track');
+        tracks[1].findChildElement('Lyrics')!.getElementsByTagName('Text', true)[0].setCData('Some other text');
+        const textOnlyBeats = new Set<string>(
+            source.tracks[2].staves[0].bars[0].voices[0].beats.map(b => b.id.toString())
+        );
+        for (const beat of doc.firstElement!.findChildElement('Beats')!.getElementsByTagName('Beat')) {
+            const lyrics = beat.findChildElement('Lyrics');
+            if (lyrics !== null && textOnlyBeats.has(beat.getAttribute('id'))) {
+                // an element the parser does not know
+                lyrics.localName = 'NoLyrics';
+            }
+        }
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+        const score = parser.score;
+
+        // the text produces the beat lyrics: kept with its comment
+        expect(score.tracks[0].staves[0].lyrics!.map(v => v.text)).toEqual(['[Chorus]Hal-le-lu-jah']);
+        // the beat lyrics differ from the text: the beat lyrics win, only for this track
+        expect(score.tracks[1].staves[0].lyrics!.map(v => v.text)).toEqual(['Joy to the world']);
+        // no beat lyrics: the text is used
+        const textOnly = score.tracks[2].staves[0].lyrics![0];
+        expect(textOnly.text).toBe('Ah_ _ men');
+        expect(textOnly.getConnector(0)).toBe(LyricsConnector.Extender);
+    });
+
+    it('lyrics-beat-lines-literal', () => {
+        const source = ScoreLoader.loadAlphaTex('\\track "T" \\instrument piano C4 D4 E4 F4');
+        const sourceStaff = source.tracks[0].staves[0];
+        const sourceVerse = sourceStaff.getOrAddVerse(0, 0, 0);
+        sourceVerse.setSyllable(0, 'a\\b', LyricsConnector.Hyphen);
+        sourceVerse.setSyllable(1, 'c~d');
+        sourceVerse.setSyllable(2, 'e‿f', LyricsConnector.Extender);
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        // a text that differs from the beat lines, so the verse comes from the beat lines
+        const tracks = doc.firstElement!.findChildElement('Tracks')!.getElementsByTagName('Track');
+        tracks[0].findChildElement('Lyrics')!.getElementsByTagName('Text', true)[0].setCData('x');
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+        const verse = parser.score.tracks[0].staves[0].lyrics![0];
+        expect(verse.getSyllable(0)).toBe('a\\b');
+        expect(verse.getConnector(0)).toBe(LyricsConnector.Hyphen);
+        expect(verse.getSyllable(1)).toBe('c~d');
+        expect(verse.getConnector(1)).toBe(LyricsConnector.None);
+        expect(verse.getSyllable(2)).toBe('e‿f');
+        expect(verse.getConnector(2)).toBe(LyricsConnector.Extender);
     });
 
     it('track-mixer-roundtrip', () => {

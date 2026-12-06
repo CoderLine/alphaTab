@@ -60,9 +60,29 @@ export class MeasuredText {
      */
     public height: number;
 
-    public constructor(width: number, height: number) {
+    /**
+     * The extent of the text ink above the alphabetic baseline in CSS pixels.
+     * @since 1.10.0
+     */
+    public ascent: number;
+
+    /**
+     * The extent of the text ink below the alphabetic baseline in CSS pixels.
+     * @since 1.10.0
+     */
+    public descent: number;
+
+    /**
+     * @param width The width of the text.
+     * @param height The height of the text.
+     * @param ascent The extent above the alphabetic baseline. Defaults to 80% of the height when omitted.
+     * @param descent The extent below the alphabetic baseline. Defaults to 20% of the height when omitted.
+     */
+    public constructor(width: number, height: number, ascent: number | null = null, descent: number | null = null) {
         this.width = width;
         this.height = height;
+        this.ascent = ascent ?? height * 0.8;
+        this.descent = descent ?? height * 0.2;
     }
 }
 

@@ -7,6 +7,7 @@ import alphaTab.alphaSkia.AlphaSkiaTextAlign
 import alphaTab.alphaSkia.AlphaSkiaTextBaseline
 import alphaTab.alphaSkia.AlphaSkiaTextStyle
 import alphaTab.collections.DoubleList
+import alphaTab.core.ecmaScript.Float32Array
 import alphaTab.core.ecmaScript.Uint8Array
 import kotlin.contracts.ExperimentalContracts
 
@@ -19,10 +20,13 @@ internal class FontSizesPartials {
                 return
             }
 
-            val measureSize = 11f
+            val measureSize = FontSizes.measureSize.toFloat()
 
             val widths = DoubleList()
-            val heights = DoubleList()
+            val ascents = DoubleList()
+            val descents = DoubleList()
+            var fontAscent = 0.0
+            var fontDescent = 0.0
 
             try {
                 if(AlphaSkiaPlatform.isNativeLibLoaded()) {
@@ -40,10 +44,19 @@ internal class FontSizesPartials {
                                     AlphaSkiaTextBaseline.ALPHABETIC
                                 ).use { metrics ->
                                     widths.push(metrics.width.toDouble())
-                                    val height =
-                                        metrics.actualBoundingBoxDescent + metrics.actualBoundingBoxAscent
-                                    heights.push(height.toDouble())
+                                    ascents.push(metrics.actualBoundingBoxAscent.toDouble())
+                                    descents.push(metrics.actualBoundingBoxDescent.toDouble())
                                 }
+                            }
+                            canvas.measureText(
+                                "H",
+                                style,
+                                measureSize,
+                                AlphaSkiaTextAlign.LEFT,
+                                AlphaSkiaTextBaseline.ALPHABETIC
+                            ).use { metrics ->
+                                fontAscent = metrics.fontBoundingBoxAscent.toDouble()
+                                fontDescent = metrics.fontBoundingBoxDescent.toDouble()
                             }
                         }
 
@@ -52,15 +65,21 @@ internal class FontSizesPartials {
 
                     FontSizes.fontSizeLookupTables.set(
                         family,
-                        FontSizeDefinition(Uint8Array(widths), Uint8Array(heights))
+                        FontSizeDefinition(
+                            Uint8Array(widths),
+                            Float32Array(ascents),
+                            Float32Array(descents),
+                            fontAscent,
+                            fontDescent
+                        )
                     )
                 } else {
                     Logger.warning("Rendering", "Generating font lookup before alphaSkia init, SVG sizes will be wrong")
-                    FontSizes.fontSizeLookupTables.set(family, FontSizeDefinition(Uint8Array(ubyteArrayOf((8).toUByte())), Uint8Array(ubyteArrayOf((10).toUByte()))))
+                    FontSizes.fontSizeLookupTables.set(family, FontSizes.createFallbackDefinition())
                 }
             } catch (e: Throwable) {
                 Logger.error("Rendering", "Error while generating font lookup $e ${e.stackTraceToString()}")
-                FontSizes.fontSizeLookupTables.set(family, FontSizeDefinition(Uint8Array(ubyteArrayOf((8).toUByte())), Uint8Array(ubyteArrayOf((10).toUByte()))))
+                FontSizes.fontSizeLookupTables.set(family, FontSizes.createFallbackDefinition())
             }
         }
     }

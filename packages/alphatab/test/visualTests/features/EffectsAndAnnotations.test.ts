@@ -632,6 +632,79 @@ describe('EffectsAndAnnotationsTests', () => {
             );
         });
 
+        describe('verse-rows', () => {
+            const notes = ':4 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 :2 0.1 |';
+
+            it('two-verses', async () => {
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\title "Two verses"
+                    \\track "Guitar"
+                    \\staff {score}
+                    \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+                    \\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+                    ${notes}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-two-verses.png`
+                );
+            });
+
+            it('three-verses', async () => {
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\title "Three verses"
+                    \\track "Guitar"
+                    \\staff {score}
+                    \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+                    \\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+                    \\lyrics "No more let sins and sor-rows grow, Nor thorns in-fest the ground"
+                    ${notes}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-three-verses.png`
+                );
+            });
+
+            it('per-beat', async () => {
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\staff {score}
+                    :4 0.1 {lyrics 0 "Joy" lyrics 1 "He"} 0.1 {lyrics 0 "to" lyrics 1 "rules"}
+                    0.1 {lyrics 0 "the" lyrics 1 "the"} 0.1 {lyrics 0 "world," lyrics 1 "world"} |
+                    0.1 {lyrics 0 "the" lyrics 1 "with"} 0.1 {lyrics 0 "Lord" lyrics 1 "truth"}
+                    0.1 {lyrics 0 "is" lyrics 1 "and"} 0.1 {lyrics 0 "come!" lyrics 1 "grace,"}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-per-beat.png`
+                );
+            });
+
+            it('above-score-tab', async () => {
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\lyricsPlacement above
+                    \\staff {score tabs}
+                    \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+                    \\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+                    ${notes}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-above-score-tab.png`
+                );
+            });
+
+            it('tall-glyphs', async () => {
+                // the second row grows for the emoji and the accented capitals, every row keeps one baseline
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\staff {score}
+                    \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+                    \\lyrics "He rules the 🤘 with Ärger and Ça-va, And makes the na-tions prove"
+                    \\lyrics "No more let sins and sor-rows grow, Nor thorns in-fest the ground"
+                    ${notes}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-tall-glyphs.png`
+                );
+            });
+        });
+
         describe('placement', () => {
             async function test(name: string, placement: string, staff: string) {
                 await VisualTestHelper.runVisualTestTex(
@@ -657,6 +730,165 @@ describe('EffectsAndAnnotationsTests', () => {
             it('above-score-tab', async () => await test('above-score-tab', 'above', 'score tabs'));
             it('above-tab', async () => await test('above-tab', 'above', 'tabs'));
             it('hidden', async () => await test('hidden', 'hidden', 'score tabs'));
+        });
+
+        describe('runs', () => {
+            async function test(name: string, tex: string, configure?: (o: VisualTestOptions) => void) {
+                await VisualTestHelper.runVisualTestTex(
+                    tex,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-runs-${name}.png`,
+                    undefined,
+                    configure
+                );
+            }
+
+            it('hyphens', async () =>
+                await test(
+                    'hyphens',
+                    `
+                    \\staff {score}
+                    \\lyrics "Hap-py birth-day to you, hap-py birth-day dear Ma-ri-a"
+                    :4 C4 C4 D4 C4 | F4 E4 :2 r | :4 C4 C4 D4 C4 | :8 G4 F4 E4 D4 :4 C4 C4 |
+                    `
+                ));
+
+            it('hyphen-across-barline', async () =>
+                await test(
+                    'hyphen-across-barline',
+                    `
+                    \\staff {score}
+                    \\lyrics "Let earth and re-ceive her King, in-deed a-gain"
+                    :4 C4 D4 E4 F4 | G4 A4 B4 C5 | :2 C5 :4 B4 A4 |
+                    `
+                ));
+
+            it('hyphen-system-break', async () =>
+                // "re-" ends the first system and "ceive" starts the second; the melisma of "glo-"
+                // continues on the third system before "ri"
+                await test(
+                    'hyphen-system-break',
+                    `
+                    \\staff {score}
+                    \\lyrics "Let earth and re-ceive her King glo- - - ri-a"
+                    :4 C4 D4 E4 F4 | G4 A4 B4 C5 | :8 C5 B4 :4 A4 G4 F4 |
+                    `,
+                    o => {
+                        o.settings.display.barsPerRow = 1;
+                    }
+                ));
+
+            it('hyphen-melisma', async () =>
+                await test(
+                    'hyphen-melisma',
+                    `
+                    \\staff {score}
+                    \\lyrics "Glo- - - - - - - ri-a in ex-cel-sis De-o"
+                    :8 C5 B4 A4 G4 F4 E4 D4 E4 | :4 C4 D4 E4 F4 | :2 G4 :4 A4 B4 |
+                    `
+                ));
+
+            it('extenders', async () =>
+                // within a bar, across a barline, ending before a rest
+                await test(
+                    'extenders',
+                    `
+                    \\staff {score}
+                    \\lyrics "love_ _ _ me, and the Ah_ _ _ men, sing_ _ _ now"
+                    :4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 E5 C5 B4 | A4 G4 r F4 |
+                    `
+                ));
+
+            it('extender-system-break', async () =>
+                await test(
+                    'extender-system-break',
+                    `
+                    \\staff {score}
+                    \\lyrics "Let earth re-ceive love_ _ _ _ _ _ her King"
+                    :4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 |
+                    `,
+                    o => {
+                        o.settings.display.barsPerRow = 1;
+                    }
+                ));
+
+            it('three-verses', async () =>
+                await test(
+                    'three-verses',
+                    `
+                    \\staff {score}
+                    \\lyrics "Glo- - - ri-a, love_ _ _ me"
+                    \\lyrics "Joy to the world, the Lord is come_ _"
+                    \\lyrics "He rules the world with truth and grace"
+                    :4 C4 D4 E4 F4 | G4 A4 B4 C5 | :2 D5 C5 |
+                    `
+                ));
+
+            it('elision', async () =>
+                await test(
+                    'elision',
+                    `
+                    \\staff {score}
+                    \\lyrics "Ve-ni di~a cre-a-tor, che~ar_ _ _ dir"
+                    :4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 :2 C5 |
+                    `
+                ));
+
+            it('voices', async () =>
+                // the second verse is sung on the second voice, held across the barline
+                await test(
+                    'voices',
+                    `
+                    \\staff {score}
+                    \\lyrics "Glo- - ri-a in ex-cel-sis"
+                    \\lyrics "A-men_ _ _ so" { voice 1 }
+                    \\voice
+                    :4 C5 D5 E5 F5 | G5 A5 B5 C5 |
+                    \\voice
+                    :2 C4 G3 | :4 C4 D4 E4 F4 |
+                    `
+                ));
+
+            it('per-beat', async () =>
+                // beat syllables in lyric syntax: connectors, spaces, escapes and elisions
+                await test(
+                    'per-beat',
+                    `
+                    \\staff {score}
+                    :4 C4 {lyrics "re-"} D4 {lyrics "ceive"} E4 {lyrics "love_"} F4 |
+                    G4 {lyrics "C\\\\+\\\\+"} A4 {lyrics "world,+and"} r B4 {lyrics "\\\\-x"} |
+                    C5 {lyrics "di~a"} D5 {lyrics "a-"} E5 {lyrics "\\\\_men"} :4 F5
+                    `
+                ));
+
+            it('above', async () =>
+                await test(
+                    'above',
+                    `
+                    \\lyricsPlacement above
+                    \\staff {score}
+                    \\lyrics "Glo- - - ri-a, love_ _ _ me, di~a"
+                    \\lyrics "Joy to the world, the Lord is come_ _"
+                    :4 C4 D4 E4 F4 | G4 A4 B4 C5 | :2 D5 C5 |
+                    `,
+                    o => {
+                        o.settings.display.barsPerRow = 2;
+                    }
+                ));
+
+            it('horizontal', async () =>
+                // every bar is its own paint chunk unless a run links it to the previous bar
+                await test(
+                    'horizontal',
+                    `
+                    \\staff {score}
+                    \\lyrics "Let earth re-ceive love_ _ _ _ _ _ her King glo- - - - ri-a"
+                    :4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 | :4 C4 D4 E4 F4 | :2 G4 A4 |
+                    `,
+                    o => {
+                        o.settings.display.layoutMode = LayoutMode.Horizontal;
+                        o.settings.display.barCountPerPartial = 1;
+                    }
+                ));
         });
     });
 

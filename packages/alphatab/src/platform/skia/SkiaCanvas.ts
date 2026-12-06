@@ -297,12 +297,6 @@ export class SkiaCanvas implements ICanvas {
             SkiaCanvas._alphaSkia.AlphaSkiaTextBaseline.Alphabetic
         );
 
-        const [width, height] = this._getTextWidthAndHeight(metrics, text);
-
-        return new MeasuredText(width, height);
-    }
-
-    private _getTextWidthAndHeight(metrics: alphaSkia.AlphaSkiaTextMetrics, text:string): [number, number] {
         let width = metrics.width;
 
         // BUG: Skia has some problem of not delivering the correct sizes intiially, asking again seem to work
@@ -315,9 +309,9 @@ export class SkiaCanvas implements ICanvas {
                 }
             }
         }
-        const height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
-
-        return [width, height]
+        const ascent = metrics.actualBoundingBoxAscent;
+        const descent = metrics.actualBoundingBoxDescent;
+        return new MeasuredText(width, ascent + descent, ascent, descent);
     }
 
     public fillMusicFontSymbol(

@@ -231,6 +231,10 @@ internal sealed class GdiCanvas : ICanvas
                 case TextBaseline.Bottom:
                     _stringFormat.LineAlignment = StringAlignment.Far;
                     break;
+                case TextBaseline.Alphabetic:
+                    // GDI has no baseline alignment, FillText moves the top of the cell up by the ascent
+                    _stringFormat.LineAlignment = StringAlignment.Near;
+                    break;
             }
         }
     }
@@ -463,16 +467,33 @@ internal sealed class GdiCanvas : ICanvas
     {
         x *= _scale;
         y *= _scale;
+        if (_textBaseline == TextBaseline.Alphabetic)
+        {
+            y -= CellAscent(_font);
+        }
 
         _graphics.DrawString(text, _font, _brush, new PointF((float)x, (float)y), _stringFormat);
     }
 
+    private static double CellAscent(GdiFont font)
+    {
+        return font.Size * font.FontFamily.GetCellAscent(font.Style) / font.FontFamily.GetEmHeight(font.Style);
+    }
+
+    private static double CellDescent(GdiFont font)
+    {
+        return font.Size * font.FontFamily.GetCellDescent(font.Style) / font.FontFamily.GetEmHeight(font.Style);
+    }
+
+    /// <remarks>
+    /// Ascent and descent are the cell metrics of the font, not the ink extents of the text.
+    /// </remarks>
     public MeasuredText MeasureText(string text)
     {
         lock (MeasurementGraphics)
         {
             var measured = MeasurementGraphics.MeasureString(text, _font, new PointF(0, 0), _stringFormat);
-            return new MeasuredText(measured.Width, measured.Height);
+            return new MeasuredText(measured.Width, measured.Height, CellAscent(_font), CellDescent(_font));
         }
     }
 

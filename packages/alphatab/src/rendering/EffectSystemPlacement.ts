@@ -196,6 +196,17 @@ export class EffectSystemPlacement {
                 ) {
                     groupEnd++;
                 }
+                // one row height for all bars: a band above the staff grows away from it, rows of
+                // different heights would not line up
+                let rowHeight = 0;
+                for (let k = i; k < groupEnd; k++) {
+                    if (bands[k].originalHeight > rowHeight) {
+                        rowHeight = bands[k].originalHeight;
+                    }
+                }
+                for (let k = i; k < groupEnd; k++) {
+                    bands[k].height = rowHeight;
+                }
             } else {
                 while (
                     groupEnd < bands.length &&

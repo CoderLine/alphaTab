@@ -1,5 +1,6 @@
 import { BeatCloner } from '@coderline/alphatab/generated/model/BeatCloner';
 import { NoteCloner } from '@coderline/alphatab/generated/model/NoteCloner';
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { Logger } from '@coderline/alphatab/Logger';
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
@@ -141,7 +142,6 @@ export class GpifParser {
     private _soundsByTrack!: Map<string, Map<string, GpifSound>>;
     private _hasAnacrusis: boolean = false;
     private _articulationByName!: Map<string, InstrumentArticulation>;
-    private _skipApplyLyrics: boolean = false;
     private _backingTrackPadding: number = 0;
 
     /** Marks the input as a Guitar Pro 6 file. Also auto-detected from the GPIF header. */
@@ -175,7 +175,6 @@ export class GpifParser {
         this._tappedNotes = new Set<string>();
         this._lyricsByTrack = new Map<string, Lyrics[]>();
         this._soundsByTrack = new Map<string, Map<string, GpifSound>>();
-        this._skipApplyLyrics = false;
 
         const dom: XmlDocument = new XmlDocument();
         try {
@@ -199,11 +198,40 @@ export class GpifParser {
             this._assignFingeringForGp6();
         }
         this.score.finish(settings);
-        if (!this._skipApplyLyrics && this._lyricsByTrack.size > 0) {
-            for (const [t, lyrics] of this._lyricsByTrack) {
-                const track: Track = this._tracksById.get(t)!;
-                track.applyLyrics(lyrics);
+        for (const trackId of this._tracksMapping) {
+            if (trackId) {
+                this._applyLyrics(trackId, this._tracksById.get(trackId)!);
             }
+        }
+    }
+
+    /**
+     * Guitar Pro stores the lyric text of a track and the syllables of the beats as dispatched from it. The
+     * syllables of the beats become verses while the score is finished; the text of a verse is kept where it
+     * sings the same syllables, and used as it is when the beats have none.
+     */
+    private _applyLyrics(trackId: string, track: Track): void {
+        const texts = this._lyricsByTrack.has(trackId)
+            ? GuitarProLyrics.withoutTrailingEmpty(this._lyricsByTrack.get(trackId)!)
+            : null;
+        if (texts === null) {
+            return;
+        }
+        const staff = track.staves[0];
+        const verses = staff.lyrics;
+        if (verses === null) {
+            staff.lyrics = texts;
+            return;
+        }
+        let rank = 0;
+        for (let i = 0; i < verses.length && rank < texts.length; i++) {
+            if (verses[i].voice !== 0) {
+                continue;
+            }
+            if (texts[rank].singsSameSyllables(verses[i], staff)) {
+                verses[i] = texts[rank];
+            }
+            rank++;
         }
     }
 
@@ -1025,7 +1053,7 @@ export class GpifParser {
                     lyrics.startBar = GpifParser._parseIntSafe(c.innerText, 0);
                     break;
                 case 'Text':
-                    lyrics.text = c.innerText;
+                    lyrics.text = GuitarProLyrics.toLyricSyntax(c.innerText);
                     break;
             }
         }
@@ -1883,8 +1911,7 @@ export class GpifParser {
                     }
                     break;
                 case 'Lyrics':
-                    beat.lyrics = this._parseBeatLyrics(c);
-                    this._skipApplyLyrics = true;
+                    beat.pendingLyrics = this._parseBeatLyrics(c);
                     break;
                 case 'Slashed':
                     beat.slashed = true;
@@ -1940,7 +1967,7 @@ export class GpifParser {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Line':
-                    lines.push(c.innerText);
+                    lines.push(GuitarProLyrics.toLyricSyntax(c.innerText));
                     break;
             }
         }

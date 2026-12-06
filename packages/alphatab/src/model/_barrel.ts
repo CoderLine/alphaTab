@@ -36,6 +36,7 @@ export { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 export { KeySignature } from '@coderline/alphatab/model/KeySignature';
 export { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 export { Lyrics } from '@coderline/alphatab/model/Lyrics';
+export { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 export { MasterBar, BeamingRules } from '@coderline/alphatab/model/MasterBar';
 export { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 export { Note, NoteSubElement, NoteStyle } from '@coderline/alphatab/model/Note';

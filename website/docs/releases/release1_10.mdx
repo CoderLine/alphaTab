@@ -64,6 +64,47 @@ Tunings keep the sharp or flat spelling of the source file per string, and the s
 :4 0.6 2.5 2.4 0.3 | 0.2 2.3 0.1 r
 `}</AlphaTab>
 
+#### render: lyric verses in straight rows
+https://github.com/CoderLine/alphaTab/issues/3035
+
+Every verse sits on one row with a single baseline, across all beats, bars and systems of a staff. A row is as tall as the tallest syllable of its verse, so accented capitals, emoji and other tall characters get room in their own verse without moving the others. The rows are separated by [`display.lyricLinesPaddingBetween`](/docs/reference/settings/display/lyriclinespaddingbetween). Above the staff, all bars of a system share one lyrics height, so the rows line up there too.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score}
+\\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+\\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+:4 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 :2 0.1
+`}</AlphaTab>
+
+Custom [`ICanvas`](/docs/reference/types/platform/icanvas) implementations can report the extents above and below the alphabetic baseline through the new [`MeasuredText.ascent`](/docs/reference/types/platform/measuredtext/#ascent) and [`MeasuredText.descent`](/docs/reference/types/platform/measuredtext/#descent). Without them, alphaTab derives both from the measured height. Lyrics are drawn on the alphabetic baseline, so `fillText` must support `TextBaseline.Alphabetic`.
+
+#### model: lyrics as verses
+https://github.com/CoderLine/alphaTab/issues/2908
+
+A verse of lyrics is a [`Lyrics`](/docs/reference/types/model/lyrics) object in [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics) that owns its syllables. Read and change the verse as [`text`](/docs/reference/types/model/lyrics/#text), read every syllable with its [`LyricsConnector`](/docs/reference/types/model/lyricsconnector) (hyphen or extender), and set syllables by index or by beat with [`setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat); [`voice`](/docs/reference/types/model/lyrics/#voice) selects the voice the verse is sung on. The lyric syntax of Guitar Pro gains `~` for elisions and backslash escapes for literal characters, so alphaTex expresses every verse the model holds.
+
+alphaTex `\lyrics` adds the verse to the staff where it is written, the new `{ voice n }` property sets its voice, and the exporter writes `\lyrics` for every verse. The Guitar Pro, MusicXML and Capella importers keep hyphens, extenders and elisions, and the Guitar Pro exporter writes the verse text together with the syllables of every beat. Details: [Lyric syntax](/docs/features/render/coverage-lyrics#syntax) and [Editing lyrics](/docs/features/render/coverage-lyrics#editing).
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "Glo- - - ri-a in ex-cel-sis De~o_ _"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4
+`}</AlphaTab>
+
+#### render: lyric hyphens, melisma lines and elisions
+https://github.com/CoderLine/alphaTab/issues/2908
+
+Lyrics show the word structure of their verse. A hyphen is centered between the notes of the syllables of a word, so the hyphens of all verses line up; over a long distance, also across barlines, rests and the notes of a melisma, several hyphens are spread evenly, at most 16 staff spaces apart. When a word continues on the next system, one hyphen follows the syllable at the end of the line. A syllable held over several notes gets a melisma line on the baseline of its verse, up to the end of its last held note; a rest ends the line. Held syllables start at the left edge of their notehead, all other syllables stay centered under the note. Elisions, two vowels sung on one note, are joined by an undertie. The new [`EngravingSettings.lyricLineThickness`](/docs/reference/types/engravingsettings/#lyriclinethickness) sets the thickness of the melisma line; by default it follows the size of the lyrics font. Details: [Hyphens, melisma lines and elisions](/docs/features/render/coverage-lyrics#rendering).
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "Ve-ni cre-a-tor, love_ _ _ me, di~a glo- - - ri-a"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 | :8 C5 B4 :4 A4 :2 G4
+`}</AlphaTab>
+
 ### Kotlin
 
 #### kotlin: platform-independent alphaTab-core library
@@ -79,7 +120,18 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
 * Numbered staves show all notes of chords and all voices. Set `notes` of the numbered staff configuration to `NumberedNoteMode.SingleNote` (alphaTex: `\defaultStaffDisplay numbered { notes singleNote }`) for one digit per beat; see [Single note mode](/docs/features/render/numbered-notation#single-note-mode).
 * Tuning names show the accidental as `♭` and `♯` (`E♭`) instead of the letter `b` (`Eb`).
 * Guitar Pro tunings with accidentals are written with sharps unless the file marks them as flat, like in Guitar Pro. Guitar Pro 6 files have no such mark and show sharps.
+* Lyric rows take their height from the measured ascent and descent of their verse, at least the height of normal letters, and the syllables sit on the alphabetic baseline. Lyrics move slightly compared to earlier versions, and rows with accents or emoji are taller.
+* Lyrics draw hyphens between the syllables of a word, melisma lines under held syllables and an undertie for elisions, instead of showing a trailing `-` with the syllable. Held syllables are aligned to the left edge of their notehead instead of centered, and lyric beats with hyphens get slightly more space.
 * Lyrics of tab-only tracks are shown below the tab staff instead of above it. With standard notation and tabs, they sit directly below the standard notation staff. Set [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) to `LyricsPlacement.Above` (alphaTex: `\lyricsPlacement above`) to show them above the staff.
+
+#### Lyrics
+
+* alphaTex `\lyrics` belongs to the staff where it is written. Earlier versions put the verses of all staves of a track on its first staff.
+* The alphaTex exporter writes every verse as `\lyrics`, with `{ voice n }` for verses of other voices, instead of `lyrics` properties on the beats.
+* The value of the alphaTex beat property `lyrics` is one syllable in [lyric syntax](/docs/features/render/coverage-lyrics#syntax): a trailing `-` is a hyphen, a trailing `_` an extender, `~` an elision, and a backslash escapes the next character. Spaces stay part of the syllable.
+* `Beat.lyrics` returns the syllables of the verses: a syllable with a hyphen ends with `-` in every format (MusicXML included), and held syllables have no trailing `_`. MusicXML elisions are joined with `‿` instead of a space.
+* The MusicXML importer drops lyrics on rests, as verses are sung on notes only. Of several lyrics with the same number on one note or chord, the first one is used; earlier versions joined their texts with spaces.
+* The Guitar Pro 6–8 importer decides per track between the lyric text and the syllables stored on the beats. Earlier versions ignored the text of all tracks as soon as one beat had syllables.
 
 #### Tuning pitches
 
@@ -89,6 +141,12 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
 #### Deprecated APIs
 
 * `Tuning.noteNames`, `Tuning.getTextForTuning` and `Tuning.getTextPartsForTuning` are deprecated and keep their behavior. Use [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) and [`SpelledPitch`](/docs/reference/types/model/spelledpitch) for the written name of a string.
+* Lyrics are stored in the verses of [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics), which own their syllables:
+  * `Beat.lyrics` is deprecated. Reading it builds a new array from the verses of the beat's staff and voice on every call; assigning it writes into these verses. Use [`Lyrics.getSyllableAt`](/docs/reference/types/model/lyrics/#getsyllableat) and [`Lyrics.setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat).
+  * `Track.applyLyrics` is deprecated. It sets the verses of the first staff; assign `staves[0].lyrics` instead.
+  * `Lyrics.finish` and `Lyrics.chunks` are deprecated: the text is parsed when it is assigned. Use [`Lyrics.getSyllable`](/docs/reference/types/model/lyrics/#getsyllable) and [`Lyrics.getConnector`](/docs/reference/types/model/lyrics/#getconnector).
+  * The score JSON stores the verses on the staff. JSON with lyrics on the beats is still read.
+  * `IAlphaTexImporterState.lyrics` is deprecated: `\lyrics` adds its verse directly to the staff. Verses in this map are still set on the first staff of their track.
 
 #### Kotlin packages
 
