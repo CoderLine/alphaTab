@@ -1,13 +1,15 @@
 import type { Font } from '@coderline/alphatab/model/Font';
-import { type ICanvas, TextAlign } from '@coderline/alphatab/platform/ICanvas';
+import { type ICanvas, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { EffectGlyph } from '@coderline/alphatab/rendering/glyphs/EffectGlyph';
+import { LyricsRows } from '@coderline/alphatab/rendering/utils/LyricsRows';
 
 /**
+ * The lyrics of all verses at one beat, each verse on the row of the staff's {@link LyricsRows}.
  * @internal
  */
 export class LyricsGlyph extends EffectGlyph {
     private _lines: string[];
-    private _linePositions: number[] = [];
+    private _rows: LyricsRows | null = null;
     private _maxLineWidth: number = 0;
 
     public font: Font;
@@ -23,24 +25,40 @@ export class LyricsGlyph extends EffectGlyph {
     public override doLayout(): void {
         super.doLayout();
 
-        const lineSpacing = this.renderer.settings.display.lyricLinesPaddingBetween;
-
-        const canvas = this.renderer.scoreRenderer.canvas!;
+        const scoreRenderer = this.renderer.scoreRenderer;
+        const layout = scoreRenderer.layout!;
+        const canvas = scoreRenderer.canvas!;
         canvas.font = this.font;
-        let y = 0;
+
+        const staff = this.renderer.bar.staff;
+        let rows = layout.lyricsRows.get(staff);
+        if (!rows) {
+            rows = LyricsRows.measure(
+                staff,
+                canvas,
+                layout.textMeasures,
+                this.renderer.settings.display.lyricLinesPaddingBetween
+            );
+            layout.lyricsRows.set(staff, rows);
+        }
+        this._rows = rows;
+
         let maxWidth = 0;
-        for (const line of this._lines) {
-            this._linePositions.push(y);
-            const size = canvas.measureText(line.length > 0 ? line : ' ');
-            y += size.height + lineSpacing;
+        let height = 0;
+        const lines = this._lines;
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const size = layout.textMeasures.measureText(canvas, line.length > 0 ? line : ' ');
             if (size.width > maxWidth) {
                 maxWidth = size.width;
             }
-            this.width = Math.max(this.width, size.width);
+            if (line.length > 0) {
+                height = rows.bottoms[i];
+            }
         }
-        y -= lineSpacing;
 
-        this.height = y;
+        this.width = Math.max(this.width, maxWidth);
+        this.height = height;
         this._maxLineWidth = maxWidth;
     }
 
@@ -67,14 +85,18 @@ export class LyricsGlyph extends EffectGlyph {
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {
+        const baselines = this._rows!.baselines;
         canvas.font = this.font;
-        const old = canvas.textAlign;
+        const oldAlign = canvas.textAlign;
+        const oldBaseline = canvas.textBaseline;
         canvas.textAlign = this.textAlign;
+        canvas.textBaseline = TextBaseline.Alphabetic;
         for (let i: number = 0; i < this._lines.length; i++) {
             if (this._lines[i]) {
-                canvas.fillText(this._lines[i], cx + this.x, cy + this.y + this._linePositions[i]);
+                canvas.fillText(this._lines[i], cx + this.x, cy + this.y + baselines[i]);
             }
         }
-        canvas.textAlign = old;
+        canvas.textAlign = oldAlign;
+        canvas.textBaseline = oldBaseline;
     }
 }

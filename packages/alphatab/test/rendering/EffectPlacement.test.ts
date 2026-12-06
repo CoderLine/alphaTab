@@ -178,6 +178,90 @@ describe('EffectPlacementTests', () => {
         expect(checked).toBe(3);
     });
 
+    describe('lyrics-verse-rows', () => {
+        // low and high notes, verses with different letters in every bar
+        const verses = `
+            \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+            \\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+        `;
+        const notes = ':4 3.6 5.6 20.1 20.1 | 1.1 20.1 3.6 0.6 | 3.6 0.6 20.1 0.6 | 20.1 3.6 :2 0.1';
+
+        function lyricBands(renderer: ScoreRenderer, effectId: string, top: boolean): EffectBand[] {
+            const bands: EffectBand[] = [];
+            for (const r of firstStaff(renderer).barRenderers) {
+                const b = band(r, effectId, top);
+                expect(b).toBeTruthy();
+                bands.push(b!);
+            }
+            expect(bands.length).toBe(4);
+            return bands;
+        }
+
+        it('below', async () => {
+            const renderer = await render(`
+                ${verses}
+                \\staff {score}
+                ${notes}
+            `);
+            const bands = lyricBands(renderer, 'EffectLyrics', false);
+            // the rows start at the same distance to the staff and all bars reserve the full row height
+            for (const b of bands) {
+                expect(b.placedMagnitude).toBe(bands[0].placedMagnitude);
+                expect(b.height).toBe(bands[0].height);
+            }
+        });
+
+        it('above', async () => {
+            const renderer = await render(`
+                \\lyricsPlacement above
+                ${verses}
+                \\staff {score tabs}
+                ${notes}
+            `);
+            const bands = lyricBands(renderer, 'EffectLyricsAbove', true);
+            // a band above the staff grows upwards: its top is where the first row starts
+            const rowTop = bands[0].placedMagnitude + bands[0].height;
+            for (const b of bands) {
+                expect(b.placedMagnitude + b.height).toBe(rowTop);
+            }
+        });
+
+        // the second verse ends in the first bar, the other bars keep its row
+        const shortSecondVerse = `
+            \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+            \\lyrics "He rules the world"
+        `;
+
+        it('verse-missing-in-bar-below', async () => {
+            const renderer = await render(`
+                ${shortSecondVerse}
+                \\staff {score}
+                ${notes}
+            `);
+            const bands = lyricBands(renderer, 'EffectLyrics', false);
+            expect(bands[1].originalHeight).toBeLessThan(bands[0].originalHeight);
+            for (const b of bands) {
+                expect(b.placedMagnitude).toBe(bands[0].placedMagnitude);
+                expect(b.height).toBe(bands[0].height);
+            }
+        });
+
+        it('verse-missing-in-bar-above', async () => {
+            const renderer = await render(`
+                \\lyricsPlacement above
+                ${shortSecondVerse}
+                \\staff {score tabs}
+                ${notes}
+            `);
+            const bands = lyricBands(renderer, 'EffectLyricsAbove', true);
+            expect(bands[1].originalHeight).toBeLessThan(bands[0].originalHeight);
+            const rowTop = bands[0].placedMagnitude + bands[0].height;
+            for (const b of bands) {
+                expect(b.placedMagnitude + b.height).toBe(rowTop);
+            }
+        });
+    });
+
     it('slur-labels-not-in-lyrics-row', async () => {
         // the lyrics row is below the staff, slide and hammer-on labels above it
         const renderer = await render(`

@@ -64,6 +64,21 @@ Tunings keep the sharp or flat spelling of the source file per string, and the s
 :4 0.6 2.5 2.4 0.3 | 0.2 2.3 0.1 r
 `}</AlphaTab>
 
+#### render: lyric verses in straight rows
+https://github.com/CoderLine/alphaTab/issues/3035
+
+Every verse sits on one row with a single baseline, across all beats, bars and systems of a staff. A row is as tall as the tallest syllable of its verse, so accented capitals, emoji and other tall characters get room in their own verse without moving the others. The rows are separated by [`display.lyricLinesPaddingBetween`](/docs/reference/settings/display/lyriclinespaddingbetween). Above the staff, all bars of a system share one lyrics height, so the rows line up there too.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score}
+\\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+\\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+:4 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 :2 0.1
+`}</AlphaTab>
+
+Custom [`ICanvas`](/docs/reference/types/platform/icanvas) implementations can report the extents above and below the alphabetic baseline through the new [`MeasuredText.ascent`](/docs/reference/types/platform/measuredtext/#ascent) and [`MeasuredText.descent`](/docs/reference/types/platform/measuredtext/#descent). Without them, alphaTab derives both from the measured height. Lyrics are drawn on the alphabetic baseline, so `fillText` must support `TextBaseline.Alphabetic`.
+
 ### Kotlin
 
 #### kotlin: platform-independent alphaTab-core library
@@ -79,6 +94,7 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
 * Numbered staves show all notes of chords and all voices. Set `notes` of the numbered staff configuration to `NumberedNoteMode.SingleNote` (alphaTex: `\defaultStaffDisplay numbered { notes singleNote }`) for one digit per beat; see [Single note mode](/docs/features/render/numbered-notation#single-note-mode).
 * Tuning names show the accidental as `♭` and `♯` (`E♭`) instead of the letter `b` (`Eb`).
 * Guitar Pro tunings with accidentals are written with sharps unless the file marks them as flat, like in Guitar Pro. Guitar Pro 6 files have no such mark and show sharps.
+* Lyric rows take their height from the measured ascent and descent of their verse, at least the height of normal letters, and the syllables sit on the alphabetic baseline. Lyrics move slightly compared to earlier versions, and rows with accents or emoji are taller.
 * Lyrics of tab-only tracks are shown below the tab staff instead of above it. With standard notation and tabs, they sit directly below the standard notation staff. Set [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) to `LyricsPlacement.Above` (alphaTex: `\lyricsPlacement above`) to show them above the staff.
 
 #### Tuning pitches

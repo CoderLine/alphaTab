@@ -30,7 +30,7 @@ Each lyric syllable sits under its target beat — the way songbook vocal lines 
 
 ## Multi-verse handling {#multi-verse}
 
-Multiple verses stack below the staff, one line per verse — the way hymnals and folk songbooks fit two, three, or four sets of words under a single melodic line. alphaTab preserves the order the source file provides. Pass extra strings to alphaTex's `\lyrics` directive to add verses.
+Multiple verses stack in rows, one row per verse — the way hymnals and folk songbooks fit two, three, or four sets of words under a single melodic line. alphaTab preserves the order the source file provides. Every verse keeps one baseline through the whole staff. A row is as tall as the tallest syllable of its verse, so accents and emoji make only their own row taller. [`display.lyricLinesPaddingBetween`](/docs/reference/settings/display/lyriclinespaddingbetween) sets the space between the rows. Add a `\lyrics` metadata tag per verse in alphaTex.
 
 <AlphaTab tex={true}>{`
 \\title "Two verses"

@@ -19,23 +19,30 @@ partial class FontSizes
             400,
             false
         );
-        const int measureSize = 11;
-
         var widths = new List<int>();
-        var heights = new List<int>();
+        var ascents = new List<double>();
+        var descents = new List<double>();
         for (var i = ControlChars; i < 255; i++)
         {
             var s = $"{(char)i}";
-            using var metrics = canvas.MeasureText(s, style, measureSize, AlphaSkiaTextAlign.Left, AlphaSkiaTextBaseline.Alphabetic);
+            using var metrics = canvas.MeasureText(s, style, MeasureSize, AlphaSkiaTextAlign.Left, AlphaSkiaTextBaseline.Alphabetic);
             widths.Add((int)metrics.Width);
+            ascents.Add(metrics.ActualBoundingBoxAscent);
+            descents.Add(metrics.ActualBoundingBoxDescent);
+        }
 
-            var height = metrics.ActualBoundingBoxDescent + metrics.ActualBoundingBoxAscent;
-            heights.Add((int)height);
+        double fontAscent;
+        double fontDescent;
+        using (var fontMetrics = canvas.MeasureText("H", style, MeasureSize, AlphaSkiaTextAlign.Left, AlphaSkiaTextBaseline.Alphabetic))
+        {
+            fontAscent = fontMetrics.FontBoundingBoxAscent;
+            fontDescent = fontMetrics.FontBoundingBoxDescent;
         }
 
         canvas.EndRender().Dispose();
 
-        var data = new FontSizeDefinition(new Uint8Array(widths), new Uint8Array(heights));
+        var data = new FontSizeDefinition(new Uint8Array(widths), new Float32Array(ascents), new Float32Array(descents),
+            fontAscent, fontDescent);
         FontSizeLookupTables.Set(family, data);
     }
 }

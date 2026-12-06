@@ -632,6 +632,79 @@ describe('EffectsAndAnnotationsTests', () => {
             );
         });
 
+        describe('verse-rows', () => {
+            const notes = ':4 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 :2 0.1 |';
+
+            it('two-verses', async () => {
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\title "Two verses"
+                    \\track "Guitar"
+                    \\staff {score}
+                    \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+                    \\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+                    ${notes}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-two-verses.png`
+                );
+            });
+
+            it('three-verses', async () => {
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\title "Three verses"
+                    \\track "Guitar"
+                    \\staff {score}
+                    \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+                    \\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+                    \\lyrics "No more let sins and sor-rows grow, Nor thorns in-fest the ground"
+                    ${notes}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-three-verses.png`
+                );
+            });
+
+            it('per-beat', async () => {
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\staff {score}
+                    :4 0.1 {lyrics 0 "Joy" lyrics 1 "He"} 0.1 {lyrics 0 "to" lyrics 1 "rules"}
+                    0.1 {lyrics 0 "the" lyrics 1 "the"} 0.1 {lyrics 0 "world," lyrics 1 "world"} |
+                    0.1 {lyrics 0 "the" lyrics 1 "with"} 0.1 {lyrics 0 "Lord" lyrics 1 "truth"}
+                    0.1 {lyrics 0 "is" lyrics 1 "and"} 0.1 {lyrics 0 "come!" lyrics 1 "grace,"}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-per-beat.png`
+                );
+            });
+
+            it('above-score-tab', async () => {
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\lyricsPlacement above
+                    \\staff {score tabs}
+                    \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+                    \\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+                    ${notes}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-above-score-tab.png`
+                );
+            });
+
+            it('tall-glyphs', async () => {
+                // the second row grows for the emoji and the accented capitals, every row keeps one baseline
+                await VisualTestHelper.runVisualTestTex(
+                    `
+                    \\staff {score}
+                    \\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+                    \\lyrics "He rules the 🤘 with Ärger and Ça-va, And makes the na-tions prove"
+                    \\lyrics "No more let sins and sor-rows grow, Nor thorns in-fest the ground"
+                    ${notes}
+                    `,
+                    `test-data/visual-tests/effects-and-annotations/lyrics-verse-rows-tall-glyphs.png`
+                );
+            });
+        });
+
         describe('placement', () => {
             async function test(name: string, placement: string, staff: string) {
                 await VisualTestHelper.runVisualTestTex(
