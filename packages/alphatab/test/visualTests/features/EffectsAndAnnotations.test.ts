@@ -3,6 +3,7 @@ import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import { toRoman } from '@coderline/alphatab/rendering/effects/BeatBarreEffectInfo';
 import { Settings } from '@coderline/alphatab/Settings';
+import { StaveProfile } from '@coderline/alphatab/StaveProfile';
 import { TestPlatform } from 'test/TestPlatform';
 import { VisualTestHelper, VisualTestOptions, VisualTestRun } from 'test/visualTests/VisualTestHelper';
 import { describe, expect, it } from 'vitest';
@@ -996,5 +997,44 @@ describe('EffectsAndAnnotationsTests', () => {
                 settings
             );
         });
+    });
+
+    describe('articulations', () => {
+        const notes = `
+            :4 3.3{st} 3.3{sti} 3.3{ten} 3.3{ac} |
+            3.3{hac} 3.3{st ac} 3.3{sti hac} 3.3{ten st} |
+            :8 (3.3{ac} 5.2{st}) (3.3{st} 5.2{st}) 5.3{h} 7.3{st} :4 0.6{ac} :8 2.5{sti} 3.5
+        `;
+
+        async function test(test: string, staff: string, configure?: (settings: Settings) => void) {
+            const settings = new Settings();
+            if (configure) {
+                configure(settings);
+            }
+            await VisualTestHelper.runVisualTestTex(
+                `\\track "T" \\staff {${staff}} ${notes}`,
+                `test-data/visual-tests/effects-and-annotations/articulations-${test}.png`,
+                settings
+            );
+        }
+
+        it('tabs', async () => await test('tabs', 'tabs'));
+        it('score-tabs', async () => await test('score-tabs', 'score tabs'));
+        it('score', async () => await test('score', 'score'));
+        it('slash', async () => await test('slash', 'slash'));
+        it('numbered', async () => await test('numbered', 'numbered'));
+        // the model shows standard notation, the profile renders only the tab
+        it('profile-tab', async () =>
+            await test('profile-tab', 'score tabs', s => {
+                s.display.staveProfile = StaveProfile.Tab;
+            }));
+        it('hidden-tabs', async () =>
+            await test('hidden-tabs', 'tabs', s => {
+                s.notation.elements.set(NotationElement.EffectArticulations, false);
+            }));
+        it('hidden-score', async () =>
+            await test('hidden-score', 'score', s => {
+                s.notation.elements.set(NotationElement.EffectArticulations, false);
+            }));
     });
 });

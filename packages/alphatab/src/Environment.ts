@@ -26,6 +26,7 @@ import type {
     IAlphaTabWorkerGlobalScope
 } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { type BarRendererFactory, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
+import { articulationEffectInfo } from '@coderline/alphatab/rendering/effects/ArticulationEffectInfo';
 import { alternateEndingsEffectInfo } from '@coderline/alphatab/rendering/effects/AlternateEndingsEffectInfo';
 import { barNumberEffectInfo } from '@coderline/alphatab/rendering/effects/BarNumberEffectInfo';
 import { beatBarreEffectInfo } from '@coderline/alphatab/rendering/effects/BeatBarreEffectInfo';
@@ -481,7 +482,9 @@ export class Environment {
             { effect: beatTimerEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: chordsEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: alternateEndingsEffectInfo, mode: EffectBandMode.SharedTop, order: 1000 },
-            { effect: barNumberEffectInfo, mode: EffectBandMode.SharedTop, order: 2000 }
+            { effect: barNumberEffectInfo, mode: EffectBandMode.SharedTop, order: 2000 },
+            // closest to the staff of all note-attached bands
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop, order: 3000 }
         ]),
 
         //
@@ -546,7 +549,9 @@ export class Environment {
             { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: numberedBarKeySignatureEffectInfo, mode: EffectBandMode.OwnedTop, order: 1000 },
             { effect: slideLabelEffectInfo, mode: EffectBandMode.OwnedTop },
-            { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop }
+            { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop },
+            // closest to the staff of all note-attached bands
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop, order: 3000 }
         ]),
 
         //
@@ -579,9 +584,10 @@ export class Environment {
                 mode: EffectBandMode.OwnedTop,
                 shouldCreate: staff => !staff.showStandardNotation
             },
-            // last = closest to the staff: H/P directly above the staff, sl. stacked above
+            // last = closest to the staff: articulations directly above the staff, H/P and sl. stacked above
             { effect: slideLabelEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop },
 
             {
                 effect: createGolpeEffectInfo(GolpeType.Thumb),
