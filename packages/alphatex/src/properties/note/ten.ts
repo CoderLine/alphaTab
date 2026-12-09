@@ -11,6 +11,6 @@ export const ten: PropertyDefinition = {
         }
     ],
     examples: `
-        3.3{ac} 3.3{ten} 3.3{ten}
+        3.3{ac} 3.3{hac} 3.3{ten}
         `
 };

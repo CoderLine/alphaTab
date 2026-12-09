@@ -224,6 +224,10 @@ describe('Gp7ExporterTest', () => {
         await testRoundTripEqual('guitarpro7/lyrics-null.gp', null);
     });
 
+    it('gp8-accentuations', async () => {
+        await testRoundTripEqual('guitarpro8/accentuations.gp', null);
+    });
+
     function readGpif(exported: Uint8Array): XmlDocument {
         const zip = new ZipReader(ByteBuffer.fromBuffer(exported), new Settings().importer.maxDecodingBufferSize);
         const entry = zip.read().find(e => e.fileName === 'score.gpif')!;

@@ -1379,6 +1379,17 @@ export abstract class LineBarRenderer extends BarRendererBase {
         return this.smuflMetrics.beamThickness;
     }
 
+    /**
+     * The vertical space the given number of beams take from the stem end, each beam with the gap to the next one.
+     */
+    public getBeamsHeightForCount(barCount: number, isGrace: boolean): number {
+        if (barCount <= 0) {
+            return 0;
+        }
+        const scaleMod: number = isGrace ? EngravingSettings.GraceScale : 1;
+        return barCount * (this.beamSpacing + this.beamThickness) * scaleMod;
+    }
+
     protected ensureBeamDrawingInfo(h: BeamingHelper, direction: BeamDirection): void {
         if (h.hasDrawingInfo(direction)) {
             return;
@@ -1434,8 +1445,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             const restBeats = h.restBeats;
             if (restBeats && restBeats.length > 0) {
                 // space needed for the bars, rests need to be below them
-                const scaleMod: number = h.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1;
-                barSpacing = barCount * (this.beamSpacing + this.beamThickness) * scaleMod;
+                barSpacing = this.getBeamsHeightForCount(barCount, h.graceType !== GraceType.None);
             }
 
             if (restBeats) {

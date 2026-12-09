@@ -129,6 +129,7 @@ import { NoteSerializer } from "@coderline/alphatab/generated/model/NoteSerializ
 import { AccentuationType } from "@coderline/alphatab/model/AccentuationType";
 import { BendType } from "@coderline/alphatab/model/BendType";
 import { HarmonicType } from "@coderline/alphatab/model/HarmonicType";
+import { StaccatoType } from "@coderline/alphatab/model/StaccatoType";
 import { SlideInType } from "@coderline/alphatab/model/SlideInType";
 import { SlideOutType } from "@coderline/alphatab/model/SlideOutType";
 import { Fingers } from "@coderline/alphatab/model/Fingers";
@@ -995,7 +996,7 @@ export class SerializerFill {
         obj.isLetRing = !obj.isLetRing;
         obj.isPalmMute = !obj.isPalmMute;
         obj.isDead = !obj.isDead;
-        obj.isStaccato = !obj.isStaccato;
+        obj.staccato = SerializerFill.otherEnumValue(StaccatoType, obj.staccato) as StaccatoType;
         obj.slideInType = SerializerFill.otherEnumValue(SlideInType, obj.slideInType) as SlideInType;
         obj.slideOutType = SerializerFill.otherEnumValue(SlideOutType, obj.slideOutType) as SlideOutType;
         obj.vibrato = SerializerFill.otherEnumValue(VibratoType, obj.vibrato) as VibratoType;

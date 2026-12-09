@@ -1,6 +1,8 @@
 import { BeatSubElement } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
 import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import { NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
@@ -183,7 +185,18 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
             // Note dots
             //
             if (this.container.beat.dots > 0 && tabRenderer.rhythmMode !== TabRhythmMode.Hidden) {
-                const y: number = this.getNoteY(this.container.beat.maxNote!, NoteYPosition.BottomWithStem);
+                // the dots sit at the tip of a flag, or on top of the beams of the beat like a further beam would
+                const beat = this.container.beat;
+                const smufl = this.renderer.smuflMetrics;
+                const stemEndY = this._getStemEndY(NoteYPosition.BottomWithStem);
+                const dotsBottomY = tabRenderer.hasFlag(beat)
+                    ? stemEndY + smufl.stemFlagOffsets.get(beat.duration)!
+                    : stemEndY -
+                      tabRenderer.getBeamsHeightForCount(
+                          ModelUtils.getIndex(beat.duration) - 2,
+                          beat.graceType !== GraceType.None
+                      );
+                const y: number = dotsBottomY + smufl.glyphBottom.get(MusicFontSymbol.AugmentationDot)!;
 
                 for (let i: number = 0; i < this.container.beat.dots; i++) {
                     this.addEffect(new AugmentationDotGlyph(0, y));

@@ -968,6 +968,7 @@ export class AlphaTex1LanguageDefinitions {
         ],
         ['pm', null],
         ['st', null],
+        ['sti', null],
         ['lr', null],
         ['x', null],
         ['t', null],

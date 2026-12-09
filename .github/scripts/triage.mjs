@@ -1,6 +1,7 @@
 // Contribution-rules triage.
 //
-// Runs on every issue/PR open/edit event. Detects rule violations, applies
+// Runs on issue/PR open/edit events, PR pushes and PR comments. Detects rule
+// violations (description rules and, for PRs, the CLA rule from cla.mjs), applies
 // or removes the `state-needs-updates` label, and posts or updates a warning
 // comment listing the specific things the author needs to address. When all
 // violations are resolved, the label is removed and the bot's warning
@@ -13,10 +14,18 @@
 //   github  — Octokit REST client bound to the workflow's GITHUB_TOKEN.
 //   context — @actions/github context.
 //   core    — @actions/core helpers.
+//   dryRun  — log every write (labels, comments, statuses, signatures)
+//             instead of performing it.
+//   prNumber — evaluate this PR when the event carries none (manual runs).
+//   cla     — set false to skip the CLA rule.
 
 import { readFile } from 'node:fs/promises';
+import { composeClaMessage, evaluateCla, setClaStatus } from './cla.mjs';
 import {
     aiDisclosureToken,
+    cla as claConfig,
+    descriptionExemptAssociations,
+    descriptionExemptLogins,
     docsOnlyPathPrefixes,
     gracePeriodDays,
     issueTemplates,
@@ -27,6 +36,28 @@ import {
 
 // HTML marker used to find the bot's own prior comment on re-runs.
 const commentMarker = '<!-- triage-bot -->';
+
+// Second marker line of the bot comment: the ids of the violations it lists,
+// so the auto-close can name the right reasons.
+const violationsMarkerPattern = /<!-- triage-violations: ([^>]*?) -->/;
+
+/** Which kinds of violation a triage bot comment lists. */
+export function closeReasons(commentBody) {
+    const ids = (violationsMarkerPattern.exec(commentBody ?? '')?.[1] ?? '').split(',').filter(Boolean);
+    const claOpen = ids.includes(claConfig.violationId);
+    return { cla: claOpen, description: ids.length === 0 || ids.some(id => id !== claConfig.violationId) };
+}
+
+/** The bot's prior triage comment on an issue/PR, or null. */
+export async function findPriorBotComment(github, args) {
+    for await (const { data } of github.paginate.iterator(github.rest.issues.listComments, args)) {
+        const found = data.find(c => (c.body || '').includes(commentMarker));
+        if (found) {
+            return found;
+        }
+    }
+    return null;
+}
 
 // Additional AI-authorship signal for PRs: many AI coding assistants
 // (Claude Code, Cursor, Copilot Workspace, Codex) automatically add a
@@ -320,20 +351,49 @@ function ruleAppliesTo(rule, isPr, template) {
 
 function composeWarning(isPr, violations) {
     const kind = isPr ? 'pull request' : 'issue';
+    const claOpen = violations.some(v => v.id === claConfig.violationId);
+    const descriptionOpen = violations.some(v => v.id !== claConfig.violationId);
+    const subject = descriptionOpen ? (claOpen ? 'a couple of things need addressing' : 'a couple of things need addressing in the description') : 'the contributor license agreement needs to be signed';
     const opener = isPr
-        ? 'Thanks for the pull request. Before we dig into the code, a couple of things need addressing in the description:'
-        : 'Thanks for opening this. Before we dig in, a couple of things need addressing in the description:';
-    const bullets = violations.map(v => `- **${v.title}.** ${v.description}`).join('\n');
+        ? `Thanks for the pull request. Before we dig into the code, ${subject}:`
+        : `Thanks for opening this. Before we dig in, ${subject}:`;
+    const bullets = violations
+        .map(v => `- **${v.title}.** ${v.description.replaceAll('\n', '\n  ')}`)
+        .join('\n');
+    const unmet = descriptionOpen ? (claOpen ? "the description isn't updated and the CLA isn't signed" : "the description isn't updated") : "the CLA isn't signed";
+    const fix = descriptionOpen ? (claOpen ? 'an edit to the description and signing the CLA are all it takes' : 'an edit to the description is all it takes') : 'signing the CLA is all it takes';
     const tail = [
-        `If the description isn't updated within **${gracePeriodDays} days**, this ${kind} will be closed automatically and labeled \`${labels.rulesNotFollowed}\`. Reopen any time — an edit to the description is all it takes.`,
+        `If ${unmet} within **${gracePeriodDays} days**, this ${kind} will be closed automatically and labeled \`${labels.rulesNotFollowed}\`. Reopen any time — ${fix}.`,
         `If an AI helped draft this, \`AGENTS.md\` covers the same expectations from the AI side.`
     ].join('\n\n');
-    return `${commentMarker}\n\n${opener}\n\n${bullets}\n\n${tail}`;
+    const marker = `${commentMarker}\n<!-- triage-violations: ${violations.map(v => v.id).join(',')} -->`;
+    return `${marker}\n\n${opener}\n\n${bullets}\n\n${tail}`;
 }
 
-export default async function triage({ github, context, core }) {
-    const isPr = !!context.payload.pull_request;
-    const target = isPr ? context.payload.pull_request : context.payload.issue;
+function isDescriptionExempt(target) {
+    return (
+        descriptionExemptAssociations.includes(target.author_association) ||
+        descriptionExemptLogins.includes(target.user?.login)
+    );
+}
+
+// The PR/issue an event is about. Comment events and manual runs carry no
+// full PR payload, so the PR is fetched (which also provides base and head).
+async function resolveTarget({ github, context, prNumber }) {
+    const { owner, repo } = context.repo;
+    if (context.payload.pull_request) {
+        return { isPr: true, target: context.payload.pull_request };
+    }
+    const number = context.payload.issue?.pull_request ? context.payload.issue.number : prNumber;
+    if (number) {
+        const { data } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+        return { isPr: true, target: data };
+    }
+    return { isPr: false, target: context.payload.issue };
+}
+
+export default async function triage({ github, context, core, dryRun = false, prNumber = 0, cla = true }) {
+    const { isPr, target } = await resolveTarget({ github, context, prNumber });
     const body = target.body || '';
 
     const args = {
@@ -342,28 +402,68 @@ export default async function triage({ github, context, core }) {
         issue_number: target.number
     };
 
+    // Runs a write, or only logs it in a dry run.
+    const act = async (what, write) => {
+        if (dryRun) {
+            core.info(`[dry-run] would ${what}`);
+            return;
+        }
+        await write();
+    };
+
+    const descriptionExempt = isDescriptionExempt(target);
+    if ((!isPr && descriptionExempt) || target.state === 'closed') {
+        return;
+    }
+
+    const commits = isPr ? await listPrCommits(github, args.owner, args.repo, target.number) : [];
     const templates = isPr ? [] : await loadIssueTemplates();
     const ctx = {
         body,
         templates,
         template: isPr ? null : matchTemplate(body, templates),
-        changedFiles: isPr ? await listPrFiles(github, args.owner, args.repo, target.number) : []
+        changedFiles: isPr && !descriptionExempt ? await listPrFiles(github, args.owner, args.repo, target.number) : []
     };
     const resolve = value => (typeof value === 'function' ? value(ctx) : value);
 
-    const violations = rules
-        .filter(r => ruleAppliesTo(r, isPr, ctx.template) && !r.skip?.(ctx) && !r.passes(ctx))
-        .map(r => ({
-            id: r.id,
-            title: resolve(r.title),
-            description: resolve(r.body)
-        }));
-    const hasAiToken = hasDisclosureToken(body);
-    const hasAiCheckbox = isPr && declaresAiContribution(body);
+    const violations = descriptionExempt
+        ? []
+        : rules
+              .filter(r => ruleAppliesTo(r, isPr, ctx.template) && !r.skip?.(ctx) && !r.passes(ctx))
+              .map(r => ({
+                  id: r.id,
+                  title: resolve(r.title),
+                  description: resolve(r.body)
+              }));
 
-    const hasAiCommitTrailer = isPr
-        ? await prCommitsHaveAiTrailer(github, args.owner, args.repo, target.number)
-        : false;
+    let claResult = null;
+    if (isPr && cla) {
+        claResult = await evaluateCla({
+            github,
+            core,
+            owner: args.owner,
+            repo: args.repo,
+            pr: target,
+            commits,
+            signingComment: context.payload.comment ?? null,
+            dryRun
+        });
+        if (claResult.status === 'unavailable') {
+            core.warning(`CLA check skipped: ${claResult.reason}.`);
+        } else if (claResult.status === 'unsigned') {
+            violations.push({
+                id: claConfig.violationId,
+                title: 'Sign the contributor license agreement',
+                description: composeClaMessage(claResult)
+            });
+        }
+        await setClaStatus({ github, core, owner: args.owner, repo: args.repo, pr: target, result: claResult, dryRun });
+    }
+
+    const hasAiToken = !descriptionExempt && hasDisclosureToken(body);
+    const hasAiCheckbox = !descriptionExempt && isPr && declaresAiContribution(body);
+    const hasAiCommitTrailer =
+        !descriptionExempt && commits.some(c => aiCommitTrailerPattern.test(c.commit?.message ?? ''));
 
     // Snapshot of labels already on the item at event fire time. Used to
     // skip no-op API calls — important because addLabels on a label that's
@@ -397,29 +497,33 @@ export default async function triage({ github, context, core }) {
             if (!alreadyApplied) {
                 return; // nothing to remove
             }
-            try {
-                await github.rest.issues.removeLabel({ ...args, name });
-            } catch (e) {
-                // label wasn't on the issue (race with a manual removal)
-                if (e.status !== 404) {
-                    throw e;
+            await act(`remove label ${name}`, async () => {
+                try {
+                    await github.rest.issues.removeLabel({ ...args, name });
+                } catch (e) {
+                    // label wasn't on the issue (race with a manual removal)
+                    if (e.status !== 404) {
+                        throw e;
+                    }
                 }
-            }
+            });
             return;
         }
         if (alreadyApplied) {
             return; // skip the no-op addLabels — see currentLabels comment
         }
-        try {
-            await github.rest.issues.addLabels({ ...args, labels: [name] });
-        } catch (e) {
-            if (e.status !== 422) {
-                throw e;
+        await act(`add label ${name}`, async () => {
+            try {
+                await github.rest.issues.addLabels({ ...args, labels: [name] });
+            } catch (e) {
+                if (e.status !== 422) {
+                    throw e;
+                }
+                // 422 = label doesn't exist in the repo yet; create it and retry.
+                await ensureLabel(name);
+                await github.rest.issues.addLabels({ ...args, labels: [name] });
             }
-            // 422 = label doesn't exist in the repo yet; create it and retry.
-            await ensureLabel(name);
-            await github.rest.issues.addLabels({ ...args, labels: [name] });
-        }
+        });
     };
 
     // Locate any prior bot comment (for idempotent update / delete).
@@ -430,26 +534,30 @@ export default async function triage({ github, context, core }) {
         const commentBody = composeWarning(isPr, violations);
         if (priorBotComment) {
             if (priorBotComment.body !== commentBody) {
-                await github.rest.issues.updateComment({
-                    owner: args.owner,
-                    repo: args.repo,
-                    comment_id: priorBotComment.id,
-                    body: commentBody
-                });
+                await act(`update warning comment ${priorBotComment.id}`, () =>
+                    github.rest.issues.updateComment({
+                        owner: args.owner,
+                        repo: args.repo,
+                        comment_id: priorBotComment.id,
+                        body: commentBody
+                    })
+                );
             }
         } else {
-            await github.rest.issues.createComment({ ...args, body: commentBody });
+            await act('post warning comment', () => github.rest.issues.createComment({ ...args, body: commentBody }));
         }
         await setLabel(labels.needsUpdates, true);
     } else {
         // Author addressed everything — clear the label and remove any prior
         // bot comment so the thread doesn't carry the old nag.
         if (priorBotComment) {
-            await github.rest.issues.deleteComment({
-                owner: args.owner,
-                repo: args.repo,
-                comment_id: priorBotComment.id
-            });
+            await act(`delete warning comment ${priorBotComment.id}`, () =>
+                github.rest.issues.deleteComment({
+                    owner: args.owner,
+                    repo: args.repo,
+                    comment_id: priorBotComment.id
+                })
+            );
         }
         await setLabel(labels.needsUpdates, false);
     }
@@ -464,7 +572,7 @@ export default async function triage({ github, context, core }) {
         hasAiCommitTrailer && 'commit trailer'
     ].filter(Boolean);
     core.summary
-        .addHeading(`Triage: #${target.number} (${isPr ? 'PR' : 'issue'})`)
+        .addHeading(`Triage: #${target.number} (${isPr ? 'PR' : 'issue'})${dryRun ? ' (dry-run)' : ''}`)
         .addRaw(isPr ? '' : `\nTemplate: ${ctx.template?.id ?? 'none'}\n`)
         .addRaw(`\nViolations: ${violations.map(v => v.id).join(', ') || 'none'}\n`)
         .addRaw(`AI signals: ${aiSignals.join(', ') || 'none detected'}\n`)
@@ -480,26 +588,11 @@ async function listPrFiles(github, owner, repo, pullNumber) {
     });
 }
 
-async function prCommitsHaveAiTrailer(github, owner, repo, pullNumber) {
-    for await (const { data } of github.paginate.iterator(github.rest.pulls.listCommits, {
+async function listPrCommits(github, owner, repo, pullNumber) {
+    return github.paginate(github.rest.pulls.listCommits, {
         owner,
         repo,
         pull_number: pullNumber,
         per_page: 100
-    })) {
-        if (data.some(c => aiCommitTrailerPattern.test(c.commit?.message ?? ''))) {
-            return true;
-        }
-    }
-    return false;
-}
-
-async function findPriorBotComment(github, args) {
-    for await (const { data } of github.paginate.iterator(github.rest.issues.listComments, args)) {
-        const found = data.find(c => (c.body || '').includes(commentMarker));
-        if (found) {
-            return found;
-        }
-    }
-    return null;
+    });
 }

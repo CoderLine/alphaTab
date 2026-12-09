@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { Direction } from '@coderline/alphatab/model/Direction';
@@ -15,6 +16,7 @@ import {
     TuningDisplayMode
 } from '@coderline/alphatab/model/RenderStylesheet';
 import { type Score, ScoreSubElement } from '@coderline/alphatab/model/Score';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -590,5 +592,25 @@ describe('Gp8ImporterTest', () => {
         expect(await lyricsPlacement('below-score-tab')).toBe(LyricsPlacement.Below);
         expect(await lyricsPlacement('below-tab')).toBe(LyricsPlacement.Below);
         expect(await lyricsPlacement('hide-score-tab')).toBe(LyricsPlacement.Hidden);
+    });
+
+    it('accentuations', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/accentuations.gp')).readScore();
+        const notes = score.tracks[0].staves[0].bars.flatMap(b => b.voices[0].beats.map(beat => beat.notes[0]));
+
+        expect(notes.map(n => n.accentuated)).toEqual([
+            AccentuationType.Normal,
+            AccentuationType.Heavy,
+            AccentuationType.None,
+            AccentuationType.None,
+            AccentuationType.Tenuto
+        ]);
+        expect(notes.map(n => n.staccato)).toEqual([
+            StaccatoType.None,
+            StaccatoType.None,
+            StaccatoType.Staccato,
+            StaccatoType.Staccatissimo,
+            StaccatoType.None
+        ]);
     });
 });

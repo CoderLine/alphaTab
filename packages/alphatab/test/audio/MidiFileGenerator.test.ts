@@ -1306,6 +1306,26 @@ describe('MidiFileGeneratorTest', () => {
         expect(noteOnTimes.join(',')).toBe(expectedNoteOnTimes.join(','));
     });
 
+    it('septuplet-note-ticks', () => {
+        const score: Score = parseTex(`${'3.3.16{tu 7} '.repeat(7)} 3.3.4 3.3.4 3.3.4`);
+
+        const handler: FlatMidiEventGenerator = new FlatMidiEventGenerator();
+        const generator: MidiFileGenerator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+
+        const noteStarts: number[] = [];
+        const noteEnds: number[] = [];
+        for (const midiEvent of handler.midiEvents) {
+            if (midiEvent instanceof FlatNoteEvent) {
+                noteStarts.push(midiEvent.tick);
+                noteEnds.push(midiEvent.tick + midiEvent.length);
+            }
+        }
+
+        expect(noteStarts).toEqual([0, 137, 274, 411, 549, 686, 823, 960, 1920, 2880]);
+        expect(noteEnds).toEqual([137, 274, 411, 549, 686, 823, 960, 1920, 2880, 3840]);
+    });
+
     it('time-signature', () => {
         const tex: string = '\\ts 3 4 3.3.4 3.3.4 3.3.4';
         const score: Score = parseTex(tex);
@@ -1352,6 +1372,42 @@ describe('MidiFileGeneratorTest', () => {
 
         expect(tempoChanges.map(t => t.tick).join(',')).toBe('0,3840');
         expect(tempoChanges.map(t => t.tempo).join(',')).toBe('60,80');
+    });
+
+    function noteEvents(tex: string): FlatNoteEvent[] {
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(parseTex(tex), null, handler).generate();
+        const notes: FlatNoteEvent[] = [];
+        for (const evt of handler.midiEvents) {
+            if (evt instanceof FlatNoteEvent) {
+                notes.push(evt as FlatNoteEvent);
+            }
+        }
+        return notes;
+    }
+
+    it('staccato-durations', () => {
+        const events = noteEvents(':4 3.3 3.3{st} 3.3{sti} 3.3{st ac}');
+        expect(events.map(e => e.length)).toEqual([960, 480, 320, 480]);
+
+        const velocity = events[0].velocity;
+        expect(events.map(e => e.velocity)).toEqual([
+            velocity,
+            velocity,
+            velocity,
+            velocity + MidiUtils.VelocityIncrement
+        ]);
+    });
+
+    it('staccatissimo-cuts-tie', () => {
+        expect(noteEvents(':4 3.3 -.3').map(e => e.length)).toEqual([1920]);
+        expect(noteEvents(':4 3.3{sti} -.3').map(e => e.length)).toEqual([320]);
+    });
+
+    it('palm-mute-precedes-staccatissimo', () => {
+        const events = noteEvents(':4 3.3{pm} 3.3{pm sti}');
+        expect(events[1].length).toBe(events[0].length);
+        expect(events[0].length).toBeLessThan(320);
     });
 
     it('has-valid-dynamics', () => {

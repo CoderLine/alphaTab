@@ -1,5 +1,4 @@
 import { Logger } from '@coderline/alphatab/Logger';
-import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { AccidentalHelper } from '@coderline/alphatab/rendering/utils/AccidentalHelper';
 import { BeatSubElement } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
@@ -10,10 +9,9 @@ import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { type NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
-import { AccentuationGlyph } from '@coderline/alphatab/rendering/glyphs/AccentuationGlyph';
-import { ArticStaccatoAboveGlyph } from '@coderline/alphatab/rendering/glyphs/ArticStaccatoAboveGlyph';
 import { AugmentationDotGlyph } from '@coderline/alphatab/rendering/glyphs/AugmentationDotGlyph';
 import { BeatOnNoteGlyphBase } from '@coderline/alphatab/rendering/glyphs/BeatOnNoteGlyphBase';
 import { DeadNoteHeadGlyph } from '@coderline/alphatab/rendering/glyphs/DeadNoteHeadGlyph';
@@ -34,6 +32,7 @@ import { SlashNoteHeadGlyph } from '@coderline/alphatab/rendering/glyphs/SlashNo
 import { StringNumberContainerGlyph } from '@coderline/alphatab/rendering/glyphs/StringNumberContainerGlyph';
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
 import type { ScoreBeatContainerGlyph } from '@coderline/alphatab/rendering/ScoreBeatContainerGlyph';
+import { ArticulationMark, ArticulationMarks } from '@coderline/alphatab/rendering/utils/ArticulationMarks';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { BeamingHelper } from '@coderline/alphatab/rendering/utils/BeamingHelper';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
@@ -139,9 +138,9 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             const existingRests = this.renderer.collisionHelper.restDurationsByDisplayTime;
             if (
                 existingRests !== null &&
-                existingRests.has(this.container.beat.playbackStart) &&
-                existingRests.get(this.container.beat.playbackStart)!.has(this.container.beat.playbackDuration) &&
-                existingRests.get(this.container.beat.playbackStart)!.get(this.container.beat.playbackDuration) !==
+                existingRests.has(this.container.beat.displayStart) &&
+                existingRests.get(this.container.beat.displayStart)!.has(this.container.beat.displayDuration) &&
+                existingRests.get(this.container.beat.displayStart)!.get(this.container.beat.displayDuration) !==
                     this.container.beat.id
             ) {
                 this._skipPaint = true;
@@ -237,6 +236,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                 ghost = new GhostNoteContainerGlyph(false);
                 ghost.renderer = this.renderer;
             }
+            this._createArticulationGlyphs(noteHeads);
             for (const note of notes) {
                 if (note.isVisible) {
                     this._createNoteGlyph(note);
@@ -434,18 +434,6 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         const noteHeads = this.noteHeads!;
         const outsideIsBelow = sr.getBeatDirection(this.container.beat) === BeamDirection.Up;
 
-        if (n.isStaccato && !noteHeads.belowBeatEffects.has('Staccato')) {
-            ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('Staccato', new ArticStaccatoAboveGlyph(0, 0));
-        }
-        if (n.accentuated === AccentuationType.Normal && !noteHeads.belowBeatEffects.has('Accent')) {
-            ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('Accent', new AccentuationGlyph(0, 0, n));
-        }
-        if (n.accentuated === AccentuationType.Heavy && !noteHeads.belowBeatEffects.has('HAccent')) {
-            ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('HAccent', new AccentuationGlyph(0, 0, n));
-        }
-        if (n.accentuated === AccentuationType.Tenuto && !noteHeads.belowBeatEffects.has('Tenuto')) {
-            ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow).set('Tenuto', new AccentuationGlyph(0, 0, n));
-        }
         if (n.showStringNumber && !Number.isNaN(n.string)) {
             const aboveBeatEffects = noteHeads.aboveBeatEffects;
             let container: StringNumberContainerGlyph;
@@ -482,7 +470,17 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                         effectContainer.set('PictEdgeOfCymbal', new PictEdgeOfCymbalGlyph(0, 0));
                         break;
                     case MusicFontSymbol.ArticStaccatoAbove:
-                        effectContainer.set('ArticStaccatoAbove', new ArticStaccatoAboveGlyph(0, 0));
+                        const staccatoKey = ArticulationMark[ArticulationMark.Staccato];
+                        if (
+                            this._articulationsVisible &&
+                            !noteHeads.aboveBeatEffects.has(staccatoKey) &&
+                            !noteHeads.belowBeatEffects.has(staccatoKey)
+                        ) {
+                            effectContainer.set(
+                                staccatoKey,
+                                ArticulationMarks.createGlyph(ArticulationMark.Staccato, !isBelow)
+                            );
+                        }
                         break;
                     case MusicFontSymbol.StringsUpBow:
                         effectContainer.set('StringsUpBow', new PickStrokeGlyph(0, 0, PickStroke.Up));
@@ -494,6 +492,28 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
                         effectContainer.set('GuitarGolpe', new GuitarGolpeGlyph(0, 0, true));
                         break;
                 }
+            }
+        }
+    }
+
+    private get _articulationsVisible(): boolean {
+        return this.renderer.settings.notation.isNotationElementVisible(NotationElement.EffectArticulations);
+    }
+
+    private _createArticulationGlyphs(noteHeads: ScoreNoteChordGlyph) {
+        if (!this._articulationsVisible) {
+            return;
+        }
+        const marks = ArticulationMarks.ofBeat(this.container.beat);
+        if (marks === 0) {
+            return;
+        }
+        const sr = this.renderer as ScoreBarRenderer;
+        const outsideIsBelow = sr.getBeatDirection(this.container.beat) === BeamDirection.Up;
+        const effects = ScoreBeatGlyph._beatEffects(noteHeads, outsideIsBelow);
+        for (const mark of ArticulationMarks.stackOrder) {
+            if (ArticulationMarks.has(marks, mark)) {
+                effects.set(ArticulationMark[mark], ArticulationMarks.createGlyph(mark, !outsideIsBelow));
             }
         }
     }
