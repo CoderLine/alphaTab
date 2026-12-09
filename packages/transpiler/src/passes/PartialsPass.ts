@@ -32,19 +32,20 @@ export class PartialsPass implements IrPass {
     public readonly name = 'partials';
 
     public run(files: readonly cs.SourceFile[], context: EmitterContextBase): void {
+        // shared across files: `TypeReference.reference` links into declarations of other files
+        const seen = new Set<cs.Node>();
         // PartialsPass runs in KOTLIN_PASSES only — the cast is safe by configuration.
         const kotlinContext = context as KotlinEmitterContext;
         for (const file of files) {
-            this._walk(file, kotlinContext);
+            this._walk(file, kotlinContext, seen);
         }
     }
 
-    private _walk(root: cs.Node, context: KotlinEmitterContext): void {
+    private _walk(root: cs.Node, context: KotlinEmitterContext, seen: Set<cs.Node>): void {
         // Depth-first walk over the IR. Same shape as ResolveTypesPass.
         // Skips back-edges (`parent`) and TS-compiler interop fields
         // (`tsNode`, `tsType`, `tsSymbol`) so we stay inside the IR.
         const stack: cs.Node[] = [root];
-        const seen = new Set<cs.Node>();
 
         while (stack.length > 0) {
             const node = stack.pop()!;
