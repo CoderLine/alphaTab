@@ -41,8 +41,10 @@ jobs:
       lint_workspaces: ${{ steps.areas.outputs.lint_workspaces }}
       build_web: ${{ steps.areas.outputs.build_web }}
       build_website: ${{ steps.areas.outputs.build_website }}
-      test_web: ${{ steps.areas.outputs.test_web }}
-      web_tests: ${{ steps.areas.outputs.web_tests }}
+      test_web_source: ${{ steps.areas.outputs.test_web_source }}
+      web_source_tests: ${{ steps.areas.outputs.web_source_tests }}
+      test_web_dist: ${{ steps.areas.outputs.test_web_dist }}
+      web_dist_tests: ${{ steps.areas.outputs.web_dist_tests }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -118,6 +120,8 @@ jobs:
     permissions:
       contents: read
       checks: write
+    env:
+      KOTLIN_AOT_CACHE: ${{ github.workspace }}/packages/kotlin/src/.gradle/kotlin-daemon.aot
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -125,16 +129,42 @@ jobs:
           node-version: 'lts/*'
           cache: 'npm'
       - uses: actions/setup-java@v6.3.0
+        id: java
         with:
-          java-version: '19'
+          java-version: '25'
           distribution: 'temurin'
+      # writes the Gradle caches only on the default branch; pull requests restore those
       - uses: gradle/actions/setup-gradle@v6
+      # the cache only fits the exact JDK build and compiler class path; a mismatch is ignored with a warning
+      - id: kotlin-aot
+        uses: actions/cache/restore@v6
         with:
-          cache-read-only: false
+          path: ${{ env.KOTLIN_AOT_CACHE }}
+          key: kotlin-aot-${{ runner.os }}-${{ steps.java.outputs.version }}-${{ hashFiles('packages/kotlin/src/gradle/libs.versions.toml') }}
+      # JDK AOT cache (JEP 483/515) of the Kotlin compiler JVM. It does not cover classes loaded by Gradle's class
+      # loaders, so on CI the compiler runs in its own Kotlin daemon; the project's gradle.properties keeps in-process.
+      # Pull requests use a restored cache; other events record a missing one.
+      # the daemon fails to start on an empty argument, e.g. from a trailing space in the jvmargs
+      - run: |
+          printf '%s\n' 'kotlin.compiler.execution.strategy=daemon' "kotlin.daemon.jvmargs=$JVM_ARGS" \
+            >> "$GRADLE_USER_HOME/gradle.properties"
+        env:
+          JVM_ARGS: >-
+            ${{ steps.kotlin-aot.outputs.cache-hit == 'true' && format('-Xmx2048M -XX:AOTCache={0}', env.KOTLIN_AOT_CACHE)
+            || github.event_name != 'pull_request' && format('-Xmx2048M -XX:AOTCacheOutput={0}', env.KOTLIN_AOT_CACHE)
+            || '-Xmx2048M' }}
       - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/kotlin --include-workspace-root
       - run: npm run build-kotlin
       - run: npm run test-kotlin
         id: test
+      # writes the recorded cache synchronously while the Kotlin daemon still runs (it ends with the Gradle daemon)
+      - run: jcmd org.jetbrains.kotlin.daemon.KotlinCompileDaemon AOT.end_recording
+        if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      - uses: actions/cache/save@v6
+        if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ env.KOTLIN_AOT_CACHE }}
+          key: ${{ steps.kotlin-aot.outputs.cache-primary-key }}
       - uses: dorny/test-reporter@v3
         if: ${{ !cancelled() }}
         with:
@@ -155,10 +185,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.build_web == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      dist_cache_hit: ${{ steps.dist-cache.outputs.cache-hit }}
+      dist_cache_key: ${{ steps.dist-cache.outputs.cache-primary-key }}
     steps:
       - uses: actions/checkout@v7
       # keyed on the checked-out sources, before anything is generated or installed; a cached dist
-      # passed the published types check of the script version in its key
+      # passed the published types check of the script version in its key (check_published_types saves it)
       - id: dist-cache
         uses: actions/cache/restore@v6
         with:
@@ -193,13 +226,6 @@ jobs:
         run: npm run build-monaco
       - if: steps.dist-cache.outputs.cache-hit != 'true'
         run: npm run build -w packages/react
-      - if: steps.dist-cache.outputs.cache-hit != 'true'
-        run: node scripts/check-published-types.mts
-      - uses: actions/cache/save@v6
-        if: steps.dist-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
-        with:
-          path: ${{ env.WEB_DIST_PATHS }}
-          key: ${{ steps.dist-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7
         with:
           name: web-dist
@@ -207,15 +233,77 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  test_web:
-    name: Test Web (${{ matrix.name }})
+  # a separate job, so the jobs consuming web-dist do not wait for this check
+  check_published_types:
+    name: Check Published Types
     needs: [changes, build_web]
-    if: needs.changes.outputs.test_web == 'true'
+    if: needs.changes.outputs.build_web == 'true' && needs.build_web.outputs.dist_cache_hit != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      # packing runs the prepack scripts of the workspaces
+      - run: >
+          npm ci --include-workspace-root
+          -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+          -w packages/lsp -w packages/monaco -w packages/webpack -w packages/vite -w packages/react
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: packages
+      - run: node scripts/check-published-types.mts
+      - uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request'
+        with:
+          path: ${{ env.WEB_DIST_PATHS }}
+          key: ${{ needs.build_web.outputs.dist_cache_key }}
+
+  # the legs, the areas selecting them and whether they need web-dist are webTestLegs in scripts/ci-areas.mts
+  test_web_source:
+    name: Test Web (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.test_web_source == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # the legs and the areas selecting them are webTestLegs in scripts/ci-areas.mts
-      matrix: ${{ fromJSON(needs.changes.outputs.web_tests) }}
+      matrix: ${{ fromJSON(needs.changes.outputs.web_source_tests) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci $WORKSPACES --include-workspace-root
+        env:
+          WORKSPACES: ${{ matrix.install }}
+      - run: npm run generate-typescript
+      - run: npm run build $WORKSPACES
+        if: matrix.build != ''
+        env:
+          WORKSPACES: ${{ matrix.build }}
+      - id: test
+        run: npm run test-web $WORKSPACES
+        env:
+          WORKSPACES: ${{ matrix.test }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-web-${{ matrix.id }}
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  test_web_dist:
+    name: Test Web (${{ matrix.name }})
+    needs: [changes, build_web]
+    if: needs.changes.outputs.test_web_dist == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.web_dist_tests) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -305,7 +393,7 @@ jobs:
 
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, build_csharp, build_kotlin, build_web, test_web, website]
+    needs: [changes, lint, build_csharp, build_kotlin, build_web, check_published_types, test_web_source, test_web_dist, website]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:

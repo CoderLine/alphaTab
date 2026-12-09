@@ -11,6 +11,9 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 export type Target = 'csharp' | 'kotlin';
 
+/** Parsed TypeScript lib files, reused by every fixture program; valid because all fixtures share one set of compiler options. */
+const libSourceFiles = new Map<string, ts.SourceFile | undefined>();
+
 const FIXTURES_DIR = path.resolve(__dirname, 'fixtures');
 
 /** The global numeric type aliases, part of every fixture program as they are of every transpiled program. */
@@ -112,6 +115,19 @@ export function runFixture(target: Target, dir: string): FixtureRunResult {
     // fixture dir so `path.relative(dir, input.ts)` resolves to `input.ts`.
     options.configFilePath = path.join(dir, 'tsconfig.json');
     const host = ts.createCompilerHost(options);
+    const libDir = path.posix.dirname(ts.getDefaultLibFilePath(options));
+    const getSourceFile = host.getSourceFile;
+    host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
+        if (path.posix.dirname(fileName) !== libDir) {
+            return getSourceFile.call(host, fileName, languageVersion, onError, shouldCreate);
+        }
+        let file = libSourceFiles.get(fileName);
+        if (!file) {
+            file = getSourceFile.call(host, fileName, languageVersion, onError, shouldCreate);
+            libSourceFiles.set(fileName, file);
+        }
+        return file;
+    };
     // every .ts file of the fixture is part of the program (e.g. cross-file references)
     const program = ts.createProgram({
         rootNames: [...collectFixtureSources(dir), NUMERIC_TYPES_FILE],

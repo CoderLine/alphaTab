@@ -11,7 +11,6 @@
     },
     "devDependencies": {
         "@microsoft/api-extractor": "^7.60.2",
-        "@rollup/plugin-terser": "^1.1.0",
         "magic-string": "^1.4.5",
         "rollup-plugin-license": "^3.7.2",
         "rollup-plugin-node-externals": "^9.0.3",
