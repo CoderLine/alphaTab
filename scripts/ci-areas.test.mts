@@ -281,7 +281,7 @@ describe('webJobs', () => {
 
     it('the alphaSynth leg runs the alphaSynth tests', () => {
         const leg = webJobs(only('core'), existing).sourceTests.find(t => t.id === 'alphasynth')!;
-        assert.equal(leg.install, '-w packages/alphatab -w packages/tooling -w packages/alphasynth');
+        assert.equal(leg.install, '-w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/alphasynth');
         assert.equal(leg.test, '-w packages/alphasynth');
     });
 

@@ -204,7 +204,7 @@ const webTestLegs: WebTestLegDefinition[] = [
         id: 'alphasynth',
         name: 'alphaSynth',
         areas: ['core'],
-        install: ['packages/alphatab', 'packages/tooling', 'packages/alphasynth'],
+        install: ['packages/alphatab', 'packages/transpiler', 'packages/tooling', 'packages/alphasynth'],
         webDist: false,
         test: ['packages/alphasynth']
     },
