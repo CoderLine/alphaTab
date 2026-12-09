@@ -68,14 +68,12 @@ export class SynthPlayerFactory {
     }
 
     /**
-     * Whether `settings` select a player that plays the synthesized song together with a
-     * backing track or external media (`EnabledBackingTrackWithSynthesizer`,
-     * `EnabledExternalMediaWithSynthesizer`). The facades load their default sound font for
-     * these players.
+     * The synthesizer switch of the preset `mode`: enabled for `EnabledSynthesizer`,
+     * `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`.
      */
-    public static rendersSongWithMedia(settings: Settings): boolean {
-        const mode = settings.player.playerMode;
+    public static isSynthesizerEnabledByMode(mode: PlayerMode): boolean {
         return (
+            mode === PlayerMode.EnabledSynthesizer ||
             mode === PlayerMode.EnabledBackingTrackWithSynthesizer ||
             mode === PlayerMode.EnabledExternalMediaWithSynthesizer
         );
@@ -89,8 +87,9 @@ export class SynthPlayerFactory {
      * of its state, position and range events get the current value at once.
      *
      * The platform's audio output is created only when something is to be heard: for the
-     * one-time playback (`playBeat`, `playNote`) on its first use, and, when
-     * {@link rendersSongWithMedia}, for the song once a sound font is loaded.
+     * one-time playback (`playBeat`, `playNote`) on its first use, and, while the synthesizer is
+     * enabled (initially by the mode of `settings`, {@link isSynthesizerEnabledByMode}), for the
+     * song once a sound font is loaded.
      * @param mediaEnded Fired by the platform when the media of `output` played to its end;
      * the song then finishes or the player stops (see {@link SynthPlayerAdapter.onExternalMediaEnded}).
      */
@@ -105,7 +104,7 @@ export class SynthPlayerFactory {
             output.sampleRate,
             outputs.createClock(),
             () => outputs.createAudioOutput(settings),
-            SynthPlayerFactory.rendersSongWithMedia(settings)
+            SynthPlayerFactory.isSynthesizerEnabledByMode(settings.player.playerMode)
         );
         const player = new SynthPlayerAdapter(host, output, settings.player.bufferTimeInMilliseconds, true);
         if (mediaEnded) {
@@ -118,15 +117,14 @@ export class SynthPlayerFactory {
 
     /**
      * An audio exporter rendering on the synthesis thread of `synth` when it is an
-     * alphasynth player of synthesized playback (its loaded sound fonts serve exports
-     * without own ones), otherwise on a synthesis thread created for and released with
-     * the exporter: a player following a media renders nothing.
+     * alphasynth player without media (its loaded sound fonts serve exports without own
+     * ones), otherwise on a synthesis thread created for and released with the exporter.
      */
     public static createAudioExporter(
         outputs: ISynthPlayerOutputFactory,
         synth: IAlphaSynth | null
     ): IAudioExporterWorker {
-        if (synth instanceof SynthPlayerAdapter && !synth.followsMedia) {
+        if (synth instanceof SynthPlayerAdapter && !synth.hasMedia) {
             return new SynthPlayerAudioExporter(synth.player, null);
         }
         const output = outputs.createSilentOutput(SynthPlayerFactory.ExportWorkerSampleRate);

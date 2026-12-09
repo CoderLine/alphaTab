@@ -397,6 +397,35 @@ Without sync points the media time is the song time (`MidiSequencer.syncTimeToTi
 
 Sync points are sorted by `synthTick` on installation, so hosts can supply them in any order. `synthTimeToSyncTimeMs` is the inverse (used for `externalSeek`). Positions carry `originalTempo` (the MIDI tempo at the tick) and `modifiedTempo` (the `syncBpm` of the sync-point segment, the MIDI tempo without sync points, times the playback speed) for alphaTab's cursor speed. Installing new sync points while playing reports the position anew (as a seek) with the new mapping (alphaTab `BackingTrackPlayer.updateSyncPoints` re-assigns `tickPosition`). The 7-field record (`synthTick`, `synthTime`, `synthBpm`, `syncTime`, `syncBpm`, `masterBarIndex`, `masterBarOccurence`) matches alphaTab's on-the-wire shape; the interpolation reads `syncTime` and `synthTime`, the reported tempo `syncBpm`, and the bar fields pass through unchanged.
 
+### Time axes and seek paths
+
+Four time axes meet in a player; every value belongs to exactly one of them.
+
+| Axis | Unit | Values on it |
+|---|---|---|
+| Song tick | MIDI ticks of the generated song | `tickPosition` (API, `IAlphaSynth`, `SynthPlayer`), `PositionChangedEventArgs.currentTick`/`endTick`, playback range, beat ticks of the cursor and of `MidiTickLookup`, `alphasynth.seek { tick }`, `alphasynth.transport { tick }` |
+| Song time | ms at the score tempo, divided by the playback speed | `timePosition`, `PositionChangedEventArgs.currentTime`/`endTime`, `alphasynth.seekTime { timeMs }`, `BackingTrackSyncPoint.synthTime` |
+| Media time (time axis) | ms of the sync points' `syncTime`; without sync points equal to song time | `IBackingTrackSynthOutput.timeUpdate`/`seekTo`, `IExternalMediaSynthOutput.updatePosition`, `IExternalMediaHandler.seekTo`, `backingTrackDuration`, `alphasynth.externalTimeUpdate`/`externalSeek`, `MediaLine.mediaTimeMs`, the timeline's `positionSyncMs`, the wall clock's elapsed time |
+| Renderer samples | frames at the renderer's rate on the time axis (axis ms × rate / 1000) | `alphasynth.played { sample, seamEndSample }`; `PlayedFramesClockInput` converts them to the timeline's song samples through the sync points |
+
+`timePosition` and `endTime` stay song time in every mode, also while a media or the sync points drive the timeline; only the tick progression, the audio, the played events and the metronome follow the time axis.
+
+**Seeks from alphaTab** (all reach `PlaybackTimeline` as a tick or a song time; the timeline converts a song time to its tick with the score's tempo map, then seeks the clock input with the tick and the media time the sync points give for it, `positionSyncMs`):
+
+| Path | Axis in | How it reaches the media and the synthesizer |
+|---|---|---|
+| Beat click, `api.tickPosition`, playback-range selection (`seekToStart`) | song tick (API tick + `midiTickShift`) | `SynthPlayerAdapter.tickPosition` → `alphasynth.seek` → timeline |
+| `api.timePosition`, `api.player.timePosition` | song time | `alphasynth.seekTime` → timeline (tick from the score tempo) |
+| Pause snap to the beat start (`AlphaTabApiBase._onPlayerStateChanged`) | song tick | as `api.tickPosition` |
+| Loop restart, playback-range start at play, stop rewind | song tick | decided by the timeline itself (with the played-frames input the renderer decides seamless loop seams and reports them) |
+| New sync points with a media (`updateSyncPoints`) | song tick | the adapter re-seeks the current tick, so the media moves to the tick's time on the new axis |
+
+The clock input then carries the seek out: `MediaClockInput` re-anchors the `MediaClock` at the media time and sends `alphasynth.externalSeek { timeMs }`, which the adapter passes to `IBackingTrackSynthOutput.seekTo` or, through `ExternalMediaSynthOutput`, to `IExternalMediaHandler.seekTo`, while the media is attached (a detached media gets none, a handler not yet set drops it); a renderer following the media gets the new `MediaLine` anchored at that media time and maps it through the sync points to its song time. `PlayedFramesClockInput` sends `alphasynth.transport { seek, tick }`; the renderer renders on from the tick along the sync points. `WallClockInput` re-anchors its elapsed time at the media time.
+
+**Seeks from the media.** A backing track reports media time with every `timeupdate` and `seeked` event (web audio element) or from its polling timer (NAudio, Android `MediaPlayer`); external media reports it through `IExternalMediaSynthOutput.updatePosition`. The adapter forwards it as `alphasynth.externalTimeUpdate` while the media is attached and ignores it otherwise. `MediaClock` classifies it against its prediction (see *The media clock*): a `BackwardSeek` or `ForwardSeek` moves the timeline to the tick the sync points map the media time to and reports a position with `isSeek`; the new line reaches a following renderer, which restarts there. While paused, every changed media time places the timeline at its tick.
+
+**Attaching and detaching.** `isMediaEnabled = false` pauses the media and hands the timeline to the synthesizer's played frames or the wall clock at its tick; seeks then move only the timeline and the synthesizer. `isMediaEnabled = true` (and setting an external media handler, or a backing track appearing) sends the media `externalSeek` to the media time of the current tick and plays it when the player plays; the timeline takes the media clock without a seek of its own, so the position does not jump.
+
 ### Protocol (media modes)
 
 - `alphasynth.externalTimeUpdate { timeMs }` (player → timeline) — the media time.

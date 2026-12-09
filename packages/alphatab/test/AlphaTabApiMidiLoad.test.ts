@@ -399,8 +399,12 @@ describe('AlphaTabApiMidiLoadTests', () => {
         expect(ready(await switchTo(PlayerMode.EnabledExternalMediaWithSynthesizer))).toEqual(['playerReady']);
         expect(ready(await loadSoundFont())).toEqual(['soundFontLoaded', 'playerReady']);
 
-        // the media alone needs no sound font, signalled with the song as in 1.9
-        expect(ready(await switchTo(PlayerMode.EnabledExternalMedia))).toEqual(['playerReady', 'soundFontLoaded']);
+        // the preset of the same media kind applies to the player, which stays ready
+        const created = f.facade.mediaPlayers.length;
+        expect(ready(await switchTo(PlayerMode.EnabledExternalMedia))).toEqual([]);
+        expect(f.facade.mediaPlayers.length).toBe(created);
+        expect(f.api.isSynthesizerEnabled).toBe(false);
+        expect(f.api.isMediaEnabled).toBe(true);
 
         expect(ready(await switchTo(PlayerMode.EnabledSynthesizer))).toEqual([]);
         expect(ready(await loadSoundFont())).toEqual(['soundFontLoaded', 'playerReady']);

@@ -720,6 +720,41 @@ public class NativeSynthPlayerTests
         Assert.AreEqual(0, DefaultSoundFontLoads(PlayerMode.EnabledExternalMedia));
     }
 
+    [TestMethod]
+    public void EnablingTheSynthesizerOfAMediaPlayerLoadsTheDefaultSoundFontOnce()
+    {
+        var loop = new NativeSynthTestLoop();
+        var outputs = new ManagedSynthPlayerOutputFactory(loop.Post, (_, _) => null);
+        var settings = new Settings();
+        settings.Player.PlayerMode = PlayerMode.EnabledExternalMedia;
+        var reads = 0;
+        var player = (SynthPlayerAdapter)MediaPlayerSoundFont.LoadWhenReady(
+            SynthPlayerFactory.CreateExternalPlayer(outputs, new ExternalMediaSynthOutput(), settings),
+            settings, loop.Post, () =>
+            {
+                reads++;
+                return NativeSynthTestRig.SoundFont();
+            });
+        var loaded = 0;
+        player.SoundFontLoaded.On(() => loaded++);
+        try
+        {
+            loop.RunFor(100);
+            Assert.AreEqual(0, reads, "a disabled synthesizer needs no sound font");
+            player.IsSynthesizerEnabled = true;
+            Assert.IsTrue(loop.RunUntil(() => loaded > 0), "no sound font loaded");
+            player.IsSynthesizerEnabled = false;
+            player.IsSynthesizerEnabled = true;
+            loop.RunFor(100);
+            Assert.AreEqual(1, reads);
+        }
+        finally
+        {
+            player.Destroy();
+            loop.RunFor(50);
+        }
+    }
+
     /// <summary>The sound fonts loaded into a media player created as the .NET facade creates it.</summary>
     private static int DefaultSoundFontLoads(PlayerMode mode)
     {

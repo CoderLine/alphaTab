@@ -35,6 +35,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import { FontLoadingChecker } from '@coderline/alphatab/util/FontLoadingChecker';
 
@@ -801,21 +802,24 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     }
 
     /**
-     * A player following a media, with the sound font of its synthesizer when it plays the song
-     * with the media. Such a player is ready at once, before the API uses it, so the load waits
-     * for the next task.
+     * A player with a media, given `player.soundFont` whenever its synthesizer is enabled without
+     * a sound font. Such a player is ready at once, before the API uses it, so the load waits for
+     * the next task.
      */
     private _withSynthesizerSoundFont(player: IAlphaSynth): IAlphaSynth {
-        if (SynthPlayerFactory.rendersSongWithMedia(this._api.settings)) {
-            player.ready.on(() => {
-                Environment.globalThis.setTimeout(() => {
-                    const soundFont = this._api.settings.player.soundFont;
-                    if (soundFont && this._api.player) {
-                        (this._api as AlphaTabApi).loadSoundFontFromUrl(soundFont, false);
-                    }
-                }, 0);
-            });
+        if (!(player instanceof SynthPlayerAdapter)) {
+            return player;
         }
+        const load = () => {
+            Environment.globalThis.setTimeout(() => {
+                const soundFont = this._api.settings.player.soundFont;
+                if (soundFont && this._api.player && player.claimSoundFontRequest()) {
+                    (this._api as AlphaTabApi).loadSoundFontFromUrl(soundFont, false);
+                }
+            }, 0);
+        };
+        player.ready.on(load);
+        player.soundFontRequested.on(load);
         return player;
     }
 

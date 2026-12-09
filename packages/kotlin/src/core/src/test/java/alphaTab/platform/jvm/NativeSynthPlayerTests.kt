@@ -31,6 +31,7 @@ import alphaTab.synth.PositionChangedEventArgs
 import alphaTab.synth.ExternalMediaSynthOutput
 import alphaTab.synth.IExternalMediaHandler
 import alphaTab.synth.player.SynthPlayerFactory
+import alphaTab.synth.player.SynthPlayerAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -685,6 +686,38 @@ class NativeSynthPlayerTests {
             loop.runFor(100)
             assertEquals(reads, loaded)
             return loaded
+        } finally {
+            player.destroy()
+            loop.runFor(50)
+        }
+    }
+
+    @Test
+    fun enablingTheSynthesizerOfAMediaPlayerLoadsTheDefaultSoundFontOnce() {
+        val loop = NativeSynthTestLoop()
+        val outputs = JavaSynthPlayerOutputFactory(loop::post) { _, _ -> null }
+        val settings = Settings()
+        settings.player.playerMode = PlayerMode.EnabledExternalMedia
+        var reads = 0
+        val player = MediaPlayerSoundFont.loadWhenReady(
+            SynthPlayerFactory.createExternalPlayer(outputs, ExternalMediaSynthOutput(), settings),
+            settings,
+            loop::post
+        ) {
+            reads++
+            NativeSynthTestRig.soundFont()
+        } as SynthPlayerAdapter
+        var loaded = 0
+        player.soundFontLoaded.on { loaded++ }
+        try {
+            loop.runFor(100)
+            assertEquals("a disabled synthesizer needs no sound font", 0, reads)
+            player.isSynthesizerEnabled = true
+            assertTrue("no sound font loaded", loop.runUntil { loaded > 0 })
+            player.isSynthesizerEnabled = false
+            player.isSynthesizerEnabled = true
+            loop.runFor(100)
+            assertEquals(1, reads)
         } finally {
             player.destroy()
             loop.runFor(50)

@@ -6,33 +6,36 @@ using AlphaTab.Synth.Player;
 namespace AlphaTab.Platform.CSharp;
 
 /// <summary>
-/// Gives a player following a media the default sound font when its player mode plays the song with
-/// the synthesizer (<see cref="SynthPlayerFactory.RendersSongWithMedia"/>), as
+/// Gives a player with a media the default sound font whenever its synthesizer is enabled without
+/// one (<see cref="SynthPlayerAdapter.ClaimSoundFontRequest"/>), as
 /// <see cref="ManagedUiFacade{TSettings}.CreateWorkerPlayer"/> does for synthesized playback.
 /// </summary>
 internal static class MediaPlayerSoundFont
 {
     /// <summary>
     /// Loads the sound font of <paramref name="readSoundFont"/> into <paramref name="player"/> once it
-    /// is ready, in a later action of <paramref name="postToUiThread"/>: a media player is ready while
-    /// it is created, and the load waits until the API holds it. Other player modes load nothing.
+    /// is ready and whenever its synthesizer is enabled without a sound font, in a later action of
+    /// <paramref name="postToUiThread"/>: a media player is ready while it is created, and the load
+    /// waits until the API holds it and applied the synthesizer switch of its mode.
     /// </summary>
     /// <returns><paramref name="player"/>.</returns>
     public static IAlphaSynth LoadWhenReady(IAlphaSynth player, Settings settings,
         Action<Action> postToUiThread, Func<Uint8Array> readSoundFont)
     {
-        if (!SynthPlayerFactory.RendersSongWithMedia(settings))
+        if (player is not SynthPlayerAdapter adapter)
         {
             return player;
         }
 
-        player.Ready.On(() => postToUiThread(() =>
+        void Load() => postToUiThread(() =>
         {
-            if (player.IsReady)
+            if (adapter.IsReady && adapter.ClaimSoundFontRequest())
             {
-                player.LoadSoundFont(readSoundFont(), false);
+                adapter.LoadSoundFont(readSoundFont(), false);
             }
-        }));
+        });
+        adapter.Ready.On(Load);
+        adapter.SoundFontRequested.On(Load);
         return player;
     }
 }

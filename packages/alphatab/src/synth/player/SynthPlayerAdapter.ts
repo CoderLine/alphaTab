@@ -147,8 +147,11 @@ export class SynthPlayerOutputView implements ISynthOutput {
  * timeline; until it holds a sound font, the platform clock moves the timeline and the
  * playback is silent. With a backing-track output (audio element or external media handler) the
  * media time drives the timeline, whose seeks, loops and stops move the media, and the
- * renderer plays one-shots and, where selected, the song with the media. Master volume and
- * playback speed apply to the player and the media.
+ * renderer plays one-shots and, while the synthesizer is enabled, the song with the media. The
+ * adapter holds the switches of the player ({@link isSynthesizerEnabled}, {@link isMediaEnabled})
+ * and gives them to the host; it pauses a detached media and starts an attached one itself. Master
+ * volume (times {@link synthesizerVolume} or {@link mediaVolume}) and playback speed apply to the
+ * player and the attached media.
  *
  * One-time MIDI ({@link playOneTimeMidiFile}) plays as a one-shot on top of the
  * song, with the master volume, playback speed, channel volumes and transpositions
@@ -201,6 +204,11 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     private _finishesBeforeMediaTime = 0;
 
     private _masterVolume = 1;
+    private _synthesizerVolume = 1;
+    private _mediaVolume = 1;
+    private _isMediaEnabled = true;
+    private _isSynthesizerEnabled = false;
+    private _soundFontRequestClaimed = false;
     private _metronomeVolume = 0;
     private _countInVolume = 0;
     private _playbackSpeed = 1;
@@ -225,6 +233,14 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public readonly midiEventsPlayed: IEventEmitterOfT<MidiEventsPlayedEventArgs> =
         new EventEmitterOfT<MidiEventsPlayedEventArgs>();
     public readonly playbackRangeChanged: IEventEmitterOfT<PlaybackRangeChangedEventArgs>;
+
+    /**
+     * Fired when the synthesizer of a player with a media was enabled while the player holds no
+     * sound font; the facades answer with their default sound font when
+     * {@link claimSoundFontRequest} allows it.
+     * @internal
+     */
+    public readonly soundFontRequested: IEventEmitter = new EventEmitter();
 
     /**
      * @param synthOutput The transport to the alphasynth synthesis worker. The
@@ -280,13 +296,18 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             backingTrackOutput.open(bufferTimeInMilliseconds);
         }
         this.logLevel = Logger.logLevel;
+        this._isSynthesizerEnabled = synthOutput instanceof TimelinePlayerOutput && synthOutput.rendersSong;
         this._player.connect(synthOutput);
-        if (backingTrackOutput instanceof ExternalMediaSynthOutput && this._rendersSongWithMedia) {
+        if (backingTrackOutput instanceof ExternalMediaSynthOutput) {
             const media = backingTrackOutput;
             this._setMediaPresent(media.handler !== undefined);
             media.handlerChanged.on(() => {
                 this._setMediaPresent(media.handler !== undefined);
-                if (media.handler !== undefined && this._player.state === SynthPlayerState.Playing) {
+                if (
+                    media.handler !== undefined &&
+                    this._isMediaEnabled &&
+                    this._player.state === SynthPlayerState.Playing
+                ) {
                     media.play();
                 }
             });
@@ -294,14 +315,129 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     }
 
     /**
-     * Tells a player playing the song with a media whether the media is present; without one the
-     * synthesizer plays on its own clock with the sync points as tempo map.
+     * Tells the host whether the media can deliver time; without one an enabled synthesizer plays
+     * on its own transport along the sync points.
      */
     private _setMediaPresent(present: boolean): void {
         const output = this._synthOutput;
         if (output instanceof TimelinePlayerOutput) {
             output.setMediaPresent(present);
         }
+    }
+
+    /**
+     * Whether the synthesizer plays the song (`api.isSynthesizerEnabled`). Disabled, no
+     * synthesizer exists for the song; one-shots still create one on demand. Changing it keeps
+     * position and play state.
+     * @internal
+     */
+    public get isSynthesizerEnabled(): boolean {
+        return this._isSynthesizerEnabled;
+    }
+
+    /** @internal */
+    public set isSynthesizerEnabled(value: boolean) {
+        const output = this._synthOutput;
+        if (value === this._isSynthesizerEnabled || !(output instanceof TimelinePlayerOutput)) {
+            return;
+        }
+        this._isSynthesizerEnabled = value;
+        output.setSynthesizerEnabled(value);
+        if (value && this._backingTrackOutput !== null && this._player.numberOfSoundFontsLoaded === 0) {
+            (this.soundFontRequested as EventEmitter).trigger();
+        }
+    }
+
+    /**
+     * Whether the backing track or external media takes part (`api.isMediaEnabled`). A detached
+     * media is paused and gets no seeks, rates or play commands; its times are ignored. Attaching
+     * sends it to the media time of the current position and plays it when the player plays.
+     * Without a media it has no effect.
+     * @internal
+     */
+    public get isMediaEnabled(): boolean {
+        return this._isMediaEnabled;
+    }
+
+    /** @internal */
+    public set isMediaEnabled(value: boolean) {
+        const output = this._backingTrackOutput;
+        if (value === this._isMediaEnabled) {
+            return;
+        }
+        this._isMediaEnabled = value;
+        const host = this._synthOutput;
+        if (output === null || !(host instanceof TimelinePlayerOutput)) {
+            return;
+        }
+        if (!value) {
+            output.pause();
+            host.setMediaAttached(false);
+            return;
+        }
+        output.playbackRate = this._playbackSpeed;
+        output.masterVolume = this._masterVolume * this._mediaVolume;
+        // the host sends the media to the current position before it returns
+        host.setMediaAttached(true);
+        if (this._player.state === SynthPlayerState.Playing) {
+            output.play();
+        }
+    }
+
+    /**
+     * The volume of everything the synthesizer plays, multiplied with {@link masterVolume}.
+     * @internal
+     */
+    public get synthesizerVolume(): number {
+        return this._synthesizerVolume;
+    }
+
+    /** @internal */
+    public set synthesizerVolume(value: number) {
+        this._synthesizerVolume = Math.max(value, SynthConstants.MinVolume);
+        this._applyVolumes();
+    }
+
+    /**
+     * The volume of the backing track or external media, multiplied with {@link masterVolume}.
+     * @internal
+     */
+    public get mediaVolume(): number {
+        return this._mediaVolume;
+    }
+
+    /** @internal */
+    public set mediaVolume(value: number) {
+        this._mediaVolume = Math.max(value, SynthConstants.MinVolume);
+        this._applyVolumes();
+    }
+
+    private _applyVolumes(): void {
+        this._player.setMasterVolume(
+            this._masterVolume * this._synthesizerVolume * SynthPlayerAdapter.MasterVolumeUnity
+        );
+        if (this._backingTrackOutput) {
+            this._backingTrackOutput.masterVolume = this._masterVolume * this._mediaVolume;
+        }
+    }
+
+    /**
+     * Whether the facade is to load its default sound font now: true once per period without a
+     * sound font, while the synthesizer of a player with a media is enabled.
+     * @internal
+     */
+    public claimSoundFontRequest(): boolean {
+        if (
+            this._destroyed ||
+            !this._isSynthesizerEnabled ||
+            this._backingTrackOutput === null ||
+            this._soundFontRequestClaimed ||
+            this._player.numberOfSoundFontsLoaded > 0
+        ) {
+            return false;
+        }
+        this._soundFontRequestClaimed = true;
+        return true;
     }
 
     /**
@@ -312,22 +448,16 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     }
 
     /**
-     * Whether this player follows a backing-track output instead of rendering synthesized audio.
+     * Whether this player has a media (backing track or external media); fixed for its life.
      */
-    public get followsMedia(): boolean {
+    public get hasMedia(): boolean {
         return this._backingTrackOutput !== null;
     }
 
-    /** Whether this player follows a media and plays the song with the synthesizer, which needs a sound font. */
-    private get _rendersSongWithMedia(): boolean {
-        const output = this._synthOutput;
-        return this._backingTrackOutput !== null && output instanceof TimelinePlayerOutput && output.rendersSong;
-    }
-
     /**
-     * The sound fonts a player following a media keeps, in load order: views on bytes it owns,
-     * to be copied before they are transferred. Empty for synthesized playback, whose sound fonts
-     * live on its synthesis thread.
+     * The sound fonts a player with a media keeps, in load order: views on bytes it owns, to be
+     * copied before they are transferred. Empty for a player without media, whose exports render
+     * on its own synthesis thread.
      */
     public get mediaSoundFonts(): Uint8Array[] {
         const soundFonts: Uint8Array[] = [];
@@ -377,10 +507,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public set masterVolume(value: number) {
         value = Math.max(value, SynthConstants.MinVolume);
         this._masterVolume = value;
-        this._player.setMasterVolume(value * SynthPlayerAdapter.MasterVolumeUnity);
-        if (this._backingTrackOutput) {
-            this._backingTrackOutput.masterVolume = value;
-        }
+        this._applyVolumes();
     }
 
     public get metronomeVolume(): number {
@@ -411,7 +538,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         value = Math.min(Math.max(value, SynthConstants.MinPlaybackSpeed), SynthConstants.MaxPlaybackSpeed);
         this._playbackSpeed = value;
         this._player.setPlaybackSpeed(value);
-        if (this._backingTrackOutput) {
+        if (this._backingTrackOutput && this._isMediaEnabled) {
             this._backingTrackOutput.playbackRate = value;
         }
     }
@@ -503,7 +630,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public play(): boolean {
         this._player.activate();
         const accepted = this._player.play();
-        if (accepted && this._backingTrackOutput) {
+        if (accepted && this._backingTrackOutput && this._isMediaEnabled) {
             this._backingTrackOutput.play();
         }
         return accepted;
@@ -572,7 +699,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             transpositions.set(channel, this._transposition.keyShift(channel));
         }
         return {
-            masterVolume: this._masterVolume * SynthPlayerAdapter.MasterVolumeUnity,
+            masterVolume: this._masterVolume * this._synthesizerVolume * SynthPlayerAdapter.MasterVolumeUnity,
             playbackSpeed: this._playbackSpeed,
             channelVolumes: volumes,
             channelTranspositions: transpositions
@@ -590,6 +717,9 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public onExternalMediaEnded(): void {
         const output = this._backingTrackOutput;
         const player = this._player;
+        if (!this._isMediaEnabled) {
+            return;
+        }
         const duration = output !== null ? output.backingTrackDuration : 0;
         if (
             output !== null &&
@@ -642,6 +772,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public resetSoundFonts(): void {
         this.stop();
         this._removeSoundBanks();
+        this._soundFontRequestClaimed = false;
         (this.soundFontLoaded as EventEmitter).trigger();
     }
 
@@ -664,7 +795,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
             converted.ticksPerBeat,
             converted.durationTicks
         );
-        if (this._backingTrackOutput && !this._rendersSongWithMedia) {
+        if (this._backingTrackOutput && !this._isSynthesizerEnabled) {
             // the media alone needs no sound font
             (this.soundFontLoaded as EventEmitter).trigger();
         }
@@ -673,7 +804,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public loadBackingTrack(score: Score): void {
         const output = this._backingTrackOutput;
         const backingTrack = score.backingTrack;
-        if (output !== null && !(output instanceof ExternalMediaSynthOutput) && this._rendersSongWithMedia) {
+        if (output !== null && !(output instanceof ExternalMediaSynthOutput)) {
             this._setMediaPresent(backingTrack !== undefined && backingTrack.rawAudioFile !== undefined);
         }
         if (output && backingTrack) {
@@ -683,13 +814,16 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         }
     }
 
+    /**
+     * Sets the time axis of every mode: the media's times are read on it and the synthesizer
+     * renders along it. An empty list plays at the score tempo.
+     */
     public updateSyncPoints(syncPoints: BackingTrackSyncPoint[]): void {
-        if (!this._backingTrackOutput) {
-            // synthesized playback follows the sheet timing
-            return;
-        }
         this._player.updateSyncPoints(SynthMidiConverter.convertSyncPoints(syncPoints));
-        this._player.seek(this._player.tickPosition);
+        if (this._backingTrackOutput) {
+            // the media is sent to the media time of the position on the new axis
+            this._player.seek(this._player.tickPosition);
+        }
     }
 
     // ---- mixer ------------------------------------------------------------
@@ -822,10 +956,14 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     private _wireBackingTrackOutput(output: IBackingTrackSynthOutput): void {
         const player = this._player;
         output.timeUpdate.on(timeMs => {
-            this._onMediaTime(output, timeMs);
+            if (this._isMediaEnabled) {
+                this._onMediaTime(output, timeMs);
+            }
         });
         player.externalSeekRequested.on(e => {
-            output.seekTo(e.timeMs);
+            if (this._isMediaEnabled) {
+                output.seekTo(e.timeMs);
+            }
         });
         let wired = false;
         player.stateChanged.on(e => {

@@ -27,7 +27,8 @@ export interface IExternalMediaHandler {
     masterVolume: number;
     /**
      * Instructs the output to seek to the given time position.
-     * @param time The absolute time in milliseconds.
+     * @param time The absolute time in milliseconds of the media (media time): the song position mapped
+     * through the sync points, not the song's own time.
      */
     seekTo(time: number): void;
 
@@ -51,8 +52,10 @@ export interface IExternalMediaSynthOutput extends IBackingTrackSynthOutput {
      */
     handler: IExternalMediaHandler | undefined;
     /**
-     * Updates the playback position from the external media source.
-     * @param currentTime The current time in the external media.
+     * Updates the playback position from the external media source. When it returns, the player's tick
+     * and time position are current.
+     * @param currentTime The current time in the external media in milliseconds (media time): the sync
+     * points map it to the song tick; a jump away from the expected time is reported as a seek.
      */
     updatePosition(currentTime: number): void;
 }

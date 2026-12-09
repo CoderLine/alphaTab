@@ -898,7 +898,7 @@ describe('SynthPlayerAdapterExternalClockTests', () => {
         const rig = await prepare(output);
         expect(output.loadedBackingTrack).toBeTruthy();
         // the timeline host follows the media; no synthesis thread is switched to a media mode
-        expect(rig.adapter.followsMedia).toBe(true);
+        expect(rig.adapter.hasMedia).toBe(true);
         expect(rig.output.sent.length).toBe(0);
 
         expect(rig.adapter.play()).toBe(true);
