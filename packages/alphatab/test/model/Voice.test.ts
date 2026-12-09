@@ -5,17 +5,19 @@ import type { Voice } from '@coderline/alphatab/model/Voice';
 import { Settings } from '@coderline/alphatab/Settings';
 
 describe('VoiceTests', () => {
-    const firstVoice = (tex: string, settings?: Settings): Voice => {
+    const firstVoice = (tex: string, settings: Settings): Voice => {
         return ScoreLoader.loadAlphaTex(tex, settings).tracks[0].staves[0].bars[0].voices[0];
     };
 
     const septuplet = '3.3.16{tu 7} '.repeat(7);
 
     it('septuplet-ends-on-exact-tick', () => {
-        const voice = firstVoice(`${septuplet} 3.3.4 3.3.4 3.3.4`);
+        const voice = firstVoice(`${septuplet} 3.3.4 3.3.4 3.3.4`, new Settings());
 
         expect(voice.beats.map(b => b.playbackStart)).toEqual([0, 137, 274, 411, 549, 686, 823, 960, 1920, 2880]);
-        expect(voice.beats.slice(0, 7).map(b => b.displayDuration)).toEqual(new Array<number>(7).fill(960 / 7));
+        for (const beat of voice.beats.slice(0, 7)) {
+            expect(beat.displayDuration).toBe(960 / 7);
+        }
         expect(voice.beats.slice(7).map(b => b.displayStart)).toEqual([960, 1920, 2880]);
         expect(voice.beats.slice(0, 7).map(b => b.playbackDuration)).toEqual([137, 137, 137, 138, 137, 137, 137]);
         expect(voice.calculateDuration()).toBe(3840);
@@ -24,14 +26,14 @@ describe('VoiceTests', () => {
     });
 
     it('nonuplet-ends-on-exact-tick', () => {
-        const voice = firstVoice(`${'3.3.16{tu 9} '.repeat(9)} 3.3.2`);
+        const voice = firstVoice(`${'3.3.16{tu 9} '.repeat(9)} 3.3.2`, new Settings());
 
         expect(voice.beats.map(b => b.playbackStart)).toEqual([0, 213, 427, 640, 853, 1067, 1280, 1493, 1707, 1920]);
         expect(voice.calculateDuration()).toBe(3840);
     });
 
     it('consecutive-septuplets-end-on-exact-ticks', () => {
-        const voice = firstVoice(`${septuplet} ${septuplet} 3.3.2`);
+        const voice = firstVoice(`${septuplet} ${septuplet} 3.3.2`, new Settings());
 
         expect(voice.beats[7].playbackStart).toBe(960);
         expect(voice.beats[14].playbackStart).toBe(1920);
@@ -40,7 +42,7 @@ describe('VoiceTests', () => {
     });
 
     it('mixed-septuplet-ends-on-exact-tick', () => {
-        const voice = firstVoice(`3.3.8{tu 7} ${'3.3.16{tu 7} '.repeat(5)} 3.3.4 3.3.2`);
+        const voice = firstVoice(`3.3.8{tu 7} ${'3.3.16{tu 7} '.repeat(5)} 3.3.4 3.3.2`, new Settings());
 
         expect(voice.beats.map(b => b.playbackStart)).toEqual([0, 274, 411, 549, 686, 823, 960, 1920]);
         expect(voice.beats[0].tupletGroup!.beats.length).toBe(6);
