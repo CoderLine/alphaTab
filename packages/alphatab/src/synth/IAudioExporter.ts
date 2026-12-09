@@ -24,7 +24,7 @@ export class AudioExportOptions {
 
     /**
      * Whether to respect sync point information during export.
-     * @default `true`
+     * @default `false`
      * @remarks
      * If the song contains sync point information for synchronization with an external media,
      * this option allows controlling whether the synthesized audio is aligned with these points.

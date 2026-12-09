@@ -318,14 +318,26 @@ export class WebAudioOutput implements ISynthRendererOutput {
     /**
      * Audio output devices, one per physical device, with the system default
      * flagged ({@link toOutputDevices}); empty where the browser cannot select
-     * devices. Labels need a media permission in most browsers, which this
-     * method does not request.
+     * devices. Requests the media permission first, because most browsers
+     * only report device labels after it; a denied permission still lists the
+     * devices the browser exposes.
      */
     async enumerateOutputDevices(): Promise<SynthOutputDevice[]> {
         if (!this.canSelectOutputDevice || typeof navigator === 'undefined' || navigator.mediaDevices === undefined) {
             return [];
         }
-        return WebAudioOutput.toOutputDevices(await navigator.mediaDevices.enumerateDevices());
+        const media = navigator.mediaDevices;
+        if (typeof media.getUserMedia === 'function') {
+            try {
+                const stream = await media.getUserMedia({ audio: true });
+                for (const track of stream.getTracks()) {
+                    track.stop();
+                }
+            } catch (e) {
+                Logger.warning('WebAudioOutput', `output device permission rejected: ${(e as Error).message}`);
+            }
+        }
+        return WebAudioOutput.toOutputDevices(await media.enumerateDevices());
     }
 
     /**

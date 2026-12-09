@@ -204,6 +204,54 @@ describe('WebAudioOutput output devices (SEAM-108)', () => {
         expect(await output.getOutputDevice()).toBeNull();
         output.destroy();
     });
+
+    function stubMediaDevices(permission: 'granted' | 'denied'): string[] {
+        const calls: string[] = [];
+        vi.stubGlobal('navigator', {
+            mediaDevices: {
+                getUserMedia: async () => {
+                    calls.push('getUserMedia');
+                    if (permission === 'denied') {
+                        throw new Error('NotAllowedError');
+                    }
+                    return { getTracks: () => [{ stop: () => calls.push('stop') }] };
+                },
+                enumerateDevices: async () => {
+                    calls.push('enumerateDevices');
+                    return [device('spk', 'g1', 'Speakers')];
+                }
+            }
+        });
+        return calls;
+    }
+
+    it('requests the media permission before listing devices and closes the stream', async () => {
+        const calls = stubMediaDevices('granted');
+        try {
+            const { output } = makeOutput();
+            await output.init();
+            const devices = await output.enumerateOutputDevices();
+            expect(calls).toEqual(['getUserMedia', 'stop', 'enumerateDevices']);
+            expect(devices).toEqual([{ deviceId: 'spk', label: 'Speakers', isDefault: true }]);
+            output.destroy();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('lists devices when the media permission is denied', async () => {
+        const calls = stubMediaDevices('denied');
+        try {
+            const { output } = makeOutput();
+            await output.init();
+            const devices = await output.enumerateOutputDevices();
+            expect(calls).toEqual(['getUserMedia', 'enumerateDevices']);
+            expect(devices.map(d => d.deviceId)).toEqual(['spk']);
+            output.destroy();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
 });
 
 describe('WebAudioOutput reports its output latency', () => {
