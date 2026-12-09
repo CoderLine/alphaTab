@@ -28,7 +28,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Lyrics (with special syntax)" 
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.Supported]}
+                              reading={[FeatureStatus.Supported, "1.10.0", "Per track: the track text is kept, comments included, when it produces the syllables of the beats; otherwise the syllables of the beats are used and the text is rebuilt. A backslash or tilde in the text stays a literal character. The exporter writes the verses of the first staff and voice as text without escapes and as syllables per beat; elisions are written as ‿, and literal -, _ and + inside syllables cannot be expressed."]}
                               render={[FeatureStatus.Supported]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Supported]} />
@@ -674,11 +674,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Staccato, Staccatissimo, Tenuto" 
-                                        model={[FeatureStatus.Supported]}
-                                        reading={[FeatureStatus.Supported]}
-                                        render={[FeatureStatus.Supported]}
-                                        audio={[FeatureStatus.Supported]}
-                                        tex={[FeatureStatus.Supported]} />
+                                        model={[FeatureStatus.Supported, "1.10.0", "Staccatissimo is part of the model."]}
+                                        reading={[FeatureStatus.Supported, "1.10.0", "Staccatissimo is read and written. Earlier versions dropped it."]}
+                                        render={[FeatureStatus.Supported, "1.10.0", "Staccatissimo is rendered. Without standard notation, the marks are shown above the tablature, slash or numbered staff."]}
+                                        audio={[FeatureStatus.Supported, "1.10.0", "Staccato plays half, staccatissimo a third of the note duration. Tenuto does not change playback."]}
+                                        tex={[FeatureStatus.Supported, "1.10.0", "Written as st, sti and ten."]} />
         <FileFormatFeatureRow feature="Legato"  
                                         model={[FeatureStatus.Supported]}
                                         reading={[FeatureStatus.Supported]}

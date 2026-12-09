@@ -1,5 +1,6 @@
 import { GpifSoundMapper } from '@coderline/alphatab/exporter/GpifSoundMapper';
 import { VersionInfo } from '@coderline/alphatab/generated/VersionInfo';
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { Logger } from '@coderline/alphatab/Logger';
 import { GeneralMidi } from '@coderline/alphatab/midi/GeneralMidi';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
@@ -26,11 +27,12 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
-import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -211,15 +213,6 @@ export class GpifWriter {
 
         this._writeNoteProperties(noteNode, note);
 
-        const gpVelocity = note.gpVelocity;
-        if (gpVelocity !== null) {
-            noteNode.addElement('Velocity').innerText = gpVelocity.toString();
-        }
-        const gpRelativeVelocity = note.gpRelativeVelocity;
-        if (gpRelativeVelocity !== null) {
-            noteNode.addElement('RelativeVelocity').innerText = gpRelativeVelocity.toString();
-        }
-
         if (note.isGhost) {
             noteNode.addElement('AntiAccent').innerText = 'normal';
         }
@@ -233,8 +226,13 @@ export class GpifWriter {
         }
 
         let accentFlags = 0;
-        if (note.isStaccato) {
-            accentFlags |= 1;
+        switch (note.staccato) {
+            case StaccatoType.Staccato:
+                accentFlags |= 0x01;
+                break;
+            case StaccatoType.Staccatissimo:
+                accentFlags |= 0x02;
+                break;
         }
         switch (note.accentuated) {
             case AccentuationType.Normal:
@@ -679,16 +677,48 @@ export class GpifWriter {
         this._writeBeatProperties(beatNode, beat);
         this._writeBeatXProperties(beatNode, beat);
 
-        if (beat.lyrics && beat.lyrics.length > 0) {
-            this._writeBeatLyrics(beatNode, beat.lyrics);
-        }
+        this._writeBeatLyrics(beatNode, beat);
     }
 
-    private _writeBeatLyrics(beatNode: XmlNode, lyrics: string[]) {
+    /**
+     * Writes the syllables of the beat as dispatched by Guitar Pro: one line per verse of the first voice of
+     * the first staff, the syllable with its connector.
+     */
+    private _writeBeatLyrics(beatNode: XmlNode, beat: Beat) {
+        const staff = beat.voice.bar.staff;
+        const verses = staff.lyrics;
+        if (verses === null || staff.index !== 0 || beat.voice.index !== 0) {
+            return;
+        }
+        let hasSyllable = false;
+        for (const verse of verses) {
+            if (
+                verse.voice === 0 &&
+                (verse.getSyllableAt(beat).length > 0 || verse.getConnectorAt(beat) !== LyricsConnector.None)
+            ) {
+                hasSyllable = true;
+                break;
+            }
+        }
+        if (!hasSyllable) {
+            return;
+        }
+
         const lyricsNode = beatNode.addElement('Lyrics');
-        for (const l of lyrics) {
-            const line = lyricsNode.addElement('Line');
-            line.setCData(l);
+        for (const verse of verses) {
+            if (verse.voice !== 0) {
+                continue;
+            }
+            let text = verse.getSyllableAt(beat);
+            switch (verse.getConnectorAt(beat)) {
+                case LyricsConnector.Hyphen:
+                    text += '-';
+                    break;
+                case LyricsConnector.Extender:
+                    text += '_';
+                    break;
+            }
+            lyricsNode.addElement('Line').setCData(text);
         }
     }
 
@@ -1517,38 +1547,15 @@ export class GpifWriter {
         const lyrics = trackNode.addElement('Lyrics');
         lyrics.attributes.set('dispatched', 'true');
 
-        const lines: Lyrics[] = [];
-
-        for (const bar of track.staves[0].bars) {
-            for (const voice of bar.voices) {
-                if (!voice.isEmpty) {
-                    for (const beat of voice.beats) {
-                        if (beat.lyrics) {
-                            for (let l = 0; l < beat.lyrics.length; l++) {
-                                // initial create of the lines
-                                while (l >= lines.length) {
-                                    const newLyrics = new Lyrics();
-                                    newLyrics.startBar = bar.index;
-                                    newLyrics.text = '[Empty]';
-                                    lines.push(newLyrics);
-                                }
-
-                                const line = lines[l];
-                                line.text =
-                                    line.text === '[Empty]'
-                                        ? beat.lyrics[l]
-                                        : `${line.text} ${beat.lyrics[l].split(' ').join('+')}`;
-                            }
-                        }
-                    }
+        const verses = track.staves[0].lyrics;
+        if (verses !== null) {
+            for (const verse of verses) {
+                if (verse.voice === 0) {
+                    const line = lyrics.addElement('Line');
+                    line.addElement('Text').setCData(GuitarProLyrics.fromLyricSyntax(verse.text));
+                    line.addElement('Offset').innerText = Math.max(0, verse.startBar).toString();
                 }
             }
-        }
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lyrics.addElement('Line');
-            line.addElement('Text').setCData(lines[i].text);
-            line.addElement('Offset').innerText = lines[i].startBar.toString();
         }
     }
 

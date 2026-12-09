@@ -322,7 +322,17 @@ export interface IAlphaTexImporterState {
     readonly syncPoints: FlatSyncPoint[];
     readonly slurs: Map<string, Note>;
     readonly percussionArticulationNames: Map<string, string>;
+    /**
+     * @deprecated `\lyrics` adds its verse to `Staff.lyrics` of the staff where it is written. Verses in this map
+     * are still set on the first staff of the track with the given index.
+     */
     readonly lyrics: Map<number, Lyrics[]>;
+    /**
+     * The syllables set through the beat property `lyrics`, applied when the score is finished: syllable `i` is
+     * set on verse `i` of the staff and voice of the beat.
+     * @since 1.10.0
+     */
+    readonly beatLyrics: Map<Beat, Lyrics>;
     readonly staffHasExplicitDisplayTransposition: Set<Staff>;
     readonly staffHasExplicitTuning: Set<Staff>;
     readonly staffTuningApplied: Set<Staff>;

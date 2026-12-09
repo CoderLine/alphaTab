@@ -38,7 +38,7 @@ export class NoteCloner {
         clone.isLetRing = original.isLetRing;
         clone.isPalmMute = original.isPalmMute;
         clone.isDead = original.isDead;
-        clone.isStaccato = original.isStaccato;
+        clone.staccato = original.staccato;
         clone.slideInType = original.slideInType;
         clone.slideOutType = original.slideOutType;
         clone.vibrato = original.vibrato;
@@ -51,8 +51,6 @@ export class NoteCloner {
         clone.durationPercent = original.durationPercent;
         clone.accidentalMode = original.accidentalMode;
         clone.dynamics = original.dynamics;
-        clone.gpVelocity = original.gpVelocity;
-        clone.gpRelativeVelocity = original.gpRelativeVelocity;
         clone.ornament = original.ornament;
         return clone;
     }

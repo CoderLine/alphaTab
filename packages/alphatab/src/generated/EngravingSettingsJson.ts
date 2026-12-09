@@ -100,6 +100,13 @@ export interface EngravingSettingsJson {
      */
     legerLineExtension?: number;
     /**
+     * The thickness of the lyric extender line which shows that a syllable is held over several notes.
+     * With `0` (default) the line follows the lyrics font: 1/16 of its size, about the weight of a text
+     * underline, so it matches the syllables it extends instead of the staff lines.
+     * @since 1.10.0
+     */
+    lyricLineThickness?: number;
+    /**
      * The thickness of the dashed line used for an octave line
      * @smufl 1.4
      */

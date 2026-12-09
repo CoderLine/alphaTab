@@ -623,6 +623,14 @@ export class BarRendererBase {
                     case OverlayRodPolicy.Right:
                         info.addOverlayRod(bandKey, t, w, 0);
                         break;
+                    case OverlayRodPolicy.BoundingBox: {
+                        const left = glyph.getBoundingBoxLeft();
+                        const right = glyph.getBoundingBoxRight();
+                        if (!Number.isNaN(left) && !Number.isNaN(right)) {
+                            info.addOverlayRod(bandKey, t, glyph.x - left, right - glyph.x);
+                        }
+                        break;
+                    }
                     default: {
                         const half = w * 0.5;
                         info.addOverlayRod(bandKey, t, half, half);

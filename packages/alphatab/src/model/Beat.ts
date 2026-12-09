@@ -10,6 +10,8 @@ import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import type { Fermata } from '@coderline/alphatab/model/Fermata';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { Note } from '@coderline/alphatab/model/Note';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
@@ -232,6 +234,28 @@ export class Beat {
      */
     public nextBeat: Beat | null = null;
 
+    /**
+     * The number of singable beats before this beat in its staff and voice, across bars; -1 until the beat
+     * is finished. Lyrics map their syllables to beats through it.
+     * @internal
+     * @json_ignore
+     * @clone_ignore
+     */
+    public lyricsOrdinal: number = -1;
+
+    /**
+     * Whether a lyric syllable can be sung on this beat: all beats with notes, hidden ones included. The tied copy
+     * that a SongBook bend places after its grace beat is part of the note of the grace beat and has no
+     * syllable of its own.
+     * @internal
+     */
+    public get isSingable(): boolean {
+        // hidden notes make a beat empty for display, they are still sung
+        const hasNotes = this.notes.length > 0 || this.deadSlapped;
+        const previous = this.previousBeat;
+        return hasNotes && (previous === null || previous.graceType !== GraceType.BendGrace);
+    }
+
     public get isLastOfVoice(): boolean {
         return this.index === this.voice.beats.length - 1;
     }
@@ -384,9 +408,121 @@ export class Beat {
     public fade: FadeType = FadeType.None;
 
     /**
-     * Gets or sets the lyrics shown on this beat.
+     * The lyrics assigned through {@link lyrics} before the beat is finished, moved into the verses of the staff
+     * when the staff is finished.
+     * @internal
+     * @json_ignore
      */
-    public lyrics: string[] | null = null;
+    public pendingLyrics: string[] | null = null;
+
+    /**
+     * The syllables sung on this beat, one entry per verse of its staff and voice up to the last verse with a
+     * syllable here; null if no verse has one. A {@link LyricsConnector.Hyphen} syllable ends with `-`.
+     * @remarks
+     * Every read creates a new array from the verses; changing it does not change the lyrics.
+     * @deprecated Use the verses of `Staff.lyrics`, for example {@link Lyrics.getSyllableAt}.
+     * @json_read_only
+     */
+    public get lyrics(): string[] | null {
+        if (this.lyricsOrdinal < 0) {
+            return this.pendingLyrics;
+        }
+        const verses = this.voice.bar.staff.lyrics;
+        if (verses === null) {
+            return null;
+        }
+        let result: string[] | null = null;
+        let rank = 0;
+        for (const verse of verses) {
+            if (verse.voice !== this.voice.index) {
+                continue;
+            }
+            const index = verse.getSyllableIndex(this);
+            const syllable = verse.getSyllable(index);
+            const text = verse.getConnector(index) === LyricsConnector.Hyphen ? `${syllable}-` : syllable;
+            if (text.length > 0) {
+                if (result === null) {
+                    result = [];
+                }
+                while (result.length < rank) {
+                    result.push('');
+                }
+                result.push(text);
+            }
+            rank++;
+        }
+        return result;
+    }
+
+    /**
+     * Sets the syllables sung on this beat: entry `i` goes to the `i`-th verse of the staff and voice, which is
+     * created if needed. Each entry is one syllable in lyric syntax (see {@link Lyrics}), spaces included: a
+     * trailing `-` gives a {@link LyricsConnector.Hyphen}, a trailing `_` a {@link LyricsConnector.Extender},
+     * and a backslash makes the following character literal.
+     * @deprecated Use the verses of `Staff.lyrics`, for example {@link Lyrics.setSyllableAt}.
+     */
+    public set lyrics(value: string[] | null) {
+        if (this.lyricsOrdinal < 0) {
+            this.pendingLyrics = value;
+        } else {
+            this._writeLyrics(value);
+        }
+    }
+
+    /**
+     * Moves the {@link pendingLyrics} into the verses of the staff.
+     * @internal
+     */
+    public applyPendingLyrics(): void {
+        const value = this.pendingLyrics;
+        this.pendingLyrics = null;
+        this._writeLyrics(value);
+    }
+
+    private _writeLyrics(value: string[] | null): void {
+        const staff = this.voice.bar.staff;
+        const voiceIndex = this.voice.index;
+        let lastWithText = -1;
+        if (value !== null) {
+            for (let i = 0; i < value.length; i++) {
+                if (value[i].length > 0) {
+                    lastWithText = i;
+                }
+            }
+        }
+
+        let rank = 0;
+        const verses = staff.lyrics;
+        if (verses !== null) {
+            for (const verse of verses) {
+                if (verse.voice !== voiceIndex) {
+                    continue;
+                }
+                const text = value !== null && rank < value.length ? value[rank] : '';
+                const index = verse.getSyllableIndex(this);
+                if (text.length > 0 || (index >= 0 && index < verse.syllableCount)) {
+                    verse.setChunkAt(this, text);
+                }
+                rank++;
+            }
+        }
+
+        while (rank <= lastWithText) {
+            const verse = new Lyrics();
+            verse.voice = voiceIndex;
+            verse.startBar = this.voice.bar.index;
+            verse.staff = staff;
+            if (staff.lyrics === null) {
+                staff.lyrics = [];
+            }
+            staff.lyrics!.push(verse);
+            const text = value![rank];
+            if (text.length > 0) {
+                verse.setChunkAt(this, text);
+            }
+            rank++;
+        }
+    }
 
     /**
      * Gets or sets a value indicating whether the beat is played in rasgueado style.
@@ -867,12 +1003,17 @@ export class Beat {
         return null;
     }
 
-    private _calculateDuration(): number {
+    /**
+     * Calculates the duration of this beat in units of `1 / resolution` ticks.
+     * The result is exact if the resolution is a multiple of the tuplet numerator, otherwise it is rounded.
+     * @internal
+     */
+    public calculateDuration(resolution: number): number {
         if (this.overrideDisplayDuration !== undefined) {
-            return this.overrideDisplayDuration!;
+            return this.overrideDisplayDuration! * resolution;
         }
         if (this.isFullBarRest) {
-            return this.voice.bar.masterBar.calculateDuration();
+            return this.voice.bar.masterBar.calculateDuration() * resolution;
         }
         let ticks: number = MidiUtils.toTicks(this.duration);
         if (this.dots === 2) {
@@ -880,15 +1021,25 @@ export class Beat {
         } else if (this.dots === 1) {
             ticks = MidiUtils.applyDot(ticks, false);
         }
-        if (this.tupletDenominator > 0 && this.tupletNumerator >= 0) {
+        ticks *= resolution;
+        if (this.tupletDenominator > 0 && this.tupletNumerator > 0) {
             ticks = MidiUtils.applyTuplet(ticks, this.tupletNumerator, this.tupletDenominator);
         }
         return ticks;
     }
 
     public updateDurations(): void {
-        const ticks: number = this._calculateDuration();
-        this.playbackDuration = ticks;
+        const ticks: number = this.calculateDuration(1);
+        this.updateDurationsForTicks(ticks, ticks);
+    }
+
+    /**
+     * Updates the durations of a beat which spans the given display ticks in the notation
+     * and the given whole ticks in playback.
+     * @internal
+     */
+    public updateDurationsForTicks(displayTicks: number, playbackTicks: number): void {
+        this.playbackDuration = playbackTicks;
 
         switch (this.graceType) {
             case GraceType.BeforeBeat:
@@ -907,14 +1058,14 @@ export class Beat {
                 this.displayDuration = 0;
                 break;
             case GraceType.BendGrace:
-                this.playbackDuration /= 2;
+                this.playbackDuration = (playbackTicks / 2) | 0;
                 this.displayDuration = 0;
                 break;
             default:
-                this.displayDuration = ticks;
+                this.displayDuration = displayTicks;
                 const previous: Beat | null = this.previousBeat;
                 if (previous && previous.graceType === GraceType.BendGrace) {
-                    this.playbackDuration = previous.playbackDuration;
+                    this.playbackDuration = playbackTicks - previous.playbackDuration;
                 }
                 break;
         }
@@ -1062,6 +1213,12 @@ export class Beat {
         if (this.notes.length > 0 && visibleNotes === 0) {
             this.isEmpty = true;
         }
+        const previousBeat = this.previousBeat;
+        this.lyricsOrdinal =
+            previousBeat !== null ? Math.max(previousBeat.lyricsOrdinal, 0) + (previousBeat.isSingable ? 1 : 0) : 0;
+        if (this.pendingLyrics !== null) {
+            this.voice.bar.staff.addPendingLyrics(this);
+        }
         // we need to clean al letring/palmmute flags for rests
         // in case the effect is not continued on this beat
         if (!this.isRest && (!this.isLetRing || !this.isPalmMute)) {
@@ -1187,7 +1344,6 @@ export class Beat {
                 }
             }
         }
-        this.updateDurations();
 
         if (needCopyBeatForBend) {
             // if this beat is a simple bend convert it to a grace beat
@@ -1195,6 +1351,7 @@ export class Beat {
             const cloneBeat: Beat = BeatCloner.clone(this);
             cloneBeat.id = Beat._globalBeatId++;
             cloneBeat.pickStroke = PickStroke.None;
+            cloneBeat.pendingLyrics = null;
             if (cloneBeat.showDynamics === true) {
                 cloneBeat.showDynamics = false;
             }
@@ -1238,7 +1395,6 @@ export class Beat {
             this.graceGroup.addBeat(this);
             this.graceGroup.isComplete = true;
             this.graceGroup.finish();
-            this.updateDurations();
             this.voice.insertBeat(this, cloneBeat);
 
             // ensure cloned beat has also a grace simple grace group for itself

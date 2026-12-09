@@ -11,6 +11,7 @@ import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -23,19 +24,6 @@ import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
 describe('Gp7ExporterTest', () => {
-    it('preserves per-note GP velocity metadata through repeated round trips', () => {
-        for (const relative of [2.75, -1.5]) {
-            const score = ScoreLoader.loadAlphaTex('3.3.4');
-            const note = score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
-            note.gpVelocity = 100;
-            note.gpRelativeVelocity = relative;
-            const imported = prepareImporterWithBytes(exportGp7(score)).readScore();
-            const roundTripped = prepareImporterWithBytes(exportGp7(imported)).readScore();
-            const result = roundTripped.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
-            expect(result.gpVelocity).toBe(100);
-            expect(result.gpRelativeVelocity).toBe(relative);
-        }
-    });
     async function loadScore(name: string): Promise<Score | null> {
         try {
             const data = await TestPlatform.loadFile(`test-data/${name}`);
@@ -234,6 +222,80 @@ describe('Gp7ExporterTest', () => {
 
     it('gp7-lyrics-null', async () => {
         await testRoundTripEqual('guitarpro7/lyrics-null.gp', null);
+    });
+
+    it('gp8-accentuations', async () => {
+        await testRoundTripEqual('guitarpro8/accentuations.gp', null);
+    });
+
+    function readGpif(exported: Uint8Array): XmlDocument {
+        const zip = new ZipReader(ByteBuffer.fromBuffer(exported), new Settings().importer.maxDecodingBufferSize);
+        const entry = zip.read().find(e => e.fileName === 'score.gpif')!;
+        const doc = new XmlDocument();
+        doc.parse(IOHelper.toString(entry.data, 'utf-8'));
+        return doc;
+    }
+
+    function readTrackLyrics(exported: Uint8Array): XmlNode {
+        return readGpif(exported)
+            .firstElement!.findChildElement('Tracks')!
+            .findChildElement('Track')!
+            .findChildElement('Lyrics')!;
+    }
+
+    it('lyrics-text-roundtrip', () => {
+        const expected = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "[Chorus]Joy to re-ceive love_ _ end"
+            C4 D4 E4 F4 | G4 A4 B4 C5
+        `);
+        const exported = exportGp7(expected);
+        const beatLines = readGpif(exported)
+            .firstElement!.findChildElement('Beats')!
+            .getElementsByTagName('Beat')
+            .map(b => b.findChildElement('Lyrics'))
+            .filter(l => l !== null)
+            .map(l => l!.getElementsByTagName('Line')[0].innerText);
+        expect(beatLines).toEqual(['Joy', 'to', 're-', 'ceive', 'love_', '_', 'end']);
+        expect(readTrackLyrics(exported).getAttribute('dispatched')).toBe('true');
+
+        // the text produces the beat lyrics: the text with its comment is kept
+        const actual = prepareImporterWithBytes(exported).readScore();
+        const verse = actual.tracks[0].staves[0].lyrics![0];
+        expect(verse.text).toBe('[Chorus]Joy to re-ceive love_ _ end');
+        expect(verse.getConnector(2)).toBe(LyricsConnector.Hyphen);
+        expect(verse.getConnector(4)).toBe(LyricsConnector.Extender);
+    });
+
+    it('lyrics-escapes-roundtrip', () => {
+        // lyric syntax: a\b, x~y (literal tilde), d‿e (elision)
+        const expected = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "a\\\\\\\\b x\\\\~y d~e"
+            C4 D4 E4 F4
+        `);
+        const verse = expected.tracks[0].staves[0].lyrics![0];
+        expect([verse.getSyllable(0), verse.getSyllable(1), verse.getSyllable(2)]).toEqual(['a\\b', 'x~y', 'd‿e']);
+
+        // Guitar Pro has no escapes: the characters are written as they are
+        const exported = exportGp7(expected);
+        const text = readTrackLyrics(exported).getElementsByTagName('Text', true)[0].innerText;
+        expect(text).toBe('a\\b x~y d‿e');
+
+        const actual = prepareImporterWithBytes(exported).readScore().tracks[0].staves[0].lyrics![0];
+        expect(actual.text).toBe('a\\\\b x\\~y d‿e');
+        expect([actual.getSyllable(0), actual.getSyllable(1), actual.getSyllable(2)]).toEqual(['a\\b', 'x~y', 'd‿e']);
+    });
+
+    it('lyrics-negative-offset', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "Do Re"
+            C4 D4 E4 F4
+        `);
+        score.tracks[0].staves[0].lyrics![0].startBar = -1;
+        const lyrics = readTrackLyrics(exportGp7(score));
+        expect(lyrics.getElementsByTagName('Offset', true)[0].innerText).toBe('0');
     });
 
     it('gp8', async () => {

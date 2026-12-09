@@ -1,46 +1,56 @@
 name: Contribution rules triage
 
-# Applies workflow labels to incoming issues/PRs. All configurable values —
-# labels, patterns, disclosure token, message texts — live in
+# Applies workflow labels to incoming issues/PRs and checks the contributor
+# license agreement (CLA) of PRs. All configurable values — labels, patterns,
+# disclosure token, CLA phrase, message texts — live in
 # .github/scripts/triage-config.mjs. Rule + label logic lives in
-# .github/scripts/triage.mjs. This file only wires them together.
+# .github/scripts/triage.mjs, the CLA logic in .github/scripts/cla.mjs. This
+# file only wires them together.
 #
 # Companion workflow auto-close-unaddressed.yml then posts a warning and
 # eventually closes anything labeled `state-needs-updates`.
+#
+# Neither job ever checks out or runs pull request code: the scripts come from
+# the default branch, CLA.md is read from the PR's base branch through the API.
+#
+# `workflow_dispatch` re-evaluates one PR; `dry-run` (default: true) only logs
+# what would be written (labels, comments, status, signatures).
 
 on:
   issues:
     types: [opened, edited, reopened]
   pull_request_target:
-    # `synchronize` is intentionally excluded — new commits don't change the
-    # PR description, and re-running triage on every push would just re-apply
-    # the same label and re-post/no-op the same comment for no benefit.
-    types: [opened, edited, reopened]
+    # `synchronize`: new commits can add commit authors who have to sign the CLA.
+    types: [opened, edited, reopened, synchronize]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr-number:
+        description: 'Pull request to evaluate'
+        type: number
+        required: true
+      dry-run:
+        description: 'Report what would change without acting'
+        type: boolean
+        required: false
+        default: true
 
-permissions:
-  issues: write
-  pull-requests: write
+concurrency:
+  group: triage-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr-number }}
+  cancel-in-progress: false
 
 jobs:
   triage:
-    # ─────────────────────────────────────────────────────────────────
-    # Skip maintainers and bot-authored submissions:
-    #   • OWNER / COLLABORATOR / MEMBER → maintainers, trusted; hardcoded
-    #     so a maintainer submission doesn't even start a job.
-    #   • Dependency/automation bots (Dependabot, Renovate, Actions) →
-    #     they don't fill in contributor templates and shouldn't be nudged.
-    #     This is an explicit allowlist, NOT a blanket `user.type == 'Bot'`
-    #     check: AI agents acting as GitHub Apps (e.g. Devin) are also
-    #     type 'Bot' and must go through triage like everyone else.
-    # ─────────────────────────────────────────────────────────────────
-    if: >-
-      !contains(fromJSON('["dependabot[bot]","renovate[bot]","github-actions[bot]"]'),
-                github.event.issue.user.login
-                || github.event.pull_request.user.login)
-      && !contains(fromJSON('["OWNER","COLLABORATOR","MEMBER"]'),
-                   github.event.issue.author_association
-                   || github.event.pull_request.author_association)
+    # Description-rule exemptions (maintainers, automation bots) are applied
+    # inside triage.mjs so that the CLA still applies to everyone.
+    if: github.event_name != 'issue_comment'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,7 +60,35 @@ jobs:
             .github/ISSUE_TEMPLATE
           sparse-checkout-cone-mode: false
 
-      - name: Apply labels
+      - name: Apply labels and check CLA
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { default: triage } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/triage.mjs`);
+            await triage({ github, context, core, dryRun: ${{ inputs.dry-run || false }}, prNumber: ${{ inputs.pr-number || 0 }} });
+
+  # A signing comment is recorded on the `cla-signatures` branch, so this job
+  # needs `contents: write`. Bot comments never sign.
+  sign:
+    if: >-
+      github.event_name == 'issue_comment'
+      && github.event.issue.pull_request
+      && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/scripts
+            .github/ISSUE_TEMPLATE
+          sparse-checkout-cone-mode: false
+
+      - name: Record signature and re-check CLA
         uses: actions/github-script@v9
         with:
           script: |

@@ -152,7 +152,8 @@ export function PlayerProvider({
         setStore(created);
         return () => {
             created.destroy();
-            setStore(null);
+            // A successor created on a new host may already be set when this cleanup runs.
+            setStore(current => (current === created ? null : current));
         };
     }, []);
 

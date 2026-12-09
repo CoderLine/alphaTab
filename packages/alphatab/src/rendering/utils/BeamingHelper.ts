@@ -279,8 +279,8 @@ export class BeamingHelper {
 
         // get times of those voices and check if the times
         // are in the same division
-        const start1: number = b1.playbackStart;
-        const start2: number = b2.playbackStart;
+        const start1: number = b1.displayStart;
+        const start2: number = b2.displayStart;
         // we can only join 8th, 16th, 32th and 64th voices
         if (!BeamingHelper._canJoinDuration(b1.duration) || !BeamingHelper._canJoinDuration(b2.duration)) {
             return start1 === start2;

@@ -15,12 +15,14 @@ import { ScoreStaffConfigSerializer } from "@coderline/alphatab/generated/model/
 import { TabStaffConfigSerializer } from "@coderline/alphatab/generated/model/TabStaffConfigSerializer";
 import { SlashStaffConfigSerializer } from "@coderline/alphatab/generated/model/SlashStaffConfigSerializer";
 import { NumberedStaffConfigSerializer } from "@coderline/alphatab/generated/model/NumberedStaffConfigSerializer";
+import { Lyrics } from "@coderline/alphatab/model/Lyrics";
+import { LyricsSerializer } from "@coderline/alphatab/generated/model/LyricsSerializer";
 import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
 /**
  * @internal
  */
 export class StaffSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["bars", "chords", "capo", "transpositionpitch", "displaytranspositionpitch", "stringtuning", "showslash", "shownumbered", "showtablature", "showstandardnotation", "scoreconfig", "tabconfig", "slashconfig", "numberedconfig", "ispercussion", "standardnotationlinecount"]);
+    private static readonly _fields: RecordFields = new RecordFields(["bars", "chords", "capo", "transpositionpitch", "displaytranspositionpitch", "stringtuning", "showslash", "shownumbered", "showtablature", "showstandardnotation", "scoreconfig", "tabconfig", "slashconfig", "numberedconfig", "ispercussion", "standardnotationlinecount", "lyrics"]);
     public static read(obj: Staff, reader: IObjectReader): void {
         reader.readRecord(StaffSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -96,6 +98,9 @@ export class StaffSerializer {
                 case 15:
                     obj.standardNotationLineCount = r.readNumber();
                     return true;
+                case 16:
+                    StaffSerializer._readLyrics(obj, r);
+                    return true;
             }
             return false;
         });
@@ -116,6 +121,16 @@ export class StaffSerializer {
             obj.addChord(k, i);
             return true;
         });
+    }
+    private static _readLyrics(obj: Staff, r: IObjectReader): void {
+        if (!r.isNullish()) {
+            obj.lyrics = [];
+            r.readArray(rr => {
+                const i = new Lyrics();
+                LyricsSerializer.read(i, rr);
+                obj.lyrics!.push(i);
+            });
+        }
     }
     public static write(obj: Staff | null | undefined, w: IObjectWriter): void {
         if (!obj) {
@@ -163,6 +178,13 @@ export class StaffSerializer {
         }
         w.booleanField(14, obj.isPercussion);
         w.numberField(15, obj.standardNotationLineCount);
+        if (obj.lyrics !== null) {
+            w.arrayField(16, obj.lyrics!.length);
+            for (const i of obj.lyrics!) {
+                LyricsSerializer.write(i, w);
+            }
+            w.endArray();
+        }
         w.endObject();
     }
 }

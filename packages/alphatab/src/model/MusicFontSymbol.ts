@@ -209,6 +209,8 @@ export enum MusicFontSymbol {
     ArticAccentBelow = 0xe4a1,
     ArticStaccatoAbove = 0xe4a2,
     ArticStaccatoBelow = 0xe4a3,
+    ArticStaccatissimoAbove = 0xe4a6,
+    ArticStaccatissimoBelow = 0xe4a7,
     ArticTenutoAbove = 0xe4a4,
     ArticTenutoBelow = 0xe4a5,
     ArticMarcatoAbove = 0xe4ac,
