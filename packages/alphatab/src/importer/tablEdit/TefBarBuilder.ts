@@ -15,6 +15,7 @@ import { Fermata, FermataType } from '@coderline/alphatab/model/Fermata';
 import { Fingers } from '@coderline/alphatab/model/Fingers';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
@@ -212,6 +213,20 @@ class TefLyricText {
 }
 
 /**
+ * A syllable of the lyrics, in plain text.
+ * @internal
+ */
+class TefSyllable {
+    public text: string;
+    public connector: LyricsConnector;
+
+    public constructor(text: string, connector: LyricsConnector) {
+        this.text = text;
+        this.connector = connector;
+    }
+}
+
+/**
  * Builds the bars, voices and beats of each track from the TablEdit grid.
  * @internal
  */
@@ -314,6 +329,10 @@ export class TefBarBuilder {
      */
     private _beats: TefBeatRecord[][] = [];
     private _lyricTexts: TefLyricText[] = [];
+    /**
+     * Per beat, the syllable of each lyrics line, null for none.
+     */
+    private _beatSyllables: Map<Beat, (TefSyllable | null)[]> = new Map<Beat, (TefSyllable | null)[]>();
 
     /**
      * Bars flagged as pick-up measures. They keep their nominal size on the grid.
@@ -492,6 +511,7 @@ export class TefBarBuilder {
      * the first section of a track. Each verse has its own lyrics line, and syllables beyond the last note continue
      * from the first note on a line after all verses, so that the verse lines stay aligned. The texts starting with '>'
      * go on the line below the last verse. The syllables fall on the measures in the order of the file, and every bar of a measure gets them.
+     * Each line becomes a verse of the staff in {@link applyVerses}.
      * @param measures The TablEdit measure of every bar.
      */
     public applyLyrics(text: string, measures: number[]): void {
@@ -542,19 +562,19 @@ export class TefBarBuilder {
             }
             let overflowLine = verses.length;
             for (let v = 0; v < verses.length; v++) {
-                overflowLine = TefBarBuilder._applySyllables(beats, 0, v, verses[v], overflowLine);
+                overflowLine = this._applySyllables(beats, 0, v, verses[v], overflowLine);
             }
             textLines.set(trackIndex, verses.length);
             for (let b = 0; b < bars.length; b++) {
                 if (firstBars[measures[b]] !== b) {
-                    TefBarBuilder._copyLyrics(bars[firstBars[measures[b]]], bars[b]);
+                    this._copyLyrics(bars[firstBars[measures[b]]], bars[b]);
                 }
             }
         }
         for (const lyricText of this._lyricTexts) {
             const beats = lyricText.beat.voice.beats;
             const textLine = textLines.get(lyricText.beat.voice.bar.staff.track.index);
-            TefBarBuilder._applySyllables(
+            this._applySyllables(
                 beats,
                 beats.indexOf(lyricText.beat),
                 textLine === undefined ? 0 : textLine,
@@ -565,9 +585,27 @@ export class TefBarBuilder {
     }
 
     /**
+     * Adds the syllables of {@link applyLyrics} to the verses of their staves: line `i` of a voice is its `i`-th verse.
+     * The score must be finished.
+     */
+    public applyVerses(): void {
+        for (const [beat, syllables] of this._beatSyllables) {
+            const staff = beat.voice.bar.staff;
+            for (let line = 0; line < syllables.length; line++) {
+                const syllable = syllables[line];
+                if (syllable !== null) {
+                    staff
+                        .getOrAddVerse(beat.voice.index, line, beat.voice.bar.index)
+                        .setSyllableAt(beat, syllable.text, syllable.connector);
+                }
+            }
+        }
+    }
+
+    /**
      * Gives the beats of a bar the syllables, and the chord names given in the lyrics, of a bar of the same measure.
      */
-    private static _copyLyrics(source: Bar, target: Bar): void {
+    private _copyLyrics(source: Bar, target: Bar): void {
         const from = source.voices.find(v => v.beats.length > 0);
         const to = target.voices.find(v => v.beats.length > 0);
         if (!from || !to) {
@@ -575,8 +613,9 @@ export class TefBarBuilder {
         }
         for (let i = 0; i < from.beats.length && i < to.beats.length; i++) {
             const beat = from.beats[i];
-            if (beat.lyrics) {
-                to.beats[i].lyrics = beat.lyrics.slice();
+            const syllables = this._beatSyllables.get(beat);
+            if (syllables !== undefined) {
+                this._beatSyllables.set(to.beats[i], syllables.slice());
             }
             if (beat.chordId && !to.beats[i].chordId) {
                 to.beats[i].chordId = beat.chordId;
@@ -615,7 +654,7 @@ export class TefBarBuilder {
      * wrap on the line after it, or -1 to drop them.
      * @returns the line after the last overflow line used.
      */
-    private static _applySyllables(
+    private _applySyllables(
         beats: Beat[],
         startIndex: number,
         line: number,
@@ -645,13 +684,15 @@ export class TefBarBuilder {
             if (beat.isRest || beat.graceType !== GraceType.None || beat.notes.every(n => n.isTieDestination)) {
                 continue;
             }
-            if (!beat.lyrics) {
-                beat.lyrics = [];
+            let beatSyllables = this._beatSyllables.get(beat);
+            if (beatSyllables === undefined) {
+                beatSyllables = [];
+                this._beatSyllables.set(beat, beatSyllables);
             }
-            while (beat.lyrics.length <= lyricsLine) {
-                beat.lyrics.push('');
+            while (beatSyllables.length <= lyricsLine) {
+                beatSyllables.push(null);
             }
-            beat.lyrics[lyricsLine] = syllables[index];
+            beatSyllables[lyricsLine] = syllables[index];
             if (chordNames[index].length > 0 && !beat.chordId) {
                 TefBarBuilder._attachChordName(beat, chordNames[index]);
             }
@@ -674,12 +715,12 @@ export class TefBarBuilder {
     }
 
     /**
-     * Splits lyrics into one entry per note: spaces (any number of them) and hyphens move to the next note,
-     * '+' and '_' are a space and a hyphen within the syllable.
+     * Splits lyrics into one entry per note: spaces (any number of them), hyphens and '~' (an extender) move to the
+     * next note, '+' and '_' are a space and a hyphen within the syllable.
      * @param chordNames receives the chord name given before each syllable, or an empty string.
      */
-    private static _syllables(text: string, chordNames: string[]): string[] {
-        const syllables: string[] = [];
+    private static _syllables(text: string, chordNames: string[]): TefSyllable[] {
+        const syllables: TefSyllable[] = [];
         let current = '';
         let inChord = false;
         let chordName = '';
@@ -703,7 +744,7 @@ export class TefBarBuilder {
                 case ' ':
                 case '\t':
                     if (current.length > 0) {
-                        syllables.push(current);
+                        syllables.push(new TefSyllable(current, LyricsConnector.None));
                         chordNames.push(pendingChord);
                         pendingChord = '';
                         current = '';
@@ -711,7 +752,9 @@ export class TefBarBuilder {
                     break;
                 case '-':
                 case '~':
-                    syllables.push(c === '-' ? `${current}-` : current);
+                    syllables.push(
+                        new TefSyllable(current, c === '-' ? LyricsConnector.Hyphen : LyricsConnector.Extender)
+                    );
                     chordNames.push(pendingChord);
                     pendingChord = '';
                     current = '';
@@ -728,7 +771,7 @@ export class TefBarBuilder {
             }
         }
         if (current.length > 0 || pendingChord.length > 0) {
-            syllables.push(current);
+            syllables.push(new TefSyllable(current, LyricsConnector.None));
             chordNames.push(pendingChord);
         }
         return syllables;

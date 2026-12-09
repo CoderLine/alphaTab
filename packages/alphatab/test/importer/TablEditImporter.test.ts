@@ -145,6 +145,23 @@ describe('TablEditImporterTest', () => {
         return score.tracks[0].staves[0].bars[bar].voices[voice].beats;
     }
 
+    /**
+     * The syllable sung on the beat in each verse of its voice, up to the last verse with one; null if none.
+     */
+    function syllables(beat: Beat): string[] | null {
+        const result: string[] = [];
+        let count = 0;
+        for (const verse of beat.voice.bar.staff.lyrics ?? []) {
+            if (verse.voice === beat.voice.index) {
+                result.push(verse.getSyllableAt(beat));
+                if (result[result.length - 1].length > 0) {
+                    count = result.length;
+                }
+            }
+        }
+        return count === 0 ? null : result.slice(0, count);
+    }
+
     function noteOn(beat: Beat, string: number): Note {
         const note = beat.notes.find(n => n.string === string);
         expect(note, `note on string ${string}`).toBeDefined();
@@ -2122,7 +2139,7 @@ describe('TablEditImporterTest', () => {
             // a text starting with > is lyrics from its beat on
             // two texts on one beat (rows 0 and 2)
             expect(text(2)).toEqual([null, 'One Two', null, null]);
-            expect(beats(score, 2).map(b => b.lyrics)).toEqual([null, null, ['la'], ['la']]);
+            expect(beats(score, 2).map(b => syllables(b))).toEqual([null, null, ['la'], ['la']]);
             // a marker between two beats belongs to the beat before it
             expect(text(3)).toEqual(['Mid', null, null, null]);
         });
@@ -2255,7 +2272,7 @@ describe('TablEditImporterTest', () => {
             // other bars keep theirs on the automatic voice, which comes before the upper one; alphaTab puts the
             // initial instrument on the first beat of the first voice
             const markersOf = (b: Beat) =>
-                `${b.text}|${b.chord ? b.chord.name : ''}|${b.lyrics ? b.lyrics.join('/') : ''}|${b.crescendo}|` +
+                `${b.text}|${b.chord ? b.chord.name : ''}|${syllables(b)?.join('/') ?? ''}|${b.crescendo}|` +
                 `${b.fermata !== null}|${b.pickStroke}|` +
                 `${b.voice.bar.index > 0 ? b.automations.map(a => a.value).join(',') : ''}|` +
                 b.notes.map(n => `${n.accentuated}:${n.isSlurOrigin}:${n.isSlurDestination}`).join(',');
@@ -2529,16 +2546,22 @@ describe('TablEditImporterTest', () => {
 
     it('lyrics', async () => {
         const score = await load('lyrics');
-        const lyrics = (bar: number) => beats(score, bar).map(b => b.lyrics);
+        const lyrics = (bar: number) => beats(score, bar).map(b => syllables(b));
+        // one verse per lyrics line; rest and tie destination get no syllable, the grace beat neither; 'my_' is a
+        // hyphen within the syllable, not one joining it to the next, and 'a~gain' gives 'a' an extender
+        expect(score.tracks[0].staves[0].lyrics!.map(v => v.text)).toEqual([
+            '1. Hel-lo my\\- world New+York   a_ gain sec-ond line',
+            '2. Verse two'
+        ]);
         // TablEdit draws the verse numbers "1." and "2." on the first note, the first syllables on the second
-        expect(lyrics(0)).toEqual([['1.', '2.'], ['Hel-', 'Verse'], ['lo', 'two'], ['my-']]);
+        expect(lyrics(0)).toEqual([['1.', '2.'], ['Hel', 'Verse'], ['lo', 'two'], ['my-']]);
         // rest and tie destination get no syllable
         expect(lyrics(1)).toEqual([['world'], ['New York'], null, null]);
         expect(beats(score, 1)[2].isRest).toBe(true);
         expect(single(beats(score, 1)[3]).isTieDestination).toBe(true);
         // grace beat first, then the main note
         expect(beats(score, 2)[0].graceType).toBe(GraceType.OnBeat);
-        expect(lyrics(2)).toEqual([null, ['a'], ['gain'], ['sec-'], ['ond']]);
+        expect(lyrics(2)).toEqual([null, ['a'], ['gain'], ['sec'], ['ond']]);
         // the two spaces before "line" move on by one note only
         expect(lyrics(3)).toEqual([['line'], null, null, null]);
 
@@ -2561,17 +2584,33 @@ describe('TablEditImporterTest', () => {
         expect(world).toBeGreaterThan(0);
         data[world + 3] = 0x3e;
         const score = readBytes(data);
-        expect(beats(score, 1)[0].lyrics).toEqual(['wor>d']);
-        expect(beats(score, 3)[0].lyrics).toEqual(['line']);
+        expect(syllables(beats(score, 1)[0])).toEqual(['wor>d']);
+        expect(syllables(beats(score, 3)[0])).toEqual(['line']);
+    });
+
+    it('lyrics-backslash', async () => {
+        // lyrics.tef with 'line' changed to '\ine': a backslash has no meaning in TablEdit
+        const data = await loadData('lyrics');
+        const find = (word: string) => {
+            for (let i = 0; i + word.length <= data.length; i++) {
+                if (IOHelper.toString(data.subarray(i, i + word.length), 'utf-8') === word) {
+                    return i;
+                }
+            }
+            return -1;
+        };
+        data[find('line')] = 0x5c;
+        const score = readBytes(data);
+        expect(syllables(beats(score, 3)[0])).toEqual(['\\ine']);
     });
 
     it('lyrics-sections', async () => {
         // lyrics.tef with two sections for the module ("One two", then "Five six seven"), re-saved in TablEdit,
         // which shows only the first
         const score = await load('lyrics-sections2');
-        expect(beats(score, 0).map(b => b.lyrics)).toEqual([['One'], ['two'], null, null]);
+        expect(beats(score, 0).map(b => syllables(b))).toEqual([['One'], ['two'], null, null]);
         for (let bar = 1; bar < 4; bar++) {
-            expect(beats(score, bar).every(b => b.lyrics === null)).toBe(true);
+            expect(beats(score, bar).every(b => syllables(b) === null)).toBe(true);
         }
     });
 
@@ -2623,7 +2662,7 @@ describe('TablEditImporterTest', () => {
         const score = await load('reading-list-written-out');
         for (let b = 0; b < writtenOutMeasures.length; b++) {
             expect(
-                beats(score, b).map(x => x.lyrics),
+                beats(score, b).map(b => syllables(b)),
                 `bar ${b + 1}`
             ).toEqual(writtenOutLyrics[writtenOutMeasures[b]]);
         }
