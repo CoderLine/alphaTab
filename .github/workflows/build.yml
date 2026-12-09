@@ -120,6 +120,11 @@ jobs:
     permissions:
       contents: read
       checks: write
+    env:
+      # JDK AOT cache (JEP 483/515) of the Kotlin compiler JVM. It does not cover classes loaded by Gradle's class
+      # loaders, so on CI the compiler runs in its own Kotlin daemon; gradle.properties keeps in-process locally.
+      ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy: daemon
+      KOTLIN_AOT_CACHE: ${{ github.workspace }}/packages/kotlin/src/.gradle/kotlin-daemon.aot
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -127,15 +132,37 @@ jobs:
           node-version: 'lts/*'
           cache: 'npm'
       - uses: actions/setup-java@v6.3.0
+        id: java
         with:
           java-version: '25'
           distribution: 'temurin'
       # writes the Gradle caches only on the default branch; pull requests restore those
       - uses: gradle/actions/setup-gradle@v6
+      # the cache only fits the exact JDK build and compiler class path; a mismatch is ignored with a warning
+      - id: kotlin-aot
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.KOTLIN_AOT_CACHE }}
+          key: kotlin-aot-${{ runner.os }}-${{ steps.java.outputs.version }}-${{ hashFiles('packages/kotlin/src/gradle/libs.versions.toml') }}
+      # pull requests use a restored cache; other events record a missing one
+      - run: echo "ORG_GRADLE_PROJECT_kotlin.daemon.jvmargs=-Xmx2048M $AOT_OPTION" >> "$GITHUB_ENV"
+        env:
+          AOT_OPTION: >-
+            ${{ steps.kotlin-aot.outputs.cache-hit == 'true' && format('-XX:AOTCache={0}', env.KOTLIN_AOT_CACHE)
+            || github.event_name != 'pull_request' && format('-XX:AOTCacheOutput={0}', env.KOTLIN_AOT_CACHE)
+            || '' }}
       - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/kotlin --include-workspace-root
       - run: npm run build-kotlin
       - run: npm run test-kotlin
         id: test
+      # writes the recorded cache synchronously while the Kotlin daemon still runs (it ends with the Gradle daemon)
+      - run: jcmd org.jetbrains.kotlin.daemon.KotlinCompileDaemon AOT.end_recording
+        if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      - uses: actions/cache/save@v6
+        if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ env.KOTLIN_AOT_CACHE }}
+          key: ${{ steps.kotlin-aot.outputs.cache-primary-key }}
       - uses: dorny/test-reporter@v3
         if: ${{ !cancelled() }}
         with:
