@@ -130,9 +130,8 @@ jobs:
         with:
           java-version: '19'
           distribution: 'temurin'
+      # writes the Gradle caches only on the default branch; pull requests restore those
       - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-read-only: false
       - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/kotlin --include-workspace-root
       - run: npm run build-kotlin
       - run: npm run test-kotlin
