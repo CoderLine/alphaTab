@@ -91,7 +91,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Styling the playback cursor](https://alphatab.net/docs/features/render/player-cursor-styling): CSS classes on Web for cursor / beat highlight / selection.
 - [Effects and articulations](https://alphatab.net/docs/features/render/coverage-effects-articulations): Bends, whammy, vibrato, palm mute, let ring, taps, slaps, pops, tremolo picking, slides, hammer-ons, pull-offs. Section per effect, mini-demo per section.
 - [Chord diagrams and chord names](https://alphatab.net/docs/features/render/coverage-chord-diagrams): Chord diagrams above bars and inline chord symbols.
-- [Dynamics, hairpins, and accents](https://alphatab.net/docs/features/render/coverage-dynamics): ppp-fff, crescendo / decrescendo, sudden accents.
+- [Dynamics, hairpins, and accents](https://alphatab.net/docs/features/render/coverage-dynamics): ppp-fff, crescendo / decrescendo, accents, staccato and staccatissimo.
 - [Grace notes, tuplets, and ornaments](https://alphatab.net/docs/features/render/coverage-grace-tuplets-ornaments): Grace positioning, tuplet brackets, trills, mordents, turns.
 - [Repeats and structural elements](https://alphatab.net/docs/features/render/coverage-repeats): Repeats, alternate endings, D.C./D.S., segno, coda, markers.
 - [Lyrics](https://alphatab.net/docs/features/render/coverage-lyrics): Multi-verse lyrics aligned to beats with hyphens, melisma lines and elisions, the lyric syntax and the verse editing API.

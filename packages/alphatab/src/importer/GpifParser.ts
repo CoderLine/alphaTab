@@ -34,6 +34,7 @@ import { BeamingRules, MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -2315,7 +2316,10 @@ export class GpifParser {
                 case 'Accent':
                     const accentFlags: number = GpifParser._parseIntSafe(c.innerText, 0);
                     if ((accentFlags & 0x01) !== 0) {
-                        note.isStaccato = true;
+                        note.staccato = StaccatoType.Staccato;
+                    }
+                    if ((accentFlags & 0x02) !== 0) {
+                        note.staccato = StaccatoType.Staccatissimo;
                     }
                     if ((accentFlags & 0x04) !== 0) {
                         note.accentuated = AccentuationType.Heavy;

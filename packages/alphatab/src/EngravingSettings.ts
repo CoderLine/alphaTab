@@ -944,6 +944,14 @@ export class EngravingSettings {
                     bBoxNE: [0.94, 0],
                     bBoxSW: [-0.004, -1.016]
                 },
+                articStaccatissimoAbove: {
+                    bBoxNE: [0.4, 1.172],
+                    bBoxSW: [0.004, -0.008]
+                },
+                articStaccatissimoBelow: {
+                    bBoxNE: [0.4, 0],
+                    bBoxSW: [0.004, -1.18]
+                },
                 articStaccatoAbove: {
                     bBoxNE: [0.336, 0.336],
                     bBoxSW: [0, 0]

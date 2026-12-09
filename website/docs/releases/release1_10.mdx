@@ -113,6 +113,28 @@ Lyrics show the word structure of their verse. A hyphen is centered between the 
 :4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 | :8 C5 B4 :4 A4 :2 G4
 `}</AlphaTab>
 
+#### render: articulations on tablature, slash and numbered staves
+https://github.com/CoderLine/alphaTab/issues/2906
+
+Staccato, staccatissimo, tenuto, accent and heavy accent marks are shown above the tablature when a staff does not show standard notation, like in Guitar Pro. Without tablature, the marks go above the slash notation, then above the numbered notation. With standard notation, only the standard notation staff shows them. The marks of a beat stack with staccato or staccatissimo closest to the staff, then tenuto, accent and heavy accent, and a chord shows each mark once. The new [`NotationElement.EffectArticulations`](/docs/reference/types/notationelement#effectarticulations) hides them on all staves. Details: [Accents and staccato](/docs/features/render/coverage-dynamics#accents).
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {tabs}
+:4 3.3{st} 5.3{sti} 7.3{ten} 8.3{ac} | :4 8.3{hac} 7.3{st ac} (5.3{st} 7.2{ten} 5.1{hac}) (3.4{sti} 5.3{sti} 5.2{ac})
+`}</AlphaTab>
+
+#### model: staccatissimo
+https://github.com/CoderLine/alphaTab/issues/2906
+
+The new [`Note.staccato`](/docs/reference/types/model/note/#staccato) holds a [`StaccatoType`](/docs/reference/types/model/staccatotype): `None`, `Staccato` or `Staccatissimo`. The Guitar Pro 6–8 importer and exporter read and write staccatissimo, which earlier versions dropped, and the MusicXML importer reads `staccatissimo`. alphaTex writes it as the new note property `sti`. Staccatissimo is drawn as a wedge and plays for a third of the note's duration; staccato plays for half.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:4 5.3 5.3{st} 5.3{sti} 5.3{sti ac}
+`}</AlphaTab>
+
 ### Kotlin
 
 #### kotlin: platform-independent alphaTab-core library
@@ -130,6 +152,10 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
 * Guitar Pro tunings with accidentals are written with sharps unless the file marks them as flat, like in Guitar Pro. Guitar Pro 6 files have no such mark and show sharps.
 * Lyric rows take their height from the measured ascent and descent of their verse, at least the height of normal letters, and the syllables sit on the alphabetic baseline. Lyrics move slightly compared to earlier versions, and rows with accents or emoji are taller.
 * Lyrics draw hyphens between the syllables of a word, melisma lines under held syllables and an undertie for elisions, instead of showing a trailing `-` with the syllable. Held syllables are aligned to the left edge of their notehead instead of centered, and lyric beats with hyphens get slightly more space.
+* Staves without standard notation show staccato, staccatissimo, tenuto, accent and heavy accent marks above the tablature, slash or numbered notation. Set [`NotationElement.EffectArticulations`](/docs/reference/types/notationelement#effectarticulations) to `false` in `notation.elements` to hide them.
+* Guitar Pro 6–8 files with staccatissimo show the wedges, which earlier versions dropped.
+* Tenuto and heavy accent marks on standard notation take the height of their own glyph instead of the height of the accent, so effects stacked above or below them sit closer to the note.
+* The articulation marks of a beat stack in a fixed order, the smallest closest to the note: staccato or staccatissimo, then tenuto, accent and heavy accent. Earlier versions stacked them in the order of the chord's notes.
 * Lyrics of tab-only tracks are shown below the tab staff instead of above it. With standard notation and tabs, they sit directly below the standard notation staff. Set [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) to `LyricsPlacement.Above` (alphaTex: `\lyricsPlacement above`) to show them above the staff.
 
 #### Lyrics
@@ -149,6 +175,7 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
 #### Deprecated APIs
 
 * `Tuning.noteNames`, `Tuning.getTextForTuning` and `Tuning.getTextPartsForTuning` are deprecated and keep their behavior. Use [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) and [`SpelledPitch`](/docs/reference/types/model/spelledpitch) for the written name of a string.
+* `Note.isStaccato` is deprecated. Use [`Note.staccato`](/docs/reference/types/model/note/#staccato) with [`StaccatoType`](/docs/reference/types/model/staccatotype). `isStaccato` is `true` for `StaccatoType.Staccato` only; setting it sets `Staccato` or `None`. The score JSON stores `staccato`; JSON with `isStaccato` is still read.
 * Lyrics are stored in the verses of [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics), which own their syllables:
   * `Beat.lyrics` is deprecated. Reading it builds a new array from the verses of the beat's staff and voice on every call; assigning it writes into these verses. Use [`Lyrics.getSyllableAt`](/docs/reference/types/model/lyrics/#getsyllableat) and [`Lyrics.setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat).
   * `Track.applyLyrics` is deprecated. It sets the verses of the first staff; assign `staves[0].lyrics` instead.

@@ -30,6 +30,7 @@ import type { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector'
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
@@ -1628,7 +1629,7 @@ export class Gp3To5Importer extends ScoreImporter {
             note.vibrato = VibratoType.Slight;
         }
         note.isPalmMute = (flags2 & 0x02) !== 0;
-        note.isStaccato = (flags2 & 0x01) !== 0;
+        note.staccato = (flags2 & 0x01) !== 0 ? StaccatoType.Staccato : StaccatoType.None;
     }
 
     private static readonly _bendStep: number = 25;

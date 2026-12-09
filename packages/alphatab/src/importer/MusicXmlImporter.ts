@@ -38,6 +38,7 @@ import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note, NoteStyle } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -4063,13 +4064,15 @@ export class MusicXmlImporter extends ScoreImporter {
                     note.accentuated = AccentuationType.Heavy;
                     break;
                 case 'staccato':
-                    note.isStaccato = true;
+                    note.staccato = StaccatoType.Staccato;
+                    break;
+                case 'staccatissimo':
+                    note.staccato = StaccatoType.Staccatissimo;
                     break;
                 case 'tenuto':
                     note.accentuated = AccentuationType.Tenuto;
                     break;
                 // case 'detached-legato': Not Supported
-                // case 'staccatissimo': Not Supported
                 // case 'spiccato': Not Supported
                 // case 'scoop': Not Supported
                 // case 'plop': Not Supported

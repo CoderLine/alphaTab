@@ -32,6 +32,7 @@ import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -225,8 +226,13 @@ export class GpifWriter {
         }
 
         let accentFlags = 0;
-        if (note.isStaccato) {
-            accentFlags |= 1;
+        switch (note.staccato) {
+            case StaccatoType.Staccato:
+                accentFlags |= 0x01;
+                break;
+            case StaccatoType.Staccatissimo:
+                accentFlags |= 0x02;
+                break;
         }
         switch (note.accentuated) {
             case AccentuationType.Normal:

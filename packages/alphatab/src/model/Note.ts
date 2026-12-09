@@ -14,6 +14,7 @@ import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { Slur } from '@coderline/alphatab/model/Slur';
 import type { SlurSegment } from '@coderline/alphatab/model/SlurSegment';
 import { SlurSegmentKind } from '@coderline/alphatab/model/SlurSegmentKind';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
@@ -471,9 +472,27 @@ export class Note {
     public isDead: boolean = false;
 
     /**
-     * Gets or sets whether the note is played as staccato.
+     * Gets a value indicating whether the note is played as (plain) staccato.
+     * @deprecated Use `staccato`
+     * @json_read_only
      */
-    public isStaccato: boolean = false;
+    public get isStaccato(): boolean {
+        return this.staccato === StaccatoType.Staccato;
+    }
+
+    /**
+     * Sets a value indicating whether the note is played as (plain) staccato.
+     * @deprecated Use `staccato`
+     */
+    public set isStaccato(value: boolean) {
+        this.staccato = value ? StaccatoType.Staccato : StaccatoType.None;
+    }
+
+    /**
+     * Gets or sets the staccato articulation this note is played with.
+     * @since 1.10.0
+     */
+    public staccato: StaccatoType = StaccatoType.None;
 
     /**
      * Gets or sets the slide-in type this note is played with.
