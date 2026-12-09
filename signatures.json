@@ -1,0 +1,227 @@
+{
+  "signatures": [
+    {
+      "id": 674916,
+      "login": "Danielku15",
+      "revision": null,
+      "source": "maintainer",
+      "url": null,
+      "signedAt": "2026-12-09T00:00:00.000Z"
+    },
+    {
+      "id": 49699333,
+      "login": "dependabot[bot]",
+      "revision": null,
+      "source": "bot",
+      "url": null,
+      "signedAt": "2026-12-09T00:00:00.000Z"
+    },
+    {
+      "id": 29139614,
+      "login": "renovate[bot]",
+      "revision": null,
+      "source": "bot",
+      "url": null,
+      "signedAt": "2026-12-09T00:00:00.000Z"
+    },
+    {
+      "id": 41898282,
+      "login": "github-actions[bot]",
+      "revision": null,
+      "source": "bot",
+      "url": null,
+      "signedAt": "2026-12-09T00:00:00.000Z"
+    },
+    {
+      "id": 192464,
+      "login": "kyledecot",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/543",
+      "signedAt": "2021-02-11T12:53:22Z",
+      "prs": [
+        543,
+        785
+      ]
+    },
+    {
+      "id": 5827030,
+      "login": "gallegretti",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/746",
+      "signedAt": "2022-02-11T19:26:36Z",
+      "prs": [
+        746,
+        933,
+        934
+      ]
+    },
+    {
+      "id": 54029719,
+      "login": "jonaro00",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/791",
+      "signedAt": "2022-03-13T16:49:42Z",
+      "prs": [
+        791,
+        799,
+        852,
+        880,
+        1041,
+        1042,
+        1043,
+        1059,
+        1061,
+        1113,
+        1356
+      ]
+    },
+    {
+      "id": 28712999,
+      "login": "AdamSEY",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/1216",
+      "signedAt": "2023-07-04T01:57:36Z",
+      "prs": [
+        1216
+      ]
+    },
+    {
+      "id": 6215050,
+      "login": "allandiego",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/1243",
+      "signedAt": "2023-08-07T15:54:18Z",
+      "prs": [
+        1243
+      ]
+    },
+    {
+      "id": 12852000,
+      "login": "acoluzzi",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/1299",
+      "signedAt": "2023-11-21T18:13:00Z",
+      "prs": [
+        1299
+      ]
+    },
+    {
+      "id": 158301410,
+      "login": "ldupouey",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/1462",
+      "signedAt": "2024-05-06T12:29:10Z",
+      "prs": [
+        1462
+      ]
+    },
+    {
+      "id": 10363352,
+      "login": "Goooler",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/1946",
+      "signedAt": "2025-03-12T14:42:51Z",
+      "prs": [
+        1946
+      ]
+    },
+    {
+      "id": 20479050,
+      "login": "L-Sun",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/2456",
+      "signedAt": "2025-12-24T11:54:45Z",
+      "prs": [
+        2456
+      ]
+    },
+    {
+      "id": 940070,
+      "login": "leocaseiro",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/2591",
+      "signedAt": "2026-03-04T11:39:09Z",
+      "prs": [
+        2591,
+        2894
+      ]
+    },
+    {
+      "id": 15638776,
+      "login": "kaizenman",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/2668",
+      "signedAt": "2026-04-24T22:26:36Z",
+      "prs": [
+        2668,
+        2669
+      ]
+    },
+    {
+      "id": 12030074,
+      "login": "alustrement",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/2701",
+      "signedAt": "2026-05-13T10:33:12Z",
+      "prs": [
+        2701
+      ]
+    },
+    {
+      "id": 7605514,
+      "login": "kulek1",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/2742",
+      "signedAt": "2026-06-21T07:36:54Z",
+      "prs": [
+        2742
+      ]
+    },
+    {
+      "id": 70330913,
+      "login": "GiovanniSlabs",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/2800",
+      "signedAt": "2026-07-28T10:26:27Z",
+      "prs": [
+        2800
+      ]
+    },
+    {
+      "id": 15741789,
+      "login": "sgabenov",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/2886",
+      "signedAt": "2026-09-19T21:39:18Z",
+      "prs": [
+        2886
+      ]
+    },
+    {
+      "id": 261724296,
+      "login": "noy-solvin",
+      "revision": 1,
+      "source": "v1-checkbox",
+      "url": "https://github.com/CoderLine/alphaTab/pull/2895",
+      "signedAt": "2026-09-29T16:14:52Z",
+      "prs": [
+        2895
+      ]
+    }
+  ]
+}
