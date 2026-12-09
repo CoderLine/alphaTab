@@ -16,6 +16,7 @@ import { PickStroke } from '@coderline/alphatab/model/PickStroke';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
@@ -300,7 +301,7 @@ export class GpImporterTestHelper {
 
     public static checkOtherEffects(score: Score, skipInstrumentCheck: boolean = false): void {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].isPalmMute).toBe(true);
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].isStaccato).toBe(true);
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].notes[0].staccato).toBe(StaccatoType.Staccato);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].tap).toBe(true);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[3].slap).toBe(true);
 

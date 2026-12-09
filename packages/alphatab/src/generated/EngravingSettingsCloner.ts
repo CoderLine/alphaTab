@@ -24,6 +24,7 @@ export class EngravingSettingsCloner {
         clone.hairpinThickness = original.hairpinThickness;
         clone.legerLineThickness = original.legerLineThickness;
         clone.legerLineExtension = original.legerLineExtension;
+        clone.lyricLineThickness = original.lyricLineThickness;
         clone.octaveLineThickness = original.octaveLineThickness;
         clone.pedalLineThickness = original.pedalLineThickness;
         clone.repeatBarlineDotSeparation = original.repeatBarlineDotSeparation;
@@ -97,6 +98,7 @@ export class EngravingSettingsCloner {
         clone.beatContentPadding = original.beatContentPadding;
         clone.barlineContentPadding = original.barlineContentPadding;
         clone.stemFlagHeight = new Map(original.stemFlagHeight);
+        clone.numberedChordNoteGap = original.numberedChordNoteGap;
         return clone;
     }
 }

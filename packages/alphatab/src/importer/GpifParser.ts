@@ -1,5 +1,6 @@
 import { BeatCloner } from '@coderline/alphatab/generated/model/BeatCloner';
 import { NoteCloner } from '@coderline/alphatab/generated/model/NoteCloner';
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { Logger } from '@coderline/alphatab/Logger';
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
@@ -33,6 +34,7 @@ import { BeamingRules, MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -44,6 +46,7 @@ import { Section } from '@coderline/alphatab/model/Section';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
 import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEffect';
@@ -140,7 +143,6 @@ export class GpifParser {
     private _soundsByTrack!: Map<string, Map<string, GpifSound>>;
     private _hasAnacrusis: boolean = false;
     private _articulationByName!: Map<string, InstrumentArticulation>;
-    private _skipApplyLyrics: boolean = false;
     private _backingTrackPadding: number = 0;
 
     /** Marks the input as a Guitar Pro 6 file. Also auto-detected from the GPIF header. */
@@ -174,7 +176,6 @@ export class GpifParser {
         this._tappedNotes = new Set<string>();
         this._lyricsByTrack = new Map<string, Lyrics[]>();
         this._soundsByTrack = new Map<string, Map<string, GpifSound>>();
-        this._skipApplyLyrics = false;
 
         const dom: XmlDocument = new XmlDocument();
         try {
@@ -198,11 +199,40 @@ export class GpifParser {
             this._assignFingeringForGp6();
         }
         this.score.finish(settings);
-        if (!this._skipApplyLyrics && this._lyricsByTrack.size > 0) {
-            for (const [t, lyrics] of this._lyricsByTrack) {
-                const track: Track = this._tracksById.get(t)!;
-                track.applyLyrics(lyrics);
+        for (const trackId of this._tracksMapping) {
+            if (trackId) {
+                this._applyLyrics(trackId, this._tracksById.get(trackId)!);
             }
+        }
+    }
+
+    /**
+     * Guitar Pro stores the lyric text of a track and the syllables of the beats as dispatched from it. The
+     * syllables of the beats become verses while the score is finished; the text of a verse is kept where it
+     * sings the same syllables, and used as it is when the beats have none.
+     */
+    private _applyLyrics(trackId: string, track: Track): void {
+        const texts = this._lyricsByTrack.has(trackId)
+            ? GuitarProLyrics.withoutTrailingEmpty(this._lyricsByTrack.get(trackId)!)
+            : null;
+        if (texts === null) {
+            return;
+        }
+        const staff = track.staves[0];
+        const verses = staff.lyrics;
+        if (verses === null) {
+            staff.lyrics = texts;
+            return;
+        }
+        let rank = 0;
+        for (let i = 0; i < verses.length && rank < texts.length; i++) {
+            if (verses[i].voice !== 0) {
+                continue;
+            }
+            if (texts[rank].singsSameSyllables(verses[i], staff)) {
+                verses[i] = texts[rank];
+            }
+            rank++;
         }
     }
 
@@ -984,24 +1014,14 @@ export class GpifParser {
         const propertyName: string = node.getAttribute('name');
         switch (propertyName) {
             case 'Tuning':
-                for (const c of node.childElements()) {
-                    switch (c.localName) {
-                        case 'Pitches':
-                            const tuningParts: string[] = GpifParser._splitSafe(
-                                node.findChildElement('Pitches')?.innerText
-                            );
-                            const tuning = new Array<number>(tuningParts.length);
-                            for (let i = 0; i < tuning.length; i++) {
-                                tuning[tuning.length - 1 - i] = GpifParser._parseIntSafe(tuningParts[i], 0);
-                            }
-                            staff.stringTuning.tunings = tuning;
-                            break;
-                        case 'Label':
-                            staff.stringTuning.name = c.innerText;
-                            break;
-                    }
+                const staffPitches = GpifParser._parseTuningPitches(node);
+                if (staffPitches !== null) {
+                    staff.stringTuning.pitches = staffPitches;
                 }
-
+                const label = node.findChildElement('Label');
+                if (label !== null) {
+                    staff.stringTuning.name = label.innerText;
+                }
                 break;
             case 'DiagramCollection':
             case 'ChordCollection':
@@ -1034,7 +1054,7 @@ export class GpifParser {
                     lyrics.startBar = GpifParser._parseIntSafe(c.innerText, 0);
                     break;
                 case 'Text':
-                    lyrics.text = c.innerText;
+                    lyrics.text = GuitarProLyrics.toLyricSyntax(c.innerText);
                     break;
             }
         }
@@ -1169,17 +1189,37 @@ export class GpifParser {
         }
     }
 
+    /**
+     * Parses the strings of a tuning property, they are spelled with sharps unless the tuning is marked as flat.
+     * @returns The pitches of the strings or null if the property has no pitches.
+     */
+    private static _parseTuningPitches(node: XmlNode): SpelledPitch[] | null {
+        let values: number[] | null = null;
+        let preferFlat = false;
+        for (const c of node.childElements()) {
+            switch (c.localName) {
+                case 'Pitches':
+                    const tuningParts: string[] = GpifParser._splitSafe(c.innerText);
+                    values = new Array<number>(tuningParts.length);
+                    for (let i = 0; i < values.length; i++) {
+                        values[values.length - 1 - i] = GpifParser._parseIntSafe(tuningParts[i], 0);
+                    }
+                    break;
+                case 'Flat':
+                    preferFlat = true;
+                    break;
+            }
+        }
+        return values === null ? null : values.map(v => SpelledPitch.fromValue(v, preferFlat));
+    }
+
     private _parseTrackProperty(track: Track, node: XmlNode): void {
         const propertyName: string = node.getAttribute('name');
         switch (propertyName) {
             case 'Tuning':
-                const tuningParts: string[] = GpifParser._splitSafe(node.findChildElement('Pitches')?.innerText);
-                const tuning = new Array<number>(tuningParts.length);
-                for (let i = 0; i < tuning.length; i++) {
-                    tuning[tuning.length - 1 - i] = GpifParser._parseIntSafe(tuningParts[i], 0);
-                }
+                const trackPitches = GpifParser._parseTuningPitches(node) ?? [];
                 for (const staff of track.staves) {
-                    staff.stringTuning.tunings = tuning;
+                    staff.stringTuning.pitches = trackPitches.slice();
                 }
                 break;
             case 'DiagramCollection':
@@ -1872,8 +1912,7 @@ export class GpifParser {
                     }
                     break;
                 case 'Lyrics':
-                    beat.lyrics = this._parseBeatLyrics(c);
-                    this._skipApplyLyrics = true;
+                    beat.pendingLyrics = this._parseBeatLyrics(c);
                     break;
                 case 'Slashed':
                     beat.slashed = true;
@@ -1929,7 +1968,7 @@ export class GpifParser {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Line':
-                    lines.push(c.innerText);
+                    lines.push(GuitarProLyrics.toLyricSyntax(c.innerText));
                     break;
             }
         }
@@ -2277,7 +2316,10 @@ export class GpifParser {
                 case 'Accent':
                     const accentFlags: number = GpifParser._parseIntSafe(c.innerText, 0);
                     if ((accentFlags & 0x01) !== 0) {
-                        note.isStaccato = true;
+                        note.staccato = StaccatoType.Staccato;
+                    }
+                    if ((accentFlags & 0x02) !== 0) {
+                        note.staccato = StaccatoType.Staccatissimo;
                     }
                     if ((accentFlags & 0x04) !== 0) {
                         note.accentuated = AccentuationType.Heavy;

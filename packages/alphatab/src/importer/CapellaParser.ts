@@ -3,12 +3,14 @@ import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { Bar, BarLineStyle } from '@coderline/alphatab/model/Bar';
 import { Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { Chord } from '@coderline/alphatab/model/Chord';
 import { Clef } from '@coderline/alphatab/model/Clef';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { Score } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
@@ -147,6 +149,18 @@ class CapellaVoiceState {
 }
 
 /**
+ * A syllable of a note, applied to its beat once the score is finished.
+ * @internal
+ * @record
+ */
+interface CapellaSyllable {
+    beat: Beat;
+    verse: number;
+    text: string;
+    connector: LyricsConnector;
+}
+
+/**
  * @internal
  */
 export class CapellaParser {
@@ -158,6 +172,7 @@ export class CapellaParser {
     private _voiceCounts!: Map<number /*track*/, number /*count*/>;
     private _isFirstSystem: boolean = true;
     private _initialTempo: number = -1;
+    private _syllables: CapellaSyllable[] = [];
 
     public parseXml(xml: string, settings: Settings): void {
         this._galleryObjects = new Map<string, DrawObject>();
@@ -167,6 +182,7 @@ export class CapellaParser {
         this._slurs = new Map<Beat, SlurDrawObject>();
         this._crescendo = new Map<Beat, WedgeDrawObject>();
         this._isFirstSystem = true;
+        this._syllables = [];
 
         const dom: XmlDocument = new XmlDocument();
         try {
@@ -180,6 +196,12 @@ export class CapellaParser {
         this._consolidate();
 
         this.score.finish(settings);
+        for (const syllable of this._syllables) {
+            const beat = syllable.beat;
+            beat.voice.bar.staff
+                .getOrAddVerse(beat.voice.index, syllable.verse, beat.voice.bar.index)
+                .setSyllableAt(beat, syllable.text, syllable.connector);
+        }
     }
 
     private _consolidate() {
@@ -787,7 +809,7 @@ export class CapellaParser {
                 case 'articulation':
                     switch (c.getAttribute('type')) {
                         case 'staccato':
-                            articulation.isStaccato = true;
+                            articulation.staccato = StaccatoType.Staccato;
                             break;
                         case 'normalAccent':
                             articulation.accentuated = AccentuationType.Normal;
@@ -838,10 +860,10 @@ export class CapellaParser {
 
     private _parseHead(beat: Beat, articulation: Note, element: XmlNode) {
         const note = new Note();
-        const pitch = ModelUtils.parseTuning(element.getAttribute('pitch'));
-        note.octave = pitch!.octave - 1;
-        note.tone = pitch!.tone.noteValue;
-        note.isStaccato = articulation.isStaccato;
+        const pitch = ModelUtils.parsePitch(element.getAttribute('pitch'));
+        note.octave = pitch!.noteOctave - 1;
+        note.tone = pitch!.noteTone;
+        note.staccato = articulation.staccato;
         note.accentuated = articulation.accentuated;
         beat.addNote(note);
 
@@ -983,17 +1005,18 @@ export class CapellaParser {
     }
 
     private _parseLyric(beat: Beat, element: XmlNode) {
+        let verse = 0;
         for (const c of element.childElements()) {
             switch (c.localName) {
                 case 'verse':
-                    if (!beat.lyrics) {
-                        beat.lyrics = [];
-                    }
-                    let text = c.innerText;
-                    if (c.getAttribute('hyphen') === 'true') {
-                        text += '-';
-                    }
-                    beat.lyrics.push(text);
+                    const index = Number.parseInt(c.getAttribute('i', ''), 10);
+                    this._syllables.push({
+                        beat,
+                        verse: Number.isNaN(index) || index < 0 ? verse : index,
+                        text: c.innerText,
+                        connector: c.getAttribute('hyphen') === 'true' ? LyricsConnector.Hyphen : LyricsConnector.None
+                    });
+                    verse++;
                     break;
             }
         }

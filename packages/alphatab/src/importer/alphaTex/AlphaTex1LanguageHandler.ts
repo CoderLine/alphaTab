@@ -74,23 +74,31 @@ import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { BeamingRules, type MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
-import { BarNumberDisplay, type RenderStylesheet, TuningDisplayMode } from '@coderline/alphatab/model/RenderStylesheet';
+import {
+    BarNumberDisplay,
+    LyricsPlacement,
+    type RenderStylesheet,
+    TuningDisplayMode
+} from '@coderline/alphatab/model/RenderStylesheet';
 import { HeaderFooterStyle, Score, ScoreStyle, ScoreSubElement } from '@coderline/alphatab/model/Score';
 import { Section } from '@coderline/alphatab/model/Section';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { Staff } from '@coderline/alphatab/model/Staff';
-import type {
-    NumberedStaffConfig,
-    ScoreStaffConfig,
-    SlashStaffConfig,
-    TabStaffConfig
+import {
+    NumberedNoteMode,
+    type NumberedStaffConfig,
+    type ScoreStaffConfig,
+    type SlashStaffConfig,
+    type TabStaffConfig
 } from '@coderline/alphatab/model/StaffConfigs';
 import { Track } from '@coderline/alphatab/model/Track';
 import { TremoloPickingEffect, TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
@@ -214,6 +222,18 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     return ApplyNodeResult.NotAppliedSemanticError;
                 }
                 score.stylesheet.tuningDisplayMode = tuningDisplayMode!;
+                return ApplyNodeResult.Applied;
+            case 'lyricsplacement':
+                const lyricsPlacement = AlphaTex1LanguageHandler._parseEnumValue(
+                    importer,
+                    metaData.arguments!,
+                    'lyrics placement',
+                    AlphaTex1EnumMappings.lyricsPlacement
+                );
+                if (lyricsPlacement === undefined) {
+                    return ApplyNodeResult.NotAppliedSemanticError;
+                }
+                score.stylesheet.lyricsPlacement = lyricsPlacement!;
                 return ApplyNodeResult.Applied;
             case 'multibarrest':
                 score.stylesheet.multiTrackMultiBarRest = true;
@@ -379,7 +399,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 staff.capo = (metaData.arguments!.arguments[0] as AlphaTexNumberLiteral).value;
                 return ApplyNodeResult.Applied;
             case 'tuning':
-                const tuning: number[] = [];
+                const pitches: SpelledPitch[] = [];
                 let hideTuning = false;
                 let tuningName = '';
                 for (let i = 0; i < metaData.arguments!.arguments.length; i++) {
@@ -404,10 +424,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                             });
                             break;
                         default:
-                            const t = ModelUtils.parseTuning(text);
+                            const t = ModelUtils.parsePitch(text);
                             if (t) {
-                                tuning.push(t.realValue);
-                            } else if (i === metaData.arguments!.arguments.length - 1 && tuning.length > 0) {
+                                pitches.push(t.pitch);
+                            } else if (i === metaData.arguments!.arguments.length - 1 && pitches.length > 0) {
                                 tuningName = text;
                                 importer.addSemanticDiagnostic({
                                     code: AlphaTexDiagnosticCode.AT305,
@@ -434,7 +454,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 importer.state.staffHasExplicitTuning.add(staff);
                 importer.state.staffTuningApplied.delete(staff);
                 staff.stringTuning = new Tuning();
-                staff.stringTuning.tunings = tuning;
+                staff.stringTuning.pitches = pitches;
                 staff.stringTuning.name = tuningName;
 
                 this._tuningProperties(importer, staff, staff.stringTuning, metaData);
@@ -467,7 +487,11 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 } else {
                     lyrics.text = (metaData.arguments!.arguments[0] as AlphaTexTextNode).text;
                 }
-                importer.state.lyrics.get(staff.track.index)!.push(lyrics);
+                this._lyricsProperties(importer, lyrics, metaData);
+                if (staff.lyrics === null) {
+                    staff.lyrics = [];
+                }
+                staff.lyrics!.push(lyrics);
 
                 return ApplyNodeResult.Applied;
             case 'chord':
@@ -1298,6 +1322,53 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
     }
 
+    private _lyricsProperties(importer: IAlphaTexImporter, lyrics: Lyrics, metaData: AlphaTexMetaDataNode) {
+        if (!metaData.properties) {
+            return;
+        }
+
+        for (const p of metaData.properties.properties) {
+            if (!this._checkProperty(importer, [AlphaTex1LanguageDefinitions.metaDataProperties.get('lyrics')!], p)) {
+                continue;
+            }
+
+            switch (p.property.text.toLowerCase()) {
+                case 'voice':
+                    lyrics.voice = (p.arguments!.arguments[0] as AlphaTexNumberLiteral).value;
+                    break;
+            }
+        }
+    }
+
+    /**
+     * Parses the value of the beat property `lyrics`: one syllable in lyric syntax, its spaces belong to the
+     * syllable.
+     */
+    private static _parseBeatSyllable(value: string): Lyrics {
+        const text = value.trim();
+        let joined = '';
+        let segmentStart = 0;
+        let p = 0;
+        while (p < text.length) {
+            switch (text.charCodeAt(p)) {
+                case 0x5c /* \ */:
+                    p++;
+                    break;
+                case 0x09 /* \t */:
+                case 0x0a /* \n */:
+                case 0x0d /* \r */:
+                case 0x20 /* space */:
+                    joined += `${text.substring(segmentStart, p)}+`;
+                    segmentStart = p + 1;
+                    break;
+            }
+            p++;
+        }
+        const syllable = new Lyrics();
+        syllable.text = joined + text.substring(segmentStart);
+        return syllable;
+    }
+
     private static _booleanLikeValue(args: IAlphaTexArgumentValue[], i: number): boolean {
         if (i >= args.length) {
             return true;
@@ -1456,6 +1527,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             const c: NumberedStaffConfig = staff?.numberedConfig ?? stylesheet?.numberedConfig ?? {};
             c.timeSignature = element('ts', c.timeSignature);
             c.barNumber = barNumber(c.barNumber);
+            if (name === 'notes') {
+                c.notes = AlphaTex1EnumMappings.numberedNoteMode.get(value())!;
+                applied = true;
+            }
             if (staff && applied) {
                 staff.numberedConfig = c;
             }
@@ -1824,10 +1899,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 beat.text = (p.arguments!.arguments[0] as AlphaTexTextNode).text;
                 return ApplyNodeResult.Applied;
             case 'restdisplaypitch': {
-                const tuning = ModelUtils.parseTuning((p.arguments!.arguments[0] as AlphaTexTextNode).text);
-                if (tuning !== null) {
-                    beat.restDisplayTone = tuning.tone.noteValue;
-                    beat.restDisplayOctave = tuning.octave - 1;
+                const pitch = ModelUtils.parsePitch((p.arguments!.arguments[0] as AlphaTexTextNode).text);
+                if (pitch !== null) {
+                    beat.restDisplayTone = pitch.noteTone;
+                    beat.restDisplayOctave = pitch.noteOctave - 1;
                 } else {
                     importer.addSemanticDiagnostic({
                         code: AlphaTexDiagnosticCode.AT212,
@@ -1850,15 +1925,14 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     lyricsText = (p.arguments!.arguments[0] as AlphaTexTextNode).text;
                 }
 
-                if (!beat.lyrics) {
-                    beat.lyrics = [];
+                // beats are mapped to syllables when the score is finished
+                if (!importer.state.beatLyrics.has(beat)) {
+                    importer.state.beatLyrics.set(beat, new Lyrics());
                 }
-
-                while (beat.lyrics!.length <= lyricsLine) {
-                    beat.lyrics.push('');
-                }
-
-                beat.lyrics[lyricsLine] = lyricsText;
+                const syllable = AlphaTex1LanguageHandler._parseBeatSyllable(lyricsText);
+                importer.state.beatLyrics
+                    .get(beat)!
+                    .setSyllable(lyricsLine, syllable.getSyllable(0), syllable.getConnector(0));
                 return ApplyNodeResult.Applied;
             case 'dd':
                 beat.dots = 2;
@@ -2488,7 +2562,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 note.isPalmMute = true;
                 return ApplyNodeResult.Applied;
             case 'st':
-                note.isStaccato = true;
+                note.staccato = StaccatoType.Staccato;
+                return ApplyNodeResult.Applied;
+            case 'sti':
+                note.staccato = StaccatoType.Staccatissimo;
                 return ApplyNodeResult.Applied;
             case 'lr':
                 note.isLetRing = true;
@@ -2818,6 +2895,14 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 Atnf.identMeta(
                     'tuningDisplayMode',
                     AlphaTex1EnumMappings.tuningDisplayModeReversed.get(stylesheet.tuningDisplayMode)!
+                )
+            );
+        }
+        if (stylesheet.lyricsPlacement !== LyricsPlacement.Below) {
+            nodes.push(
+                Atnf.identMeta(
+                    'lyricsPlacement',
+                    AlphaTex1EnumMappings.lyricsPlacementReversed.get(stylesheet.lyricsPlacement)!
                 )
             );
         }
@@ -3168,6 +3253,9 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             element(slash, 'ks', slc?.keySignature, defaults?.slashConfig?.keySignature);
             element(slash, 'ts', slc?.timeSignature, defaults?.slashConfig?.timeSignature);
             element(numbered, 'ts', nc?.timeSignature, defaults?.numberedConfig?.timeSignature);
+            if (nc?.notes !== undefined && nc!.notes !== defaults?.numberedConfig?.notes) {
+                Atnf.prop(numbered.properties, 'notes', Atnf.identValue(NumberedNoteMode[nc!.notes!]));
+            }
             barNumbers.push(sc?.barNumber);
             barNumbers.push(tc?.barNumber);
             barNumbers.push(slc?.barNumber);
@@ -3215,9 +3303,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             const tuning = Atnf.meta(
                 'tuning',
                 Atnf.args(
-                    staff.stringTuning.tunings.map(
-                        t => Atnf.ident(Tuning.getTextForTuning(t, true)) as IAlphaTexArgumentValue
-                    )
+                    staff.stringTuning.pitches.map(p => Atnf.ident(p.toString()) as IAlphaTexArgumentValue)
                 )
             );
             nodes.push(tuning);
@@ -3249,6 +3335,21 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         if (staff.chords != null) {
             for (const [_, chord] of staff.chords!) {
                 nodes.push(AlphaTex1LanguageHandler._buildChordNode(chord));
+            }
+        }
+
+        if (staff.lyrics !== null) {
+            for (const verse of staff.lyrics!) {
+                const lyrics = Atnf.meta(
+                    'lyrics',
+                    verse.startBar !== 0
+                        ? Atnf.args([Atnf.number(verse.startBar), Atnf.string(verse.text)])
+                        : Atnf.stringValue(verse.text)
+                );
+                if (verse.voice !== 0) {
+                    lyrics.properties = Atnf.props([['voice', Atnf.numberValue(verse.voice)]]);
+                }
+                nodes.push(lyrics);
             }
         }
 
@@ -3673,8 +3774,13 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             Atnf.prop(properties, 'pm');
         }
 
-        if (note.isStaccato) {
-            Atnf.prop(properties, 'st');
+        switch (note.staccato) {
+            case StaccatoType.Staccato:
+                Atnf.prop(properties, 'st');
+                break;
+            case StaccatoType.Staccatissimo:
+                Atnf.prop(properties, 'sti');
+                break;
         }
 
         if (note.isLetRing) {
@@ -3856,16 +3962,6 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
         if (beat.text != null) {
             Atnf.prop(properties, 'txt', Atnf.stringValue(beat.text));
-        }
-
-        if (beat.lyrics != null && beat.lyrics!.length > 0) {
-            if (beat.lyrics.length > 1) {
-                for (let i = 0; i < beat.lyrics.length; i++) {
-                    Atnf.prop(properties, 'lyrics', Atnf.args([Atnf.number(i), Atnf.string(beat.lyrics[i])]));
-                }
-            } else {
-                Atnf.prop(properties, 'lyrics', Atnf.stringValue(beat.lyrics[0]));
-            }
         }
 
         if (beat.graceType !== GraceType.None) {

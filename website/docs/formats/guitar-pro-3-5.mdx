@@ -28,7 +28,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                               tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="Lyrics (with special syntax)" 
                               model={[FeatureStatus.Supported]}
-                              reading={[FeatureStatus.Supported]}
+                              reading={[FeatureStatus.Supported, "1.10.0", "The verses go to the first staff and voice with hyphens and extenders. A backslash or tilde in the text stays a literal character. With importer.beatTextAsLyrics, beat texts fill the first verse."]}
                               render={[FeatureStatus.Supported]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.Supported]} />

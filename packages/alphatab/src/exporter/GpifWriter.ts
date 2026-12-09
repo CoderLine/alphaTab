@@ -1,5 +1,6 @@
 import { GpifSoundMapper } from '@coderline/alphatab/exporter/GpifSoundMapper';
 import { VersionInfo } from '@coderline/alphatab/generated/VersionInfo';
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { Logger } from '@coderline/alphatab/Logger';
 import { GeneralMidi } from '@coderline/alphatab/midi/GeneralMidi';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
@@ -26,11 +27,12 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
-import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -41,6 +43,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
@@ -117,8 +120,8 @@ export class GpifWriter {
                 // routes through staff.tuning — needs to match the tuning we
                 // gave the assigner. The notes are modified, hence the
                 // Gp7Exporter passes a copy of the input score.
-                const savedTunings = staff.tuning;
-                if (needsFingering && stringedTuning !== null && savedTunings.length === 0) {
+                const savedPitches = staff.stringTuning.pitches;
+                if (needsFingering && stringedTuning !== null && savedPitches.length === 0) {
                     staff.stringTuning.tunings = stringedTuning.slice();
                 }
 
@@ -150,7 +153,7 @@ export class GpifWriter {
                         }
                     }
                 }
-                staff.stringTuning.tunings = savedTunings;
+                staff.stringTuning.pitches = savedPitches;
             }
         }
     }
@@ -223,8 +226,13 @@ export class GpifWriter {
         }
 
         let accentFlags = 0;
-        if (note.isStaccato) {
-            accentFlags |= 1;
+        switch (note.staccato) {
+            case StaccatoType.Staccato:
+                accentFlags |= 0x01;
+                break;
+            case StaccatoType.Staccatissimo:
+                accentFlags |= 0x02;
+                break;
         }
         switch (note.accentuated) {
             case AccentuationType.Normal:
@@ -450,7 +458,6 @@ export class GpifWriter {
         }
     }
 
-    private static readonly _steps: string[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
     private static readonly _accidentals: string[] = ['bb', 'b', '', '#', 'x'];
 
     private _writePitchForValue(
@@ -465,9 +472,9 @@ export class GpifWriter {
         this._writePitch(
             properties,
             propertyName,
-            GpifWriter._steps[spelling.degree],
+            SpelledPitch.stepName(spelling.step),
             (spelling.octave + 1).toString(),
-            GpifWriter._accidentals[spelling.accidentalOffset + 2]
+            GpifWriter._accidentals[spelling.alter + 2]
         );
     }
 
@@ -670,16 +677,48 @@ export class GpifWriter {
         this._writeBeatProperties(beatNode, beat);
         this._writeBeatXProperties(beatNode, beat);
 
-        if (beat.lyrics && beat.lyrics.length > 0) {
-            this._writeBeatLyrics(beatNode, beat.lyrics);
-        }
+        this._writeBeatLyrics(beatNode, beat);
     }
 
-    private _writeBeatLyrics(beatNode: XmlNode, lyrics: string[]) {
+    /**
+     * Writes the syllables of the beat as dispatched by Guitar Pro: one line per verse of the first voice of
+     * the first staff, the syllable with its connector.
+     */
+    private _writeBeatLyrics(beatNode: XmlNode, beat: Beat) {
+        const staff = beat.voice.bar.staff;
+        const verses = staff.lyrics;
+        if (verses === null || staff.index !== 0 || beat.voice.index !== 0) {
+            return;
+        }
+        let hasSyllable = false;
+        for (const verse of verses) {
+            if (
+                verse.voice === 0 &&
+                (verse.getSyllableAt(beat).length > 0 || verse.getConnectorAt(beat) !== LyricsConnector.None)
+            ) {
+                hasSyllable = true;
+                break;
+            }
+        }
+        if (!hasSyllable) {
+            return;
+        }
+
         const lyricsNode = beatNode.addElement('Lyrics');
-        for (const l of lyrics) {
-            const line = lyricsNode.addElement('Line');
-            line.setCData(l);
+        for (const verse of verses) {
+            if (verse.voice !== 0) {
+                continue;
+            }
+            let text = verse.getSyllableAt(beat);
+            switch (verse.getConnectorAt(beat)) {
+                case LyricsConnector.Hyphen:
+                    text += '-';
+                    break;
+                case LyricsConnector.Extender:
+                    text += '_';
+                    break;
+            }
+            lyricsNode.addElement('Line').setCData(text);
         }
     }
 
@@ -1259,6 +1298,7 @@ export class GpifWriter {
             }
         }
         this._tuningByStaff.set(staff, tuning);
+        const isTuningFlat = GpifWriter._isTuningFlat(staff, tuning);
 
         if (tuning.length > 0) {
             const tuningProperty = properties.addElement('Property');
@@ -1266,7 +1306,9 @@ export class GpifWriter {
             tuningProperty.addElement('Pitches').innerText = tuning.slice().reverse().join(' ');
             tuningProperty.addElement('Label').setCData(tuningName);
             tuningProperty.addElement('LabelVisible').innerText = tuningName ? 'true' : 'false';
-            tuningProperty.addElement('Flat');
+            if (isTuningFlat) {
+                tuningProperty.addElement('Flat');
+            }
 
             if (staff.isPercussion) {
                 tuningProperty.addElement('Instrument').innerText = 'Undefined';
@@ -1328,10 +1370,34 @@ export class GpifWriter {
             staff.tuning.map(_ => '0').join('')
         );
 
-        this._writeSimplePropertyNode(properties, 'TuningFlat', 'Enable', null);
+        if (isTuningFlat) {
+            this._writeSimplePropertyNode(properties, 'TuningFlat', 'Enable', null);
+        }
 
         this._writeDiagramCollection(properties, staff, 'DiagramCollection');
         this._writeDiagramCollection(properties, staff, 'DiagramWorkingSet');
+    }
+
+    /**
+     * Guitar Pro stores one sharp or flat preference per tuning.
+     * Sharps are written if every string with an accidental is spelled with a sharp, otherwise flats.
+     */
+    private static _isTuningFlat(staff: Staff, tuning: number[]): boolean {
+        const stringTuning = staff.stringTuning;
+        if (tuning !== stringTuning.tunings) {
+            return true;
+        }
+        let hasSharp = false;
+        for (const pitch of stringTuning.pitches) {
+            const alter = pitch.alter;
+            if (alter < 0) {
+                return true;
+            }
+            if (alter > 0) {
+                hasSharp = true;
+            }
+        }
+        return !hasSharp;
     }
 
     private _writeDiagramCollection(properties: XmlNode, staff: Staff, name: string) {
@@ -1481,38 +1547,15 @@ export class GpifWriter {
         const lyrics = trackNode.addElement('Lyrics');
         lyrics.attributes.set('dispatched', 'true');
 
-        const lines: Lyrics[] = [];
-
-        for (const bar of track.staves[0].bars) {
-            for (const voice of bar.voices) {
-                if (!voice.isEmpty) {
-                    for (const beat of voice.beats) {
-                        if (beat.lyrics) {
-                            for (let l = 0; l < beat.lyrics.length; l++) {
-                                // initial create of the lines
-                                while (l >= lines.length) {
-                                    const newLyrics = new Lyrics();
-                                    newLyrics.startBar = bar.index;
-                                    newLyrics.text = '[Empty]';
-                                    lines.push(newLyrics);
-                                }
-
-                                const line = lines[l];
-                                line.text =
-                                    line.text === '[Empty]'
-                                        ? beat.lyrics[l]
-                                        : `${line.text} ${beat.lyrics[l].split(' ').join('+')}`;
-                            }
-                        }
-                    }
+        const verses = track.staves[0].lyrics;
+        if (verses !== null) {
+            for (const verse of verses) {
+                if (verse.voice === 0) {
+                    const line = lyrics.addElement('Line');
+                    line.addElement('Text').setCData(GuitarProLyrics.fromLyricSyntax(verse.text));
+                    line.addElement('Offset').innerText = Math.max(0, verse.startBar).toString();
                 }
             }
-        }
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lyrics.addElement('Line');
-            line.addElement('Text').setCData(lines[i].text);
-            line.addElement('Offset').innerText = lines[i].startBar.toString();
         }
     }
 

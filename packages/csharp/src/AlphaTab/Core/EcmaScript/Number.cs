@@ -12,6 +12,11 @@ internal static class Number
     public const double MAX_VALUE = double.MaxValue;
     public const double MIN_VALUE = double.Epsilon;
 
+    public static bool IsInteger(double v)
+    {
+        return !double.IsNaN(v) && !double.IsInfinity(v) && System.Math.Floor(v) == v;
+    }
+
     public static double ParseInt(char c)
     {
         return ParseInt(c.ToString());

@@ -34,6 +34,7 @@ import { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import { StaffSystem } from '@coderline/alphatab/rendering/staves/StaffSystem';
 import type { BeamingRuleLookup } from '@coderline/alphatab/rendering/utils/BeamingRuleLookup';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
+import type { LyricsRows } from '@coderline/alphatab/rendering/utils/LyricsRows';
 import { TextMeasureCache } from '@coderline/alphatab/rendering/utils/TextMeasureCache';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { Lazy } from '@coderline/alphatab/util/Lazy';
@@ -208,6 +209,11 @@ export abstract class ScoreLayout {
     public readonly textMeasures: TextMeasureCache = new TextMeasureCache();
 
     /**
+     * The lyric verse rows by staff, measured on first use after every layout of the score or of changed bars.
+     */
+    public readonly lyricsRows: Map<Staff, LyricsRows> = new Map<Staff, LyricsRows>();
+
+    /**
      * The effects that can create glyphs, by `2 * RenderStaff.index` (top) and `2 * RenderStaff.index + 1`
      * (bottom): every staff system of a layout has the same staves.
      */
@@ -244,6 +250,7 @@ export abstract class ScoreLayout {
         this._showAttribution = this._resolveShowAttribution();
         this.slurRegistry.clear();
         this._compressedBars.clear();
+        this.lyricsRows.clear();
 
         const score: Score = this.renderer.score!;
 

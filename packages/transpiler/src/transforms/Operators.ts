@@ -454,7 +454,26 @@ export function visitAsExpression(
     return castExpression;
 }
 
+/**
+ * Whether the expression reads an element of a value-type array through a runtime helper
+ * which returns the plain element type (`IList<T>.Pop()`), not a nullable one. `Shift()` of a
+ * `double` list returns `double?` and keeps its `.Value`.
+ */
+function _isArrayElementRemoval(state: AstTransformer, expression: ts.Expression): boolean {
+    if (!ts.isCallExpression(expression) || !ts.isPropertyAccessExpression(expression.expression)) {
+        return false;
+    }
+    if (expression.expression.name.text !== 'pop') {
+        return false;
+    }
+    const receiverType = state.context.typeChecker.getTypeAtLocation(expression.expression.expression);
+    return state.context.typeChecker.isArrayType(receiverType);
+}
+
 export function visitNonNullExpression(state: AstTransformer, parent: cs.Node, expression: ts.NonNullExpression) {
+    if (state.context.isValueTypeExpression(expression) && _isArrayElementRemoval(state, expression.expression)) {
+        return state.visitExpression(parent, expression.expression);
+    }
     if (state.context.isValueTypeExpression(expression)) {
         const valueAccessExpression = {
             expression: {} as cs.Expression,

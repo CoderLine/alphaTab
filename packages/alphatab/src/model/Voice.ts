@@ -173,10 +173,17 @@ export class Voice {
         this._isRestOnly = true;
         this._beatLookup = new Map<number, Beat>();
         let currentGraceGroup: GraceGroup | null = null;
+        // the exact positions of the beats are counted in 1/tickResolution ticks, a resolution in which
+        // every tuplet member of this voice has a whole length. Display ticks keep the exact position,
+        // playback ticks round it to whole MIDI ticks.
+        let tickResolution: number = 1;
         for (let index = 0; index < this.beats.length; index++) {
             const beat: Beat = this.beats[index];
             beat.index = index;
             this._chain(beat, sharedDataBag);
+            if (beat.tupletNumerator > 0) {
+                tickResolution = Voice._leastCommonMultiple(tickResolution, beat.tupletNumerator);
+            }
             if (beat.graceType === GraceType.None) {
                 beat.graceGroup = currentGraceGroup;
                 if (currentGraceGroup) {
@@ -197,6 +204,7 @@ export class Voice {
             }
         }
 
+        let exactTick: number = 0;
         let currentDisplayTick: number = 0;
         let currentPlaybackTick: number = 0;
         this.shortestDuration = Duration.DoubleWhole;
@@ -204,6 +212,17 @@ export class Voice {
             const beat: Beat = this.beats[i];
             beat.index = i;
             beat.finish(settings, sharedDataBag);
+
+            if (beat.graceType === GraceType.None) {
+                const exactStart: number = exactTick;
+                exactTick += beat.calculateDuration(tickResolution);
+                beat.updateDurationsForTicks(
+                    (exactTick - exactStart) / tickResolution,
+                    Voice._roundTicks(exactTick, tickResolution) - Voice._roundTicks(exactStart, tickResolution)
+                );
+            } else {
+                beat.updateDurations();
+            }
 
             // if this beat is a non-grace but has grace notes
             // we need to first steal the duration from the right beat
@@ -282,9 +301,24 @@ export class Voice {
             if (beat.graceGroup) {
                 beat.graceGroup.finish();
             }
-            currentDisplayTick += beat.displayDuration;
+            currentDisplayTick = exactTick / tickResolution;
             currentPlaybackTick += beat.playbackDuration;
         }
+    }
+
+    private static _roundTicks(exactTicks: number, tickResolution: number): number {
+        return ((2 * exactTicks + tickResolution) / (2 * tickResolution)) | 0;
+    }
+
+    private static _leastCommonMultiple(a: number, b: number): number {
+        let x: number = a;
+        let y: number = b;
+        while (y !== 0) {
+            const r: number = x % y;
+            x = y;
+            y = r;
+        }
+        return (a / x) * b;
     }
 
     public calculateDuration(): number {

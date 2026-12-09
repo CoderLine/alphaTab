@@ -45,6 +45,9 @@ jobs:
   dotnet:
     if: inputs.dotnet
     uses: ./.github/workflows/~publish_dotnet.yml
+    permissions:
+      contents: read
+      id-token: write
     secrets: inherit
     with:
       version: alpha ${{github.run_number}}
@@ -64,10 +67,9 @@ jobs:
     needs: web
     if: ${{ !cancelled() && inputs.website && (needs.web.result == 'success' || needs.web.result == 'skipped') }}
     uses: ./.github/workflows/~publish_website.yml
-    secrets:
-      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
     permissions:
       contents: read
+      id-token: write
     with:
       channel: next
       npm_tag: alpha

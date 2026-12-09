@@ -2,6 +2,7 @@ import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { BendType } from '@coderline/alphatab/model/BendType';
@@ -15,9 +16,11 @@ import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Note } from '@coderline/alphatab/model/Note';
-import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
+import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent, FlatTempoEvent } from 'test/audio/FlatMidiEventGenerator';
@@ -364,8 +367,8 @@ describe('MusicXmlImporterTests', () => {
                     );
                     const context = `note ${i}`;
                     expect(bar.index, context).toBe(expected[i][0]);
-                    expect(spelling.degree, context).toBe(expected[i][1]);
-                    expect(spelling.accidentalOffset, context).toBe(expected[i][2]);
+                    expect(spelling.step, context).toBe(expected[i][1]);
+                    expect(spelling.alter, context).toBe(expected[i][2]);
                     expect(spelling.octave, context).toBe(expected[i][3]);
                     i++;
                 }
@@ -425,6 +428,31 @@ describe('MusicXmlImporterTests', () => {
         const trumpet = notes(6, 0)[0];
         expect(trumpet.isDead).toBe(false);
         expect(trumpet.isPalmMute).toBe(false);
+    });
+
+    it('tuning-alter', async () => {
+        const score = await MusicXmlImporterTestHelper.loadFile('test-data/musicxml4/tuning-alter.xml');
+        const tuning = score.tracks[0].staves[0].stringTuning;
+
+        // top string first, line 1 is the lowest string
+        // the quarter tone alter of the highest string is truncated
+        expect(tuning.tunings).toEqual([64, 58, 54, 50, 44, 39]);
+        expect(tuning.pitches.map(p => [p.step, p.alter, p.octave])).toEqual([
+            [2, 0, 4],
+            [5, 1, 3],
+            [4, -1, 3],
+            [1, 0, 3],
+            [4, 1, 2],
+            [2, -1, 2]
+        ]);
+        expect(tuning.pitches.map(p => p.toNameString())).toEqual([
+            'E',
+            'A#',
+            'Gb',
+            'D',
+            'G#',
+            'Eb'
+        ]);
     });
 
     it('string-annotation', async () => {
@@ -593,6 +621,33 @@ describe('MusicXmlImporterTests', () => {
         expect(notes[0].hammerPullDestination).toBe(notes[1]);
         expect(notes[1].hammerPullDestination).toBe(notes[2]);
         expect(notes[3].isHammerPullDestination).toBe(false);
+    });
+
+    it('staccato-articulations', () => {
+        const note = (articulations: string) =>
+            '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type>' +
+            `<notations><articulations>${articulations}</articulations></notations></note>`;
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    ${note('')}
+    ${note('<staccato/>')}
+    ${note('<staccatissimo/>')}
+    ${note('<staccatissimo/><accent/>')}
+  </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        const notes = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
+
+        expect(notes.map(n => n.staccato)).toEqual([
+            StaccatoType.None,
+            StaccatoType.Staccato,
+            StaccatoType.Staccatissimo,
+            StaccatoType.Staccatissimo
+        ]);
+        expect(notes[3].accentuated).toBe(AccentuationType.Normal);
     });
 
     it('harmonics', () => {
@@ -2071,6 +2126,140 @@ describe('MusicXmlImporterTests', () => {
             };
             expect(tempoPosition('')).toBe(0.25);
             expect(tempoPosition(' sound="yes"')).toBe(0.5);
+        });
+    });
+
+    describe('lyrics-placement', () => {
+        function placement(lyricAttributes: string[]): LyricsPlacement {
+            let notes = '';
+            for (const attributes of lyricAttributes) {
+                notes += `<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><lyric number="1"${attributes}><text>la</text></lyric></note>`;
+            }
+            const xml = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>P1</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>${notes}</measure></part></score-partwise>`;
+            const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+            return score.stylesheet.lyricsPlacement;
+        }
+
+        it('all-above', () => {
+            expect(placement([' placement="above"', ' placement="above"'])).toBe(LyricsPlacement.Above);
+        });
+
+        it('mixed', () => {
+            expect(placement([' placement="above"', ' placement="below"'])).toBe(LyricsPlacement.Below);
+            expect(placement([' placement="above"', ''])).toBe(LyricsPlacement.Below);
+        });
+
+        it('unspecified', () => {
+            expect(placement(['', ''])).toBe(LyricsPlacement.Below);
+            const noLyrics: string[] = [];
+            expect(placement(noLyrics)).toBe(LyricsPlacement.Below);
+        });
+
+        it('testsuite-mixed-voices', async () => {
+            // voice 1 above, voice 2 below the staff: the score-wide placement stays below
+            const twoVoices = await MusicXmlImporterTestHelper.loadFile(
+                'test-data/musicxml-testsuite/42a-MultiVoice-TwoVoicesOnStaff-Lyrics.xml'
+            );
+            expect(twoVoices.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Below);
+            const multiStaff = await MusicXmlImporterTestHelper.loadFile(
+                'test-data/musicxml-testsuite/43f-MultiStaff-Lyrics.xml'
+            );
+            expect(multiStaff.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Below);
+        });
+    });
+    describe('lyrics', () => {
+        function score(notes: string): Score {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>P1</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>${notes}</measure></part></score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+        function note(lyric: string, chord: boolean = false): string {
+            return `<note>${chord ? '<chord/>' : ''}<pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type>${lyric}</note>`;
+        }
+
+        async function verseTexts(name: string): Promise<string[]> {
+            const loaded = await MusicXmlImporterTestHelper.loadFile(`test-data/musicxml-testsuite/${name}.xml`);
+            const texts: string[] = [];
+            for (const staff of loaded.tracks[0].staves) {
+                for (const verse of staff.lyrics ?? []) {
+                    texts.push(`${staff.index}/${verse.voice}: ${verse.text}`);
+                }
+            }
+            return texts;
+        }
+
+        it('hidden-notes', async () => {
+            // notes without print-object are sung: their lyrics stay
+            const xml = note('<lyric><text>shown</text></lyric>').replace('<note>', '<note print-object="no">');
+            const verses = score(note('<lyric><text>a</text></lyric>') + xml).tracks[0].staves[0].lyrics!;
+            expect(verses[0].getSyllable(1)).toBe('shown');
+        });
+
+        it('melisma', async () => {
+            // begin/middle give a hyphen, extend an extender; notes in between have empty syllables
+            // an extend on the last syllable holds it up to the next rest
+            expect(await verseTexts('61d-Lyrics-Melisma')).toEqual(['0/0: Me-[]   lis-[] ma._  ']);
+            expect(await verseTexts('61k-Lyrics-SpannersExtenders')).toEqual(['0/0: A_  b-[]  CC_   e_   ']);
+        });
+
+        it('extend-stop', () => {
+            const rest = '<note><rest/><duration>1</duration><type>quarter</type></note>';
+            const stopped = score(
+                note('<lyric number="1"><text>a</text><extend type="start"/></lyric>') +
+                    note('<lyric number="1"><extend type="stop"/></lyric>') +
+                    note('') +
+                    note('')
+            ).tracks[0].staves[0].lyrics![0];
+            // the stop holds the syllable up to its note
+            expect(stopped.syllableCount).toBe(2);
+            expect(stopped.getConnector(0)).toBe(LyricsConnector.Extender);
+
+            const open = score(note('<lyric number="1"><text>a</text><extend/></lyric>') + note('') + rest + note(''))
+                .tracks[0].staves[0].lyrics![0];
+            expect(open.syllableCount).toBe(2);
+
+            const unheld = score(
+                note('<lyric number="1"><text>a</text></lyric>') +
+                    note('<lyric number="1"><extend type="stop"/></lyric>')
+            ).tracks[0].staves[0].lyrics![0];
+            expect(unheld.syllableCount).toBe(1);
+        });
+
+        it('elisions', async () => {
+            // elided parts are joined with U+203F whatever symbol the file uses, without a space
+            expect(await verseTexts('61j-Lyrics-Elisions')).toEqual(['0/0: a b+c d~e f~g~h']);
+        });
+
+        it('verses-per-staff-and-voice', async () => {
+            expect(await verseTexts('42a-MultiVoice-TwoVoicesOnStaff-Lyrics')).toEqual([
+                '0/0: This is the lyrics of Voice1',
+                '0/1: This is the lyrics of Voice2'
+            ]);
+            expect(await verseTexts('43f-MultiStaff-Lyrics')).toEqual([
+                '0/0: This is the lyrics of Voice1',
+                '1/0: This is the lyrics of Voice2'
+            ]);
+        });
+
+        it('rests-chords-literal-dash', () => {
+            const loaded = score(
+                note('<lyric number="1"><syllabic>begin</syllabic><text>-re</text><extend/></lyric>') +
+                    note('<lyric number="1"><text>second</text></lyric>', true) +
+                    '<note><rest/><duration>1</duration><type>quarter</type><lyric number="1"><text>rest</text></lyric></note>' +
+                    note('<lyric number="1"><syllabic>end</syllabic><text>ceive</text><extend type="stop"/></lyric>') +
+                    note('<lyric number="1"><extend type="continue"/></lyric>')
+            );
+            const verse = loaded.tracks[0].staves[0].lyrics![0];
+            const beats = loaded.tracks[0].staves[0].bars[0].voices[0].beats;
+            // the first chord note wins, a held syllable inside a word keeps its hyphen
+            expect(verse.getSyllableAt(beats[0])).toBe('-re');
+            expect(verse.getConnectorAt(beats[0])).toBe(LyricsConnector.Hyphen);
+            // lyrics on rests are dropped
+            expect(verse.getSyllableIndex(beats[1])).toBe(-1);
+            expect(verse.getSyllableAt(beats[2])).toBe('ceive');
+            expect(verse.getConnectorAt(beats[2])).toBe(LyricsConnector.None);
+            expect(verse.syllableCount).toBe(2);
+            // a leading dash of a text stays literal
+            expect(verse.text).toBe('\\-re-ceive');
         });
     });
 });

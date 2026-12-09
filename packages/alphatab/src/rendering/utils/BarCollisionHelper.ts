@@ -122,8 +122,8 @@ export class BarCollisionHelper {
         if (!restDurations.has(beat.displayStart)) {
             restDurations.set(beat.displayStart, new Map<number, number>());
         }
-        if (!restDurations.get(beat.displayStart)!.has(beat.playbackDuration)) {
-            restDurations.get(beat.displayStart)!.set(beat.playbackDuration, beat.id);
+        if (!restDurations.get(beat.displayStart)!.has(beat.displayDuration)) {
+            restDurations.get(beat.displayStart)!.set(beat.displayDuration, beat.id);
         }
     }
 
@@ -137,7 +137,7 @@ export class BarCollisionHelper {
             // of elements at the current time position
             // if there are none, we can just use the line
             const reservedAreas = this.reservedLayoutAreasByDisplayTime;
-            if (reservedAreas !== null && reservedAreas.has(beat.playbackStart)) {
+            if (reservedAreas !== null && reservedAreas.has(beat.displayStart)) {
                 // do check for collisions we need to obtain the range on which the
                 // restglyph is placed
                 // rest glyphs have their ancor
@@ -146,7 +146,7 @@ export class BarCollisionHelper {
                 const oldRestBottomY = currentY + restSizes[1];
                 let newRestTopY = oldRestTopY;
 
-                const reservedSlots = reservedAreas.get(beat.playbackStart)!;
+                const reservedSlots = reservedAreas.get(beat.displayStart)!;
                 const slots = reservedSlots.slots;
                 let hasCollision = false;
                 for (let i = 0; i < slots.length; i += 2) {

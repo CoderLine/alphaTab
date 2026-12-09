@@ -2,9 +2,140 @@
 title: v1.10
 ---
 
+import { AlphaTab } from '@site/src/components/AlphaTab';
+
 ## 1.10.0
 
 This release replaces alphaTab's synthesizer. The new engine, alphaSynth, is written from scratch for alphaTab and follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9. It plays on the web, on .NET and on Android from the same code. The player API stays the same. The low-level synthesizer classes of 1.9 are deprecated and run on the new engine, a few hooks for custom integrations are removed, and playback sounds different. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
+
+### File Formats
+
+#### importer: TablEdit files
+
+alphaTab reads `.tef` files saved by [TablEdit](https://tabledit.com/) 3. The importer rebuilds beats and voices from TablEdit's note grid, maps its special effects, grace notes, fingerings and markers, and expresses the reading list through repeats, alternate endings and jump directions. Passages of a reading list that these cannot express are written out in the order they are played. The feature table on the [TablEdit format page](/docs/formats/tabledit) lists what is supported.
+
+<AlphaTab tex={false} file="/files/tabledit-effects.tef" />
+
+### Music Notation
+
+#### render: transposed tabs on playable strings
+
+Guitar tabs of a track transposed with [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches) (or the alphaTex `\transpose` metadata tag) no longer show negative frets or frets beyond the neck. A note keeps its string while the shifted fret is playable there; otherwise it moves to another string, together with the notes it is tied, slid, or hammered to. Natural harmonics move to the node of the transposed pitch. Notes that fit on no string keep their string and show the fret in the new [`display.resources.tabUnplayableFretColor`](/docs/reference/types/renderingresources/).
+
+<AlphaTab
+  tex={true}
+  settings={{ notation: { transpositionPitches: [-4] } }}
+>{`
+\\track "Guitar"
+  \\staff{score tabs}
+  :4 0.6 3.5 2.4 0.3 | (0.1 0.2 0.3) 3.5 3.5 3.5 | 3.5{t} 2.3{h} 4.3 4.3{b (0 4)}
+`}</AlphaTab>
+
+The loaded score is not changed: the new positions exist only on the rendered tab. Details: [Transposed tablature](/docs/features/render/guitar-tablature#transposed-tablature).
+
+#### render: chords and multiple voices on numbered staves
+https://github.com/CoderLine/alphaTab/issues/2437
+
+Numbered staves write every note instead of a single digit per beat. A chord is a stack of digits with the lowest note at the bottom, each with its own octave dots, accidental and augmentation dot; the duration lines stay with the lowest digit. Every voice is written on its own row, the first voice on top, with beats lined up in time.
+
+<AlphaTab tex={true}>{`
+\\track "Piano"
+  \\staff {score numbered}
+  \\voice
+    :4 (E4 G4 C5) (F4 A4 C5) (G4 B4 D5) (E4 G4 C5) | :2 (D4 F4 B4) (C4 E4 C5)
+  \\voice
+    :8 C3 G3 E4 G3 F3 C4 A3 C4 | :4 G2 G3 :2 C3
+`}</AlphaTab>
+
+The previous display with a single digit of the first voice, as in Guitar Pro, is available as the new [`NumberedNoteMode.SingleNote`](/docs/reference/types/model/numberednotemode); it now shows the highest note of a chord. Details: [Chords and multiple voices](/docs/features/render/numbered-notation#chords-and-multiple-voices).
+
+#### render: lyrics above or below the staff, or hidden
+https://github.com/CoderLine/alphaTab/issues/2776
+
+The new [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) places lyrics [`LyricsPlacement.Below`](/docs/reference/types/model/lyricsplacement) (default) or `LyricsPlacement.Above` the standard notation staff, or hides them with `LyricsPlacement.Hidden`, like the lyrics setting of the Guitar Pro stylesheet. Without standard notation, the lyrics move to the next shown staff (tablature, slash, numbered). alphaTex sets it with `\lyricsPlacement`, the Guitar Pro importer and exporter read and write it, and the MusicXML importer sets `Above` when all lyrics are placed above the staff. Details: [Lyrics placement](/docs/features/render/coverage-lyrics#placement).
+
+<AlphaTab tex={true}>{`
+\\lyricsPlacement above
+\\track "Guitar"
+\\staff {score tabs}
+\\lyrics "Bend it up and let it ring"
+:4 7.3{b (0 4)} 9.3 :8 7.3 9.3 :4 7.2{v} | :2 9.3{b (0 4 0)} 7.3
+`}</AlphaTab>
+
+#### render: sharp and flat tunings
+https://github.com/CoderLine/alphaTab/issues/2802
+
+Tunings keep the sharp or flat spelling of the source file per string, and the score tuning and the staff tuning show the accidentals as ♯ and ♭. alphaTex keeps the spelling written in `\tuning` and writes it back on export, the Guitar Pro importer and exporter read and write the sharp or flat choice of the tuning, and the MusicXML importer reads the spelling from `tuning-step` and `tuning-alter`. The new [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) holds the written pitch of every string as a [`SpelledPitch`](/docs/reference/types/model/spelledpitch); [`Tuning.tunings`](/docs/reference/types/model/tuning/#tunings) gives the MIDI values of the same strings. Details: [Sharp and flat tunings](/docs/features/render/tuning-display#sharp-and-flat-tunings).
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {tabs}
+\\tuning (D#4 Bb3 Gb3 C#3 Ab2 Eb2)
+:4 0.6 2.5 2.4 0.3 | 0.2 2.3 0.1 r
+`}</AlphaTab>
+
+#### render: lyric verses in straight rows
+https://github.com/CoderLine/alphaTab/issues/3035
+
+Every verse sits on one row with a single baseline, across all beats, bars and systems of a staff. A row is as tall as the tallest syllable of its verse, so accented capitals, emoji and other tall characters get room in their own verse without moving the others. The rows are separated by [`display.lyricLinesPaddingBetween`](/docs/reference/settings/display/lyriclinespaddingbetween). Above the staff, all bars of a system share one lyrics height, so the rows line up there too.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score}
+\\lyrics "Joy to the world, the Lord is come! Let earth re-ceive her King"
+\\lyrics "He rules the world with truth and grace, And makes the na-tions prove"
+:4 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | 0.1 0.1 :2 0.1
+`}</AlphaTab>
+
+Custom [`ICanvas`](/docs/reference/types/platform/icanvas) implementations can report the extents above and below the alphabetic baseline through the new [`MeasuredText.ascent`](/docs/reference/types/platform/measuredtext/#ascent) and [`MeasuredText.descent`](/docs/reference/types/platform/measuredtext/#descent). Without them, alphaTab derives both from the measured height. Lyrics are drawn on the alphabetic baseline, so `fillText` must support `TextBaseline.Alphabetic`.
+
+#### model: lyrics as verses
+https://github.com/CoderLine/alphaTab/issues/2908
+
+A verse of lyrics is a [`Lyrics`](/docs/reference/types/model/lyrics) object in [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics) that owns its syllables. Read and change the verse as [`text`](/docs/reference/types/model/lyrics/#text), read every syllable with its [`LyricsConnector`](/docs/reference/types/model/lyricsconnector) (hyphen or extender), and set syllables by index or by beat with [`setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat); [`voice`](/docs/reference/types/model/lyrics/#voice) selects the voice the verse is sung on. The lyric syntax of Guitar Pro gains `~` for elisions and backslash escapes for literal characters, so alphaTex expresses every verse the model holds.
+
+alphaTex `\lyrics` adds the verse to the staff where it is written, the new `{ voice n }` property sets its voice, and the exporter writes `\lyrics` for every verse. The Guitar Pro, MusicXML and Capella importers keep hyphens, extenders and elisions, and the Guitar Pro exporter writes the verse text together with the syllables of every beat. Details: [Lyric syntax](/docs/features/render/coverage-lyrics#syntax) and [Editing lyrics](/docs/features/render/coverage-lyrics#editing).
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "Glo- - - ri-a in ex-cel-sis De~o_ _"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4
+`}</AlphaTab>
+
+#### render: lyric hyphens, melisma lines and elisions
+https://github.com/CoderLine/alphaTab/issues/2908
+
+Lyrics show the word structure of their verse. A hyphen is centered between the notes of the syllables of a word, so the hyphens of all verses line up; over a long distance, also across barlines, rests and the notes of a melisma, several hyphens are spread evenly, at most 16 staff spaces apart. When a word continues on the next system, one hyphen follows the syllable at the end of the line. A syllable held over several notes gets a melisma line on the baseline of its verse, up to the end of its last held note; a rest ends the line. Held syllables start at the left edge of their notehead, all other syllables stay centered under the note. Elisions, two vowels sung on one note, are joined by an undertie. The new [`EngravingSettings.lyricLineThickness`](/docs/reference/types/engravingsettings/#lyriclinethickness) sets the thickness of the melisma line; by default it follows the size of the lyrics font. Details: [Hyphens, melisma lines and elisions](/docs/features/render/coverage-lyrics#rendering).
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "Ve-ni cre-a-tor, love_ _ _ me, di~a glo- - - ri-a"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 | :8 C5 B4 :4 A4 :2 G4
+`}</AlphaTab>
+
+#### render: articulations on tablature, slash and numbered staves
+https://github.com/CoderLine/alphaTab/issues/2906
+
+Staccato, staccatissimo, tenuto, accent and heavy accent marks are shown above the tablature when a staff does not show standard notation, like in Guitar Pro. Without tablature, the marks go above the slash notation, then above the numbered notation. With standard notation, only the standard notation staff shows them. The marks of a beat stack with staccato or staccatissimo closest to the staff, then tenuto, accent and heavy accent, and a chord shows each mark once. The new [`NotationElement.EffectArticulations`](/docs/reference/types/notationelement#effectarticulations) hides them on all staves. Details: [Accents and staccato](/docs/features/render/coverage-dynamics#accents).
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {tabs}
+:4 3.3{st} 5.3{sti} 7.3{ten} 8.3{ac} | :4 8.3{hac} 7.3{st ac} (5.3{st} 7.2{ten} 5.1{hac}) (3.4{sti} 5.3{sti} 5.2{ac})
+`}</AlphaTab>
+
+#### model: staccatissimo
+https://github.com/CoderLine/alphaTab/issues/2906
+
+The new [`Note.staccato`](/docs/reference/types/model/note/#staccato) holds a [`StaccatoType`](/docs/reference/types/model/staccatotype): `None`, `Staccato` or `Staccatissimo`. The Guitar Pro 6–8 importer and exporter read and write staccatissimo, which earlier versions dropped, and the MusicXML importer reads `staccatissimo`. alphaTex writes it as the new note property `sti`. Staccatissimo is drawn as a wedge and plays for a third of the note's duration; staccato plays for half.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {score tabs}
+:4 5.3 5.3{st} 5.3{sti} 5.3{sti ac}
+`}</AlphaTab>
 
 ### Player
 
@@ -90,8 +221,17 @@ With the new synthesizer, `alphaTab.core.min.mjs` in the npm package is 1271 KiB
 
 The sizes compare the files of the published 1.9.0 package with a release build of 1.10, compressed with gzip at level 9 and Brotli at quality 11.
 
+### Kotlin
+
+#### kotlin: platform-independent alphaTab-core library
+https://github.com/CoderLine/alphaTab/issues/2458
+
+alphaTab for Kotlin is published as two packages, like the .NET version. The new [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer: load files, render to PNG or SVG through alphaSkia, generate MIDI and synthesize audio on servers, in command-line tools or in desktop applications. [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) stays the Android library with the `AlphaTabView` and is built on top of the core. Details: [Platforms and packages](/docs/platforms) and [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
+
 ### Improvements & Bugfixes
 
+* model: tuplets that do not divide into whole MIDI ticks, such as septuplets or nonuplets, end on their exact position. The notes after them stay on the beat in the notation, in playback, in the player cursor and in the MIDI file, instead of starting one or more ticks early. In playback and in the MIDI file, notes inside such a tuplet start on the nearest whole tick, so their lengths can differ by one tick ([#3072](https://github.com/CoderLine/alphaTab/pull/3072), [#3051](https://github.com/CoderLine/alphaTab/issues/3051))
+* render: augmentation dots in the rhythm of tabs sit above the beams or at the tip of the flag instead of being covered by them, like in Guitar Pro ([#3073](https://github.com/CoderLine/alphaTab/pull/3073), [#3065](https://github.com/CoderLine/alphaTab/issues/3065))
 * player: with sync points, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) reports a new tempo from the tick of the tempo change on, and its `modifiedTempo` no longer keeps an outdated value. A seek lands on the requested tick instead of one tick after it.
 * player: [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play notes of transposed tracks at the pitch the song plays them with. Before, the track transposition (the staff transposition or [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches)) was applied twice, so a track transposed by 3 semitones previewed 3 semitones too high.
 * player: in backing-track and external-media mode, an [audio export](/docs/reference/api/exportaudio) without `soundFonts` in its options renders with the SoundFonts loaded into the player, for `playBeat`/`playNote` or for the synthesizer that plays with the media. Without any loaded SoundFont the export is silent and a warning is logged; in 1.9 such an export was silent without a warning.
@@ -99,6 +239,36 @@ The sizes compare the files of the published 1.9.0 package with a release build 
 * platform: in the Kotlin library, `DoubleList.splice` removed the wrong elements when it deleted elements at the start or in the middle of a list.
 
 ### Upgrade Notes
+
+#### Visual changes
+
+* Notes inside and after septuplets, nonuplets and similar tuplets are placed on their exact rhythmic position, so their spacing changes slightly. Eighths after such a tuplet that start on a beat are beamed together again, as in MuseScore and Guitar Pro.
+* Low octave dots on numbered staves sit below the duration lines instead of between digit and lines, as in printed jiǎnpǔ.
+* Numbered staves show all notes of chords and all voices. Set `notes` of the numbered staff configuration to `NumberedNoteMode.SingleNote` (alphaTex: `\defaultStaffDisplay numbered { notes singleNote }`) for one digit per beat; see [Single note mode](/docs/features/render/numbered-notation#single-note-mode).
+* Tuning names show the accidental as `♭` and `♯` (`E♭`) instead of the letter `b` (`Eb`).
+* Guitar Pro tunings with accidentals are written with sharps unless the file marks them as flat, like in Guitar Pro. Guitar Pro 6 files have no such mark and show sharps.
+* Lyric rows take their height from the measured ascent and descent of their verse, at least the height of normal letters, and the syllables sit on the alphabetic baseline. Lyrics move slightly compared to earlier versions, and rows with accents or emoji are taller.
+* Lyrics draw hyphens between the syllables of a word, melisma lines under held syllables and an undertie for elisions, instead of showing a trailing `-` with the syllable. Held syllables are aligned to the left edge of their notehead instead of centered, and lyric beats with hyphens get slightly more space.
+* Staves without standard notation show staccato, staccatissimo, tenuto, accent and heavy accent marks above the tablature, slash or numbered notation. Set [`NotationElement.EffectArticulations`](/docs/reference/types/notationelement#effectarticulations) to `false` in `notation.elements` to hide them.
+* Guitar Pro 6–8 files with staccatissimo show the wedges, which earlier versions dropped.
+* Tenuto and heavy accent marks on standard notation take the height of their own glyph instead of the height of the accent, so effects stacked above or below them sit closer to the note.
+* The articulation marks of a beat stack in a fixed order, the smallest closest to the note: staccato or staccatissimo, then tenuto, accent and heavy accent. Earlier versions stacked them in the order of the chord's notes.
+* Lyrics of tab-only tracks are shown below the tab staff instead of above it. With standard notation and tabs, they sit directly below the standard notation staff. Set [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) to `LyricsPlacement.Above` (alphaTex: `\lyricsPlacement above`) to show them above the staff.
+* Augmentation dots in the rhythm of tabs move up: on top of the beams of beamed notes, at the tip of flags, and onto the stem end instead of below it for notes without beams or flags.
+
+#### Lyrics
+
+* alphaTex `\lyrics` belongs to the staff where it is written. Earlier versions put the verses of all staves of a track on its first staff.
+* The alphaTex exporter writes every verse as `\lyrics`, with `{ voice n }` for verses of other voices, instead of `lyrics` properties on the beats.
+* The value of the alphaTex beat property `lyrics` is one syllable in [lyric syntax](/docs/features/render/coverage-lyrics#syntax): a trailing `-` is a hyphen, a trailing `_` an extender, `~` an elision, and a backslash escapes the next character. Spaces stay part of the syllable.
+* `Beat.lyrics` returns the syllables of the verses: a syllable with a hyphen ends with `-` in every format (MusicXML included), and held syllables have no trailing `_`. MusicXML elisions are joined with `‿` instead of a space.
+* The MusicXML importer drops lyrics on rests, as verses are sung on notes only. Of several lyrics with the same number on one note or chord, the first one is used; earlier versions joined their texts with spaces.
+* The Guitar Pro 6–8 importer decides per track between the lyric text and the syllables stored on the beats. Earlier versions ignored the text of all tracks as soon as one beat had syllables.
+
+#### Tuning pitches
+
+* [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) is the stored tuning, [`Tuning.tunings`](/docs/reference/types/model/tuning/#tunings) is derived from it. Assign a new array to change a tuning: changing the array returned by `tunings` in place does not change the tuning anymore.
+* The score JSON stores the tuning as `pitches` with the written names like `"D#4"`. JSON with the `tunings` values of earlier versions is still read.
 
 #### Removed types and hooks
 
@@ -121,8 +291,16 @@ The old synthesizer engine and its outputs are removed on all platforms. The 1.9
 
 #### Deprecations
 
-The deprecated types still work and run on the new engine. The deprecated setting is still accepted but has no effect.
+The deprecated APIs still work, the deprecated synthesizer types on the new engine. The deprecated setting is still accepted but has no effect.
 
+* `Tuning.noteNames`, `Tuning.getTextForTuning` and `Tuning.getTextPartsForTuning` are deprecated and keep their behavior. Use [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) and [`SpelledPitch`](/docs/reference/types/model/spelledpitch) for the written name of a string.
+* `Note.isStaccato` is deprecated. Use [`Note.staccato`](/docs/reference/types/model/note/#staccato) with [`StaccatoType`](/docs/reference/types/model/staccatotype). `isStaccato` is `true` for `StaccatoType.Staccato` only; setting it sets `Staccato` or `None`. The score JSON stores `staccato`; JSON with `isStaccato` is still read.
+* Lyrics are stored in the verses of [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics), which own their syllables:
+  * `Beat.lyrics` is deprecated. Reading it builds a new array from the verses of the beat's staff and voice on every call; assigning it writes into these verses. Use [`Lyrics.getSyllableAt`](/docs/reference/types/model/lyrics/#getsyllableat) and [`Lyrics.setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat).
+  * `Track.applyLyrics` is deprecated. It sets the verses of the first staff; assign `staves[0].lyrics` instead.
+  * `Lyrics.finish` and `Lyrics.chunks` are deprecated: the text is parsed when it is assigned. Use [`Lyrics.getSyllable`](/docs/reference/types/model/lyrics/#getsyllable) and [`Lyrics.getConnector`](/docs/reference/types/model/lyrics/#getconnector).
+  * The score JSON stores the verses on the staff. JSON with lyrics on the beats is still read.
+  * `IAlphaTexImporterState.lyrics` is deprecated: `\lyrics` adds its verse directly to the staff. Verses in this map are still set on the first staff of their track.
 * [`AlphaSynth`](/docs/reference/types/synth/alphasynth) is deprecated. It keeps the 1.9 constructor `new AlphaSynth(output, bufferTimeInMilliseconds)` and runs the new engine in the calling thread, without a worker. It opens the given [`ISynthOutput`](/docs/reference/types/synth/isynthoutput), renders the audio whenever the output fires `sampleRequest`, passes it to `addSamples`, and moves the position by the frames the output reports through `samplesPlayed`. `isReady` and `state` are read-only, as [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth) declares them. Use the player of the API ([`api.player`](/docs/reference/api/player) and the playback methods of the API) instead.
 * [`IAlphaSynthAudioExporter`](/docs/reference/types/synth/ialphasynthaudioexporter), which `AlphaSynth.exportAudio` returns, and the class `AlphaSynthAudioExporter` (public on .NET and Android) are deprecated. They render synchronously in the calling thread and need neither an API object, a worker nor an audio device, so audio can again be rendered headless, for example in Node.js or on a server. Use [`api.exportAudio`](/docs/reference/api/exportaudio) where an API object exists. The [low-level API guide](/docs/guides/lowlevel-apis#playing-files) shows both.
 * .NET: `NAudioSynthOutput` is deprecated. It is the `ISynthOutput` that plays the deprecated `AlphaSynth` through DirectSound on Windows. The WinForms and WPF controls do not use it; they play through their own DirectSound device, and there is nothing to change if you use them.
@@ -149,3 +327,7 @@ The deprecated types still work and run on the new engine. The deprecated settin
 * NuGet: the `AlphaTab` package targets `netstandard2.0` and `net8.0`. Apps on .NET 8 and later get the `net8.0` build, which relies on the span and memory APIs built into the platform. The `netstandard2.0` build, which .NET Framework, .NET versions before 8, Mono and Unity use, depends on `System.Memory` (and with it on `System.Runtime.CompilerServices.Unsafe`) in addition to `Microsoft.CSharp`. The `net8.0` build needs neither.
 * NuGet: the `AlphaTab` package is 2.32 MB. Its XML documentation, `AlphaTab.xml`, is 473 KB for each of the two targets, down from 834 KB in 1.9.
 * Android: the AAR grows by about 11 % (4.95 MB to 5.48 MB). Most of the growth is the code of the new synthesizer; a smaller part are collection classes for integer and float values that the translated code uses.
+#### Kotlin packages
+
+* Android apps need no change: `net.alphatab:alphaTab` brings in `net.alphatab:alphaTab-core` in the same version. Builds that do not resolve transitive dependencies must add `alphaTab-core` themselves.
+* The Android installation page moved to [Installation (Kotlin)](/docs/getting-started/installation-kotlin); the old address redirects there.

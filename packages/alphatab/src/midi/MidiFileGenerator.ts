@@ -19,6 +19,7 @@ import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
@@ -95,6 +96,8 @@ class PlayThroughContext {
 export class MidiFileGenerator {
     private static readonly _defaultDurationDead: number = 30;
     private static readonly _defaultDurationPalmMute: number = 80;
+    private static readonly _staccatoDurationDivisor: number = 2;
+    private static readonly _staccatissimoDurationDivisor: number = 3;
     private static readonly _fullExpression: number = 127;
 
     private readonly _score: Score;
@@ -1211,8 +1214,17 @@ export class MidiFileGenerator {
             durationWithEffects.letRingEnd = durationWithEffects.noteOnly;
             return durationWithEffects;
         }
-        if (note.isStaccato) {
-            durationWithEffects.noteOnly = (beatPlayDuration / 2) | 0;
+        let staccatoDivisor = 0;
+        switch (note.staccato) {
+            case StaccatoType.Staccato:
+                staccatoDivisor = MidiFileGenerator._staccatoDurationDivisor;
+                break;
+            case StaccatoType.Staccatissimo:
+                staccatoDivisor = MidiFileGenerator._staccatissimoDurationDivisor;
+                break;
+        }
+        if (staccatoDivisor > 0) {
+            durationWithEffects.noteOnly = (beatPlayDuration / staccatoDivisor) | 0;
             durationWithEffects.untilTieOrSlideEnd = durationWithEffects.noteOnly;
             durationWithEffects.letRingEnd = durationWithEffects.noteOnly;
             return durationWithEffects;

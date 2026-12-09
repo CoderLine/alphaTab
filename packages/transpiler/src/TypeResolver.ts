@@ -192,6 +192,7 @@ export default class TypeResolver {
      * ArrayBuffer generic.
      */
     private static readonly _typedArraySymbolNames: ReadonlySet<string> = new Set([
+        'Int8Array',
         'Uint8Array',
         'Int16Array',
         'Uint16Array',
@@ -319,8 +320,11 @@ export default class TypeResolver {
             return handleNullablePrimitive(cs.PrimitiveType.Object);
         }
 
-        // undefined -> nullable object
-        if ((tsType.flags & ts.TypeFlags.Undefined) === ts.TypeFlags.Undefined) {
+        // undefined or null -> nullable object
+        if (
+            (tsType.flags & ts.TypeFlags.Undefined) === ts.TypeFlags.Undefined ||
+            (tsType.flags & ts.TypeFlags.Null) === ts.TypeFlags.Null
+        ) {
             const undefinedType = handleNullablePrimitive(cs.PrimitiveType.Object);
             undefinedType.isNullable = true;
             return undefinedType;
@@ -810,14 +814,6 @@ export default class TypeResolver {
             reference: externalModule + symbolName,
             typeArguments: typeArguments
         } as cs.TypeReference;
-
-        if (symbolName === 'Int8Array' && this.isNodeEmitted(node)) {
-            this._ctx.addNodeDiagnostics(
-                node,
-                'Int8Array is not supported. The C# runtime has no Int8Array class. Use Uint8Array or a custom sbyte[] wrapper instead.',
-                ts.DiagnosticCategory.Error
-            );
-        }
 
         // Typed arrays (Int8Array, ..., DataView) wrap an ArrayBuffer that
         // does not exist as a generic on the target type.

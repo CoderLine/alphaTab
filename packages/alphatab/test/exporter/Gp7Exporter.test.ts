@@ -11,6 +11,7 @@ import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -221,6 +222,80 @@ describe('Gp7ExporterTest', () => {
 
     it('gp7-lyrics-null', async () => {
         await testRoundTripEqual('guitarpro7/lyrics-null.gp', null);
+    });
+
+    it('gp8-accentuations', async () => {
+        await testRoundTripEqual('guitarpro8/accentuations.gp', null);
+    });
+
+    function readGpif(exported: Uint8Array): XmlDocument {
+        const zip = new ZipReader(ByteBuffer.fromBuffer(exported), new Settings().importer.maxDecodingBufferSize);
+        const entry = zip.read().find(e => e.fileName === 'score.gpif')!;
+        const doc = new XmlDocument();
+        doc.parse(IOHelper.toString(entry.data, 'utf-8'));
+        return doc;
+    }
+
+    function readTrackLyrics(exported: Uint8Array): XmlNode {
+        return readGpif(exported)
+            .firstElement!.findChildElement('Tracks')!
+            .findChildElement('Track')!
+            .findChildElement('Lyrics')!;
+    }
+
+    it('lyrics-text-roundtrip', () => {
+        const expected = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "[Chorus]Joy to re-ceive love_ _ end"
+            C4 D4 E4 F4 | G4 A4 B4 C5
+        `);
+        const exported = exportGp7(expected);
+        const beatLines = readGpif(exported)
+            .firstElement!.findChildElement('Beats')!
+            .getElementsByTagName('Beat')
+            .map(b => b.findChildElement('Lyrics'))
+            .filter(l => l !== null)
+            .map(l => l!.getElementsByTagName('Line')[0].innerText);
+        expect(beatLines).toEqual(['Joy', 'to', 're-', 'ceive', 'love_', '_', 'end']);
+        expect(readTrackLyrics(exported).getAttribute('dispatched')).toBe('true');
+
+        // the text produces the beat lyrics: the text with its comment is kept
+        const actual = prepareImporterWithBytes(exported).readScore();
+        const verse = actual.tracks[0].staves[0].lyrics![0];
+        expect(verse.text).toBe('[Chorus]Joy to re-ceive love_ _ end');
+        expect(verse.getConnector(2)).toBe(LyricsConnector.Hyphen);
+        expect(verse.getConnector(4)).toBe(LyricsConnector.Extender);
+    });
+
+    it('lyrics-escapes-roundtrip', () => {
+        // lyric syntax: a\b, x~y (literal tilde), d‿e (elision)
+        const expected = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "a\\\\\\\\b x\\\\~y d~e"
+            C4 D4 E4 F4
+        `);
+        const verse = expected.tracks[0].staves[0].lyrics![0];
+        expect([verse.getSyllable(0), verse.getSyllable(1), verse.getSyllable(2)]).toEqual(['a\\b', 'x~y', 'd‿e']);
+
+        // Guitar Pro has no escapes: the characters are written as they are
+        const exported = exportGp7(expected);
+        const text = readTrackLyrics(exported).getElementsByTagName('Text', true)[0].innerText;
+        expect(text).toBe('a\\b x~y d‿e');
+
+        const actual = prepareImporterWithBytes(exported).readScore().tracks[0].staves[0].lyrics![0];
+        expect(actual.text).toBe('a\\\\b x\\~y d‿e');
+        expect([actual.getSyllable(0), actual.getSyllable(1), actual.getSyllable(2)]).toEqual(['a\\b', 'x~y', 'd‿e']);
+    });
+
+    it('lyrics-negative-offset', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "Do Re"
+            C4 D4 E4 F4
+        `);
+        score.tracks[0].staves[0].lyrics![0].startBar = -1;
+        const lyrics = readTrackLyrics(exportGp7(score));
+        expect(lyrics.getElementsByTagName('Offset', true)[0].innerText).toBe('0');
     });
 
     it('gp8', async () => {
@@ -828,5 +903,61 @@ describe('Gp7ExporterTest', () => {
         expect(actualInstrumentSet.elements.length).toBe(expectedInstrumentSet.elements.length);
 
         // await TestPlatform.saveFile('test-data/exporter/articulations.exported.gp', exported);
+    });
+
+    function readTuningFlags(exported: Uint8Array): boolean[] {
+        const settings = new Settings();
+        const zip = new ZipReader(ByteBuffer.fromBuffer(exported), settings.importer.maxDecodingBufferSize).read();
+        const gpif = IOHelper.toString(zip.find(e => e.fileName === 'score.gpif')!.data, settings.importer.encoding);
+        const xml = new XmlDocument();
+        xml.parse(gpif);
+
+        const flags: boolean[] = [];
+        for (const track of xml.findChildElement('GPIF')!.findChildElement('Tracks')!.childElements()) {
+            const staffProps = track
+                .findChildElement('Staves')!
+                .findChildElement('Staff')!
+                .findChildElement('Properties')!;
+            let tuningFlat = false;
+            let flat = false;
+            for (const prop of staffProps.childElements()) {
+                const name = prop.getAttribute('name');
+                if (name === 'Tuning') {
+                    flat = prop.findChildElement('Flat') !== null;
+                } else if (name === 'TuningFlat') {
+                    tuningFlat = true;
+                }
+            }
+            // both are written together
+            expect(tuningFlat).toBe(flat);
+            flags.push(flat);
+        }
+        return flags;
+    }
+
+    it('tuning-alteration', async () => {
+        const expected = (await loadScore('guitarpro8/tuning-alteration.gp'))!;
+        const exported = exportGp7(expected);
+
+        // tunings without accidentals keep the flat preference
+        expect(readTuningFlags(exported)).toEqual([false, true, false, true]);
+
+        const actual = prepareImporterWithBytes(exported).readScore();
+        for (let i = 0; i < expected.tracks.length; i++) {
+            const expectedTuning = expected.tracks[i].staves[0].stringTuning;
+            const actualTuning = actual.tracks[i].staves[0].stringTuning;
+            expect(actualTuning.pitches.map(p => p.toString())).toEqual(
+                expectedTuning.pitches.map(p => p.toString())
+            );
+        }
+    });
+
+    it('tuning-alteration-mixed', async () => {
+        // Guitar Pro has one preference per tuning: mixed spellings are written with flats
+        const score = ScoreLoader.loadAlphaTex('\\tuning (D#4 Bb3 Gb3 C#3 Ab2 Eb2) . 0.6');
+        expect(readTuningFlags(exportGp7(score))).toEqual([true]);
+
+        const sharp = ScoreLoader.loadAlphaTex('\\tuning (D#4 A#3 F#3 C#3 G#2 D#2) . 0.6');
+        expect(readTuningFlags(exportGp7(sharp))).toEqual([false]);
     });
 });

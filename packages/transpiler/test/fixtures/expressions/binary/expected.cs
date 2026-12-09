@@ -44,7 +44,7 @@ namespace AlphaTab
         public double Mask(double a, double m)
         {
             double x = a;
-            x = (double)((unchecked((int)(long)(x))) & (m));
+            x = (double)((unchecked((int)(long)(x))) & (unchecked((int)(long)(m))));
             x = (double)((unchecked((int)(long)(x))) | (16));
             x = (double)((unchecked((int)(long)(x))) ^ (255));
             x = (double)((unchecked((int)(long)(x))) << (2));

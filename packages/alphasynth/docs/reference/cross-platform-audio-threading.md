@@ -59,7 +59,7 @@ seek/stop/pause are ignored.
 ## Native Ring Sink (C#, Kotlin)
 
 `SpscAudioSink` (`packages/csharp/src/AlphaTab/AlphaSynth/Platform/`,
-`packages/kotlin/src/android/src/main/java/alphaTab/alphaSynth/platform/`) is the native
+`packages/kotlin/src/core/src/main/java/alphaTab/alphaSynth/platform/`) is the native
 `ISynthAudioSink`: a single-producer single-consumer ring. Only the synthesis
 thread writes; only the audio callback reads. No locks: volatile loads/stores of
 absolute frame counters, plus two lock-free queues.
@@ -157,11 +157,12 @@ traffic.
 
 ## Kotlin (JVM / Android)
 
-Code: `packages/kotlin/src/android/src/main/java/alphaTab/alphaSynth/platform/`
-(package `alphaTab.alphaSynth.platform`, plain JVM) and its `android/` subfolder
+Code: `packages/kotlin/src/core/src/main/java/alphaTab/alphaSynth/platform/`
+(package `alphaTab.alphaSynth.platform`, plain JVM, in `alphaTab-core`) and
+`packages/kotlin/src/android/src/main/java/alphaTab/alphaSynth/platform/android/`
 (`alphaTab.alphaSynth.platform.android`, needs the Android SDK);
-`packages/kotlin/src/android/src/test/java/alphaTab/alphaSynth/platform/`
-(JUnit 4, run as Android host unit tests).
+`packages/kotlin/src/core/src/test/java/alphaTab/alphaSynth/platform/`
+(JUnit 4, run by the core's `check`).
 
 ### Threading Model
 | Role | Implementation |

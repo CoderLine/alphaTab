@@ -61,6 +61,29 @@ export abstract class LineBarRenderer extends BarRendererBase {
     public abstract get heightLineCount(): number;
     public abstract get drawnLineCount(): number;
 
+    /**
+     * The lines one staff row spans. Staff-sized glyphs (header bar lines, repeat dots, dead-slapped crosses) are
+     * laid out in the first row, so they do not depend on the height of renderers with several rows.
+     */
+    public get staffRowLineCount(): number {
+        return this.heightLineCount;
+    }
+
+    /**
+     * The number of staff rows stacked in the bar. Bar-level glyphs of a row (time signatures, repeat dots) are
+     * written in front of every row.
+     */
+    public get staffRowCount(): number {
+        return 1;
+    }
+
+    /**
+     * The vertical offset of the staff row with the given index from the first row.
+     */
+    public getStaffRowOffset(_index: number): number {
+        return 0;
+    }
+
     protected get topGlyphOverflow() {
         return 0;
     }
@@ -86,7 +109,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
     }
 
     protected updateFirstLineY() {
-        const fullLineHeight = this.lineOffset * (this.heightLineCount - 1);
+        const fullLineHeight = this.lineOffset * (this.staffRowLineCount - 1);
         const actualLineHeight = this.drawnLineCount === 0 ? 0 : (this.drawnLineCount - 1) * this.lineOffset;
         const lineYOffset = this.smuflMetrics.staffLineThickness / 2;
 
@@ -1356,6 +1379,17 @@ export abstract class LineBarRenderer extends BarRendererBase {
         return this.smuflMetrics.beamThickness;
     }
 
+    /**
+     * The vertical space the given number of beams take from the stem end, each beam with the gap to the next one.
+     */
+    public getBeamsHeightForCount(barCount: number, isGrace: boolean): number {
+        if (barCount <= 0) {
+            return 0;
+        }
+        const scaleMod: number = isGrace ? EngravingSettings.GraceScale : 1;
+        return barCount * (this.beamSpacing + this.beamThickness) * scaleMod;
+    }
+
     protected ensureBeamDrawingInfo(h: BeamingHelper, direction: BeamDirection): void {
         if (h.hasDrawingInfo(direction)) {
             return;
@@ -1411,8 +1445,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             const restBeats = h.restBeats;
             if (restBeats && restBeats.length > 0) {
                 // space needed for the bars, rests need to be below them
-                const scaleMod: number = h.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1;
-                barSpacing = barCount * (this.beamSpacing + this.beamThickness) * scaleMod;
+                barSpacing = this.getBeamsHeightForCount(barCount, h.graceType !== GraceType.None);
             }
 
             if (restBeats) {

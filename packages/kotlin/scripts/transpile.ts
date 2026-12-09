@@ -1,13 +1,13 @@
 import createEmit from '@coderline/alphatab-transpiler/src/kotlin/KotlinEmitter';
 import transpiler from '@coderline/alphatab-transpiler/src/TranspilerBase';
-import { androidSourceSets, generateCollections } from './generateCollections';
+import { coreSourceSets, generateCollections } from './generateCollections';
 
 // The transpiler exits the process when it is done; the collections are generated from its output.
 transpiler(
     [
         {
             name: 'Kotlin',
-            emit: createEmit(androidSourceSets.mainGenerated, androidSourceSets.testGenerated)
+            emit: createEmit(coreSourceSets.mainGenerated, coreSourceSets.testGenerated)
         },
         {
             name: 'Kotlin collections',

@@ -3,6 +3,7 @@ package alphaTab.platform.android
 import alphaTab.alphaSynth.platform.SpscAudioSink
 import alphaTab.alphaSynth.platform.android.AudioTrackSynthOutput
 import alphaTab.alphaSynth.player.SynthOutputDevice
+import alphaTab.platform.jvm.ISynthAudioDevice
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager

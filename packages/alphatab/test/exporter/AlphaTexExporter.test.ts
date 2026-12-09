@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
 import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
 import { AlphaTexErrorWithDiagnostics } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { StaffPlacement, SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
+import { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
@@ -12,6 +12,8 @@ import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
 import { TestPlatform } from 'test/TestPlatform';
+import { describe, expect, it } from 'vitest';
+
 describe('AlphaTexExporterTest', () => {
     async function loadScore(name: string): Promise<Score | null> {
         const data = await TestPlatform.loadFile(`test-data/${name}`);
@@ -227,6 +229,34 @@ describe('AlphaTexExporterTest', () => {
         await testRoundTripFolderEqual('visual-tests/special-tracks');
     });
 
+    it('visual-tabledit', async () => {
+        const files: string[] = await TestPlatform.listDirectory('test-data/visual-tests/tabledit');
+        for (const file of files.filter(f => !f.endsWith('.png'))) {
+            // alphaTex cannot express dynamics without a shown marking; it ties a note to an earlier note of its
+            // own voice, which loses a tie from another voice or takes the fret of another note
+            await testRoundTripEqual(
+                `visual-tests/tabledit/${file}`,
+                file === 'voices-ties.tef' ? ['showdynamics', 'istiedestination', 'fret'] : ['showdynamics']
+            );
+        }
+    });
+
+    it('importer-tabledit', async () => {
+        const files: string[] = await TestPlatform.listDirectory('test-data/tabledit');
+        for (const file of files) {
+            // alphaTex cannot express dynamics without a shown marking, nor forced line breaks; it puts
+            // percussion notes on a line, the 8 lines of a TablEdit drum tab have none in alphaTab; it ties a note
+            // to an earlier note of its own voice, which loses a tie from another voice or takes another fret
+            const ignored = ['showdynamics', 'linebreaks'];
+            if (file === 'drums.tef') {
+                ignored.push('string');
+            } else if (file === 'voices-ties.tef') {
+                ignored.push('istiedestination', 'fret');
+            }
+            await testRoundTripEqual(`tabledit/${file}`, ignored);
+        }
+    });
+
     it('gp4-to-alphaTex', async () => {
         await testRoundTripEqual(`guitarpro4/fade-to-black.gp4`);
     });
@@ -297,6 +327,23 @@ describe('AlphaTexExporterTest', () => {
         ComparisonHelpers.alphaTexExportRoundtripEqual('accidental-mode-only-when-needed', reimported, score);
     });
 
+    it('tuning-spellings', () => {
+        const score = ScoreLoader.loadAlphaTex('\\tuning (D#4 Bb3 Gb3 C#3 Ab2 Eb2) . 0.6');
+        const exported = exportAlphaTex(score);
+        expect(exported).toContain('\\tuning (D#4 Bb3 Gb3 C#3 Ab2 Eb2)');
+
+        const reimported = ScoreLoader.loadAlphaTex(exported);
+        const tuning = reimported.tracks[0].staves[0].stringTuning;
+        expect(tuning.pitches.map(p => p.toString())).toEqual(['D#4', 'Bb3', 'Gb3', 'C#3', 'Ab2', 'Eb2']);
+        ComparisonHelpers.alphaTexExportRoundtripEqual('tuning-spellings', reimported, score);
+    });
+
+    it('tuning-values-use-flats', () => {
+        const score = ScoreLoader.loadAlphaTex('\\tuning (E4 B3 G3 D3 A2 E2) . 0.6');
+        score.tracks[0].staves[0].stringTuning.tunings = [63, 58, 54, 49, 44, 39];
+        expect(exportAlphaTex(score)).toContain('\\tuning (Eb4 Bb3 Gb3 Db3 Ab2 Eb2)');
+    });
+
     it('staff-display', () => {
         const score = ScoreLoader.loadAlphaTex(
             '\\track \\staff {score tabs} \\tuning (E4 B3 G3 D3 A2 E2) 3.3.4 3.3 3.3 3.3 | 3.3 3.3 3.3 3.3 | 3.3 3.3 3.3 3.3'
@@ -331,5 +378,22 @@ describe('AlphaTexExporterTest', () => {
 
         const reimported = ScoreLoader.loadAlphaTex(exportAlphaTex(score));
         ComparisonHelpers.alphaTexExportRoundtripEqual('staff-display', reimported, score);
+    });
+
+    it('staff-display-numbered-notes', () => {
+        const score = ScoreLoader.loadAlphaTex('\\track \\staff {numbered} C4 | \\track \\staff {numbered} C4');
+        score.stylesheet.numberedConfig.notes = NumberedNoteMode.SingleNote;
+        score.tracks[1].staves[0].numberedConfig = { notes: NumberedNoteMode.AllNotes };
+
+        const exported = exportAlphaTex(score)
+            .split('\n')
+            .map(l => l.trim())
+            .join(' ');
+
+        expect(exported).toContain('\\defaultStaffDisplay numbered { notes SingleNote }');
+        expect(exported).toContain('\\staffDisplay numbered { notes AllNotes }');
+
+        const reimported = ScoreLoader.loadAlphaTex(exportAlphaTex(score));
+        ComparisonHelpers.alphaTexExportRoundtripEqual('staff-display-numbered-notes', reimported, score);
     });
 });

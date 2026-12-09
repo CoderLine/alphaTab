@@ -155,6 +155,14 @@ export class EngravingSettings {
     public legerLineExtension = 0;
 
     /**
+     * The thickness of the lyric extender line which shows that a syllable is held over several notes.
+     * With `0` (default) the line follows the lyrics font: 1/16 of its size, about the weight of a text
+     * underline, so it matches the syllables it extends instead of the staff lines.
+     * @since 1.10.0
+     */
+    public lyricLineThickness = 0;
+
+    /**
      * The thickness of the dashed line used for an octave line
      * @smufl 1.4
      */
@@ -319,7 +327,7 @@ export class EngravingSettings {
         this.hairpinThickness = smufl.engravingDefaults.hairpinThickness * this.oneStaffSpace;
         this.legerLineExtension = smufl.engravingDefaults.legerLineExtension * this.oneStaffSpace;
         this.legerLineThickness = smufl.engravingDefaults.legerLineThickness * this.oneStaffSpace;
-        // unused lyricLineThickness
+        // lyricLineThickness stays 0 to follow the lyrics font, the SMuFL default is a staff-relative weight
         this.octaveLineThickness = smufl.engravingDefaults.octaveLineThickness * this.oneStaffSpace;
         this.pedalLineThickness = smufl.engravingDefaults.pedalLineThickness * this.oneStaffSpace;
         this.repeatBarlineDotSeparation = smufl.engravingDefaults.repeatBarlineDotSeparation * this.oneStaffSpace;
@@ -503,6 +511,7 @@ export class EngravingSettings {
 
         this.leftHandTabTieWidth = 2.2 * this.oneStaffSpace;
         this.numberedDashGlyphWidth = 1.5 * this.oneStaffSpace;
+        this.numberedChordNoteGap = 0.5 * this.oneStaffSpace;
         this.deadSlappedLineWidth = 0.25 * this.oneStaffSpace;
 
         this.simpleSlideWidth = 1.3 * this.oneStaffSpace;
@@ -827,6 +836,13 @@ export class EngravingSettings {
      */
     public stemFlagHeight: Map<Duration, number> = new Map<Duration, number>();
 
+    /**
+     * The vertical gap between the stacked numbers of a chord in numbered notation,
+     * measured between the octave dots of the lower and the higher number.
+     * @since 1.10.0
+     */
+    public numberedChordNoteGap = 0;
+
     // Idea: maybe we can encode and pack this large metadata into a more compact format (e.g. BSON or a custom binary blob?)
     // This metadata below is updated automatically from the bravura_metadata.json via npm script
 
@@ -927,6 +943,14 @@ export class EngravingSettings {
                 articMarcatoBelow: {
                     bBoxNE: [0.94, 0],
                     bBoxSW: [-0.004, -1.016]
+                },
+                articStaccatissimoAbove: {
+                    bBoxNE: [0.4, 1.172],
+                    bBoxSW: [0.004, -0.008]
+                },
+                articStaccatissimoBelow: {
+                    bBoxNE: [0.4, 0],
+                    bBoxSW: [0.004, -1.18]
                 },
                 articStaccatoAbove: {
                     bBoxNE: [0.336, 0.336],

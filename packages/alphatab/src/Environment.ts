@@ -10,6 +10,7 @@ import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { GpxImporter } from '@coderline/alphatab/importer/GpxImporter';
 import { MusicXmlImporter } from '@coderline/alphatab/importer/MusicXmlImporter';
 import type { ScoreImporter } from '@coderline/alphatab/importer/ScoreImporter';
+import { TablEditImporter } from '@coderline/alphatab/importer/TablEditImporter';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Font } from '@coderline/alphatab/model/Font';
@@ -24,10 +25,9 @@ import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCanvas';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
-import type {
-    IAlphaTabWorkerGlobalScope
-} from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
+import type { IAlphaTabWorkerGlobalScope } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { type BarRendererFactory, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
+import { articulationEffectInfo } from '@coderline/alphatab/rendering/effects/ArticulationEffectInfo';
 import { alternateEndingsEffectInfo } from '@coderline/alphatab/rendering/effects/AlternateEndingsEffectInfo';
 import { barNumberEffectInfo } from '@coderline/alphatab/rendering/effects/BarNumberEffectInfo';
 import { beatBarreEffectInfo } from '@coderline/alphatab/rendering/effects/BeatBarreEffectInfo';
@@ -37,6 +37,10 @@ import { chordsEffectInfo } from '@coderline/alphatab/rendering/effects/ChordsEf
 import { crescendoEffectInfo } from '@coderline/alphatab/rendering/effects/CrescendoEffectInfo';
 import { directionsEffectInfo } from '@coderline/alphatab/rendering/effects/DirectionsEffectInfo';
 import { dynamicsEffectInfo } from '@coderline/alphatab/rendering/effects/DynamicsEffectInfo';
+import {
+    hammerPullLabelEffectInfo,
+    slideLabelEffectInfo
+} from '@coderline/alphatab/rendering/effects/EffectSlurLabelEffectInfo';
 import { fadeEffectInfo } from '@coderline/alphatab/rendering/effects/FadeEffectInfo';
 import { fermataEffectInfo } from '@coderline/alphatab/rendering/effects/FermataEffectInfo';
 import { fingeringEffectInfo } from '@coderline/alphatab/rendering/effects/FingeringEffectInfo';
@@ -45,7 +49,10 @@ import { createGolpeEffectInfo } from '@coderline/alphatab/rendering/effects/Gol
 import { createHarmonicsEffectInfo } from '@coderline/alphatab/rendering/effects/HarmonicsEffectInfo';
 import { leftHandTapEffectInfo } from '@coderline/alphatab/rendering/effects/LeftHandTapEffectInfo';
 import { letRingEffectInfo } from '@coderline/alphatab/rendering/effects/LetRingEffectInfo';
-import { lyricsEffectInfo } from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
+import {
+    lyricsAboveEffectInfo,
+    lyricsBelowEffectInfo
+} from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
 import { markerEffectInfo } from '@coderline/alphatab/rendering/effects/MarkerEffectInfo';
 import { noteOrnamentEffectInfo } from '@coderline/alphatab/rendering/effects/NoteOrnamentEffectInfo';
 import { numberedBarKeySignatureEffectInfo } from '@coderline/alphatab/rendering/effects/NumberedBarKeySignatureEffectInfo';
@@ -60,7 +67,6 @@ import { createSlightNoteVibratoEffectInfo } from '@coderline/alphatab/rendering
 import { sustainPedalEffectInfo } from '@coderline/alphatab/rendering/effects/SustainPedalEffectInfo';
 import { tabWhammyEffectInfo } from '@coderline/alphatab/rendering/effects/TabWhammyEffectInfo';
 import { tapEffectInfo } from '@coderline/alphatab/rendering/effects/TapEffectInfo';
-import { hammerPullLabelEffectInfo, slideLabelEffectInfo } from '@coderline/alphatab/rendering/effects/EffectSlurLabelEffectInfo';
 import { tempoEffectInfo } from '@coderline/alphatab/rendering/effects/TempoEffectInfo';
 import { textEffectInfo } from '@coderline/alphatab/rendering/effects/TextEffectInfo';
 import { trillEffectInfo } from '@coderline/alphatab/rendering/effects/TrillEffectInfo';
@@ -406,6 +412,7 @@ export class Environment {
             new Gp7To8Importer(),
             new MusicXmlImporter(),
             new CapellaImporter(),
+            new TablEditImporter(),
             new AlphaTexImporter()
         ];
     }
@@ -469,6 +476,8 @@ export class Environment {
         //
         // Slash
         new SlashBarRendererFactory([
+            { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: tempoEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: tripletFeelEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: markerEffectInfo, mode: EffectBandMode.SharedTop },
@@ -478,12 +487,16 @@ export class Environment {
             { effect: beatTimerEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: chordsEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: alternateEndingsEffectInfo, mode: EffectBandMode.SharedTop, order: 1000 },
-            { effect: barNumberEffectInfo, mode: EffectBandMode.SharedTop, order: 2000 }
+            { effect: barNumberEffectInfo, mode: EffectBandMode.SharedTop, order: 2000 },
+            // closest to the staff of all note-attached bands
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop, order: 3000 }
         ]),
 
         //
         // Score (standard notation)
         new ScoreBarRendererFactory([
+            { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: capoEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: fermataEffectInfo, mode: EffectBandMode.SharedTop },
             { effect: beatBarreEffectInfo, mode: EffectBandMode.SharedTop },
@@ -537,16 +550,20 @@ export class Environment {
         //
         // Numbered
         new NumberedBarRendererFactory([
+            { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: numberedBarKeySignatureEffectInfo, mode: EffectBandMode.OwnedTop, order: 1000 },
             { effect: slideLabelEffectInfo, mode: EffectBandMode.OwnedTop },
-            { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop }
+            { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop },
+            // closest to the staff of all note-attached bands
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop, order: 3000 }
         ]),
 
         //
         // Tabs
         new TabBarRendererFactory([
-            { effect: lyricsEffectInfo, mode: EffectBandMode.SharedTop },
-
+            { effect: lyricsAboveEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: lyricsBelowEffectInfo, mode: EffectBandMode.OwnedBottom },
             { effect: tabWhammyEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: trillEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: wideBeatVibratoEffectInfo, mode: EffectBandMode.OwnedTop },
@@ -572,9 +589,10 @@ export class Environment {
                 mode: EffectBandMode.OwnedTop,
                 shouldCreate: staff => !staff.showStandardNotation
             },
-            // last = closest to the staff: H/P directly above the staff, sl. stacked above
+            // last = closest to the staff: articulations directly above the staff, H/P and sl. stacked above
             { effect: slideLabelEffectInfo, mode: EffectBandMode.OwnedTop },
             { effect: hammerPullLabelEffectInfo, mode: EffectBandMode.OwnedTop },
+            { effect: articulationEffectInfo, mode: EffectBandMode.OwnedTop },
 
             {
                 effect: createGolpeEffectInfo(GolpeType.Thumb),

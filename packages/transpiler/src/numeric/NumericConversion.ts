@@ -262,7 +262,10 @@ export class NumericConversion {
         return target;
     }
 
-    /** The value of a compound bit assignment: a shift count gets a plain integer cast, other values stay. */
+    /**
+     * The value of a compound bit assignment: a shift count gets a plain integer cast, other
+     * values ToInt32 unless they are the integer result of another bit operation.
+     */
     public static compoundBitValue(
         state: AstTransformer,
         value: cs.Expression,
@@ -271,7 +274,10 @@ export class NumericConversion {
         if (NumericKindAnalysis.isShiftAssignment(expression.operatorToken.kind)) {
             return NumericConversion.toInteger(state, value, false);
         }
-        return value;
+        if (state.context.numericKinds.isIntegerOperationResult(expression.right)) {
+            return value;
+        }
+        return NumericConversion.toInt32(state, value, true);
     }
 
     /**

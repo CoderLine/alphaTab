@@ -8,6 +8,8 @@ import type { HandlerRegistry } from '../HandlerRegistry';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
+import { NumericConversion } from '../numeric/NumericConversion';
+import { NumericKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode } from '../TransformerHelpers';
 import { getFamilyMapTypes, getNarrowingFilterTypes } from '../transforms/Calls';
 import * as Members from '../transforms/Members';
@@ -207,7 +209,9 @@ export const KotlinLanguage: LanguageDescriptor = {
                 if (!expr) {
                     return null;
                 }
-                call.arguments.push(expr);
+                // `fromValue` takes the `Double` of a number slot, also for a family value like a `getAt` read
+                const kind = t.context.numericKinds.operandKind(node.expression);
+                call.arguments.push(NumericConversion.widen(expr, kind, NumericKind.Double));
                 return call;
             }
             if (_isCastFromEnumToNumber(t, node)) {

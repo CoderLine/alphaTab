@@ -75,7 +75,7 @@ public class Binary
      */
     public fun mask(a: Double, m: Double): Double{
         var x: Double = a
-        x = (((x).toLong().toInt()) and (m)).toDouble()
+        x = (((x).toLong().toInt()) and ((m).toLong().toInt())).toDouble()
         x = (((x).toLong().toInt()) or (16)).toDouble()
         x = (((x).toLong().toInt()) xor (255)).toDouble()
         x = (((x).toLong().toInt()) shl (2)).toDouble()

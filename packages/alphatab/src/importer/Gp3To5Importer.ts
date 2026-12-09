@@ -1,3 +1,4 @@
+import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { ScoreImporter } from '@coderline/alphatab/importer/ScoreImporter';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
@@ -25,9 +26,11 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import type { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import type { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import type { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
@@ -89,7 +92,8 @@ export class Gp3To5Importer extends ScoreImporter {
         number,
         [KeySignature, KeySignatureType]
     >();
-    private _beatTextChunksByTrack: Map<number, string[]> = new Map<number, string[]>();
+    private _beatTextSyllablesByTrack: Map<number, Lyrics> = new Map<number, Lyrics>();
+    private _beatTextSyllables: Gp3To5BeatTextSyllable[] = [];
 
     private _directionLookup: Map<number, Direction[]> = new Map<number, Direction[]>();
     private _initialTempo: Automation | undefined;
@@ -101,6 +105,7 @@ export class Gp3To5Importer extends ScoreImporter {
 
     public readScore(): Score {
         this._directionLookup.clear();
+        this._beatTextSyllables = [];
 
         // backwards compat: if users provide a custom encoding use it, otherwise use the new special ANSI encoding setting
         if (this.settings.importer.encoding !== 'utf-8') {
@@ -202,8 +207,14 @@ export class Gp3To5Importer extends ScoreImporter {
 
         ModelUtils.consolidate(this._score);
         this._score.finish(this.settings);
-        if (this._lyrics && this._lyricsTrack >= 0) {
-            this._score.tracks[this._lyricsTrack].applyLyrics(this._lyrics);
+        if (this._lyricsTrack >= 0) {
+            this._score.tracks[this._lyricsTrack].staves[0].lyrics = GuitarProLyrics.withoutTrailingEmpty(this._lyrics);
+        }
+        for (const s of this._beatTextSyllables) {
+            const beat = s.beat;
+            beat.voice.bar.staff
+                .getOrAddVerse(beat.voice.index, 0, beat.voice.bar.index)
+                .setSyllableAt(beat, s.text, s.connector);
         }
         return this._score;
     }
@@ -338,10 +349,12 @@ export class Gp3To5Importer extends ScoreImporter {
         for (let i = 0; i < 5; i++) {
             const lyrics: Lyrics = new Lyrics();
             lyrics.startBar = IOHelper.readInt32LE(this.data) - 1;
-            lyrics.text = GpBinaryHelpers.gpReadStringInt(
-                this.data,
-                this._stringEncoding,
-                this.settings.importer.maxDecodingBufferSize
+            lyrics.text = GuitarProLyrics.toLyricSyntax(
+                GpBinaryHelpers.gpReadStringInt(
+                    this.data,
+                    this._stringEncoding,
+                    this.settings.importer.maxDecodingBufferSize
+                )
             );
             this._lyrics.push(lyrics);
         }
@@ -598,7 +611,7 @@ export class Gp3To5Importer extends ScoreImporter {
     /**
      * Guitar Pro 3-6 changes to a bass clef if any string tuning is below B1
      */
-    private static readonly _bassClefTuningThreshold = ModelUtils.parseTuning('B1')!.realValue;
+    private static readonly _bassClefTuningThreshold = ModelUtils.parsePitch('B1')!.pitch.value;
 
     public readTrack(): void {
         const newTrack: Track = new Track();
@@ -982,17 +995,16 @@ export class Gp3To5Importer extends ScoreImporter {
                 this.settings.importer.maxDecodingBufferSize
             );
             if (beatTextAsLyrics) {
-                const lyrics = new Lyrics();
-                lyrics.text = text.trim();
-                lyrics.finish(true);
-
-                // push them in reverse order to the store for applying them
-                // to the next beats being read
-                const beatLyrics: string[] = [];
-                for (let i = lyrics.chunks.length - 1; i >= 0; i--) {
-                    beatLyrics.push(lyrics.chunks[i]);
+                // the syllables go to this and the next singable beats, empty syllables are dropped
+                const parsed = new Lyrics();
+                parsed.text = GuitarProLyrics.toLyricSyntax(text.trim());
+                const syllables = new Lyrics();
+                for (let i = 0; i < parsed.syllableCount; i++) {
+                    if (parsed.getSyllable(i).length > 0) {
+                        syllables.setSyllable(syllables.syllableCount, parsed.getSyllable(i), parsed.getConnector(i));
+                    }
                 }
-                this._beatTextChunksByTrack.set(track.index, beatLyrics);
+                this._beatTextSyllablesByTrack.set(track.index, syllables);
             } else {
                 newBeat.text = text;
             }
@@ -1085,13 +1097,16 @@ export class Gp3To5Importer extends ScoreImporter {
             // 8096 - Force Tuplet Bracket
         }
 
-        if (
-            beatTextAsLyrics &&
-            !newBeat.isRest &&
-            this._beatTextChunksByTrack.has(track.index) &&
-            this._beatTextChunksByTrack.get(track.index)!.length > 0
-        ) {
-            newBeat.lyrics = [this._beatTextChunksByTrack.get(track.index)!.pop()!];
+        if (beatTextAsLyrics && !newBeat.isRest && this._beatTextSyllablesByTrack.has(track.index)) {
+            const syllables = this._beatTextSyllablesByTrack.get(track.index)!;
+            if (syllables.syllableCount > 0) {
+                this._beatTextSyllables.push({
+                    beat: newBeat,
+                    text: syllables.getSyllable(0),
+                    connector: syllables.getConnector(0)
+                });
+                syllables.removeSyllables(0, 1);
+            }
         }
     }
 
@@ -1614,7 +1629,7 @@ export class Gp3To5Importer extends ScoreImporter {
             note.vibrato = VibratoType.Slight;
         }
         note.isPalmMute = (flags2 & 0x02) !== 0;
-        note.isStaccato = (flags2 & 0x01) !== 0;
+        note.staccato = (flags2 & 0x01) !== 0 ? StaccatoType.Staccato : StaccatoType.None;
     }
 
     private static readonly _bendStep: number = 25;
@@ -1963,4 +1978,15 @@ interface Gp3To5MidiChannelInfo {
     reverb: number;
     phase: number;
     tremolo: number;
+}
+
+/**
+ * A syllable of a beat text read as lyrics, applied to its beat once the score is finished.
+ * @internal
+ * @record
+ */
+interface Gp3To5BeatTextSyllable {
+    beat: Beat;
+    text: string;
+    connector: LyricsConnector;
 }

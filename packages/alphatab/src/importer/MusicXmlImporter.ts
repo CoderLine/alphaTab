@@ -17,6 +17,8 @@ import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { Bar, BarLineStyle } from '@coderline/alphatab/model/Bar';
 import { Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
 import { Chord } from '@coderline/alphatab/model/Chord';
@@ -36,14 +38,16 @@ import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { Note, NoteStyle } from '@coderline/alphatab/model/Note';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
-import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import { Score } from '@coderline/alphatab/model/Score';
 import { Section } from '@coderline/alphatab/model/Section';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
 import { TremoloPickingEffect, TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
@@ -91,6 +95,18 @@ interface MusicXmlHarmonicGroup {
     type: HarmonicType;
     isBasePitch: boolean;
     hasTouchingPitch: boolean;
+}
+
+/**
+ * A lyric of a note, applied to its beat once the score is finished.
+ * @internal
+ * @record
+ */
+interface MusicXmlLyric {
+    beat: Beat;
+    line: number;
+    text: string;
+    connector: LyricsConnector;
 }
 
 /**
@@ -282,6 +298,10 @@ export class MusicXmlImporter extends ScoreImporter {
      * Used to only store custom bar numbers where the measure number differs from it.
      */
     private _nextBarNumber: number = 1;
+    private _lyricsCount: number = 0;
+    private _lyricsAboveCount: number = 0;
+    private _lyrics: MusicXmlLyric[] = [];
+    private _lyricsLineCount: number = 0;
 
     private _divisionsPerQuarterNote: number = 1;
     /**
@@ -308,8 +328,10 @@ export class MusicXmlImporter extends ScoreImporter {
         this._parseDom(dom);
         this._applySpans();
         this._applyDynamics();
+        this._applyLyricsPlacement();
         ModelUtils.consolidate(this._score);
         this._score.finish(this.settings);
+        this._applyLyrics();
         this._score.rebuildRepeatGroups();
 
         return this._score;
@@ -1948,6 +1970,7 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _parseStaffDetails(element: XmlNode, staff: Staff): void {
+        let pitches: SpelledPitch[] | null = null;
         for (const c of element.childElements()) {
             switch (c.localName) {
                 // case 'staff-type': Ignored
@@ -1956,7 +1979,10 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 // case 'line-detail': Not supported
                 case 'staff-tuning':
-                    this._parseStaffTuning(c, staff);
+                    if (pitches === null) {
+                        pitches = this._startStaffTuning(staff);
+                    }
+                    MusicXmlImporter._parseStaffTuning(c, pitches);
                     break;
                 case 'capo':
                     staff.capo = Number.parseInt(c.innerText, 10);
@@ -1964,15 +1990,28 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'staff-size': Not supported
             }
         }
+
+        if (pitches !== null) {
+            staff.stringTuning.pitches = pitches;
+        }
     }
 
-    private _parseStaffTuning(element: XmlNode, staff: Staff): void {
-        if (staff.stringTuning.tunings.length === 0) {
-            staff.showTablature = true;
-            staff.showStandardNotation = false;
-            staff.stringTuning.tunings = new Array<number>(staff.standardNotationLineCount).fill(0);
+    private _startStaffTuning(staff: Staff): SpelledPitch[] {
+        if (staff.stringTuning.pitches.length > 0) {
+            return staff.stringTuning.pitches.slice();
         }
 
+        staff.showTablature = true;
+        staff.showStandardNotation = false;
+        const pitches: SpelledPitch[] = [];
+        const lowestC = SpelledPitch.fromValue(0, true);
+        for (let i = 0; i < staff.standardNotationLineCount; i++) {
+            pitches.push(lowestC);
+        }
+        return pitches;
+    }
+
+    private static _parseStaffTuning(element: XmlNode, pitches: SpelledPitch[]): void {
         const line: number = Number.parseInt(element.getAttribute('line'), 10);
         let tuningStep: string = 'C';
         let tuningOctave: string = '';
@@ -1984,14 +2023,28 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 case 'tuning-alter':
                     tuningAlter = Number.parseFloat(c.innerText);
+                    tuningAlter = Number.isNaN(tuningAlter) ? 0 : tuningAlter | 0; // no microtones supported
                     break;
                 case 'tuning-octave':
                     tuningOctave = c.innerText;
                     break;
             }
         }
-        const tuning: number = ModelUtils.getTuningForText(tuningStep + tuningOctave) + tuningAlter;
-        staff.tuning[staff.tuning.length - line] = tuning;
+
+        // line 1 is the lowest string, the pitches start with the highest string
+        const index = pitches.length - line;
+        if (index < 0 || index >= pitches.length) {
+            return;
+        }
+
+        const natural = ModelUtils.parsePitch(tuningStep + tuningOctave);
+        if (natural === null) {
+            pitches[index] = SpelledPitch.fromValue(-1 + tuningAlter, true);
+        } else if (tuningAlter >= -2 && tuningAlter <= 2) {
+            pitches[index] = new SpelledPitch(natural.pitch.step, tuningAlter, natural.pitch.octave);
+        } else {
+            pitches[index] = SpelledPitch.fromValue(natural.pitch.value + tuningAlter, true);
+        }
     }
 
     private _parseClef(element: XmlNode, bar: Bar): void {
@@ -3654,30 +3707,147 @@ export class MusicXmlImporter extends ScoreImporter {
         newBeat.updateDurations();
     }
 
-    private _parseLyric(element: XmlNode, beat: Beat, track: Track) {
-        const info = this._indexToTrackInfo.get(track.index)!;
-        const index = info.getLyricLine(element.getAttribute('number', ''));
-        if (beat.lyrics === null) {
-            beat.lyrics = [];
+    private _applyLyricsPlacement() {
+        // the placement is per lyric, the stylesheet score-wide: above only if no lyric is below
+        if (this._lyricsCount > 0 && this._lyricsAboveCount === this._lyricsCount) {
+            this._score.stylesheet.lyricsPlacement = LyricsPlacement.Above;
         }
-        while (beat.lyrics.length <= index) {
-            beat.lyrics.push('');
+    }
+
+    private _parseLyric(element: XmlNode, beat: Beat, track: Track) {
+        this._lyricsCount++;
+        if (element.getAttribute('placement', '') === 'above') {
+            this._lyricsAboveCount++;
         }
 
+        const info = this._indexToTrackInfo.get(track.index)!;
+        const line = info.getLyricLine(element.getAttribute('number', ''));
+        this._lyricsLineCount = Math.max(this._lyricsLineCount, line + 1);
+
+        let text = '';
+        let hasText = false;
+        let isElided = false;
+        let connector = LyricsConnector.None;
+        let isExtended = false;
+        let isHeld = false;
         for (const c of element.childElements()) {
             switch (c.localName) {
-                // case 'syllabic' not supported
-                case 'text':
-                    if (beat.lyrics[index]) {
-                        beat.lyrics[index] += ` ${c.innerText}`;
-                    } else {
-                        beat.lyrics[index] = c.innerText;
+                case 'syllabic':
+                    switch (c.innerText) {
+                        case 'begin':
+                        case 'middle':
+                            connector = LyricsConnector.Hyphen;
+                            break;
+                        default:
+                            connector = LyricsConnector.None;
+                            break;
                     }
                     break;
+                case 'text':
+                    if (hasText && isElided) {
+                        text += '‿';
+                    }
+                    text += c.innerText;
+                    hasText = true;
+                    isElided = false;
+                    break;
                 case 'elision':
-                    beat.lyrics[index] += c.innerText;
+                    // the symbol of the file does not matter, the model marks elisions with U+203F
+                    isElided = true;
+                    break;
+                case 'extend':
+                    // a continued or stopped extend belongs to the syllable which started it,
+                    // its note is held with an empty syllable
+                    const type = c.getAttribute('type', 'start');
+                    if (type === 'start') {
+                        isExtended = true;
+                    } else {
+                        isHeld = true;
+                    }
                     break;
             }
+        }
+
+        // a held syllable inside a word keeps its hyphen
+        if (isExtended && connector === LyricsConnector.None) {
+            connector = LyricsConnector.Extender;
+        }
+        if (text.length > 0 || connector !== LyricsConnector.None || isHeld) {
+            this._lyrics.push({ beat, line, text, connector });
+        }
+    }
+
+    /**
+     * Puts the lyrics into one verse per lyric number, staff and voice; verses of a voice are ordered by the
+     * first appearance of their number in the part. Lyrics on rests are dropped as verses are only sung on
+     * notes; of several lyrics with the same number on one beat (chord notes included) the first one wins.
+     * An extend on the last syllable of a verse without a stop holds it up to the next rest.
+     */
+    private _applyLyrics() {
+        const verses = new Map<string, Lyrics>();
+        for (let line = 0; line < this._lyricsLineCount; line++) {
+            for (const lyric of this._lyrics) {
+                const beat = lyric.beat;
+                if (lyric.line !== line || !beat.isSingable) {
+                    continue;
+                }
+                const staff = beat.voice.bar.staff;
+                const key = `${staff.track.index}_${staff.index}_${beat.voice.index}_${line}`;
+                if (lyric.text.length === 0 && lyric.connector === LyricsConnector.None) {
+                    // a note continuing or stopping an extend holds the syllable which started it
+                    if (verses.has(key)) {
+                        const held = verses.get(key)!;
+                        if (held.getSyllableIndex(beat) >= held.syllableCount && MusicXmlImporter._isHolding(held)) {
+                            held.setSyllableAt(beat, '', LyricsConnector.None);
+                        }
+                    }
+                    continue;
+                }
+                let verse: Lyrics;
+                if (verses.has(key)) {
+                    verse = verses.get(key)!;
+                } else {
+                    verse = new Lyrics();
+                    verse.voice = beat.voice.index;
+                    verse.startBar = beat.voice.bar.index;
+                    verse.staff = staff;
+                    if (staff.lyrics === null) {
+                        staff.lyrics = [];
+                    }
+                    staff.lyrics!.push(verse);
+                    verses.set(key, verse);
+                }
+                if (verse.getSyllableAt(beat).length === 0 && verse.getConnectorAt(beat) === LyricsConnector.None) {
+                    verse.setSyllableAt(beat, lyric.text, lyric.connector);
+                }
+            }
+        }
+        for (const verse of verses.values()) {
+            MusicXmlImporter._holdLastSyllable(verse);
+        }
+    }
+
+    private static _isHolding(verse: Lyrics): boolean {
+        const start = verse.getRunStart(verse.syllableCount - 1);
+        return start >= 0 && verse.getConnector(start) === LyricsConnector.Extender;
+    }
+
+    private static _holdLastSyllable(verse: Lyrics) {
+        const last = verse.syllableCount - 1;
+        if (last < 0 || verse.getConnector(last) !== LyricsConnector.Extender) {
+            return;
+        }
+        let held: Beat | null = null;
+        let beat = verse.getBeat(last);
+        beat = beat === null ? null : beat.nextBeat;
+        while (beat !== null && !beat.isRest) {
+            if (beat.isSingable) {
+                held = beat;
+            }
+            beat = beat.nextBeat;
+        }
+        if (held !== null) {
+            verse.setSyllableAt(held, '', LyricsConnector.None);
         }
     }
 
@@ -3894,13 +4064,15 @@ export class MusicXmlImporter extends ScoreImporter {
                     note.accentuated = AccentuationType.Heavy;
                     break;
                 case 'staccato':
-                    note.isStaccato = true;
+                    note.staccato = StaccatoType.Staccato;
+                    break;
+                case 'staccatissimo':
+                    note.staccato = StaccatoType.Staccatissimo;
                     break;
                 case 'tenuto':
                     note.accentuated = AccentuationType.Tenuto;
                     break;
                 // case 'detached-legato': Not Supported
-                // case 'staccatissimo': Not Supported
                 // case 'spiccato': Not Supported
                 // case 'scoop': Not Supported
                 // case 'plop': Not Supported
@@ -4323,12 +4495,17 @@ export class MusicXmlImporter extends ScoreImporter {
             note.octave = 0;
             note.tone = 0;
         } else {
-            const value: number = octave * 12 + (ModelUtils.getToneForText(step)?.noteValue ?? 0);
+            const value: number = octave * 12 + MusicXmlImporter._stepSemitones(step);
             note.octave = (value / 12) | 0;
             note.tone = value - note.octave * 12;
         }
 
         return note;
+    }
+
+    private static _stepSemitones(step: string): number {
+        const s = step.length === 1 ? SpelledPitch.stepForLetter(step.charCodeAt(0)) : -1;
+        return s >= 0 ? SpelledPitch.stepSemitones(s) : 0;
     }
 
     private _parsePitch(element: XmlNode): Note {
@@ -4354,7 +4531,7 @@ export class MusicXmlImporter extends ScoreImporter {
         }
 
         semitones = semitones | 0; // no microtones supported
-        const value: number = octave * 12 + (ModelUtils.getToneForText(step)?.noteValue ?? 0) + semitones;
+        const value: number = octave * 12 + MusicXmlImporter._stepSemitones(step) + semitones;
         const note = new Note();
 
         note.octave = (value / 12) | 0;

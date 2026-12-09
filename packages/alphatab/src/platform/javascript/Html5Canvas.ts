@@ -29,7 +29,7 @@ export class Html5Canvas implements ICanvas {
         this._measureCanvas.style.width = '10px';
         this._measureCanvas.style.height = '10px';
         this._measureContext = this._measureCanvas.getContext('2d')!;
-        this._measureContext.textBaseline = 'hanging';
+        this._measureContext.textBaseline = 'alphabetic';
     }
 
     public destroy() {}
@@ -258,7 +258,12 @@ export class Html5Canvas implements ICanvas {
 
     public measureText(text: string): MeasuredText {
         const metrics = this._measureContext.measureText(text);
-        return new MeasuredText(metrics.width, metrics.actualBoundingBoxDescent + metrics.actualBoundingBoxAscent);
+        return new MeasuredText(
+            metrics.width,
+            metrics.actualBoundingBoxDescent + metrics.actualBoundingBoxAscent,
+            metrics.actualBoundingBoxAscent,
+            metrics.actualBoundingBoxDescent
+        );
     }
 
     public fillMusicFontSymbol(
