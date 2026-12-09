@@ -144,14 +144,15 @@ jobs:
       # JDK AOT cache (JEP 483/515) of the Kotlin compiler JVM. It does not cover classes loaded by Gradle's class
       # loaders, so on CI the compiler runs in its own Kotlin daemon; the project's gradle.properties keeps in-process.
       # Pull requests use a restored cache; other events record a missing one.
+      # the daemon fails to start on an empty argument, e.g. from a trailing space in the jvmargs
       - run: |
-          printf '%s\n' 'kotlin.compiler.execution.strategy=daemon' "kotlin.daemon.jvmargs=-Xmx2048M $AOT_OPTION" \
+          printf '%s\n' 'kotlin.compiler.execution.strategy=daemon' "kotlin.daemon.jvmargs=$JVM_ARGS" \
             >> "$GRADLE_USER_HOME/gradle.properties"
         env:
-          AOT_OPTION: >-
-            ${{ steps.kotlin-aot.outputs.cache-hit == 'true' && format('-XX:AOTCache={0}', env.KOTLIN_AOT_CACHE)
-            || github.event_name != 'pull_request' && format('-XX:AOTCacheOutput={0}', env.KOTLIN_AOT_CACHE)
-            || '' }}
+          JVM_ARGS: >-
+            ${{ steps.kotlin-aot.outputs.cache-hit == 'true' && format('-Xmx2048M -XX:AOTCache={0}', env.KOTLIN_AOT_CACHE)
+            || github.event_name != 'pull_request' && format('-Xmx2048M -XX:AOTCacheOutput={0}', env.KOTLIN_AOT_CACHE)
+            || '-Xmx2048M' }}
       - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/kotlin --include-workspace-root
       - run: npm run build-kotlin
       - run: npm run test-kotlin
