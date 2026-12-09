@@ -25,7 +25,7 @@ Two very different UIs move the same playhead: a chapter-marker list that jumps 
 ## Tick vs time
 
 - **`tickPosition`** — read or write the playhead in MIDI ticks. Ticks are model-accurate: bar 12 beat 2 sits at the same tick every time you load the score, regardless of tempo, count-in, or `playbackSpeed`. Use ticks when the UI reasons about score structure — jumping to a section, snapping to a beat, or persisting bookmarks.
-- **`timePosition`** — read or write the playhead in milliseconds of playback. Time is wall-clock: it advances with the audio and reflects any tempo changes and speed modifiers. Use time when the UI reasons about elapsed audio — a progress bar, an mm:ss readout, or synchronization with an external clock.
+- **`timePosition`** — read or write the playhead in milliseconds of the song's own time: the score's tempo changes divided by the playback speed. Use time when the UI reasons about elapsed song time — a progress bar or an mm:ss readout. With sync points the audio follows the recording, but `timePosition` stays song time; a backing track or external media is seeked in its own media time, which alphaTab maps from the tick through the sync points.
 
 `endTick` and `endTime` give the total length of the current MIDI in each unit. Divide the current value by the end to compute a normalized progress `0..1` for either kind of slider.
 

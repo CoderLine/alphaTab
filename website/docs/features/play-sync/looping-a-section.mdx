@@ -28,7 +28,7 @@ import * as Riffs from '@site/src/tex-riffs';
 
 Set `playbackRange` without `isLooping` to constrain playback to a section that plays once, then stops. Set `isLooping` without `playbackRange` to loop the entire score.
 
-In synthesizer mode the loop is seamless. In backing-track and external-media mode, alphaTab seeks the media back to the range start; in the modes that play the synthesizer with the media, the synthesizer waits until the media plays at the loop start, which leaves a short gap.
+While the synthesizer drives the time, the loop is seamless: in `EnabledSynthesizer`, and in the modes that play the synthesizer with a media while no media is present or [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) is `false`. While a backing track or video drives the time, alphaTab seeks the media back to the range start; with the synthesizer on, the synthesizer waits until the media plays at the loop start, which leaves a short gap.
 
 ## Converting bars to ticks
 

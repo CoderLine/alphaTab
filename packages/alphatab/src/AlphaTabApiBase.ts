@@ -169,6 +169,8 @@ export class AlphaTabApiBase<TSettings> {
     private _tracks: Track[] = [];
     private _actualPlayerMode: PlayerMode = PlayerMode.Disabled;
     private _isSynthesizerEnabled: boolean = false;
+    /** The resolved player mode whose preset the switches started from. */
+    private _switchPresetMode: PlayerMode = PlayerMode.Disabled;
     private _isMediaEnabled: boolean = true;
     private _synthesizerVolume: number = 1;
     private _mediaVolume: number = 1;
@@ -1711,8 +1713,11 @@ export class AlphaTabApiBase<TSettings> {
      *
      * Each change of {@link PlayerSettings.playerMode} sets it to the mode's value: `true` for
      * `EnabledSynthesizer`, `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`,
-     * `false` for `EnabledBackingTrack` and `EnabledExternalMedia`. It acts on alphaTab's built-in players;
-     * a custom player of a custom UI facade keeps its own behaviour.
+     * `false` for `EnabledBackingTrack` and `EnabledExternalMedia`; `EnabledAutomatic` counts as
+     * `EnabledSynthesizer` until a score with a backing track resolves it to `EnabledBackingTrack`. It reads
+     * the preset also before the player exists, and a value set then is kept when the player of that mode is
+     * created. It acts on alphaTab's built-in players; a custom player of a custom UI facade keeps its own
+     * behaviour.
      * @category Properties - Player
      * @since 1.10.0
      * @example
@@ -1737,10 +1742,12 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public get isSynthesizerEnabled(): boolean {
+        this._applySwitchPreset(this._resolvePlayerMode());
         return this._isSynthesizerEnabled;
     }
 
     public set isSynthesizerEnabled(value: boolean) {
+        this._applySwitchPreset(this._resolvePlayerMode());
         this._isSynthesizerEnabled = value;
         this._applyPlayerSwitches();
     }
@@ -1819,10 +1826,12 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public get isMediaEnabled(): boolean {
+        this._applySwitchPreset(this._resolvePlayerMode());
         return this._isMediaEnabled;
     }
 
     public set isMediaEnabled(value: boolean) {
+        this._applySwitchPreset(this._resolvePlayerMode());
         this._isMediaEnabled = value;
         this._applyPlayerSwitches();
     }
@@ -1925,6 +1934,30 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * Sets the switches to the preset of `mode` when it differs from the mode they started from, so
+     * a switch set before the player exists survives the creation of the player of the same mode.
+     */
+    private _applySwitchPreset(mode: PlayerMode): void {
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
+            this._isMediaEnabled = true;
+        }
+    }
+
+    /**
+     * The player mode the settings resolve to; `EnabledAutomatic` resolves by the backing track of the
+     * score and to `EnabledSynthesizer` while no score is loaded.
+     */
+    private _resolvePlayerMode(): PlayerMode {
+        const mode = this.settings.player.playerMode;
+        if (mode !== PlayerMode.EnabledAutomatic) {
+            return mode;
+        }
+        return this.score?.backingTrack?.rawAudioFile ? PlayerMode.EnabledBackingTrack : PlayerMode.EnabledSynthesizer;
+    }
+
+    /**
      * The media kind of a resolved player mode: 0 none, 1 backing track, 2 external media, -1 no player.
      */
     private _mediaKind(mode: PlayerMode): number {
@@ -1947,24 +1980,14 @@ export class AlphaTabApiBase<TSettings> {
      * @returns true if a new player was created, false if no player was created (includes destroy & reuse of the current one)
      */
     private _setupOrDestroyPlayer(): boolean {
-        let mode = this.settings.player.playerMode;
-        if (mode === PlayerMode.EnabledAutomatic) {
-            const score = this.score;
-            if (!score) {
-                return false;
-            }
-
-            if (score?.backingTrack?.rawAudioFile) {
-                mode = PlayerMode.EnabledBackingTrack;
-            } else {
-                mode = PlayerMode.EnabledSynthesizer;
-            }
+        if (this.settings.player.playerMode === PlayerMode.EnabledAutomatic && !this.score) {
+            return false;
         }
+        const mode = this._resolvePlayerMode();
 
         let newPlayer: IAlphaSynth | null = null;
         if (mode !== this._actualPlayerMode) {
-            this._isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
-            this._isMediaEnabled = true;
+            this._applySwitchPreset(mode);
             const kind = this._mediaKind(mode);
             if (
                 kind > 0 &&

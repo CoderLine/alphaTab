@@ -38,6 +38,16 @@ The `Score` model has two helpers for this shape: `applyFlatSyncPoints(list)` re
 
 After applying the list, call `api.updateSyncPoints()` to regenerate the internal midi-time mapping. Without that call, alphaTab keeps using the sync points that existed at load time.
 
+## Sync points in every mode {#every-mode}
+
+Sync points apply in every player mode, also in `EnabledSynthesizer`: the synthesizer plays the song in the timing of the recording, and the cursor, the audio, the events and the metronome follow the sync points. Set [`api.useSyncPoints`](/docs/reference/api/usesyncpoints) to `false` to play at the score's tempo instead; setting it to `true` again re-applies the score's sync points. The value also applies whenever alphaTab regenerates the MIDI. With `false`, `api.updateSyncPoints()` does nothing.
+
+```js
+api.useSyncPoints = false; // score tempo, ignore the recording's timing
+```
+
+[`api.timePosition`](/docs/reference/api/timeposition), `endTime` and `playerPositionChanged` stay the song's own time at the score tempo and the playback speed, also with sync points; the time of the recording is what a backing track or `IExternalMediaHandler` receives in `seekTo` and reports through `updatePosition`.
+
 ## Show it in code
 
 ```js
@@ -70,7 +80,7 @@ api.scoreLoaded.on((score) => {
 
 ## Where to look next
 
-- [Backing-track audio](backing-track-audio) — the mode that consumes sync points.
+- [Backing-track audio](backing-track-audio) — playing the recording the sync points describe.
 - [Video sync](video-sync) — the external-media variant that also relies on sync points.
 - [Media Sync Editor](/docs/guides/media-sync-editor) — the interactive editor that produces `FlatSyncPoint` lists against a waveform.
 - [`api.updateSyncPoints`](/docs/reference/api/updatesyncpoints) — the refresh call in the reference.

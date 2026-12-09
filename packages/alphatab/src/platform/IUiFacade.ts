@@ -90,7 +90,9 @@ export interface IUiFacade<TSettings> {
     createWorkerRenderer(): IScoreRenderer;
 
     /**
-     * Tells the UI layer to create a player worker for the synthesizer.
+     * Tells the UI layer to create the player of `PlayerMode.EnabledSynthesizer`, a player without media whose
+     * synthesizer plays the song (on a worker or thread where the platform has one). The API applies
+     * `isSynthesizerEnabled` to the built-in players after creation.
      * @returns
      */
     createWorkerPlayer(): IAlphaSynth | null;
@@ -106,21 +108,21 @@ export interface IUiFacade<TSettings> {
 
     /**
      * Tells the UI layer to create a player which can play backing tracks
-     * (`PlayerMode.EnabledBackingTrack` and `PlayerMode.EnabledBackingTrackWithSynthesizer`).
-     * For the latter the built-in facades create a player whose synthesizer plays the song with the
-     * backing track and load its sound font when the player is ready; a facade returning the plain
-     * backing-track player makes the backing track play without the synthesizer.
+     * (`PlayerMode.EnabledBackingTrack` and `PlayerMode.EnabledBackingTrackWithSynthesizer`, which are presets of
+     * the same player). The built-in facades create one player for both, whose synthesizer and backing track the
+     * API switches with `isSynthesizerEnabled` and `isMediaEnabled`, and load the synthesizer's sound font when the
+     * player is ready or the synthesizer is enabled; a custom player keeps its own behaviour.
      * @returns
      */
     createBackingTrackPlayer(): IAlphaSynth | null;
 
     /**
      * Tells the UI layer to create a player which follows an external media source
-     * (`PlayerMode.EnabledExternalMedia` and `PlayerMode.EnabledExternalMediaWithSynthesizer`). The
-     * media is controlled through the player's output, an `IExternalMediaSynthOutput`. For the
-     * latter the built-in facades create a player whose synthesizer plays the song with the media
-     * and load its sound font when the player is ready; a facade returning the plain player makes
-     * the media play without the synthesizer.
+     * (`PlayerMode.EnabledExternalMedia` and `PlayerMode.EnabledExternalMediaWithSynthesizer`, which are presets
+     * of the same player). The media is controlled through the player's output, an `IExternalMediaSynthOutput`.
+     * The built-in facades create one player for both, whose synthesizer and media the API switches with
+     * `isSynthesizerEnabled` and `isMediaEnabled`, and load the synthesizer's sound font when the player is ready
+     * or the synthesizer is enabled; a custom player keeps its own behaviour.
      * @since 1.10.0
      * @returns
      */

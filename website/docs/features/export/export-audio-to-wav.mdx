@@ -70,7 +70,7 @@ api.scoreLoaded.on(async () => {
 - `masterVolume`, `metronomeVolume` — mix knobs applied to the offline synth. Metronome defaults to `0`; enable it to bake the click into the render.
 - `playbackRange` — limit the export to a tick range. Omit for the whole song.
 - `trackVolume`, `trackTranspositionPitches` — per-track mix and pitch shift, keyed by track index. Applied on top of the score's own settings.
-- `useSyncPoints` — when `true`, the audio follows the sync points of the song, so it lines up with the backing track or video. Defaults to `false`: the score's own tempo map.
+- `useSyncPoints` — when `true`, the audio follows the sync points of the song, so it lines up with the backing track or video. Defaults to `false`: the score's own tempo map. To export what playback plays, set it to the value of [`api.useSyncPoints`](/docs/reference/api/usesyncpoints).
 
 ## Encode the chunks to WAV
 

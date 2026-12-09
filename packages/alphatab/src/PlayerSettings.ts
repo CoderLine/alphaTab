@@ -131,6 +131,22 @@ export enum PlayerOutputMode {
 
 /**
  * Lists the different modes how the internal alphaTab player (and related cursor behavior) is working.
+ * @remarks
+ * Each mode except `Disabled` picks the kind of player (synthesizer only, backing track, external media) and is a
+ * preset of the two runtime switches {@link AlphaTabApiBase.isSynthesizerEnabled} and
+ * {@link AlphaTabApiBase.isMediaEnabled}: each change of the resolved mode sets them to the mode's values, and they
+ * can be changed afterwards during playback, keeping the position and the play state.
+ *
+ * | Mode | Media | `isSynthesizerEnabled` | `isMediaEnabled` |
+ * |------|-------|------------------------|------------------|
+ * | `EnabledSynthesizer` | none | `true` | `true` (no effect) |
+ * | `EnabledBackingTrack` | backing track | `false` | `true` |
+ * | `EnabledExternalMedia` | external media | `false` | `true` |
+ * | `EnabledBackingTrackWithSynthesizer` | backing track | `true` | `true` |
+ * | `EnabledExternalMediaWithSynthesizer` | external media | `true` | `true` |
+ *
+ * Changing between the two modes of one media kind applies the preset to the existing player; other changes create
+ * a new player. Sync points apply in every mode ({@link AlphaTabApiBase.useSyncPoints}).
  * @public
  */
 export enum PlayerMode {
@@ -140,39 +156,44 @@ export enum PlayerMode {
     Disabled = 0,
     /**
      * The player functionality is enabled.
-     * If the loaded file provides a backing track, it is used for playback.
-     * If no backing track is provided, the midi synthesizer is used.
+     * If the loaded file provides a backing track, it is used for playback ({@link PlayerMode.EnabledBackingTrack}).
+     * If no backing track is provided, the midi synthesizer is used ({@link PlayerMode.EnabledSynthesizer}).
      */
     EnabledAutomatic = 1,
     /**
      * The player functionality is enabled and the synthesizer is used (even if a backing track is embedded in the file).
+     * @remarks
+     * Preset: synthesizer on, no media. With sync points the synthesizer plays the song in the timing they describe;
+     * `useSyncPoints = false` plays it at the score's tempo.
      */
     EnabledSynthesizer = 2,
     /**
      * The player functionality is enabled. If the input data model has no backing track configured, the player might not work as expected (as playback completes instantly).
+     * @remarks
+     * Preset: synthesizer off, the backing track plays and defines the time axis.
      */
     EnabledBackingTrack = 3,
     /**
      * The player functionality is enabled and an external audio/video source is used as time axis.
      * The related player APIs need to be used to update the current position of the external audio source within alphaTab.
+     * @remarks
+     * Preset: synthesizer off, the external media defines the time axis.
      */
     EnabledExternalMedia = 4,
     /**
      * The player functionality is enabled, the backing track of the file defines the time axis and plays,
      * and the synthesizer plays the song together with it.
      * @remarks
-     * The synthesizer follows the backing track: it plays each part of the song at the moment the backing track
-     * plays it, adapting its tempo to the backing track and the sync points. Cursor, positions and events are the
-     * same as with {@link PlayerMode.EnabledBackingTrack}. The synthesizer needs a sound font, which the built-in players load
-     * when the player is ready (`player.soundFont` on the web, the embedded default sound font on
-     * .NET and Android); until one is loaded only the backing track is heard. Master volume applies to both, track
-     * volume, mute and solo to the synthesizer, and the metronome can be heard; the count-in is skipped. Where the
-     * backing track offers device selection, the output device chosen through the API also applies to the
-     * synthesizer. A loop restart is not seamless: the synthesizer waits for the backing track to arrive at the loop
-     * start. A constant offset between the backing track and the song is expressed through the sync points.
+     * Preset: synthesizer on, the backing track plays and defines the time axis. The synthesizer plays each part of the
+     * song at the moment the backing track plays it, adapting its tempo to the backing track and the sync points;
+     * cursor, positions and events are the same as with {@link PlayerMode.EnabledBackingTrack}. The synthesizer needs a
+     * sound font, which the built-in players load when the player is ready (`player.soundFont` on the web, the embedded
+     * default sound font on .NET and Android); until one is loaded only the backing track is heard. While the backing
+     * track drives the time the metronome can be heard, the count-in is skipped and a loop restart waits for the
+     * backing track to arrive at the loop start.
      *
-     * Without a backing track in the file, the synthesizer plays the song on its own, in the timing the sync points
-     * describe, and cursor, positions and events follow it.
+     * Without a backing track in the file, or with {@link AlphaTabApiBase.isMediaEnabled} set to `false`, the
+     * synthesizer plays the song on its own in the timing the sync points describe, with count-in and seamless loops.
      * @since 1.10.0
      */
     EnabledBackingTrackWithSynthesizer = 5,
@@ -180,20 +201,18 @@ export enum PlayerMode {
      * The player functionality is enabled, an external audio/video source is used as time axis, and the synthesizer
      * plays the song together with it.
      * @remarks
-     * The external media is driven through the same APIs as with {@link PlayerMode.EnabledExternalMedia}, and cursor, positions
-     * and events are the same. The synthesizer follows the media's time: it plays each part of the song at the moment
-     * the media plays it, adapting its tempo to the media and the sync points. It needs a sound font, which the
-     * built-in players load when the player is ready (`player.soundFont` on the web, the embedded
-     * default sound font on .NET and Android); until one is loaded only the media is heard. Master volume applies to
-     * the media and the synthesizer, track volume, mute and solo to the synthesizer, and the metronome can be heard;
-     * the count-in is skipped. The synthesizer plays on the default output device unless one is chosen through the
-     * API. A loop restart is not seamless: the synthesizer waits for the media to arrive at the loop start. A
-     * constant offset between the media and the song is expressed through the sync points.
+     * Preset: synthesizer on, the external media defines the time axis. The external media is driven through the same
+     * APIs as with {@link PlayerMode.EnabledExternalMedia}, and cursor, positions and events are the same. The
+     * synthesizer plays each part of the song at the moment the media plays it, adapting its tempo to the media and the
+     * sync points. It needs a sound font, which the built-in players load when the player is ready
+     * (`player.soundFont` on the web, the embedded default sound font on .NET and Android); until one is loaded only the
+     * media is heard. While the media drives the time the metronome can be heard, the count-in is skipped and a loop
+     * restart waits for the media to arrive at the loop start.
      *
-     * While no `IExternalMediaHandler` is attached, the synthesizer plays the song on its own, in the timing the
-     * sync points describe, and cursor, positions and events follow it. An attached handler takes over at the current
-     * position: it is sought there and, during playback, started. A media that is paused or buffering holds the
-     * synthesizer.
+     * While no `IExternalMediaHandler` is attached, or with {@link AlphaTabApiBase.isMediaEnabled} set to `false`, the
+     * synthesizer plays the song on its own in the timing the sync points describe, with count-in and seamless loops.
+     * An attached handler takes over at the current position: it is sought there and, during playback, started. A
+     * media that is paused or buffering holds the synthesizer.
      * @since 1.10.0
      */
     EnabledExternalMediaWithSynthesizer = 6

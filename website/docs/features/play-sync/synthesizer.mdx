@@ -100,6 +100,33 @@ api.soundFontLoaded.on { Log.i("alphaTab", "SoundFont loaded") }
 api.loadSoundFont(context.assets.open("guitars.sf2").readBytes(), false)
 ```
 
+## Synthesizer and media switches {#switches}
+
+Two switches on the API decide what plays (since 1.10.0): [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled), whether the synthesizer plays the song, and [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled), whether the backing track or external media plays and drives the time; the second one matters only for a player with a media. The [player modes](/docs/reference/types/playermode) are presets of the two switches, and each change of the player mode sets them:
+
+| Player mode | `isSynthesizerEnabled` | `isMediaEnabled` |
+| --- | --- | --- |
+| `EnabledSynthesizer` | `true` | no media |
+| `EnabledBackingTrack`, `EnabledExternalMedia` | `false` | `true` |
+| `EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer` | `true` | `true` |
+
+`EnabledAutomatic` resolves to `EnabledBackingTrack` when the score has a backing track audio file and to `EnabledSynthesizer` otherwise. A switch set before the player exists keeps its value when the player is created. Switching during playback keeps the position and the play state.
+
+The time follows the media while it is present and enabled; otherwise it follows the audio the synthesizer has played, when the synthesizer is on and has a SoundFont; otherwise playback moves on the platform clock, silently. [`api.synthesizerVolume`](/docs/reference/api/synthesizervolume) sets the volume of everything the synthesizer plays, see [Master and monitoring volumes](master-and-monitoring-volumes).
+
+```js
+// Silence the synthesizer while playing; the position stays where it is.
+api.isSynthesizerEnabled = false;
+```
+
+```csharp
+api.IsSynthesizerEnabled = false;
+```
+
+```kotlin
+api.isSynthesizerEnabled = false
+```
+
 ## Up to version 1.9 {#history}
 
 Up to version 1.9, alphaTab's synthesizer was derived from [TinySoundFont](https://github.com/schellingb/TinySoundFont). A huge thanks to Bernhard Schelling and the TinySoundFont contributors, whose work made the first synthesizer possible. The [1.10 release notes](/docs/releases/release1_10#player) describe the new engine and what to check when upgrading.
@@ -112,3 +139,4 @@ Up to version 1.9, alphaTab's synthesizer was derived from [TinySoundFont](https
 - [Web Audio and AudioWorklet](web-audio-and-audioworklet), [NAudio (.NET)](naudio-net), [AudioTrack (Android)](audiotrack-android) — the audio outputs per platform.
 - [Export audio to WAV](/docs/features/export/export-audio-to-wav) — render the song offline with the same engine.
 - [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded) and [`player.soundFont`](/docs/reference/settings/player/soundfont).
+- [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled), [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) and [`PlayerMode`](/docs/reference/types/playermode).

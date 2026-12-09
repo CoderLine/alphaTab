@@ -28,6 +28,16 @@ Every practice tool starts with the same three-button transport. `play()`, `paus
 - **`stop()`** — halt playback and reset the tick position to the start of the score (or the start of `playbackRange` if one is set).
 - **`playPause()`** — toggle between the two states. Bind this to a single button or the spacebar.
 
+## Switching what plays {#switching}
+
+Switching [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) or [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) during playback keeps the position and the play state, and so does a change of `playerMode` between `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` or between `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`. Other mode changes create a new player. With both switches off, playback runs silently on the platform clock.
+
+```js
+api.isSynthesizerEnabled = false; // keeps playing, without the synthesizer
+```
+
+Seeks use the song's axes in every mode: [`tickPosition`](/docs/reference/api/tickposition) the song tick, [`timePosition`](/docs/reference/api/timeposition) the song time in milliseconds at the score tempo and the playback speed; alphaTab maps them to the time of a backing track or video through the sync points.
+
 ## Reacting to state changes
 
 The `playerStateChanged` event fires every time the player transitions between `PlayerState.Paused` and `PlayerState.Playing`, before `play()`, `pause()`, `playPause()` or `stop()` returns. Use it to swap the play icon for a pause icon, disable a seek control, or persist the transport state to your store. With a [count-in](count-in-and-metronome#detecting-the-count-in), it fires with `Playing` once more when the count-in ends.

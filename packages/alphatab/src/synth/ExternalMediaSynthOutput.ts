@@ -63,7 +63,8 @@ export interface IExternalMediaSynthOutput extends IBackingTrackSynthOutput {
 /**
  * The {@link IExternalMediaSynthOutput} of the external media player mode: forwards the
  * playback control to the attached {@link IExternalMediaHandler} and reports the media time it is
- * given. Seeks requested before a handler is attached are applied when it is attached.
+ * given. Seeks, the playback rate and the volume set before a handler is attached are applied when
+ * it is attached.
  * @internal
  */
 export class ExternalMediaSynthOutput implements IExternalMediaSynthOutput {
@@ -73,6 +74,10 @@ export class ExternalMediaSynthOutput implements IExternalMediaSynthOutput {
     private _seekPosition: number = 0;
 
     private _handler?: IExternalMediaHandler;
+    private _playbackRate: number = 1;
+    private _isPlaybackRateSet: boolean = false;
+    private _masterVolume: number = 1;
+    private _isMasterVolumeSet: boolean = false;
 
     public get handler(): IExternalMediaHandler | undefined {
         return this._handler;
@@ -83,6 +88,12 @@ export class ExternalMediaSynthOutput implements IExternalMediaSynthOutput {
             if (this._seekPosition !== 0) {
                 value.seekTo(this._seekPosition);
                 this._seekPosition = 0;
+            }
+            if (this._isPlaybackRateSet) {
+                value.playbackRate = this._playbackRate;
+            }
+            if (this._isMasterVolumeSet) {
+                value.masterVolume = this._masterVolume;
             }
         }
 
@@ -101,10 +112,12 @@ export class ExternalMediaSynthOutput implements IExternalMediaSynthOutput {
     }
 
     public get playbackRate(): number {
-        return this.handler?.playbackRate ?? 1;
+        return this.handler?.playbackRate ?? this._playbackRate;
     }
 
     public set playbackRate(value: number) {
+        this._playbackRate = value;
+        this._isPlaybackRateSet = true;
         const handler = this.handler;
         if (handler) {
             handler.playbackRate = value;
@@ -112,10 +125,12 @@ export class ExternalMediaSynthOutput implements IExternalMediaSynthOutput {
     }
 
     public get masterVolume(): number {
-        return this.handler?.masterVolume ?? 1;
+        return this.handler?.masterVolume ?? this._masterVolume;
     }
 
     public set masterVolume(value: number) {
+        this._masterVolume = value;
+        this._isMasterVolumeSet = true;
         const handler = this.handler;
         if (handler) {
             handler.masterVolume = value;

@@ -34,7 +34,15 @@ alphaTab treats both clicks as monitoring channels rather than settings — flip
 
 Both are floats in the `[0, 1]` range and can change at runtime. Wire them to a practice-mode toggle, a beginner switch, or a slider in your UI.
 
-The count-in also runs while the player plays silently because the SoundFont has not arrived yet; a SoundFont loaded during it joins when the count-in ends. In backing-track and external-media mode, playback starts at once and `countInVolume` has no effect. The metronome plays there only in the modes that play the synthesizer with the media (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`).
+The count-in also runs while the player plays silently because the SoundFont has not arrived yet; a SoundFont loaded during it joins when the count-in ends. While a backing track or video drives the time, playback starts at once and `countInVolume` has no effect. Whenever the synthesizer drives the time, the count-in plays: in `EnabledSynthesizer`, and in `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` while no media is present or [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) is `false`. The metronome plays whenever the synthesizer is on ([`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled)), also together with the media; in `EnabledBackingTrack` and `EnabledExternalMedia` the synthesizer is off and no clicks play.
+
+```js
+// Backing-track player: count in with the synthesizer, without the recording.
+api.isSynthesizerEnabled = true;
+api.isMediaEnabled = false;
+api.countInVolume = 1;
+api.play();
+```
 
 ## Detecting the count-in
 

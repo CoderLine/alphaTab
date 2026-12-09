@@ -22,7 +22,7 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
      */
     const tex = '\\tempo 120 . C4.4*4 | C4.4*4 | C4.4*4 . \\sync 0 0 1000 \\sync 2 0 5000';
 
-    function createApi(mode: PlayerMode): Promise<PlayerSwitchesTestFixture> {
+    function createApi(mode: PlayerMode, attach: boolean = true): Promise<PlayerSwitchesTestFixture> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = mode;
@@ -35,7 +35,9 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         api.renderScore(ScoreLoader.loadAlphaTex(tex, settings));
         return rendered.promise.then(() => {
             const fixture = new PlayerSwitchesTestFixture(api);
-            fixture.attachHandler();
+            if (attach) {
+                fixture.attachHandler();
+            }
             return fixture;
         });
     }
@@ -110,6 +112,53 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
             expect(f.handler.masterVolume).toBeCloseTo(0.5, 6);
             f.api.destroy();
         });
+    });
+
+    it('a-handler-attached-later-gets-the-media-volume-and-the-playback-rate', () => {
+        return createApi(PlayerMode.EnabledExternalMedia, false).then(f => {
+            f.api.masterVolume = 0.5;
+            f.api.mediaVolume = 0.5;
+            f.api.playbackSpeed = 0.75;
+            f.attachHandler();
+            expect(f.handler.masterVolume).toBeCloseTo(0.25, 6);
+            expect(f.handler.playbackRate).toBeCloseTo(0.75, 6);
+            f.api.destroy();
+        });
+    });
+
+    it('synthesizer-switch-reads-the-preset-and-an-explicit-set-before-the-player-exists', () => {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = PlayerMode.EnabledAutomatic;
+        const facade = new TestUiFacade();
+        facade.rootContainer.width = 1300;
+        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        expect(api.player).toBe(null);
+        expect(api.isSynthesizerEnabled).toBe(true);
+        expect(api.isMediaEnabled).toBe(true);
+        api.isSynthesizerEnabled = false;
+
+        const rendered = Promise.withResolvers<boolean>();
+        api.postRenderFinished.on(() => rendered.resolve(true));
+        api.renderScore(ScoreLoader.loadAlphaTex(tex, settings));
+        return rendered.promise.then(() => {
+            expect(api.actualPlayerMode).toBe(PlayerMode.EnabledSynthesizer);
+            expect(api.isSynthesizerEnabled).toBe(false);
+            const player = api.player;
+            expect(player).not.toBe(null);
+            api.destroy();
+        });
+    });
+
+    it('synthesizer-switch-reads-the-preset-of-the-configured-mode-before-the-player-exists', () => {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = PlayerMode.EnabledAutomatic;
+        const api = new AlphaTabApiBase<unknown>(new TestUiFacade(), settings);
+        expect(api.isSynthesizerEnabled).toBe(true);
+        api.settings.player.playerMode = PlayerMode.EnabledExternalMedia;
+        expect(api.isSynthesizerEnabled).toBe(false);
+        api.destroy();
     });
 });
 
