@@ -1,3 +1,4 @@
+import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
 import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import {
     GpifInstrumentArticulation,
@@ -9,6 +10,7 @@ import { GpifParser } from '@coderline/alphatab/importer/GpifParser';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
@@ -18,6 +20,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import type { XmlNode } from '@coderline/alphatab/xml/XmlNode';
 import { ZipReader } from '@coderline/alphatab/zip/ZipReader';
+import { FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
 import { TestPlatform } from 'test/TestPlatform';
@@ -74,6 +77,28 @@ describe('Gp7ExporterTest', () => {
             }
         }
     }
+
+    it('preserves independent note playback through Guitar Pro and alphaTex round trips', () => {
+        const original = ScoreLoader.loadAlphaTex(
+            ':4 0.6 (1.6{velocity 80 velocitygain -6 playbackstartoffset 24 playbackendoffset 24 playbackduration 0.75} 0.5{velocity 0}) ' +
+                '3.6{velocity 80 velocitygain 2.75 playbackstartoffset -24 playbackendoffset -24 playbackduration 1.5} r'
+        );
+        const expected = [
+            [40, 0, 960, 95],
+            [41, 984, 720, 56],
+            [43, 1896, 1440, 93]
+        ];
+        const imported = prepareImporterWithBytes(exportGp7(original)).readScore();
+        const fromGuitarPro = prepareImporterWithBytes(exportGp7(imported)).readScore();
+        const roundTripped = ScoreLoader.loadAlphaTex(new AlphaTexExporter().exportToString(fromGuitarPro));
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(roundTripped, null, handler).generate();
+        const actual = handler.midiEvents
+            .filter(e => e instanceof FlatNoteEvent)
+            .map(e => [e.key, e.tick, e.length, e.velocity]);
+        expect(actual).toEqual(expected);
+        expect(roundTripped.tracks[0].staves[0].bars[0].voices[0].beats[2].notes[0].playbackVelocityGain).toBe(2.75);
+    });
 
     // Note: we just test all our importer and visual tests to cover all features
 

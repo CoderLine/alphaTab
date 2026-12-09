@@ -29,7 +29,7 @@ import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
  * @internal
  */
 export class NoteSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["id", "accentuated", "bendtype", "bendstyle", "iscontinuedbend", "bendpoints", "fret", "string", "showstringnumber", "octave", "tone", "percussionarticulation", "isvisible", "islefthandtapped", "ishammerpullorigin", "isslurdestination", "harmonictype", "harmonicvalue", "isghost", "isletring", "ispalmmute", "isdead", "isstaccato", "staccato", "slideintype", "slideouttype", "vibrato", "istiedestination", "lefthandfinger", "righthandfinger", "trillvalue", "trillspeed", "istrillstart", "durationpercent", "accidentalmode", "dynamics", "ornament", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields(["id", "accentuated", "bendtype", "bendstyle", "iscontinuedbend", "bendpoints", "fret", "string", "showstringnumber", "octave", "tone", "percussionarticulation", "isvisible", "islefthandtapped", "ishammerpullorigin", "isslurdestination", "harmonictype", "harmonicvalue", "isghost", "isletring", "ispalmmute", "isdead", "isstaccato", "staccato", "slideintype", "slideouttype", "vibrato", "istiedestination", "lefthandfinger", "righthandfinger", "trillvalue", "trillspeed", "istrillstart", "durationpercent", "accidentalmode", "dynamics", "playbackvelocity", "playbackvelocitygain", "playbackstartoffset", "playbackdurationratio", "playbackendoffset", "ornament", "style"]);
     public static read(obj: Note, reader: IObjectReader): void {
         reader.readRecord(NoteSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -142,9 +142,24 @@ export class NoteSerializer {
                     obj.dynamics = JsonHelper.parseEnum<DynamicValue>(r.readValue(), DynamicValue)!;
                     return true;
                 case 36:
-                    obj.ornament = JsonHelper.parseEnum<NoteOrnament>(r.readValue(), NoteOrnament)!;
+                    obj.playbackVelocity = r.readValue() as number | null;
                     return true;
                 case 37:
+                    obj.playbackVelocityGain = r.readNumber();
+                    return true;
+                case 38:
+                    obj.playbackStartOffset = r.readNumber();
+                    return true;
+                case 39:
+                    obj.playbackDurationRatio = r.readNumber();
+                    return true;
+                case 40:
+                    obj.playbackEndOffset = r.readNumber();
+                    return true;
+                case 41:
+                    obj.ornament = JsonHelper.parseEnum<NoteOrnament>(r.readValue(), NoteOrnament)!;
+                    return true;
+                case 42:
                     if (r.isNullish()) {
                         obj.style = undefined;
                     }
@@ -225,9 +240,14 @@ export class NoteSerializer {
         w.numberField(33, obj.durationPercent);
         w.numberField(34, obj.accidentalMode as number);
         w.numberField(35, obj.dynamics as number);
-        w.numberField(36, obj.ornament as number);
+        w.valueField(36, obj.playbackVelocity);
+        w.numberField(37, obj.playbackVelocityGain);
+        w.numberField(38, obj.playbackStartOffset);
+        w.numberField(39, obj.playbackDurationRatio);
+        w.numberField(40, obj.playbackEndOffset);
+        w.numberField(41, obj.ornament as number);
         if (obj.style) {
-            w.field(37);
+            w.field(42);
             NoteStyleSerializer.write(obj.style, w);
         }
         obj.toJson(w);

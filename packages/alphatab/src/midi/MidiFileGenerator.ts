@@ -978,16 +978,24 @@ export class MidiFileGenerator {
             rasgueadoInfo == null && note.isStringed && note.string <= brushInfo.length
                 ? brushInfo[note.string - 1]
                 : 0;
-        const noteStart: number = beatStart + brushOffset;
+        const defaultNoteStart = beatStart + brushOffset;
+        const noteStart =
+            note.playbackStartOffset === 0
+                ? defaultNoteStart
+                : Math.max(Math.min(0, defaultNoteStart), Math.round(defaultNoteStart + note.playbackStartOffset));
         const noteDuration: MidiNoteDuration = this._getNoteDuration(note, beatDuration, tempoOnBeatStart);
-        noteDuration.untilTieOrSlideEnd -= brushOffset;
-        noteDuration.noteOnly -= brushOffset;
-        noteDuration.letRingEnd -= brushOffset;
+        const startOffset = note.playbackStartOffset === 0 ? brushOffset : noteStart - beatStart;
+        noteDuration.untilTieOrSlideEnd -= startOffset;
+        noteDuration.noteOnly -= startOffset;
+        noteDuration.letRingEnd -= startOffset;
         const velocity: number = MidiFileGenerator._getNoteVelocity(note);
         const channel: number = this._determineChannel(track, note);
         let initialBend: number = 0;
 
         const noteSoundDuration: number = Math.max(noteDuration.untilTieOrSlideEnd, noteDuration.letRingEnd);
+        if (velocity === 0 || noteSoundDuration <= 0) {
+            return;
+        }
 
         if (note.hasBend) {
             initialBend = MidiFileGenerator.getPitchWheel(note.bendPoints![0].value);
@@ -1007,8 +1015,8 @@ export class MidiFileGenerator {
         }
 
         // Rasgueado
-        if (note.beat.hasRasgueado) {
-            this._generateRasgueado(track, note, noteStart, noteKey, velocity, channel, rasgueadoInfo!);
+        if (rasgueadoInfo !== null) {
+            this._generateRasgueado(track, note, noteStart, noteKey, velocity, channel, rasgueadoInfo);
             // no further generation needed / supported
             return;
         }
@@ -1170,7 +1178,7 @@ export class MidiFileGenerator {
             ornamentDurationFactor = noteDuration / MidiUtils.QuarterTime;
         }
 
-        velocity -= MidiUtils.VelocityIncrement;
+        velocity = Math.max(1, velocity - MidiUtils.VelocityIncrement);
 
         let totalOrnamentDuration = 0;
         for (let i = 0; i < ornamentNoteKeys.length; i++) {
@@ -1191,42 +1199,15 @@ export class MidiFileGenerator {
         const defaultBeatDuration = MidiUtils.toTicks(note.beat.duration);
         durationWithEffects.beatDurationFactor = beatPlayDuration / defaultBeatDuration;
 
-        durationWithEffects.noteOnly = beatPlayDuration;
-        durationWithEffects.untilTieOrSlideEnd = beatPlayDuration;
-        durationWithEffects.letRingEnd = beatPlayDuration;
-        if (note.isDead) {
-            durationWithEffects.noteOnly = this._applyStaticDuration(
-                MidiFileGenerator._defaultDurationDead,
-                beatPlayDuration,
-                tempoOnBeatStart
-            );
-            durationWithEffects.untilTieOrSlideEnd = durationWithEffects.noteOnly;
-            durationWithEffects.letRingEnd = durationWithEffects.noteOnly;
-            return durationWithEffects;
-        }
-        if (note.isPalmMute) {
-            durationWithEffects.noteOnly = this._applyStaticDuration(
-                MidiFileGenerator._defaultDurationPalmMute,
-                beatPlayDuration,
-                tempoOnBeatStart
-            );
-            durationWithEffects.untilTieOrSlideEnd = durationWithEffects.noteOnly;
-            durationWithEffects.letRingEnd = durationWithEffects.noteOnly;
-            return durationWithEffects;
-        }
-        let staccatoDivisor = 0;
-        switch (note.staccato) {
-            case StaccatoType.Staccato:
-                staccatoDivisor = MidiFileGenerator._staccatoDurationDivisor;
-                break;
-            case StaccatoType.Staccatissimo:
-                staccatoDivisor = MidiFileGenerator._staccatissimoDurationDivisor;
-                break;
-        }
-        if (staccatoDivisor > 0) {
-            durationWithEffects.noteOnly = (beatPlayDuration / staccatoDivisor) | 0;
-            durationWithEffects.untilTieOrSlideEnd = durationWithEffects.noteOnly;
-            durationWithEffects.letRingEnd = durationWithEffects.noteOnly;
+        const shortDuration = this._getShortArticulationDuration(note, beatPlayDuration, tempoOnBeatStart);
+        durationWithEffects.noteOnly = MidiFileGenerator._adjustPlaybackDuration(
+            shortDuration ?? beatPlayDuration,
+            note.playbackDurationRatio,
+            note.playbackEndOffset
+        );
+        durationWithEffects.untilTieOrSlideEnd = durationWithEffects.noteOnly;
+        durationWithEffects.letRingEnd = durationWithEffects.noteOnly;
+        if (shortDuration !== null) {
             return durationWithEffects;
         }
         if (note.isTieOrigin) {
@@ -1295,7 +1276,7 @@ export class MidiFileGenerator {
                 }
             }
             if (lastLetRingBeat === note.beat) {
-                durationWithEffects.letRingEnd = beatPlayDuration;
+                durationWithEffects.letRingEnd = durationWithEffects.noteOnly;
             } else {
                 durationWithEffects.letRingEnd = letRingEnd;
             }
@@ -1303,6 +1284,26 @@ export class MidiFileGenerator {
             durationWithEffects.letRingEnd = durationWithEffects.untilTieOrSlideEnd;
         }
         return durationWithEffects;
+    }
+
+    private _getShortArticulationDuration(note: Note, beatDuration: number, tempo: number): number | null {
+        if (note.isDead) {
+            return this._applyStaticDuration(MidiFileGenerator._defaultDurationDead, beatDuration, tempo);
+        }
+        if (note.isPalmMute) {
+            return this._applyStaticDuration(MidiFileGenerator._defaultDurationPalmMute, beatDuration, tempo);
+        }
+        switch (note.staccato) {
+            case StaccatoType.Staccato:
+                return (beatDuration / MidiFileGenerator._staccatoDurationDivisor) | 0;
+            case StaccatoType.Staccatissimo:
+                return (beatDuration / MidiFileGenerator._staccatissimoDurationDivisor) | 0;
+        }
+        return null;
+    }
+
+    private static _adjustPlaybackDuration(duration: number, ratio: number, endOffset: number): number {
+        return ratio === 1 && endOffset === 0 ? duration : Math.round(duration * ratio + endOffset);
     }
 
     private _applyStaticDuration(duration: number, maximum: number, tempo: number): number {
@@ -1330,7 +1331,15 @@ export class MidiFileGenerator {
                 break;
         }
 
-        return MidiUtils.dynamicToVelocity(note.dynamics, adjustment);
+        const velocity = note.playbackVelocity ?? MidiUtils.dynamicToVelocity(note.dynamics, adjustment);
+        if (velocity === 0) {
+            return 0;
+        }
+
+        // MIDI synthesizers commonly map velocity to amplitude with a squared curve.
+        const gain = note.playbackVelocityGain;
+        const scaledVelocity = gain === 0 ? velocity : velocity * Math.pow(10, gain / 40);
+        return Math.max(1, Math.min(127, Math.floor(scaledVelocity)));
     }
 
     private _generateFade(beat: Beat, beatStart: number, beatDuration: number): void {
@@ -1979,7 +1988,21 @@ export class MidiFileGenerator {
                 note.isStringed && note.string <= brushInfo.length ? brushInfo[note.string - 1] : 0;
             const duration = rasgueadoInfo.durations[i] as number;
 
-            this._handler.addNote(track.index, tick + brushOffset, duration - brushOffset, noteKey, velocity, channel);
+            const adjustedDuration = MidiFileGenerator._adjustPlaybackDuration(
+                duration,
+                note.playbackDurationRatio,
+                note.playbackEndOffset - note.playbackStartOffset
+            );
+            if (adjustedDuration > brushOffset) {
+                this._handler.addNote(
+                    track.index,
+                    tick + brushOffset,
+                    adjustedDuration - brushOffset,
+                    noteKey,
+                    velocity,
+                    channel
+                );
+            }
 
             tick += duration;
         }

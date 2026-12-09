@@ -213,6 +213,29 @@ export class GpifWriter {
 
         this._writeNoteProperties(noteNode, note);
 
+        const velocity = note.playbackVelocity;
+        if (velocity !== null) {
+            noteNode.addElement('Velocity').innerText = velocity.toString();
+        }
+        if (note.playbackVelocityGain !== 0) {
+            noteNode.addElement('RelativeVelocity').innerText = note.playbackVelocityGain.toString();
+        }
+        const offset = Math.round((note.playbackStartOffset * 480) / MidiUtils.QuarterTime);
+        if (offset !== 0) {
+            noteNode.addElement('Offset').innerText = offset.toString();
+        }
+
+        // GPIF shifts both ends together. Fold the remaining release adjustment into
+        // the duration ratio, using the nominal playback length of the beat.
+        let duration = note.playbackDurationRatio;
+        const endAdjustment = note.playbackEndOffset - (offset * MidiUtils.QuarterTime) / 480;
+        if (endAdjustment !== 0 && note.beat.playbackDuration > 0) {
+            duration += endAdjustment / note.beat.playbackDuration;
+        }
+        if (duration > 0 && duration !== 1) {
+            noteNode.addElement('Duration').innerText = duration.toString();
+        }
+
         if (note.isGhost) {
             noteNode.addElement('AntiAccent').innerText = 'normal';
         }

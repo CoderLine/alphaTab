@@ -17,6 +17,8 @@ internal class Number {
             return s.isNaN()
         }
 
+        inline fun isFinite(v: Double): Boolean = v.isFinite()
+
         inline fun isInteger(v: Double): Boolean {
             return v.isFinite() && kotlin.math.floor(v) == v
         }

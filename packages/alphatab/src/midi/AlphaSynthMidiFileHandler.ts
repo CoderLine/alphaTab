@@ -167,6 +167,13 @@ export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
     public finishTrack(track: number, tick: number): void {
         tick += this.tickShift;
         if (this._midiFile.format === MidiFileFormat.MultiTrack || track === 0) {
+            // Custom note durations can extend beyond the final bar.
+            if (track < this._midiFile.tracks.length) {
+                const events = this._midiFile.tracks[track].events;
+                if (events.length > 0) {
+                    tick = Math.max(tick, events[events.length - 1].tick);
+                }
+            }
             this._midiFile.addEvent(new EndOfTrackEvent(track, tick));
         }
     }

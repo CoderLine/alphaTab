@@ -2301,6 +2301,34 @@ export class GpifParser {
                 case 'Properties':
                     this._parseNoteProperties(c, note, noteId);
                     break;
+                case 'Velocity': {
+                    const velocity = GpifParser._parseIntSafe(c.innerText, -1);
+                    if (velocity >= 0 && velocity <= 127) {
+                        note.playbackVelocity = velocity;
+                    }
+                    break;
+                }
+                case 'RelativeVelocity': {
+                    const gain = GpifParser._parseFloatSafe(c.innerText, 0);
+                    if (Number.isFinite(gain)) {
+                        note.playbackVelocityGain = gain;
+                    }
+                    break;
+                }
+                case 'Offset': {
+                    // GP8 shifts both ends of a note and uses 480 ticks per quarter note.
+                    const offset = (GpifParser._parseIntSafe(c.innerText, 0) * MidiUtils.QuarterTime) / 480;
+                    note.playbackStartOffset = offset;
+                    note.playbackEndOffset = offset;
+                    break;
+                }
+                case 'Duration': {
+                    const ratio = GpifParser._parseFloatSafe(c.innerText, 1);
+                    if (Number.isFinite(ratio) && ratio > 0) {
+                        note.playbackDurationRatio = ratio;
+                    }
+                    break;
+                }
                 case 'AntiAccent':
                     if (c.innerText.toLowerCase() === 'normal') {
                         note.isGhost = true;

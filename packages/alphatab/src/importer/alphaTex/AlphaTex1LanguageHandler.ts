@@ -2402,6 +2402,47 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         switch (tag) {
+            case 'velocity':
+            case 'velocitygain':
+            case 'playbackstartoffset':
+            case 'playbackduration':
+            case 'playbackendoffset': {
+                const argument = p.arguments!.arguments[0] as AlphaTexNumberLiteral;
+                const value = argument.value;
+                if (
+                    !Number.isFinite(value) ||
+                    (tag === 'velocity' && (value < 0 || value > 127 || value !== Math.floor(value))) ||
+                    (tag === 'playbackduration' && value <= 0)
+                ) {
+                    importer.addSemanticDiagnostic({
+                        code: AlphaTexDiagnosticCode.AT211,
+                        message: `Invalid value for ${tag}: ${value}`,
+                        start: argument.start,
+                        end: argument.end,
+                        severity: AlphaTexDiagnosticsSeverity.Error
+                    });
+                    return ApplyNodeResult.NotAppliedSemanticError;
+                }
+
+                switch (tag) {
+                    case 'velocity':
+                        note.playbackVelocity = value;
+                        break;
+                    case 'velocitygain':
+                        note.playbackVelocityGain = value;
+                        break;
+                    case 'playbackstartoffset':
+                        note.playbackStartOffset = value;
+                        break;
+                    case 'playbackduration':
+                        note.playbackDurationRatio = value;
+                        break;
+                    case 'playbackendoffset':
+                        note.playbackEndOffset = value;
+                        break;
+                }
+                return ApplyNodeResult.Applied;
+            }
             case 'b':
             case 'be':
                 let tbi = 0;
@@ -3646,6 +3687,22 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
     public buildNoteEffects(note: Note): AlphaTexPropertyNode[] {
         const properties: AlphaTexPropertyNode[] = [];
+
+        if (note.playbackVelocity !== null) {
+            Atnf.prop(properties, 'velocity', Atnf.numberValue(note.playbackVelocity));
+        }
+        if (note.playbackVelocityGain !== 0) {
+            Atnf.prop(properties, 'velocitygain', Atnf.numberValue(note.playbackVelocityGain));
+        }
+        if (note.playbackStartOffset !== 0) {
+            Atnf.prop(properties, 'playbackstartoffset', Atnf.numberValue(note.playbackStartOffset));
+        }
+        if (note.playbackDurationRatio !== 1) {
+            Atnf.prop(properties, 'playbackduration', Atnf.numberValue(note.playbackDurationRatio));
+        }
+        if (note.playbackEndOffset !== 0) {
+            Atnf.prop(properties, 'playbackendoffset', Atnf.numberValue(note.playbackEndOffset));
+        }
 
         if (note.hasBend) {
             const beValue = Atnf.args(

@@ -1063,6 +1063,11 @@ export class AlphaTex1LanguageDefinitions {
             ]
         ],
         ['slur', [[[[107], 0]], [[[100], 0]]]],
-        ['-', null]
+        ['-', null],
+        ['velocity', [[[[106], 0]]]],
+        ['velocitygain', [[[[106], 2]]]],
+        ['playbackstartoffset', [[[[106], 2]]]],
+        ['playbackduration', [[[[106], 2]]]],
+        ['playbackendoffset', [[[[106], 2]]]]
     ]);
 }

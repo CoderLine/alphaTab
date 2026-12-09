@@ -10,6 +10,7 @@ import {
     type ControlChangeEvent,
     type MidiEvent,
     MidiEventType,
+    NoteOffEvent,
     NoteOnEvent,
     type TimeSignatureEvent
 } from '@coderline/alphatab/midi/MidiEvent';
@@ -70,6 +71,21 @@ describe('MidiFileGeneratorTest', () => {
         }
         expect(actualEvents.length).toBe(expectedEvents.length);
     };
+
+    it('releases a tied note before ending the MIDI track', () => {
+        const score = parseTex(':2 0.6{playbackstartoffset 24} 0.6{t playbackduration 1.25}');
+        const midi = new MidiFile();
+        midi.format = MidiFileFormat.MultiTrack;
+        new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true)).generate();
+
+        const noteOns = midi.events.filter(e => e instanceof NoteOnEvent);
+        const noteOffs = midi.events.filter(e => e instanceof NoteOffEvent);
+        expect(noteOns.map(e => e.tick)).toEqual([24]);
+        expect(noteOffs.map(e => e.tick)).toEqual([4320]);
+        const trackEvents = midi.tracks[noteOffs[0].track].events;
+        expect(trackEvents[trackEvents.length - 1].type).toBe(MidiEventType.EndOfTrack);
+        expect(trackEvents[trackEvents.length - 1].tick).toBe(4320);
+    });
 
     it('full-song', async () => {
         const buffer = await TestPlatform.loadFile('test-data/audio/full-song.gp5');

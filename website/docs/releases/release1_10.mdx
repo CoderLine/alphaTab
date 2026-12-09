@@ -8,6 +8,12 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ### File Formats
 
+#### playback: per-note audio settings
+https://github.com/CoderLine/alphaTab/pull/3022
+
+Guitar Pro files keep per-note velocity, relative gain, timing offsets and duration changes when you import and export them. These settings also affect alphaTab playback and MIDI export. MusicXML can set a note's attack, release and MIDI velocity, and [alphaTex note properties](../alphatex/note-properties) let you write the same performance changes by hand.
+
+
 #### importer: TablEdit files
 
 alphaTab reads `.tef` files saved by [TablEdit](https://tabledit.com/) 3. The importer rebuilds beats and voices from TablEdit's note grid, maps its special effects, grace notes, fingerings and markers, and expresses the reading list through repeats, alternate endings and jump directions. Passages of a reading list that these cannot express are written out in the order they are played. The feature table on the [TablEdit format page](/docs/formats/tabledit) lists what is supported.

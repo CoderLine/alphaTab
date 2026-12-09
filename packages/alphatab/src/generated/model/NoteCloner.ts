@@ -51,6 +51,11 @@ export class NoteCloner {
         clone.durationPercent = original.durationPercent;
         clone.accidentalMode = original.accidentalMode;
         clone.dynamics = original.dynamics;
+        clone.playbackVelocity = original.playbackVelocity;
+        clone.playbackVelocityGain = original.playbackVelocityGain;
+        clone.playbackStartOffset = original.playbackStartOffset;
+        clone.playbackDurationRatio = original.playbackDurationRatio;
+        clone.playbackEndOffset = original.playbackEndOffset;
         clone.ornament = original.ornament;
         return clone;
     }
