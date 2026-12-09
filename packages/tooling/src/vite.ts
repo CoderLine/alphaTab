@@ -7,8 +7,7 @@ import MagicString from 'magic-string';
 import type { OutputChunk, OutputOptions, OutputPlugin } from 'rollup';
 import license from 'rollup-plugin-license';
 import { nodeExternals } from 'rollup-plugin-node-externals';
-import type { MinifyOptions } from 'terser';
-import { defineConfig, type LibraryOptions, type Plugin, type UserConfig } from 'vite';
+import { defineConfig, type LibraryOptions, type MinifyOptions, type Plugin, type UserConfig } from 'vite';
 import { buildTsconfigAliases } from './tsconfig-aliases';
 import { createApiDtsFiles } from './typescript';
 import generateDts from './vite.plugin.dts';
@@ -18,13 +17,14 @@ import { stripProfilingPlugin } from './vite.plugin.strip-profiling';
 import { elementStyleUsingPlugin } from './vite.plugin.transform';
 import { intermediateDeclarationDir, intermediateDeclarationPath } from './workspace';
 
-const terserOptions: MinifyOptions = {
-    mangle: {
-        properties: {
-            regex: /^_/,
-            // Quoted keys, as emitted for enum members like the public `Ottavia._8va`, keep their names everywhere.
-            keep_quoted: true
-        }
+const minifyOptions: MinifyOptions = {
+    mangleProps: {
+        include: /^_/,
+        // enum members that would start with a digit carry a `_` prefix and are public, like `Ottavia._8va`
+        exclude: /^_\d/
+    },
+    codegen: {
+        legalComments: 'inline'
     }
 };
 
@@ -282,7 +282,7 @@ export function umd(config: UserConfig, projectDir: string, name: string, entry:
     if (withMin) {
         for (const output of config.build!.rollupOptions!.output as OutputOptions[]) {
             output.plugins ??= [];
-            (output.plugins as OutputPlugin[]).push(min(terserOptions));
+            (output.plugins as OutputPlugin[]).push(min(minifyOptions));
         }
     }
 }
@@ -330,7 +330,7 @@ export function esm(config: UserConfig, projectDir: string, name: string, entry:
     if (withMin) {
         for (const o of output) {
             o.plugins ??= [];
-            (o.plugins as OutputPlugin[]).push(min(terserOptions));
+            (o.plugins as OutputPlugin[]).push(min(minifyOptions));
         }
     }
 }

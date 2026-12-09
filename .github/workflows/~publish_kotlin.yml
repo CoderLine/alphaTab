@@ -24,7 +24,7 @@ jobs:
           cache: 'npm'
       - uses: actions/setup-java@v6.3.0
         with:
-          java-version: "19"
+          java-version: "25"
           distribution: "temurin"
 
       - run: npm run update-version -- ${{inputs.version}}

@@ -13,6 +13,7 @@ import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import { WorkerScoreEncoding } from '@coderline/alphatab/platform/worker/WorkerScoreEncoding';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
+import { ScoreCorpus } from '../ScoreCorpus';
 import { ComparisonHelpers } from './ComparisonHelpers';
 
 /**
@@ -85,19 +86,143 @@ describe('JsonConverterJsObjectTest', () => {
     }
 
     const root = 'test-data';
-    for (const folder of fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory())) {
-        it(`test-data/${folder.name}`, () => {
-            let loaded = 0;
-            for (const file of listScores(path.join(root, folder.name))) {
-                const score = tryLoad(file);
-                if (score) {
-                    expectSameAsMapPath(score, file);
-                    loaded++;
+
+    // Together these files reach every model property path and every value class the encoders branch on
+    // (integer widths, negative, float, NaN, string lengths, non-ASCII text, byte arrays, container sizes)
+    // that the whole test data reaches; each one adds paths or classes the others miss. With
+    // ALPHATAB_FULL_CORPUS=1 all files are compared and `representative-scores-cover-corpus` lists what this
+    // selection misses.
+    const representativeScores = [
+        // sync points and most of the model
+        'test-data/audio/syncpoints-testfile.gp',
+        // fermatas, ties, sustain pedals
+        'test-data/musicxml-samples/Dichterliebe01.mxl',
+        // sections, slides, hammer-ons, whammy bars, tremolo picking, small negative numbers
+        'test-data/guitarpro5/effects.gp5',
+        // directions, timers
+        'test-data/guitarpro8/timer.gp',
+        // chord barres
+        'test-data/guitarpro5/chords.gp5',
+        // per-track multi-bar rests
+        'test-data/guitarpro7/beaming-mode.gp',
+        // strings with 16 bit lengths, non-ASCII and ASCII
+        'test-data/musicxml-samples/Echigo.mxl',
+        'test-data/musicxml-testsuite/22a-Noteheads.xml',
+        // percussion articulations
+        'test-data/guitarpro7/drum-tabs.gp',
+        // beaming rules
+        'test-data/audio/audio-generation.gp',
+        // 16 bit negative numbers
+        'test-data/guitarpro4/colors.gp4'
+    ];
+
+    for (const file of representativeScores) {
+        it(file, () => {
+            const score = tryLoad(file);
+            expect(score, file).not.toBeNull();
+            expectSameAsMapPath(score!, file);
+        });
+    }
+
+    function folders(): string[] {
+        return fs
+            .readdirSync(root, { withFileTypes: true })
+            .filter(e => e.isDirectory())
+            .map(e => e.name);
+    }
+
+    function valueClass(v: unknown): string {
+        if (typeof v === 'number') {
+            if (!Number.isFinite(v)) {
+                return Number.isNaN(v) ? 'NaN' : 'Infinity';
+            }
+            if (!Number.isInteger(v)) {
+                return 'float';
+            }
+            const a = Math.abs(v);
+            const bits = a < 32 ? 5 : a < 128 ? 7 : a < 256 ? 8 : a < 65536 ? 16 : a < 2 ** 32 ? 32 : 64;
+            return `${v < 0 ? 'negative' : 'integer'}${bits}`;
+        }
+        if (typeof v === 'string') {
+            const n = new TextEncoder().encode(v).length;
+            const bits = n === 0 ? 0 : n < 32 ? 5 : n < 256 ? 8 : n < 65536 ? 16 : 32;
+            return `string${bits}${n > v.length ? '-non-ascii' : ''}`;
+        }
+        return v === null ? 'null' : typeof v;
+    }
+
+    function containerClass(name: string, n: number): string {
+        return `${name}${n === 0 ? 0 : n < 16 ? 4 : n < 65536 ? 16 : 32}`;
+    }
+
+    // the property paths with content and the value classes in the JSON object of a score
+    function features(value: unknown, at: string, out: Set<string>) {
+        if (value instanceof Map) {
+            out.add(containerClass('map', value.size));
+            for (const [k, v] of value) {
+                const isProperty = typeof k === 'string' && /^[a-z][a-z0-9]*$/.test(k);
+                if (!isProperty) {
+                    out.add(`key ${typeof k}`);
+                }
+                features(v, `${at}.${isProperty ? k : '*'}`, out);
+            }
+        } else if (value instanceof Uint8Array) {
+            out.add(`path ${at}`);
+            out.add(containerClass('bytes', value.length));
+        } else if (Array.isArray(value)) {
+            out.add(containerClass('array', value.length));
+            if (value.length > 0) {
+                out.add(`path ${at}[]`);
+            }
+            for (const v of value) {
+                features(v, `${at}[]`, out);
+            }
+        } else {
+            const isNull = value === null || (typeof value === 'number' && Number.isNaN(value));
+            out.add(`path ${at}${isNull ? ' (null)' : ''}`);
+            out.add(valueClass(value));
+        }
+    }
+
+    describe.runIf(ScoreCorpus.full)('full-corpus', () => {
+        for (const folder of folders()) {
+            it(`test-data/${folder}`, () => {
+                let loaded = 0;
+                for (const file of listScores(path.join(root, folder))) {
+                    const score = tryLoad(file);
+                    if (score) {
+                        expectSameAsMapPath(score, file);
+                        loaded++;
+                    }
+                }
+                expect(loaded > 0 || folder === 'corrupt' || folder === 'xml').toBe(true);
+            }, 300_000);
+        }
+
+        it('representative-scores-cover-corpus', () => {
+            const covered = new Set<string>();
+            for (const file of representativeScores) {
+                features(JsonConverter.scoreToJsObject(tryLoad(file)!), '', covered);
+            }
+            const missing = new Map<string, string>();
+            for (const folder of folders()) {
+                for (const file of listScores(path.join(root, folder))) {
+                    const score = tryLoad(file);
+                    if (!score) {
+                        continue;
+                    }
+                    const reached = new Set<string>();
+                    features(JsonConverter.scoreToJsObject(score), '', reached);
+                    for (const f of reached) {
+                        if (!covered.has(f) && !missing.has(f)) {
+                            missing.set(f, file);
+                        }
+                    }
                 }
             }
-            expect(loaded > 0 || folder.name === 'corrupt' || folder.name === 'xml').toBe(true);
+            expect(Array.from(missing, ([f, file]) => `${f} (e.g. ${file})`)).toEqual([]);
         }, 300_000);
-    }
+    });
 
     function customizedSettings() {
         const settings = new Settings();

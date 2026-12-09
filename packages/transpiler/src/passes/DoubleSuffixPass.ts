@@ -31,19 +31,20 @@ export class DoubleSuffixPass implements IrPass {
     public readonly name = 'double-suffix';
 
     public run(files: readonly cs.SourceFile[], _context: EmitterContextBase): void {
+        // shared across files: `TypeReference.reference` links into declarations of other files
+        const seen = new Set<cs.Node>();
         for (const file of files) {
-            this._walk(file);
+            this._walk(file, seen);
         }
     }
 
-    private _walk(root: cs.Node): void {
+    private _walk(root: cs.Node, seen: Set<cs.Node>): void {
         // Iterative DFS to avoid blowing the JS stack on deeply nested
         // expression trees. Each frame carries its inherited
         // `forceInteger` flag (true everywhere beneath an
         // `EnumDeclaration` — enum members emit as `Int`).
         type Frame = { node: cs.Node; forceInteger: boolean };
         const stack: Frame[] = [{ node: root, forceInteger: false }];
-        const seen = new Set<cs.Node>();
 
         while (stack.length > 0) {
             const { node, forceInteger } = stack.pop()!;
