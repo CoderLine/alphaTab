@@ -1003,12 +1003,17 @@ export class Beat {
         return null;
     }
 
-    private _calculateDuration(): number {
+    /**
+     * Calculates the duration of this beat in units of `1 / resolution` ticks.
+     * The result is exact if the resolution is a multiple of the tuplet numerator, otherwise it is rounded.
+     * @internal
+     */
+    public calculateDuration(resolution: number): number {
         if (this.overrideDisplayDuration !== undefined) {
-            return this.overrideDisplayDuration!;
+            return this.overrideDisplayDuration! * resolution;
         }
         if (this.isFullBarRest) {
-            return this.voice.bar.masterBar.calculateDuration();
+            return this.voice.bar.masterBar.calculateDuration() * resolution;
         }
         let ticks: number = MidiUtils.toTicks(this.duration);
         if (this.dots === 2) {
@@ -1016,15 +1021,25 @@ export class Beat {
         } else if (this.dots === 1) {
             ticks = MidiUtils.applyDot(ticks, false);
         }
-        if (this.tupletDenominator > 0 && this.tupletNumerator >= 0) {
+        ticks *= resolution;
+        if (this.tupletDenominator > 0 && this.tupletNumerator > 0) {
             ticks = MidiUtils.applyTuplet(ticks, this.tupletNumerator, this.tupletDenominator);
         }
         return ticks;
     }
 
     public updateDurations(): void {
-        const ticks: number = this._calculateDuration();
-        this.playbackDuration = ticks;
+        const ticks: number = this.calculateDuration(1);
+        this.updateDurationsForTicks(ticks, ticks);
+    }
+
+    /**
+     * Updates the durations of a beat which spans the given display ticks in the notation
+     * and the given whole ticks in playback.
+     * @internal
+     */
+    public updateDurationsForTicks(displayTicks: number, playbackTicks: number): void {
+        this.playbackDuration = playbackTicks;
 
         switch (this.graceType) {
             case GraceType.BeforeBeat:
@@ -1043,14 +1058,14 @@ export class Beat {
                 this.displayDuration = 0;
                 break;
             case GraceType.BendGrace:
-                this.playbackDuration /= 2;
+                this.playbackDuration = (playbackTicks / 2) | 0;
                 this.displayDuration = 0;
                 break;
             default:
-                this.displayDuration = ticks;
+                this.displayDuration = displayTicks;
                 const previous: Beat | null = this.previousBeat;
                 if (previous && previous.graceType === GraceType.BendGrace) {
-                    this.playbackDuration = previous.playbackDuration;
+                    this.playbackDuration = playbackTicks - previous.playbackDuration;
                 }
                 break;
         }
@@ -1329,7 +1344,6 @@ export class Beat {
                 }
             }
         }
-        this.updateDurations();
 
         if (needCopyBeatForBend) {
             // if this beat is a simple bend convert it to a grace beat
@@ -1381,7 +1395,6 @@ export class Beat {
             this.graceGroup.addBeat(this);
             this.graceGroup.isComplete = true;
             this.graceGroup.finish();
-            this.updateDurations();
             this.voice.insertBeat(this, cloneBeat);
 
             // ensure cloned beat has also a grace simple grace group for itself
