@@ -132,7 +132,7 @@ async function runPr(body, files, { commits = [] } = {}) {
         repo: { owner: 'CoderLine', repo: 'alphaTab' },
         payload: { pull_request: { number: 2, body, labels: [] } }
     };
-    await triage({ github, context, core });
+    await triage({ github, context, core, cla: false });
     return { github, core };
 }
 

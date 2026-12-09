@@ -6,11 +6,15 @@
 // the item if the grace period has elapsed. The `do-not-auto-close` label
 // exempts a specific submission.
 //
+// The close message names the reasons recorded in the triage comment (description
+// and/or unsigned CLA).
+//
 // This deliberately replaces actions/stale so that the warning posted by
 // triage.mjs (which lists the specific violations) is not duplicated by an
 // additional stale-marker comment.
 
-import { gracePeriodDays, labelDefs, labels, messages } from './triage-config.mjs';
+import { closeMessage, gracePeriodDays, labelDefs, labels } from './triage-config.mjs';
+import { closeReasons, findPriorBotComment } from './triage.mjs';
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -93,7 +97,8 @@ async function findLabeledAt(github, owner, repo, issueNumber) {
 
 async function closeItem(github, owner, repo, item) {
     const isPr = !!item.pull_request;
-    const body = isPr ? messages.closePr : messages.closeIssue;
+    const warning = await findPriorBotComment(github, { owner, repo, issue_number: item.number });
+    const body = closeMessage(isPr, closeReasons(warning?.body));
 
     await github.rest.issues.createComment({
         owner,

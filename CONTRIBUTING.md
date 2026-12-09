@@ -32,6 +32,18 @@ Beside that:
 * Check if your topic has already been covered. Use the search function and respond to an existing issue instead of opening a new one if you find a match.
 * Double check you are using the right template. We get a lot of feature requests or bug reports as via the question template. If something is not yet available or not working, it is very likely not a question but rather a missing feature or misbehavior.
 
+## Contributor License Agreement
+
+Every contribution requires that you agree to the [Contributor License Agreement](./CLA.md).
+You do this once per revision of the CLA: when you open a pull request, a bot checks whether
+you have signed the current revision and, if not, asks you to post a short sign-off comment.
+Pull requests without a signature are closed after a grace period, like pull requests that
+do not follow the template.
+
+The agreement must be accepted by a human. If an AI agent helps you contribute, you are
+responsible for what it submits in your name, including accepting the CLA. Read it
+yourself and post the comment yourself, or explicitly tell your agent to do it after you have.
+
 ## AI-assisted contributions
 
 AI coding assistants (Copilot, Cursor, Claude, Codex, ChatGPT and similar) are
