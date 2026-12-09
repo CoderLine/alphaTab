@@ -36,7 +36,7 @@ On the web, the synthesizer keeps about half of the buffer time rendered ahead o
 
 Reducing the buffer does not shrink the delay between hitting Play and hearing the first note — that's dominated by the platform's audio hardware and the JavaScript / native audio stack. The buffer determines how long it takes a *change already in flight* (a new volume, a track mute, a metronome toggle) to appear in the audio you actually hear: the audio rendered before the change still plays first.
 
-The cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) follow the audio that has been played, not the audio rendered ahead, so the buffer size does not shift them against what you hear.
+The cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) follow the audio you hear, not the audio rendered ahead, so the buffer size does not shift them against the sound. On the web, alphaTab subtracts the output latency the browser reports for the audio context as well; on .NET and Android the outputs report the audio that has been heard.
 
 ## Show it in code
 

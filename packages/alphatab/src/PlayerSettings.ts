@@ -171,7 +171,8 @@ export enum PlayerMode {
      * synthesizer. A loop restart is not seamless: the synthesizer waits for the backing track to arrive at the loop
      * start. A constant offset between the backing track and the song is expressed through the sync points.
      *
-     * Without a backing track in the file, the player behaves as with {@link PlayerMode.EnabledBackingTrack}.
+     * Without a backing track in the file, the synthesizer plays the song on its own, in the timing the sync points
+     * describe, and cursor, positions and events follow it.
      * @since 1.10.0
      */
     EnabledBackingTrackWithSynthesizer = 5,
@@ -188,6 +189,11 @@ export enum PlayerMode {
      * the count-in is skipped. The synthesizer plays on the default output device unless one is chosen through the
      * API. A loop restart is not seamless: the synthesizer waits for the media to arrive at the loop start. A
      * constant offset between the media and the song is expressed through the sync points.
+     *
+     * While no `IExternalMediaHandler` is attached, the synthesizer plays the song on its own, in the timing the
+     * sync points describe, and cursor, positions and events follow it. An attached handler takes over at the current
+     * position: it is sought there and, during playback, started. A media that is paused or buffering holds the
+     * synthesizer.
      * @since 1.10.0
      */
     EnabledExternalMediaWithSynthesizer = 6

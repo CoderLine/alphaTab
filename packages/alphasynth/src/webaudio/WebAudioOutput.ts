@@ -82,7 +82,8 @@ interface SinkSelectableContext extends AudioContext {
  * (plus one buffer of a ScriptProcessor), is
  * sent to the worker as `alphasynth.setOutputLatency` when the context runs
  * and whenever the value changes, so a handler following a media line renders
- * for the moment its audio is heard.
+ * for the moment its audio is heard. The same message goes to {@link onMessage},
+ * so a host following the frames played reports what is heard.
  *
  * A player can be connected before {@link init} finishes: control messages
  * sent earlier are kept and delivered in order once the worker exists, so
@@ -494,6 +495,7 @@ export class WebAudioOutput implements ISynthRendererOutput {
         }
         this._sentLatencyMs = latencyMs;
         this._post({ cmd: 'alphasynth.setOutputLatency', latencyMs: latencyMs }, []);
+        this.onMessage?.({ cmd: 'alphasynth.setOutputLatency', latencyMs: latencyMs });
     }
 
     private _resume(): void {

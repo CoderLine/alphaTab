@@ -15,7 +15,8 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * ({@link PlaybackTimeline.playCountInTo}), then reports `countInFinished` and starts the song.
  *
  * The host switches between this input and the renderer's ({@link attach}, {@link detach}) as the
- * renderer gains its first or loses its last sound font.
+ * renderer gains its first or loses its last sound font. A host following a media uses it while no
+ * media is present and publishes its line ({@link onLineChanged}) to a renderer following lines.
  *
  * @public
  */
@@ -35,6 +36,12 @@ export class WallClockInput implements ITimelineClockInput {
     private _baseMoment: number = 0;
     /** The clock moment of the count-in's first sample. */
     private _countInMoment: number = 0;
+
+    /**
+     * Called whenever the song's line on the clock changes: play, pause, seek, stop, a speed
+     * change, a count-in ending, {@link attach} and {@link detach}.
+     */
+    public onLineChanged: (() => void) | null = null;
 
     /**
      * @param onCountInEnded Called whenever a count-in of this input ends: played to its end, or
@@ -57,6 +64,26 @@ export class WallClockInput implements ITimelineClockInput {
      */
     public get hasMoved(): boolean {
         return this._hasMoved;
+    }
+
+    /** The media time of the song at {@link baseMoment}. */
+    public get baseSyncMs(): number {
+        return this._baseSyncMs;
+    }
+
+    /** The clock moment the line of the song starts at. */
+    public get baseMoment(): number {
+        return this._baseMoment;
+    }
+
+    /** Media milliseconds per clock millisecond. */
+    public get speed(): number {
+        return this._speed;
+    }
+
+    /** Whether the song moves on the clock (playing, not in a count-in). */
+    public get isRunning(): boolean {
+        return this._running && !this._inCountIn;
     }
 
     /** Whether a count-in of this input is in progress. */
@@ -84,6 +111,7 @@ export class WallClockInput implements ITimelineClockInput {
         }
         this._rebase(timeline.positionSyncMs, now);
         this._start();
+        this._lineChanged();
     }
 
     /** Hands the timeline to another input; no tick of this input moves it afterwards. */
@@ -100,11 +128,13 @@ export class WallClockInput implements ITimelineClockInput {
         this._countInMoment = now;
         this._rebase(this._timeline.positionSyncMs, now);
         this._start();
+        this._lineChanged();
     }
 
     public pause(): void {
         this._stop();
         this._endCountIn();
+        this._lineChanged();
     }
 
     public seek(_tick: number, syncTimeMs: number): void {
@@ -119,6 +149,7 @@ export class WallClockInput implements ITimelineClockInput {
                 this._inCountIn = false;
             }
         }
+        this._lineChanged();
     }
 
     public stop(_tick: number, syncTimeMs: number): void {
@@ -126,6 +157,7 @@ export class WallClockInput implements ITimelineClockInput {
         this._stop();
         this._rebase(syncTimeMs, this._now());
         this._endCountIn();
+        this._lineChanged();
     }
 
     public setPlaybackSpeed(speed: number): void {
@@ -140,6 +172,7 @@ export class WallClockInput implements ITimelineClockInput {
             this._rebase(this._syncTimeAt(now), now);
         }
         this._speed = speed;
+        this._lineChanged();
     }
 
     public tick(): void {
@@ -164,6 +197,7 @@ export class WallClockInput implements ITimelineClockInput {
             this._inCountIn = false;
             this._rebase(timeline.positionSyncMs, this._countInMoment + this._countInMs(total));
             this._onCountInEnded();
+            this._lineChanged();
             if (!this._running || !timeline.isPlaying) {
                 return;
             }
@@ -177,6 +211,13 @@ export class WallClockInput implements ITimelineClockInput {
 
     public destroy(): void {
         this._stop();
+    }
+
+    private _lineChanged(): void {
+        const onLineChanged = this.onLineChanged;
+        if (onLineChanged !== null) {
+            onLineChanged();
+        }
     }
 
     private _start(): void {

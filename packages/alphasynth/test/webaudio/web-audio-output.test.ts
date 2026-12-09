@@ -316,6 +316,27 @@ describe('WebAudioOutput reports its output latency', () => {
         output.destroy();
     });
 
+    it('hands the latency it sends to the worker to its host as well', async () => {
+        const { output, worker, context } = makeOutput();
+        const host: number[] = [];
+        output.onMessage = msg => {
+            if (msg.cmd === 'alphasynth.setOutputLatency') {
+                host.push(msg.latencyMs);
+            }
+        };
+        const ctx = context as unknown as { outputLatency: number; baseLatency: number };
+        ctx.outputLatency = 0.12;
+        ctx.baseLatency = 0.01;
+        await output.init();
+        ctx.outputLatency = 0.15;
+        worker.reply({ cmd: 'alphasynth.stateChanged', isPlaying: true, stopped: false });
+        const scriptProcessorMs = (4096 / 48000) * 1000;
+        expect(latencies(worker).length).toBe(2);
+        expect(host).toEqual(latencies(worker));
+        expect(host[1]).toBeCloseTo(160 + scriptProcessorMs, 6);
+        output.destroy();
+    });
+
     it('reports the base latency of a context without an output latency', async () => {
         const { output, worker, context } = makeOutput();
         const ctx = context as unknown as { baseLatency: number };

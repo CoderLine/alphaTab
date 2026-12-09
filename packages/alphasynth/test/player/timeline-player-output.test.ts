@@ -1,5 +1,6 @@
 import type { PlayerStateChangedEventArgs } from '@coderline/alphasynth/player/events/PlayerStateChangedEventArgs';
 import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRendererOutput';
+import type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
 import { MidiEventTypeCode, MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
 import { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';
@@ -126,6 +127,14 @@ class TimelineHostTestRenderer implements ISynthRendererOutput, SynthWorkerOutpu
         }
     }
 
+    /** Reports an output latency to the host, as an output counting frames before they are heard does. */
+    public reportLatency(latencyMs: number): void {
+        const onMessage = this.onMessage;
+        if (onMessage !== null) {
+            onMessage({ cmd: 'alphasynth.setOutputLatency', latencyMs: latencyMs });
+        }
+    }
+
     /** Lets the consumer play `frames` in 128-frame quanta, delivering after each. */
     public play(frames: number): void {
         for (let done = 0; done < frames; done += 128) {
@@ -133,6 +142,42 @@ class TimelineHostTestRenderer implements ISynthRendererOutput, SynthWorkerOutpu
             this.sink.consume(128, null);
         }
         this.deliver();
+    }
+}
+
+/**
+ * A platform clock whose time the test moves; ticks due on the way run at their due time.
+ *
+ * @internal
+ */
+class TimelineHostTestClock implements ITickingClock {
+    public time: number = 1000;
+    private _onTick: (() => void) | null = null;
+    private _interval: number = 0;
+    private _nextTick: number = 0;
+
+    public now(): number {
+        return this.time;
+    }
+
+    public startTicking(intervalMs: number, onTick: () => void): void {
+        this._interval = intervalMs;
+        this._onTick = onTick;
+        this._nextTick = this.time + intervalMs;
+    }
+
+    public stopTicking(): void {
+        this._onTick = null;
+    }
+
+    public advance(ms: number): void {
+        const target = this.time + ms;
+        while (this._onTick !== null && this._nextTick <= target) {
+            this.time = this._nextTick;
+            this._nextTick += this._interval;
+            this._onTick!();
+        }
+        this.time = target;
     }
 }
 
@@ -152,10 +197,17 @@ class TimelineHostRig {
     public ready: number = 0;
     public banks: number = 0;
 
-    public constructor(sampleRate: number) {
+    public readonly clock: TimelineHostTestClock | null;
+    /** The clock moments of the finishes. */
+    public readonly finishMoments: Array<number> = [];
+
+    /** @param withClock Whether the host gets a platform clock, as alphaTab's players do. */
+    public constructor(sampleRate: number, withClock: boolean = false) {
         const renderer = new TimelineHostTestRenderer(sampleRate);
         this.renderer = renderer;
-        this.host = new TimelinePlayerOutput(TimelineClockSource.Renderer, 44100, null, () => renderer, true);
+        const clock = withClock ? new TimelineHostTestClock() : null;
+        this.clock = clock;
+        this.host = new TimelinePlayerOutput(TimelineClockSource.Renderer, 44100, clock, () => renderer, true);
         this.player.ready.on(() => {
             this.ready++;
         });
@@ -170,6 +222,7 @@ class TimelineHostRig {
         });
         this.player.playbackEnded.on(() => {
             this.finished++;
+            this.finishMoments.push(this.clock !== null ? this.clock.time : 0);
         });
         this.player.midiEventsPlayed.on((events: Array<MidiEvent>) => {
             for (const ev of events) {
@@ -197,6 +250,37 @@ class TimelineHostRig {
             48000,
             durationTicks
         );
+    }
+
+    /**
+     * Lets the consumer play `frames` in 128-frame quanta while the clock moves with them,
+     * delivering the renderer's replies after each quantum.
+     */
+    public playFor(frames: number): void {
+        const quantumMs = (128 / this.renderer.sampleRate) * 1000;
+        for (let done = 0; done < frames; done += 128) {
+            this.renderer.deliver();
+            this.renderer.sink.consume(128, null);
+            this.clock!.advance(quantumMs);
+        }
+        this.renderer.deliver();
+    }
+
+    /** The clock time in milliseconds since the start of the song's playback at `start`. */
+    public elapsedSince(start: number): number {
+        return this.clock!.time - start;
+    }
+
+    /** A rig with a platform clock and a sound font in the renderer, so its played frames move the timeline. */
+    public static withSound(latencyMs: number): TimelineHostRig {
+        const rig = new TimelineHostRig(48000, true);
+        rig.renderer.start();
+        rig.player.loadSoundFont(AuditRender.buildBank({ loopStart: 100, loopEnd: 1900 }));
+        rig.renderer.deliver();
+        if (latencyMs > 0) {
+            rig.renderer.reportLatency(latencyMs);
+        }
+        return rig;
     }
 
     public lastTick(): number {
@@ -324,5 +408,115 @@ describe('TimelinePlayerOutput with the renderer as clock', () => {
         expect(rig.renderer.received.filter((c: string) => c === 'alphasynth.transport').length).toBe(3);
         rig.player.destroy();
         expect(rig.renderer.destroyed).toBe(true);
+    });
+});
+
+describe('TimelinePlayerOutput with a renderer reporting an output latency', () => {
+    // 1 tick = 1 sample at 48 kHz: 100 ms of latency are 4800 ticks
+
+    it('reports the position of the frames heard', () => {
+        const rig = TimelineHostRig.withSound(100);
+        rig.loadSong(480000);
+        rig.player.play();
+        rig.playFor(48000);
+        // played: about 48000 frames; heard: 4800 fewer, within one periodic report of 50 ms
+        expect(rig.lastTick()).toBeGreaterThan(48000 - 4800 - 2400 - 256);
+        expect(rig.lastTick()).toBeLessThanOrEqual(48000 - 4800 + 128);
+    });
+
+    it('reports the first position after play once the latency has passed', () => {
+        const rig = TimelineHostRig.withSound(100);
+        rig.loadSong(480000);
+        const mask = new Int32Array(MidiEventTypeCodes.Count);
+        mask[MidiEventTypeCode.NoteOn] = 1;
+        rig.player.setMidiEventsFilter(mask);
+        const start = rig.clock!.time;
+        rig.player.play();
+        // the start reports its position at once, as without a latency
+        expect(rig.player.tickPosition).toBe(0);
+        const from = rig.positions.length;
+        rig.playFor(4800 - 256);
+        expect(rig.positions.length).toBe(from);
+        expect(rig.noteTicks.length).toBe(0);
+        rig.playFor(4800);
+        expect(rig.positions.length).toBeGreaterThan(from);
+        expect(rig.noteTicks[0]).toBe(0);
+        expect(rig.elapsedSince(start)).toBeGreaterThan(100);
+    });
+
+    it('reports a loop seam when it is heard', () => {
+        const rig = TimelineHostRig.withSound(100);
+        rig.loadSong(24000);
+        rig.player.isLooping = true;
+        const start = rig.clock!.time;
+        rig.player.play();
+        // the seam is played after 500 ms and heard 100 ms later
+        rig.playFor(28800 - 256);
+        expect(rig.finished).toBe(0);
+        rig.playFor(4800);
+        expect(rig.finished).toBe(1);
+        expect(rig.finishMoments[0] - start).toBeGreaterThanOrEqual(600);
+        expect(rig.player.state).toBe(PlayerState.Playing);
+    });
+
+    it('reports the song end when it is heard', () => {
+        const rig = TimelineHostRig.withSound(100);
+        rig.loadSong(24000);
+        const start = rig.clock!.time;
+        rig.player.play();
+        // the end and its 80 ms ramp are played after 580 ms and heard 100 ms later
+        rig.playFor(32640 - 512);
+        expect(rig.finished).toBe(0);
+        expect(rig.player.state).toBe(PlayerState.Playing);
+        rig.playFor(9600);
+        expect(rig.finished).toBe(1);
+        expect(rig.finishMoments[0] - start).toBeGreaterThanOrEqual(680);
+        expect(rig.states).toEqual(['playing', 'stopped']);
+        expect(rig.player.tickPosition).toBe(0);
+    });
+
+    it('holds the position while a grown latency catches up and never moves it backward', () => {
+        const rig = TimelineHostRig.withSound(50);
+        rig.loadSong(480000);
+        rig.player.play();
+        rig.playFor(48000);
+        const before = rig.lastTick();
+        const from = rig.positions.length;
+        rig.renderer.reportLatency(200);
+        // the next 150 ms of reports describe audio heard only after what was reported
+        rig.playFor(4800);
+        expect(rig.lastTick()).toBeLessThanOrEqual(before + 2400 + 128);
+        rig.playFor(48000);
+        const ticks = rig.positions.slice(from).map((p: PlaybackPosition) => p.currentTick);
+        for (let i = 1; i < ticks.length; i++) {
+            expect(ticks[i]).toBeGreaterThanOrEqual(ticks[i - 1]);
+        }
+        // 2.1 s played, 200 ms not heard yet
+        expect(rig.lastTick()).toBeGreaterThan(100800 - 9600 - 2400 - 256);
+        expect(rig.lastTick()).toBeLessThanOrEqual(100800 - 9600 + 128);
+    });
+
+    it('reports the seek target at once and drops the reports not heard yet', () => {
+        const rig = TimelineHostRig.withSound(100);
+        rig.loadSong(480000);
+        rig.player.play();
+        rig.playFor(24000);
+        rig.player.seek(240000);
+        expect(rig.player.tickPosition).toBe(240000);
+        rig.playFor(4800 - 256);
+        expect(rig.lastTick()).toBe(240000);
+        rig.playFor(4800);
+        expect(rig.lastTick()).toBeGreaterThan(240000);
+        expect(rig.lastTick()).toBeLessThan(240000 + 4800);
+    });
+
+    it('reports the played frames where the output reports no latency', () => {
+        // the .NET and Android sinks count the frames heard and report no latency
+        const rig = TimelineHostRig.withSound(0);
+        rig.loadSong(480000);
+        rig.player.play();
+        rig.playFor(48000);
+        expect(rig.lastTick()).toBeGreaterThan(48000 - 2400 - 256);
+        expect(rig.lastTick()).toBeLessThanOrEqual(48000 + 128);
     });
 });

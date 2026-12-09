@@ -84,7 +84,14 @@ export class ExternalMediaSynthOutput implements IExternalMediaSynthOutput {
         }
 
         this._handler = value;
+        (this.handlerChanged as EventEmitter).trigger();
     }
+
+    /**
+     * Fired after {@link handler} was set, so the player knows whether a media is present.
+     * @internal
+     */
+    public readonly handlerChanged: IEventEmitter = new EventEmitter();
 
     public get backingTrackDuration() {
         return this.handler?.backingTrackDuration ?? 0;

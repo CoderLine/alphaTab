@@ -14,7 +14,7 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
-import type { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -23,7 +23,7 @@ import {
     type IExternalMediaHandler,
     type IExternalMediaSynthOutput
 } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
-import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import { BackingTrackSyncPoint, type IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
@@ -67,6 +67,9 @@ describe('ExternalClockPlayerTests', () => {
         const generator = new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi));
         generator.generate();
 
+        if (!externalMedia) {
+            ExternalClockTestHelpers.addBackingTrack(score);
+        }
         const rig = new ExternalClockTestRig(externalMedia, withSynthesizer);
         rig.player.loadMidiFile(midi);
         rig.player.loadBackingTrack(score);
@@ -1231,6 +1234,95 @@ describe('ExternalClockPlayerTests', () => {
     it('external-media-reports-the-same-with-and-without-the-synthesizer', async () => {
         await testIdenticalReports(true);
     });
+
+    /**
+     * A player playing the song with the synthesizer, without media (a song without backing
+     * track, or no media handler), at half the song's tempo by its sync points.
+     */
+    function createMediaLessRig(externalMedia: boolean): ExternalClockTestRig {
+        const score = ScoreLoader.loadAlphaTex(tex);
+        const midi = new MidiFile();
+        const generator = new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi));
+        generator.generate();
+        const rig = new ExternalClockTestRig(externalMedia, true, false);
+        rig.player.loadMidiFile(midi);
+        rig.player.loadBackingTrack(score);
+        rig.player.updateSyncPoints(ExternalClockTestHelpers.halfTempo());
+        rig.outputs.deliver();
+        rig.record();
+        return rig;
+    }
+
+    function testMediaLessPlaysBySyncPoints(externalMedia: boolean) {
+        const rig = createMediaLessRig(externalMedia);
+        expect(rig.player.play()).toBe(true);
+        // 1500 ms on the clock are 750 ms of the song at half tempo: 1440 ticks at 120 BPM
+        rig.outputs.time.advance(1510);
+        expect(rig.player.tickPosition).toBeGreaterThan(1440 - 2 * 48);
+        expect(rig.player.tickPosition).toBeLessThanOrEqual(1440 + 48);
+        expect(rig.noteOnTicks).toEqual([0, 960]);
+        for (let i = 1; i < rig.reports.length; i++) {
+            expect(rig.reports[i].tick).toBeGreaterThanOrEqual(rig.reports[i - 1].tick);
+        }
+        rig.player.pause();
+        const paused = rig.player.tickPosition;
+        rig.outputs.time.advance(1000);
+        expect(rig.player.tickPosition).toBe(paused);
+    }
+
+    it('backing-track-with-synthesizer-without-backing-track-plays-by-sync-points', () => {
+        testMediaLessPlaysBySyncPoints(false);
+    });
+
+    it('external-media-with-synthesizer-without-handler-plays-by-sync-points', () => {
+        testMediaLessPlaysBySyncPoints(true);
+    });
+
+    it('external-media-with-synthesizer-without-handler-sounds', async () => {
+        const rig = createMediaLessRig(true);
+        rig.player.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);
+        rig.outputs.deliver();
+        expect(rig.outputs.outputs.length).toBe(1);
+        rig.player.play();
+        for (let i = 0; i < 20; i++) {
+            rig.outputs.time.advance(50);
+            rig.outputs.deliver();
+            rig.outputs.outputs[0].worker.play(50);
+            rig.outputs.deliver();
+        }
+        const worker = rig.outputs.outputs[0].worker;
+        expect(worker.handler.mediaLineFollower.starts).toBeGreaterThanOrEqual(1);
+        expect(worker.sink.peak).toBeGreaterThan(0);
+        rig.player.destroy();
+    });
+
+    it('external-media-with-synthesizer-follows-a-handler-attached-while-playing-without-a-jump', () => {
+        const rig = createMediaLessRig(true);
+        rig.player.play();
+        rig.outputs.time.advance(2010);
+        const tick = rig.player.tickPosition;
+        expect(tick).toBeGreaterThan(1700);
+        const from = rig.reports.length;
+        rig.attachHandler();
+        // the media is sent to the position, which stays where it was
+        expect(rig.player.tickPosition).toBe(tick);
+        expect(rig.reports.slice(from).filter((r: ExternalClockTestReport) => r.isSeek).length).toBe(0);
+        // the media time of the position: 2000 ms at half tempo
+        const mediaStart = rig.seekTimes[rig.seekTimes.length - 1];
+        expect(mediaStart).toBeGreaterThan(1900);
+        expect(mediaStart).toBeLessThanOrEqual(2010);
+        // from now on the media's times move the position: half tempo, 1 media ms = 0.96 ticks
+        rig.reportMedia(mediaStart + 1000);
+        expect(rig.player.tickPosition).toBeCloseTo(tick + 960, -1);
+        // a media standing still (paused, buffering) holds the position
+        const held = rig.player.tickPosition;
+        for (let i = 0; i < 20; i++) {
+            rig.outputs.time.advance(100);
+            rig.reportMedia(mediaStart + 1000);
+        }
+        expect(rig.player.tickPosition).toBe(held);
+        expect(rig.player.state).toBe(PlayerState.Playing);
+    });
 });
 
 /**
@@ -1516,7 +1608,11 @@ class ExternalClockTestRig {
      * @param withSynthesizer Whether the synthesizer plays the song with the media
      * (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`).
      */
-    public constructor(externalMedia: boolean, withSynthesizer: boolean = false) {
+    /** The external media output, `null` for a backing track. */
+    public readonly externalOutput: ExternalMediaSynthOutput | null;
+
+    /** @param withHandler Whether the external media handler is attached at once. */
+    public constructor(externalMedia: boolean, withSynthesizer: boolean = false, withHandler: boolean = true) {
         const settings = new Settings();
         if (externalMedia) {
             settings.player.playerMode = withSynthesizer
@@ -1524,7 +1620,10 @@ class ExternalClockTestRig {
                 : PlayerMode.EnabledExternalMedia;
             const output = new ExternalMediaSynthOutput();
             const handler = new ExternalClockTestHandler(output);
-            output.handler = handler;
+            if (withHandler) {
+                output.handler = handler;
+            }
+            this.externalOutput = output;
             this.media = null;
             this._handler = handler;
             this.player = SynthPlayerFactory.createExternalPlayer(this.outputs, output, settings);
@@ -1534,6 +1633,7 @@ class ExternalClockTestRig {
                 : PlayerMode.EnabledBackingTrack;
             const media = new ExternalClockTestMedia();
             this.media = media;
+            this.externalOutput = null;
             this._handler = null;
             this.player = SynthPlayerFactory.createExternalPlayer(this.outputs, media, settings, media.ended);
         }
@@ -1541,6 +1641,16 @@ class ExternalClockTestRig {
 
     public get mediaTime(): number {
         return this.media !== null ? this.media.time : this._handler!.time;
+    }
+
+    /** The external media handler, attached or not. */
+    public get handler(): ExternalClockTestHandler {
+        return this._handler!;
+    }
+
+    /** Attaches the external media handler. */
+    public attachHandler(): void {
+        this.externalOutput!.handler = this._handler!;
     }
 
     public get seekTimes(): number[] {
@@ -1617,6 +1727,38 @@ class ExternalClockTestRig {
     public readonly noteOnTicks: number[] = [];
     /** The clock times of the finishes reported since {@link record}. */
     public readonly finishMoments: number[] = [];
+}
+
+/**
+ * Shared helpers of the external-clock player tests.
+ * @internal
+ */
+class ExternalClockTestHelpers {
+    /** Gives `score` a backing track, so a player in `EnabledBackingTrackWithSynthesizer` follows its media. */
+    public static addBackingTrack(score: Score): void {
+        const backingTrack = new BackingTrack();
+        backingTrack.rawAudioFile = new Uint8Array(4);
+        score.backingTrack = backingTrack;
+    }
+
+    /**
+     * Sync points of the 8 bars at 120 BPM (3840 ticks and 2000 ms per bar) placing every bar at
+     * twice its song time: the song plays at half its tempo.
+     */
+    public static halfTempo(): BackingTrackSyncPoint[] {
+        const result: BackingTrackSyncPoint[] = [];
+        for (let bar = 0; bar <= 8; bar++) {
+            const point = new BackingTrackSyncPoint();
+            point.masterBarIndex = bar;
+            point.synthBpm = 120;
+            point.synthTick = bar * 3840;
+            point.synthTime = bar * 2000;
+            point.syncTime = bar * 4000;
+            point.syncBpm = 60;
+            result.push(point);
+        }
+        return result;
+    }
 }
 
 /**

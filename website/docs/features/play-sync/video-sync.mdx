@@ -89,6 +89,7 @@ video.addEventListener('seeked', pushPosition);
 - The master volume reaches your handler's `masterVolume` and the synthesizer; track volume, mute and solo apply to the synthesizer. The metronome can be heard; the count-in is skipped.
 - The external media offers no output devices: the synthesizer plays on the default device unless you set one with [`setOutputDevice`](/docs/reference/api/setoutputdevice).
 - A loop is not seamless: when the range starts over, alphaTab seeks the video through your handler, and the synthesizer waits until the reported time moves on from the loop start.
+- While no handler is attached, the synthesizer plays the song on its own, in the timing the sync points describe, and the cursor, the positions and the events follow it. When you attach a handler, the video takes over at the current position: alphaTab calls its `seekTo` with that position and, during playback, its `play`. A video that is paused or buffering holds the synthesizer.
 - After each play or seek, the synthesizer joins once the reported times show the video moving, so it joins sooner when your handler reports often. In Chromium, with a handler reporting every 50 ms and right after a seek, it was heard about 140–200 ms after the play or seek, most of it the latency of its audio output. Notes that start before it joins are heard from their middle or, when short, not at all.
 
 ```js

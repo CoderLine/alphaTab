@@ -73,6 +73,18 @@ import { WallClockInput } from '@coderline/alphasynth/player/WallClockInput';
  * `releaseOneShot` releases only its one-shot synthesizer. {@link activate} and
  * {@link setOutputDevice} apply to the renderer, also to one created later.
  *
+ * With song rendering and a platform clock, the synthesizer also plays while no media is present
+ * ({@link setMediaPresent}): a {@link WallClockInput} then moves the timeline on the platform clock
+ * at the playback speed, through the sync points, and its line is published to the renderer like a
+ * media line, so the song plays in the timing the sync points describe and is heard where the
+ * timeline is. When a media becomes present, the {@link MediaClockInput} takes over at the
+ * timeline's position: the media is sent there (`externalSeek`) and, while playing, the media
+ * clock plays from it; when it is gone again, the platform clock continues from the position.
+ *
+ * With the renderer as clock, the output latency the renderer reports
+ * (`alphasynth.setOutputLatency`, sent by outputs counting frames before they are heard) goes to
+ * the {@link PlayedFramesClockInput}, so the timeline describes what is heard.
+ *
  * @public
  */
 export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimelineOutput {
@@ -93,6 +105,13 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
     private _rendererHasSound: boolean = false;
     /** The switch to the renderer's clock waits for the platform clock's count-in to end. */
     private _joinPending: boolean = false;
+    /** The input following the media, with the media as clock. */
+    private _mediaInput: MediaClockInput | null = null;
+    /** The input on the platform clock while no media is present, with the media as clock and song rendering. */
+    private readonly _ownInput: WallClockInput | null;
+    private _mediaPresent: boolean = true;
+    /** Counts the lines of {@link _ownInput}; their ids are negative, so they never equal a media clock's. */
+    private _ownLines: number = 0;
     private _onMessage: ((msg: AlphaSynthWorkerMessage) => void) | null = null;
     private _destroyed: boolean = false;
 
@@ -157,6 +176,28 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             this._playedInput = null;
             this._wallInput = null;
         }
+        if (clockSource === TimelineClockSource.Media && this._rendersSong && clock !== null) {
+            const own = new WallClockInput(this._timeline, this, () => {});
+            own.onLineChanged = () => {
+                this._publishOwnLine();
+            };
+            this._ownInput = own;
+        } else {
+            this._ownInput = null;
+        }
+    }
+
+    /**
+     * Whether a media is present to follow, with the media as clock; initially `true`. While it
+     * is `false` and the renderer plays the song, the timeline moves on the platform clock with the
+     * sync points as tempo map; a host without song rendering keeps following the media.
+     *
+     * @internal
+     */
+    public setMediaPresent(present: boolean): void {
+        this._queue.enqueue(() => {
+            this._applyMediaPresent(present);
+        });
     }
 
     /** The sample rate of the timeline: the renderer's with the renderer as clock. */
@@ -312,7 +353,10 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         }
         if (this._clockSource === TimelineClockSource.Media) {
             this._queue.start(() => {
-                this._timeline.init(this._sampleRate, this, null);
+                const media = new MediaClockInput(this._timeline, this);
+                this._mediaInput = media;
+                this._timeline.init(this._sampleRate, this, media);
+                this._applyMediaPresent(this._mediaPresent);
             });
             return;
         }
@@ -597,6 +641,10 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
         if (this._line !== null) {
             return this._line;
         }
+        const own = this._ownInput;
+        if (own !== null && this._timeline.clockInput === own) {
+            return this._ownLine(own);
+        }
         const input = this._timeline.clockInput;
         const clock = this._clock;
         if (input instanceof MediaClockInput && clock !== null) {
@@ -639,6 +687,11 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
             case 'alphasynth.played':
             case 'alphasynth.countInRendered':
                 this._timeline.handleMessage(msg);
+                break;
+            case 'alphasynth.setOutputLatency':
+                if (this._playedInput !== null) {
+                    this._playedInput.outputLatencyMs = msg.latencyMs;
+                }
                 break;
             case 'alphasynth.bankInfo':
                 this._rendererBanks.add(msg.bankId);
@@ -733,6 +786,51 @@ export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimel
                 this._useRendererClock();
             });
         }
+    }
+
+    /** Moves the timeline by the media clock while a media is present, else on the platform clock. */
+    private _applyMediaPresent(present: boolean): void {
+        this._mediaPresent = present;
+        const own = this._ownInput;
+        const media = this._mediaInput;
+        const timeline = this._timeline;
+        if (this._destroyed || own === null || media === null) {
+            return;
+        }
+        if (present && timeline.clockInput === own) {
+            own.detach();
+            timeline.useClockInput(media);
+            media.setPlaybackSpeed(timeline.playbackSpeed);
+            media.seek(timeline.currentTick, timeline.positionSyncMs);
+            if (timeline.isPlaying) {
+                media.play(false);
+            }
+        } else if (!present && timeline.clockInput === media) {
+            media.pause();
+            timeline.useClockInput(own);
+            own.attach();
+        }
+    }
+
+    private _publishOwnLine(): void {
+        const own = this._ownInput;
+        if (own !== null && this._timeline.clockInput === own) {
+            this._ownLines++;
+            this.publishMediaLine(this._ownLine(own));
+        }
+    }
+
+    /** The line of the song on the platform clock, as a media line. */
+    private _ownLine(own: WallClockInput): MediaLine {
+        const running = own.isRunning;
+        return {
+            lineId: -this._ownLines,
+            mediaTimeMs: own.baseSyncMs,
+            observedAtMs: own.baseMoment,
+            rate: own.speed,
+            moving: running,
+            playing: running
+        };
     }
 
     /** Takes a reply of the renderer: `bankInfo` fills the bank-id map, everything else is consumed. */

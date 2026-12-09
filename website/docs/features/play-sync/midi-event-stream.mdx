@@ -36,9 +36,9 @@ For performance, alphaTab only fires events that match `midiEventsPlayedFilter`.
 
 ## Timing
 
-Events fire when the output device has played them, not when the synth renders them, so they follow the audio you hear whatever [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds) is set to. Every event is reported once and in order; in synthesizer mode an event can arrive with the next notification, at most 128 frames (under 3 ms) of audio later. A change of `midiEventsPlayedFilter` applies from the position you hear on.
+Events fire when you hear them, not when the synth renders them, so they follow the audio you hear whatever [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds) is set to; on the web, alphaTab also waits for the output latency the browser reports for the audio context. Every event is reported once and in order; in synthesizer mode an event can arrive with the next notification, at most 128 frames (under 3 ms) of audio later. A change of `midiEventsPlayedFilter` applies from the position you hear on.
 
-The event also fires while the player plays silently because the SoundFont has not arrived yet, and in backing-track and external-media mode, where it follows the media time.
+The event also fires while the player plays silently because the SoundFont has not arrived yet, and in backing-track and external-media mode, where it follows the media time; in the two modes that play the synthesizer with a media, it follows the synthesizer while no media is present.
 
 ## Show it in code
 

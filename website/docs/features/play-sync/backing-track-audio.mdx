@@ -76,7 +76,7 @@ api.scoreLoaded.on((score) => {
 - [`setOutputDevice`](/docs/reference/api/setoutputdevice) moves the backing track and the synthesizer to the same device.
 - A loop is not seamless: when the range starts over, the synthesizer waits until the backing track has seeked back to the loop start.
 - After each play or seek, the synthesizer joins once the backing track is seen moving. In Chromium it was heard about 370–390 ms after the play or seek (about 250 ms until it starts, plus the latency of its audio output), and about 660 ms when the backing track reports its time only every 250 ms. Notes that start before it joins are heard from their middle or, when short, not at all.
-- Without a backing track in the file, the mode behaves like `EnabledBackingTrack`.
+- Without a backing track in the file, the synthesizer plays the song on its own, in the timing its sync points describe; the cursor, the positions and the events follow it.
 
 ```js
 const api = new alphaTab.AlphaTabApi(container, {

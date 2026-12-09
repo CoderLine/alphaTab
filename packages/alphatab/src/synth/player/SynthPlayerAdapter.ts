@@ -25,6 +25,7 @@ import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
@@ -281,6 +282,27 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         }
         this.logLevel = Logger.logLevel;
         this._player.connect(synthOutput);
+        if (backingTrackOutput instanceof ExternalMediaSynthOutput && this._rendersSongWithMedia) {
+            const media = backingTrackOutput;
+            this._setMediaPresent(media.handler !== undefined);
+            media.handlerChanged.on(() => {
+                this._setMediaPresent(media.handler !== undefined);
+                if (media.handler !== undefined && this._player.state === SynthPlayerState.Playing) {
+                    media.play();
+                }
+            });
+        }
+    }
+
+    /**
+     * Tells a player playing the song with a media whether the media is present; without one the
+     * synthesizer plays on its own clock with the sync points as tempo map.
+     */
+    private _setMediaPresent(present: boolean): void {
+        const output = this._synthOutput;
+        if (output instanceof TimelinePlayerOutput) {
+            output.setMediaPresent(present);
+        }
     }
 
     /**
@@ -652,6 +674,9 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public loadBackingTrack(score: Score): void {
         const output = this._backingTrackOutput;
         const backingTrack = score.backingTrack;
+        if (output !== null && !(output instanceof ExternalMediaSynthOutput) && this._rendersSongWithMedia) {
+            this._setMediaPresent(backingTrack !== undefined && backingTrack.rawAudioFile !== undefined);
+        }
         if (output && backingTrack) {
             output.loadBackingTrack(backingTrack);
             this._backingTrackDuration = -1;

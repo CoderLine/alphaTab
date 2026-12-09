@@ -11,7 +11,7 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
-import type { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -129,8 +129,8 @@ describe('MixedPlaybackExactTests', () => {
         expect(audio.fullStart).toBe(MixedExactTimes.ms(400));
         const rig = MixedExactRig.create(song, soundFont, true);
         rig.play();
-        // play() places the media at the song start
-        expect(rig.media.seekTimes).toEqual([400]);
+        // loading the backing track places the media at 0, play() at the song start
+        expect(rig.media.seekTimes).toEqual([0, 400]);
         rig.run(3000);
         audio.expectExact(rig, 'play', MixedExactTimes.ms(1400), MixedExactTimes.ms(3400));
         expect(rig.follower.starts).toBe(1);
@@ -170,8 +170,8 @@ describe('MixedPlaybackExactTests', () => {
         audio.expectExact(rig, 'before seek', MixedExactTimes.ms(1000), MixedExactTimes.ms(1500));
         // the user seeks to the start of bar 3 (media 3520 ms)
         rig.player.timePosition = 2 * 1920;
-        // play() placed the media at the start before
-        expect(rig.media.seekTimes).toEqual([0, 3520]);
+        // loading the backing track and play() placed the media at the start before
+        expect(rig.media.seekTimes).toEqual([0, 0, 3520]);
         const seekAt = rig.mediaFrame;
         rig.run(3000);
         // notes begun up to 200 ms before the seek target sound from where they are; older ones are missing
@@ -621,6 +621,10 @@ class MixedExactRig {
         const rig = new MixedExactRig();
         rig.media.backingTrackDuration = 9000;
         rig.player.loadMidiFile(song.midi);
+        // the song has a backing track, so the player follows the media
+        const backingTrack = new BackingTrack();
+        backingTrack.rawAudioFile = new Uint8Array(4);
+        song.score.backingTrack = backingTrack;
         rig.player.loadBackingTrack(song.score);
         rig.player.updateSyncPoints(song.syncPoints);
         for (const channel of song.guitarChannels) {
