@@ -145,6 +145,7 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
 ### Improvements & Bugfixes
 
 * model: tuplets that do not divide into whole MIDI ticks, such as septuplets or nonuplets, end on their exact position. The notes after them stay on the beat in the notation, in playback, in the player cursor and in the MIDI file, instead of starting one or more ticks early. In playback and in the MIDI file, notes inside such a tuplet start on the nearest whole tick, so their lengths can differ by one tick ([#3072](https://github.com/CoderLine/alphaTab/pull/3072), [#3051](https://github.com/CoderLine/alphaTab/issues/3051))
+* render: augmentation dots in the rhythm of tabs sit above the beams or at the tip of the flag instead of being covered by them, like in Guitar Pro ([#3065](https://github.com/CoderLine/alphaTab/issues/3065))
 
 ### Upgrade Notes
 
@@ -162,6 +163,7 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
 * Tenuto and heavy accent marks on standard notation take the height of their own glyph instead of the height of the accent, so effects stacked above or below them sit closer to the note.
 * The articulation marks of a beat stack in a fixed order, the smallest closest to the note: staccato or staccatissimo, then tenuto, accent and heavy accent. Earlier versions stacked them in the order of the chord's notes.
 * Lyrics of tab-only tracks are shown below the tab staff instead of above it. With standard notation and tabs, they sit directly below the standard notation staff. Set [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) to `LyricsPlacement.Above` (alphaTex: `\lyricsPlacement above`) to show them above the staff.
+* Augmentation dots in the rhythm of tabs move up: on top of the beams of beamed notes, at the tip of flags, and onto the stem end instead of below it for notes without beams or flags.
 
 #### Lyrics
 
