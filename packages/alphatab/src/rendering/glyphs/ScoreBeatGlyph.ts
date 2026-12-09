@@ -138,9 +138,9 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
             const existingRests = this.renderer.collisionHelper.restDurationsByDisplayTime;
             if (
                 existingRests !== null &&
-                existingRests.has(this.container.beat.playbackStart) &&
-                existingRests.get(this.container.beat.playbackStart)!.has(this.container.beat.playbackDuration) &&
-                existingRests.get(this.container.beat.playbackStart)!.get(this.container.beat.playbackDuration) !==
+                existingRests.has(this.container.beat.displayStart) &&
+                existingRests.get(this.container.beat.displayStart)!.has(this.container.beat.displayDuration) &&
+                existingRests.get(this.container.beat.displayStart)!.get(this.container.beat.displayDuration) !==
                     this.container.beat.id
             ) {
                 this._skipPaint = true;

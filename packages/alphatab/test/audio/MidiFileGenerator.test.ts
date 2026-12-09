@@ -1306,6 +1306,26 @@ describe('MidiFileGeneratorTest', () => {
         expect(noteOnTimes.join(',')).toBe(expectedNoteOnTimes.join(','));
     });
 
+    it('septuplet-note-ticks', () => {
+        const score: Score = parseTex(`${'3.3.16{tu 7} '.repeat(7)} 3.3.4 3.3.4 3.3.4`);
+
+        const handler: FlatMidiEventGenerator = new FlatMidiEventGenerator();
+        const generator: MidiFileGenerator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+
+        const noteStarts: number[] = [];
+        const noteEnds: number[] = [];
+        for (const midiEvent of handler.midiEvents) {
+            if (midiEvent instanceof FlatNoteEvent) {
+                noteStarts.push(midiEvent.tick);
+                noteEnds.push(midiEvent.tick + midiEvent.length);
+            }
+        }
+
+        expect(noteStarts).toEqual([0, 137, 274, 411, 549, 686, 823, 960, 1920, 2880]);
+        expect(noteEnds).toEqual([137, 274, 411, 549, 686, 823, 960, 1920, 2880, 3840]);
+    });
+
     it('time-signature', () => {
         const tex: string = '\\ts 3 4 3.3.4 3.3.4 3.3.4';
         const score: Score = parseTex(tex);
