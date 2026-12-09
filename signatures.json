@@ -222,6 +222,14 @@
       "prs": [
         2895
       ]
+    },
+    {
+      "id": 15741789,
+      "login": "sgabenov",
+      "revision": 2,
+      "source": "comment",
+      "url": "https://github.com/CoderLine/alphaTab/pull/3022#issuecomment-7567490993",
+      "signedAt": "2026-12-09T22:12:17.554Z"
     }
   ]
 }
