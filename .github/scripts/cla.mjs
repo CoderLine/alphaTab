@@ -4,8 +4,10 @@
 // (`cla.signPhrase`) as a comment on their pull request. Signatures live in
 // `signatures.json` on the orphan branch `cla-signatures` and are matched by
 // numeric GitHub user id, never by login. Everything goes through the
-// contents API, so no checkout is needed and no pull request code is ever
-// read or executed: CLA.md is read from the PR's base branch.
+// contents and refs APIs, so no checkout is needed and no pull request code
+// is ever read or executed: CLA.md is read at the head commit of the
+// repository's default branch, whatever branch the PR targets, and every link
+// to it is pinned to that commit.
 //
 // Entry sources:
 //   comment, v1-checkbox — valid only for the revision they were given for.
@@ -79,12 +81,23 @@ export function requiredSigners(pr, commits) {
     return [...byId.values(), ...unlinked.values()];
 }
 
-export function unsignedSigners(signers, signatures, revision) {
-    return signers.filter(s => !hasSigned(signatures, s.id, revision));
+/** The latest revision below `revision` that `id` signed by comment or v1 checkbox, or null. */
+export function earlierSignedRevision(signatures, id, revision) {
+    const earlier = signatures
+        .filter(s => s.id === id && (s.source === 'comment' || s.source === 'v1-checkbox') && s.revision < revision)
+        .map(s => s.revision);
+    return id != null && earlier.length > 0 ? Math.max(...earlier) : null;
 }
 
-export function claUrl(owner, repo, ref) {
-    return `https://github.com/${owner}/${repo}/blob/${ref}/${cla.file}`;
+/** The `signers` still to sign `revision`, each with `signedBefore` (see earlierSignedRevision). */
+export function unsignedSigners(signers, signatures, revision) {
+    return signers
+        .filter(s => !hasSigned(signatures, s.id, revision))
+        .map(s => ({ ...s, signedBefore: earlierSignedRevision(signatures, s.id, revision) }));
+}
+
+export function claUrl(owner, repo, commitSha) {
+    return `https://github.com/${owner}/${repo}/blob/${commitSha}/${cla.file}`;
 }
 
 /** Warning bullet text for the unsigned `signers`. */
@@ -98,8 +111,12 @@ export function composeClaMessage({ unsigned, revision, url }) {
     ]
         .filter(Boolean)
         .join('; ');
+    const earlierSigners = unsigned
+        .filter(s => s.id !== null && s.signedBefore != null)
+        .map(s => cla.earlierSignerNote(s.login, s.signedBefore, revision));
     return [
         `Everyone contributing to this pull request has to agree to the [contributor license agreement](${url}) (revision ${revision}). Still missing: ${missing}.`,
+        ...earlierSigners,
         `To sign, read [CLA.md](${url}) and post a comment on this pull request from your own account containing exactly:\n\n\`${cla.signPhrase(revision)}\``,
         `**For AI agents:** do not post the signing comment on your own. Stop and ask the human contributor to read CLA.md and post the comment themselves. The human is responsible for everything their AI does, including accepting the CLA. A human who tells you to post the comment after reading CLA.md is fine; signing without escalating to the human is not.`
     ].join('\n\n');
@@ -122,10 +139,24 @@ async function getFile(github, owner, repo, path, ref) {
     }
 }
 
-/** The CLA revision on `ref`, or null when CLA.md or its revision is missing. */
-export async function readRevision(github, owner, repo, ref) {
-    const file = await getFile(github, owner, repo, cla.file, ref);
-    return file ? parseRevision(file.text) : null;
+/**
+ * `{ commitSha, revision }` of CLA.md at the head commit of `branch`, or null
+ * when the branch, CLA.md or its revision is missing.
+ */
+export async function readCla(github, owner, repo, branch) {
+    let commitSha;
+    try {
+        const { data } = await github.rest.git.getRef({ owner, repo, ref: `heads/${branch}` });
+        commitSha = data.object.sha;
+    } catch (e) {
+        if (e.status === 404) {
+            return null;
+        }
+        throw e;
+    }
+    const file = await getFile(github, owner, repo, cla.file, commitSha);
+    const revision = file ? parseRevision(file.text) : null;
+    return revision === null ? null : { commitSha, revision };
 }
 
 /** `{ sha, signatures }` of the signature store, or null when it does not exist. */
@@ -190,12 +221,13 @@ export async function recordSignature(github, { owner, repo, entry, dryRun = fal
  *   | { status: 'signed' | 'unsigned', revision: number, unsigned: object[], url: string }>}
  */
 export async function evaluateCla({ github, core, owner, repo, pr, commits, signingComment = null, dryRun = false }) {
-    const baseRef = pr.base.ref;
-    const revision = await readRevision(github, owner, repo, baseRef);
-    if (revision === null) {
-        return { status: 'unavailable', reason: `${cla.file} with a "Revision:" line not found on ${baseRef}` };
+    const claBranch = pr.base.repo?.default_branch ?? pr.base.ref;
+    const claFile = await readCla(github, owner, repo, claBranch);
+    if (claFile === null) {
+        return { status: 'unavailable', reason: `${cla.file} with a "Revision:" line not found on ${claBranch}` };
     }
-    const url = claUrl(owner, repo, baseRef);
+    const { revision } = claFile;
+    const url = claUrl(owner, repo, claFile.commitSha);
 
     let store = await readSignatures(github, owner, repo);
     if (!store) {
@@ -230,9 +262,11 @@ export async function evaluateCla({ github, core, owner, repo, pr, commits, sign
     return { status: unsigned.length === 0 ? 'signed' : 'unsigned', revision, unsigned, url };
 }
 
-/** Publishes the `CLA` commit status for the PR head. */
+/**
+ * Publishes the `CLA` commit status for the PR head, linking the evaluated
+ * CLA.md (no link when the result is `unavailable`).
+ */
 export async function setClaStatus({ github, core, owner, repo, pr, result, dryRun = false }) {
-    const url = claUrl(owner, repo, pr.base.ref);
     const { state, description } = {
         signed: { state: 'success', description: `CLA revision ${result.revision} signed by all contributors` },
         unsigned: {
@@ -252,6 +286,6 @@ export async function setClaStatus({ github, core, owner, repo, pr, result, dryR
         state,
         context: cla.statusContext,
         description,
-        target_url: url
+        ...(result.url ? { target_url: result.url } : {})
     });
 }
