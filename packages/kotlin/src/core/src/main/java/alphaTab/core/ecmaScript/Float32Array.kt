@@ -199,7 +199,7 @@ public class Float32Array : Iterable<Float> {
             array.copyInto(result, 0, _offset, _offset + _length)
         } else {
             val view = _view!!.duplicate()
-            view.position(0)
+            (view as java.nio.Buffer).position(0)
             view.get(result, 0, _length)
         }
         return result
@@ -238,8 +238,8 @@ public class Float32Array : Iterable<Float> {
             return Float32Array(array, _offset + s, count)
         }
         val view = _view!!.duplicate()
-        view.position(s)
-        view.limit(s + count)
+        (view as java.nio.Buffer).position(s)
+        (view as java.nio.Buffer).limit(s + count)
         return Float32Array(_buffer!!, _offsetBytes + s * 4, count, view.slice())
     }
 
@@ -278,7 +278,7 @@ public class Float32Array : Iterable<Float> {
             values.copyInto(array, _offset + start)
         } else {
             val view = _view!!.duplicate()
-            view.position(start)
+            (view as java.nio.Buffer).position(start)
             view.put(values)
         }
     }
