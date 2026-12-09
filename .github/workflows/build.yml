@@ -41,8 +41,10 @@ jobs:
       lint_workspaces: ${{ steps.areas.outputs.lint_workspaces }}
       build_web: ${{ steps.areas.outputs.build_web }}
       build_website: ${{ steps.areas.outputs.build_website }}
-      test_web: ${{ steps.areas.outputs.test_web }}
-      web_tests: ${{ steps.areas.outputs.web_tests }}
+      test_web_source: ${{ steps.areas.outputs.test_web_source }}
+      web_source_tests: ${{ steps.areas.outputs.web_source_tests }}
+      test_web_dist: ${{ steps.areas.outputs.test_web_dist }}
+      web_dist_tests: ${{ steps.areas.outputs.web_dist_tests }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -207,15 +209,49 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  test_web:
+  # the legs, the areas selecting them and whether they need web-dist are webTestLegs in scripts/ci-areas.mts
+  test_web_source:
     name: Test Web (${{ matrix.name }})
-    needs: [changes, build_web]
-    if: needs.changes.outputs.test_web == 'true'
+    needs: changes
+    if: needs.changes.outputs.test_web_source == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # the legs and the areas selecting them are webTestLegs in scripts/ci-areas.mts
-      matrix: ${{ fromJSON(needs.changes.outputs.web_tests) }}
+      matrix: ${{ fromJSON(needs.changes.outputs.web_source_tests) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci $WORKSPACES --include-workspace-root
+        env:
+          WORKSPACES: ${{ matrix.install }}
+      - run: npm run generate-typescript
+      - run: npm run build $WORKSPACES
+        if: matrix.build != ''
+        env:
+          WORKSPACES: ${{ matrix.build }}
+      - id: test
+        run: npm run test-web $WORKSPACES
+        env:
+          WORKSPACES: ${{ matrix.test }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-web-${{ matrix.id }}
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  test_web_dist:
+    name: Test Web (${{ matrix.name }})
+    needs: [changes, build_web]
+    if: needs.changes.outputs.test_web_dist == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.web_dist_tests) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -305,7 +341,7 @@ jobs:
 
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, build_csharp, build_kotlin, build_web, test_web, website]
+    needs: [changes, lint, build_csharp, build_kotlin, build_web, test_web_source, test_web_dist, website]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:

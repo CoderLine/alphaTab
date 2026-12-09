@@ -2,7 +2,7 @@
  * Maps the files changed by a CI event to the areas of the repository that need verification.
  *
  * Usage (in GitHub Actions, writes `<area>=true|false`, `lint`, `lint_workspaces`, `build_web`, `build_website`,
- * `test_web` and the `web_tests` matrix to `$GITHUB_OUTPUT`):
+ * `test_web_source`, `test_web_dist` and their `web_source_tests` and `web_dist_tests` matrices to `$GITHUB_OUTPUT`):
  *
  *   node scripts/ci-areas.mts --event <github.event_name> --before <github.event.before> --head <sha>
  *
@@ -153,11 +153,12 @@ export function lintWorkspaces(areas: Areas, existing: readonly string[]): strin
     return existing.filter(ws => selected.has(ws));
 }
 
-/** One leg of the `test_web` matrix: `install` and `test` are `-w <workspace>` arguments. */
+/** One leg of a web test matrix: `install`, `build` and `test` are `-w <workspace>` arguments. */
 export interface WebTestLeg {
     id: string;
     name: string;
     install: string;
+    build: string;
     test: string;
 }
 
@@ -166,7 +167,14 @@ interface WebTestLegDefinition {
     name: string;
     /** The areas whose changes this leg verifies. */
     areas: Area[];
+    /**
+     * Whether the tests consume the packages built by `build_web` (its `web-dist` artifact). The other legs test the
+     * sources through the tsconfig path aliases and do not wait for `build_web`.
+     */
+    webDist: boolean;
     install: string[];
+    /** The workspaces the leg builds itself before testing, because a test imports them by package name. */
+    build?: string[];
     /** The workspaces whose `test-web` script runs. */
     test: string[];
 }
@@ -176,13 +184,25 @@ const webTestLegs: WebTestLegDefinition[] = [
         id: 'alphatab',
         name: 'alphaTab',
         areas: ['core', 'webpkgs'],
-        install: ['packages/alphatab', 'packages/alphatex', 'packages/transpiler', 'packages/tooling'],
+        webDist: false,
+        install: [
+            'packages/alphatab',
+            'packages/alphatex',
+            'packages/transpiler',
+            'packages/tooling',
+            'packages/vite',
+            'packages/webpack'
+        ],
+        // the bundler shim test of alphatab imports @coderline/alphatab-vite and -webpack
+        build: ['packages/vite', 'packages/webpack'],
         test: ['packages/alphatab', 'packages/alphatex', 'packages/transpiler', 'packages/tooling']
     },
     {
         id: 'bundlers',
         name: 'Bundlers',
         areas: ['core', 'webpkgs'],
+        // the test projects bundle the built @coderline/alphatab
+        webDist: true,
         install: ['packages/alphatab', 'packages/transpiler', 'packages/tooling', 'packages/vite', 'packages/webpack'],
         test: ['packages/vite', 'packages/webpack']
     },
@@ -190,6 +210,7 @@ const webTestLegs: WebTestLegDefinition[] = [
         id: 'editor',
         name: 'Editor and Player',
         areas: ['core', 'webpkgs', 'player'],
+        webDist: false,
         install: [
             'packages/alphatab',
             'packages/alphatex',
@@ -208,8 +229,10 @@ export interface WebJobs {
     /** Whether `build_web` produces the `web-dist` artifact. */
     buildWeb: boolean;
     buildWebsite: boolean;
-    /** The `test_web` matrix legs to run, empty to skip the job. */
-    tests: WebTestLeg[];
+    /** The `test_web_source` matrix legs to run, empty to skip the job. */
+    sourceTests: WebTestLeg[];
+    /** The `test_web_dist` matrix legs to run after `build_web`, empty to skip the job. */
+    distTests: WebTestLeg[];
 }
 
 function workspaceArgs(workspaces: readonly string[], existing: readonly string[]): string {
@@ -221,16 +244,18 @@ function workspaceArgs(workspaces: readonly string[], existing: readonly string[
 
 /** The web jobs the areas need, with workspace arguments restricted to `existing`. */
 export function webJobs(areas: Areas, existing: readonly string[]): WebJobs {
-    const tests = webTestLegs
-        .filter(leg => leg.areas.some(a => areas[a]))
-        .map(leg => ({
-            id: leg.id,
-            name: leg.name,
-            install: workspaceArgs(leg.install, existing),
-            test: workspaceArgs(leg.test, existing)
-        }));
+    const legs = webTestLegs.filter(leg => leg.areas.some(a => areas[a]));
+    const toLeg = (leg: WebTestLegDefinition): WebTestLeg => ({
+        id: leg.id,
+        name: leg.name,
+        install: workspaceArgs(leg.install, existing),
+        build: workspaceArgs(leg.build ?? [], existing),
+        test: workspaceArgs(leg.test, existing)
+    });
+    const sourceTests = legs.filter(leg => !leg.webDist).map(toLeg);
+    const distTests = legs.filter(leg => leg.webDist).map(toLeg);
     const buildWebsite = areas.core || areas.webpkgs || areas.player || areas.website;
-    return { buildWeb: buildWebsite || tests.length > 0, buildWebsite, tests };
+    return { buildWeb: buildWebsite || distTests.length > 0, buildWebsite, sourceTests, distTests };
 }
 
 export interface Git {
@@ -332,8 +357,10 @@ function main() {
         `lint_workspaces=${workspaceArgs(workspaces, existing)}`,
         `build_web=${web.buildWeb}`,
         `build_website=${web.buildWebsite}`,
-        `test_web=${web.tests.length > 0}`,
-        `web_tests=${JSON.stringify({ include: web.tests })}`
+        `test_web_source=${web.sourceTests.length > 0}`,
+        `web_source_tests=${JSON.stringify({ include: web.sourceTests })}`,
+        `test_web_dist=${web.distTests.length > 0}`,
+        `web_dist_tests=${JSON.stringify({ include: web.distTests })}`
     ];
     console.info(lines.join('\n'));
     if (process.env.GITHUB_OUTPUT) {
