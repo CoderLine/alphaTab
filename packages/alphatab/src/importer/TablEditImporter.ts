@@ -137,6 +137,7 @@ export class TablEditImporter extends ScoreImporter {
 
         ModelUtils.consolidate(this._score);
         this._score.finish(this.settings);
+        builder.applyVerses();
         this._score.rebuildRepeatGroups();
         TefReadingList.verify(this._score, readingList, this._fileStarts.length, this._measures);
         return this._score;
