@@ -184,10 +184,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.build_web == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      dist_cache_hit: ${{ steps.dist-cache.outputs.cache-hit }}
+      dist_cache_key: ${{ steps.dist-cache.outputs.cache-primary-key }}
     steps:
       - uses: actions/checkout@v7
       # keyed on the checked-out sources, before anything is generated or installed; a cached dist
-      # passed the published types check of the script version in its key
+      # passed the published types check of the script version in its key (check_published_types saves it)
       - id: dist-cache
         uses: actions/cache/restore@v6
         with:
@@ -222,19 +225,40 @@ jobs:
         run: npm run build-monaco
       - if: steps.dist-cache.outputs.cache-hit != 'true'
         run: npm run build -w packages/react
-      - if: steps.dist-cache.outputs.cache-hit != 'true'
-        run: node scripts/check-published-types.mts
-      - uses: actions/cache/save@v6
-        if: steps.dist-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
-        with:
-          path: ${{ env.WEB_DIST_PATHS }}
-          key: ${{ steps.dist-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: ${{ env.WEB_DIST_PATHS }}
           if-no-files-found: error
           retention-days: 1
+
+  # a separate job, so the jobs consuming web-dist do not wait for this check
+  check_published_types:
+    name: Check Published Types
+    needs: [changes, build_web]
+    if: needs.changes.outputs.build_web == 'true' && needs.build_web.outputs.dist_cache_hit != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      # packing runs the prepack scripts of the workspaces
+      - run: >
+          npm ci --include-workspace-root
+          -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+          -w packages/lsp -w packages/monaco -w packages/webpack -w packages/vite -w packages/react
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: packages
+      - run: node scripts/check-published-types.mts
+      - uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request'
+        with:
+          path: ${{ env.WEB_DIST_PATHS }}
+          key: ${{ needs.build_web.outputs.dist_cache_key }}
 
   # the legs, the areas selecting them and whether they need web-dist are webTestLegs in scripts/ci-areas.mts
   test_web_source:
@@ -368,7 +392,7 @@ jobs:
 
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, build_csharp, build_kotlin, build_web, test_web_source, test_web_dist, website]
+    needs: [changes, lint, build_csharp, build_kotlin, build_web, check_published_types, test_web_source, test_web_dist, website]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
