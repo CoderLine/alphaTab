@@ -27,7 +27,9 @@ Three separate audio channels feed the output: the score itself, a metronome cli
 - **`metronomeVolume`** — the level of the click track that plays during song playback. `0` mutes the metronome entirely (which is the default); anything higher makes it audible. Pair with the [count-in and metronome](./count-in-and-metronome) settings that enable the click in the first place.
 - **`countInVolume`** — the level of the click track that plays before the song starts. Independent from `metronomeVolume`, so you can run a loud count-in and a silent (or subtle) metronome once the music kicks in.
 
-All three are live properties. Assigning during playback takes effect on the next audio buffer.
+All three are live properties. A change during playback applies to the audio rendered after it; the audio the synth has already rendered ahead plays first (see [Audio buffer size](audio-buffer-size)).
+
+In backing-track and external-media mode, `masterVolume` sets the volume of the media; in the modes that play the synthesizer with the media it applies to both. These modes skip the count-in, and only the modes with the synthesizer play the metronome.
 
 ## Show it in code
 

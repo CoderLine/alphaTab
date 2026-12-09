@@ -6,7 +6,7 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.10.0
 
-This release replaces alphaTab's synthesizer. The new engine, alphaSynth, is written from scratch for alphaTab and follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9. It plays on the web, on .NET and on Android from the same code. The player API stays the same. The low-level synthesizer classes of 1.9 are deprecated and run on the new engine, a few hooks for custom integrations are removed, and playback sounds different. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
+This release replaces alphaTab's synthesizer with alphaSynth, a new engine written for alphaTab that follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9, on the web, on .NET and on Android from the same code. The synthesizer renders in a Web Worker without `SharedArrayBuffer`, plays together with a backing track or a video, plays `playBeat` and `playNote` on top of the song, and the player starts before the SoundFont has arrived. alphaTab reads TablEdit files, writes chords and multiple voices on numbered staves, keeps lyrics as verses with hyphens, melisma lines and a placement above or below the staff, keeps the sharp or flat spelling of tunings, moves transposed tabs onto playable strings and shows articulations and staccatissimo on every kind of staff. alphaTab for Kotlin gains `alphaTab-core`, a library for any JVM. The player API stays the same, but playback sounds different, the low-level synthesizer classes of 1.9 are deprecated and a few hooks for custom integrations are removed. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
 
 ### File Formats
 
@@ -158,32 +158,13 @@ Pausing and the end of the song fade the audio out over 80 ms instead of cutting
 
 The API you use for playback is unchanged apart from additions: two new [`PlayerMode`](/docs/reference/types/playermode) values, [`releaseOneTimeSynthesizer()`](/docs/reference/api/releaseonetimesynthesizer), [`player.oneTimeSynthesizerIdleTimeoutInMilliseconds`](/docs/reference/settings/player/onetimesynthesizeridletimeoutinmilliseconds) (see below) and, for custom UI facades, `IUiFacade.createExternalMediaPlayer` (see [Custom UI facades](#custom-ui-facades)). The player modes, the playback methods and events of the [API](/docs/reference/api), [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), sync points, backing tracks, external media and [audio export](/docs/reference/api/exportaudio) work as before. Projects that only use these need no code changes, but they should listen to their songs again: with the new engine, the same SoundFont sounds different, and exported audio differs too.
 
-The synthesizer is part of alphaTab's core bundle. There is no separate package to install.
+The synthesizer is part of alphaTab's core bundle. There is no separate package to install. The [Synthesizer](/docs/features/play-sync/synthesizer) page describes what it supports.
 
 #### player: synthesis in a worker, without SharedArrayBuffer
 
-In the browser, alphaSynth renders the audio in a Web Worker and sends it straight to the Audio Worklet over a message channel. The page only passes control messages, so a busy main thread no longer starves the audio. No `SharedArrayBuffer` is involved, so the page needs no cross-origin isolation. Where Audio Worklets are not available, for example outside a secure context, alphaTab falls back to a ScriptProcessor, as [`player.outputMode`](/docs/reference/settings/player/outputmode) describes. On .NET and Android, the synthesizer runs on a thread of its own and the audio device pulls the audio from a lock-free buffer.
+In the browser, alphaSynth renders the audio in a Web Worker and sends it straight to the Audio Worklet over a message channel. The page only passes control messages, so a busy main thread no longer starves the audio. No `SharedArrayBuffer` is involved, so the page needs no cross-origin isolation. Where Audio Worklets are not available, for example outside a secure context, alphaTab falls back to a ScriptProcessor, as [`player.outputMode`](/docs/reference/settings/player/outputmode) describes. On .NET and Android, the synthesizer runs on a thread of its own and the audio device pulls the audio from a lock-free buffer: DirectSound through NAudio in the WinForms and WPF controls ([NAudio (.NET)](/docs/features/play-sync/naudio-net)), `AudioTrack` on Android ([AudioTrack (Android)](/docs/features/play-sync/audiotrack-android)).
 
 In backing-track and external-media mode, the position follows the media on the calling thread, as in 1.9. alphaTab starts a worker or thread there only to play [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote), to render an [audio export](/docs/reference/api/exportaudio), and, in the two player modes that play the synthesizer together with the media, to play the song.
-
-#### player: performance
-
-The new synthesizer does more work per note than the one in 1.9. All numbers below were measured on a development machine (8 cores, Linux, Node.js 24, .NET and the desktop JVM) and vary with the hardware and the load of the machine.
-
-* In real songs, synthesis with reverb and chorus takes between 0.2 % and 7.4 % of one CPU core in Node.js; the 7.4 % is a dense song with up to 208 voices at the same time.
-* For the same notes without effects, alphaSynth needs 1.6 (64 voices) to 1.7 (256 voices) times the CPU time of 1.9's synthesizer. About a third of the difference comes from features the old synthesizer did not have, such as the modulators and a volume envelope that is computed for every sample.
-* During the work on 1.10, alphaSynth got faster without changing the audio by a single sample: 64 voices need 18 to 28 % less CPU time, 256 voices 15 to 23 % less, depending on whether effects are on.
-* Released notes now end once they have faded by 71 dB (see [Behaviour changes](#behaviour-changes)), which saves another 5 to 20 % in real songs.
-* On .NET, the code translated from TypeScript now accesses typed arrays directly and uses integer types in the synthesizer's inner loops. The first step cut the synthesis time by 20 to 34 %, the integer types by another 18 to 25 %. On the desktop JVM, the integer types cut the synthesis time by 26 to 31 %. Android devices have not been measured.
-
-A benchmark in the repository guards these numbers. It synthesizes fixed scenes in Node.js with the SF3 SoundFont of the tests and fails when a scene exceeds its budget. The real-time factor (RTF) is the time spent synthesizing divided by the duration of the audio; the block time is the time for one block of 128 frames at 48 kHz, for which the Audio Worklet allows 2.667 ms.
-
-* 64 voices, with and without effects, linear and cubic interpolation: median RTF at most 0.071, 99th percentile of the block time at most 0.262 ms.
-* 256 voices, the same combinations: median RTF at most 0.281.
-* The first 30 seconds of "Main Code" by Korp, with effects: median RTF at most 0.0394, 99th percentile of the block time at most 0.293 ms.
-* The first 30 seconds of "Theme Song [8-bit]" by nene, with effects: median RTF at most 0.0457, 99th percentile of the block time at most 0.327 ms.
-
-Each budget is the value measured on the development machine (Intel Core Ultra 7 258V, 8 cores, Linux, Node.js 24) plus 20 %. Where a value varied by more than 20 % between runs, the budget is the highest value of a run at normal load plus 20 %. The budgets apply to that machine only. To run the check, run `npm run bench -w packages/alphasynth-bench`, then `npm run check-budgets -w packages/alphasynth-bench -- results/<timestamp>.json` with the result file the benchmark writes.
 
 #### player: the synthesizer together with a backing track or external media
 
@@ -200,7 +181,7 @@ See [Backing-track audio](/docs/features/play-sync/backing-track-audio#with-the-
 
 #### player: playBeat and playNote play on top of the song
 
-[`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) no longer interrupt the song. The beat or note is rendered on a synthesizer of its own and mixed on top of the playback, which keeps playing with an unchanged position, cursor and state. A new call replaces a beat that is still sounding. They now also work in backing-track and external-media mode once a SoundFont is loaded with [`loadSoundFont`](/docs/reference/api/loadsoundfont); the media keeps playing. Loading the first SoundFont does not pause the playback; loading one while a SoundFont is loaded pauses the player, as in 1.9. In the two modes that play the synthesizer with the media, the SoundFont the player loads serves them as well. See [Playing a beat or a note](/docs/features/play-sync/playing-a-beat-or-note).
+[`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) no longer interrupt the song. The beat or note is rendered on a synthesizer of its own and mixed on top of the playback, which keeps playing with an unchanged position, cursor and state. A new call replaces a beat that is still sounding. They now also work in backing-track and external-media mode once a SoundFont is loaded with [`loadSoundFont`](/docs/reference/api/loadsoundfont); the media keeps playing. In the two modes that play the synthesizer with the media, the SoundFont the player loads serves them as well. See [Playing a beat or a note](/docs/features/play-sync/playing-a-beat-or-note).
 
 alphaTab keeps the synthesizer of these sounds between calls. Two additions control how long:
 
@@ -215,18 +196,45 @@ When the SoundFont is loaded, the sound joins at the current position, without a
 
 In synthesizer mode, [`playerReady`](/docs/reference/api/playerready) and [`isReadyForPlayback`](/docs/reference/api/isreadyforplayback) keep their meaning: the song and a SoundFont are loaded. Code that starts playback in `playerReady` still hears the first note. An application that wants to let users play earlier can enable its play button once [`midiLoaded`](/docs/reference/api/midiloaded) fired. The deprecated `AlphaSynth` keeps moving by the audio its output plays, as in 1.9.
 
-#### player: bundle size
+#### player: performance
 
-With the new synthesizer, `alphaTab.core.min.mjs` in the npm package is 1271 KiB, or 334 KiB with gzip and 270 KiB with Brotli. That is 94 KiB more than in 1.9, or 31 KiB with gzip and 26 KiB with Brotli. All of the growth is the synthesizer: alphaSynth and alphaTab's code around it take 198 KiB of the minified file, where the old synthesizer took 104 KiB, and the rest of alphaTab has the same size as in 1.9. The other bundles of the package, such as the UMD file `alphaTab.min.js`, grow by about the same amount.
+The new synthesizer does more work per note than the one in 1.9. All numbers below were measured on a development machine (8 cores, Linux, Node.js 24, .NET and the desktop JVM) and vary with the hardware and the load of the machine.
 
-The sizes compare the files of the published 1.9.0 package with a release build of 1.10, compressed with gzip at level 9 and Brotli at quality 11.
+* In real songs, synthesis with reverb and chorus takes between 0.2 % and 7.4 % of one CPU core in Node.js; the 7.4 % is a dense song with up to 208 voices at the same time.
+* For the same notes without effects, alphaSynth needs 1.6 (64 voices) to 1.7 (256 voices) times the CPU time of 1.9's synthesizer. About a third of the difference comes from features the old synthesizer did not have, such as the modulators and a volume envelope that is computed for every sample.
+* Released notes now end once they have faded by 71 dB (see [Behaviour changes](#behaviour-changes)), which saves another 5 to 20 % in real songs.
+* On .NET, the code translated from TypeScript now accesses typed arrays directly and uses integer types in the synthesizer's inner loops. The first step cut the synthesis time by 20 to 34 %, the integer types by another 18 to 25 %. On the desktop JVM, the integer types cut the synthesis time by 26 to 31 %. Android devices have not been measured.
 
-### Kotlin
+A benchmark in the repository guards these numbers. It synthesizes fixed scenes in Node.js with the SF3 SoundFont of the tests and fails when a scene exceeds its budget. The real-time factor (RTF) is the time spent synthesizing divided by the duration of the audio; the block time is the time for one block of 128 frames at 48 kHz, for which the Audio Worklet allows 2.667 ms.
+
+* 64 voices, with and without effects, linear and cubic interpolation: median RTF at most 0.071, 99th percentile of the block time at most 0.262 ms.
+* 256 voices, the same combinations: median RTF at most 0.281.
+* The first 30 seconds of "Main Code" by Korp, with effects: median RTF at most 0.0394, 99th percentile of the block time at most 0.293 ms.
+* The first 30 seconds of "Theme Song [8-bit]" by nene, with effects: median RTF at most 0.0457, 99th percentile of the block time at most 0.327 ms.
+
+Each budget is the value measured on the development machine (Intel Core Ultra 7 258V, 8 cores, Linux, Node.js 24) plus 20 %. Where a value varied by more than 20 % between runs, the budget is the highest value of a run at normal load plus 20 %. The budgets apply to that machine only. To run the check, run `npm run bench -w packages/alphasynth-bench`, then `npm run check-budgets -w packages/alphasynth-bench -- results/<timestamp>.json` with the result file the benchmark writes.
+
+### Platforms and Packages
 
 #### kotlin: platform-independent alphaTab-core library
 https://github.com/CoderLine/alphaTab/issues/2458
 
 alphaTab for Kotlin is published as two packages, like the .NET version. The new [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer: load files, render to PNG or SVG through alphaSkia, generate MIDI and synthesize audio on servers, in command-line tools or in desktop applications. [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) stays the Android library with the `AlphaTabView` and is built on top of the core. Details: [Platforms and packages](/docs/platforms) and [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
+
+#### dotnet: a .NET 8 build
+
+The `AlphaTab` NuGet package contains a `net8.0` build next to the `netstandard2.0` one. Apps on .NET 8 and later get the `net8.0` build, which uses the span and memory APIs of the platform instead of the `System.Memory` package. The XML documentation of the package leaves out alphaTab's internal types, so `AlphaTab.xml` is smaller than in 1.9. See [Package changes](#package-changes).
+
+#### packages: sizes
+
+The new synthesizer makes the packages larger. The numbers compare the published 1.9.0 packages with a release build of 1.10.
+
+* Web: `alphaTab.core.min.mjs` in the npm package is 1347 KiB, or 360 KiB with gzip and 291 KiB with Brotli. That is 170 KiB more than in 1.9, or 56 KiB with gzip and 47 KiB with Brotli. The synthesizer and alphaTab's code around it take 198 KiB of the minified file, where the old synthesizer took 104 KiB; the other 76 KiB are the other new features of this release. The UMD file `alphaTab.min.js` grows by the same amount.
+* Android: an app installs the `alphaTab` AAR (1.48 MB, including the Bravura font and the default SoundFonts) and `alphaTab-core` (4.47 MB), together 5.96 MB, 20 % more than the 4.95 MB of the 1.9 AAR. Of the compressed code, the new synthesizer adds about 0.42 MB after removing the old one, and the other new features of this release about 0.25 MB.
+* JVM: `alphaTab-core` is 4.47 MB. It contains no font or SoundFont files.
+* .NET: the `AlphaTab` package is 2.43 MB with its two builds, against 1.19 MB for the single build of 1.9. `AlphaTab.xml` is 490 KB for each build, down from 834 KB.
+
+Web sizes are measured on the files, compressed with gzip at level 9 and Brotli at quality 11 (1 KiB = 1024 bytes); package sizes are the sizes of the AAR, JAR and nupkg files (1 MB = 1,000,000 bytes).
 
 ### Improvements & Bugfixes
 
@@ -317,17 +325,14 @@ The deprecated APIs still work, the deprecated synthesizer types on the new engi
 * A change of [`midiEventsPlayedFilter`](/docs/reference/api/midieventsplayedfilter) applies from the position you hear on. In 1.9 it applied to the audio rendered after the change, so for up to the buffer time the events already rendered were still reported by the old filter.
 * [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) still reports every event once and in order, but in synthesizer mode an event can arrive with the next call instead of the current one, at most 128 frames (under 3 ms) of audio later, because events are taken at their exact song time.
 * In backing-track and external-media mode, [`countInVolume`](/docs/reference/api/countinvolume) has no effect: playback starts at once at the current position and, as in 1.9, these modes play no clicks, whatever the metronome volume (the two new modes that play the synthesizer with the media play the metronome, without count-in); in 1.9 a count-in played the media from its start for one bar and then jumped to the play position, and it froze the player when playback started at the beginning of the song.
-* [`playBeat`](/docs/reference/api/playbeat), [`playNote`](/docs/reference/api/playnote) and [`IAlphaSynth.playOneTimeMidiFile`](/docs/reference/types/synth/ialphasynth#playonetimemidifile) no longer stop or pause the ongoing playback. The sound is mixed on top of the song, which keeps its state, position and events; call `pause()` first for the 1.9 behaviour. The sound honours the master volume, the track volume, the track transposition and the playback speed, in every player mode, but not track mute and solo, so a note clicked on a muted track sounds. Without a loaded SoundFont nothing plays and a warning is logged.
+* [`playBeat`](/docs/reference/api/playbeat), [`playNote`](/docs/reference/api/playnote) and [`IAlphaSynth.playOneTimeMidiFile`](/docs/reference/types/synth/ialphasynth#playonetimemidifile) no longer stop or pause the ongoing playback (see [above](#player-playbeat-and-playnote-play-on-top-of-the-song)); call `pause()` first for the 1.9 behaviour. The sound honours the master volume, the track volume, the track transposition and the playback speed, in every player mode, but not track mute and solo, so a note clicked on a muted track sounds. Without a loaded SoundFont nothing plays and a warning is logged.
 * Loading the first SoundFont with [`loadSoundFont`](/docs/reference/api/loadsoundfont) no longer pauses a playing player, in every player mode: in synthesizer mode the sound joins the playback, in backing-track and external-media mode the media keeps playing. Loading a SoundFont while one is loaded pauses the player, and [`resetSoundFonts`](/docs/reference/api/resetsoundfonts) stops it, as in 1.9.
 * [`player.outputMode`](/docs/reference/settings/player/outputmode) behaves as in 1.9. Only the check whether the browser offers Audio Worklets is stricter: besides a secure context and `AudioWorkletNode`, the audio context must provide `audioWorklet`, otherwise alphaTab uses the ScriptProcessor.
 * .NET outside Windows: the render engine `"gdi"` is no longer registered, because System.Drawing works only on Windows on .NET 6 and later. A setting that asks for `"gdi"` falls back to the default render engine.
 
 #### Package changes
 
-* NuGet: the `AlphaTab` package targets `netstandard2.0` and `net8.0`. Apps on .NET 8 and later get the `net8.0` build, which relies on the span and memory APIs built into the platform. The `netstandard2.0` build, which .NET Framework, .NET versions before 8, Mono and Unity use, depends on `System.Memory` (and with it on `System.Runtime.CompilerServices.Unsafe`) in addition to `Microsoft.CSharp`. The `net8.0` build needs neither.
-* NuGet: the `AlphaTab` package is 2.32 MB. Its XML documentation, `AlphaTab.xml`, is 473 KB for each of the two targets, down from 834 KB in 1.9.
-* Android: the AAR grows by about 11 % (4.95 MB to 5.48 MB). Most of the growth is the code of the new synthesizer; a smaller part are collection classes for integer and float values that the translated code uses.
-#### Kotlin packages
-
-* Android apps need no change: `net.alphatab:alphaTab` brings in `net.alphatab:alphaTab-core` in the same version. Builds that do not resolve transitive dependencies must add `alphaTab-core` themselves.
-* The Android installation page moved to [Installation (Kotlin)](/docs/getting-started/installation-kotlin); the old address redirects there.
+* NuGet: the `AlphaTab` package targets `netstandard2.0` and `net8.0`. Apps on .NET 8 and later get the `net8.0` build, which relies on the span and memory APIs built into the platform. The `netstandard2.0` build, which .NET Framework, .NET versions before 8, Mono and Unity use, depends on `System.Memory` (and with it on `System.Runtime.CompilerServices.Unsafe`) in addition to `Microsoft.CSharp`. The `net8.0` build needs neither. Both builds depend on AlphaSkia and System.Drawing.Common; the `net8.0` build references System.Drawing.Common 10.0.14, because version 11 does not support .NET 8.
+* NuGet: the `AlphaTab` package grows to 2.43 MB with its two builds, while `AlphaTab.xml` shrinks to 490 KB per build, see [sizes](#packages-sizes).
+* Android: apps need no change, `net.alphatab:alphaTab` brings in `net.alphatab:alphaTab-core` in the same version. Builds that do not resolve transitive dependencies must add `alphaTab-core` themselves. Together the two libraries are 20 % larger than the AAR of 1.9, see [sizes](#packages-sizes).
+* Android: the installation page moved to [Installation (Kotlin)](/docs/getting-started/installation-kotlin); the old address redirects there.

@@ -69,7 +69,7 @@ api.PlayerReady.On(async () =>
 
 ## Custom audio device {#custom-audio-device}
 
-A host other than WPF or WinForms (for example Avalonia or MAUI) derives its own facade from `ManagedUiFacade` and overrides `OpenSynthAudioDevice`. alphaTab calls it once for every synthesized player, on the thread that creates the player, and passes the ring buffer and the sample rate. Return an `ISynthAudioDevice` that pulls from the ring in its audio callback; return `null` and the player renders without playing anything (the default). This hook replaces `CreateSynthOutput` of alphaTab 1.9.
+A host other than WPF or WinForms (for example Avalonia or MAUI) derives its own facade from `ManagedUiFacade` and overrides `OpenSynthAudioDevice`. alphaTab calls it once for every synthesized player, on the thread that creates the player, and passes the ring buffer and the sample rate. Return an `ISynthAudioDevice` that pulls from the ring in its audio callback; return `null` and the player renders without playing anything (the default). Facades written for alphaTab 1.9 override `CreateSynthOutput` instead; see the [upgrade notes](/docs/releases/release1_10#custom-ui-facades).
 
 ```csharp
 using AlphaTab.AlphaSynth.Platform;

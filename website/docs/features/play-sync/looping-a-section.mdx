@@ -28,6 +28,8 @@ import * as Riffs from '@site/src/tex-riffs';
 
 Set `playbackRange` without `isLooping` to constrain playback to a section that plays once, then stops. Set `isLooping` without `playbackRange` to loop the entire score.
 
+In synthesizer mode the loop is seamless. In backing-track and external-media mode, alphaTab seeks the media back to the range start; in the modes that play the synthesizer with the media, the synthesizer waits until the media plays at the loop start, which leaves a short gap.
+
 ## Converting bars to ticks
 
 `playbackRange` is tick-based, but users think in bars. The `tickCache` on the API exposes the tick position of any beat, so grabbing the first beat of the start bar and the last beat of the end bar gives you the range.

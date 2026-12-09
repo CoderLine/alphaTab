@@ -36,7 +36,7 @@ Playback uses two threads besides the UI thread:
 
 alphaTab counts only the samples handed to the `AudioTrack` and holds the position back by the latency the track reports. The cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) therefore follow the audio you hear.
 
-Nothing about the backend needs configuration inside your app code. The `AlphaTabView` widget wires it up automatically when the player is enabled.
+Nothing about the backend needs configuration inside your app code. The `AlphaTabView` widget wires it up automatically when the player is enabled. The `AudioTrack` output is part of the Android library `net.alphatab:alphaTab`. The JVM library `net.alphatab:alphaTab-core` it builds on contains the synthesizer and the [audio rendering](/docs/guides/lowlevel-apis#playing-files), but no audio device (see [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm)).
 
 ## Selecting an output device
 

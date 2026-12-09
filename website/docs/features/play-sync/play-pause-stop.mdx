@@ -23,14 +23,14 @@ Every practice tool starts with the same three-button transport. `play()`, `paus
 
 ## The transport methods
 
-- **`play()`** — start playback from the current tick. Returns `true` if playback actually started; `false` if the player is not yet ready or is already playing.
-- **`pause()`** — stop the audio but keep the current tick. Calling `play()` again resumes from the same position.
+- **`play()`** — start playback from the current tick. Returns `true` if playback actually started; `false` if the player is not yet ready or is already playing. In synthesizer mode `play()` works as soon as the song is loaded: until the SoundFont has arrived, playback is silent while the cursor and the events move in time, and the sound joins at the current position once it is loaded.
+- **`pause()`** — stop the audio (with a short fade-out) and move the position back to the start of the current beat. Calling `play()` again resumes from there.
 - **`stop()`** — halt playback and reset the tick position to the start of the score (or the start of `playbackRange` if one is set).
 - **`playPause()`** — toggle between the two states. Bind this to a single button or the spacebar.
 
 ## Reacting to state changes
 
-The `playerStateChanged` event fires every time the synth transitions between `PlayerState.Paused` and `PlayerState.Playing`. Use it to swap the play icon for a pause icon, disable a seek control, or persist the transport state to your store.
+The `playerStateChanged` event fires every time the player transitions between `PlayerState.Paused` and `PlayerState.Playing`, before `play()`, `pause()`, `playPause()` or `stop()` returns. Use it to swap the play icon for a pause icon, disable a seek control, or persist the transport state to your store. With a [count-in](count-in-and-metronome#detecting-the-count-in), it fires with `Playing` once more when the count-in ends.
 
 `stop()` also fires the event with `stopped: true` so you can distinguish an explicit stop from an ordinary pause.
 

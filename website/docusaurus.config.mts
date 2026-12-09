@@ -660,6 +660,7 @@ async function createConfig(): Promise<Config> {
           { from: "/docs/migration/dom-events", to: "/docs/getting-started/configuration-web" },
           { from: "/docs/migration/jquery", to: "/docs/getting-started/installation-web" },
           { from: "/docs/getting-started/installation-android", to: "/docs/getting-started/installation-kotlin" },
+          { from: "/docs/features/play-sync/soundfont2-with-tinysoundfont", to: "/docs/features/play-sync/synthesizer" },
           {
             from: "/docs/showcase/general",
             to: "/docs/features/render/coverage-repeats",

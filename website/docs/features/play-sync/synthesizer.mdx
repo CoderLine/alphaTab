@@ -1,12 +1,17 @@
 ---
-title: "SoundFont 2 synthesizer"
-description: "The built-in MIDI synthesizer that turns scores into audio, powered by SoundFont 2 samples."
+title: "Synthesizer"
+description: "alphaSynth, the built-in SoundFont 2 and SoundFont 3 synthesizer that turns scores into audio on the web, .NET and Android."
 sidebar_custom_props:
   feature_chapter: synthesis
   feature_order: 10
 keywords:
   - alphaTab
+  - alphaSynth
   - SoundFont
+  - SF2
+  - SF3
+  - General MIDI
+  - GS
   - synth
   - MIDI
 ---
@@ -14,62 +19,96 @@ keywords:
 import { TransportControls } from '@site/src/components/PlaySync';
 import * as Riffs from '@site/src/tex-riffs';
 
-
-Every note you hear from alphaTab is synthesized on the fly — there are no pre-rendered instrument recordings in the box. alphaTab converts the score into MIDI, feeds that stream to a built-in software synthesizer that plays samples from a SoundFont 2 (`.sf2`) or SoundFont 3 (`.sf3`) file, and hands the synth output to the platform's audio backend. Swap in a high-quality sampled piano, a genre-tuned drum kit, or a guitar amp emulation and the same pipeline produces very different audio.
-
-The synthesizer, alphaSynth, is written for alphaTab and follows the SoundFont 2.04 specification and the General MIDI and GS standards. Up to version 1.9, alphaTab's synthesizer was derived from [TinySoundFont](https://github.com/schellingb/TinySoundFont) — a huge thanks to Bernhard Schelling and the TinySoundFont contributors whose work made the first synth possible.
+Every note you hear from alphaTab is synthesized on the fly. alphaTab converts the score into MIDI and plays it with alphaSynth, its built-in synthesizer, from the samples of a SoundFont 2 (`.sf2`) or SoundFont 3 (`.sf3`) file. alphaSynth is written for alphaTab, follows the SoundFont 2.04 specification and the General MIDI and GS standards, and runs the same code on the web, on .NET and on Android. It is part of alphaTab's core; there is no separate package to install.
 
 <TransportControls
   tex={Riffs.PACHELBEL_CANON}
   showCode={false}
 />
 
-## The pipeline
+## The pipeline {#pipeline}
 
-Every note you hear passes through four stages:
+1. **Score to MIDI.** alphaTab generates the MIDI of the loaded score: one channel per track, with program and bank changes, volume, pan, expression, pitch bends and the metronome.
+2. **MIDI to audio.** alphaSynth looks up the program and note in the loaded SoundFonts, plays the matching samples and shapes them with the envelopes, LFOs, low-pass filter and modulators of the SoundFont, followed by reverb, chorus and delay. It runs in a Web Worker in the browser and on a thread of its own on .NET and Android, so a busy UI thread does not interrupt the audio.
+3. **Audio to the device.** The synthesizer renders a little ahead of the playback position (see [Audio buffer size](audio-buffer-size)) and hands the audio to the platform's output: an AudioWorklet in the browser ([Web Audio and AudioWorklet](web-audio-and-audioworklet)), DirectSound through NAudio in the WinForms and WPF controls ([NAudio (.NET)](naudio-net)), `AudioTrack` on Android ([AudioTrack (Android)](audiotrack-android)).
 
-1. **Score to MIDI.** alphaTab generates a MIDI stream from the loaded score — one channel per track, with pitch bends, program changes, and metronome events layered in.
-2. **MIDI to sample buffers.** alphaSynth looks up the requested MIDI program and note in the loaded SoundFonts, plays back the matching sample zones, and applies the SoundFont's envelopes, LFOs, low-pass filter and modulators, followed by reverb and chorus. It runs in a Web Worker on the browser and on a thread of its own on .NET and Android.
-3. **Sample buffers to the audio backend.** The synth renders ahead of the playback position, up to half of `bufferTimeInMilliseconds` on the web and up to the full buffer time on .NET and Android, and hands the audio to a platform-specific output.
-4. **The backend drives the speakers.** Web Audio through an AudioWorklet on the browser, `NAudio` on .NET, `AudioTrack` on Android.
+The playback position, the cursor and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) follow the audio that has actually been played. [`play()`](/docs/reference/api/play) works before the SoundFont has arrived: until it is loaded, the player moves silently, and the sound joins at the current position once it is loaded.
 
-Everything upstream of stage 3 is portable across platforms. The backend at stage 4 is the only piece that swaps out per runtime.
+The same engine plays [`playBeat` and `playNote`](playing-a-beat-or-note) on top of the song, plays together with a [backing track](backing-track-audio#with-the-synthesizer) or a [video](video-sync#with-the-synthesizer) in the player modes with the synthesizer, and renders [audio exports](/docs/features/export/export-audio-to-wav).
 
-## The bundled SoundFont
+## SoundFonts {#soundfonts}
 
-alphaTab ships with a compact, permissively-licensed SoundFont derived from the Sonivox General MIDI set. It covers the full GM instrument list plus drums and totals a few megabytes. That is enough to make any Guitar Pro or MusicXML file audible without extra downloads.
+- **SoundFont 2** files are read as specified, including the 24-bit samples of SoundFont 2.04 files, stereo samples, loops, exclusive classes (such as an open hi-hat that a closed one cuts off) and the preset and instrument zones with their generators and modulators.
+- **SoundFont 3** files store their samples compressed as Ogg Vorbis. alphaTab decodes only the instruments the song uses, in small steps in the background that keep the player responsive.
+- Several SoundFonts can be loaded at once; for a preset that more than one of them contains, the SoundFont loaded last wins. See [Combining multiple SoundFonts](combining-multiple-soundfonts).
+- When the loaded SoundFonts lack the requested bank, the synthesizer falls back to the same program in bank 0, then to program 0. Percussion tracks play bank 128, the drum kits of the SoundFont.
 
-For higher-quality guitars, orchestras, or drum kits, replace it with a purpose-built SoundFont — see [Custom SoundFonts](custom-soundfonts). To layer several instrument packs at once (guitars from one file, pianos from another), see [Combining multiple SoundFonts](combining-multiple-soundfonts).
+alphaTab ships a compact General MIDI SoundFont derived from the Sonivox set (1.4 MB as SF2, 1 MB as SF3) that covers all GM instruments and the drums. In the browser, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to its URL; the WinForms and WPF controls and the Android `AlphaTabView` load their embedded copy on their own. For better guitars, pianos or drums, load a different SoundFont, see [Custom SoundFonts](custom-soundfonts).
 
-## Show it in code
+## Sound {#sound}
+
+- **Modulators.** The ten default modulators of the SoundFont specification and the modulators of the SoundFont itself apply, so velocity, volume, expression, pan, the modulation wheel and the pitch wheel shape the sound as the SoundFont author intended.
+- **Envelopes and LFOs.** Volume and modulation envelopes (delay, attack, hold, decay, sustain, release) are computed for every sample; the vibrato and modulation LFOs drive pitch, filter and volume.
+- **Filter.** A resonant low-pass filter per voice, with the cutoff and resonance of the SoundFont.
+- **Effects.** Reverb (GS type Hall 2), chorus (GS type Chorus 1) and a stereo delay. Every channel starts with the GS default reverb send, so songs do not sound dry; chorus and delay are heard when the SoundFont or the MIDI sends to them.
+- **Voices.** Up to 512 voices sound at the same time. When more are needed, the synthesizer reuses released and quiet voices first. A released note ends once it has faded by 71 dB.
+
+## MIDI, General MIDI and GS {#midi}
+
+alphaTab's own MIDI uses notes, program and bank changes (14-bit banks), volume, pan, expression and pitch bends with the pitch-bend range. A [`MidiFile`](/docs/reference/types/midi/midifile) that you build yourself and play with [`api.player`](/docs/reference/api/player) can use all controllers alphaSynth understands:
+
+- the modulation wheel and portamento (CC 1, 5, 65 and 84);
+- the sustain, sostenuto and soft pedals (CC 64, 66 and 67);
+- the sound controllers CC 71 to 78 (resonance, release, attack, brightness, decay, vibrato rate, depth and delay);
+- the reverb, chorus and delay sends (CC 91, 93 and 94);
+- the registered parameters pitch-bend range, fine tuning and coarse tuning, with data entry, increment and decrement;
+- as non-registered parameters, the GS drum parameters (pitch, level, pan, reverb and chorus send per drum note) and the AWE32 filter cutoff and resonance;
+- All Sound Off, Reset All Controllers and All Notes Off.
+
+Polyphonic aftertouch, channel pressure, mono mode (CC 126 and 127) and Yamaha XG have no effect. The engine also handles the GM and GS system exclusive messages (GM and GS reset, master volume, master tuning and key shift, drum channel assignment, reverb and chorus type), but alphaTab does not pass system exclusive events to the synthesizer, so they have no effect in alphaTab's player.
+
+## Show it in code {#code}
+
+In the browser, point the player at a SoundFont and listen for it to arrive:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
 
-const container = getAlphaTabContainer();
-const api = new alphaTab.AlphaTabApi(container, {
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
   core: { file: '/scores/song.gp' },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
-    // On Web the bundled SoundFont ships via the assets folder; the Vite / webpack
-    // plugin points this URL at the shipped file. Override to swap in your own.
-    soundFont: '/assets/sonivox.sf2',
+    // The Vite and webpack plugins copy the bundled SoundFont into the build output.
+    soundFont: '/soundfont/sonivox.sf2',
   },
 });
 
 api.soundFontLoaded.on(() => {
-  console.log('SoundFont ready — playback can start.');
+  console.log('SoundFont loaded, playback is audible.');
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
+On .NET and Android, the controls load the embedded SoundFont when the player is ready. To use another one, pass its bytes to `loadSoundFont`:
 
-On .NET and Android there is no automatic download step; call `api.loadSoundFont(bytes)` with the SoundFont bytes you read from disk or a resource. See [Custom SoundFonts](custom-soundfonts) for the byte-buffer pattern.
+```csharp
+api.SoundFontLoaded.On(() => Console.WriteLine("SoundFont loaded"));
+api.LoadSoundFont(File.ReadAllBytes("guitars.sf2"), false);
+```
+
+```kotlin
+api.soundFontLoaded.on { Log.i("alphaTab", "SoundFont loaded") }
+api.loadSoundFont(context.assets.open("guitars.sf2").readBytes(), false)
+```
+
+## Up to version 1.9 {#history}
+
+Up to version 1.9, alphaTab's synthesizer was derived from [TinySoundFont](https://github.com/schellingb/TinySoundFont). A huge thanks to Bernhard Schelling and the TinySoundFont contributors, whose work made the first synthesizer possible. The [1.10 release notes](/docs/releases/release1_10#player) describe the new engine and what to check when upgrading.
 
 ## Where to look next
 
-- [Custom SoundFonts](custom-soundfonts) — swap the bundled synth voices for your own.
-- [Combining multiple SoundFonts](combining-multiple-soundfonts) — layer several `.sf2` files into one synth.
-- [Audio buffer size](audio-buffer-size) — the latency and stability trade-off for stage 3.
-- [Web Audio and AudioWorklet](web-audio-and-audioworklet), [NAudio (.NET)](naudio-net), [AudioTrack (Android)](audiotrack-android) — the per-platform backends at stage 4.
-- [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded), and [`player.soundFont`](/docs/reference/settings/player/soundfont) — the properties that drive the pipeline.
+- [Custom SoundFonts](custom-soundfonts) — load your own instrument sounds.
+- [Combining multiple SoundFonts](combining-multiple-soundfonts) — layer several SoundFonts into one synthesizer.
+- [Audio buffer size](audio-buffer-size) — latency against stability.
+- [Web Audio and AudioWorklet](web-audio-and-audioworklet), [NAudio (.NET)](naudio-net), [AudioTrack (Android)](audiotrack-android) — the audio outputs per platform.
+- [Export audio to WAV](/docs/features/export/export-audio-to-wav) — render the song offline with the same engine.
+- [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded) and [`player.soundFont`](/docs/reference/settings/player/soundfont).
