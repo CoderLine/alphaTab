@@ -24,6 +24,9 @@ export type Areas = Record<Area, boolean>;
 
 const packageAreas: Record<string, Area> = {
     alphatab: 'core',
+    // transpiled into the C# and Kotlin builds
+    alphasynth: 'core',
+    'alphasynth-bench': 'core',
     transpiler: 'core',
     alphatex: 'core',
     tooling: 'core',
@@ -196,6 +199,14 @@ const webTestLegs: WebTestLegDefinition[] = [
         // the bundler shim test of alphatab imports @coderline/alphatab-vite and -webpack
         build: ['packages/vite', 'packages/webpack'],
         test: ['packages/alphatab', 'packages/alphatex', 'packages/transpiler', 'packages/tooling']
+    },
+    {
+        id: 'alphasynth',
+        name: 'alphaSynth',
+        areas: ['core'],
+        install: ['packages/alphatab', 'packages/transpiler', 'packages/tooling', 'packages/alphasynth'],
+        webDist: false,
+        test: ['packages/alphasynth']
     },
     {
         id: 'bundlers',

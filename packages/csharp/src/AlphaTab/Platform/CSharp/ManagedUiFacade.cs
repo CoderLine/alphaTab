@@ -3,7 +3,9 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Synth;
+using AlphaTab.Synth.Player;
 using AlphaTab.Importer;
 using AlphaTab.Model;
 using AlphaTab.Platform.Worker;
@@ -25,6 +27,8 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
     public double ResizeThrottle => 25;
     public bool AreWorkersSupported => true;
     public bool CanRender => true;
+
+    private ManagedSynthPlayerOutputFactory? _synthOutputs;
 
     protected AlphaTabApiBase<TSettings> Api { get; private set; } = null!;
     protected TSettings SettingsContainer { get; private set; } = null!;
@@ -53,35 +57,65 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
 
     public IAlphaSynth CreateWorkerPlayer()
     {
-        var player = new AlphaSynthWebWorkerApi(
-            CreateSynthOutput(),
-            Api.Settings,
-            new ManagedThreadAlphaSynthWorker(PostToUIThread)
-        );
-        player.Ready.On(() =>
-        {
-            using var sf = OpenDefaultSoundFont();
-            using var ms = new MemoryStream();
-            sf.CopyTo(ms);
-            player.LoadSoundFont(new Uint8Array(ms.ToArray()), false);
-        });
+        var player = SynthPlayerFactory.CreatePlayer(SynthOutputs, Api.Settings);
+        player.Ready.On(() => player.LoadSoundFont(ReadDefaultSoundFont(), false));
         return player;
+    }
+
+    private Uint8Array ReadDefaultSoundFont()
+    {
+        using var sf = OpenDefaultSoundFont();
+        using var ms = new MemoryStream();
+        sf.CopyTo(ms);
+        return new Uint8Array(ms.ToArray());
     }
 
     public IAudioExporterWorker CreateWorkerAudioExporter(IAlphaSynth? synth)
     {
-        var needNewWorker = synth is not AlphaSynthWebWorkerApi;
-        if (needNewWorker)
-        {
-            synth = CreateWorkerPlayer();
-        }
-
-        return new AlphaSynthAudioExporterWorkerApi(synth as AlphaSynthWebWorkerApi, needNewWorker);
+        return SynthPlayerFactory.CreateAudioExporter(SynthOutputs, synth);
     }
 
     public abstract IAlphaSynth? CreateBackingTrackPlayer();
 
-    protected abstract ISynthOutput CreateSynthOutput();
+    /// <summary>
+    /// A player following the clock of <paramref name="output"/>. When an output implementing
+    /// <see cref="IBackingTrackMediaEnd"/> ends its media, the song finishes or the player stops. When the
+    /// player mode plays the song with the synthesizer, the player gets the default sound font once it is ready.
+    /// </summary>
+    internal IAlphaSynth CreateBackingTrackPlayer(IBackingTrackSynthOutput output)
+    {
+        return WithDefaultSoundFont(SynthPlayerFactory.CreateExternalPlayer(SynthOutputs, output,
+            Api.Settings, (output as IBackingTrackMediaEnd)?.MediaEnded));
+    }
+
+    public virtual IAlphaSynth? CreateExternalMediaPlayer()
+    {
+        return WithDefaultSoundFont(SynthPlayerFactory.CreateExternalPlayer(SynthOutputs,
+            new ExternalMediaSynthOutput(), Api.Settings));
+    }
+
+    private IAlphaSynth WithDefaultSoundFont(IAlphaSynth player)
+    {
+        return MediaPlayerSoundFont.LoadWhenReady(player, Api.Settings, PostToUIThread,
+            ReadDefaultSoundFont);
+    }
+
+    /// <summary>
+    /// The outputs of the players and audio exporters: synthesis threads replying on the UI thread,
+    /// synthesized playback on the device of <see cref="OpenSynthAudioDevice"/>.
+    /// </summary>
+    internal ISynthPlayerOutputFactory SynthOutputs =>
+        _synthOutputs ??= new ManagedSynthPlayerOutputFactory(PostToUIThread, OpenSynthAudioDevice);
+
+    /// <summary>
+    /// Opens the audio device of a synthesized player, pulling interleaved stereo frames from
+    /// <paramref name="sink"/> at <paramref name="sampleRate"/> (Hz). Called once per player, on the
+    /// thread creating it. Without a device (the default) the player renders but nothing plays.
+    /// </summary>
+    protected virtual ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
+    {
+        return null;
+    }
 
     public abstract IContainer RootContainer { get; }
     public IEventEmitter CanRenderChanged { get; } = new EventEmitter();
@@ -117,13 +151,6 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
     public void BeginInvoke(Action action)
     {
         // post to "own" event loop if running inside worker
-        var synthWorker = ManagedThreadAlphaSynthWorker.CurrentThreadWorker;
-        if (synthWorker != null)
-        {
-            synthWorker.PostToWorker(action);
-            return;
-        }
-
         var renderWorker = ManagedThreadAlphaTabRendererWorker.CurrentThreadWorker;
         if (renderWorker != null)
         {

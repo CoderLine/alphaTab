@@ -33,6 +33,20 @@ internal class Uint32Array : Iterable<UInt> {
         _data.fill(i)
     }
 
+    /** The length as an `Int`, read by transpiled code that indexes with `Int` values. */
+    internal val intLength: Int
+        get() = _data.size
+
+    /** The element at `idx` in its own type; used by transpiled code with an `Int` index. */
+    internal fun getAt(idx: Int): UInt {
+        return _data[idx]
+    }
+
+    /** Stores `value` at `idx`; used by transpiled code, which converts the value as JavaScript does on store. */
+    internal fun setAt(idx: Int, value: UInt) {
+        _data[idx] = value
+    }
+
     override fun iterator(): Iterator<UInt> {
         return _data.iterator()
     }

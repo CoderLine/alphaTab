@@ -145,6 +145,66 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 
 ---
 
+## Integer types (numeric family)
+
+`types/numeric.d.ts` declares global aliases of `number`. TypeScript and JavaScript see plain numbers (the JS bundle is unchanged); the transpiler emits them as real C#/Kotlin types. The checker resolves the aliases to `number`, so the transpiler reads the written type node and accepts only the global alias (a module-local `type int32 = number` is a plain `number`). The file is listed in `tsconfig.base.json` `include` and in every tsconfig that overrides `include` and compiles alphaTab or alphaSynth sources.
+
+| TS type | C# | Kotlin | Kind in arithmetic |
+|---|---|---|---|
+| `int8` | `sbyte` | `Byte` | `int32` |
+| `uint8` | `byte` | `UByte` | `int32` |
+| `int16` | `short` | `Short` | `int32` |
+| `uint16` | `ushort` | `UShort` | `int32` |
+| `int32` / `int` | `int` | `Int` | `int32` |
+| `uint32` | `uint` | `UInt` | `uint32` |
+| `float32` | `float` | `Float` | `double` |
+
+Allowed on fields, parameters, returns and locals, as generic arguments (`Array<int32>` → `List<int>` / `alphaTab.collections.IntList`, `Map<int16, float32>` → `ShortFloatMap`; the Kotlin runtime generates these classes from `KotlinCollectionNames` in `packages/kotlin/scripts/generateCollections.ts` during its transpile), in callback signatures and with `| null`. Unannotated locals stay `number`, except `for` loop counters (below) and collections: a local initialized with a family collection takes its written element type, from `new Array<int32>(n)` / `new Map<int32, string>()`, from another family collection (`const c = this.counts`), and from `slice`/`filter` of one and `map` with a written callback return type (`ints.map((x: int32): int32 => x * 2)` → `IntList`; C# names the type arguments, `Map<int, int>(…)`, as its `Map` overload for an `int` callback yields a `double` list). `for…of` over `keys()`/`values()` of a family map types the loop variable likewise, and the tuples of `new Map<int32, string>([[1, 'a']])` or a `[int32, string]` slot are `ArrayTuple<int, string>` / `IntObjectArrayTuple<String>`. In alphaTab's library sources a family type on a public or protected member is an error (internal-only in 1.x); alphaSynth's source roots and test files are exempt. The tooling dts plugin rejects a published `.d.ts` that names one.
+
+Code is written as in C#: where C# needs a cast, the TypeScript writes `x as T`.
+
+**Loop counters.** A `for` loop counter without a written type is an `int32` (`for (int i = 0; …)` / `var i: Int = 0`) when all of these hold:
+- it is declared with `let` in the loop's initializer, and its initializer is an `int32` value: an integer literal, an `int32` or narrow family value, a bit operation (`x | 0`), or `int32` arithmetic (`i + 1` of an outer counter);
+- it is written only by the loop's incrementor, through `i++`, `i--`, `++i`, `--i`, `i += e` or `i -= e` with `e` an `int32` value (several counters: `i++, j--`);
+- no closure (arrow function, function expression, class) inside the loop refers to it;
+- every other variable of the same declaration list qualifies too (`for (let i = 0, n = arr.length; …)` stays `number`, as C# declares the list with one type).
+
+Everything else stays `number`: `let i = count - 1` with a `number` `count`, a non-integer step (`i += 0.5`, `i += this.ratio`), `i *= 2`, an assignment in the body, a written `let i: number = 0`. The counter then follows the family rules above: `typed[i]` uses `GetAt`/`SetAt`, `arr[i]` drops the `(int)` cast, `i / 2` and `i % n` compute in double, and passing it to a `number` parameter, field or string widens it. Where the parameter has no numeric type on the targets (a type parameter of the called function, `unknown`, `any`, a union), and in a truthiness test, the counter is converted to `double` explicitly. A source root (`SourceRoot.inferLoopCounters`) or the project (`ProjectLayout`'s `inferLoopCounters`) can switch the inference off; both default to on.
+
+| Construct | Emitted |
+|---|---|
+| Lossless widening C# applies implicitly (`int16` → `int32`, integers and `float32` → `number`, `uint8` → `uint32`, ...) | C# nothing; Kotlin `.toInt()`, `.toDouble()`, ... |
+| Integer literal stored into a family slot or used next to a family operand | typed as that type (Kotlin `5u`, `5f`) |
+| `+ - *` with narrow operands | computed in `int` |
+| `uint32` with a signed integer in `+ - *` and comparisons | `long` (Kotlin `.toLong()` on both sides) |
+| `a / b`, and `a % b` with a non-literal `b`, on integers | double: `(double)a / b` |
+| arithmetic with `float32` operands | each `float32` widened to double first |
+| `& \| ^ << >> ~` on `uint32` | operand reinterpreted as `int32`: `unchecked((int)u)` / `u.toInt()` |
+| `x >>> n` in family code | `unchecked((uint)x) >> n` / `x.toUInt() shr n`, a `uint32` |
+| `i == d` (integer vs `number`) | `i.toDouble() == d` in Kotlin |
+| `x as int16` (and the other integer types) | checked cast `(short)x` / `x.toShort()`; a `number` operand goes through `int` |
+| `Math.fround(x) as float32` | `(float)x` / `x.toFloat()` |
+| `typed[k]` with an `int32`/narrow index `k` | `GetAt(k)` / `getAt(k)` in the element's type (a narrow `k` widened to `int`) |
+| `arr[k]` (array) with an `int32` index `k` | `arr[k]`, no `(int)` cast |
+| `typed[k] = v` (statement) | `SetAt(k, v)` narrowing as JS stores: `unchecked((short)v)` / `v.toShort()` |
+| `typed[k] op= v` with side-effect-free `typed`/`k` | `SetAt(k, (T)(GetAt(k) op v))`; otherwise the indexer |
+| `typed.length` compared to or stored into an `int32` | `IntLength` / `intLength` |
+| `arr.length`, `text.length` stored into an `int32` slot | C# `Count` / `Length` (already `int`); Kotlin `length.toInt()` / `length` |
+| a sum of integer literals (`346 + 5`) stored into an `int32`, `uint32` or `float32` slot | the literals typed as the slot (Kotlin `346 + 5`, `6u + 1u`); a difference or product of literals stays double |
+| `m.get(k) ?? 0` with a family value type | the default typed as the value type (Kotlin `?: 0u`), the whole then widened to its slot |
+| `Math.min(a, b)` / `Math.max(a, b)` of `int32`/narrow values and integer literals, used as an integer (an `int32` slot, a bit operation, arithmetic with an `int32`) | `System.Math.Min(a, b)` / `minOf(a, b)`, an `int32`; stored as `number` or with a `number` operand, the double `Math.min` stays; `Math.abs` always stays double |
+| `s op= v` on a narrow target | `s = (short)(s op v)` |
+
+A bit operation on `number` operands used as an index (`arr[(i + 1) | 0]` with a `number` `i`) keeps the indexer with its `(int)` cast: it reaches `GetAt` and a cast-free `arr[k]` only as `arr[((i + 1) | 0) as int32]`, so unannotated code keeps its output. Indexed `map` callbacks (`(x: int32, i: number) => …`) on the Kotlin family lists have no overload.
+
+An `as` cast is a range promise: JavaScript keeps the value, C#/Kotlin keep the low bits, and the checked C# test run throws where the value does not fit. Mask to wrap identically everywhere: `(x & 0xffff) as uint16`, `((x << 16) >> 16) as int16`.
+
+Rejected by the transpiler, because the cast changes a value that fits: `x as int32` (or another integer type) on a non-integral `number` (allowed: integer values and literals, bit operations, `x | 0`, `x >>> 0`, `Math.floor/ceil/round/trunc/imul/clz32(…)`), and `x as float32` on anything but `Math.fround(…)`, `float32` values and the 8/16-bit types. Missing casts (`const a: int16 = s1 + s2`, `number` into an integer, a `long` result into `int32`, `float32` arithmetic back into a `float32`) are left to the C#/Kotlin compilers, which reject them.
+
+The C# test run compiles with `CheckForOverflowUnderflow=true`; intended wraps (ToInt32, `>>>`, typed-array stores, integer arithmetic feeding a bit operation) are emitted as `unchecked(…)`.
+
+---
+
 ## Runtime library support
 
 alphaTab ships hand-written C# and Kotlin implementations of a **subset** of the ECMAScript standard library. There is no API parity guarantee — only the methods alphaTab itself uses are implemented. The notes column lists what is available; anything not mentioned is absent.
@@ -220,4 +280,5 @@ alphaTab ships hand-written C# and Kotlin implementations of a **subset** of the
 | `test/fixtures/expressions/binary/` | Integer bit-ops with wrapping, compound bit-op assignment, arithmetic, string+number concat, `in`, `instanceof` |
 | `test/fixtures/types/builtins/` | `Array<T>`, `number[]`, `Map<K,V>`, `Iterable<T>`, `async`/`Promise<T>`, `length` property |
 | `test/fixtures/types/nullable-and-union/` | `T \| null`, `T \| undefined`, `??`, `!`, optional chaining `?.`, literal union |
+| `test/fixtures/types/integers/` | Numeric family types: slots, arithmetic, bit operations, comparisons, casts, typed-array accessors, collections/callbacks/nullable, collection locals and lambdas, `??` defaults, `Math.min/max`, `int32` arguments from lengths and literal sums, map and tuple literals, shadowed alias, loop-counter inference (with the counters that stay `number`); negative fixtures for casts and the public API |
 | `test/fixtures/types/primitives/` | All primitive type mappings (`bool`, `string`, `number` as `double`/`int` via `@target int`, `void`, `object`) |

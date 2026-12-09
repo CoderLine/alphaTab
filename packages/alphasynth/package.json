@@ -1,0 +1,70 @@
+{
+    "name": "@coderline/alphasynth",
+    "version": "1.10.0",
+    "license": "MPL-2.0",
+    "private": true,
+    "type": "module",
+    "module": "./dist/alphaSynth.main.mjs",
+    "types": "./dist/alphaSynth.main.d.ts",
+    "exports": {
+        ".": {
+            "types": "./src/alphaSynth.main.ts",
+            "import": "./src/alphaSynth.main.ts",
+            "default": "./dist/alphaSynth.main.mjs"
+        },
+        "./core": {
+            "types": "./src/alphaSynth.core.ts",
+            "import": "./src/alphaSynth.core.ts",
+            "default": "./dist/alphaSynth.core.mjs"
+        },
+        "./worker": {
+            "types": "./src/alphaSynth.worker.ts",
+            "import": "./src/alphaSynth.worker.ts"
+        },
+        "./worker-sf2": {
+            "types": "./src/alphaSynth.worker.sf2.ts",
+            "import": "./src/alphaSynth.worker.sf2.ts"
+        },
+        "./worklet": {
+            "types": "./src/alphaSynth.worklet.ts",
+            "import": "./src/alphaSynth.worklet.ts"
+        },
+        "./*": {
+            "types": "./src/*.ts",
+            "import": "./src/*.ts"
+        }
+    },
+    "sideEffects": [
+        "./src/alphaSynth.worker.ts",
+        "./src/alphaSynth.worker.sf2.ts",
+        "./src/alphaSynth.worklet.ts",
+        "./dist/alphaSynth.worker.mjs",
+        "./dist/alphaSynth.worker.sf2.mjs",
+        "./dist/alphaSynth.worklet.mjs"
+    ],
+    "files": [
+        "dist",
+        "src/alphaSynth.worker.ts",
+        "src/alphaSynth.worker.sf2.ts",
+        "src/alphaSynth.worklet.ts"
+    ],
+    "scripts": {
+        "clean": "rimraf dist",
+        "lint": "biome lint",
+        "typecheck": "tsc --noEmit",
+        "build": "vite build && vite build --mode min",
+        "test": "vitest run",
+        "test-web": "npm run test",
+        "test:watch": "vitest"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "^2.6.3",
+        "@types/node": "^26.6.5",
+        "esbuild": "^0.28.1",
+        "rimraf": "^6.1.3",
+        "typescript": "^6.0.3",
+        "vite": "^8.3.5",
+        "vite-plugin-dts": "^4.5.4",
+        "vitest": "^5.0.5"
+    }
+}

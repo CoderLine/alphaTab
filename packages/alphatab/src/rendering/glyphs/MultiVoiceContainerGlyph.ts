@@ -108,7 +108,7 @@ export class MultiVoiceContainerGlyph extends Glyph {
         const layoutingInfo = this.renderer.layoutingInfo;
         const positions = layoutingInfo.buildOnTimePositions(force);
         for (const beatGlyphs of this.beatGlyphs) {
-            for (let i: number = 0, j: number = beatGlyphs.length; i < j; i++) {
+            for (let i = 0, j = beatGlyphs.length; i < j; i++) {
                 const currentBeatGlyph = beatGlyphs[i];
 
                 switch (currentBeatGlyph.graceType) {
@@ -462,7 +462,7 @@ export class MultiVoiceContainerGlyph extends Glyph {
             const voice = this.renderer.bar.voices[v];
             const previousColor = ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, voice, true);
             try {
-                for (let i: number = 0, j: number = beatGlyphs.length; i < j; i++) {
+                for (let i = 0, j = beatGlyphs.length; i < j; i++) {
                     beatGlyphs[i].paint(x, y, canvas);
                 }
             } finally {

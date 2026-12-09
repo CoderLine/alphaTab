@@ -80,12 +80,7 @@ namespace AlphaTab
 {
     internal class Registry
     {
-        public System.Collections.Generic.IList<AlphaTab.Rendering.Info> Infos
-        {
-            get;
-            set;
-        }
-         = new AlphaTab.Collections.List<AlphaTab.Rendering.Info>{
+        public System.Collections.Generic.IList<AlphaTab.Rendering.Info> Infos = new AlphaTab.Collections.List<AlphaTab.Rendering.Info>{
             AlphaTab.Rendering.InfosGlobals.DefaultInfo, new AlphaTab.Rendering.Info(id: "custom", check: AlphaTab.Rendering.InfosGlobals.CreateCheck(5))}
         ;
         

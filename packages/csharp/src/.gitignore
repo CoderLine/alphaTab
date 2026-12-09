@@ -1,3 +1,5 @@
 **/Generated
 bin/
+bin-checked/
 obj/
+obj-checked/

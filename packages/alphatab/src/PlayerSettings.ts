@@ -131,6 +131,22 @@ export enum PlayerOutputMode {
 
 /**
  * Lists the different modes how the internal alphaTab player (and related cursor behavior) is working.
+ * @remarks
+ * Each mode except `Disabled` picks the kind of player (synthesizer only, backing track, external media) and is a
+ * preset of the two runtime switches {@link AlphaTabApiBase.isSynthesizerEnabled} and
+ * {@link AlphaTabApiBase.isMediaEnabled}: each change of the resolved mode sets them to the mode's values, and they
+ * can be changed afterwards during playback, keeping the position and the play state.
+ *
+ * | Mode | Media | `isSynthesizerEnabled` | `isMediaEnabled` |
+ * |------|-------|------------------------|------------------|
+ * | `EnabledSynthesizer` | none | `true` | `true` (no effect) |
+ * | `EnabledBackingTrack` | backing track | `false` | `true` |
+ * | `EnabledExternalMedia` | external media | `false` | `true` |
+ * | `EnabledBackingTrackWithSynthesizer` | backing track | `true` | `true` |
+ * | `EnabledExternalMediaWithSynthesizer` | external media | `true` | `true` |
+ *
+ * Changing between the two modes of one media kind applies the preset to the existing player; other changes create
+ * a new player. Sync points apply in every mode ({@link AlphaTabApiBase.useSyncPoints}).
  * @public
  */
 export enum PlayerMode {
@@ -140,23 +156,66 @@ export enum PlayerMode {
     Disabled = 0,
     /**
      * The player functionality is enabled.
-     * If the loaded file provides a backing track, it is used for playback.
-     * If no backing track is provided, the midi synthesizer is used.
+     * If the loaded file provides a backing track, it is used for playback ({@link PlayerMode.EnabledBackingTrack}).
+     * If no backing track is provided, the midi synthesizer is used ({@link PlayerMode.EnabledSynthesizer}).
      */
     EnabledAutomatic = 1,
     /**
      * The player functionality is enabled and the synthesizer is used (even if a backing track is embedded in the file).
+     * @remarks
+     * Preset: synthesizer on, no media. With sync points the synthesizer plays the song in the timing they describe;
+     * `useSyncPoints = false` plays it at the score's tempo.
      */
     EnabledSynthesizer = 2,
     /**
      * The player functionality is enabled. If the input data model has no backing track configured, the player might not work as expected (as playback completes instantly).
+     * @remarks
+     * Preset: synthesizer off, the backing track plays and defines the time axis.
      */
     EnabledBackingTrack = 3,
     /**
      * The player functionality is enabled and an external audio/video source is used as time axis.
      * The related player APIs need to be used to update the current position of the external audio source within alphaTab.
+     * @remarks
+     * Preset: synthesizer off, the external media defines the time axis.
      */
-    EnabledExternalMedia = 4
+    EnabledExternalMedia = 4,
+    /**
+     * The player functionality is enabled, the backing track of the file defines the time axis and plays,
+     * and the synthesizer plays the song together with it.
+     * @remarks
+     * Preset: synthesizer on, the backing track plays and defines the time axis. The synthesizer plays each part of the
+     * song at the moment the backing track plays it, adapting its tempo to the backing track and the sync points;
+     * cursor, positions and events are the same as with {@link PlayerMode.EnabledBackingTrack}. The synthesizer needs a
+     * sound font, which the built-in players load when the player is ready (`player.soundFont` on the web, the embedded
+     * default sound font on .NET and Android); until one is loaded only the backing track is heard. While the backing
+     * track drives the time the metronome can be heard, the count-in is skipped and a loop restart waits for the
+     * backing track to arrive at the loop start.
+     *
+     * Without a backing track in the file, or with {@link AlphaTabApiBase.isMediaEnabled} set to `false`, the
+     * synthesizer plays the song on its own in the timing the sync points describe, with count-in and seamless loops.
+     * @since 1.10.0
+     */
+    EnabledBackingTrackWithSynthesizer = 5,
+    /**
+     * The player functionality is enabled, an external audio/video source is used as time axis, and the synthesizer
+     * plays the song together with it.
+     * @remarks
+     * Preset: synthesizer on, the external media defines the time axis. The external media is driven through the same
+     * APIs as with {@link PlayerMode.EnabledExternalMedia}, and cursor, positions and events are the same. The
+     * synthesizer plays each part of the song at the moment the media plays it, adapting its tempo to the media and the
+     * sync points. It needs a sound font, which the built-in players load when the player is ready
+     * (`player.soundFont` on the web, the embedded default sound font on .NET and Android); until one is loaded only the
+     * media is heard. While the media drives the time the metronome can be heard, the count-in is skipped and a loop
+     * restart waits for the media to arrive at the loop start.
+     *
+     * While no `IExternalMediaHandler` is attached, or with {@link AlphaTabApiBase.isMediaEnabled} set to `false`, the
+     * synthesizer plays the song on its own in the timing the sync points describe, with count-in and seamless loops.
+     * An attached handler takes over at the current position: it is sought there and, during playback, started. A
+     * media that is paused or buffering holds the synthesizer.
+     * @since 1.10.0
+     */
+    EnabledExternalMediaWithSynthesizer = 6
 }
 
 /**
@@ -193,13 +252,22 @@ export class PlayerSettings {
     public scrollElement: string | HTMLElement = 'html,body';
 
     /**
-     * The mode used for playing audio samples
+     * The mode used for playing audio samples.
      * @target web
      * @since 1.3.0
      * @defaultValue `PlayerOutputMode.WebAudioAudioWorklets`
      * @category Player - JavaScript Specific
      * @remarks
-     * Controls how alphaTab will play the audio samples in the browser.
+     * Controls how alphaTab will play the audio samples in the browser. In both modes the synthesizer renders
+     * the audio in a web worker.
+     *
+     * * `PlayerOutputMode.WebAudioAudioWorklets` plays through an audio worklet when the browser offers audio
+     *   worklets (they need a secure context) and falls back to a ScriptProcessor otherwise.
+     * * `PlayerOutputMode.WebAudioScriptProcessor` always plays through a ScriptProcessor on the UI thread.
+     *
+     * In backing-track and external-media mode the setting applies to the audio output of `playBeat`/`playNote`
+     * and, in `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`, of the song; the
+     * media itself plays through the audio element or the external media handler.
      */
     public outputMode: PlayerOutputMode = PlayerOutputMode.WebAudioAudioWorklets;
 
@@ -212,7 +280,7 @@ export class PlayerSettings {
      * @remarks
      * This setting configures whether the player feature is enabled or not. Depending on the platform enabling the player needs some additional actions of the developer.
      * For the JavaScript version the [player.soundFont](/docs/reference/settings/player/soundfont) property must be set to the URL of the sound font that should be used or it must be loaded manually via API.
-     * For .net manually the soundfont must be loaded.
+     * On .NET and Android the player loads the embedded default sound font.
      *
      * AlphaTab does not ship a default UI for the player. The API must be hooked up to some UI controls to allow the user to interact with the player.
      */
@@ -231,7 +299,7 @@ export class PlayerSettings {
      * If the synthesizer is used (via {@link PlayerMode.EnabledAutomatic} or {@link PlayerMode.EnabledSynthesizer}) a sound font is needed so that the midi synthesizer can produce the audio samples.
      *
      * For the JavaScript version the [player.soundFont](/docs/reference/settings/player/soundfont) property must be set to the URL of the sound font that should be used or it must be loaded manually via API.
-     * For .net manually the soundfont must be loaded.
+     * On .NET and Android the player loads the embedded default sound font.
      *
      * **Backing Track**
      *
@@ -243,6 +311,13 @@ export class PlayerSettings {
      * For synchronizing alphaTab with an external media no data needs to be loaded into alphaTab. The configured sync points on the MasterBars are used
      * as reference to synchronize the external media with the internal time axis. Then the related APIs on the AlphaTabApi object need to be used
      * to update the playback state and exterrnal audio position during playback.
+     *
+     * **Synthesizer together with a backing track or external media**
+     *
+     * With {@link PlayerMode.EnabledBackingTrackWithSynthesizer} and {@link PlayerMode.EnabledExternalMediaWithSynthesizer}
+     * the backing track or external media defines the time axis as above, and the synthesizer plays the song with it.
+     * The built-in players load the sound font for it when the player is ready (on the web the
+     * [player.soundFont](/docs/reference/settings/player/soundfont)); until a sound font is loaded only the media is heard.
      *
      * **User Interface**
      *
@@ -482,7 +557,8 @@ export class PlayerSettings {
      * * Larger buffers cause a delay from when audio settings like volumes will be applied.
      * * Smaller buffers can cause audio crackling due to constant buffering that is happening.
      *
-     * This buffer size can be changed whenever needed.
+     * alphaTab reads this setting when it creates the player. Changing it later and calling `updateSettings()`
+     * does not resize the buffer of a running player.
      */
     public bufferTimeInMilliseconds: number = 500;
 
@@ -491,14 +567,29 @@ export class PlayerSettings {
      * @since 1.9.0
      * @defaultValue `10`
      * @category Player
+     * @deprecated The synthesizer reports the played position itself; this setting has no effect. The first
+     * report follows the first played audio after play or a seek. Later reports come with the next audio chunk
+     * the output plays once 50 milliseconds have passed since the previous report, which with the Audio Worklet is
+     * about every 64 milliseconds at 48 kHz (about 70 milliseconds at 44.1 kHz); the ScriptProcessor output reports
+     * once per buffer of 4096 frames, about every 85 milliseconds (93 milliseconds at 44.1 kHz).
      * @remarks
-     * The played audio advances the player position and with it the cursor, `playerPositionChanged`
-     * and `midiEventsPlayed`. With `0` every audio render quantum (128 frames, about 3 milliseconds)
-     * is reported. Larger values reduce the number of position updates (and the messages between the audio thread,
-     * the synthesizer worker and the UI thread), but the position, the cursor and the beat changes can lag behind
-     * the audio by up to this interval.
-     *
-     * Only the Web Audio output with audio worklets uses this setting. It applies from the next start of the playback.
+     * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
+     * configurations stay valid. In backing-track and external-media mode the position follows every media
+     * time update and, between updates, moves every 50 milliseconds. A synthesizer player without a loaded SoundFont
+     * moves every 50 milliseconds as well.
      */
     public positionUpdateIntervalInMilliseconds: number = 10;
+
+    /**
+     * The time after the last `playBeat`/`playNote` after which alphaTab releases the resources kept for them.
+     * @since 1.10.0
+     * @defaultValue `60000`
+     * @category Player
+     * @remarks
+     * The time after the last `playBeat`/`playNote` after which alphaTab releases the resources kept for them
+     * (see `releaseOneTimeSynthesizer`). A negative value keeps them until `releaseOneTimeSynthesizer` is called or the player
+     * is destroyed. Values below 10000 are treated as 10000, so a sounding beat is never cut. Changes apply to the
+     * next `playBeat`/`playNote`.
+     */
+    public oneTimeSynthesizerIdleTimeoutInMilliseconds: number = 60000;
 }

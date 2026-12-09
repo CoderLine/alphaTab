@@ -1,3 +1,6 @@
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SynthProcessor } from '@coderline/alphasynth/webaudio/SynthProcessor';
+import { SynthWorkerHost } from '@coderline/alphasynth/webaudio/SynthWorkerHost';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { VersionInfo } from '@coderline/alphatab/generated/VersionInfo';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
@@ -14,14 +17,13 @@ import type { Font } from '@coderline/alphatab/model/Font';
 import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
-import { AlphaSynthWebWorklet } from '@coderline/alphatab/platform/javascript/AlphaSynthAudioWorkletOutput';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
 import { JQueryAlphaTab } from '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCanvas';
-import { AlphaSynthWebWorker } from '@coderline/alphatab/platform/worker/AlphaSynthWebWorker';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
 import type { IAlphaTabWorkerGlobalScope } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { type BarRendererFactory, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
@@ -691,7 +693,7 @@ export class Environment {
             );
         }
         AlphaTabWebWorker.init();
-        AlphaSynthWebWorker.init();
+        SynthWorkerHost.install(Environment.globalThis, new VorbisDecoder());
     }
 
     /**
@@ -704,7 +706,7 @@ export class Environment {
                 'Not running in audio worklet, cannot run worklet initialization'
             );
         }
-        AlphaSynthWebWorklet.init();
+        SynthProcessor.register(WebSynthOutputFactory.ProcessorName);
     }
 
     /**

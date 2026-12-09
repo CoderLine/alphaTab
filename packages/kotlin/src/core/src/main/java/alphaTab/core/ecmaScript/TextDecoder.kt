@@ -8,11 +8,11 @@ internal class TextDecoder(encoding:String) {
 
     @ExperimentalUnsignedTypes
     public fun decode(buffer: ArrayBuffer): String {
-        return String(buffer.toByteArray(), 0, buffer.size, Charset.forName(_encoding))
+        return String(buffer.asByteArray(), 0, buffer.size, Charset.forName(_encoding))
     }
 
     @ExperimentalUnsignedTypes
     public fun decode(buffer: Uint8Array): String {
-        return String(buffer.buffer.toByteArray(), buffer.byteOffset.toInt(), buffer.length.toInt(), Charset.forName(_encoding))
+        return String(buffer.buffer.asByteArray(), buffer.intByteOffset, buffer.intLength, Charset.forName(_encoding))
     }
 }

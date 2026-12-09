@@ -76,3 +76,23 @@ public class Collections
     public constructor()
 }
 
+/**
+ * `new Array(n)` creates n elements.
+ */
+@kotlin.contracts.ExperimentalContracts
+@kotlin.ExperimentalUnsignedTypes
+public class SizedArrays
+{
+    /**
+     */
+    public fun filled(n: Double): alphaTab.collections.DoubleList{
+        return alphaTab.collections.DoubleList((n).toInt()).fill(1.0)
+    }
+    
+    public fun literalSize(): alphaTab.collections.DoubleList{
+        return alphaTab.collections.DoubleList((31.0).toInt()).fill(40.0)
+    }
+    
+    public constructor()
+}
+

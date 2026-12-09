@@ -157,7 +157,7 @@ From this starting point we will be adding the logic.
 
 ### Simple counter
 
-First we will add the code to add the counter. For this we will listen to the `SystemExclusive2` event by adding it to the filter and subscribing 
+First we will add the code to add the counter. For this we will listen to the `AlphaTabMetronome` event by adding it to the filter and subscribing 
 to the event. Without the filter, the event will not fire. For performance reasons alphaTab signales only events which have been registered, not all events
 which are played. 
 
@@ -338,7 +338,7 @@ also cause some performance degredation and as there is a bit audio latency invo
         const counterSpan = document.getElementById('counter');
         const andSpan = document.getElementById('and');
 
-        api.midiEventsPlayedFilter = [alphaTab.midi.MidiEventType.SystemExclusive2];
+        api.midiEventsPlayedFilter = [alphaTab.midi.MidiEventType.AlphaTabMetronome];
 
         andSpan.style.display = 'none'; // hide 'and' at start
         api.playerStateChanged.on(e => {

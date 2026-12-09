@@ -12,6 +12,7 @@ import alphaTab.synth.IBackingTrackSynthOutput
 import alphaTab.synth.ISynthOutputDevice
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaDataSource
 import android.media.MediaPlayer
@@ -53,6 +54,20 @@ class AndroidBackingTrackSynthOutput(
 
     override val sampleRate: Double
         get() = PREFERRED_SAMPLE_RATE.toDouble()
+
+    /**
+     * Fired on the UI thread when the media played to its end, which the media time alone does
+     * not tell apart from a pause.
+     */
+    internal val mediaEnded: IEventEmitter = EventEmitter()
+
+    init {
+        _player.setOnCompletionListener {
+            synthInvoke {
+                (mediaEnded as EventEmitter).trigger()
+            }
+        }
+    }
 
     override val backingTrackDuration: Double
         get() = _player.duration.toDouble()
@@ -184,4 +199,14 @@ internal class Uint8ArrayMediaDataSource(private val data: Uint8Array) : MediaDa
     override fun getSize(): Long {
         return data.length.toLong()
     }
+}
+
+@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
+internal class AndroidOutputDevice(val device: AudioDeviceInfo) : ISynthOutputDevice {
+    override val deviceId: String
+        get() = device.id.toString()
+    override val label: String
+        get() = device.productName.toString()
+    override val isDefault: Boolean
+        get() = false
 }

@@ -15,7 +15,7 @@ keywords:
 import { ExternalMediaSample } from '@site/src/components/ExternalMediaSample';
 import { TransportControls } from '@site/src/components/PlaySync';
 
-A student learning a song wants to play along with the studio recording — not a MIDI approximation. Set the player to backing-track mode and the cursor on the score follows the real audio file, note for note. Guitar Pro 8 files embed both the audio and the sync points, so a `.gp` file loaded into alphaTab plays the full-band recording out of the box. For other formats, attach the audio bytes on `score.backingTrack` before render. alphaTab plays **either** the synthesized audio or the backing track — the two do not mix.
+A student learning a song wants to play along with the studio recording — not a MIDI approximation. Set the player to backing-track mode and the cursor on the score follows the real audio file, note for note. Guitar Pro 8 files embed both the audio and the sync points, so a `.gp` file loaded into alphaTab plays the full-band recording out of the box. For other formats, attach the audio bytes on `score.backingTrack` before render. In backing-track mode you hear only the backing track; to hear the synthesizer play the score together with it, use [the mode with the synthesizer](#with-the-synthesizer) or switch the synthesizer on at runtime.
 
 <ExternalMediaSample showCode={false} />
 
@@ -25,7 +25,7 @@ The backing-track pipeline expects three things on the score:
 
 - **`score.backingTrack.rawAudioFile`** — the audio bytes as a `Uint8Array`. OGG Vorbis and MP3 are the safe formats across browsers.
 - **Sync points on `MasterBar.syncPoints`** — automations of type `SyncPoint` that anchor bar positions to audio timestamps. Guitar Pro 8 files ship these; for other formats generate them with the [Media Sync Editor](/playground) or [set them at runtime](sync-points-at-runtime).
-- **`player.playerMode` set to `EnabledBackingTrack` or `EnabledAutomatic`** — `Automatic` picks the backing track when one is present and falls back to the synth otherwise.
+- **`player.playerMode` set to `EnabledBackingTrack`, `EnabledBackingTrackWithSynthesizer` or `EnabledAutomatic`** — `Automatic` picks the backing track when one is present and falls back to the synth otherwise; it never picks the mode with the synthesizer.
 
 On the web, playback is driven by `AudioElementBackingTrackSynthOutput`, which owns a hidden `<audio>` element sourced from a blob URL of the raw audio.
 
@@ -67,10 +67,63 @@ api.scoreLoaded.on((score) => {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android.
 
+## With the synthesizer {#with-the-synthesizer}
+
+`PlayerMode.EnabledBackingTrackWithSynthesizer` (since 1.10) plays the backing track and lets the synthesizer play the score together with it, for example a recording without the guitar part, or a click and a guide melody over a recording. The backing track defines the time axis as in backing-track mode, and the cursor, the positions and the events are the same. The synthesizer plays each part of the song at the moment the backing track plays it, following the backing track and the sync points; it compensates the latency of its own audio output.
+
+- The synthesizer needs a SoundFont. alphaTab loads [`player.soundFont`](/docs/reference/settings/player/soundfont) when the player is ready (on .NET and Android the embedded default SoundFont), and also when you switch the synthesizer on for a backing-track player that has none; until it is loaded, only the backing track is heard.
+- The master volume applies to both, track volume, mute and solo to the synthesizer. The metronome can be heard; while the backing track drives the time, the count-in is skipped.
+- [`setOutputDevice`](/docs/reference/api/setoutputdevice) moves the backing track and the synthesizer to the same device.
+- A loop is not seamless while the backing track plays: when the range starts over, the synthesizer waits until the backing track has seeked back to the loop start.
+- After each play or seek, the synthesizer joins once the backing track is seen moving. In Chromium it was heard about 370–390 ms after the play or seek (about 250 ms until it starts, plus the latency of its audio output), and about 660 ms when the backing track reports its time only every 250 ms. Notes that start before it joins are heard from their middle or, when short, not at all.
+- Without a backing track in the file, the synthesizer plays the song on its own, in the timing its sync points describe; the cursor, the positions and the events follow it.
+
+```js
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/my-song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledBackingTrackWithSynthesizer,
+    soundFont: '/soundfont/sonivox.sf2',
+  },
+});
+```
+
+### Switching during playback {#switching}
+
+[`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) and [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) switch the synthesizer and the backing track on and off at any time; the position and the play state stay. Switching `playerMode` between `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` sets the two switches on the existing player, without new ready events. With `isMediaEnabled = false` the backing track pauses and the synthesizer plays the song on its own, in the timing of the sync points, with the count-in and seamless loops; set it to `true` again and the backing track continues at the current position.
+
+```js
+// Hear the synthesizer instead of the recording, then go back.
+api.isSynthesizerEnabled = true;
+api.isMediaEnabled = false;
+// ...
+api.isMediaEnabled = true;
+api.isSynthesizerEnabled = false;
+```
+
+[`api.timePosition`](/docs/reference/api/timeposition), `endTime` and `playerPositionChanged` report the song's own time, at the score tempo and the playback speed. The backing track plays on the time of the recording; alphaTab maps between the two through the sync points. Without sync points both are the same.
+
+## A constant offset between audio and score
+
+alphaTab has no offset setting. When the whole recording is shifted against the score, for example because it starts with an intro the score does not contain, or because the sound reaches the listener later than the reported audio time, shift the sync points: add the offset in milliseconds to the `millisecondOffset` of every sync point, then refresh the mapping. A positive offset makes the score happen later in the audio.
+
+```js
+function shiftSyncPoints(api, offsetMs) {
+  const points = api.score.exportFlatSyncPoints();
+  for (const p of points) {
+    p.millisecondOffset += offsetMs;
+  }
+  api.score.applyFlatSyncPoints(points);
+  api.updateSyncPoints();
+}
+```
+
+The sync points must reach to the end of the song: after the last sync point alphaTab maps the rest of the song onto the rest of the audio. Guitar Pro 8 files and the [Media Sync Editor](/playground) produce such sync points; a score without sync points has nothing to shift, so create them first. The synthesizer's own output latency needs no offset; alphaTab compensates it with the latency the browser or Android reports, on .NET with the configured latency of the DirectSound device.
+
 ## Where to look next
 
 - [Video sync](video-sync) — the same pattern with an HTML5 video element or a YouTube iframe.
 - [Sync points at runtime](sync-points-at-runtime) — building and updating the sync-point list programmatically.
 - [The MIDI event stream](midi-event-stream) — even in backing-track mode, alphaTab still emits the score's MIDI events for tracking.
 - [Media Sync Editor](/playground) — the interactive tool for creating sync points against a waveform.
-- [`PlayerMode`](/docs/reference/settings/player/playermode) and [`BackingTrack`](/docs/reference/types/model/backingtrack) in the reference.
+- [`player.playerMode`](/docs/reference/settings/player/playermode) and [`BackingTrack`](/docs/reference/types/model/backingtrack) in the reference.

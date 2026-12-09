@@ -17,7 +17,7 @@ import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
  * @internal
  */
 export class PlayerSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["soundfont", "scrollelement", "outputmode", "enableplayer", "playermode", "enablecursor", "enableanimatedbeatcursor", "enableelementhighlighting", "enableuserinteraction", "enableseektoclick", "enableplaybackrangeselection", "resetplaybackrangeonclick", "scrolloffsetx", "scrolloffsety", "scrollmode", "scrollspeed", "nativebrowsersmoothscroll", "songbookbendduration", "songbookdipduration", "vibrato", "slide", "playtripletfeel", "buffertimeinmilliseconds", "positionupdateintervalinmilliseconds"]);
+    private static readonly _fields: RecordFields = new RecordFields(["soundfont", "scrollelement", "outputmode", "enableplayer", "playermode", "enablecursor", "enableanimatedbeatcursor", "enableelementhighlighting", "enableuserinteraction", "enableseektoclick", "enableplaybackrangeselection", "resetplaybackrangeonclick", "scrolloffsetx", "scrolloffsety", "scrollmode", "scrollspeed", "nativebrowsersmoothscroll", "songbookbendduration", "songbookdipduration", "vibrato", "slide", "playtripletfeel", "buffertimeinmilliseconds", "positionupdateintervalinmilliseconds", "onetimesynthesizeridletimeoutinmilliseconds"]);
     public static read(obj: PlayerSettings, reader: IObjectReader): void {
         reader.readRecord(PlayerSettingsSerializer._fields, (id, k, rr) => PlayerSettingsSerializer._readField(obj, id, rr, false));
     }
@@ -103,6 +103,9 @@ export class PlayerSettingsSerializer {
             case 23:
                 obj.positionUpdateIntervalInMilliseconds = r.readNumber();
                 return true;
+            case 24:
+                obj.oneTimeSynthesizerIdleTimeoutInMilliseconds = r.readNumber();
+                return true;
         }
         return false;
     }
@@ -176,6 +179,7 @@ export class PlayerSettingsSerializer {
         w.booleanField(21, obj.playTripletFeel);
         w.numberField(22, obj.bufferTimeInMilliseconds);
         w.numberField(23, obj.positionUpdateIntervalInMilliseconds);
+        w.numberField(24, obj.oneTimeSynthesizerIdleTimeoutInMilliseconds);
         w.endObject();
     }
 }

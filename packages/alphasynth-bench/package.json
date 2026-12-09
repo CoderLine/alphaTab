@@ -1,0 +1,32 @@
+{
+    "name": "@coderline/alphasynth-bench",
+    "version": "1.10.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "lint": "biome lint",
+        "typecheck": "tsc --noEmit",
+        "bench": "node --expose-gc --import tsx src/node/rtf.bench.ts",
+        "bench:baseline": "node --expose-gc --import tsx src/node/rtf.bench.ts --baseline",
+        "check-budgets": "node check-budgets.mjs",
+        "check:release-end": "node src/check/release-end.mjs",
+        "bench:browser": "node src/browser/run.mjs",
+        "bench:transport": "node src/browser/transport/run-transport.mjs",
+        "size": "node size/measure.mjs",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@coderline/alphasynth": "^1.10.0"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "^2.6.3",
+        "@types/node": "^26.6.5",
+        "esbuild": "^0.28.1",
+        "playwright": "1.60.0",
+        "rollup-plugin-visualizer": "^7.1.1",
+        "spessasynth_core": "~4.2.12",
+        "tsx": "^4.23.15",
+        "typescript": "^6.0.3",
+        "vitest": "^5.0.5"
+    }
+}

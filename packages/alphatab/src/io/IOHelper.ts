@@ -121,7 +121,7 @@ export class IOHelper {
     public static read8BitStringLength(input: IReadable, length: number): string {
         let s: string = '';
         let z: number = -1;
-        for (let i: number = 0; i < length; i++) {
+        for (let i = 0; i < length; i++) {
             const c: number = input.readByte();
             if (c === 0 && z === -1) {
                 z = i;

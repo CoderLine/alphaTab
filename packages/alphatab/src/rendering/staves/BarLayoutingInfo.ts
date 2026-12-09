@@ -557,7 +557,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
             this.minStretchForce = -1;
             return;
         }
-        for (let i: number = 0; i < sortedSprings.length; i++) {
+        for (let i = 0; i < sortedSprings.length; i++) {
             const currentSpring: Spring = sortedSprings[i];
             let duration: number = 0;
             if (i === sortedSprings.length - 1) {
@@ -572,7 +572,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
 
         // calculate the force required to have at least the minimum size.
         this.minStretchForce = 0;
-        for (let i: number = 0; i < sortedSprings.length; i++) {
+        for (let i = 0; i < sortedSprings.length; i++) {
             const currentSpring = sortedSprings[i];
             let requiredSpace = 0;
 
@@ -844,7 +844,7 @@ export class BarLayoutingInfo implements IHeaderRodSink {
         }
 
         let springX: number = sortedSprings[0].preSpringWidth;
-        for (let i: number = 0; i < sortedSprings.length; i++) {
+        for (let i = 0; i < sortedSprings.length; i++) {
             positions[i] = springX;
             springX += this._calculateSpringWidth(sortedSprings[i], force);
         }

@@ -263,7 +263,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         //
         // Note dots
         if (this.container.beat.dots > 0) {
-            for (let i: number = 0; i < this.container.beat.dots; i++) {
+            for (let i = 0; i < this.container.beat.dots; i++) {
                 const group: GlyphGroup = new GlyphGroup(0, 0);
                 group.renderer = this.renderer;
                 for (const note of this.container.beat.notes) {
@@ -343,7 +343,7 @@ export class ScoreBeatGlyph extends BeatOnNoteGlyphBase {
         // Note dots
         //
         if (this.container.beat.dots > 0) {
-            for (let i: number = 0; i < this.container.beat.dots; i++) {
+            for (let i = 0; i < this.container.beat.dots; i++) {
                 const group: GlyphGroup = new GlyphGroup(0, 0);
                 group.renderer = this.renderer;
                 this._createBeatDot(steps, group);

@@ -939,7 +939,7 @@ export class StaffSystem {
     }
 
     private _getStaffTrackGroup(track: Track): StaffTrackGroup | null {
-        for (let i: number = 0, j: number = this.staves.length; i < j; i++) {
+        for (let i = 0, j = this.staves.length; i < j; i++) {
             const g: StaffTrackGroup = this.staves[i];
             if (g.track === track) {
                 return g;
@@ -1542,7 +1542,7 @@ export class StaffSystem {
         const scaledVisualHeight = visualHeight * scale;
         const scaledLineTop = lineTop * scale;
         const scaledLineHeight = lineHeight * scale;
-        for (let i: number = 0; i < this.staves.length; i++) {
+        for (let i = 0; i < this.staves.length; i++) {
             const staves = this.staves[i].staves;
             for (let s = 0; s < staves.length; s++) {
                 const staff = staves[s];

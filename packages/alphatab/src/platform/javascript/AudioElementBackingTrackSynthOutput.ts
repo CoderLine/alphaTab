@@ -6,9 +6,15 @@ import {
 } from '@coderline/alphatab/EventEmitter';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
-import { WebAudioHelper } from '@coderline/alphatab/platform/javascript/AlphaSynthWebAudioOutputBase';
-import { BackingTrackPlayer, type IBackingTrackSynthOutput } from '@coderline/alphatab/synth/BackingTrackPlayer';
+import { WebAudioHelper } from '@coderline/alphatab/platform/javascript/WebAudioHelper';
+import type { Settings } from '@coderline/alphatab/Settings';
+import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
+import {
+    type ISynthPlayerOutputFactory,
+    SynthPlayerFactory
+} from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
  * A {@link IBackingTrackSynthOutput} which uses a HTMLAudioElement as playback mechanism.
@@ -32,11 +38,13 @@ export interface IAudioElementBackingTrackSynthOutput extends IBackingTrackSynth
 export class AudioElementBackingTrackSynthOutput implements IAudioElementBackingTrackSynthOutput {
     /**
      * Creates a backing track player which plays through a new audio element output.
-     * The player falls back to paused when the browser refuses to start the audio.
+     * The player falls back to paused when the browser refuses to start the audio,
+     * and the end of the audio ends the song or stops the player
+     * (see `SynthPlayerAdapter.onExternalMediaEnded`).
      */
-    public static createPlayer(bufferTimeInMilliseconds: number): BackingTrackPlayer {
+    public static createPlayer(outputs: ISynthPlayerOutputFactory, settings: Settings): IAlphaSynth {
         const output = new AudioElementBackingTrackSynthOutput();
-        const player = new BackingTrackPlayer(output, bufferTimeInMilliseconds);
+        const player = SynthPlayerFactory.createExternalPlayer(outputs, output, settings, output.ended);
         output.playRejected.on(() => player.pause());
         return player;
     }
@@ -95,6 +103,12 @@ export class AudioElementBackingTrackSynthOutput implements IAudioElementBacking
         audioElement.addEventListener('timeupdate', () => {
             this._updatePosition();
         });
+        audioElement.addEventListener('ended', () => {
+            // a seek from the last time update (a loop restart) keeps the element playing
+            if (audioElement.paused || audioElement.ended) {
+                (this.ended as EventEmitter).trigger();
+            }
+        });
         this.audioElement = audioElement;
         (this.ready as EventEmitter).trigger();
     }
@@ -144,6 +158,11 @@ export class AudioElementBackingTrackSynthOutput implements IAudioElementBacking
      * Not fired when the play request is interrupted by a pause or source change.
      */
     public readonly playRejected: IEventEmitter = new EventEmitter();
+
+    /**
+     * Fired when the audio element played the backing track to its end.
+     */
+    public readonly ended: IEventEmitter = new EventEmitter();
 
     public readonly ready: IEventEmitter = new EventEmitter();
     public readonly samplesPlayed: IEventEmitterOfT<number> = new EventEmitterOfT<number>();

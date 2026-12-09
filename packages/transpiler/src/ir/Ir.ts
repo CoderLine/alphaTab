@@ -300,6 +300,11 @@ export interface LazyTypeRef extends TypeNode {
     tsSymbol?: ts.Symbol;
     typeArguments?: LazyTypeRef[];
     skipAliasSymbolOnResolve?: boolean;
+    /**
+     * The written type node a numeric family type is read from (`int32`, `Array<uint8>`, ...),
+     * where it differs from `tsNode`: type arguments share the `tsNode` of their outer type.
+     */
+    numericTypeNode?: ts.Node;
 
     /**
      * Resolution closure bound at construction. Idempotent: the first
@@ -359,7 +364,19 @@ export enum PrimitiveType {
     Void = 4,
     Object = 5,
     Var = 6,
-    Long = 7
+    Long = 7,
+    /** `int8`: C# `sbyte`, Kotlin `Byte`. */
+    SByte = 8,
+    /** `uint8`: C# `byte`, Kotlin `UByte`. */
+    Byte = 9,
+    /** `int16`: C# `short`, Kotlin `Short`. */
+    Short = 10,
+    /** `uint16`: C# `ushort`, Kotlin `UShort`. */
+    UShort = 11,
+    /** `uint32`: C# `uint`, Kotlin `UInt`. */
+    UInt = 12,
+    /** `float32`: C# `float`, Kotlin `Float`. */
+    Float = 13
 }
 
 export interface PrimitiveTypeNode extends TypeNode {
@@ -412,6 +429,11 @@ export interface BinaryExpression extends Node {
     left: Expression;
     operator: string;
     right: Expression;
+    /**
+     * Integer arithmetic whose wrap is intended (its result feeds a ToInt32 or a bit operation):
+     * the C# printer writes `unchecked(…)` around it.
+     */
+    isUnchecked?: boolean;
 }
 
 export interface ConditionalExpression extends Node {
@@ -446,6 +468,12 @@ export interface NumericLiteral extends Node {
      * per literal; the printer just reads the flag.
      */
     forceDoubleSuffix?: boolean;
+    /**
+     * The family type an integer literal is written as, where its consumer is a family slot or
+     * operand (`int32`, `uint32`, `float32`, ...). Kotlin types literals by their syntax, so it
+     * writes the suffix of that type (`5u`, `5f`) and never the `.0` of `forceDoubleSuffix`.
+     */
+    literalType?: PrimitiveType;
 }
 export interface StringTemplateExpression extends Node {
     nodeType: SyntaxKind.StringTemplateExpression;
@@ -520,6 +548,17 @@ export interface CastExpression extends Node {
     nodeType: SyntaxKind.CastExpression;
     type: TypeNode;
     expression: Expression;
+    /**
+     * A numeric conversion C# performs implicitly (e.g. `int` to `double`). The C#
+     * printer writes only `expression`; targets without implicit numeric conversions
+     * (Kotlin) write the conversion.
+     */
+    isImplicit?: boolean;
+    /**
+     * An intended wrap: the C# printer writes `unchecked(…)` around the cast, so the checked C#
+     * test run (`CheckForOverflowUnderflow`) does not report it. Kotlin has no checked mode.
+     */
+    isUnchecked?: boolean;
 }
 
 export interface NonNullExpression extends Node {

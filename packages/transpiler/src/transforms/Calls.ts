@@ -2,6 +2,10 @@ import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
+import { NumericConversion } from '../numeric/NumericConversion';
+import { NumericKind } from '../numeric/NumericKind';
+import { NumericKindAnalysis } from '../numeric/NumericKindAnalysis';
+import { NumericTypeNodes } from '../numeric/NumericTypeNodes';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
 import {
@@ -9,11 +13,11 @@ import {
     getDeclarationOrAssignmentType,
     isBind,
     isEnumFromOrToString,
-    makeInt,
     makeMemberAccess,
     makeTruthy,
     toInvariantString
 } from './ExprHelpers';
+import { visitTypedArrayRead } from './Operators';
 
 export function visitCallExpression(state: AstTransformer, parent: cs.Node, expression: ts.CallExpression) {
     if (isBind(state, expression)) {
@@ -95,6 +99,23 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
             `TestGlobals.${state.context.toMethodNameCase('expect')}`,
             expression.expression
         );
+    } else if (
+        ts.isPropertyAccessExpression(expression.expression) &&
+        ts.isIdentifier(expression.expression.expression) &&
+        expression.expression.expression.text === 'expect' &&
+        expression.expression.name.text === 'fail'
+    ) {
+        callExpression.expression = csf.identifier(
+            callExpression,
+            `TestGlobals.${state.context.toMethodNameCase('fail')}`,
+            expression.expression
+        );
+    } else if (state.context.numericKinds.isIntegerMinMax(expression)) {
+        callExpression.expression = csf.identifier(
+            callExpression,
+            state.context.makeIntegerMinMaxFunction((expression.expression as ts.PropertyAccessExpression).name.text),
+            expression.expression
+        );
     } else {
         callExpression.expression = state.visitExpression(callExpression, expression.expression)!;
     }
@@ -122,6 +143,126 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
     }
 
     return makeTruthy(state, callExpression);
+}
+
+/**
+ * Element types of an `array.filter(predicate)` call whose predicate narrows the element
+ * type (explicit `x is S` or an inferred type predicate): TS types the result as `S[]`
+ * while the runtime `filter` returns the receiver's element type. `undefined` for any
+ * other call.
+ */
+export function getNarrowingFilterTypes(
+    state: AstTransformer,
+    expression: ts.CallExpression
+): { source: ts.Type; narrowed: ts.Type } | undefined {
+    if (
+        expression.typeArguments ||
+        expression.arguments.length !== 1 ||
+        !ts.isPropertyAccessExpression(expression.expression) ||
+        expression.expression.name.text !== 'filter'
+    ) {
+        return undefined;
+    }
+    const checker = state.context.typeChecker;
+    const receiverType = checker.getNonNullableType(checker.getTypeAtLocation(expression.expression.expression));
+    if (!checker.isArrayType(receiverType)) {
+        return undefined;
+    }
+    const signature = checker.getResolvedSignature(expression);
+    if (!signature) {
+        return undefined;
+    }
+    const resultType = checker.getReturnTypeOfSignature(signature);
+    if (!checker.isArrayType(resultType)) {
+        return undefined;
+    }
+    const source = checker.getTypeArguments(receiverType as ts.TypeReference)[0];
+    const narrowed = checker.getTypeArguments(resultType as ts.TypeReference)[0];
+    // nullability-only narrowing (`x => x !== null`) needs no cast
+    if (!source || !narrowed || source === narrowed || checker.getNonNullableType(source) === narrowed) {
+        return undefined;
+    }
+    // a wider target (`const all: Base[] = xs.filter(isDerived)`) keeps the source element type
+    const contextualType = checker.getContextualType(expression);
+    if (contextualType) {
+        const target = checker.getNonNullableType(contextualType);
+        if (!checker.isArrayType(target) || checker.getTypeArguments(target as ts.TypeReference)[0] !== narrowed) {
+            return undefined;
+        }
+    }
+    return { source, narrowed };
+}
+
+/**
+ * The source and result element types of `array.map(callback)` whose callback has a written return
+ * type naming a numeric family type (`(x: int32): int32 => …`), as type nodes: C#'s `Map` overload for
+ * an `int`-returning callback yields a `double` list (a JS `number[]`), so the call names its type
+ * arguments. `undefined` for any other call.
+ */
+export function getFamilyMapTypes(
+    state: AstTransformer,
+    expression: ts.CallExpression
+): { source: cs.LazyTypeRef; result: cs.LazyTypeRef } | undefined {
+    const callback = expression.arguments[0];
+    if (
+        expression.typeArguments ||
+        expression.arguments.length !== 1 ||
+        !ts.isPropertyAccessExpression(expression.expression) ||
+        expression.expression.name.text !== 'map' ||
+        !callback ||
+        !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) ||
+        !callback.type ||
+        callback.parameters.length === 0
+    ) {
+        return undefined;
+    }
+    const checker = state.context.typeChecker;
+    const receiverType = checker.getNonNullableType(checker.getTypeAtLocation(expression.expression.expression));
+    if (!checker.isArrayType(receiverType) || !NumericTypeNodes.containsFamilyType(checker, callback.type)) {
+        return undefined;
+    }
+    const parameter = callback.parameters[0];
+    const signature = checker.getSignatureFromDeclaration(callback);
+    if (!signature) {
+        return undefined;
+    }
+    return {
+        source: createLazyTypeRef(
+            state.context,
+            null,
+            parameter,
+            checker.getTypeAtLocation(parameter),
+            undefined,
+            state.context.numericKinds.writtenTypeNodeOf(parameter)
+        ),
+        result: createLazyTypeRef(state.context, null, callback.type, checker.getReturnTypeOfSignature(signature))
+    };
+}
+
+/**
+ * The value type `T` of a `Promise.reject(reason)` call without explicit type arguments, as TS
+ * inferred it from the expected `Promise<T>`; `undefined` for other calls or `Promise<never>`.
+ */
+export function getPromiseRejectResultType(state: AstTransformer, expression: ts.CallExpression): ts.Type | undefined {
+    if (
+        expression.typeArguments ||
+        !ts.isPropertyAccessExpression(expression.expression) ||
+        expression.expression.name.text !== 'reject' ||
+        !state.context.globals.isPromise(state.context.typeChecker.getTypeAtLocation(expression))
+    ) {
+        return undefined;
+    }
+    const checker = state.context.typeChecker;
+    const receiver = checker.getSymbolAtLocation(expression.expression.expression);
+    if (receiver?.name !== 'Promise') {
+        return undefined;
+    }
+    const resultType = checker.getTypeAtLocation(expression) as ts.TypeReference;
+    const valueType = checker.getTypeArguments(resultType)[0];
+    if (!valueType || valueType.flags & (ts.TypeFlags.Never | ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
+        return undefined;
+    }
+    return valueType;
 }
 
 export function visitNewExpression(state: AstTransformer, parent: cs.Node, expression: ts.NewExpression) {
@@ -215,7 +356,7 @@ export function visitNewExpression(state: AstTransformer, parent: cs.Node, expre
     }
 
     if (type && type.symbol && type.symbol.name === 'ArrayConstructor' && newExpression.arguments.length === 1) {
-        newExpression.arguments[0] = makeInt(state, newExpression.arguments[0], false);
+        newExpression.arguments[0] = NumericConversion.toArrayLength(state, newExpression.arguments[0]);
     }
 
     return newExpression;
@@ -294,6 +435,10 @@ export function visitPropertyAccessExpression(
     memberAccess.expression = state.visitExpression(memberAccess, expression.expression)!;
     if (!memberAccess.expression) {
         return null;
+    }
+
+    if (state.context.numericKinds.isTypedArrayIntLength(expression)) {
+        memberAccess.member = state.context.toPropertyNameCase('intLength');
     }
 
     if (convertToInvocation && !ts.isCallExpression(expression.parent)) {
@@ -393,6 +538,10 @@ export function visitElementAccessExpression(
         return memberAccess;
     }
 
+    if (_isTypedArrayIntRead(state, expression)) {
+        return visitTypedArrayRead(state, parent, expression);
+    }
+
     const elementAccess = {
         expression: {} as cs.Expression,
         argumentExpression: {} as cs.Expression,
@@ -426,17 +575,12 @@ export function visitElementAccessExpression(
 
     const forceCast = false;
     if (isArrayAccessor) {
-        const csArg = csf.castExpression(
+        elementAccess.argumentExpression = NumericConversion.toArrayIndex(
+            state,
             parent,
-            csf.primitiveType(null!, cs.PrimitiveType.Int),
-            {} as cs.Expression,
+            argumentExpression,
             expression.argumentExpression
         );
-        elementAccess.argumentExpression = csArg;
-
-        const par = csf.parenthesized(csArg, argumentExpression);
-        argumentExpression.parent = par;
-        csArg.expression = par;
     } else if (isArrayTupleAccessor) {
         let index = expression.argumentExpression;
         while (ts.isParenthesizedExpression(index)) {
@@ -487,6 +631,15 @@ export function visitIdentifier(state: AstTransformer, parent: cs.Node, expressi
             }
         }
 
+        if (_isBuiltinClassPassedAsValue(state, expression, identifier.tsSymbol)) {
+            return {
+                parent: parent,
+                nodeType: cs.SyntaxKind.TypeOfExpression,
+                tsNode: expression,
+                expression: identifier
+            } as cs.TypeOfExpression;
+        }
+
         switch (expression.parent.kind) {
             case ts.SyntaxKind.PropertyAccessExpression:
             case ts.SyntaxKind.BinaryExpression:
@@ -518,6 +671,21 @@ export function visitIdentifier(state: AstTransformer, parent: cs.Node, expressi
     }
 
     return state.smartCastLowering.wrapToSmartCast(parent, identifier, expression);
+}
+
+/**
+ * A lib class such as `Int16Array` or `RangeError` (an interface plus a `var` holding its
+ * constructor) passed as a call argument, e.g. `expect(x).toBeInstanceOf(Int16Array)`.
+ * The targets have no constructor values, so it becomes a type reference.
+ */
+function _isBuiltinClassPassedAsValue(state: AstTransformer, expression: ts.Identifier, symbol: ts.Symbol): boolean {
+    if (!ts.isCallExpression(expression.parent) || !expression.parent.arguments.includes(expression)) {
+        return false;
+    }
+    if ((symbol.flags & ts.SymbolFlags.Interface) === 0 || (symbol.flags & ts.SymbolFlags.Variable) === 0) {
+        return false;
+    }
+    return !!symbol.declarations?.every(d => state.context.isDeclaredInDefaultLibrary(d));
 }
 
 function _isTypeShapedAlias(state: AstTransformer, symbol: ts.Symbol): boolean {
@@ -581,4 +749,38 @@ export function convertPropertyToInvocation(
             return true;
     }
     return false;
+}
+
+/**
+ * A typed-array read with a family-integer index (§9.7), emitted as `GetAt(k)`: not an assignment
+ * or increment target (stores go through `SetAt` or keep the indexer) and not optional (`a?.[k]`).
+ */
+function _isTypedArrayIntRead(state: AstTransformer, expression: ts.ElementAccessExpression): boolean {
+    const kinds = state.context.numericKinds;
+    if (
+        expression.questionDotToken ||
+        kinds.typedArrayElementKind(expression.expression) === NumericKind.None ||
+        !kinds.isIntIndex(expression.argumentExpression)
+    ) {
+        return false;
+    }
+    let node: ts.Node = expression;
+    while (ts.isParenthesizedExpression(node.parent)) {
+        node = node.parent;
+    }
+    const parent = node.parent;
+    if (
+        ts.isBinaryExpression(parent) &&
+        parent.left === node &&
+        NumericKindAnalysis.isAssignmentOperator(parent.operatorToken.kind)
+    ) {
+        return false;
+    }
+    if (
+        (ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
+        (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken)
+    ) {
+        return false;
+    }
+    return true;
 }

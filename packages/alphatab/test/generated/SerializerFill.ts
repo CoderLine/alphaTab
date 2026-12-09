@@ -250,7 +250,7 @@ export class SerializerFill {
     /**
      * The serialized properties per class that are not filled (raw, union and deprecated alias values), by their JSON names.
      */
-    public static readonly unfilled: Map<string, string[]> = new Map<string, string[]>([['CoreSettings', ['tracks']], ['DisplaySettings', ['staveprofile', 'effectstaffpaddingtop', 'effectstaffpaddingbottom', 'systemslayoutmode']], ['PlayerSettings', ['enableplayer']], ['Bar', ['barnumberdisplay']], ['MasterBar', ['isdoublebar']], ['RenderStylesheet', ['barnumberdisplay']]]);
+    public static readonly unfilled: Map<string, string[]> = new Map<string, string[]>([['CoreSettings', ['tracks']], ['DisplaySettings', ['staveprofile', 'effectstaffpaddingtop', 'effectstaffpaddingbottom', 'systemslayoutmode']], ['PlayerSettings', ['enableplayer', 'positionupdateintervalinmilliseconds']], ['Bar', ['barnumberdisplay']], ['MasterBar', ['isdoublebar']], ['RenderStylesheet', ['barnumberdisplay']]]);
     public static otherEnumValue(enumType: Record<string, unknown>, current: unknown): number {
         const values = Object.values(enumType).filter(v => typeof v === 'number') as number[];
         return values.find(v => v !== current && v !== 0) ?? values.find(v => v !== current)!;
@@ -530,7 +530,7 @@ export class SerializerFill {
         SerializerFill.fillSlidePlaybackSettings(obj.slide, depth + 1);
         obj.playTripletFeel = !obj.playTripletFeel;
         obj.bufferTimeInMilliseconds = 7.25;
-        obj.positionUpdateIntervalInMilliseconds = 7.25;
+        obj.oneTimeSynthesizerIdleTimeoutInMilliseconds = 7.25;
     }
     public static fillRenderingResources(obj: RenderingResources, depth: number = 0): void {
         if (depth > 8) {

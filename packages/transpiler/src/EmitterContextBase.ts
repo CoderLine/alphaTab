@@ -4,6 +4,8 @@ import { fileNameToWrapperClassName, makeTypeName } from './casing';
 import GlobalTypeCache from './GlobalTypeCache';
 import * as cs from './ir/Ir';
 import { findTagWithComment, getTagComment, hasTag, JsDocTag } from './jsDocTags';
+import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
+import { ProjectLayout } from './ProjectLayout';
 import SmartCastResolver from './SmartCastResolver';
 import SymbolRegistry from './SymbolRegistry';
 import type { TargetStrategy } from './TargetStrategy';
@@ -65,6 +67,12 @@ export default class EmitterContextBase {
     public readonly smartCast: SmartCastResolver = new SmartCastResolver(this);
 
     /**
+     * Numeric kinds (`int32`, `double`, ...) of expressions and declarations, read by the
+     * conversion step (`NumericConversion`) to decide where casts go.
+     */
+    public readonly numericKinds: NumericKindAnalysis = new NumericKindAnalysis(this);
+
+    /**
      * Type-resolution cascade (the 6-strategy `getTypeFromTsType`
      * pipeline) is delegated to a dedicated resolver. The cascade is
      * pure type lookup — `tsType` in, IR `TypeNode` out — and lives on
@@ -106,8 +114,16 @@ export default class EmitterContextBase {
 
     public sourceFiles: cs.SourceFile[] = [];
 
+    /** Locates the transpiled sources within the project; namespaces and output paths derive from it. */
+    public readonly layout: ProjectLayout;
+
     public get compilerOptions(): ts.CompilerOptions {
         return this._program.getCompilerOptions();
+    }
+
+    /** Whether `node` is declared in one of the TypeScript default library files (`lib.*.d.ts`). */
+    public isDeclaredInDefaultLibrary(node: ts.Node): boolean {
+        return this._program.isSourceFileDefaultLibrary(node.getSourceFile());
     }
     /** Diagnostics: readonly view of the per-program diagnostic buffer (see Diagnostics region below). */
     public get diagnostics(): readonly ts.Diagnostic[] {
@@ -403,22 +419,17 @@ export default class EmitterContextBase {
     }
 
     /**
-     * Derives the target namespace for a TS source file using the same
-     * algorithm as `AstTransformer.transform()`: strip `src/` or `test/`
-     * prefix, fold remaining folders into the `alphaTab.*` namespace.
+     * Derives the target namespace for a TS source file: the folders of its
+     * project path ({@link ProjectLayout.namespaceFolders}) below the
+     * `alphaTab` namespace.
      */
     public deriveNamespaceForFile(fileName: string): string {
-        const configFile = this.compilerOptions.configFilePath as string | undefined;
-        if (!configFile) {
-            return this.toNamespaceNameCase('alphaTab');
-        }
-        const folders = path.dirname(path.relative(path.dirname(configFile), path.resolve(fileName))).split(path.sep);
-        if (folders.length > 0 && (folders[0] === 'src' || folders[0] === 'test')) {
-            folders.shift();
-        }
-        const namespaceFolders = folders.filter(f => f !== '' && f !== '.');
         return (
-            this.toNamespaceNameCase('alphaTab') + namespaceFolders.map(f => `.${this.toNamespaceNameCase(f)}`).join('')
+            this.toNamespaceNameCase('alphaTab') +
+            this.layout
+                .namespaceFolders(fileName)
+                .map(f => `.${this.toNamespaceNameCase(f)}`)
+                .join('')
         );
     }
 
@@ -569,9 +580,11 @@ export default class EmitterContextBase {
         program: ts.Program,
         public readonly srcOutDir: string,
         public readonly testOutDir: string,
-        strategyFactory: (ctx: EmitterContextBase) => TargetStrategy
+        strategyFactory: (ctx: EmitterContextBase) => TargetStrategy,
+        layout?: ProjectLayout
     ) {
         this._program = program;
+        this.layout = layout ?? ProjectLayout.ofProgram(program);
         this.typeChecker = program.getTypeChecker();
         this.globals = new GlobalTypeCache(this.typeChecker, program);
         this.symbols = new SymbolRegistry(this.typeChecker, node =>
@@ -638,7 +651,8 @@ export default class EmitterContextBase {
             node.tsType,
             node.tsSymbol,
             node.typeArguments,
-            node.tsNode
+            node.tsNode,
+            node.numericTypeNode
         );
 
         if (resolved) {
@@ -738,6 +752,12 @@ export default class EmitterContextBase {
                         case cs.PrimitiveType.Bool:
                         case cs.PrimitiveType.Int:
                         case cs.PrimitiveType.Double:
+                        case cs.PrimitiveType.SByte:
+                        case cs.PrimitiveType.Byte:
+                        case cs.PrimitiveType.Short:
+                        case cs.PrimitiveType.UShort:
+                        case cs.PrimitiveType.UInt:
+                        case cs.PrimitiveType.Float:
                             return true;
                     }
                     break;
@@ -795,6 +815,10 @@ export default class EmitterContextBase {
 
     public makeIterableType(): string {
         return this.strategy.makeIterableType();
+    }
+
+    public makeIntegerMinMaxFunction(name: string): string {
+        return this.strategy.makeIntegerMinMaxFunction(name);
     }
 
     public makeIteratorType(): string {
@@ -1022,6 +1046,40 @@ export default class EmitterContextBase {
     }
 
     /** Type classification: TS-flag check for `Enum` / `EnumMember`, including unions of literal enum members. */
+    /**
+     * Whether `expr` is emitted as a number: its type is `number`, or it reads a variable,
+     * parameter or property declared as `number` that TS control flow narrowed to enum members
+     * (`if (mode !== E.A && mode !== E.B) return;`).
+     */
+    public isDeclaredAsNumber(expr: ts.Expression): boolean {
+        while (ts.isParenthesizedExpression(expr)) {
+            expr = expr.expression;
+        }
+        const type = this.typeChecker.getTypeAtLocation(expr);
+        if (!this.isEnum(type)) {
+            return (this.typeChecker.getNonNullableType(type).flags & ts.TypeFlags.Number) !== 0;
+        }
+        if (!ts.isIdentifier(expr) && !ts.isPropertyAccessExpression(expr)) {
+            return false;
+        }
+        const symbol = this.typeChecker.getSymbolAtLocation(expr);
+        const declaration = symbol?.valueDeclaration;
+        if (
+            !symbol ||
+            !declaration ||
+            !(
+                ts.isParameter(declaration) ||
+                ts.isVariableDeclaration(declaration) ||
+                ts.isPropertyDeclaration(declaration) ||
+                ts.isPropertySignature(declaration)
+            )
+        ) {
+            return false;
+        }
+        const declared = this.typeChecker.getNonNullableType(this.typeChecker.getTypeOfSymbol(symbol));
+        return !this.isEnum(declared) && (declared.flags & ts.TypeFlags.Number) !== 0;
+    }
+
     public isEnum(tsType: ts.Type) {
         // enums
         if (tsType.symbol && tsType.symbol.flags & ts.SymbolFlags.Enum) {

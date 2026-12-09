@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { Gp3To5Importer } from '@coderline/alphatab/importer/Gp3To5Importer';
 import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
@@ -29,12 +28,11 @@ import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { TremoloPickingEffect, TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
-import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
 import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import {
     FlatControlChangeEvent,
     type FlatMidiEvent,
@@ -47,8 +45,9 @@ import {
     FlatTimeSignatureEvent,
     FlatTrackEndEvent
 } from 'test/audio/FlatMidiEventGenerator';
-import { TestOutput } from 'test/audio/TestOutput';
+import { InProcessStart, InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { describe, expect, it } from 'vitest';
 
 describe('MidiFileGeneratorTest', () => {
     const parseTex: (tex: string) => Score = (tex: string): Score => {
@@ -59,7 +58,7 @@ describe('MidiFileGeneratorTest', () => {
         actualEvents: FlatMidiEvent[],
         expectedEvents: FlatMidiEvent[]
     ) => {
-        for (let i: number = 0; i < actualEvents.length; i++) {
+        for (let i = 0; i < actualEvents.length; i++) {
             Logger.info('Test', `i[${i}] ${actualEvents[i]}`);
             if (i < expectedEvents.length) {
                 expect(
@@ -1747,18 +1746,18 @@ describe('MidiFileGeneratorTest', () => {
         const score: Score = parseTex('\\tempo 120 . 3.3.4 { fo } r.4 3.3.4 3.3.4');
         const midiFile = generateMidiFile(score);
 
-        const synth = new AlphaSynth(new TestOutput(), 500);
         const options = new AudioExportOptions();
         options.sampleRate = 44100;
         options.masterVolume = 1;
         options.metronomeVolume = 0;
         options.soundFonts = [await TestPlatform.loadFile('test-data/audio/default.sf2')];
-        const exporter = synth.exportAudio(options, midiFile, [], new Map<number, number>());
+        const exporter = SynthPlayerFactory.createAudioExporter(new InProcessSynthOutputFactory(), null);
+        await exporter.initialize(options, midiFile, [], new Map<number, number>());
 
-        const samplesPerMillisecond = (options.sampleRate / 1000) * SynthConstants.AudioChannels;
+        const samplesPerMillisecond = (options.sampleRate / 1000) * 2;
         const samples: number[] = [];
         while (samples.length < samplesPerMillisecond * 2000) {
-            const chunk = exporter.render(100);
+            const chunk = await exporter.render(100);
             if (chunk === undefined) {
                 break;
             }
@@ -1766,6 +1765,7 @@ describe('MidiFileGeneratorTest', () => {
                 samples.push(chunk.samples[i]);
             }
         }
+        exporter.destroy();
         const peak = (startMillis: number, endMillis: number) => {
             let max = 0;
             for (let i = startMillis * samplesPerMillisecond; i < endMillis * samplesPerMillisecond; i++) {
@@ -1777,8 +1777,9 @@ describe('MidiFileGeneratorTest', () => {
         // at 120bpm one quarter note is 500ms
         const fadedNote = peak(0, 100);
         expect(fadedNote).toBeGreaterThan(0.01);
-        // the release of the faded note stays silent during the rest
-        expect(peak(500, 990)).toBeLessThan(fadedNote * 0.01);
+        // the release of the faded note stays silent during the rest, only the reverb tail remains
+        // (about 2% of the note, 36% when the expression is restored at the start of the rest)
+        expect(peak(500, 990)).toBeLessThan(fadedNote * 0.05);
         expect(peak(1000, 1500)).toBeGreaterThan(fadedNote * 0.5);
         expect(peak(1500, 2000)).toBeGreaterThan(fadedNote * 0.5);
     });
@@ -2229,8 +2230,12 @@ describe('MidiFileGeneratorTest', () => {
 
     it('synthwrapper-mapping', () => {
         const wrapper = new AlphaSynthWrapper();
-        const output = new TestOutput();
-        const synth = new AlphaSynth(output, 100);
+        const outputs = new InProcessSynthOutputFactory();
+        outputs.startMode = InProcessStart.Manual;
+        const settings = new Settings();
+        settings.player.bufferTimeInMilliseconds = 100;
+        const synth = SynthPlayerFactory.createPlayer(outputs, settings);
+        outputs.last.start();
         wrapper.instance = synth;
 
         const score = parseTex(`
@@ -2245,9 +2250,7 @@ describe('MidiFileGeneratorTest', () => {
         wrapper.midiTickShift = handler.tickShift;
         wrapper.loadMidiFile(file);
 
-        // the synth is always a bit off internally to handle
-        // some inclusive/exclusive ranges easier
-        const tickImprecision = 1;
+        const tickImprecision = 0;
 
         // check API -> Player mappings
         wrapper.tickPosition = -120;

@@ -471,7 +471,7 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
             // Note dots
             if (beat.dots > 0 && beat.duration >= Duration.Quarter) {
                 const chord = this.chord;
-                for (let i: number = 0; i < beat.dots; i++) {
+                for (let i = 0; i < beat.dots; i++) {
                     if (chord) {
                         const column = new GlyphGroup(0, 0);
                         column.renderer = this.renderer;

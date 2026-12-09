@@ -35,7 +35,8 @@ import type * as cs from './ir/Ir';
  *  - Naming conventions:        to{Method,Property,Namespace,Type}NameCase
  *  - Core type name rewriting:  toCoreTypeName
  *  - Runtime type aliases:      makeExceptionType, makeIterableType,
- *                               makeIteratorType, makeGeneratorType
+ *                               makeIteratorType, makeGeneratorType,
+ *                               makeIntegerMinMaxFunction
  *  - Module / namespace mapping: getDefaultUsings
  *  - Symbol name rewrites:      getNameFromSymbol, getClassName
  *  - Inheritance / overrides:   overrideLookupAllowsInterfaces (data,
@@ -57,6 +58,12 @@ export interface TargetStrategy {
     makeIterableType(): string;
     makeIteratorType(): string;
     makeGeneratorType(): string;
+
+    /**
+     * The target's integer overload of `Math.min`/`Math.max` (`name` is `min` or `max`), which
+     * `Math.min(a, b)` of two `int32` operands is emitted as.
+     */
+    makeIntegerMinMaxFunction(name: string): string;
 
     getDefaultUsings(): string[];
 

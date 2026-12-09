@@ -18,6 +18,11 @@
         <PackageReference Include="AlphaSkia.Native.Windows" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('Windows'))" />
         <PackageReference Include="AlphaSkia.Native.Linux" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('Linux'))" />
         <PackageReference Include="AlphaSkia.Native.MacOs" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('OSX'))" />
+        <PackageReference Include="NAudio.Core" Version="2.4.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\AlphaTab.Windows\AlphaSynth\Platform\NAudioSynthAudioProvider.cs" Link="AlphaSynth\Platform\NAudio\NAudioSynthAudioProvider.cs" />
     </ItemGroup>
 
     <ItemGroup>

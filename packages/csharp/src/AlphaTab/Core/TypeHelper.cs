@@ -214,6 +214,14 @@ namespace AlphaTab.Core
             return data.Where(func).ToList();
         }
 
+        /// <summary>
+        /// Filter with a type-guard predicate: every element the predicate accepts is a <typeparamref name="TResult"/>.
+        /// </summary>
+        public static IList<TResult> Filter<T, TResult>(this IList<T> data, Func<T, bool> func)
+        {
+            return data.Where(func).Cast<TResult>().ToList();
+        }
+
         public static void Unshift<T>(this IList<T> data, T item)
         {
             data.Insert(0, item);
@@ -285,14 +293,25 @@ namespace AlphaTab.Core
                 return d < 0 ? -1 : d > 0 ? 1 : 0;
             }
 
+            // Array.prototype.sort is stable (ES2019), List.Sort and Array.Sort are not;
+            // OrderBy keeps elements that compare equal in their original order.
             switch (data)
             {
                 case List<T> l:
-                    l.Sort(Compare);
+                {
+                    var sorted = l.OrderBy(x => x, Comparer<T>.Create(Compare)).ToArray();
+                    for (var i = 0; i < sorted.Length; i++)
+                    {
+                        l[i] = sorted[i];
+                    }
                     break;
+                }
                 case T[] array:
-                    System.Array.Sort(array, Compare);
+                {
+                    var sorted = array.OrderBy(x => x, Comparer<T>.Create(Compare)).ToArray();
+                    System.Array.Copy(sorted, array, sorted.Length);
                     break;
+                }
                 default:
                     throw new NotSupportedException("Cannot sort list of type " +
                                                     data.GetType().FullName);
@@ -553,11 +572,82 @@ namespace AlphaTab.Core
             return s.Replace(before, replacer);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Task<T> Then<T>(this Task<T> s, Action<T> after)
+        // Promise.prototype.then: the returned task settles with the callback's result (a returned
+        // task is flattened), faults when the callback throws, and a rejection skips onFulfilled.
+        public static async Task Then<T>(this Task<T> s, Action<T> onFulfilled)
         {
-            s.ContinueWith(x => after(x.Result), TaskContinuationOptions.OnlyOnRanToCompletion);
-            return s;
+            onFulfilled(await s.ConfigureAwait(false));
+        }
+
+        public static async Task<TResult> Then<T, TResult>(this Task<T> s, Func<T, TResult> onFulfilled)
+        {
+            return onFulfilled(await s.ConfigureAwait(false));
+        }
+
+        public static async Task Then<T>(this Task<T> s, Func<T, Task> onFulfilled)
+        {
+            await onFulfilled(await s.ConfigureAwait(false)).ConfigureAwait(false);
+        }
+
+        public static async Task<TResult> Then<T, TResult>(this Task<T> s, Func<T, Task<TResult>> onFulfilled)
+        {
+            return await onFulfilled(await s.ConfigureAwait(false)).ConfigureAwait(false);
+        }
+
+        public static async Task Then(this Task s, Action onFulfilled)
+        {
+            await s.ConfigureAwait(false);
+            onFulfilled();
+        }
+
+        public static async Task<TResult> Then<TResult>(this Task s, Func<TResult> onFulfilled)
+        {
+            await s.ConfigureAwait(false);
+            return onFulfilled();
+        }
+
+        public static async Task Then(this Task s, Func<Task> onFulfilled)
+        {
+            await s.ConfigureAwait(false);
+            await onFulfilled().ConfigureAwait(false);
+        }
+
+        public static async Task<TResult> Then<TResult>(this Task s, Func<Task<TResult>> onFulfilled)
+        {
+            await s.ConfigureAwait(false);
+            return await onFulfilled().ConfigureAwait(false);
+        }
+
+        // onRejected handles only the rejection of `s`, not an exception thrown by onFulfilled.
+        public static async Task Then<T>(this Task<T> s, Action<T> onFulfilled, Action<Error> onRejected)
+        {
+            T value;
+            try
+            {
+                value = await s.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                onRejected(e);
+                return;
+            }
+
+            onFulfilled(value);
+        }
+
+        public static async Task Then(this Task s, Action onFulfilled, Action<Error> onRejected)
+        {
+            try
+            {
+                await s.ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                onRejected(e);
+                return;
+            }
+
+            onFulfilled();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -579,6 +669,28 @@ namespace AlphaTab.Core
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Task<T> Catch<T>(this Task<T> s, Action<object> after)
+        {
+            s.Catch((Error e) => after(e));
+            return s;
+        }
+
+        public static Task Catch(this Task s, Action<Error> after)
+        {
+            s.ContinueWith(x =>
+            {
+                if (x.Exception?.InnerExceptions.Count == 1)
+                {
+                    after(x.Exception.InnerExceptions[0]);
+                }
+                else
+                {
+                    after(new Error(x.Exception!.Message, x.Exception));
+                }
+            }, TaskContinuationOptions.OnlyOnFaulted);
+            return s;
+        }
+
+        public static Task Catch(this Task s, Action<object> after)
         {
             s.Catch((Error e) => after(e));
             return s;
@@ -648,6 +760,8 @@ namespace AlphaTab.Core
                     return "number";
                 case null:
                     return "undefined";
+                case Delegate _:
+                    return "function";
                 default:
                     return "object";
             }
@@ -707,13 +821,29 @@ namespace AlphaTab.Core
             return builder.ToString();
         }
 
+        public static Task<T> CreatePromise<T>(Action<Action<T>, Action<Error>> run)
+        {
+            var taskCompletionSource = new TaskCompletionSource<T>();
+            try
+            {
+                run(v => taskCompletionSource.TrySetResult(v),
+                    e => taskCompletionSource.TrySetException(e));
+            }
+            catch (Exception e)
+            {
+                taskCompletionSource.TrySetException(e);
+            }
+
+            return taskCompletionSource.Task;
+        }
+
         public static Task CreatePromise(Action<Action, Action<object>> run)
         {
             var taskCompletionSource = new TaskCompletionSource<object?>();
 
             void Resolve()
             {
-                taskCompletionSource.SetResult(null);
+                taskCompletionSource.TrySetResult(null);
             }
 
             void Reject(object o)
@@ -721,19 +851,26 @@ namespace AlphaTab.Core
                 switch (o)
                 {
                     case Exception e:
-                        taskCompletionSource.SetException(e);
+                        taskCompletionSource.TrySetException(e);
                         break;
                     case string s:
-                        taskCompletionSource.SetException(new PromiseRejectedError(s));
+                        taskCompletionSource.TrySetException(new PromiseRejectedError(s));
                         break;
                     default:
-                        taskCompletionSource.SetException(
+                        taskCompletionSource.TrySetException(
                             new PromiseRejectedError("Promise was rejected", o));
                         break;
                 }
             }
 
-            run(Resolve, Reject);
+            try
+            {
+                run(Resolve, Reject);
+            }
+            catch (Exception e)
+            {
+                taskCompletionSource.TrySetException(e);
+            }
 
             return taskCompletionSource.Task;
         }

@@ -1,7 +1,10 @@
 import type ts from 'typescript';
 import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
+import type { ProjectLayout } from '../ProjectLayout';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
+import { NumericApiPass } from '../passes/NumericApiPass';
+import { NumericInvariantPass } from '../passes/NumericInvariantPass';
 import { ResolveTypesPass } from '../passes/ResolveTypesPass';
 import { RewriteVisibilitiesPass } from '../passes/RewriteVisibilitiesPass';
 import { SmartCastLoweringPass } from '../passes/SmartCastLoweringPass';
@@ -14,12 +17,20 @@ import CSharpTargetStrategy from './CSharpTargetStrategy';
 const CSHARP_PASSES: readonly IrPass[] = [
     new ResolveTypesPass(),
     new SmartCastLoweringPass(),
-    new RewriteVisibilitiesPass()
+    new RewriteVisibilitiesPass(),
+    new NumericApiPass(),
+    new NumericInvariantPass()
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {
-    return (program: ts.Program, diagnostics: ts.Diagnostic[]) => {
-        const context = new CSharpEmitterContext(program, srcOutDir, testOutDir, ctx => new CSharpTargetStrategy(ctx));
+    return (program: ts.Program, diagnostics: ts.Diagnostic[], layout?: ProjectLayout) => {
+        const context = new CSharpEmitterContext(
+            program,
+            srcOutDir,
+            testOutDir,
+            ctx => new CSharpTargetStrategy(ctx),
+            layout
+        );
         console.log('[C#] Transforming to C# AST');
         for (const file of program.getRootFileNames().filter(transpileFilter)) {
             const sourceFile = program.getSourceFile(file)!;

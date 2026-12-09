@@ -3,9 +3,10 @@ import ts from 'typescript';
 
 const ignoredFiles = [/rollup.*/];
 
+/** Whether the root file `file` is transpiled: declaration files (e.g. the numeric aliases) only declare types. */
 export function transpileFilter(file: string): boolean {
     const fileName = path.basename(file);
-    return !ignoredFiles.find(e => e.exec(fileName));
+    return !fileName.endsWith('.d.ts') && !ignoredFiles.find(e => e.exec(fileName));
 }
 
 export function setMethodBody(m: ts.MethodDeclaration, body: ts.FunctionBody): ts.MethodDeclaration {

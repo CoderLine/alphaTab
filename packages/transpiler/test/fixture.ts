@@ -16,6 +16,9 @@ const libSourceFiles = new Map<string, ts.SourceFile | undefined>();
 
 const FIXTURES_DIR = path.resolve(__dirname, 'fixtures');
 
+/** The global numeric type aliases, part of every fixture program as they are of every transpiled program. */
+const NUMERIC_TYPES_FILE = path.resolve(__dirname, '..', 'types', 'numeric.d.ts');
+
 /** Discover fixture directories: each subdir of test/fixtures with an input.ts. */
 export function discoverFixtures(): { name: string; dir: string }[] {
     if (!fs.existsSync(FIXTURES_DIR)) {
@@ -127,7 +130,7 @@ export function runFixture(target: Target, dir: string): FixtureRunResult {
     };
     // every .ts file of the fixture is part of the program (e.g. cross-file references)
     const program = ts.createProgram({
-        rootNames: collectFixtureSources(dir),
+        rootNames: [...collectFixtureSources(dir), NUMERIC_TYPES_FILE],
         options,
         host
     });

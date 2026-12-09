@@ -247,7 +247,7 @@ export function visitDiscriminatedUnion(state: AstTransformer, node: ts.TypeAlia
     }
 
     // Create base interface
-    const baseInterface = createDiscriminatedUnionBaseInterface(state, node, discriminatorField);
+    const baseInterface = createDiscriminatedUnionBaseInterface(state, node, discriminatorField, unionType);
     state.csharpFile.namespace.declarations.push(baseInterface);
     state.context.symbols.register(baseInterface);
 
@@ -382,7 +382,8 @@ export function createDiscriminatedUnionClass(
 export function createDiscriminatedUnionBaseInterface(
     state: AstTransformer,
     node: ts.TypeAliasDeclaration,
-    discriminatorField: string
+    discriminatorField: string,
+    unionType: ts.UnionType
 ) {
     const baseInterface: cs.InterfaceDeclaration = {
         visibility: getVisibility(state.context, node),
@@ -425,7 +426,65 @@ export function createDiscriminatedUnionBaseInterface(
     };
 
     baseInterface.members.push(discriminatorProperty);
+
+    // Fields every variant declares with the same type are accessible on the union in TS,
+    // so they become members of the base interface too.
+    for (const prop of _commonUnionProperties(state, node, unionType, discriminatorField)) {
+        baseInterface.members.push({
+            visibility: cs.Visibility.Public,
+            name: state.context.toPropertyNameCase(prop.name),
+            nodeType: cs.SyntaxKind.PropertyDeclaration,
+            parent: baseInterface,
+            isVirtual: false,
+            isOverride: false,
+            isAbstract: false,
+            isStatic: false,
+            type: createLazyTypeRef(
+                state.context,
+                null,
+                node.type,
+                state.context.typeChecker.getTypeOfSymbolAtLocation(prop, node)
+            ),
+            tsNode: prop.valueDeclaration ?? prop.declarations![0],
+            getAccessor: {
+                keyword: 'get'
+            } as cs.PropertyAccessorDeclaration,
+            setAccessor: {
+                keyword: 'set'
+            } as cs.PropertyAccessorDeclaration,
+            skipEmit: false
+        } as cs.PropertyDeclaration);
+    }
+
     return baseInterface;
+}
+
+function _commonUnionProperties(
+    state: AstTransformer,
+    node: ts.TypeAliasDeclaration,
+    unionType: ts.UnionType,
+    discriminatorField: string
+): ts.Symbol[] {
+    const checker = state.context.typeChecker;
+    const [first, ...others] = unionType.types;
+    if (!first) {
+        return [];
+    }
+    const isOptional = (p: ts.Symbol) => (p.flags & ts.SymbolFlags.Optional) !== 0;
+    return checker.getPropertiesOfType(first).filter(prop => {
+        if (prop.name === discriminatorField) {
+            return false;
+        }
+        const propType = checker.getTypeOfSymbolAtLocation(prop, node);
+        return others.every(other => {
+            const otherProp = checker.getPropertyOfType(other, prop.name);
+            return (
+                !!otherProp &&
+                isOptional(otherProp) === isOptional(prop) &&
+                checker.getTypeOfSymbolAtLocation(otherProp, node) === propType
+            );
+        });
+    });
 }
 
 export function _collectMembers(

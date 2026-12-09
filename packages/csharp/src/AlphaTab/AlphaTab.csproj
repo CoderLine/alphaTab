@@ -8,9 +8,10 @@
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <NoWarn>$(NoWarn);0162;1591;1573;NU5105;0168;1998;618</NoWarn>
-        <NoWarn>$(NoWarn);8600;8601;8602;8603;8604;8605</NoWarn>
-        <TargetFramework>netstandard2.0</TargetFramework>
+        <NoWarn>$(NoWarn);8600;8601;8602;8603;8604;8605;8714</NoWarn>
+        <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
         <Nullable>enable</Nullable>
+        <Features>nullablePublicOnly</Features>
         <LangVersion>10</LangVersion>
     </PropertyGroup>
 
@@ -20,8 +21,24 @@
 
     <ItemGroup>
         <PackageReference Include="AlphaSkia" Version="4.0.157"/>
-        <PackageReference Include="Microsoft.CSharp" Version="4.7.0"/>
+    </ItemGroup>
+
+    <!-- System.Drawing.Common 11 supports .NET 10+ and .NET Standard only; the net8.0 target keeps the
+         latest version that supports .NET 8, so .NET 8 consumers resolve a supported dependency. -->
+    <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+        <PackageReference Include="System.Drawing.Common" Version="10.0.14"/>
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' != 'net8.0'">
         <PackageReference Include="System.Drawing.Common" Version="11.0.0"/>
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
+        <Compile Remove="Polyfills\**" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+        <PackageReference Include="Microsoft.CSharp" Version="4.7.0"/>
+        <PackageReference Include="System.Memory" Version="4.6.3"/>
     </ItemGroup>
 
     <ItemGroup>

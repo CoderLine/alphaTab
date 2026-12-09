@@ -1,15 +1,15 @@
-import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
-import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
-import type { PlayerState } from '@coderline/alphatab/synth/PlayerState';
-import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
-import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
-import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
-import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
-import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
+import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
+import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
+import type { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
+import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 
 /**
  * Rerpresents a point to sync the alphaTab time axis with an external backing track.
@@ -83,6 +83,7 @@ export interface IAlphaSynth {
 
     /**
      * Gets or sets whether the synthesizer is ready for playback. (output, worker are initialized, soundfont and midi are loaded)
+     * Playback can start before: without a soundfont it plays silently, and the sound joins when a soundfont is loaded.
      */
     readonly isReadyForPlayback: boolean;
 
@@ -165,7 +166,8 @@ export interface IAlphaSynth {
     destroy(): void;
 
     /**
-     * Starts the playback if possible
+     * Starts the playback if possible. A song must be loaded; without a loaded soundfont the playback is silent
+     * until one is loaded, and position and played events move as with sound.
      * @returns true if the playback was started, otherwise false. Reasons for not starting can be that the player is not ready or already playing.
      */
     play(): boolean;
@@ -186,13 +188,15 @@ export interface IAlphaSynth {
     stop(): void;
 
     /**
-     * Stops any ongoing playback and plays the given midi file instead.
+     * Plays the given midi file once, on top of any ongoing playback. The ongoing playback
+     * keeps playing: its state, position and events do not change.
      * @param midi The midi file to play
      */
     playOneTimeMidiFile(midi: MidiFile): void;
 
     /**
-     * Loads a soundfont from the given data
+     * Loads a soundfont from the given data. A playing player pauses first when a soundfont is already loaded;
+     * the first soundfont joins the playing song at its current position.
      * @param data a byte array to load the data from
      * @param append Whether to fully replace or append the data from the given soundfont.
      */
@@ -267,7 +271,8 @@ export interface IAlphaSynth {
     readonly ready: IEventEmitter;
 
     /**
-     * This event is fired when all required data for playback is loaded and ready.
+     * This event is fired when all required data for playback is loaded and ready: the song and a soundfont.
+     * Playback can start before; it is then silent until the soundfont is loaded.
      */
     readonly readyForPlayback: IEventEmitter;
 

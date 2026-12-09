@@ -23,9 +23,23 @@ import { describe, expect, it } from 'vitest';
 /**
  * @internal
  */
+class DestroyTestOutput extends TestOutput {
+    public destroyCalls: number = 0;
+
+    public override destroy(): void {
+        this.destroyCalls++;
+    }
+}
+
+/**
+ * @internal
+ */
 class DestroyTestUiFacade extends TestUiFacade {
-    public player: AlphaSynth | null = null;
+    public player: IAlphaSynth | null = null;
     public initialRenderCalls = 0;
+    /** Whether the player is the deprecated {@link AlphaSynth} on a {@link DestroyTestOutput}. */
+    public useAlphaSynth: boolean = false;
+    public output: DestroyTestOutput | null = null;
 
     public override initialRender(): void {
         this.initialRenderCalls++;
@@ -33,7 +47,14 @@ class DestroyTestUiFacade extends TestUiFacade {
     }
 
     public override createWorkerPlayer(): IAlphaSynth | null {
-        const player = new AlphaSynth(new TestOutput(), 500);
+        if (this.useAlphaSynth) {
+            const output = new DestroyTestOutput();
+            this.output = output;
+            const synth = new AlphaSynth(output, 500);
+            this.player = synth;
+            return synth;
+        }
+        const player = super.createWorkerPlayer();
         this.player = player;
         return player;
     }
@@ -47,13 +68,15 @@ describe('AlphaTabApiDestroyTests', () => {
     }
 
     async function createLoadedApi(
-        log: string[]
+        log: string[],
+        useAlphaSynth: boolean = false
     ): Promise<{ api: AlphaTabApiBase<unknown>; facade: DestroyTestUiFacade }> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
         settings.player.enableCursor = true;
         const facade = new DestroyTestUiFacade();
+        facade.useAlphaSynth = useAlphaSynth;
         facade.rootContainer.width = 1300;
         const api = new AlphaTabApiBase<unknown>(facade, settings);
         await flush();
@@ -114,9 +137,24 @@ describe('AlphaTabApiDestroyTests', () => {
         expect((api.renderer as ScoreRendererWrapper).instance).toBe(undefined);
     });
 
-    it('ignores-late-component-events', async () => {
+    it('alphasynth-releases-player-and-output', async () => {
         const log: string[] = [];
-        const { api, facade } = await createLoadedApi(log);
+        const { api, facade } = await createLoadedApi(log, true);
+        expect(api.player !== null).toBe(true);
+        expect(facade.output!.destroyCalls).toBe(0);
+
+        api.destroy();
+
+        expect(api.player).toBe(null);
+        expect(facade.output!.destroyCalls).toBe(1);
+        // the destroyed synthesizer no longer serves its output
+        facade.output!.next();
+        expect(facade.output!.sampleCount).toBe(0);
+    });
+
+    async function testLateComponentEvents(useAlphaSynth: boolean) {
+        const log: string[] = [];
+        const { api, facade } = await createLoadedApi(log, useAlphaSynth);
         const player = facade.player!;
         const renderer = (api.renderer as ScoreRendererWrapper).instance!;
 
@@ -140,5 +178,13 @@ describe('AlphaTabApiDestroyTests', () => {
 
         expect(log.join(',')).toBe('');
         expect(api.score).toBe(null);
+    }
+
+    it('ignores-late-component-events', async () => {
+        await testLateComponentEvents(false);
+    });
+
+    it('alphasynth-ignores-late-component-events', async () => {
+        await testLateComponentEvents(true);
     });
 });

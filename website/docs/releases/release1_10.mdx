@@ -6,6 +6,8 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.10.0
 
+This release replaces alphaTab's synthesizer with alphaSynth, a new engine written for alphaTab that follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9, on the web, on .NET and on Android from the same code. The synthesizer renders in a Web Worker without `SharedArrayBuffer`, plays together with a backing track or a video, plays `playBeat` and `playNote` on top of the song, and the player starts before the SoundFont has arrived. alphaTab reads TablEdit files, writes chords and multiple voices on numbered staves, keeps lyrics as verses with hyphens, melisma lines and a placement above or below the staff, keeps the sharp or flat spelling of tunings, moves transposed tabs onto playable strings and shows articulations and staccatissimo on every kind of staff. alphaTab for Kotlin gains `alphaTab-core`, a library for any JVM. The player API stays the same, but playback sounds different, the low-level synthesizer classes of 1.9 are deprecated and a few hooks for custom integrations are removed. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
+
 ### File Formats
 
 #### importer: TablEdit files
@@ -135,17 +137,136 @@ The new [`Note.staccato`](/docs/reference/types/model/note/#staccato) holds a [`
 :4 5.3 5.3{st} 5.3{sti} 5.3{sti ac}
 `}</AlphaTab>
 
-### Kotlin
+### Player
+
+#### player: a new synthesizer
+
+alphaTab still turns the score into MIDI and plays it with a SoundFont, but the synthesizer that renders the audio is new. Compared with 1.9 it adds:
+
+* the SoundFont 2 modulators, including the ten default modulators of the specification, so velocity and the controllers shape the sound as the SoundFont author intended;
+* reverb, chorus and a delay. Playback, [`playBeat`](/docs/reference/api/playbeat)/[`playNote`](/docs/reference/api/playnote) and the audio export use the GS default reverb (Hall 2) and chorus (Chorus 1), and every channel starts with the GS default reverb send, so songs sound less dry than in 1.9;
+* volume and modulation envelopes that are computed for every sample, with the decay and release shapes of the specification;
+* the sustain, sostenuto and soft pedals, the modulation wheel, portamento and the sound controllers 71 to 78;
+* voice stealing: when many notes sound at the same time, alphaSynth reuses released and quiet voices, up to 512 voices;
+* 24-bit samples of SoundFont 2.04 files. SoundFont 2 samples are no longer copied when the SoundFont loads, which halves their memory.
+
+alphaTab's MIDI generator writes notes, program and bank changes, pitch bends with the pitch-bend range (registered parameter 0), volume, pan and expression, so every score benefits from the modulators, the envelopes, the effects and the voice handling. The other controllers take effect in MIDI files that you build yourself and load into [`api.player`](/docs/reference/api/player). The engine also understands the GM and GS system exclusive messages, but alphaTab does not pass system exclusive events to the synthesizer.
+
+With SF3 SoundFonts, alphaTab decodes only the instruments the song uses, in small steps in the background that keep the player responsive.
+
+Pausing and the end of the song fade the audio out over 80 ms instead of cutting it off. The playback position, the cursor and the [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) event follow the audio you hear, also when the output device buffers audio of its own. On the web, alphaTab takes the output latency the browser reports for the audio context into account (in Chromium about 130 ms): positions, events, loop restarts and the end of the song are reported when they are heard, no longer that much ahead of the sound. Seeks and play report their target at once; when the latency grows during playback, the position waits until the sound catches up and never moves back. On .NET and Android the outputs already report the audio that has been heard.
+
+The API you use for playback is unchanged apart from additions: two new [`PlayerMode`](/docs/reference/types/playermode) values, the player switches [`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled), [`isMediaEnabled`](/docs/reference/api/ismediaenabled), [`synthesizerVolume`](/docs/reference/api/synthesizervolume), [`mediaVolume`](/docs/reference/api/mediavolume) and [`useSyncPoints`](/docs/reference/api/usesyncpoints) (see below), [`releaseOneTimeSynthesizer()`](/docs/reference/api/releaseonetimesynthesizer), [`player.oneTimeSynthesizerIdleTimeoutInMilliseconds`](/docs/reference/settings/player/onetimesynthesizeridletimeoutinmilliseconds) (see below) and, for custom UI facades, `IUiFacade.createExternalMediaPlayer` (see [Custom UI facades](#custom-ui-facades)). The player modes, the playback methods and events of the [API](/docs/reference/api), [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), sync points, backing tracks, external media and [audio export](/docs/reference/api/exportaudio) work as before, except that `EnabledSynthesizer` now follows the sync points of a file (see [Upgrade notes](#upgrade-notes)). Projects that only use these need no code changes, but they should listen to their songs again: with the new engine, the same SoundFont sounds different, and exported audio differs too.
+
+The synthesizer is part of alphaTab's core bundle. There is no separate package to install. The [Synthesizer](/docs/features/play-sync/synthesizer) page describes what it supports.
+
+#### player: synthesis in a worker, without SharedArrayBuffer
+
+In the browser, alphaSynth renders the audio in a Web Worker and sends it straight to the Audio Worklet over a message channel. The page only passes control messages, so a busy main thread no longer starves the audio. No `SharedArrayBuffer` is involved, so the page needs no cross-origin isolation. Where Audio Worklets are not available, for example outside a secure context, alphaTab falls back to a ScriptProcessor, as [`player.outputMode`](/docs/reference/settings/player/outputmode) describes. On .NET and Android, the synthesizer runs on a thread of its own and the audio device pulls the audio from a lock-free buffer: DirectSound through NAudio in the WinForms and WPF controls ([NAudio (.NET)](/docs/features/play-sync/naudio-net)), `AudioTrack` on Android ([AudioTrack (Android)](/docs/features/play-sync/audiotrack-android)).
+
+In backing-track and external-media mode, the position follows the media on the calling thread, as in 1.9. alphaTab starts a worker or thread there only to play [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote), to render an [audio export](/docs/reference/api/exportaudio), and, while the synthesizer is enabled ([`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled)), to play the song.
+
+#### player: the synthesizer and the media as switches
+
+The player has two switches that you can change at any time, also during playback, without losing the position or the play state:
+
+* [`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled): whether the synthesizer plays the song.
+* [`isMediaEnabled`](/docs/reference/api/ismediaenabled): whether the backing track or the external media plays and defines the time. Set to `false`, the media is paused and gets no play, rate or seek commands, and its time updates are ignored; set to `true` again, alphaTab sends it to the media time of the current position and, during playback, starts it.
+
+[`synthesizerVolume`](/docs/reference/api/synthesizervolume) and [`mediaVolume`](/docs/reference/api/mediavolume) set the balance between the two; both are multiplied with [`masterVolume`](/docs/reference/api/mastervolume).
+
+The [`PlayerMode`](/docs/reference/types/playermode) values are presets of the switches; each change of the player mode sets them:
+
+| Player mode | Media | Synthesizer |
+|---|---|---|
+| `EnabledSynthesizer` | none | on |
+| `EnabledBackingTrack` | backing track | off |
+| `EnabledExternalMedia` | external media | off |
+| `EnabledBackingTrackWithSynthesizer` (new, 5) | backing track | on |
+| `EnabledExternalMediaWithSynthesizer` (new, 6) | external media | on |
+
+`EnabledAutomatic` chooses `EnabledBackingTrack` for a file with a backing track and `EnabledSynthesizer` otherwise; it never chooses one of the new values. Changing between the two modes of one media kind (3 and 5, 4 and 6) keeps the player, its position and its play state.
+
+What moves the position follows from the switches: the media while it is present and enabled; otherwise the synthesizer; with both off, the platform clock, silently.
+
+* **With the media.** The media plays and is controlled as with `EnabledBackingTrack` and `EnabledExternalMedia`, and the cursor, the positions and the events are the same. The synthesizer plays each part of the song at the moment the media plays it: it takes its tempo from the media and the sync points, corrects small differences gradually and starts anew when the media seeks or changes its speed. The latency of the synthesizer's own audio output is taken into account. A constant offset between the media and the song, for example from a media player that reports its time ahead of its sound, is expressed through the sync points; there is no separate setting. The metronome can be heard, the count-in is skipped, and a loop is not seamless: the media seeks back and the synthesizer waits until the media plays at the loop start, which leaves a short gap.
+* **Without the media** (a file without a backing track, no [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler) attached yet, or `isMediaEnabled = false`). The synthesizer plays the song on its own in the timing its sync points describe, with count-in and seamless loops, and the cursor, the positions and the events follow it. A media that appears or is enabled takes over at the current position: alphaTab seeks it there and, during playback, starts it. A media that is paused or buffering holds the synthesizer.
+* The synthesizer needs a SoundFont. The players of alphaTab load it when the player is ready and when the synthesizer is enabled on a player without one: [`player.soundFont`](/docs/reference/settings/player/soundfont) on the web, the embedded default SoundFont on .NET and Android. Until it is loaded, only the media is heard. In the new modes, [`playerReady`](/docs/reference/api/playerready) fires once the song is loaded, as with `EnabledBackingTrack`, and again when the SoundFont is loaded; [`soundFontLoaded`](/docs/reference/api/soundfontloaded) fires only for that SoundFont.
+* The master volume applies to the media and the synthesizer; track volume, mute and solo apply to the synthesizer. The playback speed sets the rate of the media, and the synthesizer follows the media.
+* [`setOutputDevice`](/docs/reference/api/setoutputdevice) applies to the synthesizer of every player. Where the media output offers device selection, it moves the media to the same device: the audio element on the web, the DirectSound devices of the WinForms and WPF controls, the output devices of the Android backing-track player. External media offers no devices.
+* An audio export without SoundFonts in its options uses the SoundFont the player loaded, as in all media modes.
+* alphaTab creates the media players with the [`IUiFacade`](/docs/reference/types/platform/iuifacade) methods `createBackingTrackPlayer` and `createExternalMediaPlayer` (the latter is new in 1.10, see [Custom UI facades](#custom-ui-facades)); the interface has no further member for the switches.
+
+**Sync points in every mode.** The sync points of a file apply in every player mode, also in `EnabledSynthesizer`: the synthesizer plays the song in the timing of the recording, and the cursor, the events and the metronome follow it. [`useSyncPoints`](/docs/reference/api/usesyncpoints) (default `true`) turns them off: `api.useSyncPoints = false` plays at the score's tempo, the 1.9 timing of `EnabledSynthesizer`, and `true` applies the score's sync points again. [`tickPosition`](/docs/reference/api/tickposition) is the song tick and [`timePosition`](/docs/reference/api/timeposition) the song's own time (score tempo at the playback speed) in every mode; the media time, which a backing track or an `IExternalMediaHandler` receives in `seekTo` and reports with its time updates, is the time of the recording, and alphaTab maps between the two through the sync points. A seek by tick, by time or by a click on a beat lands on the same place in the media and in the synthesizer.
+
+See [Synthesizer](/docs/features/play-sync/synthesizer), [Backing-track audio](/docs/features/play-sync/backing-track-audio#with-the-synthesizer), [Video sync](/docs/features/play-sync/video-sync#with-the-synthesizer) and [Sync points at runtime](/docs/features/play-sync/sync-points-at-runtime).
+
+#### player: playBeat and playNote play on top of the song
+
+[`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) no longer interrupt the song. The beat or note is rendered on a synthesizer of its own and mixed on top of the playback, which keeps playing with an unchanged position, cursor and state. A new call replaces a beat that is still sounding. They now also work in backing-track and external-media mode once a SoundFont is loaded with [`loadSoundFont`](/docs/reference/api/loadsoundfont); the media keeps playing. In the two modes that play the synthesizer with the media, the SoundFont the player loads serves them as well. See [Playing a beat or a note](/docs/features/play-sync/playing-a-beat-or-note).
+
+alphaTab keeps the synthesizer of these sounds between calls. Two additions control how long:
+
+* [`api.releaseOneTimeSynthesizer()`](/docs/reference/api/releaseonetimesynthesizer) releases it at once. In backing-track and external-media mode it also releases the worker or thread and the audio output that alphaTab started for these sounds; in the two modes that play the synthesizer with the media, these keep playing the song.
+* [`player.oneTimeSynthesizerIdleTimeoutInMilliseconds`](/docs/reference/settings/player/onetimesynthesizeridletimeoutinmilliseconds) releases it after the given time without `playBeat`/`playNote` (default 60000, at least 10000; a negative value never).
+
+#### player: playback without a SoundFont
+
+In synthesizer mode, [`play()`](/docs/reference/api/play) works as soon as the song is loaded, also before the SoundFont has arrived. Until then the player plays silently: the cursor, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) move in time, the count-in runs for its bar and reports its clicks, and loops, the playback range and [`playerFinished`](/docs/reference/api/playerfinished) work. The silent playback runs on the platform clock and leaves the audio device alone, so it also moves when the browser keeps the audio context suspended because the page has had no user gesture yet; its position is reported every 50 ms.
+
+When the SoundFont is loaded, the sound joins at the current position, without a pause and without a count-in. The position holds until the first audio has been played, about 20 ms with an SF2 file, longer with an SF3 file whose instruments are decoded first, and it never moves back. A SoundFont loaded during the silent count-in joins when the count-in ends.
+
+In synthesizer mode, [`playerReady`](/docs/reference/api/playerready) and [`isReadyForPlayback`](/docs/reference/api/isreadyforplayback) keep their meaning: the song and a SoundFont are loaded. Code that starts playback in `playerReady` still hears the first note. An application that wants to let users play earlier can enable its play button once [`midiLoaded`](/docs/reference/api/midiloaded) fired. The deprecated `AlphaSynth` keeps moving by the audio its output plays, as in 1.9.
+
+#### player: performance
+
+The new synthesizer does more work per note than the one in 1.9. All numbers below were measured on a development machine (8 cores, Linux, Node.js 24, .NET and the desktop JVM) and vary with the hardware and the load of the machine.
+
+* In real songs, synthesis with reverb and chorus takes between 0.2 % and 7.4 % of one CPU core in Node.js; the 7.4 % is a dense song with up to 208 voices at the same time.
+* For the same notes without effects, alphaSynth needs 1.6 (64 voices) to 1.7 (256 voices) times the CPU time of 1.9's synthesizer. About a third of the difference comes from features the old synthesizer did not have, such as the modulators and a volume envelope that is computed for every sample.
+* Released notes now end once they have faded by 71 dB (see [Behaviour changes](#behaviour-changes)), which saves another 5 to 20 % in real songs.
+* On .NET, the code translated from TypeScript now accesses typed arrays directly and uses integer types in the synthesizer's inner loops. The first step cut the synthesis time by 20 to 34 %, the integer types by another 18 to 25 %. On the desktop JVM, the integer types cut the synthesis time by 26 to 31 %. Android devices have not been measured.
+
+A benchmark in the repository guards these numbers. It synthesizes fixed scenes in Node.js with the SF3 SoundFont of the tests and fails when a scene exceeds its budget. The real-time factor (RTF) is the time spent synthesizing divided by the duration of the audio; the block time is the time for one block of 128 frames at 48 kHz, for which the Audio Worklet allows 2.667 ms.
+
+* 64 voices, with and without effects, linear and cubic interpolation: median RTF at most 0.071, 99th percentile of the block time at most 0.262 ms.
+* 256 voices, the same combinations: median RTF at most 0.281.
+* The first 30 seconds of "Main Code" by Korp, with effects: median RTF at most 0.0394, 99th percentile of the block time at most 0.293 ms.
+* The first 30 seconds of "Theme Song [8-bit]" by nene, with effects: median RTF at most 0.0457, 99th percentile of the block time at most 0.327 ms.
+
+Each budget is the value measured on the development machine (Intel Core Ultra 7 258V, 8 cores, Linux, Node.js 24) plus 20 %. Where a value varied by more than 20 % between runs, the budget is the highest value of a run at normal load plus 20 %. The budgets apply to that machine only. To run the check, run `npm run bench -w packages/alphasynth-bench`, then `npm run check-budgets -w packages/alphasynth-bench -- results/<timestamp>.json` with the result file the benchmark writes.
+
+### Platforms and Packages
 
 #### kotlin: platform-independent alphaTab-core library
 https://github.com/CoderLine/alphaTab/issues/2458
 
 alphaTab for Kotlin is published as two packages, like the .NET version. The new [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer: load files, render to PNG or SVG through alphaSkia, generate MIDI and synthesize audio on servers, in command-line tools or in desktop applications. [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) stays the Android library with the `AlphaTabView` and is built on top of the core. Details: [Platforms and packages](/docs/platforms) and [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
 
+#### dotnet: a .NET 8 build
+
+The `AlphaTab` NuGet package contains a `net8.0` build next to the `netstandard2.0` one. Apps on .NET 8 and later get the `net8.0` build, which uses the span and memory APIs of the platform instead of the `System.Memory` package. The XML documentation of the package leaves out alphaTab's internal types, so `AlphaTab.xml` is smaller than in 1.9. See [Package changes](#package-changes).
+
+#### packages: sizes
+
+The new synthesizer makes the packages larger. The numbers compare the published 1.9.0 packages with a release build of 1.10.
+
+* Web: `alphaTab.core.min.mjs` in the npm package is 1335 KiB, or 359 KiB with gzip and 292 KiB with Brotli. That is 158 KiB more than in 1.9, or 56 KiB with gzip and 48 KiB with Brotli. The synthesizer and alphaTab's code around it take about 198 KiB of the minified file, where the old synthesizer took 104 KiB; the rest of the growth comes from the other new features of this release. The UMD file `alphaTab.min.js` grows by the same amount.
+* Android: an app installs the `alphaTab` AAR (1.48 MB, including the Bravura font and the default SoundFonts) and `alphaTab-core` (4.47 MB), together 5.96 MB, 20 % more than the 4.95 MB of the 1.9 AAR. Of the compressed code, the new synthesizer adds about 0.42 MB after removing the old one, and the other new features of this release about 0.25 MB.
+* JVM: `alphaTab-core` is 4.47 MB. It contains no font or SoundFont files.
+* .NET: the `AlphaTab` package is 2.43 MB with its two builds, against 1.19 MB for the single build of 1.9. `AlphaTab.xml` is 490 KB for each build, down from 834 KB.
+
+Web sizes are measured on the files, compressed with gzip at level 9 and Brotli at quality 11 (1 KiB = 1024 bytes); package sizes are the sizes of the AAR, JAR and nupkg files (1 MB = 1,000,000 bytes).
+
 ### Improvements & Bugfixes
 
 * model: tuplets that do not divide into whole MIDI ticks, such as septuplets or nonuplets, end on their exact position. The notes after them stay on the beat in the notation, in playback, in the player cursor and in the MIDI file, instead of starting one or more ticks early. In playback and in the MIDI file, notes inside such a tuplet start on the nearest whole tick, so their lengths can differ by one tick ([#3072](https://github.com/CoderLine/alphaTab/pull/3072), [#3051](https://github.com/CoderLine/alphaTab/issues/3051))
 * render: augmentation dots in the rhythm of tabs sit above the beams or at the tip of the flag instead of being covered by them, like in Guitar Pro ([#3073](https://github.com/CoderLine/alphaTab/pull/3073), [#3065](https://github.com/CoderLine/alphaTab/issues/3065))
+* player: with sync points, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) reports a new tempo from the tick of the tempo change on, and its `modifiedTempo` no longer keeps an outdated value. A seek lands on the requested tick instead of one tick after it.
+* player: [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play notes of transposed tracks at the pitch the song plays them with. Before, the track transposition (the staff transposition or [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches)) was applied twice, so a track transposed by 3 semitones previewed 3 semitones too high.
+* player: in backing-track and external-media mode, an [audio export](/docs/reference/api/exportaudio) without `soundFonts` in its options renders with the SoundFonts loaded into the player, for `playBeat`/`playNote` or for the synthesizer that plays with the media. Without any loaded SoundFont the export is silent and a warning is logged; in 1.9 such an export was silent without a warning.
+* player: .NET orders events on the same tick in the same way as the web, because its array sort is now stable like JavaScript's. Before, a note could start before the program or bank change on the same tick.
+* platform: in the Kotlin library, `DoubleList.splice` removed the wrong elements when it deleted elements at the start or in the middle of a list.
 
 ### Upgrade Notes
 
@@ -179,7 +300,28 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
 * [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) is the stored tuning, [`Tuning.tunings`](/docs/reference/types/model/tuning/#tunings) is derived from it. Assign a new array to change a tuning: changing the array returned by `tunings` in place does not change the tuning anymore.
 * The score JSON stores the tuning as `pitches` with the written names like `"D#4"`. JSON with the `tunings` values of earlier versions is still read.
 
-#### Deprecated APIs
+#### Removed types and hooks
+
+The old synthesizer engine and its outputs are removed on all platforms. The 1.9 classes that applications used directly are kept as deprecated classes on the new engine, see [Deprecations](#deprecations).
+
+* `alphaTab.synth.AlphaSynthBase` is removed on all platforms. Code that derived from it or overrode its protected members (`sequencer`, `synthesizer`, `onSampleRequest`, `checkForFinish` and the others) no longer compiles. Plain use of [`AlphaSynth`](/docs/reference/types/synth/alphasynth) still works.
+* `AlphaSynthWebWorkerApi`, `AlphaSynthWebAudioOutputBase`, `AlphaSynthScriptProcessorOutput`, `AlphaSynthAudioWorkletOutput` and `CircularSampleBuffer` are removed from the `alphaTab.synth` namespace of the JavaScript bundle. They were not part of the typings, but code could reach them at runtime. alphaTab ships no Web Audio output for the deprecated `AlphaSynth`; on the web it plays through an [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) that you provide.
+* The Audio Worklet processor is registered under the name `'alphasynth'` instead of `'alphatab'`, and the messages between the page, the synthesis worker and the worklet are new. This only matters if your code creates the worklet node itself, checks the registered name or posts messages to the worker. The page, the worker and the worklet must load the same alphaTab version.
+* In synthesized playback, [`api.player.output`](/docs/reference/types/synth/ialphasynth#output) no longer receives the audio: the synthesizer delivers it to the platform's audio device itself. alphaTab does not call its `addSamples`, its `samplesPlayed` and `sampleRequest` events never fire, and on the web it is no longer the Web Audio output object, so it does not lead to the `AudioContext`. Custom outputs that implemented [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) to receive samples, and code that captured the played audio by wrapping `addSamples`, no longer receive any. Only the deprecated `AlphaSynth` pushes samples into an `ISynthOutput`.
+
+#### Custom UI facades
+
+* [`IUiFacade`](/docs/reference/types/platform/iuifacade) has a new member `createExternalMediaPlayer(): IAlphaSynth | null`, which creates the player for [`PlayerMode.EnabledExternalMedia`](/docs/reference/types/playermode). Custom facades must implement it. Return `null` if your host does not support external media; alphaTab then runs without a player in that mode. In JavaScript, a facade without the member fails with a `TypeError` when the player mode switches to external media. The facades that ship with alphaTab implement it. See [Custom UI facade](/docs/features/extend/custom-ui-facade#playback).
+* .NET: `ManagedUiFacade.CreateSynthOutput()` is removed. A facade that derives from `ManagedUiFacade` overrides the new `protected virtual ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)` instead and returns a device that pulls the audio from `sink`. Without an override, the player runs but plays no sound. The WinForms and WPF facades return a DirectSound device. See [NAudio (.NET)](/docs/features/play-sync/naudio-net#custom-audio-device).
+* Android: the old audio output classes (`AndroidSynthOutput`, `AndroidAudioWorker` and the synthesizer worker thread) are removed. They were internal, so no public Kotlin API changes apart from the removed types above.
+
+#### New player modes
+
+* [`PlayerMode`](/docs/reference/types/playermode) has two new values, `EnabledBackingTrackWithSynthesizer` (5) and `EnabledExternalMediaWithSynthesizer` (6). In Kotlin, a `when` expression over `PlayerMode` that lists every value and has no `else` branch no longer compiles; add the two values or an `else` branch. Code that maps every value elsewhere, for example to labels in a settings UI, should handle them too.
+
+#### Deprecations
+
+The deprecated APIs still work, the deprecated synthesizer types on the new engine. The deprecated setting is still accepted but has no effect.
 
 * `Tuning.noteNames`, `Tuning.getTextForTuning` and `Tuning.getTextPartsForTuning` are deprecated and keep their behavior. Use [`Tuning.pitches`](/docs/reference/types/model/tuning/#pitches) and [`SpelledPitch`](/docs/reference/types/model/spelledpitch) for the written name of a string.
 * `Note.isStaccato` is deprecated. Use [`Note.staccato`](/docs/reference/types/model/note/#staccato) with [`StaccatoType`](/docs/reference/types/model/staccatotype). `isStaccato` is `true` for `StaccatoType.Staccato` only; setting it sets `Staccato` or `None`. The score JSON stores `staccato`; JSON with `isStaccato` is still read.
@@ -189,8 +331,32 @@ alphaTab for Kotlin is published as two packages, like the .NET version. The new
   * `Lyrics.finish` and `Lyrics.chunks` are deprecated: the text is parsed when it is assigned. Use [`Lyrics.getSyllable`](/docs/reference/types/model/lyrics/#getsyllable) and [`Lyrics.getConnector`](/docs/reference/types/model/lyrics/#getconnector).
   * The score JSON stores the verses on the staff. JSON with lyrics on the beats is still read.
   * `IAlphaTexImporterState.lyrics` is deprecated: `\lyrics` adds its verse directly to the staff. Verses in this map are still set on the first staff of their track.
+* [`AlphaSynth`](/docs/reference/types/synth/alphasynth) is deprecated. It keeps the 1.9 constructor `new AlphaSynth(output, bufferTimeInMilliseconds)` and runs the new engine in the calling thread, without a worker. It opens the given [`ISynthOutput`](/docs/reference/types/synth/isynthoutput), renders the audio whenever the output fires `sampleRequest`, passes it to `addSamples`, and moves the position by the frames the output reports through `samplesPlayed`. `isReady` and `state` are read-only, as [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth) declares them. Use the player of the API ([`api.player`](/docs/reference/api/player) and the playback methods of the API) instead.
+* [`IAlphaSynthAudioExporter`](/docs/reference/types/synth/ialphasynthaudioexporter), which `AlphaSynth.exportAudio` returns, and the class `AlphaSynthAudioExporter` (public on .NET and Android) are deprecated. They render synchronously in the calling thread and need neither an API object, a worker nor an audio device, so audio can again be rendered headless, for example in Node.js or on a server. Use [`api.exportAudio`](/docs/reference/api/exportaudio) where an API object exists. The [low-level API guide](/docs/guides/lowlevel-apis#playing-files) shows both.
+* .NET: `NAudioSynthOutput` is deprecated. It is the `ISynthOutput` that plays the deprecated `AlphaSynth` through DirectSound on Windows. The WinForms and WPF controls do not use it; they play through their own DirectSound device, and there is nothing to change if you use them.
+* [`player.positionUpdateIntervalInMilliseconds`](/docs/reference/settings/player/positionupdateintervalinmilliseconds) has no effect. The synthesizer reports the played position itself: once the first audio after play or a seek has been played, then with the next audio chunk the output plays once 50 ms have passed since the previous report. With the Audio Worklet, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) therefore fires about every 64 ms at 48 kHz (about 70 ms at 44.1 kHz), roughly 15 times per second, during playback; the ScriptProcessor fallback reports once per buffer of 4096 frames, about every 85 ms (93 ms at 44.1 kHz). In 1.9 the Audio Worklet output followed the setting (10 ms by default), and the ScriptProcessor, NAudio and Android outputs reported once per audio buffer. The beat cursor still moves smoothly, because alphaTab animates it between the updates. The setting stays so that existing settings objects and JSON configurations remain valid.
 
-#### Kotlin packages
+#### Behaviour changes
 
-* Android apps need no change: `net.alphatab:alphaTab` brings in `net.alphatab:alphaTab-core` in the same version. Builds that do not resolve transitive dependencies must add `alphaTab-core` themselves.
-* The Android installation page moved to [Installation (Kotlin)](/docs/getting-started/installation-kotlin); the old address redirects there.
+* `EnabledSynthesizer` follows the sync points of a file: with a file that has sync points (for example a Guitar Pro 8 file with an audio track, or sync points set through [`updateSyncPoints`](/docs/reference/api/updatesyncpoints)), the cursor, the audio, [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) and the metronome follow the timing of the recording instead of the score's tempo. [`timePosition`](/docs/reference/api/timeposition) and `endTime` stay the song's own time as before. Set [`api.useSyncPoints = false`](/docs/reference/api/usesyncpoints) to keep the 1.9 timing.
+* The player modes set the new switches [`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) and [`isMediaEnabled`](/docs/reference/api/ismediaenabled) at each change of the mode; a value you set is replaced by the preset of the next mode. Changing between `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer`, or between `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`, keeps the player: its position and play state stay, and [`playerReady`](/docs/reference/api/playerready) does not fire again.
+* Playback and exported audio sound different with the same SoundFont, mainly because of the modulators, the default reverb and the new volume envelope. The peak level of an exported song can differ; on our test song it is lower than in 1.9.
+* A released note ends once it has faded by 71 dB, not at the 96 dB of the SoundFont specification. An automatic check on five songs, with and without effects, confirms that the difference is far below what can be heard: it peaks below −60 dBFS, and in every short window it stays at least 30 dB below the music or below −90 dBFS.
+* Bank select messages keep their meaning from 1.9: alphaTab writes 14-bit bank numbers (CC 0 and CC 32), and percussion stays on bank 128.
+* On the web, the synthesizer keeps about half of [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds) rendered ahead of the playback position. On .NET and Android, the buffer time is the size of the buffer between the synthesis thread and the audio device; the 1.9 NAudio output buffered four times the setting.
+* Backing-track and external-media mode work as in 1.9: when the backing track or your code reports a new media time, the position has moved and [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) has fired by the time the call returns, and the players report their current state, position and playback range to new subscribers at once. Two things are new. [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) now fires in these modes, which in 1.9 it did not. When the backing track plays to its end, the song ends with it: [`playerFinished`](/docs/reference/api/playerfinished) fires and the player stops, or starts over when looping, also when the last media time before the end was not reported; a backing track that ends more than 50 ms before the song stops the player without `playerFinished`. External media has no end signal, as in 1.9. Media time updates synchronize the position instead of stepping it, so any update rate works: between two updates the position moves every 50 ms, `midiEventsPlayed` reports every event in order without gaps, and a late update is not a seek. `playerPositionChanged` reports `isSeek` for the seeks alphaTab requests, the ones the media makes on its own, stops and loop restarts, and when the playback speed, the sync points or the song change. Positions never move backward outside a seek; after an update arriving on time the position is the media time, unless the position had run ahead of it, in which case it stays until the media catches up. Loading a SoundFont in these modes, for `playBeat` and `playNote`, only checks it on the calling thread and no longer decodes an SF3 file there, so `loadSoundFont` returns quickly; in the two modes that play the synthesizer with the media, the synthesizer's worker or thread then loads it as well.
+* In synthesizer mode, too, [`playerStateChanged`](/docs/reference/api/playerstatechanged) and the [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) of a seek fire before `play()`, `pause()`, `playPause()`, `stop()` or the [`tickPosition`](/docs/reference/api/tickposition) and [`timePosition`](/docs/reference/api/timeposition) setters return, as in backing-track mode; in 1.9 they arrived a moment later, after the synthesizer's worker or thread had answered. A call to the player from inside such an event handler runs after the handler instead of within it. `pause()` of the API moves the position back to the start of the current beat, as in 1.9, and reports that seek before it returns. When you pause [`api.player`](/docs/reference/api/player) directly, no position is reported before the call returns; once the 80 ms fade has been played, `playerPositionChanged` reports the position the fade ended at, with `isSeek` set, and playback continues there.
+* A change of [`midiEventsPlayedFilter`](/docs/reference/api/midieventsplayedfilter) applies from the position you hear on. In 1.9 it applied to the audio rendered after the change, so for up to the buffer time the events already rendered were still reported by the old filter.
+* [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) still reports every event once and in order, but in synthesizer mode an event can arrive with the next call instead of the current one, at most 128 frames (under 3 ms) of audio later, because events are taken at their exact song time.
+* In backing-track and external-media mode, [`countInVolume`](/docs/reference/api/countinvolume) has no effect: playback starts at once at the current position and, as in 1.9, these modes play no clicks, whatever the metronome volume (with the synthesizer enabled the metronome plays; the count-in plays only while the synthesizer, not the media, drives the time); in 1.9 a count-in played the media from its start for one bar and then jumped to the play position, and it froze the player when playback started at the beginning of the song.
+* [`playBeat`](/docs/reference/api/playbeat), [`playNote`](/docs/reference/api/playnote) and [`IAlphaSynth.playOneTimeMidiFile`](/docs/reference/types/synth/ialphasynth#playonetimemidifile) no longer stop or pause the ongoing playback (see [above](#player-playbeat-and-playnote-play-on-top-of-the-song)); call `pause()` first for the 1.9 behaviour. The sound honours the master volume, the track volume, the track transposition and the playback speed, in every player mode, but not track mute and solo, so a note clicked on a muted track sounds. Without a loaded SoundFont nothing plays and a warning is logged.
+* Loading the first SoundFont with [`loadSoundFont`](/docs/reference/api/loadsoundfont) no longer pauses a playing player, in every player mode: in synthesizer mode the sound joins the playback, in backing-track and external-media mode the media keeps playing. Loading a SoundFont while one is loaded pauses the player, and [`resetSoundFonts`](/docs/reference/api/resetsoundfonts) stops it, as in 1.9.
+* [`player.outputMode`](/docs/reference/settings/player/outputmode) behaves as in 1.9. Only the check whether the browser offers Audio Worklets is stricter: besides a secure context and `AudioWorkletNode`, the audio context must provide `audioWorklet`, otherwise alphaTab uses the ScriptProcessor.
+* .NET outside Windows: the render engine `"gdi"` is no longer registered, because System.Drawing works only on Windows on .NET 6 and later. A setting that asks for `"gdi"` falls back to the default render engine.
+
+#### Package changes
+
+* NuGet: the `AlphaTab` package targets `netstandard2.0` and `net8.0`. Apps on .NET 8 and later get the `net8.0` build, which relies on the span and memory APIs built into the platform. The `netstandard2.0` build, which .NET Framework, .NET versions before 8, Mono and Unity use, depends on `System.Memory` (and with it on `System.Runtime.CompilerServices.Unsafe`) in addition to `Microsoft.CSharp`. The `net8.0` build needs neither. Both builds depend on AlphaSkia and System.Drawing.Common; the `net8.0` build references System.Drawing.Common 10.0.14, because version 11 does not support .NET 8.
+* NuGet: the `AlphaTab` package grows to 2.43 MB with its two builds, while `AlphaTab.xml` shrinks to 490 KB per build, see [sizes](#packages-sizes).
+* Android: apps need no change, `net.alphatab:alphaTab` brings in `net.alphatab:alphaTab-core` in the same version. Builds that do not resolve transitive dependencies must add `alphaTab-core` themselves. Together the two libraries are 20 % larger than the AAR of 1.9, see [sizes](#packages-sizes).
+* Android: the installation page moved to [Installation (Kotlin)](/docs/getting-started/installation-kotlin); the old address redirects there.

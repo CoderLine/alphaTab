@@ -1,19 +1,18 @@
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
+import { IrNumericKinds } from '../numeric/IrNumericKinds';
+import { NumericKind } from '../numeric/NumericKind';
 import type { IrPass } from './IrPass';
 
 /**
- * Lifts Kotlin's "should this numeric literal need a `.0` Double
- * suffix?" decision out of `KotlinAstPrinter.shouldWriteDoubleSuffix`
- * (49 lines of print-time AST analysis on `expr.parent`) into a
- * pass-time IR mutation.
- *
- * The pass walks every IR node once. For each `NumericLiteral` it
- * evaluates the same predicate the printer used — looking at the
- * operator on the parent binary expression, the operand on a unary
- * `~`, transparent paren and conditional wrapping, etc. — and records
- * the result on `literal.forceDoubleSuffix`. The Kotlin printer's
- * numeric-literal writer becomes a one-line read of the flag.
+ * Decides, per integer `NumericLiteral`, whether Kotlin needs a `.0`
+ * suffix so the literal types as a `Double`, and records the result on
+ * `literal.forceDoubleSuffix`. Kotlin has no implicit numeric
+ * conversions, so a literal that stands for a `number` must be written
+ * as a `Double` unless its consumer expects an `Int`; the expected kind
+ * comes from `IrNumericKinds.expectedKindOf` on the final IR, after all
+ * conversions are in place. The Kotlin printer only reads the flag
+ * (IR invariant 5: printers do no type inference of their own).
  *
  * Per-target only: wired into the Kotlin pipeline. The C# printer has
  * no equivalent suffix; the flag goes unread there.
@@ -22,10 +21,6 @@ import type { IrPass } from './IrPass';
  * printer sets `_forceInteger=true` while inside `writeEnumDeclaration`).
  * The pass mirrors this by tracking a `forceInteger` flag while walking
  * the IR and never marking a literal beneath an `EnumDeclaration`.
- *
- * IR README invariant 5: printers do no type inference of their own.
- * The previous implementation walked the parent chain at print time,
- * which violated the invariant in spirit. This pass closes that gap.
  */
 export class DoubleSuffixPass implements IrPass {
     public readonly name = 'double-suffix';
@@ -53,7 +48,7 @@ export class DoubleSuffixPass implements IrPass {
             }
             seen.add(node);
 
-            if (cs.isNumericLiteral(node) && !forceInteger) {
+            if (cs.isNumericLiteral(node) && !forceInteger && node.literalType === undefined) {
                 node.forceDoubleSuffix = this._shouldWriteDoubleSuffix(node);
             }
 
@@ -88,80 +83,20 @@ export class DoubleSuffixPass implements IrPass {
     }
 
     /**
-     * Mirror of the old `KotlinAstPrinter.shouldWriteDoubleSuffix`
-     * recursion. Operates on the parent chain via the IR's `parent`
-     * back-pointers; transparent through parens, opaque through binary
-     * comparisons and bitwise operators.
+     * An integer literal is written as a Kotlin `Double` unless its consumer expects an
+     * `Int` (`IrNumericKinds.expectedKindOf`). A parenthesized literal is written as a
+     * `Double` only where the consumer demands one.
      */
-    private _shouldWriteDoubleSuffix(expr: cs.Expression): boolean {
-        let shouldWriteSuffix = false;
-        if (expr.parent) {
-            shouldWriteSuffix = cs.isNumericLiteral(expr) ? expr.value.indexOf('.') === -1 : false;
-
-            switch (expr.parent.nodeType) {
-                case cs.SyntaxKind.ParenthesizedExpression:
-                    shouldWriteSuffix = this._shouldWriteDoubleSuffix(expr.parent!.parent! as cs.Expression);
-                    break;
-                case cs.SyntaxKind.PropertyDeclaration:
-                case cs.SyntaxKind.FieldDeclaration:
-                case cs.SyntaxKind.VariableDeclaration:
-                case cs.SyntaxKind.ConditionalExpression:
-                    break;
-                case cs.SyntaxKind.PrefixUnaryExpression:
-                    switch ((expr.parent as cs.PrefixUnaryExpression).operator) {
-                        case '~':
-                            shouldWriteSuffix = false;
-                            break;
-                    }
-                    break;
-                case cs.SyntaxKind.BinaryExpression:
-                    const bin = expr.parent as cs.BinaryExpression;
-                    switch (bin.operator) {
-                        case '<<':
-                        case '>>':
-                        case '<':
-                        case '>':
-                        case '<=':
-                        case '>=':
-                        case '|':
-                        case '^':
-                        case '&':
-                        case '|=':
-                        case '^=':
-                        case '&=':
-                            shouldWriteSuffix = false;
-                            break;
-                        case '==':
-                        case '!=':
-                            const otherExpr = bin.left === expr ? bin.right : bin.left;
-                            shouldWriteSuffix = !this._isIntResultExpression(otherExpr);
-                            break;
-                    }
-                    break;
-            }
-        }
-        return shouldWriteSuffix;
-    }
-
-    private _isIntResultExpression(expr: cs.Expression): boolean {
-        if (cs.isInvocationExpression(expr)) {
-            return this._isIntResultExpression(expr.expression);
-        }
-
-        if (cs.isBinaryExpression(expr)) {
-            switch (expr.operator) {
-                case '<<':
-                case '>>':
-                case '&':
-                case '|':
-                case '^':
-                    return true;
-            }
+    private _shouldWriteDoubleSuffix(literal: cs.NumericLiteral): boolean {
+        const parent = literal.parent;
+        if (!parent) {
             return false;
         }
-        if (cs.isParenthesizedExpression(expr)) {
-            return this._isIntResultExpression(expr.expression);
+        if (cs.isParenthesizedExpression(parent)) {
+            const outer = parent.parent;
+            return !!outer && IrNumericKinds.expectedKindOf(outer as cs.Expression) === NumericKind.Double;
         }
-        return false;
+        const expected = IrNumericKinds.expectedKindOf(literal);
+        return expected === NumericKind.Double || (expected === NumericKind.None && literal.value.indexOf('.') === -1);
     }
 }

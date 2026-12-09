@@ -3,6 +3,9 @@ import ts from 'typescript';
 import type { LanguageDescriptor } from '../AstTransformer';
 import type EmitterContextBase from '../EmitterContextBase';
 import type { HandlerRegistry } from '../HandlerRegistry';
+import * as cs from '../ir/Ir';
+import { createLazyTypeRef } from '../TransformerHelpers';
+import { getFamilyMapTypes, getNarrowingFilterTypes, getPromiseRejectResultType } from '../transforms/Calls';
 import * as Decls from '../transforms/Declarations';
 import * as Exprs from '../transforms/Expressions';
 import * as Stmts from '../transforms/Statements';
@@ -57,7 +60,30 @@ export const CSharpLanguage: LanguageDescriptor = {
                 Tests.visitTestClass(t, call);
                 return null;
             }
-            return Exprs.visitCallExpression(t, p, call);
+            const invocation = Exprs.visitCallExpression(t, p, call);
+            const promiseResult =
+                invocation && cs.isInvocationExpression(invocation) && getPromiseRejectResultType(t, call);
+            if (promiseResult) {
+                // the result type comes from the call's context, which C# does not infer from
+                (invocation as cs.InvocationExpression).typeArguments = [
+                    createLazyTypeRef(t.context, invocation, call, promiseResult)
+                ];
+            }
+            const narrowing = invocation && cs.isInvocationExpression(invocation) && getNarrowingFilterTypes(t, call);
+            if (narrowing) {
+                // TypeHelper.Filter<T, TResult> casts the matches to the narrowed type
+                (invocation as cs.InvocationExpression).typeArguments = [
+                    createLazyTypeRef(t.context, invocation, call, narrowing.source),
+                    createLazyTypeRef(t.context, invocation, call, narrowing.narrowed)
+                ];
+            }
+            const familyMap = invocation && cs.isInvocationExpression(invocation) && getFamilyMapTypes(t, call);
+            if (familyMap) {
+                familyMap.source.parent = invocation;
+                familyMap.result.parent = invocation;
+                (invocation as cs.InvocationExpression).typeArguments = [familyMap.source, familyMap.result];
+            }
+            return invocation;
         });
         registry.register(ts.SyntaxKind.NewExpression, Exprs.visitNewExpression);
         registry.register(ts.SyntaxKind.AsExpression, Exprs.visitAsExpression);
@@ -73,9 +99,7 @@ export const CSharpLanguage: LanguageDescriptor = {
         // handlers must perform the same skip check themselves; otherwise nodes
         // with /*@target web*/ markers leak through and emit on non-web targets.
         registry.register(ts.SyntaxKind.Block, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
-        registry.register(ts.SyntaxKind.VariableStatement, (t, p, n) =>
-            Stmts.visitStatement(t, p, n as ts.Statement)
-        );
+        registry.register(ts.SyntaxKind.VariableStatement, (t, p, n) => Stmts.visitStatement(t, p, n as ts.Statement));
         registry.register(ts.SyntaxKind.ExpressionStatement, (t, p, n) =>
             Stmts.visitStatement(t, p, n as ts.Statement)
         );

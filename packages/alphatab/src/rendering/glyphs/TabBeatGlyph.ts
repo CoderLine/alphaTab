@@ -198,7 +198,7 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
                       );
                 const y: number = dotsBottomY + smufl.glyphBottom.get(MusicFontSymbol.AugmentationDot)!;
 
-                for (let i: number = 0; i < this.container.beat.dots; i++) {
+                for (let i = 0; i < this.container.beat.dots; i++) {
                     this.addEffect(new AugmentationDotGlyph(0, y));
                 }
             }
@@ -213,7 +213,7 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
             // Note dots
             //
             if (this.container.beat.dots > 0 && tabRenderer.showRests) {
-                for (let i: number = 0; i < this.container.beat.dots; i++) {
+                for (let i = 0; i < this.container.beat.dots; i++) {
                     this.addEffect(new AugmentationDotGlyph(0, y));
                 }
             }

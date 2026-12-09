@@ -176,6 +176,9 @@ export function visitTestMethod(state: AstTransformer, parent: cs.ClassDeclarati
     const testFunction = d.arguments![fnArgIndex] as ts.ArrowFunction;
     csMethod.isAsync =
         !!testFunction.modifiers && !!testFunction.modifiers.find(m => m.kind === ts.SyntaxKind.AsyncKeyword);
+    // a test returning a promise chain is async: the runner awaits the returned promise
+    const awaitsReturnedPromise = !csMethod.isAsync && returnsPromise(state, testFunction);
+    csMethod.isAsync ||= awaitsReturnedPromise;
 
     if (csMethod.isAsync) {
         const asyncReturnType = csf.typeReference(
@@ -197,7 +200,20 @@ export function visitTestMethod(state: AstTransformer, parent: cs.ClassDeclarati
         (csMethod.body as cs.Block).statements.push(stmt);
 
         const expr = state.visitExpression(stmt, testFunction.body as ts.Expression);
-        stmt.expression = expr!;
+        stmt.expression = awaitsReturnedPromise ? csf.awaitExpression(stmt, expr!) : expr!;
+        stmt.expression.parent = stmt;
+        if (awaitsReturnedPromise) {
+            expr!.parent = stmt.expression;
+        }
+    }
+
+    if (awaitsReturnedPromise && csMethod.body && cs.isBlock(csMethod.body)) {
+        awaitReturnedPromises(csMethod.body);
+        const statements = csMethod.body.statements;
+        const last = statements[statements.length - 1];
+        if (last && cs.isReturnStatement(last) && !last.expression) {
+            statements.pop();
+        }
     }
 
     parent.members.push(csMethod);
@@ -217,6 +233,74 @@ export function visitTestMethod(state: AstTransformer, parent: cs.ClassDeclarati
         snapshotAttr.arguments = [csf.stringLiteral(snapshotAttr, relative.replaceAll('\\', '/'))];
         csMethod.attributes.push(snapshotAttr);
     }
+}
+
+function returnsPromise(state: AstTransformer, fn: ts.ArrowFunction): boolean {
+    const signature = state.context.typeChecker.getSignatureFromDeclaration(fn);
+    if (!signature) {
+        return false;
+    }
+    const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature);
+    const types = returnType.isUnion() ? returnType.types : [returnType];
+    return types.every(t => state.context.globals.isPromise(t));
+}
+
+/**
+ * Rewrites every `return <promise>;` of the test body (not of nested lambdas or local
+ * functions) into `await <promise>; return;`.
+ */
+function awaitReturnedPromises(node: cs.Node) {
+    for (const key of Object.getOwnPropertyNames(node)) {
+        if (
+            key === 'parent' ||
+            key === 'tsNode' ||
+            key === 'tsType' ||
+            key === 'tsSymbol' ||
+            key === 'resolved' ||
+            key === 'resolve'
+        ) {
+            continue;
+        }
+        const value = (node as unknown as Record<string, unknown>)[key];
+        if (Array.isArray(value)) {
+            for (let i = 0; i < value.length; i++) {
+                const item = value[i];
+                if (isIrNode(item) && cs.isReturnStatement(item) && item.expression) {
+                    value.splice(i, 1, ...splitReturn(item, node));
+                    i++;
+                } else if (isIrNode(item)) {
+                    awaitReturnedPromisesIn(item);
+                }
+            }
+        } else if (isIrNode(value)) {
+            if (cs.isReturnStatement(value) && value.expression) {
+                const block = csf.block(node, []);
+                block.statements = splitReturn(value, block);
+                (node as unknown as Record<string, unknown>)[key] = block;
+            } else {
+                awaitReturnedPromisesIn(value);
+            }
+        }
+    }
+}
+
+function awaitReturnedPromisesIn(node: cs.Node) {
+    if (!cs.isLambdaExpression(node) && !cs.isLocalFunction(node)) {
+        awaitReturnedPromises(node);
+    }
+}
+
+function isIrNode(value: unknown): value is cs.Node {
+    return !!value && typeof value === 'object' && 'nodeType' in value;
+}
+
+function splitReturn(ret: cs.ReturnStatement, parent: cs.Node): cs.Statement[] {
+    const stmt = csf.expressionStatement(parent, null!, ret.tsNode);
+    stmt.expression = csf.awaitExpression(stmt, ret.expression!);
+    ret.expression!.parent = stmt.expression;
+    ret.expression = undefined;
+    ret.parent = parent;
+    return [stmt, ret];
 }
 
 export function visitTestClassProperty(state: AstTransformer, parent: cs.ClassDeclaration, s: ts.VariableStatement) {
@@ -284,11 +368,21 @@ export function visitTestClassProperty(state: AstTransformer, parent: cs.ClassDe
 
             csProperty.type.parent = csProperty;
             csProperty.getAccessor = csf.propertyAccessor(csProperty, 'get');
+            if ((s.declarationList.flags & ts.NodeFlags.Const) === 0) {
+                csProperty.setAccessor = csf.propertyAccessor(csProperty, 'set');
+            }
 
             if (d.initializer) {
                 state.declarationOrAssignmentTypeStack.push(type);
                 csProperty.initializer = state.visitExpression(csProperty, d.initializer) ?? undefined;
                 state.declarationOrAssignmentTypeStack.pop();
+            } else if (csProperty.setAccessor && (type.flags & ts.TypeFlags.Object) !== 0) {
+                // assigned before use by the tests: `null!` (Kotlin `lateinit`)
+                csProperty.initializer = {
+                    nodeType: cs.SyntaxKind.NonNullExpression,
+                    parent: csProperty,
+                    expression: { nodeType: cs.SyntaxKind.NullLiteral } as cs.NullLiteral
+                } as cs.NonNullExpression;
             }
 
             parent.members.push(csProperty);

@@ -27,7 +27,22 @@ Three separate audio channels feed the output: the score itself, a metronome cli
 - **`metronomeVolume`** — the level of the click track that plays during song playback. `0` mutes the metronome entirely (which is the default); anything higher makes it audible. Pair with the [count-in and metronome](./count-in-and-metronome) settings that enable the click in the first place.
 - **`countInVolume`** — the level of the click track that plays before the song starts. Independent from `metronomeVolume`, so you can run a loud count-in and a silent (or subtle) metronome once the music kicks in.
 
-All three are live properties. Assigning during playback takes effect on the next audio buffer.
+All three are live properties. A change during playback applies to the audio rendered after it; the audio the synth has already rendered ahead plays first (see [Audio buffer size](audio-buffer-size)).
+
+In backing-track and external-media mode, `masterVolume` sets the volume of the media; in the modes that play the synthesizer with the media it applies to both. The count-in is skipped while the media drives the time, and the metronome plays whenever the synthesizer is on (see [Count-in and metronome](./count-in-and-metronome)).
+
+## Synthesizer and media volume {#synthesizer-and-media}
+
+Two more volumes set the balance between the synthesizer and a backing track or video, each from `0` to `1` and multiplied with `masterVolume`:
+
+- **[`synthesizerVolume`](/docs/reference/api/synthesizervolume)** — everything the synthesizer plays: the song, the metronome, the count-in, and [`playBeat` and `playNote`](playing-a-beat-or-note).
+- **[`mediaVolume`](/docs/reference/api/mediavolume)** — the backing track or external media. An `IExternalMediaHandler` receives `masterVolume * mediaVolume` as its `masterVolume`, also when it is attached later.
+
+```js
+// Recording in front, synthesizer quietly underneath.
+api.mediaVolume = 1;
+api.synthesizerVolume = 0.4;
+```
 
 ## Show it in code
 
@@ -51,4 +66,4 @@ api.countInVolume = 1.0;
 
 - [Per-track mixing](./per-track-mixing) — the fader stages that feed into `masterVolume`.
 - [Count-in and metronome](./count-in-and-metronome) — the toggles that enable the click tracks these volumes govern.
-- [`masterVolume`](/docs/reference/api/mastervolume), [`metronomeVolume`](/docs/reference/api/metronomevolume), and [`countInVolume`](/docs/reference/api/countinvolume) reference entries.
+- [`masterVolume`](/docs/reference/api/mastervolume), [`metronomeVolume`](/docs/reference/api/metronomevolume), [`countInVolume`](/docs/reference/api/countinvolume), [`synthesizerVolume`](/docs/reference/api/synthesizervolume), and [`mediaVolume`](/docs/reference/api/mediavolume) reference entries.

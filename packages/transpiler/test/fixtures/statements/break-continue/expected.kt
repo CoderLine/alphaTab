@@ -75,12 +75,12 @@ public class BreakContinue
     public fun findFirst(items: alphaTab.collections.DoubleList, target: Double): Double{
         var idx: Double = -1.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < items.length){
-                if (items[(i).toInt()] == target)
+                if (items[i] == target)
                 {
-                    idx = i
+                    idx = i.toDouble()
                     break
                 }
                 i++

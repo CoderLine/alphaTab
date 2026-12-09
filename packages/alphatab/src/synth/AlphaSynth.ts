@@ -1,730 +1,357 @@
-import {
-    EventEmitter,
-    EventEmitterOfT,
-    type IEventEmitter,
-    type IEventEmitterOfT
-} from '@coderline/alphatab/EventEmitter';
-import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
-import { Logger } from '@coderline/alphatab/Logger';
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
+import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
+import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
-import type { MidiEvent, MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
-import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
-import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
-import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
+import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { Score } from '@coderline/alphatab/model/Score';
-import { Queue } from '@coderline/alphatab/synth/ds/Queue';
 import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
-import {
-    AudioExportChunk,
-    type AudioExportOptions,
-    type IAudioExporter
-} from '@coderline/alphatab/synth/IAudioExporter';
-import type { IAudioSampleSynthesizer } from '@coderline/alphatab/synth/IAudioSampleSynthesizer';
+import { type AudioExportChunk, AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
-import { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
-import { MidiFileSequencer } from '@coderline/alphatab/synth/MidiFileSequencer';
+import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
 import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
-import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
+import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
-import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
-import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { Hydra } from '@coderline/alphatab/synth/soundfont/Hydra';
-import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
-import type { SynthEvent } from '@coderline/alphatab/synth/synthesis/SynthEvent';
-import { TinySoundFont } from '@coderline/alphatab/synth/synthesis/TinySoundFont';
+import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
+import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { InProcessSynthPlayerOutput } from '@coderline/alphatab/synth/player/InProcessSynthPlayerOutput';
+import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
+import { SynthOutputAudioSink } from '@coderline/alphatab/synth/player/SynthOutputAudioSink';
+import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
 
 /**
- * This is the base class for synthesizer components which can be used to
+ * This is the main synthesizer component which can be used to
  * play a {@link MidiFile} via a {@link ISynthOutput}.
+ *
+ * @remarks
+ * The synthesizer runs in the thread that uses it. The output is opened in the constructor
+ * and the synthesizer is ready once the output fires `ready`; from then on loading and
+ * seeking take effect before the call returns (calls made earlier take effect when the
+ * output becomes ready). The audio is rendered in the thread in which the output fires
+ * `sampleRequest`. Each `sampleRequest` is answered with one call
+ * of `addSamples` (an empty array when nothing plays); the frames the output reports
+ * through `samplesPlayed` move the playback position. Seeks, stops and pauses call
+ * `resetSamples`. The class is not thread-safe.
+ * @deprecated Use the player of the alphaTab API (`AlphaTabApi.player`) for playback and
+ * `AlphaTabApi.exportAudio` for audio exports.
  * @public
  */
-export class AlphaSynthBase implements IAlphaSynth {
-    /**
-     * @internal
-     */
-    protected sequencer: MidiFileSequencer;
-    /**
-     * @internal
-     */
-    protected synthesizer: IAudioSampleSynthesizer;
-    protected isSoundFontLoaded: boolean = false;
-    private _isMidiLoaded: boolean = false;
-    private _tickPosition: number = 0;
-    private _timePosition: number = 0;
-    private _metronomeVolume: number = 0;
-    private _countInVolume: number = 0;
+export class AlphaSynth implements IAlphaSynth {
+    private readonly _output: ISynthOutput;
+    private readonly _sink: SynthOutputAudioSink;
+    private readonly _player: SynthPlayerAdapter;
+    private readonly _soundFonts: Uint8Array[] = [];
+    private _soundFontLoadFailures: number = 0;
+    private _destroyed: boolean = false;
+
+    /** @inheritdoc */
+    public readonly ready: IEventEmitter;
+    /** @inheritdoc */
+    public readonly readyForPlayback: IEventEmitter;
+    /** @inheritdoc */
+    public readonly finished: IEventEmitter;
+    /** @inheritdoc */
+    public readonly soundFontLoaded: IEventEmitter;
+    /** @inheritdoc */
+    public readonly soundFontLoadFailed: IEventEmitterOfT<Error>;
+    /** @inheritdoc */
+    public readonly midiLoaded: IEventEmitterOfT<PositionChangedEventArgs>;
+    /** @inheritdoc */
+    public readonly midiLoadFailed: IEventEmitterOfT<Error>;
+    /** @inheritdoc */
+    public readonly stateChanged: IEventEmitterOfT<PlayerStateChangedEventArgs>;
+    /** @inheritdoc */
+    public readonly positionChanged: IEventEmitterOfT<PositionChangedEventArgs>;
+    /** @inheritdoc */
+    public readonly midiEventsPlayed: IEventEmitterOfT<MidiEventsPlayedEventArgs>;
+    /** @inheritdoc */
+    public readonly playbackRangeChanged: IEventEmitterOfT<PlaybackRangeChangedEventArgs>;
 
     /**
-     * @internal
+     * Initializes a new instance of the {@link AlphaSynth} class.
+     * @param output The output to use for playing the generated samples.
+     * @param bufferTimeInMilliseconds The amount of audio, in milliseconds, the output is opened to buffer.
      */
-    protected playedEventsQueue: Queue<SynthEvent> = new Queue<SynthEvent>();
-    protected midiEventsPlayedFilterSet: Set<MidiEventType> = new Set<MidiEventType>();
-    private _notPlayedSamples: number = 0;
-    private _synthStopping = false;
-    private _output: ISynthOutput;
-    private _loadedMidiInfo?: PositionChangedEventArgs;
-    private _currentPosition: PositionChangedEventArgs = new PositionChangedEventArgs(0, 0, 0, 0, false, 120, 120);
+    public constructor(output: ISynthOutput, bufferTimeInMilliseconds: number) {
+        this._output = output;
+        const sink = new SynthOutputAudioSink(output);
+        const renderer = new InProcessSynthPlayerOutput(output.sampleRate, sink, false);
+        sink.attach(renderer);
+        this._sink = sink;
+        const host = new TimelinePlayerOutput(false, output.sampleRate, null, () => renderer, true);
+        const player = new SynthPlayerAdapter(host, null, bufferTimeInMilliseconds, true);
+        this._player = player;
 
+        this.ready = player.ready;
+        this.readyForPlayback = player.readyForPlayback;
+        this.finished = player.finished;
+        this.soundFontLoaded = player.soundFontLoaded;
+        this.soundFontLoadFailed = player.soundFontLoadFailed;
+        this.midiLoaded = player.midiLoaded;
+        this.midiLoadFailed = player.midiLoadFailed;
+        this.stateChanged = player.stateChanged;
+        this.positionChanged = player.positionChanged;
+        this.midiEventsPlayed = player.midiEventsPlayed;
+        this.playbackRangeChanged = player.playbackRangeChanged;
+
+        player.soundFontLoadFailed.on(() => {
+            this._soundFontLoadFailures++;
+        });
+        let wired = false;
+        player.stateChanged.on((e: PlayerStateChangedEventArgs) => {
+            if (wired && e.state === PlayerState.Paused && !this._destroyed) {
+                output.pause();
+            }
+        });
+        wired = true;
+
+        output.ready.on(() => {
+            renderer.start();
+        });
+        output.open(bufferTimeInMilliseconds);
+    }
+
+    /** @inheritdoc */
     public get output(): ISynthOutput {
         return this._output;
     }
 
-    public isReady: boolean = false;
-
-    public get isReadyForPlayback(): boolean {
-        return this.isReady && this.isSoundFontLoaded && this._isMidiLoaded;
+    /** @inheritdoc */
+    public get isReady(): boolean {
+        return this._player.isReady;
     }
 
-    public state: PlayerState = PlayerState.Paused;
+    /** @inheritdoc */
+    public get isReadyForPlayback(): boolean {
+        return this._player.isReadyForPlayback;
+    }
 
+    /** @inheritdoc */
+    public get state(): PlayerState {
+        return this._player.state;
+    }
+
+    /** @inheritdoc */
     public get logLevel(): LogLevel {
-        return Logger.logLevel;
+        return this._player.logLevel;
     }
 
     public set logLevel(value: LogLevel) {
-        Logger.logLevel = value;
+        this._player.logLevel = value;
     }
 
+    /** @inheritdoc */
     public get masterVolume(): number {
-        return this.synthesizer.masterVolume;
+        return this._player.masterVolume;
     }
 
     public set masterVolume(value: number) {
-        value = Math.max(value, SynthConstants.MinVolume);
-        this.updateMasterVolume(value);
+        this._player.masterVolume = value;
     }
 
-    protected updateMasterVolume(value: number) {
-        this.synthesizer.masterVolume = value;
-    }
-
+    /** @inheritdoc */
     public get metronomeVolume(): number {
-        return this._metronomeVolume;
+        return this._player.metronomeVolume;
     }
 
     public set metronomeVolume(value: number) {
-        value = Math.max(value, SynthConstants.MinVolume);
-        this._metronomeVolume = value;
-        this.synthesizer.metronomeVolume = value;
+        this._player.metronomeVolume = value;
     }
 
+    /** @inheritdoc */
     public get countInVolume(): number {
-        return this._countInVolume;
+        return this._player.countInVolume;
     }
 
     public set countInVolume(value: number) {
-        value = Math.max(value, SynthConstants.MinVolume);
-        this._countInVolume = value;
+        this._player.countInVolume = value;
     }
 
+    /** @inheritdoc */
     public get midiEventsPlayedFilter(): MidiEventType[] {
-        return Array.from(this.midiEventsPlayedFilterSet);
+        return this._player.midiEventsPlayedFilter;
     }
 
     public set midiEventsPlayedFilter(value: MidiEventType[]) {
-        this.midiEventsPlayedFilterSet = new Set<MidiEventType>(value);
+        this._player.midiEventsPlayedFilter = value;
     }
 
+    /** @inheritdoc */
     public get playbackSpeed(): number {
-        return this.sequencer.playbackSpeed;
+        return this._player.playbackSpeed;
     }
 
     public set playbackSpeed(value: number) {
-        value = ModelUtils.clamp(value, SynthConstants.MinPlaybackSpeed, SynthConstants.MaxPlaybackSpeed);
-        this.updatePlaybackSpeed(value);
+        this._player.playbackSpeed = value;
     }
 
-    protected updatePlaybackSpeed(value: number) {
-        const oldSpeed: number = this.sequencer.playbackSpeed;
-        this.sequencer.playbackSpeed = value;
-        this.timePosition = this.timePosition * (oldSpeed / value);
-    }
-
+    /** @inheritdoc */
     public get loadedMidiInfo(): PositionChangedEventArgs | undefined {
-        return this._loadedMidiInfo;
+        return this._player.loadedMidiInfo;
     }
 
+    /** @inheritdoc */
     public get currentPosition(): PositionChangedEventArgs {
-        return this._currentPosition;
+        return this._player.currentPosition;
     }
 
+    /** @inheritdoc */
     public get tickPosition(): number {
-        return this._tickPosition;
+        return this._player.tickPosition;
     }
 
     public set tickPosition(value: number) {
-        this.timePosition = this.sequencer.mainTickPositionToTimePosition(value);
+        this._player.tickPosition = value;
     }
 
+    /** @inheritdoc */
     public get timePosition(): number {
-        return this._timePosition;
+        return this._player.timePosition;
     }
 
     public set timePosition(value: number) {
-        Logger.debug('AlphaSynth', `Seeking to position ${value}ms (main)`);
-
-        // tell the sequencer to jump to the given position
-        this.sequencer.mainSeek(value);
-
-        // update the internal position
-        this.updateTimePosition(value, true);
-
-        // tell the output to reset the already synthesized buffers and request data again
-        if (this.sequencer.isPlayingMain) {
-            this._notPlayedSamples = 0;
-            this.output.resetSamples();
-        }
+        this._player.timePosition = value;
     }
 
+    /** @inheritdoc */
     public get playbackRange(): PlaybackRange | null {
-        return this.sequencer.mainPlaybackRange;
+        return this._player.playbackRange;
     }
 
     public set playbackRange(value: PlaybackRange | null) {
-        this.sequencer.mainPlaybackRange = value;
-        if (value) {
-            this.tickPosition = value.startTick;
-        }
-        (this.playbackRangeChanged as EventEmitterOfT<PlaybackRangeChangedEventArgs>).trigger(
-            new PlaybackRangeChangedEventArgs(value)
-        );
+        this._player.playbackRange = value;
     }
 
+    /** @inheritdoc */
     public get isLooping(): boolean {
-        return this.sequencer.isLooping;
+        return this._player.isLooping;
     }
 
     public set isLooping(value: boolean) {
-        this.sequencer.isLooping = value;
+        this._player.isLooping = value;
     }
 
+    /** @inheritdoc */
     public destroy(): void {
-        Logger.debug('AlphaSynth', 'Destroying player');
-        this.stop();
-        this.output.destroy();
-    }
-
-    /**
-     * Initializes a new instance of the {@link AlphaSynthBase} class.
-     * @param output The output to use for playing the generated samples.
-     * @internal
-     */
-    public constructor(output: ISynthOutput, synthesizer: IAudioSampleSynthesizer, bufferTimeInMilliseconds: number) {
-        Logger.debug('AlphaSynth', 'Initializing player');
-        this.state = PlayerState.Paused;
-
-        this.ready = new EventEmitter(() => this.isReady);
-        this.readyForPlayback = new EventEmitter(() => this.isReadyForPlayback);
-        this.midiLoaded = new EventEmitterOfT<PositionChangedEventArgs>(() => {
-            if (this._loadedMidiInfo) {
-                return this._loadedMidiInfo;
-            }
-            return null;
-        });
-        this.stateChanged = new EventEmitterOfT<PlayerStateChangedEventArgs>(() => {
-            return new PlayerStateChangedEventArgs(this.state, false);
-        });
-        this.positionChanged = new EventEmitterOfT<PositionChangedEventArgs>(() => {
-            return this._currentPosition;
-        });
-        this.playbackRangeChanged = new EventEmitterOfT<PlaybackRangeChangedEventArgs>(() => {
-            if (this.playbackRange) {
-                return new PlaybackRangeChangedEventArgs(this.playbackRange);
-            }
-            return null;
-        });
-
-        Logger.trace('AlphaSynth', 'Creating output');
-        this._output = output;
-
-        Logger.trace('AlphaSynth', 'Creating synthesizer');
-        this.synthesizer = synthesizer;
-        this.sequencer = new MidiFileSequencer(this.synthesizer);
-
-        Logger.trace('AlphaSynth', 'Opening output');
-        this.output.ready.on(() => {
-            this.isReady = true;
-            (this.ready as EventEmitter).trigger();
-            this._checkReadyForPlayback();
-        });
-        this.output.sampleRequest.on(() => {
-            this.onSampleRequest();
-        });
-        this.output.samplesPlayed.on(this._onSamplesPlayed.bind(this));
-        this.output.open(bufferTimeInMilliseconds);
-    }
-
-    protected onSampleRequest() {
-        if (
-            this.state === PlayerState.Playing &&
-            (!this.sequencer.isFinished || this.synthesizer.activeVoiceCount > 0)
-        ) {
-            let samples: Float32Array = new Float32Array(
-                SynthConstants.MicroBufferSize * SynthConstants.MicroBufferCount * SynthConstants.AudioChannels
-            );
-            let bufferPos: number = 0;
-
-            for (let i = 0; i < SynthConstants.MicroBufferCount; i++) {
-                // synthesize buffer
-                this.sequencer.fillMidiEventQueue();
-                const synthesizedEvents = this.synthesizer.synthesize(
-                    samples,
-                    bufferPos,
-                    SynthConstants.MicroBufferSize
-                );
-                bufferPos += SynthConstants.MicroBufferSize * SynthConstants.AudioChannels;
-                // push all processed events into the queue
-                // for informing users about played events
-                for (const e of synthesizedEvents) {
-                    if (this.midiEventsPlayedFilterSet.has(e.event.type)) {
-                        this.playedEventsQueue.enqueue(e);
-                    }
-                }
-                // tell sequencer to check whether its work is done
-                if (this.sequencer.isFinished) {
-                    break;
-                }
-            }
-
-            // send it to output
-            if (bufferPos < samples.length) {
-                samples = samples.subarray(0, bufferPos);
-            }
-            this._notPlayedSamples += samples.length;
-            this.output.addSamples(samples);
-
-            // if the sequencer finished, we instantly force a noteOff on all
-            // voices to complete playback and stop voices fast.
-            // Doing this in the samplePlayed callback is too late as we might
-            // continue generating audio for long-release notes (especially percussion like cymbals)
-
-            // we still have checkForFinish which takes care of the counterpart
-            // on the sample played area to ensure we seek back.
-            // but thanks to this code we ensure the output will complete fast as we won't
-            // be adding more samples beside a 0.1s ramp-down
-            if (this.sequencer.isFinished) {
-                this.synthesizer.noteOffAll(true);
-            }
-        } else {
-            // Tell output that there is no data left for it.
-            const samples: Float32Array = new Float32Array(0);
-            this.output.addSamples(samples);
-        }
-    }
-
-    public play(): boolean {
-        if (this.state !== PlayerState.Paused || !this._isMidiLoaded) {
-            return false;
-        }
-        this.output.activate();
-
-        this._playInternal();
-
-        if (this._countInVolume > 0) {
-            Logger.debug('AlphaSynth', 'Starting countin');
-            this.sequencer.startCountIn();
-            this.synthesizer.setupMetronomeChannel(this.sequencer.metronomeChannel, this._countInVolume);
-            this.updateTimePosition(0, true);
-        }
-
-        this.output.play();
-        return true;
-    }
-
-    private _playInternal() {
-        if (this.sequencer.isPlayingOneTimeMidi) {
-            Logger.trace('AlphaSynth', 'Cancelling one time midi');
-            this._stopOneTimeMidi();
-        }
-
-        Logger.debug('AlphaSynth', 'Starting playback');
-        this.synthesizer.setupMetronomeChannel(this.sequencer.metronomeChannel, this.metronomeVolume);
-        this._synthStopping = false;
-        this.state = PlayerState.Playing;
-        (this.stateChanged as EventEmitterOfT<PlayerStateChangedEventArgs>).trigger(
-            new PlayerStateChangedEventArgs(this.state, false)
-        );
-    }
-
-    public pause(): void {
-        if (this.state === PlayerState.Paused || !this._isMidiLoaded) {
+        if (this._destroyed) {
             return;
         }
-        Logger.debug('AlphaSynth', 'Pausing playback');
-        this.state = PlayerState.Paused;
-        (this.stateChanged as EventEmitterOfT<PlayerStateChangedEventArgs>).trigger(
-            new PlayerStateChangedEventArgs(this.state, false)
-        );
-        this.output.pause();
-        this.synthesizer.noteOffAll(false);
+        this._player.stop();
+        this._destroyed = true;
+        this._sink.detach();
+        this._player.destroy();
+        this._output.destroy();
     }
 
+    /** @inheritdoc */
+    public play(): boolean {
+        const accepted = this._player.play();
+        if (accepted) {
+            this._output.activate();
+            this._output.play();
+        }
+        return accepted;
+    }
+
+    /** @inheritdoc */
+    public pause(): void {
+        this._player.pause();
+    }
+
+    /** @inheritdoc */
     public playPause(): void {
-        if (this.state !== PlayerState.Paused || !this._isMidiLoaded) {
+        if (this.state !== PlayerState.Paused) {
             this.pause();
         } else {
             this.play();
         }
     }
 
+    /** @inheritdoc */
     public stop(): void {
-        if (!this._isMidiLoaded) {
-            return;
-        }
-        Logger.debug('AlphaSynth', 'Stopping playback');
-        this.state = PlayerState.Paused;
-        this.output.pause();
-        this._notPlayedSamples = 0;
-        this.sequencer.stop();
-        this.synthesizer.noteOffAll(true);
-        this.tickPosition = this.sequencer.mainPlaybackRange ? this.sequencer.mainPlaybackRange.startTick : 0;
-        (this.stateChanged as EventEmitterOfT<PlayerStateChangedEventArgs>).trigger(
-            new PlayerStateChangedEventArgs(this.state, true)
-        );
+        this._player.stop();
     }
 
+    /** @inheritdoc */
     public playOneTimeMidiFile(midi: MidiFile): void {
-        if (this.sequencer.isPlayingOneTimeMidi) {
-            this._stopOneTimeMidi();
-        } else {
-            // pause current playback.
-            this.pause();
-        }
-
-        this.sequencer.loadOneTimeMidi(midi);
-        this.synthesizer.noteOffAll(true);
-
-        // update the internal position
-        this.updateTimePosition(0, true);
-
-        // tell the output to reset the already synthesized buffers and request data again
-        this._notPlayedSamples = 0;
-        this.output.resetSamples();
-
-        this.output.activate();
-        this._synthStopping = false;
-        this.state = PlayerState.Playing;
-        this.output.play();
+        this._player.playOneTimeMidiFile(midi);
+        this._output.activate();
+        this._output.play();
     }
 
+    /** @inheritdoc */
     public resetSoundFonts(): void {
-        this.stop();
-        this.synthesizer.resetPresets();
-        this.loadedSoundFonts = [];
-        this.isSoundFontLoaded = false;
-        (this.soundFontLoaded as EventEmitter).trigger();
+        this._soundFonts.splice(0, this._soundFonts.length);
+        this._player.resetSoundFonts();
     }
 
-    /**
-     * @internal
-     */
-    protected loadedSoundFonts: Hydra[] = [];
-
+    /** @inheritdoc */
     public loadSoundFont(data: Uint8Array, append: boolean): void {
-        this.pause();
-
-        const input: ByteBuffer = ByteBuffer.fromBuffer(data);
-        try {
-            Logger.debug('AlphaSynth', 'Loading soundfont from bytes');
-            const soundFont: Hydra = new Hydra();
-            soundFont.load(input);
+        const failures = this._soundFontLoadFailures;
+        this._player.loadSoundFont(data, append);
+        if (this._soundFontLoadFailures === failures) {
             if (!append) {
-                this.loadedSoundFonts = [];
+                this._soundFonts.splice(0, this._soundFonts.length);
             }
-            this.loadedSoundFonts.push(soundFont);
-
-            this.isSoundFontLoaded = true;
-            (this.soundFontLoaded as EventEmitter).trigger();
-
-            Logger.debug('AlphaSynth', 'soundFont successfully loaded');
-            this._checkReadyForPlayback();
-        } catch (e) {
-            Logger.error('AlphaSynth', `Could not load soundfont from bytes ${e}`);
-            (this.soundFontLoadFailed as EventEmitterOfT<Error>).trigger(e as Error);
+            this._soundFonts.push(data.slice());
         }
     }
 
-    private _checkReadyForPlayback(): void {
-        if (this.isReadyForPlayback) {
-            this.synthesizer.setupMetronomeChannel(this.sequencer.metronomeChannel, this.metronomeVolume);
-            const programs = this.sequencer.instrumentPrograms;
-            const percussionKeys = this.sequencer.percussionKeys;
-            let append = false;
-            for (const soundFont of this.loadedSoundFonts) {
-                this.synthesizer.loadPresets(soundFont, programs, percussionKeys, append);
-                append = true;
-            }
-            (this.readyForPlayback as EventEmitter).trigger();
-        }
-    }
-
-    /**
-     * Loads the given midi file for playback.
-     * @param midi The midi file to load
-     */
+    /** @inheritdoc */
     public loadMidiFile(midi: MidiFile): void {
-        this.stop();
-
-        try {
-            Logger.debug('AlphaSynth', 'Loading midi from model');
-            this.sequencer.loadMidi(midi);
-            this._isMidiLoaded = true;
-            this._loadedMidiInfo = new PositionChangedEventArgs(
-                0,
-                this.sequencer.currentEndTime,
-                0,
-                this.sequencer.currentEndTick,
-                false,
-                this.sequencer.currentTempo,
-                this.sequencer.modifiedTempo
-            );
-            (this.midiLoaded as EventEmitterOfT<PositionChangedEventArgs>).trigger(this._loadedMidiInfo);
-            Logger.debug('AlphaSynth', 'Midi successfully loaded');
-            this._checkReadyForPlayback();
-            this.tickPosition = 0;
-        } catch (e) {
-            Logger.error('AlphaSynth', `Could not load midi from model ${e}`);
-            (this.midiLoadFailed as EventEmitterOfT<Error>).trigger(e as Error);
-        }
+        this._player.loadMidiFile(midi);
     }
 
-    public applyTranspositionPitches(transpositionPitches: Map<number, number>): void {
-        this.synthesizer.applyTranspositionPitches(transpositionPitches);
-    }
-
-    public setChannelTranspositionPitch(channel: number, semitones: number): void {
-        this.synthesizer.setChannelTranspositionPitch(channel, semitones);
-    }
-
-    public setChannelMute(channel: number, mute: boolean): void {
-        this.synthesizer.channelSetMute(channel, mute);
-    }
-
-    public resetChannelStates(): void {
-        this.synthesizer.resetChannelStates();
-    }
-
-    public setChannelSolo(channel: number, solo: boolean): void {
-        this.synthesizer.channelSetSolo(channel, solo);
-    }
-
-    public setChannelVolume(channel: number, volume: number): void {
-        volume = Math.max(volume, SynthConstants.MinVolume);
-        this.synthesizer.channelSetMixVolume(channel, volume);
-    }
-
-    private _onSamplesPlayed(sampleCount: number): void {
-        if (sampleCount === 0) {
-            return;
-        }
-        const playedMillis: number = (sampleCount / this.synthesizer.outSampleRate) * 1000;
-        this._notPlayedSamples -= sampleCount * SynthConstants.AudioChannels;
-        this.updateTimePosition(this._timePosition + playedMillis, false);
-        this.checkForFinish();
-    }
-
-    protected checkForFinish() {
-        let startTick = 0;
-        let endTick = 0;
-
-        if (this.playbackRange && this.sequencer.isPlayingMain) {
-            startTick = this.playbackRange.startTick;
-            endTick = this.playbackRange.endTick;
-        } else {
-            endTick = this.sequencer.currentEndTick;
-        }
-
-        if (this._tickPosition >= endTick) {
-            // fully done with playback of remaining samples?
-            if (this._notPlayedSamples <= 0) {
-                this._notPlayedSamples = 0;
-                if (this.sequencer.isPlayingCountIn) {
-                    Logger.debug('AlphaSynth', 'Finished playback (count-in)');
-                    this.sequencer.resetCountIn();
-                    this.timePosition = this.sequencer.currentTime;
-                    this._playInternal();
-                    this.output.resetSamples();
-                } else if (this.sequencer.isPlayingOneTimeMidi) {
-                    Logger.debug('AlphaSynth', 'Finished playback (one time)');
-                    this.output.resetSamples();
-                    this.state = PlayerState.Paused;
-                    this._stopOneTimeMidi();
-                } else if (this.isLooping) {
-                    Logger.debug('AlphaSynth', 'Finished playback (main looping)');
-                    (this.finished as EventEmitter).trigger();
-                    this.tickPosition = startTick;
-                    this._synthStopping = false;
-                } else if (this.synthesizer.activeVoiceCount > 0) {
-                    // smooth stop
-                    if (!this._synthStopping) {
-                        Logger.trace('AlphaSynth', 'Signaling synth to stop all voices (all samples played)');
-                        this.synthesizer.noteOffAll(true);
-                        this._synthStopping = true;
-                    }
-                } else {
-                    this._synthStopping = false;
-                    Logger.debug('AlphaSynth', 'Finished playback (main)');
-                    (this.finished as EventEmitter).trigger();
-                    this.stop();
-                }
-            } else {
-                // the output still has to play some samples, signal the synth to stop
-                // to eventually bring the voices down to 0 and stop playing
-                if (!this._synthStopping) {
-                    Logger.trace('AlphaSynth', 'Signaling synth to stop all voices (not all samples played)');
-                    this.synthesizer.noteOffAll(true);
-                    this._synthStopping = true;
-                }
-            }
-        }
-    }
-
-    private _stopOneTimeMidi() {
-        this.output.pause();
-        this.output.resetSamples();
-        this.synthesizer.noteOffAll(true);
-        this.sequencer.resetOneTimeMidi();
-        this.timePosition = this.sequencer.currentTime;
-    }
-
-    private _createPositionChangedEventArgs(isSeek: boolean) {
-        // on fade outs we can have some milliseconds longer, ensure we don't report this
-        let currentTime: number = this._timePosition;
-        let currentTick: number = this.sequencer.currentTimePositionToTickPosition(currentTime);
-        const endTime: number = this.sequencer.currentEndTime;
-        const endTick: number = this.sequencer.currentEndTick;
-
-        if (currentTime > endTime) {
-            currentTime = endTime;
-            currentTick = endTick;
-        }
-
-        return new PositionChangedEventArgs(
-            currentTime,
-            endTime,
-            currentTick,
-            endTick,
-            isSeek,
-            this.sequencer.currentTempo,
-            this.sequencer.modifiedTempo
-        );
-    }
-
-    protected updateTimePosition(timePosition: number, isSeek: boolean): void {
-        // update the real positions
-        this._timePosition = timePosition;
-        const args = this._createPositionChangedEventArgs(isSeek);
-
-        this._tickPosition = args.currentTick;
-
-        if (Logger.isTraceEnabled) {
-            const mode = this.sequencer.isPlayingMain
-                ? 'main'
-                : this.sequencer.isPlayingCountIn
-                  ? 'count-in'
-                  : 'one-time';
-            Logger.trace(
-                'AlphaSynth',
-                `Position changed: (time: ${args.currentTime}/${args.endTime}, tick: ${args.currentTick}/${args.endTick}, Active Voices: ${this.synthesizer.activeVoiceCount} (${mode}), Tempo original: ${this.sequencer.currentTempo}, Tempo modified: ${this.sequencer.modifiedTempo})`
-            );
-        }
-
-        if (this.sequencer.isPlayingMain) {
-            this._currentPosition = args;
-            (this.positionChanged as EventEmitterOfT<PositionChangedEventArgs>).trigger(args);
-        }
-
-        // build events which were actually played
-        if (isSeek) {
-            this.playedEventsQueue.clear();
-        } else {
-            const playedEvents: MidiEvent[] = [];
-            while (!this.playedEventsQueue.isEmpty && this.playedEventsQueue.peek()!.time < args.currentTime) {
-                const synthEvent = this.playedEventsQueue.dequeue()!;
-                playedEvents.push(synthEvent.event);
-            }
-            if (playedEvents.length > 0) {
-                playedEvents.reverse();
-                (this.midiEventsPlayed as EventEmitterOfT<MidiEventsPlayedEventArgs>).trigger(
-                    new MidiEventsPlayedEventArgs(playedEvents)
-                );
-            }
-        }
-    }
-
-    /**
-     * @lateinit
-     */
-    public readonly ready: IEventEmitter;
-    public readonly readyForPlayback: IEventEmitter = new EventEmitter();
-    public readonly finished: IEventEmitter = new EventEmitter();
-    public readonly soundFontLoaded: IEventEmitter = new EventEmitter();
-    public readonly soundFontLoadFailed: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
-    /**
-     * @lateinit
-     */
-    public readonly midiLoaded: IEventEmitterOfT<PositionChangedEventArgs>;
-    public readonly midiLoadFailed: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
-    /**
-     * @lateinit
-     */
-    public readonly stateChanged: IEventEmitterOfT<PlayerStateChangedEventArgs>;
-    /**
-     * @lateinit
-     */
-    public readonly positionChanged: IEventEmitterOfT<PositionChangedEventArgs>;
-    public readonly midiEventsPlayed: IEventEmitterOfT<MidiEventsPlayedEventArgs> =
-        new EventEmitterOfT<MidiEventsPlayedEventArgs>();
-    /**
-     * @lateinit
-     */
-    public readonly playbackRangeChanged: IEventEmitterOfT<PlaybackRangeChangedEventArgs>;
-
-    /**
-     * @internal
-     */
-    public hasSamplesForProgram(program: number): boolean {
-        return this.synthesizer.hasSamplesForProgram(program);
-    }
-
-    /**
-     * @internal
-     */
-    public hasSamplesForPercussion(key: number): boolean {
-        return this.synthesizer.hasSamplesForPercussion(key);
-    }
-
+    /** @inheritdoc */
     public loadBackingTrack(_score: Score): void {
-        // ignore
+        // synthesized playback has no backing track
     }
 
+    /** @inheritdoc */
     public updateSyncPoints(_syncPoints: BackingTrackSyncPoint[]): void {
-        // ignore
+        // synthesized playback follows the sheet timing
     }
-}
 
-/**
- * This is the main synthesizer component which can be used to
- * play a {@link MidiFile} via a {@link ISynthOutput}.
- * @public
- */
-export class AlphaSynth extends AlphaSynthBase {
-    /**
-     * Initializes a new instance of the {@link AlphaSynth} class.
-     * @param output The output to use for playing the generated samples.
-     */
-    public constructor(output: ISynthOutput, bufferTimeInMilliseconds: number) {
-        super(output, new TinySoundFont(output.sampleRate), bufferTimeInMilliseconds);
+    /** @inheritdoc */
+    public applyTranspositionPitches(transpositionPitches: Map<number, number>): void {
+        this._player.applyTranspositionPitches(transpositionPitches);
+    }
+
+    /** @inheritdoc */
+    public setChannelTranspositionPitch(channel: number, semitones: number): void {
+        this._player.setChannelTranspositionPitch(channel, semitones);
+    }
+
+    /** @inheritdoc */
+    public setChannelMute(channel: number, mute: boolean): void {
+        this._player.setChannelMute(channel, mute);
+    }
+
+    /** @inheritdoc */
+    public resetChannelStates(): void {
+        this._player.resetChannelStates();
+    }
+
+    /** @inheritdoc */
+    public setChannelSolo(channel: number, solo: boolean): void {
+        this._player.setChannelSolo(channel, solo);
+    }
+
+    /** @inheritdoc */
+    public setChannelVolume(channel: number, volume: number): void {
+        this._player.setChannelVolume(channel, volume);
     }
 
     /**
      * Creates a new audio exporter, initialized with the given data.
      * @param options The export options to use.
-     * The track volume and transposition pitches must lists must be filled with midi channels.
+     * The track volumes and transposition pitches must be keyed by MIDI channel.
+     * Without sound fonts in the options, the sound fonts loaded into this synthesizer are used.
      * @param midi The midi file to use.
      * @param syncPoints The sync points to use
-     * @param transpositionPitches The initial transposition pitches to apply.
-     * @param transpositionPitches The initial transposition pitches to apply.
+     * @param mainTranspositionPitches The initial transposition pitches to apply.
      */
     public exportAudio(
         options: AudioExportOptions,
@@ -753,9 +380,8 @@ export class AlphaSynth extends AlphaSynthBase {
                 exporter.loadSoundFont(f);
             }
         } else {
-            // the synthesizer only holds the presets its own song uses
-            for (const soundFont of this.loadedSoundFonts) {
-                exporter.loadHydra(soundFont);
+            for (const f of this._soundFonts) {
+                exporter.loadSoundFont(f);
             }
         }
 
@@ -772,6 +398,7 @@ export class AlphaSynth extends AlphaSynthBase {
 /**
  * An audio exporter allowing streaming synthesis of audio samples with a fixed configuration.
  * This is the internal synchronous version of the public {@link IAudioExporter}.
+ * @deprecated Use {@link IAudioExporter} (`AlphaTabApi.exportAudio`).
  * @public
  */
 export interface IAlphaSynthAudioExporter {
@@ -791,19 +418,31 @@ export interface IAlphaSynthAudioExporter {
 }
 
 /**
- * A audio exporter allowing streaming synthesis of audio samples with a fixed configuration.
+ * An audio exporter allowing streaming synthesis of audio samples with a fixed configuration.
+ *
+ * @remarks
+ * The exporter renders in the calling thread. The settings take effect in {@link setup},
+ * which {@link render} calls when it was not called before.
+ * @deprecated Use {@link IAudioExporter} (`AlphaTabApi.exportAudio`).
  * @public
  */
 export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
-    private _synth: TinySoundFont;
-    private _sequencer: MidiFileSequencer;
+    private readonly _options: AudioExportOptions;
+    private readonly _soundFonts: Uint8Array[] = [];
+    private readonly _channelVolumes: Map<number, number> = new Map<number, number>();
+    private readonly _channelTranspositions: Map<number, number> = new Map<number, number>();
+    private _mainTranspositions: Map<number, number> = new Map<number, number>();
+    private _syncPoints: BackingTrackSyncPoint[] | null = null;
+    private _range: PlaybackRange | null = null;
+    private _midi: SynthMidiConverter | null = null;
+    private _core: AudioExporterCore | null = null;
 
+    /**
+     * Initializes a new instance of the {@link AlphaSynthAudioExporter} class.
+     * @param options The export options to use.
+     */
     constructor(options: AudioExportOptions) {
-        this._synth = new TinySoundFont(options.sampleRate);
-        this._sequencer = new MidiFileSequencer(this._synth);
-
-        this._synth.masterVolume = Math.max(options.masterVolume, SynthConstants.MinVolume);
-        this._synth.metronomeVolume = Math.max(options.metronomeVolume, SynthConstants.MinVolume);
+        this._options = options;
     }
 
     /**
@@ -811,22 +450,7 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
      * @param data The soundfont data.
      */
     public loadSoundFont(data: Uint8Array) {
-        const input: ByteBuffer = ByteBuffer.fromBuffer(data);
-        const soundFont: Hydra = new Hydra();
-        soundFont.load(input);
-        this.loadHydra(soundFont);
-    }
-
-    /**
-     * Loads the presets used by the exported song from the given sound font.
-     * @param soundFont The parsed sound font.
-     * @internal
-     */
-    public loadHydra(soundFont: Hydra) {
-        const programs = this._sequencer.instrumentPrograms;
-        const percussionKeys = this._sequencer.percussionKeys;
-
-        this._synth.loadPresets(soundFont, programs, percussionKeys, true);
+        this._soundFonts.push(data);
     }
 
     /**
@@ -834,8 +458,7 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
      * @param range The time range
      */
     public limitExport(range: PlaybackRange) {
-        this._sequencer.mainPlaybackRange = range;
-        this._sequencer.mainSeek(this._sequencer.mainTickPositionToTimePosition(range.startTick));
+        this._range = range;
     }
 
     /**
@@ -845,16 +468,16 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
      * @param semitones The number of semitones to apply as pitch offset.
      */
     public setChannelTranspositionPitch(channel: number, semitones: number): void {
-        this._synth.setChannelTranspositionPitch(channel, semitones);
+        this._channelTranspositions.set(channel, semitones);
     }
 
     /**
      * Applies the given transposition pitches used for general pitch changes that should be applied to the song.
      * Used for general transpositions applied to the file.
-     * @param transpositionPitches A map defining for a given list of midi channels the number of semitones that should be adjusted.
+     * @param mainTranspositionPitches A map defining for a given list of midi channels the number of semitones that should be adjusted.
      */
     public applyTranspositionPitches(mainTranspositionPitches: Map<number, number>) {
-        this._synth.applyTranspositionPitches(mainTranspositionPitches);
+        this._mainTranspositions = mainTranspositionPitches;
     }
 
     /**
@@ -862,7 +485,7 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
      * @param midi The midi file.
      */
     public loadMidiFile(midi: MidiFile) {
-        this._sequencer.loadMidi(midi);
+        this._midi = SynthMidiConverter.fromMidiFile(midi);
     }
 
     /**
@@ -870,7 +493,7 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
      * @param syncPoints  The sync points.
      */
     public updateSyncPoints(syncPoints: BackingTrackSyncPoint[]) {
-        this._sequencer.mainUpdateSyncPoints(syncPoints);
+        this._syncPoints = syncPoints;
     }
 
     /**
@@ -879,90 +502,51 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
      * @param volume The volume of of the channel (0.0-1.0)
      */
     public channelSetMixVolume(channel: number, volume: number): void {
-        volume = Math.max(volume, SynthConstants.MinVolume);
-        this._synth.channelSetMixVolume(channel, volume);
+        this._channelVolumes.set(channel, volume);
     }
 
-    private _generatedAudioCurrentTime: number = 0;
-    private _generatedAudioEndTime: number = 0;
-
+    /**
+     * Prepares the synthesis with the loaded song, sound fonts and settings.
+     */
     public setup() {
-        this._synth.setupMetronomeChannel(this._sequencer.metronomeChannel, this._synth.metronomeVolume);
+        this._core?.destroy();
+        const midi = this._midi ?? SynthMidiConverter.fromMidiFile(new MidiFile());
 
-        const syncPoints = this._sequencer.currentSyncPoints;
-        const alphaTabEndTime = this._sequencer.currentEndTime;
-
-        if (syncPoints.length === 0) {
-            this._generatedAudioEndTime = alphaTabEndTime;
-        } else {
-            const lastSyncPoint = syncPoints[syncPoints.length - 1];
-            let endTime = lastSyncPoint.syncTime;
-            const remainingTicks = this._sequencer.currentEndTick - lastSyncPoint.synthTick;
-            if (remainingTicks > 0) {
-                endTime += MidiUtils.ticksToMillis(remainingTicks, lastSyncPoint.syncBpm);
-            }
-            this._generatedAudioEndTime = endTime;
+        const options = new AudioExportOptions();
+        options.sampleRate = this._options.sampleRate;
+        options.masterVolume = this._options.masterVolume;
+        options.metronomeVolume = this._options.metronomeVolume;
+        options.soundFonts = this._soundFonts;
+        options.trackVolume = this._channelVolumes;
+        options.trackTranspositionPitches = this._channelTranspositions;
+        options.useSyncPoints = this._syncPoints !== null;
+        if (this._range) {
+            options.playbackRange = this._range;
         }
+        const synthOptions = SynthPlayerAudioExporter.buildOptions(
+            options,
+            midi,
+            this._syncPoints ?? [],
+            this._mainTranspositions
+        );
+
+        const core = new AudioExporterCore(synthOptions, new VorbisDecoder());
+        core.loadSoundBanks(synthOptions.soundFontBuffers);
+        core.loadMidi(midi.events, midi.tempoMap, midi.timeSigMap, midi.ticksPerBeat, midi.durationTicks);
+        core.applyOptions();
+        this._core = core;
     }
 
     public render(milliseconds: number): AudioExportChunk | undefined {
-        if (this._sequencer.isFinished) {
+        if (!this._core) {
+            this.setup();
+        }
+        const core = this._core!;
+        const chunk = core.render(Math.ceil((milliseconds * this._options.sampleRate) / 1000));
+        if (!chunk) {
+            core.destroy();
             return undefined;
         }
-
-        const oneMicroBufferMillis = (SynthConstants.MicroBufferSize * 1000) / this._synth.outSampleRate;
-        const microBufferCount = Math.ceil(milliseconds / oneMicroBufferMillis);
-
-        let samples: Float32Array = new Float32Array(
-            SynthConstants.MicroBufferSize * microBufferCount * SynthConstants.AudioChannels
-        );
-
-        const syncPoints = this._sequencer.currentSyncPoints;
-
-        let bufferPos: number = 0;
-        let subBufferTime = this._generatedAudioCurrentTime;
-        for (let i = 0; i < microBufferCount; i++) {
-            // if we're applying sync points, we calculate the needed tempo and set the playback speed
-            if (syncPoints.length > 0) {
-                this._sequencer.currentUpdateSyncPoints(subBufferTime);
-                this._sequencer.currentUpdateCurrentTempo(this._sequencer.currentTime);
-                const newSpeed = this._sequencer.syncPointTempo / this._sequencer.currentTempo;
-                if (this._sequencer.playbackSpeed !== newSpeed) {
-                    this._sequencer.playbackSpeed = newSpeed;
-                }
-            }
-
-            this._sequencer.fillMidiEventQueue();
-            this._synth.synthesize(samples, bufferPos, SynthConstants.MicroBufferSize);
-
-            bufferPos += SynthConstants.MicroBufferSize * SynthConstants.AudioChannels;
-            subBufferTime += oneMicroBufferMillis;
-
-            if (this._sequencer.isFinished) {
-                break;
-            }
-        }
-
-        if (bufferPos < samples.length) {
-            samples = samples.subarray(0, bufferPos);
-        }
-
-        const chunk = new AudioExportChunk();
-
-        chunk.currentTime = this._generatedAudioCurrentTime;
-        chunk.endTime = this._generatedAudioEndTime;
-
-        chunk.currentTick = this._sequencer.currentTimePositionToTickPosition(this._sequencer.currentTime);
-        chunk.endTick = this._sequencer.currentEndTick;
-
-        this._generatedAudioCurrentTime += milliseconds;
-
-        chunk.samples = samples;
-
-        if (this._sequencer.isFinished) {
-            this._synth.noteOffAll(true);
-        }
-
-        return chunk;
+        return SynthPlayerAudioExporter.toChunk(chunk);
     }
 }

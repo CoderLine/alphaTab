@@ -329,7 +329,10 @@ export default class SmartCastResolver {
                         const otherExpr =
                             expression.parent.left === expression ? expression.parent.right : expression.parent.left;
                         const otherExprType = this._typeChecker.getTypeAtLocation(otherExpr);
-                        if (otherExprType && otherExprType.flags & ts.TypeFlags.Number) {
+                        if (
+                            (otherExprType && otherExprType.flags & ts.TypeFlags.Number) ||
+                            this._ctx.isDeclaredAsNumber(otherExpr)
+                        ) {
                             return this._typeChecker.getNumberType();
                         }
                         break;
@@ -346,6 +349,15 @@ export default class SmartCastResolver {
         if (
             contextualType.flags & ts.TypeFlags.EnumLiteral &&
             (declaredType.symbol as any)?.parent === contextualType.symbol
+        ) {
+            return null;
+        }
+
+        // `const n = 512` is emitted with the widened type, which is already the target type
+        if (
+            declaredType.flags & ts.TypeFlags.Literal &&
+            !(declaredType.flags & ts.TypeFlags.EnumLiteral) &&
+            this._typeChecker.getBaseTypeOfLiteralType(declaredType) === contextualType
         ) {
             return null;
         }

@@ -22,6 +22,8 @@ Bake a slowed-down study track a student can loop in any audio player. Generate 
 
 The demo synthesizes the full score, wraps the samples in a WAV file, and pipes the resulting blob URL into an `<audio>` element. Read the source under `src/components/AudioExportSample/` for the complete implementation.
 
+The export uses the same [synthesizer](/docs/features/play-sync/synthesizer) as playback, with the same reverb and chorus, but renders on a synthesizer of its own, in the synthesis Web Worker in the browser and on a synthesis thread on .NET and Android. Playback keeps playing during an export, and the export works in every [player mode](/docs/reference/settings/player/playermode). It always synthesizes the score; a backing track or external media is never part of the exported audio.
+
 ## Pull-based rendering
 
 `exportAudio` returns an `IAudioExporter`. The exporter follows an asynchronous pull pattern — you call `render(milliseconds)` in a loop and receive one `AudioExportChunk` per call. Each chunk carries a stereo interleaved `Float32Array` at the sample rate you configured. When the song ends, `render` returns `undefined`.
@@ -63,12 +65,12 @@ api.scoreLoaded.on(async () => {
 
 `AudioExportOptions` mirrors the runtime mixer, but with export-specific defaults:
 
-- `soundFonts` — SF2 buffers to load into the offline synth. If omitted, the exporter reuses whatever the current synthesizer already has loaded.
+- `soundFonts` — SoundFont buffers (SF2 or SF3) to load into the offline synth. If omitted, the exporter uses the SoundFonts loaded into the player, also in backing-track and external-media mode; without any, the export is silent and, outside synthesized mode, a warning is logged.
 - `sampleRate` — output rate in Hz. Defaults to `44100`.
 - `masterVolume`, `metronomeVolume` — mix knobs applied to the offline synth. Metronome defaults to `0`; enable it to bake the click into the render.
 - `playbackRange` — limit the export to a tick range. Omit for the whole song.
 - `trackVolume`, `trackTranspositionPitches` — per-track mix and pitch shift, keyed by track index. Applied on top of the score's own settings.
-- `useSyncPoints` — when `true`, sync-point timing is respected. Turn off for the score's original tempo map.
+- `useSyncPoints` — when `true`, the audio follows the sync points of the song, so it lines up with the backing track or video. Defaults to `false`: the score's own tempo map. To export what playback plays, set it to the value of [`api.useSyncPoints`](/docs/reference/api/usesyncpoints).
 
 ## Encode the chunks to WAV
 
@@ -80,5 +82,6 @@ Hand the chunks to a codec library (LAME, OggEncoder, Opus) instead when you wan
 
 - [Play, pause, stop](/docs/features/play-sync/play-pause-stop) — the live playback counterpart to offline export.
 - [Backing-track audio](/docs/features/play-sync/backing-track-audio) — combine exported audio with sync points for hybrid playback.
-- [`AlphaTabApi.exportAudio`](/docs/reference/api/exportaudio) and the [`player.playerMode`](/docs/reference/settings/player/playermode) that has to be enabled for it.
+- [`AlphaTabApi.exportAudio`](/docs/reference/api/exportaudio). With the player disabled, pass the SoundFonts in `soundFonts`.
 - [`AudioExportOptions`](/docs/reference/types/synth/audioexportoptions), [`AudioExportChunk`](/docs/reference/types/synth/audioexportchunk), and [`IAudioExporter`](/docs/reference/types/synth/iaudioexporter) in the API reference.
+- [Low-level APIs](/docs/guides/lowlevel-apis#alphasynth) — rendering audio without an API object, for example in Node.js or on a server.

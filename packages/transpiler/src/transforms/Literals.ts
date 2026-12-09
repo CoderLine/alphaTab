@@ -2,6 +2,7 @@ import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
+import { NumericConversion } from '../numeric/NumericConversion';
 import { createLazyTypeRef, tryCreateEnumAccess } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
 import { makeMemberAccess, wrapIntoCastToTargetType } from './ExprHelpers';
@@ -102,7 +103,7 @@ export function visitTemplateExpression(
     for (const s of expression.templateSpans) {
         const e = state.visitExpression(templateString, s.expression);
         if (e) {
-            templateString.chunks.push(e);
+            templateString.chunks.push(NumericConversion.familyToStringOperand(state, e, s.expression));
         }
         templateString.chunks.push(csf.stringLiteral(templateString, s.literal.text, s));
     }
@@ -214,7 +215,14 @@ export function visitArrayLiteralExpression(
             }
 
             (csExpr.type as cs.ArrayTupleNode).types = typeArgs!.map((p, i) =>
-                createLazyTypeRef(state.context, csExpr.type, expression.elements[i], p)
+                createLazyTypeRef(
+                    state.context,
+                    csExpr.type,
+                    expression.elements[i],
+                    p,
+                    undefined,
+                    state.context.numericKinds.writtenTupleElementTypeNode(expression, i)
+                )
             );
         }
 
@@ -236,7 +244,14 @@ export function visitArrayLiteralExpression(
 
     const contextual = state.context.typeChecker.getContextualType(expression);
     if (!contextual || !contextual.symbol || contextual.symbol.name !== TsBuiltin.Iterable) {
-        csExpr.type = createLazyTypeRef(state.context, csExpr, expression, contextual);
+        csExpr.type = createLazyTypeRef(
+            state.context,
+            csExpr,
+            expression,
+            contextual,
+            undefined,
+            state.context.numericKinds.slotTypeNodeOfConsumer(expression)
+        );
     }
 
     for (const e of expression.elements) {

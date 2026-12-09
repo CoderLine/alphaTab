@@ -110,6 +110,7 @@
         "${configDir}/src",
         "${configDir}/test",
         "${configDir}/scripts",
+        "packages/transpiler/types/numeric.d.ts",
     ],
     "exclude": [
         // monorepo root

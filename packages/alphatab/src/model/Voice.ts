@@ -177,7 +177,7 @@ export class Voice {
         // every tuplet member of this voice has a whole length. Display ticks keep the exact position,
         // playback ticks round it to whole MIDI ticks.
         let tickResolution: number = 1;
-        for (let index: number = 0; index < this.beats.length; index++) {
+        for (let index = 0; index < this.beats.length; index++) {
             const beat: Beat = this.beats[index];
             beat.index = index;
             this._chain(beat, sharedDataBag);
@@ -208,7 +208,7 @@ export class Voice {
         let currentDisplayTick: number = 0;
         let currentPlaybackTick: number = 0;
         this.shortestDuration = Duration.DoubleWhole;
-        for (let i: number = 0; i < this.beats.length; i++) {
+        for (let i = 0; i < this.beats.length; i++) {
             const beat: Beat = this.beats[i];
             beat.index = i;
             beat.finish(settings, sharedDataBag);

@@ -13,18 +13,18 @@ import alphaTab.platform.Cursors
 import alphaTab.platform.IContainer
 import alphaTab.platform.IMouseEventArgs
 import alphaTab.platform.IUiFacade
-import alphaTab.platform.jvm.JavaThreadAlphaSynthWorker
+import alphaTab.platform.jvm.JavaSynthPlayerOutputFactory
 import alphaTab.platform.jvm.JavaThreadAlphaTabRendererWorker
+import alphaTab.platform.jvm.MediaPlayerSoundFont
 import alphaTab.platform.skia.AlphaSkiaImage
-import alphaTab.platform.worker.AlphaSynthAudioExporterWorkerApi
-import alphaTab.platform.worker.AlphaSynthWebWorkerApi
 import alphaTab.platform.worker.AlphaTabWorkerScoreRenderer
 import alphaTab.rendering.IScoreRenderer
 import alphaTab.rendering.RenderFinishedEventArgs
 import alphaTab.rendering.utils.Bounds
-import alphaTab.synth.BackingTrackPlayer
+import alphaTab.synth.ExternalMediaSynthOutput
 import alphaTab.synth.IAlphaSynth
 import alphaTab.synth.IAudioExporterWorker
+import alphaTab.synth.player.SynthPlayerFactory
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.os.Handler
@@ -176,35 +176,39 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
         return settingsContainer.context.assets.open("sonivox.sf2")
     }
 
-    override fun createWorkerPlayer(): IAlphaSynth {
-        val player = AlphaSynthWebWorkerApi(
-            AndroidSynthOutput(_renderWrapper.context),
-            api.settings,
-            JavaThreadAlphaSynthWorker(this::postToUIThread)
-        )
+    /**
+     * The outputs of the players and audio exporters: synthesis threads replying on the UI thread,
+     * synthesized playback on an [AudioTrackSynthDevice].
+     */
+    private val _synthOutputs: JavaSynthPlayerOutputFactory by lazy {
+        val context = _renderWrapper.context
+        JavaSynthPlayerOutputFactory(this::postToUIThread) { sink, sampleRate ->
+            AudioTrackSynthDevice(context, sink, sampleRate)
+        }
+    }
 
+    override fun createWorkerPlayer(): IAlphaSynth {
+        val player = SynthPlayerFactory.createPlayer(_synthOutputs, api.settings)
         player.ready.on {
-            val soundFont = openDefaultSoundFont()
-            val bos = ByteArrayOutputStream()
-            soundFont.use {
-                soundFont.copyTo(bos)
-                player.loadSoundFont(Uint8Array(bos.toByteArray().toUByteArray()), false)
-            }
+            player.loadSoundFont(readDefaultSoundFont(), false)
         }
         return player
     }
 
-    override fun createWorkerAudioExporter(synth: IAlphaSynth?): IAudioExporterWorker {
-        val needNewWorker = synth == null || synth !is AlphaSynthWebWorkerApi
-        var synthToUse = synth
-        if (needNewWorker) {
-            synthToUse = this.createWorkerPlayer()
+    private fun readDefaultSoundFont(): Uint8Array {
+        val bos = ByteArrayOutputStream()
+        openDefaultSoundFont().use {
+            it.copyTo(bos)
         }
+        return Uint8Array(bos.toByteArray().toUByteArray())
+    }
 
-        return AlphaSynthAudioExporterWorkerApi(
-            synthToUse as AlphaSynthWebWorkerApi,
-            needNewWorker
-        )
+    /** A player following a media; plays the song with the default sound font in the mixed player modes. */
+    private fun withDefaultSoundFont(player: IAlphaSynth): IAlphaSynth =
+        MediaPlayerSoundFont.loadWhenReady(player, api.settings, this::postToUIThread, this::readDefaultSoundFont)
+
+    override fun createWorkerAudioExporter(synth: IAlphaSynth?): IAudioExporterWorker {
+        return SynthPlayerFactory.createAudioExporter(_synthOutputs, synth)
     }
 
 
@@ -361,12 +365,6 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
 
     override fun beginInvoke(action: () -> Unit) {
         // post to "own" event loop if running inside worker
-        val synthWorker = JavaThreadAlphaSynthWorker.currentThreadWorker
-        if (synthWorker != null) {
-            synthWorker.postToWorker(action)
-            return
-        }
-
         val renderWorker = JavaThreadAlphaTabRendererWorker.currentThreadWorker
         if (renderWorker != null) {
             renderWorker.postToWorker(action)
@@ -535,9 +533,15 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
     }
 
     override fun createBackingTrackPlayer(): IAlphaSynth {
-        return BackingTrackPlayer(
-            AndroidBackingTrackSynthOutput(_renderWrapper.context, this::beginInvoke),
-            this.api.settings.player.bufferTimeInMilliseconds
+        val output = AndroidBackingTrackSynthOutput(_renderWrapper.context, this::beginInvoke)
+        return withDefaultSoundFont(
+            SynthPlayerFactory.createExternalPlayer(_synthOutputs, output, api.settings, output.mediaEnded)
+        )
+    }
+
+    override fun createExternalMediaPlayer(): IAlphaSynth {
+        return withDefaultSoundFont(
+            SynthPlayerFactory.createExternalPlayer(_synthOutputs, ExternalMediaSynthOutput(), api.settings)
         )
     }
 }

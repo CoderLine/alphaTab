@@ -2,13 +2,15 @@ import ts from 'typescript';
 import type EmitterContextBase from './EmitterContextBase';
 import * as cs from './ir/Ir';
 import { findAllTags, hasTag, JsDocTag } from './jsDocTags';
+import { NumericTypeNodes } from './numeric/NumericTypeNodes';
 
 export function createLazyTypeRef(
     context: EmitterContextBase,
     parent: cs.Node | null,
     tsNode: ts.Node,
     tsType?: ts.Type,
-    tsSymbol?: ts.Symbol
+    tsSymbol?: ts.Symbol,
+    numericTypeNode?: ts.Node
 ): cs.LazyTypeRef {
     if (!tsType) {
         tsType = context.typeChecker.getTypeAtLocation(tsNode);
@@ -28,6 +30,9 @@ export function createLazyTypeRef(
             return r ?? this;
         }
     } as cs.LazyTypeRef;
+    if (numericTypeNode) {
+        lazy.numericTypeNode = numericTypeNode;
+    }
 
     let typeArguments = (tsType as ts.TypeReference)?.typeArguments;
     if (tsType && !typeArguments) {
@@ -35,7 +40,10 @@ export function createLazyTypeRef(
         typeArguments = (nonNullable as ts.TypeReference)?.typeArguments;
     }
     if (typeArguments) {
-        lazy.typeArguments = typeArguments.map(a => createLazyTypeRef(context, lazy, tsNode, a));
+        const writtenArguments = NumericTypeNodes.typeArgumentNodes(numericTypeNode ?? tsNode);
+        lazy.typeArguments = typeArguments.map((a, i) =>
+            createLazyTypeRef(context, lazy, tsNode, a, undefined, writtenArguments?.[i])
+        );
     }
 
     return lazy;
@@ -67,7 +75,7 @@ export function shouldSkip(node: ts.Node, checkComments: boolean, targetTag: str
 
 export function getVisibility(context: EmitterContextBase, node: ts.Node): cs.Visibility {
     if (hasTag(node, JsDocTag.public)) {
-        return cs.Visibility.Public;
+        return context.layout.isInternal(node.getSourceFile().fileName) ? cs.Visibility.Internal : cs.Visibility.Public;
     }
     if (hasTag(node, JsDocTag.internal)) {
         return cs.Visibility.Internal;

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApiDtsFiles, unresolvedRelativeImports } from '../src/typescript';
+import { createApiDtsFiles, numericFamilyTypeReferences, unresolvedRelativeImports } from '../src/typescript';
 
 describe('createApiDtsFiles', () => {
     let projectDir = '';
@@ -108,5 +108,24 @@ describe('unresolvedRelativeImports', () => {
             './missing',
             './source'
         ]);
+    });
+});
+
+describe('numericFamilyTypeReferences', () => {
+    it('reports type references to the numeric family aliases', () => {
+        const content =
+            'export declare class A {\n    count: int32;\n    items: Array<uint8>;\n    cb: (x: float32) => int | null;\n}\n';
+        expect(numericFamilyTypeReferences('a.d.ts', content)).toEqual([
+            'int32 (2:12)',
+            'uint8 (3:18)',
+            'float32 (4:13)',
+            'int (4:25)'
+        ]);
+    });
+
+    it('ignores comments, identifiers, qualified names and names the file declares', () => {
+        const content =
+            '/** an int32 value */\nexport declare class B<int16> {\n    int32: number;\n    a: int16;\n    b: ns.int8;\n}\ntype uint32 = string;\nexport declare const c: uint32;\n';
+        expect(numericFamilyTypeReferences('b.d.ts', content)).toEqual([]);
     });
 });

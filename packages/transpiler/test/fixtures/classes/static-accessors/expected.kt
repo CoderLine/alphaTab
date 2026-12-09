@@ -70,6 +70,7 @@ public class Singleton
             return alphaTab.Singleton._version
         }
         set(value){
+            var v = value
             alphaTab.Singleton._version = v
         }
         

@@ -1,6 +1,9 @@
 import ts from 'typescript';
 import type EmitterContextBase from './EmitterContextBase';
 import * as cs from './ir/Ir';
+import { primitiveTypeOfKind } from './numeric/NumericKind';
+import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
+import { NumericTypeNodes } from './numeric/NumericTypeNodes';
 import { TsBuiltin } from './typeRegistry';
 
 /**
@@ -49,8 +52,24 @@ export default class TypeResolver {
         tsType: ts.Type,
         tsSymbol?: ts.Symbol,
         typeArguments?: cs.LazyTypeRef[],
-        typeNode?: ts.Node
+        typeNode?: ts.Node,
+        numericTypeNode?: ts.Node
     ): cs.TypeNode | null {
+        const familyType = this._resolveNumericFamilyType(tsType, numericTypeNode ?? typeNode);
+        if (familyType) {
+            return familyType;
+        }
+        const familyTuple = this._resolveFamilyTupleType(node, tsType, typeArguments);
+        if (familyTuple) {
+            return familyTuple;
+        }
+
+        // `Readonly<T>` only restricts writes at compile time; the runtime type is T.
+        const readonlyTarget = this._getReadonlyTarget(tsType);
+        if (readonlyTarget) {
+            return this.getTypeFromTsType(node, readonlyTarget);
+        }
+
         let csType: cs.TypeNode | null = this.resolveKnownTypeSymbol(node, tsType, typeArguments);
         if (csType) {
             return csType;
@@ -120,6 +139,54 @@ export default class TypeResolver {
     }
 
     /**
+     * A `number` slot written with a numeric family type (`int32`, `uint8 | null`, ...): the
+     * checker resolves the aliases to `number`, so the family type comes from the written node.
+     */
+    private _resolveNumericFamilyType(tsType: ts.Type, writtenType: ts.Node | undefined): cs.TypeNode | null {
+        if (!writtenType) {
+            return null;
+        }
+        const nonNullable = this._typeChecker.getNonNullableType(tsType);
+        if ((nonNullable.flags & ts.TypeFlags.NumberLike) === 0 || (nonNullable.flags & ts.TypeFlags.EnumLike) !== 0) {
+            return null;
+        }
+        const primitive = primitiveTypeOfKind(NumericTypeNodes.kindOf(this._typeChecker, writtenType));
+        if (primitive === null) {
+            return null;
+        }
+        return {
+            nodeType: cs.SyntaxKind.PrimitiveTypeNode,
+            type: primitive,
+            isNullable: nonNullable !== tsType
+        } as cs.PrimitiveTypeNode;
+    }
+
+    /**
+     * A tuple whose element types are written with numeric family types (`[int32, string]`): the
+     * elements resolve through their written types, which the checker's element types have lost.
+     */
+    private _resolveFamilyTupleType(
+        parent: cs.Node,
+        tsType: ts.Type,
+        typeArguments: cs.LazyTypeRef[] | undefined
+    ): cs.TypeNode | null {
+        if (
+            !typeArguments ||
+            tsType.aliasSymbol ||
+            !this._typeChecker.isTupleType(tsType) ||
+            !typeArguments.some(a => NumericTypeNodes.containsFamilyType(this._typeChecker, a.numericTypeNode))
+        ) {
+            return null;
+        }
+        const tuple = { parent, nodeType: cs.SyntaxKind.ArrayTupleNode } as cs.ArrayTupleNode;
+        tuple.types = typeArguments.map(a => {
+            a.parent = tuple;
+            return a.resolve();
+        });
+        return tuple;
+    }
+
+    /**
      * Typed-array and DataView symbol names whose type arguments must be
      * stripped because the C#/Kotlin targets don't carry the underlying
      * ArrayBuffer generic.
@@ -135,6 +202,18 @@ export default class TypeResolver {
         'Float64Array',
         'DataView'
     ]);
+
+    private _getReadonlyTarget(tsType: ts.Type): ts.Type | undefined {
+        const alias = tsType.aliasSymbol;
+        if (alias?.name !== 'Readonly' || tsType.aliasTypeArguments?.length !== 1) {
+            return undefined;
+        }
+        const declaration = alias.declarations?.[0];
+        if (!declaration || !this._ctx.isDeclaredInDefaultLibrary(declaration)) {
+            return undefined;
+        }
+        return tsType.aliasTypeArguments[0];
+    }
 
     private resolveKnownTypeSymbol(
         node: cs.Node,
@@ -270,14 +349,10 @@ export default class TypeResolver {
             return unknown;
         }
 
-        // bigint -> long
-        if ((tsType.flags & ts.TypeFlags.BigInt) !== 0 || (tsType.flags & ts.TypeFlags.BigIntLiteral) !== 0) {
-            return handleNullablePrimitive(cs.PrimitiveType.Long);
-        }
-
-        // number or number literal -> double
-        if ((tsType.flags & ts.TypeFlags.Number) !== 0 || (tsType.flags & ts.TypeFlags.NumberLiteral) !== 0) {
-            return handleNullablePrimitive(cs.PrimitiveType.Double);
+        // bigint -> long, number or number literal -> double
+        const numericSlotType = primitiveTypeOfKind(NumericKindAnalysis.slotKindOfPrimitive(tsType));
+        if (numericSlotType !== null) {
+            return handleNullablePrimitive(numericSlotType);
         }
 
         // string or string literal -> string
@@ -327,6 +402,27 @@ export default class TypeResolver {
         }
 
         const isNullable = this._typeChecker.getNonNullableType(tsType) !== tsType;
+
+        // `Alias | null` flattens into the alias members plus null and loses the alias symbol;
+        // refer to the alias itself instead of picking one of its members.
+        const memberAlias = isNullable ? this._commonTypeAlias(tsType) : undefined;
+        if (memberAlias) {
+            const aliasType = this.getTypeFromTsType(
+                parent,
+                this._typeChecker.getDeclaredTypeOfSymbol(memberAlias),
+                undefined,
+                typeArguments
+            );
+            if (aliasType) {
+                return {
+                    nodeType: cs.SyntaxKind.TypeReference,
+                    parent: parent,
+                    reference: aliasType,
+                    isNullable: true
+                } as cs.TypeReference;
+            }
+        }
+
         let actualType: ts.Type | null = null;
         let fallbackToObject = false;
         for (let t of tsType.types) {
@@ -394,6 +490,29 @@ export default class TypeResolver {
             reference: type,
             isNullable: isNullable
         } as cs.TypeReference;
+    }
+
+    /**
+     * The `@discriminated` type alias, declared in the source file of the first member, whose
+     * union contains every non-nullable member of `tsType` (at least two), or undefined.
+     */
+    private _commonTypeAlias(tsType: ts.UnionType): ts.Symbol | undefined {
+        const members = tsType.types.filter(t => (t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)) === 0);
+        const declaration = members.length > 1 ? members[0].symbol?.declarations?.[0] : undefined;
+        if (!declaration) {
+            return undefined;
+        }
+        for (const statement of declaration.getSourceFile().statements) {
+            if (!ts.isTypeAliasDeclaration(statement) || !this._ctx.isDiscriminatedUnion(statement)) {
+                continue;
+            }
+            const symbol = this._typeChecker.getSymbolAtLocation(statement.name);
+            const aliasType = symbol ? this._typeChecker.getDeclaredTypeOfSymbol(symbol) : undefined;
+            if (aliasType?.isUnion() && members.every(m => aliasType.types.includes(m))) {
+                return symbol;
+            }
+        }
+        return undefined;
     }
 
     private resolveIntersectionType(
@@ -773,7 +892,14 @@ export default class TypeResolver {
             return null;
         }
 
-        const returnType = this.getTypeFromTsType(node, signatures[0].getReturnType());
+        const returnType = this.getTypeFromTsType(
+            node,
+            signatures[0].getReturnType(),
+            undefined,
+            undefined,
+            undefined,
+            signatures[0].declaration?.type
+        );
         if (!returnType) {
             this._ctx.addNodeDiagnostics(node, 'Could not resolve return type', ts.DiagnosticCategory.Error);
             return null;
@@ -791,7 +917,15 @@ export default class TypeResolver {
                 return null;
             }
 
-            const pType = this.getTypeFromTsType(node, pTsType);
+            const pDeclaration = p.valueDeclaration;
+            const pType = this.getTypeFromTsType(
+                node,
+                pTsType,
+                undefined,
+                undefined,
+                undefined,
+                pDeclaration && ts.isParameter(pDeclaration) ? pDeclaration.type : undefined
+            );
             if (!pType) {
                 this._ctx.addTsNodeDiagnostics(
                     p.declarations![0],
@@ -801,8 +935,11 @@ export default class TypeResolver {
                 return null;
             }
 
-            if (!TypeResolver._typedArraySymbolNames.has(pTsType.symbol?.name ?? '')
-                && 'typeArguments' in pTsType && cs.isTypeReference(pType)) {
+            if (
+                !TypeResolver._typedArraySymbolNames.has(pTsType.symbol?.name ?? '') &&
+                'typeArguments' in pTsType &&
+                cs.isTypeReference(pType)
+            ) {
                 const args = this._typeChecker.getTypeArguments(pTsType as ts.TypeReference);
                 if (args.length > 0) {
                     pType.typeArguments = args.map(a => this.getTypeFromTsType(pType, a)!);
