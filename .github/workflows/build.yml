@@ -128,7 +128,7 @@ jobs:
           cache: 'npm'
       - uses: actions/setup-java@v6.3.0
         with:
-          java-version: '19'
+          java-version: '25'
           distribution: 'temurin'
       # writes the Gradle caches only on the default branch; pull requests restore those
       - uses: gradle/actions/setup-gradle@v6
