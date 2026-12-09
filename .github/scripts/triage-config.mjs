@@ -52,7 +52,10 @@ export const cla = {
     maxWriteAttempts: 5,
     violationId: 'cla-not-signed',
     signPhrase: revision =>
-        `I have read CLA.md revision ${revision}, I agree to it, and I am a human who is responsible for this contribution.`
+        `I have read CLA.md revision ${revision}, I agree to it, and I am a human who is responsible for this contribution.`,
+    // Point 1 of CLA.md grants the license for past contributions too.
+    earlierSignerNote: (login, signedRevision, revision) =>
+        `@${login}: you signed revision ${signedRevision} before. Signing revision ${revision} also covers your earlier contributions to alphaTab (see point 1 of the CLA).`
 };
 
 // ── Description-rule exemptions ──────────────────────────────────────────

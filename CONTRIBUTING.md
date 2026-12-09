@@ -37,6 +37,7 @@ Beside that:
 Every contribution requires that you agree to the [Contributor License Agreement](./CLA.md).
 You do this once per revision of the CLA: when you open a pull request, a bot checks whether
 you have signed the current revision and, if not, asks you to post a short sign-off comment.
+Signing a new revision also covers your earlier contributions.
 Pull requests without a signature are closed after a grace period, like pull requests that
 do not follow the template.
 

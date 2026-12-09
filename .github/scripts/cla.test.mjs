@@ -22,6 +22,8 @@ const b64 = text => Buffer.from(text, 'utf8').toString('base64');
 const maintainer = { id: 1, login: 'maint', revision: null, source: 'maintainer', url: null, signedAt: 'x' };
 const bot = { id: 2, login: 'dependabot[bot]', revision: null, source: 'bot', url: null, signedAt: 'x' };
 const alice = (revision = 1) => ({ id: 10, login: 'alice', revision, source: 'comment', url: null, signedAt: 'x' });
+const baseSha = '0123456789abcdef0123456789abcdef01234567';
+const permalink = `https://github.com/CoderLine/alphaTab/blob/${baseSha}/CLA.md`;
 
 function fakeCore() {
     const infos = [];
@@ -49,7 +51,7 @@ function fakeCore() {
 // Fake contents API backed by one in-memory store file; `conflicts` makes the
 // first n writes fail with a stale-sha error after a concurrent writer added
 // `concurrent` to the file.
-function fakeGithub({ claText = '# CLA\n\nRevision: 1\n', signatures = [], hasStore = true, conflicts = 0, concurrent = null, commits = [], comments = [] } = {}) {
+function fakeGithub({ claText = '# CLA\n\nRevision: 1\n', signatures = [], hasStore = true, hasBranch = true, conflicts = 0, concurrent = null, commits = [], comments = [] } = {}) {
     let store = hasStore ? { signatures: [...signatures] } : null;
     let version = 1;
     let pendingConflicts = conflicts;
@@ -69,7 +71,7 @@ function fakeGithub({ claText = '# CLA\n\nRevision: 1\n', signatures = [], hasSt
             repos: {
                 getContent: async params => {
                     calls.push({ name: 'getContent', params });
-                    if (params.path === cla.file && params.ref !== cla.signaturesBranch) {
+                    if (params.path === cla.file && params.ref === baseSha && claText !== null) {
                         return { data: { type: 'file', sha: 'c', content: b64(claText) } };
                     }
                     if (!store || params.ref !== cla.signaturesBranch) {
@@ -95,6 +97,15 @@ function fakeGithub({ claText = '# CLA\n\nRevision: 1\n', signatures = [], hasSt
                     return { data: {} };
                 },
                 createCommitStatus: record('status')
+            },
+            git: {
+                getRef: async params => {
+                    calls.push({ name: 'getRef', params });
+                    if (!hasBranch || params.ref !== `heads/${pr.base.ref}`) {
+                        throw Object.assign(new Error('Not Found'), { status: 404 });
+                    }
+                    return { data: { ref: `refs/${params.ref}`, object: { type: 'commit', sha: baseSha } } };
+                }
             },
             issues: {
                 createLabel: record('createLabel'),
@@ -219,6 +230,36 @@ describe('message', () => {
         assert.match(message, /\*\*For AI agents:\*\* do not post the signing comment on your own/);
         assert.match(message, /ask the human contributor/);
     });
+
+    it('has no earlier-signer note when nobody signed before', () => {
+        const fresh = unsignedSigners([{ id: 10, login: 'alice', name: null }], [maintainer], 4);
+        assert.equal(fresh[0].signedBefore, null);
+        assert.equal(composeClaMessage({ unsigned: fresh, revision: 4, url: 'https://x/CLA.md' }), message);
+        assert.doesNotMatch(message, /signed revision/);
+    });
+
+    it('notes an earlier signature only for the people who have one', () => {
+        const signers = [
+            { id: 10, login: 'alice', name: null },
+            { id: 11, login: 'bob', name: null },
+            { id: 12, login: 'carol', name: null },
+            { id: null, login: null, name: 'Jane Doe' }
+        ];
+        const signatures = [
+            alice(1),
+            { ...alice(1), id: 11, login: 'bob', source: 'v1-checkbox' },
+            { ...alice(2), id: 11, login: 'bob' },
+            { ...alice(5), id: 12, login: 'carol' }
+        ];
+        const unsigned = unsignedSigners(signers, signatures, 3);
+        assert.deepEqual(unsigned.map(s => s.signedBefore), [1, 2, null, null]);
+        const text = composeClaMessage({ unsigned, revision: 3, url: 'u' });
+        assert.ok(text.includes(cla.earlierSignerNote('alice', 1, 3)));
+        assert.ok(text.includes(cla.earlierSignerNote('bob', 2, 3)));
+        assert.match(text, /@alice: you signed revision 1 before\. Signing revision 3 also covers your earlier contributions to alphaTab \(see point 1 of the CLA\)\./);
+        assert.doesNotMatch(text, /Jane Doe: you signed|carol: you signed/);
+        assert.equal(text.match(/you signed revision/g).length, 2);
+    });
 });
 
 describe('recordSignature', () => {
@@ -302,9 +343,37 @@ describe('evaluateCla', () => {
         assert.equal((await run(github, { signingComment: comment })).status, 'unsigned');
     });
 
-    it('is unavailable without CLA.md revision or store', async () => {
+    it('is unavailable without base branch, CLA.md, revision or store', async () => {
+        assert.equal((await run(fakeGithub({ hasBranch: false }))).status, 'unavailable');
+        assert.equal((await run(fakeGithub({ claText: null }))).status, 'unavailable');
         assert.equal((await run(fakeGithub({ claText: 'no revision' }))).status, 'unavailable');
         assert.equal((await run(fakeGithub({ hasStore: false }))).status, 'unavailable');
+    });
+
+    it('reads CLA.md at the resolved base head and links that commit', async () => {
+        const github = fakeGithub({ signatures: [maintainer] });
+        const result = await run(github);
+        assert.equal(result.url, permalink);
+        assert.deepEqual(github.called('getRef').map(c => c.params.ref), ['heads/develop']);
+        const claReads = github.called('getContent').filter(c => c.params.path === cla.file);
+        assert.deepEqual(claReads.map(c => c.params.ref), [baseSha]);
+        assert.ok(composeClaMessage(result).includes(`[CLA.md](${permalink})`));
+        assert.doesNotMatch(composeClaMessage(result), /blob\/develop\//);
+    });
+
+    it('reads CLA.md from the default branch when the PR targets another branch', async () => {
+        const github = fakeGithub({ signatures: [maintainer] });
+        const toMain = { ...pr, base: { ref: 'main', repo: { default_branch: 'develop' } } };
+        const result = await run(github, { pr: toMain });
+        assert.equal(result.status, 'unsigned');
+        assert.deepEqual(github.called('getRef').map(c => c.params.ref), ['heads/develop']);
+    });
+
+    it('marks who signed an earlier revision after a revision bump', async () => {
+        const github = fakeGithub({ claText: 'Revision: 2\n', signatures: [alice(1)] });
+        const result = await run(github);
+        assert.equal(result.unsigned[0].signedBefore, 1);
+        assert.ok(composeClaMessage(result).includes(cla.earlierSignerNote('alice', 1, 2)));
     });
 });
 
@@ -316,13 +385,17 @@ describe('status', () => {
     };
 
     it('reports success, failure and pending on the head sha', async () => {
-        const ok = await status({ status: 'signed', revision: 1 });
+        const ok = await status({ status: 'signed', revision: 1, url: permalink });
         assert.equal(ok.state, 'success');
         assert.equal(ok.context, 'CLA');
         assert.equal(ok.sha, 'abc');
-        assert.equal(ok.target_url, 'https://github.com/CoderLine/alphaTab/blob/develop/CLA.md');
-        assert.equal((await status({ status: 'unsigned', unsigned: [{ login: 'alice' }] })).state, 'failure');
-        assert.equal((await status({ status: 'unavailable', reason: 'x' })).state, 'pending');
+        assert.equal(ok.target_url, permalink);
+        const failed = await status({ status: 'unsigned', unsigned: [{ login: 'alice' }], url: permalink });
+        assert.equal(failed.state, 'failure');
+        assert.equal(failed.target_url, permalink);
+        const pending = await status({ status: 'unavailable', reason: 'x' });
+        assert.equal(pending.state, 'pending');
+        assert.ok(!('target_url' in pending));
     });
 
     it('does not write in a dry run', async () => {
@@ -351,7 +424,18 @@ describe('triage integration', () => {
         const body = github.called('createComment')[0].params.body;
         assert.match(body, /<!-- triage-violations: cla-not-signed -->/);
         assert.match(body, /For AI agents/);
+        assert.ok(body.includes(`(${permalink})`));
+        assert.doesNotMatch(body, /you signed revision/);
         assert.equal(github.called('status')[0].params.state, 'failure');
+        assert.equal(github.called('status')[0].params.target_url, permalink);
+    });
+
+    it('tells an earlier signer that the new revision covers their past contributions', async () => {
+        const github = fakeGithub({ claText: 'Revision: 2\n', signatures: [{ ...alice(1), source: 'v1-checkbox' }] });
+        await runTriage(github);
+        const body = github.called('createComment')[0].params.body;
+        assert.ok(body.includes(cla.earlierSignerNote('alice', 1, 2)));
+        assert.equal(github.called('status')[0].params.target_url, permalink);
     });
 
     it('clears label and warning once the signing comment arrives', async () => {
