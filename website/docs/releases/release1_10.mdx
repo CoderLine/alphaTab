@@ -251,7 +251,7 @@ The `AlphaTab` NuGet package contains a `net8.0` build next to the `netstandard2
 
 The new synthesizer makes the packages larger. The numbers compare the published 1.9.0 packages with a release build of 1.10.
 
-* Web: `alphaTab.core.min.mjs` in the npm package is 1347 KiB, or 360 KiB with gzip and 291 KiB with Brotli. That is 170 KiB more than in 1.9, or 56 KiB with gzip and 47 KiB with Brotli. The synthesizer and alphaTab's code around it take 198 KiB of the minified file, where the old synthesizer took 104 KiB; the other 76 KiB are the other new features of this release. The UMD file `alphaTab.min.js` grows by the same amount.
+* Web: `alphaTab.core.min.mjs` in the npm package is 1335 KiB, or 359 KiB with gzip and 292 KiB with Brotli. That is 158 KiB more than in 1.9, or 56 KiB with gzip and 48 KiB with Brotli. The synthesizer and alphaTab's code around it take about 198 KiB of the minified file, where the old synthesizer took 104 KiB; the rest of the growth comes from the other new features of this release. The UMD file `alphaTab.min.js` grows by the same amount.
 * Android: an app installs the `alphaTab` AAR (1.48 MB, including the Bravura font and the default SoundFonts) and `alphaTab-core` (4.47 MB), together 5.96 MB, 20 % more than the 4.95 MB of the 1.9 AAR. Of the compressed code, the new synthesizer adds about 0.42 MB after removing the old one, and the other new features of this release about 0.25 MB.
 * JVM: `alphaTab-core` is 4.47 MB. It contains no font or SoundFont files.
 * .NET: the `AlphaTab` package is 2.43 MB with its two builds, against 1.19 MB for the single build of 1.9. `AlphaTab.xml` is 490 KB for each build, down from 834 KB.
