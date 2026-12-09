@@ -186,7 +186,7 @@ public class List<T> : Iterable<T> {
     }
 
     public fun slice(start: Double, end: Double): List<T> {
-        return List(ArrayListWithRemoveRange(_data.subList(start.toInt(), end.toInt())))
+        return List(ArrayListWithRemoveRange(_data.subList(start.toInt(), minOf(end.toInt(), _data.size))))
     }
 
     public fun shift(): T {
