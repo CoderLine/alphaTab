@@ -15,7 +15,7 @@ describe('VoiceTests', () => {
         const voice = firstVoice(`${septuplet} 3.3.4 3.3.4 3.3.4`);
 
         expect(voice.beats.map(b => b.playbackStart)).toEqual([0, 137, 274, 411, 549, 686, 823, 960, 1920, 2880]);
-        expect(voice.beats.slice(0, 7).map(b => b.displayDuration)).toEqual(new Array(7).fill(960 / 7));
+        expect(voice.beats.slice(0, 7).map(b => b.displayDuration)).toEqual(new Array<number>(7).fill(960 / 7));
         expect(voice.beats.slice(7).map(b => b.displayStart)).toEqual([960, 1920, 2880]);
         expect(voice.beats.slice(0, 7).map(b => b.playbackDuration)).toEqual([137, 137, 137, 138, 137, 137, 137]);
         expect(voice.calculateDuration()).toBe(3840);
