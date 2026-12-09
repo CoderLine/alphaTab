@@ -9,6 +9,7 @@ import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExpor
 import { ChannelTransposition } from '@coderline/alphasynth/player/ChannelTransposition';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import type { MidiEvent, MidiFile, MidiTempoEvent, MidiTimeSigEvent } from '@coderline/alphasynth/player/MidiTypes';
+import { SyncPointClock } from '@coderline/alphasynth/player/SyncPointClock';
 import { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConverter';
 
 /**
@@ -52,8 +53,8 @@ export class AudioExporterCore {
     private _endTick: number = 0;
     private _ticksPerBeat: number = 480;
     private _endTimeMs: number = 0;
-    /** Backing-track clock in ms at the start of the next block; only advanced with sync points. */
-    private _syncClockMs: number = 0;
+    /** Backing-track clock at the start of the next block; only advanced with sync points. */
+    private readonly _syncClock: SyncPointClock = new SyncPointClock();
     private _finished: boolean = false;
     private _destroyed: boolean = false;
     private _midiLoaded: boolean = false;
@@ -209,18 +210,7 @@ export class AudioExporterCore {
         }
         this._sequencer.setBackingTrackDurationMs(endMs);
         this._endTimeMs = endMs;
-        this._syncClockMs = this._sequencer.synthTimeToSyncTimeMs((startSample / this._options.sampleRate) * 1000);
-    }
-
-    /**
-     * Sets the song speed for the next block so the song position follows the
-     * sync-point map: the song time the map assigns to the block's end minus
-     * the current song time, spread over the block.
-     */
-    private _updateSyncSpeed(blockMs: number): void {
-        const songNowMs = (this._sequencer.currentSample / this._options.sampleRate) * 1000;
-        const songNextMs = this._sequencer.syncTimeToSynthTimeMs(this._syncClockMs + blockMs);
-        this._sequencer.setPlaybackSpeed((songNextMs - songNowMs) / blockMs);
+        this._syncClock.resetToSample(this._sequencer, startSample, this._options.sampleRate);
     }
 
     /**
@@ -244,7 +234,9 @@ export class AudioExporterCore {
         const startSongSample = this._sequencer.currentSample;
         const startTick = converter !== null ? converter.samplesToTicks(startSongSample) : 0;
         const syncPointsActive = this._options.syncPoints.length > 0;
-        const startTimeMs = syncPointsActive ? this._syncClockMs : (startSongSample / this._options.sampleRate) * 1000;
+        const startTimeMs = syncPointsActive
+            ? this._syncClock.timeMs
+            : (startSongSample / this._options.sampleRate) * 1000;
         const blockClockMs =
             ((AudioExporterCore._blockSize * 1000) / this._options.sampleRate) * this._options.playbackSpeed;
 
@@ -269,8 +261,7 @@ export class AudioExporterCore {
                 break;
             }
             if (syncPointsActive) {
-                this._updateSyncSpeed(blockClockMs);
-                this._syncClockMs += blockClockMs;
+                this._syncClock.step(this._sequencer, this._options.sampleRate, blockClockMs, blockClockMs);
             }
             const done = this._sequencer.advance(this._synth, blockSize);
             this._synth.synthesize(this._scratch);

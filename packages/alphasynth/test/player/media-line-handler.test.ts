@@ -277,6 +277,45 @@ describe('MediaLineHandlerTests', () => {
         h.expectNoReports();
     });
 
+    it('follow-transport-returns-to-the-own-transport-after-one-fade', () => {
+        const h = new MediaLineHandlerHarness(true, true);
+        h.line(1, 0, true, true);
+        h.play(1000);
+        const flushes = h.sink.flushFades.length;
+        h.send({ cmd: 'alphasynth.followTransport' });
+        expect(h.handler.followsMediaLine).toBe(false);
+        // the 3 ms fade of what is heard
+        expect(h.sink.flushFades.length).toBe(flushes + 1);
+        expect(h.sink.flushFades[flushes]).toBe(132);
+        h.messages.splice(0, h.messages.length);
+        // the own transport: tick 3840 is song second 2
+        h.transport(TransportAction.Seek, 3840, 1);
+        h.transport(TransportAction.Play, 0, 2);
+        h.resetPeak();
+        h.play(500);
+        expect(h.peak).toBeGreaterThan(0.01);
+        let last = -1;
+        for (const m of h.messages) {
+            if (m.cmd === 'alphasynth.played' && m.generation === 2) {
+                last = m.sample;
+            }
+        }
+        // half a second rendered on from song second 2
+        expect(last).toBeGreaterThan(88200);
+        expect(last).toBeLessThanOrEqual(88200 + 22050);
+        expect(h.handler.mediaLineFollower.starts).toBe(1);
+
+        // and back to a line: the transport's audio fades once, the restart at the line's
+        // position then flushes the empty buffer
+        const again = h.sink.flushFades.length;
+        h.line(2, 4000, true, true);
+        expect(h.handler.followsMediaLine).toBe(true);
+        expect(h.sink.flushFades.length).toBe(again + 2);
+        expect(h.sink.flushFades[again]).toBe(132);
+        expect(h.sink.queuedFrames).toBeGreaterThan(0);
+        expect(h.handler.mediaLineFollower.restartSongMs).toBeCloseTo(4000, 6);
+    });
+
     it('without-a-clock-nothing-is-rendered', () => {
         const h = new MediaLineHandlerHarness(true, false);
         h.line(1, 0, true, true);

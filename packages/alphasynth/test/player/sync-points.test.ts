@@ -2,7 +2,10 @@ import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/Backing
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import type { MidiEvent, MidiFile } from '@coderline/alphasynth/player/MidiTypes';
 import { SyncPointMath } from '@coderline/alphasynth/player/SyncPointMath';
-import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
+import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
+import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
+import { AuditRender } from 'test/test-helpers/AuditRender';
 import { HostedHandlerOutput } from 'test/test-helpers/HostedHandlerOutput';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
@@ -224,5 +227,131 @@ describe('SynthWorkerHandler — updateSyncPoints in synthesized playback', () =
             syncPoints: [SyncPointsTestHelpers.makePoint(0, 0, 0)]
         });
         expect(output.ofType('alphasynth.positionUpdate').length).toBe(0);
+    });
+});
+
+/**
+ * A handler on its own transport with half-tempo sync points: the song second `t` is heard at
+ * media second `2 t`. The song: one note at song second 1 (tick 44100, 1 tick = 1 sample at
+ * 44.1 kHz), 10 s long.
+ *
+ * @internal
+ */
+class SyncTransportRig implements SynthWorkerOutput {
+    public readonly handler: SynthWorkerHandler = new SynthWorkerHandler();
+    public readonly sink: ScriptedAudioSink = new ScriptedAudioSink(4096, 0, false);
+    public readonly messages: Array<AlphaSynthWorkerMessage> = [];
+    /** The first output frame louder than -80 dB; -1 before. */
+    public onsetFrame: number = -1;
+    public frames: number = 0;
+    private readonly _tasks: Array<() => void> = [];
+    private readonly _block: Float32Array = new Float32Array(128 * 2);
+
+    public constructor(withSyncPoints: boolean) {
+        this.handler.init(this.sink, 44100, this);
+        this.sink.attach(this.handler, this);
+        this.send({ cmd: 'alphasynth.loadBank', buffer: AuditRender.buildBank({ loopStart: 100, loopEnd: 1900 }) });
+        this.send({
+            cmd: 'alphasynth.loadMidi',
+            events: [{ ticks: 44100, type: 'noteOn', channel: 0, key: 60, velocity: 100 }],
+            tempoMap: [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
+            timeSigMap: [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
+            ticksPerBeat: 44100,
+            durationTicks: 441000
+        });
+        if (withSyncPoints) {
+            this.send({
+                cmd: 'alphasynth.updateSyncPoints',
+                syncPoints: [
+                    SyncPointsTestHelpers.makePoint(0, 0, 0, 60, 30),
+                    SyncPointsTestHelpers.makePoint(20000, 10000, 441000, 60, 30)
+                ]
+            });
+        }
+    }
+
+    public sendToMain(msg: AlphaSynthWorkerMessage): void {
+        this.messages.push(msg);
+    }
+
+    public scheduleMicrotask(callback: () => void): void {
+        this._tasks.push(callback);
+    }
+
+    public scheduleTimeout(callback: () => void): void {
+        this._tasks.push(callback);
+    }
+
+    public send(msg: AlphaSynthWorkerMessage): void {
+        this.handler.handleMessage(msg);
+        this.runAll();
+    }
+
+    public runAll(): void {
+        let guard = 0;
+        while (this._tasks.length > 0 && guard < 100000) {
+            this._tasks.shift()!();
+            guard++;
+        }
+    }
+
+    /** Plays `frames` output frames, 128 at a time. */
+    public play(frames: number): void {
+        for (let done = 0; done < frames; done += 128) {
+            this.runAll();
+            this.sink.consume(128, this._block);
+            for (let i = 0; i < 128 && this.onsetFrame < 0; i++) {
+                if (Math.abs(this._block[i * 2]) > 1e-4) {
+                    this.onsetFrame = this.frames + i;
+                }
+            }
+            this.frames += 128;
+            this.runAll();
+        }
+    }
+
+    /** The sample of the last `played` report of the song. */
+    public lastPlayedSample(): number {
+        let sample = -1;
+        for (const m of this.messages) {
+            if (m.cmd === 'alphasynth.played') {
+                sample = m.sample;
+            }
+        }
+        return sample;
+    }
+}
+
+describe('SynthWorkerHandler — own transport along the sync points', () => {
+    it('the note at song second 1 is heard at media second 2', () => {
+        const rig = new SyncTransportRig(true);
+        rig.send({ cmd: 'alphasynth.transport', action: TransportAction.Play, tick: 0, generation: 1 });
+        rig.play(3 * 44100);
+        // 2 s at 44.1 kHz, within the render block the note-on falls into
+        expect(rig.onsetFrame).toBeGreaterThanOrEqual(88200 - 128);
+        expect(rig.onsetFrame).toBeLessThanOrEqual(88200 + 128);
+        // the reports count samples of the media's time axis: 3 s played, reported every 50 ms
+        expect(rig.lastPlayedSample()).toBeGreaterThan(3 * 44100 - 2205 - 4096);
+        expect(rig.lastPlayedSample()).toBeLessThanOrEqual(3 * 44100);
+    });
+
+    it('without sync points the note is heard at song second 1', () => {
+        const rig = new SyncTransportRig(false);
+        rig.send({ cmd: 'alphasynth.transport', action: TransportAction.Play, tick: 0, generation: 1 });
+        rig.play(2 * 44100);
+        expect(rig.onsetFrame).toBeGreaterThanOrEqual(44100 - 128);
+        expect(rig.onsetFrame).toBeLessThanOrEqual(44100 + 128);
+    });
+
+    it('a seek lands on the media time of its tick', () => {
+        const rig = new SyncTransportRig(true);
+        // tick 22050 is song second 0.5, media second 1: the note is heard 1 s later
+        rig.send({ cmd: 'alphasynth.transport', action: TransportAction.Seek, tick: 22050, generation: 1 });
+        rig.send({ cmd: 'alphasynth.transport', action: TransportAction.Play, tick: 0, generation: 2 });
+        rig.play(2 * 44100);
+        expect(rig.onsetFrame).toBeGreaterThanOrEqual(44100 - 128);
+        expect(rig.onsetFrame).toBeLessThanOrEqual(44100 + 128);
+        expect(rig.lastPlayedSample()).toBeGreaterThan(44100 + 2 * 44100 - 2205 - 4096);
+        expect(rig.lastPlayedSample()).toBeLessThanOrEqual(3 * 44100);
     });
 });

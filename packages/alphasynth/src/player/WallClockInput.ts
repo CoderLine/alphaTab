@@ -14,9 +14,9 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * with a count-in first plays the timeline's count-in for its length, reporting its clicks
  * ({@link PlaybackTimeline.playCountInTo}), then reports `countInFinished` and starts the song.
  *
- * The host switches between this input and the renderer's ({@link attach}, {@link detach}) as the
- * renderer gains its first or loses its last sound font. A host following a media uses it while no
- * media is present and publishes its line ({@link onLineChanged}) to a renderer following lines.
+ * The host hands the timeline to this input ({@link attach}, {@link detach}) while neither a
+ * media nor a renderer with a sound font can move it. {@link onLineChanged} reports the song's
+ * line on the clock to a listener.
  *
  * @public
  */

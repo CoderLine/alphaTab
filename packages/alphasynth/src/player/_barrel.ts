@@ -45,7 +45,6 @@ export type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorker
 export { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 export type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 export { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConverter';
-export { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 export { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 export { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 export { WallClockInput } from '@coderline/alphasynth/player/WallClockInput';

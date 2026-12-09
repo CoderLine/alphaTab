@@ -1291,7 +1291,9 @@ describe('ExternalClockPlayerTests', () => {
             rig.outputs.deliver();
         }
         const worker = rig.outputs.outputs[0].worker;
-        expect(worker.handler.mediaLineFollower.starts).toBeGreaterThanOrEqual(1);
+        // without a handler the synthesizer plays on its own transport
+        expect(worker.handler.followsMediaLine).toBe(false);
+        expect(worker.handler.mediaLineFollower.starts).toBe(0);
         expect(worker.sink.peak).toBeGreaterThan(0);
         rig.player.destroy();
     });

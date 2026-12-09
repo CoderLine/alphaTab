@@ -52,7 +52,7 @@ namespace AlphaTab.AlphaSynth.Platform
                 };
                 Probe = new PlayerProbe(Player);
                 var renderer = new ManagedSynthPlayerOutput(Output, null);
-                Timeline = new TimelinePlayerOutput(TimelineClockSource.Renderer, SampleRate, null, () => renderer, true);
+                Timeline = new TimelinePlayerOutput(false, SampleRate, null, () => renderer, true);
                 Player.Connect(Timeline);
                 Device.Start();
             }

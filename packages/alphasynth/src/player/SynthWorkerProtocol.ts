@@ -100,8 +100,11 @@ export type AlphaSynthWorkerMessage =
     | { cmd: 'alphasynth.updateSyncPoints'; syncPoints: BackingTrackSyncPoint[] }
     // ─── timeline's host → renderer (media line) ────────────────────
     // the line of the media the renderer plays the song with; the first one makes it follow
-    // lines for the rest of its life
+    // lines instead of transport commands
     | { cmd: 'alphasynth.mediaLine'; line: MediaLine }
+    // stops following lines: the renderer fades out, idles at its position and takes transport
+    // commands again
+    | { cmd: 'alphasynth.followTransport' }
     // milliseconds between the output reporting frames as played and the listener hearing them
     | { cmd: 'alphasynth.setOutputLatency'; latencyMs: number }
 

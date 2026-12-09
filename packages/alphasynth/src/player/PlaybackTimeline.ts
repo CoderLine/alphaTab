@@ -177,6 +177,16 @@ export class PlaybackTimeline {
         return this._bankIds;
     }
 
+    /** Whether sync points are set: they then map the time axis to the song. */
+    public get hasSyncPoints(): boolean {
+        return this._sequencer.syncPoints.length > 0;
+    }
+
+    /** The song sample at media time `syncTimeMs` (milliseconds of the time axis), through the sync points. */
+    public songSampleAtSyncTime(syncTimeMs: number): number {
+        return (this._sequencer.syncTimeToSynthTimeMs(syncTimeMs) / 1000) * this._sampleRate;
+    }
+
     /** The clock input moving this timeline. */
     public get clockInput(): ITimelineClockInput {
         return this._input;

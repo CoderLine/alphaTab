@@ -1,5 +1,4 @@
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
-import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import { WebAudioOutput, type WebAudioOutputOptions } from '@coderline/alphasynth/webaudio/WebAudioOutput';
 import { WebPlayerClock } from '@coderline/alphasynth/webaudio/WebPlayerClock';
@@ -26,13 +25,7 @@ export class AudioEngine {
     constructor(options: WebAudioOutputOptions) {
         const output = new WebAudioOutput(options);
         this._output = output;
-        this._host = new TimelinePlayerOutput(
-            TimelineClockSource.Renderer,
-            output.sampleRate,
-            new WebPlayerClock(),
-            () => output,
-            true
-        );
+        this._host = new TimelinePlayerOutput(false, output.sampleRate, new WebPlayerClock(), () => output, true);
         this.player = new SynthPlayer();
         this.player.connect(this._host);
     }

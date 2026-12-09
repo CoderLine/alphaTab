@@ -12,7 +12,6 @@ import {
     type PlaybackRange as SynthPlaybackRange,
     SynthPlayer
 } from '@coderline/alphasynth/player/SynthPlayer';
-import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import {
     EventEmitter,
@@ -333,7 +332,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     public get mediaSoundFonts(): Uint8Array[] {
         const soundFonts: Uint8Array[] = [];
         const output = this._synthOutput;
-        if (output instanceof TimelinePlayerOutput && output.clockSource === TimelineClockSource.Media) {
+        if (output instanceof TimelinePlayerOutput && output.hasMedia) {
             for (const buffer of output.loadedBankBuffers) {
                 soundFonts.push(new Uint8Array(buffer));
             }

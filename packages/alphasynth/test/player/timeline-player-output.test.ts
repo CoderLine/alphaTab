@@ -1,8 +1,10 @@
 import type { PlayerStateChangedEventArgs } from '@coderline/alphasynth/player/events/PlayerStateChangedEventArgs';
 import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRendererOutput';
 import type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
+import { MediaClockInput } from '@coderline/alphasynth/player/MediaClockInput';
 import { MidiEventTypeCode, MidiEventTypeCodes } from '@coderline/alphasynth/player/MidiEventTypeCode';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
+import { PlayedFramesClockInput } from '@coderline/alphasynth/player/PlayedFramesClockInput';
 import { PlayedPart } from '@coderline/alphasynth/player/PlayedPart';
 import { PlayerState } from '@coderline/alphasynth/player/PlayerState';
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
@@ -11,8 +13,8 @@ import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
-import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
+import { WallClockInput } from '@coderline/alphasynth/player/WallClockInput';
 import { AuditRender } from 'test/test-helpers/AuditRender';
 import { ScriptedAudioSink } from 'test/test-helpers/ScriptedAudioSink';
 import { describe, expect, it } from 'vitest';
@@ -201,13 +203,16 @@ class TimelineHostRig {
     /** The clock moments of the finishes. */
     public readonly finishMoments: Array<number> = [];
 
-    /** @param withClock Whether the host gets a platform clock, as alphaTab's players do. */
-    public constructor(sampleRate: number, withClock: boolean = false) {
+    /**
+     * @param withClock Whether the host gets a platform clock, as alphaTab's players do.
+     * @param hostRate The sample rate given to the host; 0 for the renderer's.
+     */
+    public constructor(sampleRate: number, withClock: boolean = false, hostRate: number = 0) {
         const renderer = new TimelineHostTestRenderer(sampleRate);
         this.renderer = renderer;
         const clock = withClock ? new TimelineHostTestClock() : null;
         this.clock = clock;
-        this.host = new TimelinePlayerOutput(TimelineClockSource.Renderer, 44100, clock, () => renderer, true);
+        this.host = new TimelinePlayerOutput(false, hostRate > 0 ? hostRate : sampleRate, clock, () => renderer, true);
         this.player.ready.on(() => {
             this.ready++;
         });
@@ -290,7 +295,7 @@ class TimelineHostRig {
 
 describe('TimelinePlayerOutput with the renderer as clock', () => {
     it('reports ready only when the renderer is ready, at the renderer sample rate', () => {
-        const rig = new TimelineHostRig(48000);
+        const rig = new TimelineHostRig(48000, false, 44100);
         rig.loadSong(480000);
         rig.player.loadSoundFont(AuditRender.buildBank({ loopStart: 100, loopEnd: 1900 }));
         expect(rig.ready).toBe(0);
@@ -518,5 +523,269 @@ describe('TimelinePlayerOutput with a renderer reporting an output latency', () 
         rig.playFor(48000);
         expect(rig.lastTick()).toBeGreaterThan(48000 - 2400 - 256);
         expect(rig.lastTick()).toBeLessThanOrEqual(48000 + 128);
+    });
+});
+
+/**
+ * A {@link SynthPlayer} on a {@link TimelinePlayerOutput} with a platform clock, optionally a media,
+ * and renderers created by the host when it needs one. The song: a note-on every 4800 ticks,
+ * 1 tick = 1 sample at 48 kHz.
+ *
+ * @internal
+ */
+class TimelineRuleRig {
+    public readonly clock: TimelineHostTestClock = new TimelineHostTestClock();
+    public readonly renderers: Array<TimelineHostTestRenderer> = [];
+    public readonly host: TimelinePlayerOutput;
+    public readonly player: SynthPlayer = new SynthPlayer();
+    public readonly positions: Array<PlaybackPosition> = [];
+    public readonly states: Array<string> = [];
+    public externalSeeks: number = 0;
+    public readonly rendererSampleRate: number;
+
+    public constructor(hasMedia: boolean, synthesizerEnabled: boolean, timelineRate: number, rendererRate: number) {
+        this.rendererSampleRate = rendererRate;
+        this.host = new TimelinePlayerOutput(
+            hasMedia,
+            timelineRate,
+            this.clock,
+            () => this._createRenderer(),
+            synthesizerEnabled
+        );
+        this.player.positionChanged.on((p: PlaybackPosition) => {
+            this.positions.push(p);
+        });
+        this.player.stateChanged.on((e: PlayerStateChangedEventArgs) => {
+            this.states.push(e.state === PlayerState.Playing ? 'playing' : e.stopped ? 'stopped' : 'paused');
+        });
+        this.player.externalSeekRequested.on(() => {
+            this.externalSeeks++;
+        });
+        this.player.connect(this.host);
+        this.states.splice(0, this.states.length);
+        const events: Array<MidiEvent> = [];
+        for (let tick = 0; tick < 480000; tick += 4800) {
+            const at: number = tick;
+            events.push({ ticks: at, type: 'noteOn', channel: 0, key: 60, velocity: 100 });
+        }
+        this.player.loadMidi(
+            events,
+            [{ ticks: 0, microsecondsPerBeat: 1_000_000 }],
+            [{ ticks: 0, numerator: 4, denominatorPow: 2 }],
+            48000,
+            480000
+        );
+        this.player.loadSoundFont(AuditRender.buildBank({ loopStart: 100, loopEnd: 1900 }));
+        this.deliver();
+    }
+
+    private readonly _started: Array<boolean> = [];
+
+    /** A renderer that starts at the next {@link deliver}, once the host listens to it. */
+    private _createRenderer(): ISynthRendererOutput {
+        const renderer = new TimelineHostTestRenderer(this.rendererSampleRate);
+        this.renderers.push(renderer);
+        this._started.push(false);
+        return renderer;
+    }
+
+    /** The last renderer created; it may be destroyed. */
+    public get renderer(): TimelineHostTestRenderer {
+        return this.renderers[this.renderers.length - 1];
+    }
+
+    public deliver(): void {
+        for (let i = 0; i < this.renderers.length; i++) {
+            const renderer = this.renderers[i];
+            if (renderer.destroyed) {
+                continue;
+            }
+            if (!this._started[i]) {
+                this._started[i] = true;
+                renderer.start();
+            }
+            renderer.deliver();
+        }
+    }
+
+    /** Plays `frames` of the live renderer's device (or only moves the clock without one), 128 frames at a time. */
+    public playFor(frames: number): void {
+        const quantumMs = (128 / this.rendererSampleRate) * 1000;
+        for (let done = 0; done < frames; done += 128) {
+            this.deliver();
+            if (this.renderers.length > 0 && !this.renderer.destroyed) {
+                this.renderer.sink.consume(128, null);
+            }
+            this.clock.advance(quantumMs);
+        }
+        this.deliver();
+    }
+
+    public get input(): string {
+        const input = this.host.timeline.clockInput;
+        if (input instanceof MediaClockInput) {
+            return 'media';
+        }
+        if (input instanceof PlayedFramesClockInput) {
+            return 'played';
+        }
+        if (input instanceof WallClockInput) {
+            return 'wall';
+        }
+        return 'none';
+    }
+
+    public lastTick(): number {
+        return this.positions.length > 0 ? this.positions[this.positions.length - 1].currentTick : -1;
+    }
+
+    /** Whether the positions since index `from` never moved back and none was a seek. */
+    public movedForwardSince(from: number): boolean {
+        for (let i = from; i < this.positions.length; i++) {
+            if (this.positions[i].isSeek) {
+                return false;
+            }
+            if (i > 0 && this.positions[i].currentTick < this.positions[i - 1].currentTick) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public count(renderer: TimelineHostTestRenderer, cmd: string): number {
+        return renderer.received.filter((c: string) => c === cmd).length;
+    }
+}
+
+describe('TimelinePlayerOutput clock rule', () => {
+    it('a present media drives the time and the synthesizer follows its line', () => {
+        const rig = new TimelineRuleRig(true, true, 48000, 48000);
+        expect(rig.input).toBe('media');
+        expect(rig.renderers.length).toBe(1);
+        expect(rig.count(rig.renderer, 'alphasynth.mediaLine')).toBeGreaterThan(0);
+        expect(rig.count(rig.renderer, 'alphasynth.transport')).toBe(0);
+    });
+
+    it('an attached media without time drives it while the synthesizer is disabled', () => {
+        const rig = new TimelineRuleRig(true, false, 48000, 48000);
+        rig.host.setMediaPresent(false);
+        expect(rig.input).toBe('media');
+        expect(rig.renderers.length).toBe(0);
+        rig.player.play();
+        rig.playFor(48000);
+        // the position moves only with media times
+        expect(rig.lastTick()).toBe(0);
+    });
+
+    it('a detached media and no synthesizer leave the platform clock', () => {
+        const rig = new TimelineRuleRig(true, false, 48000, 48000);
+        rig.host.setMediaAttached(false);
+        expect(rig.input).toBe('wall');
+        rig.player.play();
+        rig.playFor(48000);
+        // one second on the platform clock: 48000 ticks, reported every 50 ms
+        expect(rig.lastTick()).toBeGreaterThan(48000 - 2400 - 128);
+        expect(rig.lastTick()).toBeLessThanOrEqual(48000);
+    });
+
+    it('an enabled synthesizer drives it with its sound font, the platform clock before', () => {
+        const rig = new TimelineRuleRig(false, true, 48000, 48000);
+        expect(rig.input).toBe('played');
+        const late = new TimelineRuleRig(true, true, 48000, 48000);
+        late.player.removeSoundBank(0);
+        late.deliver();
+        late.host.setMediaPresent(false);
+        late.deliver();
+        expect(late.input).toBe('wall');
+        late.player.loadSoundFont(AuditRender.buildBank({ loopStart: 100, loopEnd: 1900 }));
+        late.deliver();
+        expect(late.input).toBe('played');
+    });
+});
+
+describe('TimelinePlayerOutput switching during playback', () => {
+    it('detaching the media hands over to the synthesizer at the position, after one fade', () => {
+        const rig = new TimelineRuleRig(true, true, 48000, 48000);
+        rig.player.play();
+        rig.player.updateExternalTime(0);
+        rig.clock.advance(500);
+        rig.player.updateExternalTime(500);
+        rig.deliver();
+        const tick = rig.lastTick();
+        expect(tick).toBe(24000);
+        const renderer = rig.renderer;
+        const flushes = renderer.sink.flushFades.length;
+        const from = rig.positions.length;
+        rig.host.setMediaAttached(false);
+        expect(rig.input).toBe('played');
+        expect(rig.count(renderer, 'alphasynth.followTransport')).toBe(1);
+        expect(rig.states).toEqual(['playing']);
+        rig.playFor(24000);
+        // half a second of played frames from tick 24000 on
+        expect(rig.lastTick()).toBeGreaterThan(48000 - 2400 - 128);
+        expect(rig.lastTick()).toBeLessThanOrEqual(48000);
+        expect(rig.movedForwardSince(from)).toBe(true);
+        // the fade of the line left; the seek and play of the own transport flush an empty buffer
+        expect(renderer.sink.flushFades.length - flushes).toBeLessThanOrEqual(3);
+        expect(rig.renderers.length).toBe(1);
+        expect(rig.states).toEqual(['playing']);
+    });
+
+    it('attaching the media again seeks it to the position and the synthesizer follows its line', () => {
+        const rig = new TimelineRuleRig(true, true, 48000, 48000);
+        rig.host.setMediaAttached(false);
+        rig.player.play();
+        rig.playFor(48000);
+        const tick = rig.lastTick();
+        expect(tick).toBeGreaterThan(48000 - 2400 - 128);
+        const seeks = rig.externalSeeks;
+        const from = rig.positions.length;
+        rig.host.setMediaAttached(true);
+        expect(rig.input).toBe('media');
+        // the media is sent to the timeline's position; the timeline itself reports no seek
+        expect(rig.externalSeeks).toBe(seeks + 1);
+        expect(rig.movedForwardSince(from)).toBe(true);
+        expect(rig.count(rig.renderer, 'alphasynth.mediaLine')).toBeGreaterThan(1);
+        expect(rig.states).toEqual(['playing']);
+    });
+
+    it('disabling the synthesizer releases it and the platform clock continues', () => {
+        const rig = new TimelineRuleRig(false, true, 48000, 48000);
+        rig.player.play();
+        rig.playFor(24000);
+        const tick = rig.lastTick();
+        const from = rig.positions.length;
+        rig.host.setSynthesizerEnabled(false);
+        expect(rig.renderer.destroyed).toBe(true);
+        expect(rig.input).toBe('wall');
+        rig.playFor(24000);
+        expect(rig.lastTick()).toBeGreaterThan(tick);
+        expect(rig.movedForwardSince(from)).toBe(true);
+        expect(rig.states).toEqual(['playing']);
+
+        rig.host.setSynthesizerEnabled(true);
+        expect(rig.renderers.length).toBe(2);
+        rig.deliver();
+        // the new renderer got the kept sound font and takes over at the position
+        expect(rig.input).toBe('played');
+        const at = rig.lastTick();
+        rig.playFor(24000);
+        expect(rig.lastTick()).toBeGreaterThan(at);
+        expect(rig.movedForwardSince(from)).toBe(true);
+        expect(rig.count(rig.renderer, 'alphasynth.loadMidi')).toBe(1);
+        expect(rig.states).toEqual(['playing']);
+    });
+
+    it('converts the renderer samples to the timeline sample rate', () => {
+        // the timeline at the media's 44.1 kHz, the synthesizer at 48 kHz
+        const rig = new TimelineRuleRig(true, true, 44100, 48000);
+        rig.host.setMediaAttached(false);
+        rig.player.play();
+        rig.playFor(96000);
+        // two seconds of played frames: 96000 ticks, reported every 50 ms
+        expect(rig.lastTick()).toBeGreaterThan(96000 - 2400 - 128);
+        expect(rig.lastTick()).toBeLessThanOrEqual(96000);
+        const last = rig.positions[rig.positions.length - 1];
+        expect(Math.abs(last.currentTime - (last.currentTick / 48000) * 1000)).toBeLessThan(0.05);
     });
 });

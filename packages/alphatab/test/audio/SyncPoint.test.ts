@@ -1,4 +1,3 @@
-import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import {
     EventEmitter,
@@ -417,13 +416,7 @@ class SyncPointTestRig {
         if (media) {
             this.output = new InProcessSynthOutput();
             this.player = new SynthPlayerAdapter(
-                new TimelinePlayerOutput(
-                    TimelineClockSource.Media,
-                    44100,
-                    new ManualSynthTime().createClock(),
-                    null,
-                    false
-                ),
+                new TimelinePlayerOutput(true, 44100, new ManualSynthTime().createClock(), null, false),
                 media,
                 500
             );

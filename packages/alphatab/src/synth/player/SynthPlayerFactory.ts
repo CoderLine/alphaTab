@@ -1,6 +1,5 @@
 import type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
 import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
-import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
@@ -64,13 +63,7 @@ export class SynthPlayerFactory {
      */
     public static createPlayer(outputs: ISynthPlayerOutputFactory, settings: Settings): SynthPlayerAdapter {
         const renderer = outputs.createAudioOutput(settings);
-        const host = new TimelinePlayerOutput(
-            TimelineClockSource.Renderer,
-            renderer.sampleRate,
-            outputs.createClock(),
-            () => renderer,
-            true
-        );
+        const host = new TimelinePlayerOutput(false, renderer.sampleRate, outputs.createClock(), () => renderer, true);
         return new SynthPlayerAdapter(host, null, settings.player.bufferTimeInMilliseconds);
     }
 
@@ -108,7 +101,7 @@ export class SynthPlayerFactory {
         mediaEnded: IEventEmitter | null = null
     ): SynthPlayerAdapter {
         const host = new TimelinePlayerOutput(
-            TimelineClockSource.Media,
+            true,
             output.sampleRate,
             outputs.createClock(),
             () => outputs.createAudioOutput(settings),

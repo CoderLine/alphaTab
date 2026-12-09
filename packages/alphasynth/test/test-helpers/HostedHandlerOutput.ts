@@ -3,16 +3,15 @@ import type { ISynthRendererOutput } from '@coderline/alphasynth/player/ISynthRe
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { SynthWorkerHandler, SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
-import { TimelineClockSource } from '@coderline/alphasynth/player/TimelineClockSource';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 
 /**
- * A {@link SynthWorkerHandler} as the renderer of a {@link TimelinePlayerOutput} with the renderer
- * as clock, all in the calling thread: what a player observes (positions, events, state, ends) is
+ * A {@link SynthWorkerHandler} as the renderer of a {@link TimelinePlayerOutput} for synthesized
+ * playback without media and without a platform clock, all in the calling thread: what a player observes (positions, events, state, ends) is
  * reported by the host's timeline and collected in {@link messages}.
  *
  * The test initialises the handler with this object as its output (`handler.init(sink, rate,
- * output)`); the timeline starts when the handler reports `ready`, at {@link sampleRate}. Player
+ * output)`); the timeline starts at once, at {@link sampleRate}. Player
  * messages go to the host through {@link send}; the host's messages to the handler reach it at
  * once, and the handler's replies reach the host at once. The microtasks and timeouts the handler
  * and its sink schedule run only when the test calls {@link drain}, or go to {@link scheduler}
@@ -42,7 +41,7 @@ export class HostedHandlerOutput implements ISynthRendererOutput, SynthWorkerOut
         this.sampleRate = sampleRate;
         const view = new HostedPlayerView(this);
         this.playerOutput = view;
-        this.host = new TimelinePlayerOutput(TimelineClockSource.Renderer, sampleRate, null, () => this, true);
+        this.host = new TimelinePlayerOutput(false, sampleRate, null, () => this, true);
         this.host.onMessage = (msg: AlphaSynthWorkerMessage) => {
             this.messages.push(msg);
             const onMessage = view.onMessage;

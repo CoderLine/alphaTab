@@ -38,6 +38,10 @@ export class PlayedFramesHeardReport {
  * The renderer renders ahead and decides loop seams, range end and song end itself, so
  * {@link rendersAhead} is set and the timeline does not check them.
  *
+ * The renderer counts samples on the time axis at its own sample rate ({@link rendererSampleRate}):
+ * song samples without sync points, media samples along them. Reports are converted to the
+ * timeline's song samples at the timeline's rate, through the timeline's sync points.
+ *
  * The renderer counts frames when its output takes them. Where the listener hears them later, the
  * output reports that delay ({@link outputLatencyMs}, on the web the audio context's output
  * latency), and each report of the renderer moves the timeline only once the listener hears what it
@@ -60,6 +64,7 @@ export class PlayedFramesClockInput implements ITimelineClockInput {
     /** Reports of the current generation the listener has not heard yet, in arrival order. */
     private readonly _waiting: PlayedFramesHeardReport[] = [];
     private _ticking: boolean = false;
+    private _rendererSampleRate: number = 0;
 
     /** The interval of the ticks applying waiting reports, in milliseconds. */
     public static readonly HeardTickIntervalMs: number = 10;
@@ -99,6 +104,18 @@ export class PlayedFramesClockInput implements ITimelineClockInput {
     }
 
     /**
+     * The sample rate the renderer reports its samples in; 0 (the default) or the timeline's
+     * own rate means its samples are the timeline's.
+     */
+    public get rendererSampleRate(): number {
+        return this._rendererSampleRate;
+    }
+
+    public set rendererSampleRate(value: number) {
+        this._rendererSampleRate = value;
+    }
+
+    /**
      * The delay in milliseconds between the renderer counting frames as played and the listener
      * hearing them; 0 where the output counts the frames heard.
      */
@@ -119,9 +136,13 @@ export class PlayedFramesClockInput implements ITimelineClockInput {
             if (msg.generation === this._generation) {
                 const report = new PlayedFramesHeardReport();
                 report.part = msg.part;
-                report.sample = msg.sample;
+                if (msg.part === PlayedPart.CountIn) {
+                    report.sample = this._timelineSample(msg.sample);
+                } else {
+                    report.sample = this._songSample(msg.sample);
+                }
                 report.seams = msg.seams;
-                report.seamEndSample = msg.seamEndSample;
+                report.seamEndSample = this._songSample(msg.seamEndSample);
                 report.periodic = msg.periodic;
                 this._receive(report);
             }
@@ -140,6 +161,26 @@ export class PlayedFramesClockInput implements ITimelineClockInput {
 
     public destroy(): void {
         this._dropWaiting();
+    }
+
+    /** A sample of the renderer in the timeline's sample rate. */
+    private _timelineSample(sample: number): number {
+        const rate = this._rendererSampleRate;
+        const timelineRate = this._timeline.sampleRate;
+        return rate <= 0 || rate === timelineRate ? sample : (sample * timelineRate) / rate;
+    }
+
+    /**
+     * The song sample of the timeline at a time-axis sample of the renderer: the renderer renders
+     * along the sync points and counts its samples on their time axis.
+     */
+    private _songSample(sample: number): number {
+        const timeline = this._timeline;
+        if (!timeline.hasSyncPoints) {
+            return this._timelineSample(sample);
+        }
+        const rate = this._rendererSampleRate > 0 ? this._rendererSampleRate : timeline.sampleRate;
+        return timeline.songSampleAtSyncTime((sample / rate) * 1000);
     }
 
     /** Applies `report` now, or once the listener hears it. */

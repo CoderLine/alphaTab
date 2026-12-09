@@ -181,6 +181,26 @@ describe('MixedPlaybackExactTests', () => {
         rig.destroy();
     });
 
+    it('synthesizer-without-media-plays-along-the-sync-points', async () => {
+        // mode 5 without backing-track audio: the synthesizer drives the time on its own transport
+        const song = MixedExactSong.create(songTex(plainTempi, changedBarStarts));
+        const soundFont = await MixedExactRig.soundFont();
+        // the bass only: its quarters stay on the render blocks of both renders, whose events start
+        // at block boundaries (64 frames in the export, 128 live)
+        const audio = MixedExactAudio.renderAlong(song, soundFont);
+        const rig = MixedExactRig.createWithoutMedia(song, soundFont);
+        rig.play();
+        rig.run(3520);
+        // the sync points put bar 2 (tick 7680) at 3520 ms; the score tempo would be at tick 7040
+        expect(Math.abs(rig.player.tickPosition - 7680)).toBeLessThan(250);
+        // the reported time is the score time of the tick, as with a media: 2 bars at 125 BPM
+        expect(Math.abs(rig.player.timePosition - 3840)).toBeLessThan(125);
+        rig.run(8500 - 3520);
+        audio.expectExactAlone(rig, MixedExactTimes.ms(500), MixedExactTimes.ms(8500));
+        expect(rig.follower.starts).toBe(0);
+        rig.destroy();
+    });
+
     it('speed-change-starts-once-and-aligns', async () => {
         const song = MixedExactSong.create(songTex(plainTempi, []));
         const soundFont = await MixedExactRig.soundFont();
@@ -341,6 +361,14 @@ class MixedExactAudio {
         return audio;
     }
 
+    /** Exports the bass of `song` along its sync points, as {@link full}. */
+    public static renderAlong(song: MixedExactSong, soundFont: Uint8Array): MixedExactAudio {
+        const bass = MixedExactAudio._export(song, song.syncPoints, song.guitarChannels, 1, soundFont, true);
+        const audio = new MixedExactAudio(bass.samples, new Float32Array(0));
+        audio.fullStart = bass.startFrame;
+        return audio;
+    }
+
     /** Exports the bass of `song` alone at `speed` (no sync points). */
     public static renderSong(
         song: MixedExactSong,
@@ -465,6 +493,53 @@ class MixedExactAudio {
         // the synthesizer's part is audible in the window
         expect(peak, `${label}: synthesizer peak`).toBeGreaterThan(0.05);
         expect(firstDiff, `${label}: first media frame off by ${maxDiff}`).toBe(-1);
+    }
+
+    /**
+     * Expects the device alone to play {@link full}, aligned at the first audible frame, from
+     * export frame `from` to `to`.
+     */
+    public expectExactAlone(rig: MixedExactRig, from: number, to: number): void {
+        const played = rig.played;
+        let deviceStart = -1;
+        for (let f = 0; f * 2 < played.length && deviceStart < 0; f++) {
+            if (Math.abs(played[f * 2]) > 1e-6 || Math.abs(played[f * 2 + 1]) > 1e-6) {
+                deviceStart = f;
+            }
+        }
+        let exportStart = -1;
+        for (let f = 0; f * 2 < this.full.length && exportStart < 0; f++) {
+            if (Math.abs(this.full[f * 2]) > 1e-6 || Math.abs(this.full[f * 2 + 1]) > 1e-6) {
+                exportStart = f;
+            }
+        }
+        const offset = deviceStart - exportStart;
+        // the song starts with the play, within the first render steps
+        expect(offset).toBeGreaterThanOrEqual(0);
+        expect(offset).toBeLessThan(MixedExactTimes.ms(50));
+        let maxDiff = 0;
+        let firstDiff = -1;
+        let peak = 0;
+        let compared = 0;
+        for (let e = from; e < to; e++) {
+            const f = e + offset;
+            if (f >= rig.wallFrame || e * 2 + 1 >= this.full.length) {
+                break;
+            }
+            for (let c = 0; c < 2; c++) {
+                const reference = this.full[e * 2 + c];
+                const diff = Math.abs(played[f * 2 + c] - reference);
+                peak = Math.max(peak, Math.abs(reference));
+                maxDiff = Math.max(maxDiff, diff);
+                if (diff > MixedExactAudio.Tolerance && firstDiff < 0) {
+                    firstDiff = e;
+                }
+            }
+            compared++;
+        }
+        expect(compared, 'alone: frames compared').toBeGreaterThan((to - from) / 2);
+        expect(peak, 'alone: peak').toBeGreaterThan(0.05);
+        expect(firstDiff, `alone: first export frame off by ${maxDiff}`).toBe(-1);
     }
 
     /**
@@ -635,6 +710,21 @@ class MixedExactRig {
             rig.player.player.setReverbType(-1);
             rig.player.player.setChorusType(-1);
         }
+        rig.renderer.runPending();
+        return rig;
+    }
+
+    /** The player on `song`, the guitar muted, with a backing track without audio: no media is present. */
+    public static createWithoutMedia(song: MixedExactSong, soundFont: Uint8Array): MixedExactRig {
+        const rig = new MixedExactRig();
+        rig.player.loadMidiFile(song.midi);
+        song.score.backingTrack = new BackingTrack();
+        rig.player.loadBackingTrack(song.score);
+        rig.player.updateSyncPoints(song.syncPoints);
+        for (const channel of song.guitarChannels) {
+            rig.player.setChannelMute(channel, true);
+        }
+        rig.player.loadSoundFont(soundFont, false);
         rig.renderer.runPending();
         return rig;
     }
