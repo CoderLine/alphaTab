@@ -3,19 +3,35 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { VibratoPlaybackSettings } from "@coderline/alphatab/PlayerSettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { VibratoPlaybackSettings } from '@coderline/alphatab/PlayerSettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class VibratoPlaybackSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["notewidelength", "notewideamplitude", "noteslightlength", "noteslightamplitude", "beatwidelength", "beatwideamplitude", "beatslightlength", "beatslightamplitude"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'notewidelength',
+        'notewideamplitude',
+        'noteslightlength',
+        'noteslightamplitude',
+        'beatwidelength',
+        'beatwideamplitude',
+        'beatslightlength',
+        'beatslightamplitude'
+    ]);
     public static read(obj: VibratoPlaybackSettings, reader: IObjectReader): void {
-        reader.readRecord(VibratoPlaybackSettingsSerializer._fields, (id, k, rr) => VibratoPlaybackSettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(VibratoPlaybackSettingsSerializer._fields, (id, k, rr) =>
+            VibratoPlaybackSettingsSerializer._readField(obj, id, rr, false)
+        );
     }
-    public static readProperty(obj: VibratoPlaybackSettings, property: string, r: IObjectReader, flexible: boolean): boolean {
+    public static readProperty(
+        obj: VibratoPlaybackSettings,
+        property: string,
+        r: IObjectReader,
+        flexible: boolean
+    ): boolean {
         const id = VibratoPlaybackSettingsSerializer._fields.idOf(property);
         return id >= 0 ? VibratoPlaybackSettingsSerializer._readField(obj, id, r, flexible) : false;
     }
@@ -49,7 +65,11 @@ export class VibratoPlaybackSettingsSerializer {
         return false;
     }
     public static readFlexible(obj: VibratoPlaybackSettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? VibratoPlaybackSettingsSerializer._readField(obj, id, rr, false) : VibratoPlaybackSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? VibratoPlaybackSettingsSerializer._readField(obj, id, rr, false)
+                : VibratoPlaybackSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: VibratoPlaybackSettings, property: string, r: IObjectReader): boolean {
         if (VibratoPlaybackSettingsSerializer.readProperty(obj, property, r, true)) {

@@ -3,33 +3,72 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Note } from "@coderline/alphatab/model/Note";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { AccentuationType } from "@coderline/alphatab/model/AccentuationType";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { BendType } from "@coderline/alphatab/model/BendType";
-import { BendStyle } from "@coderline/alphatab/model/BendStyle";
-import { BendPoint } from "@coderline/alphatab/model/BendPoint";
-import { BendPointSerializer } from "@coderline/alphatab/generated/model/BendPointSerializer";
-import { HarmonicType } from "@coderline/alphatab/model/HarmonicType";
-import { StaccatoType } from "@coderline/alphatab/model/StaccatoType";
-import { SlideInType } from "@coderline/alphatab/model/SlideInType";
-import { SlideOutType } from "@coderline/alphatab/model/SlideOutType";
-import { VibratoType } from "@coderline/alphatab/model/VibratoType";
-import { Fingers } from "@coderline/alphatab/model/Fingers";
-import { Duration } from "@coderline/alphatab/model/Duration";
-import { NoteAccidentalMode } from "@coderline/alphatab/model/NoteAccidentalMode";
-import { DynamicValue } from "@coderline/alphatab/model/DynamicValue";
-import { NoteOrnament } from "@coderline/alphatab/model/NoteOrnament";
-import { NoteStyle } from "@coderline/alphatab/model/Note";
-import { NoteStyleSerializer } from "@coderline/alphatab/generated/model/NoteStyleSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Note } from '@coderline/alphatab/model/Note';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { BendType } from '@coderline/alphatab/model/BendType';
+import { BendStyle } from '@coderline/alphatab/model/BendStyle';
+import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { BendPointSerializer } from '@coderline/alphatab/generated/model/BendPointSerializer';
+import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
+import { SlideInType } from '@coderline/alphatab/model/SlideInType';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { Fingers } from '@coderline/alphatab/model/Fingers';
+import { Duration } from '@coderline/alphatab/model/Duration';
+import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
+import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
+import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
+import { NoteStyle } from '@coderline/alphatab/model/Note';
+import { NoteStyleSerializer } from '@coderline/alphatab/generated/model/NoteStyleSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class NoteSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["id", "accentuated", "bendtype", "bendstyle", "iscontinuedbend", "bendpoints", "fret", "string", "showstringnumber", "octave", "tone", "percussionarticulation", "isvisible", "islefthandtapped", "ishammerpullorigin", "isslurdestination", "harmonictype", "harmonicvalue", "isghost", "isletring", "ispalmmute", "isdead", "isstaccato", "staccato", "slideintype", "slideouttype", "vibrato", "istiedestination", "lefthandfinger", "righthandfinger", "trillvalue", "trillspeed", "istrillstart", "durationpercent", "accidentalmode", "dynamics", "ornament", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'id',
+        'accentuated',
+        'bendtype',
+        'bendstyle',
+        'iscontinuedbend',
+        'bendpoints',
+        'fret',
+        'string',
+        'showstringnumber',
+        'octave',
+        'tone',
+        'percussionarticulation',
+        'isvisible',
+        'islefthandtapped',
+        'ishammerpullorigin',
+        'isslurdestination',
+        'harmonictype',
+        'harmonicvalue',
+        'isghost',
+        'isletring',
+        'ispalmmute',
+        'isdead',
+        'isstaccato',
+        'staccato',
+        'slideintype',
+        'slideouttype',
+        'vibrato',
+        'istiedestination',
+        'lefthandfinger',
+        'righthandfinger',
+        'trillvalue',
+        'trillspeed',
+        'istrillstart',
+        'durationpercent',
+        'accidentalmode',
+        'dynamics',
+        'ornament',
+        'style'
+    ]);
     public static read(obj: Note, reader: IObjectReader): void {
         reader.readRecord(NoteSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -147,8 +186,7 @@ export class NoteSerializer {
                 case 37:
                     if (r.isNullish()) {
                         obj.style = undefined;
-                    }
-                    else {
+                    } else {
                         obj.style = new NoteStyle();
                         NoteStyleSerializer.read(obj.style, r);
                     }

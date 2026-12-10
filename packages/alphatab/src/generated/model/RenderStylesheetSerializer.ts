@@ -3,27 +3,55 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { RenderStylesheet } from "@coderline/alphatab/model/RenderStylesheet";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { BracketExtendMode } from "@coderline/alphatab/model/RenderStylesheet";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { TuningDisplayMode } from "@coderline/alphatab/model/RenderStylesheet";
-import { LyricsPlacement } from "@coderline/alphatab/model/RenderStylesheet";
-import { TrackNamePolicy } from "@coderline/alphatab/model/RenderStylesheet";
-import { TrackNameMode } from "@coderline/alphatab/model/RenderStylesheet";
-import { TrackNameOrientation } from "@coderline/alphatab/model/RenderStylesheet";
-import { BarNumberDisplay } from "@coderline/alphatab/model/RenderStylesheet";
-import { ScoreStaffConfigSerializer } from "@coderline/alphatab/generated/model/ScoreStaffConfigSerializer";
-import { TabStaffConfigSerializer } from "@coderline/alphatab/generated/model/TabStaffConfigSerializer";
-import { SlashStaffConfigSerializer } from "@coderline/alphatab/generated/model/SlashStaffConfigSerializer";
-import { NumberedStaffConfigSerializer } from "@coderline/alphatab/generated/model/NumberedStaffConfigSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { RenderStylesheet } from '@coderline/alphatab/model/RenderStylesheet';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { BracketExtendMode } from '@coderline/alphatab/model/RenderStylesheet';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { TuningDisplayMode } from '@coderline/alphatab/model/RenderStylesheet';
+import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
+import { TrackNamePolicy } from '@coderline/alphatab/model/RenderStylesheet';
+import { TrackNameMode } from '@coderline/alphatab/model/RenderStylesheet';
+import { TrackNameOrientation } from '@coderline/alphatab/model/RenderStylesheet';
+import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { ScoreStaffConfigSerializer } from '@coderline/alphatab/generated/model/ScoreStaffConfigSerializer';
+import { TabStaffConfigSerializer } from '@coderline/alphatab/generated/model/TabStaffConfigSerializer';
+import { SlashStaffConfigSerializer } from '@coderline/alphatab/generated/model/SlashStaffConfigSerializer';
+import { NumberedStaffConfigSerializer } from '@coderline/alphatab/generated/model/NumberedStaffConfigSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class RenderStylesheetSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["hidedynamics", "bracketextendmode", "usesystemsignseparator", "globaldisplaytuning", "tuningdisplaymode", "lyricsplacement", "pertrackdisplaytuning", "globaldisplaychorddiagramsontop", "pertrackchorddiagramsontop", "globaldisplaychorddiagramsinscore", "singletracktracknamepolicy", "multitracktracknamepolicy", "firstsystemtracknamemode", "othersystemstracknamemode", "firstsystemtracknameorientation", "othersystemstracknameorientation", "multitrackmultibarrest", "pertrackmultibarrest", "extendbarlines", "hideemptystaves", "hideemptystavesinfirstsystem", "showsinglestaffbrackets", "barnumberdisplay", "scoreconfig", "tabconfig", "slashconfig", "numberedconfig"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'hidedynamics',
+        'bracketextendmode',
+        'usesystemsignseparator',
+        'globaldisplaytuning',
+        'tuningdisplaymode',
+        'lyricsplacement',
+        'pertrackdisplaytuning',
+        'globaldisplaychorddiagramsontop',
+        'pertrackchorddiagramsontop',
+        'globaldisplaychorddiagramsinscore',
+        'singletracktracknamepolicy',
+        'multitracktracknamepolicy',
+        'firstsystemtracknamemode',
+        'othersystemstracknamemode',
+        'firstsystemtracknameorientation',
+        'othersystemstracknameorientation',
+        'multitrackmultibarrest',
+        'pertrackmultibarrest',
+        'extendbarlines',
+        'hideemptystaves',
+        'hideemptystavesinfirstsystem',
+        'showsinglestaffbrackets',
+        'barnumberdisplay',
+        'scoreconfig',
+        'tabconfig',
+        'slashconfig',
+        'numberedconfig'
+    ]);
     public static read(obj: RenderStylesheet, reader: IObjectReader): void {
         reader.readRecord(RenderStylesheetSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -58,10 +86,16 @@ export class RenderStylesheetSerializer {
                     obj.globalDisplayChordDiagramsInScore = r.readBoolean();
                     return true;
                 case 10:
-                    obj.singleTrackTrackNamePolicy = JsonHelper.parseEnum<TrackNamePolicy>(r.readValue(), TrackNamePolicy)!;
+                    obj.singleTrackTrackNamePolicy = JsonHelper.parseEnum<TrackNamePolicy>(
+                        r.readValue(),
+                        TrackNamePolicy
+                    )!;
                     return true;
                 case 11:
-                    obj.multiTrackTrackNamePolicy = JsonHelper.parseEnum<TrackNamePolicy>(r.readValue(), TrackNamePolicy)!;
+                    obj.multiTrackTrackNamePolicy = JsonHelper.parseEnum<TrackNamePolicy>(
+                        r.readValue(),
+                        TrackNamePolicy
+                    )!;
                     return true;
                 case 12:
                     obj.firstSystemTrackNameMode = JsonHelper.parseEnum<TrackNameMode>(r.readValue(), TrackNameMode)!;
@@ -70,10 +104,16 @@ export class RenderStylesheetSerializer {
                     obj.otherSystemsTrackNameMode = JsonHelper.parseEnum<TrackNameMode>(r.readValue(), TrackNameMode)!;
                     return true;
                 case 14:
-                    obj.firstSystemTrackNameOrientation = JsonHelper.parseEnum<TrackNameOrientation>(r.readValue(), TrackNameOrientation)!;
+                    obj.firstSystemTrackNameOrientation = JsonHelper.parseEnum<TrackNameOrientation>(
+                        r.readValue(),
+                        TrackNameOrientation
+                    )!;
                     return true;
                 case 15:
-                    obj.otherSystemsTrackNameOrientation = JsonHelper.parseEnum<TrackNameOrientation>(r.readValue(), TrackNameOrientation)!;
+                    obj.otherSystemsTrackNameOrientation = JsonHelper.parseEnum<TrackNameOrientation>(
+                        r.readValue(),
+                        TrackNameOrientation
+                    )!;
                     return true;
                 case 16:
                     obj.multiTrackMultiBarRest = r.readBoolean();

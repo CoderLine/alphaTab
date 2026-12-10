@@ -4,181 +4,181 @@
 // the code is regenerated.
 // </auto-generated>
 /** @target web */
-import { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
-import { CoreSettings } from "@coderline/alphatab/CoreSettings";
-import { CoreSettingsSerializer } from "@coderline/alphatab/generated/CoreSettingsSerializer";
-import { FontFileFormat } from "@coderline/alphatab/CoreSettings";
-import { LogLevel } from "@coderline/alphatab/LogLevel";
-import { DisplaySettings } from "@coderline/alphatab/DisplaySettings";
-import { DisplaySettingsSerializer } from "@coderline/alphatab/generated/DisplaySettingsSerializer";
-import { LayoutMode } from "@coderline/alphatab/LayoutMode";
-import { RenderingResources } from "@coderline/alphatab/RenderingResources";
-import { EngravingStemInfo } from "@coderline/alphatab/EngravingSettings";
-import { EngravingStemInfoSerializer } from "@coderline/alphatab/generated/EngravingStemInfoSerializer";
-import { EngravingSettings } from "@coderline/alphatab/EngravingSettings";
-import { EngravingSettingsSerializer } from "@coderline/alphatab/generated/EngravingSettingsSerializer";
-import { MusicFontSymbol } from "@coderline/alphatab/model/MusicFontSymbol";
-import { Duration } from "@coderline/alphatab/model/Duration";
-import { ExporterSettings } from "@coderline/alphatab/ExporterSettings";
-import { ExporterSettingsSerializer } from "@coderline/alphatab/generated/ExporterSettingsSerializer";
-import { ImporterSettings } from "@coderline/alphatab/ImporterSettings";
-import { ImporterSettingsSerializer } from "@coderline/alphatab/generated/ImporterSettingsSerializer";
-import { NotationSettings } from "@coderline/alphatab/NotationSettings";
-import { NotationSettingsSerializer } from "@coderline/alphatab/generated/NotationSettingsSerializer";
-import { NotationMode } from "@coderline/alphatab/NotationSettings";
-import { FingeringMode } from "@coderline/alphatab/NotationSettings";
-import { NotationElement } from "@coderline/alphatab/NotationSettings";
-import { TabRhythmMode } from "@coderline/alphatab/NotationSettings";
-import { VibratoPlaybackSettings } from "@coderline/alphatab/PlayerSettings";
-import { VibratoPlaybackSettingsSerializer } from "@coderline/alphatab/generated/VibratoPlaybackSettingsSerializer";
-import { SlidePlaybackSettings } from "@coderline/alphatab/PlayerSettings";
-import { SlidePlaybackSettingsSerializer } from "@coderline/alphatab/generated/SlidePlaybackSettingsSerializer";
-import { PlayerSettings } from "@coderline/alphatab/PlayerSettings";
-import { PlayerSettingsSerializer } from "@coderline/alphatab/generated/PlayerSettingsSerializer";
-import { PlayerOutputMode } from "@coderline/alphatab/PlayerSettings";
-import { PlayerMode } from "@coderline/alphatab/PlayerSettings";
-import { ScrollMode } from "@coderline/alphatab/PlayerSettings";
-import { RenderingResourcesSerializer } from "@coderline/alphatab/generated/RenderingResourcesSerializer";
-import { Font } from "@coderline/alphatab/model/Font";
-import { FontStyle } from "@coderline/alphatab/model/Font";
-import { FontWeight } from "@coderline/alphatab/model/Font";
-import { Color } from "@coderline/alphatab/model/Color";
-import { Settings } from "@coderline/alphatab/Settings";
-import { SettingsSerializer } from "@coderline/alphatab/generated/SettingsSerializer";
-import { SyncPointData } from "@coderline/alphatab/model/Automation";
-import { SyncPointDataSerializer } from "@coderline/alphatab/generated/model/SyncPointDataSerializer";
-import { Automation } from "@coderline/alphatab/model/Automation";
-import { AutomationSerializer } from "@coderline/alphatab/generated/model/AutomationSerializer";
-import { AutomationType } from "@coderline/alphatab/model/Automation";
-import { BackingTrack } from "@coderline/alphatab/model/BackingTrack";
-import { BackingTrackSerializer } from "@coderline/alphatab/generated/model/BackingTrackSerializer";
-import { SustainPedalMarker } from "@coderline/alphatab/model/Bar";
-import { SustainPedalMarkerSerializer } from "@coderline/alphatab/generated/model/SustainPedalMarkerSerializer";
-import { SustainPedalMarkerType } from "@coderline/alphatab/model/Bar";
-import { BarStyle } from "@coderline/alphatab/model/Bar";
-import { BarStyleSerializer } from "@coderline/alphatab/generated/model/BarStyleSerializer";
-import { BarSubElement } from "@coderline/alphatab/model/Bar";
-import { Bar } from "@coderline/alphatab/model/Bar";
-import { BarSerializer } from "@coderline/alphatab/generated/model/BarSerializer";
-import { Clef } from "@coderline/alphatab/model/Clef";
-import { Ottavia } from "@coderline/alphatab/model/Ottavia";
-import { Voice } from "@coderline/alphatab/model/Voice";
-import { SimileMark } from "@coderline/alphatab/model/SimileMark";
-import { BarLineStyle } from "@coderline/alphatab/model/Bar";
-import { KeySignature } from "@coderline/alphatab/model/KeySignature";
-import { KeySignatureType } from "@coderline/alphatab/model/KeySignatureType";
-import { ScoreBarOverride } from "@coderline/alphatab/model/BarOverrides";
-import { TabBarOverride } from "@coderline/alphatab/model/BarOverrides";
-import { SlashBarOverride } from "@coderline/alphatab/model/BarOverrides";
-import { NumberedBarOverride } from "@coderline/alphatab/model/BarOverrides";
-import { ScoreBarOverrideSerializer } from "@coderline/alphatab/generated/model/ScoreBarOverrideSerializer";
-import { ElementDisplay } from "@coderline/alphatab/model/ElementDisplay";
-import { BarNumberDisplay } from "@coderline/alphatab/model/RenderStylesheet";
-import { TabBarOverrideSerializer } from "@coderline/alphatab/generated/model/TabBarOverrideSerializer";
-import { SlashBarOverrideSerializer } from "@coderline/alphatab/generated/model/SlashBarOverrideSerializer";
-import { NumberedBarOverrideSerializer } from "@coderline/alphatab/generated/model/NumberedBarOverrideSerializer";
-import { BeatStyle } from "@coderline/alphatab/model/Beat";
-import { BeatStyleSerializer } from "@coderline/alphatab/generated/model/BeatStyleSerializer";
-import { BeatSubElement } from "@coderline/alphatab/model/Beat";
-import { Beat } from "@coderline/alphatab/model/Beat";
-import { BeatSerializer } from "@coderline/alphatab/generated/model/BeatSerializer";
-import { Note } from "@coderline/alphatab/model/Note";
-import { BendStyle } from "@coderline/alphatab/model/BendStyle";
-import { FadeType } from "@coderline/alphatab/model/FadeType";
-import { BrushType } from "@coderline/alphatab/model/BrushType";
-import { WhammyType } from "@coderline/alphatab/model/WhammyType";
-import { BendPoint } from "@coderline/alphatab/model/BendPoint";
-import { VibratoType } from "@coderline/alphatab/model/VibratoType";
-import { GraceType } from "@coderline/alphatab/model/GraceType";
-import { PickStroke } from "@coderline/alphatab/model/PickStroke";
-import { TremoloPickingEffect } from "@coderline/alphatab/model/TremoloPickingEffect";
-import { CrescendoType } from "@coderline/alphatab/model/CrescendoType";
-import { GolpeType } from "@coderline/alphatab/model/GolpeType";
-import { DynamicValue } from "@coderline/alphatab/model/DynamicValue";
-import { BeamDirection } from "@coderline/alphatab/rendering/utils/BeamDirection";
-import { BeatBeamingMode } from "@coderline/alphatab/model/Beat";
-import { WahPedal } from "@coderline/alphatab/model/WahPedal";
-import { BarreShape } from "@coderline/alphatab/model/BarreShape";
-import { Rasgueado } from "@coderline/alphatab/model/Rasgueado";
-import { BendPointSerializer } from "@coderline/alphatab/generated/model/BendPointSerializer";
-import { Chord } from "@coderline/alphatab/model/Chord";
-import { ChordSerializer } from "@coderline/alphatab/generated/model/ChordSerializer";
-import { ElementDisplaySerializer } from "@coderline/alphatab/generated/model/ElementDisplaySerializer";
-import { StaffPlacement } from "@coderline/alphatab/model/ElementDisplay";
-import { SystemDisplay } from "@coderline/alphatab/model/ElementDisplay";
-import { Fermata } from "@coderline/alphatab/model/Fermata";
-import { FermataSerializer } from "@coderline/alphatab/generated/model/FermataSerializer";
-import { FermataType } from "@coderline/alphatab/model/Fermata";
-import { InstrumentArticulation } from "@coderline/alphatab/model/InstrumentArticulation";
-import { InstrumentArticulationSerializer } from "@coderline/alphatab/generated/model/InstrumentArticulationSerializer";
-import { TechniqueSymbolPlacement } from "@coderline/alphatab/model/InstrumentArticulation";
-import { Lyrics } from "@coderline/alphatab/model/Lyrics";
-import { LyricsSerializer } from "@coderline/alphatab/generated/model/LyricsSerializer";
-import { BeamingRules } from "@coderline/alphatab/model/MasterBar";
-import { BeamingRulesSerializer } from "@coderline/alphatab/generated/model/BeamingRulesSerializer";
-import { MasterBar } from "@coderline/alphatab/model/MasterBar";
-import { MasterBarSerializer } from "@coderline/alphatab/generated/model/MasterBarSerializer";
-import { TripletFeel } from "@coderline/alphatab/model/TripletFeel";
-import { Section } from "@coderline/alphatab/model/Section";
-import { Direction } from "@coderline/alphatab/model/Direction";
-import { NoteStyle } from "@coderline/alphatab/model/Note";
-import { NoteStyleSerializer } from "@coderline/alphatab/generated/model/NoteStyleSerializer";
-import { NoteSubElement } from "@coderline/alphatab/model/Note";
-import { NoteSerializer } from "@coderline/alphatab/generated/model/NoteSerializer";
-import { AccentuationType } from "@coderline/alphatab/model/AccentuationType";
-import { BendType } from "@coderline/alphatab/model/BendType";
-import { HarmonicType } from "@coderline/alphatab/model/HarmonicType";
-import { StaccatoType } from "@coderline/alphatab/model/StaccatoType";
-import { SlideInType } from "@coderline/alphatab/model/SlideInType";
-import { SlideOutType } from "@coderline/alphatab/model/SlideOutType";
-import { Fingers } from "@coderline/alphatab/model/Fingers";
-import { NoteAccidentalMode } from "@coderline/alphatab/model/NoteAccidentalMode";
-import { NoteOrnament } from "@coderline/alphatab/model/NoteOrnament";
-import { PlaybackInformation } from "@coderline/alphatab/model/PlaybackInformation";
-import { PlaybackInformationSerializer } from "@coderline/alphatab/generated/model/PlaybackInformationSerializer";
-import { RenderStylesheet } from "@coderline/alphatab/model/RenderStylesheet";
-import { RenderStylesheetSerializer } from "@coderline/alphatab/generated/model/RenderStylesheetSerializer";
-import { BracketExtendMode } from "@coderline/alphatab/model/RenderStylesheet";
-import { TuningDisplayMode } from "@coderline/alphatab/model/RenderStylesheet";
-import { LyricsPlacement } from "@coderline/alphatab/model/RenderStylesheet";
-import { TrackNamePolicy } from "@coderline/alphatab/model/RenderStylesheet";
-import { TrackNameMode } from "@coderline/alphatab/model/RenderStylesheet";
-import { TrackNameOrientation } from "@coderline/alphatab/model/RenderStylesheet";
-import { ScoreStaffConfig } from "@coderline/alphatab/model/StaffConfigs";
-import { TabStaffConfig } from "@coderline/alphatab/model/StaffConfigs";
-import { SlashStaffConfig } from "@coderline/alphatab/model/StaffConfigs";
-import { NumberedStaffConfig } from "@coderline/alphatab/model/StaffConfigs";
-import { HeaderFooterStyle } from "@coderline/alphatab/model/Score";
-import { HeaderFooterStyleSerializer } from "@coderline/alphatab/generated/model/HeaderFooterStyleSerializer";
-import { TextAlign } from "@coderline/alphatab/platform/ICanvas";
-import { ScoreStyle } from "@coderline/alphatab/model/Score";
-import { ScoreStyleSerializer } from "@coderline/alphatab/generated/model/ScoreStyleSerializer";
-import { ScoreSubElement } from "@coderline/alphatab/model/Score";
-import { Score } from "@coderline/alphatab/model/Score";
-import { ScoreSerializer } from "@coderline/alphatab/generated/model/ScoreSerializer";
-import { Track } from "@coderline/alphatab/model/Track";
-import { SectionSerializer } from "@coderline/alphatab/generated/model/SectionSerializer";
-import { Staff } from "@coderline/alphatab/model/Staff";
-import { StaffSerializer } from "@coderline/alphatab/generated/model/StaffSerializer";
-import { Tuning } from "@coderline/alphatab/model/Tuning";
-import { ScoreStaffConfigSerializer } from "@coderline/alphatab/generated/model/ScoreStaffConfigSerializer";
-import { TabStaffConfigSerializer } from "@coderline/alphatab/generated/model/TabStaffConfigSerializer";
-import { SlashStaffConfigSerializer } from "@coderline/alphatab/generated/model/SlashStaffConfigSerializer";
-import { NumberedStaffConfigSerializer } from "@coderline/alphatab/generated/model/NumberedStaffConfigSerializer";
-import { NumberedNoteMode } from "@coderline/alphatab/model/StaffConfigs";
-import { TrackStyle } from "@coderline/alphatab/model/Track";
-import { TrackStyleSerializer } from "@coderline/alphatab/generated/model/TrackStyleSerializer";
-import { TrackSubElement } from "@coderline/alphatab/model/Track";
-import { TrackSerializer } from "@coderline/alphatab/generated/model/TrackSerializer";
-import { TremoloPickingEffectSerializer } from "@coderline/alphatab/generated/model/TremoloPickingEffectSerializer";
-import { TremoloPickingStyle } from "@coderline/alphatab/model/TremoloPickingEffect";
-import { TuningSerializer } from "@coderline/alphatab/generated/model/TuningSerializer";
-import { SpelledPitch } from "@coderline/alphatab/model/SpelledPitch";
-import { VoiceStyle } from "@coderline/alphatab/model/Voice";
-import { VoiceStyleSerializer } from "@coderline/alphatab/generated/model/VoiceStyleSerializer";
-import { VoiceSubElement } from "@coderline/alphatab/model/Voice";
-import { VoiceSerializer } from "@coderline/alphatab/generated/model/VoiceSerializer";
+import { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
+import { CoreSettings } from '@coderline/alphatab/CoreSettings';
+import { CoreSettingsSerializer } from '@coderline/alphatab/generated/CoreSettingsSerializer';
+import { FontFileFormat } from '@coderline/alphatab/CoreSettings';
+import { LogLevel } from '@coderline/alphatab/LogLevel';
+import { DisplaySettings } from '@coderline/alphatab/DisplaySettings';
+import { DisplaySettingsSerializer } from '@coderline/alphatab/generated/DisplaySettingsSerializer';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
+import { RenderingResources } from '@coderline/alphatab/RenderingResources';
+import { EngravingStemInfo } from '@coderline/alphatab/EngravingSettings';
+import { EngravingStemInfoSerializer } from '@coderline/alphatab/generated/EngravingStemInfoSerializer';
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
+import { EngravingSettingsSerializer } from '@coderline/alphatab/generated/EngravingSettingsSerializer';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { Duration } from '@coderline/alphatab/model/Duration';
+import { ExporterSettings } from '@coderline/alphatab/ExporterSettings';
+import { ExporterSettingsSerializer } from '@coderline/alphatab/generated/ExporterSettingsSerializer';
+import { ImporterSettings } from '@coderline/alphatab/ImporterSettings';
+import { ImporterSettingsSerializer } from '@coderline/alphatab/generated/ImporterSettingsSerializer';
+import { NotationSettings } from '@coderline/alphatab/NotationSettings';
+import { NotationSettingsSerializer } from '@coderline/alphatab/generated/NotationSettingsSerializer';
+import { NotationMode } from '@coderline/alphatab/NotationSettings';
+import { FingeringMode } from '@coderline/alphatab/NotationSettings';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
+import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import { VibratoPlaybackSettings } from '@coderline/alphatab/PlayerSettings';
+import { VibratoPlaybackSettingsSerializer } from '@coderline/alphatab/generated/VibratoPlaybackSettingsSerializer';
+import { SlidePlaybackSettings } from '@coderline/alphatab/PlayerSettings';
+import { SlidePlaybackSettingsSerializer } from '@coderline/alphatab/generated/SlidePlaybackSettingsSerializer';
+import { PlayerSettings } from '@coderline/alphatab/PlayerSettings';
+import { PlayerSettingsSerializer } from '@coderline/alphatab/generated/PlayerSettingsSerializer';
+import { PlayerOutputMode } from '@coderline/alphatab/PlayerSettings';
+import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
+import { ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { RenderingResourcesSerializer } from '@coderline/alphatab/generated/RenderingResourcesSerializer';
+import { Font } from '@coderline/alphatab/model/Font';
+import { FontStyle } from '@coderline/alphatab/model/Font';
+import { FontWeight } from '@coderline/alphatab/model/Font';
+import { Color } from '@coderline/alphatab/model/Color';
+import { Settings } from '@coderline/alphatab/Settings';
+import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
+import { SyncPointData } from '@coderline/alphatab/model/Automation';
+import { SyncPointDataSerializer } from '@coderline/alphatab/generated/model/SyncPointDataSerializer';
+import { Automation } from '@coderline/alphatab/model/Automation';
+import { AutomationSerializer } from '@coderline/alphatab/generated/model/AutomationSerializer';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
+import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import { BackingTrackSerializer } from '@coderline/alphatab/generated/model/BackingTrackSerializer';
+import { SustainPedalMarker } from '@coderline/alphatab/model/Bar';
+import { SustainPedalMarkerSerializer } from '@coderline/alphatab/generated/model/SustainPedalMarkerSerializer';
+import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
+import { BarStyle } from '@coderline/alphatab/model/Bar';
+import { BarStyleSerializer } from '@coderline/alphatab/generated/model/BarStyleSerializer';
+import { BarSubElement } from '@coderline/alphatab/model/Bar';
+import { Bar } from '@coderline/alphatab/model/Bar';
+import { BarSerializer } from '@coderline/alphatab/generated/model/BarSerializer';
+import { Clef } from '@coderline/alphatab/model/Clef';
+import { Ottavia } from '@coderline/alphatab/model/Ottavia';
+import { Voice } from '@coderline/alphatab/model/Voice';
+import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { BarLineStyle } from '@coderline/alphatab/model/Bar';
+import { KeySignature } from '@coderline/alphatab/model/KeySignature';
+import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
+import { ScoreBarOverride } from '@coderline/alphatab/model/BarOverrides';
+import { TabBarOverride } from '@coderline/alphatab/model/BarOverrides';
+import { SlashBarOverride } from '@coderline/alphatab/model/BarOverrides';
+import { NumberedBarOverride } from '@coderline/alphatab/model/BarOverrides';
+import { ScoreBarOverrideSerializer } from '@coderline/alphatab/generated/model/ScoreBarOverrideSerializer';
+import { ElementDisplay } from '@coderline/alphatab/model/ElementDisplay';
+import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { TabBarOverrideSerializer } from '@coderline/alphatab/generated/model/TabBarOverrideSerializer';
+import { SlashBarOverrideSerializer } from '@coderline/alphatab/generated/model/SlashBarOverrideSerializer';
+import { NumberedBarOverrideSerializer } from '@coderline/alphatab/generated/model/NumberedBarOverrideSerializer';
+import { BeatStyle } from '@coderline/alphatab/model/Beat';
+import { BeatStyleSerializer } from '@coderline/alphatab/generated/model/BeatStyleSerializer';
+import { BeatSubElement } from '@coderline/alphatab/model/Beat';
+import { Beat } from '@coderline/alphatab/model/Beat';
+import { BeatSerializer } from '@coderline/alphatab/generated/model/BeatSerializer';
+import { Note } from '@coderline/alphatab/model/Note';
+import { BendStyle } from '@coderline/alphatab/model/BendStyle';
+import { FadeType } from '@coderline/alphatab/model/FadeType';
+import { BrushType } from '@coderline/alphatab/model/BrushType';
+import { WhammyType } from '@coderline/alphatab/model/WhammyType';
+import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { PickStroke } from '@coderline/alphatab/model/PickStroke';
+import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEffect';
+import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
+import { GolpeType } from '@coderline/alphatab/model/GolpeType';
+import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
+import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
+import { BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { WahPedal } from '@coderline/alphatab/model/WahPedal';
+import { BarreShape } from '@coderline/alphatab/model/BarreShape';
+import { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
+import { BendPointSerializer } from '@coderline/alphatab/generated/model/BendPointSerializer';
+import { Chord } from '@coderline/alphatab/model/Chord';
+import { ChordSerializer } from '@coderline/alphatab/generated/model/ChordSerializer';
+import { ElementDisplaySerializer } from '@coderline/alphatab/generated/model/ElementDisplaySerializer';
+import { StaffPlacement } from '@coderline/alphatab/model/ElementDisplay';
+import { SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
+import { Fermata } from '@coderline/alphatab/model/Fermata';
+import { FermataSerializer } from '@coderline/alphatab/generated/model/FermataSerializer';
+import { FermataType } from '@coderline/alphatab/model/Fermata';
+import { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
+import { InstrumentArticulationSerializer } from '@coderline/alphatab/generated/model/InstrumentArticulationSerializer';
+import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsSerializer } from '@coderline/alphatab/generated/model/LyricsSerializer';
+import { BeamingRules } from '@coderline/alphatab/model/MasterBar';
+import { BeamingRulesSerializer } from '@coderline/alphatab/generated/model/BeamingRulesSerializer';
+import { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import { MasterBarSerializer } from '@coderline/alphatab/generated/model/MasterBarSerializer';
+import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
+import { Section } from '@coderline/alphatab/model/Section';
+import { Direction } from '@coderline/alphatab/model/Direction';
+import { NoteStyle } from '@coderline/alphatab/model/Note';
+import { NoteStyleSerializer } from '@coderline/alphatab/generated/model/NoteStyleSerializer';
+import { NoteSubElement } from '@coderline/alphatab/model/Note';
+import { NoteSerializer } from '@coderline/alphatab/generated/model/NoteSerializer';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
+import { BendType } from '@coderline/alphatab/model/BendType';
+import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
+import { SlideInType } from '@coderline/alphatab/model/SlideInType';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { Fingers } from '@coderline/alphatab/model/Fingers';
+import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
+import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
+import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
+import { PlaybackInformationSerializer } from '@coderline/alphatab/generated/model/PlaybackInformationSerializer';
+import { RenderStylesheet } from '@coderline/alphatab/model/RenderStylesheet';
+import { RenderStylesheetSerializer } from '@coderline/alphatab/generated/model/RenderStylesheetSerializer';
+import { BracketExtendMode } from '@coderline/alphatab/model/RenderStylesheet';
+import { TuningDisplayMode } from '@coderline/alphatab/model/RenderStylesheet';
+import { LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
+import { TrackNamePolicy } from '@coderline/alphatab/model/RenderStylesheet';
+import { TrackNameMode } from '@coderline/alphatab/model/RenderStylesheet';
+import { TrackNameOrientation } from '@coderline/alphatab/model/RenderStylesheet';
+import { ScoreStaffConfig } from '@coderline/alphatab/model/StaffConfigs';
+import { TabStaffConfig } from '@coderline/alphatab/model/StaffConfigs';
+import { SlashStaffConfig } from '@coderline/alphatab/model/StaffConfigs';
+import { NumberedStaffConfig } from '@coderline/alphatab/model/StaffConfigs';
+import { HeaderFooterStyle } from '@coderline/alphatab/model/Score';
+import { HeaderFooterStyleSerializer } from '@coderline/alphatab/generated/model/HeaderFooterStyleSerializer';
+import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
+import { ScoreStyle } from '@coderline/alphatab/model/Score';
+import { ScoreStyleSerializer } from '@coderline/alphatab/generated/model/ScoreStyleSerializer';
+import { ScoreSubElement } from '@coderline/alphatab/model/Score';
+import { Score } from '@coderline/alphatab/model/Score';
+import { ScoreSerializer } from '@coderline/alphatab/generated/model/ScoreSerializer';
+import { Track } from '@coderline/alphatab/model/Track';
+import { SectionSerializer } from '@coderline/alphatab/generated/model/SectionSerializer';
+import { Staff } from '@coderline/alphatab/model/Staff';
+import { StaffSerializer } from '@coderline/alphatab/generated/model/StaffSerializer';
+import { Tuning } from '@coderline/alphatab/model/Tuning';
+import { ScoreStaffConfigSerializer } from '@coderline/alphatab/generated/model/ScoreStaffConfigSerializer';
+import { TabStaffConfigSerializer } from '@coderline/alphatab/generated/model/TabStaffConfigSerializer';
+import { SlashStaffConfigSerializer } from '@coderline/alphatab/generated/model/SlashStaffConfigSerializer';
+import { NumberedStaffConfigSerializer } from '@coderline/alphatab/generated/model/NumberedStaffConfigSerializer';
+import { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
+import { TrackStyle } from '@coderline/alphatab/model/Track';
+import { TrackStyleSerializer } from '@coderline/alphatab/generated/model/TrackStyleSerializer';
+import { TrackSubElement } from '@coderline/alphatab/model/Track';
+import { TrackSerializer } from '@coderline/alphatab/generated/model/TrackSerializer';
+import { TremoloPickingEffectSerializer } from '@coderline/alphatab/generated/model/TremoloPickingEffectSerializer';
+import { TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
+import { TuningSerializer } from '@coderline/alphatab/generated/model/TuningSerializer';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
+import { VoiceStyle } from '@coderline/alphatab/model/Voice';
+import { VoiceStyleSerializer } from '@coderline/alphatab/generated/model/VoiceStyleSerializer';
+import { VoiceSubElement } from '@coderline/alphatab/model/Voice';
+import { VoiceSerializer } from '@coderline/alphatab/generated/model/VoiceSerializer';
 /**
  * Fills every serialized property with a value other than its default.
  */
@@ -195,62 +195,447 @@ export interface SerializerFillCase {
 }
 export class SerializerFill {
     public static readonly cases: SerializerFillCase[] = [
-        { name: 'CoreSettings', write: (o: unknown, w: IObjectWriter) => CoreSettingsSerializer.write(o as CoreSettings, w), read: (o: unknown, r: IObjectReader) => CoreSettingsSerializer.read(o as CoreSettings, r), fromJson: (o: unknown, r: IObjectReader) => CoreSettingsSerializer.readFlexible(o as CoreSettings, r), create: () => new CoreSettings() as unknown, fill: (o: unknown) => SerializerFill.fillCoreSettings(o as CoreSettings) },
-        { name: 'DisplaySettings', write: (o: unknown, w: IObjectWriter) => DisplaySettingsSerializer.write(o as DisplaySettings, w), read: (o: unknown, r: IObjectReader) => DisplaySettingsSerializer.read(o as DisplaySettings, r), fromJson: (o: unknown, r: IObjectReader) => DisplaySettingsSerializer.readFlexible(o as DisplaySettings, r), create: () => new DisplaySettings() as unknown, fill: (o: unknown) => SerializerFill.fillDisplaySettings(o as DisplaySettings) },
-        { name: 'EngravingStemInfo', write: (o: unknown, w: IObjectWriter) => EngravingStemInfoSerializer.write(o as EngravingStemInfo, w), read: (o: unknown, r: IObjectReader) => EngravingStemInfoSerializer.read(o as EngravingStemInfo, r), fromJson: (o: unknown, r: IObjectReader) => EngravingStemInfoSerializer.readFlexible(o as EngravingStemInfo, r), create: () => new EngravingStemInfo() as unknown, fill: (o: unknown) => SerializerFill.fillEngravingStemInfo(o as EngravingStemInfo) },
-        { name: 'EngravingSettings', write: (o: unknown, w: IObjectWriter) => EngravingSettingsSerializer.write(o as EngravingSettings, w), read: (o: unknown, r: IObjectReader) => EngravingSettingsSerializer.read(o as EngravingSettings, r), fromJson: (o: unknown, r: IObjectReader) => EngravingSettingsSerializer.readFlexible(o as EngravingSettings, r), create: () => new EngravingSettings() as unknown, fill: (o: unknown) => SerializerFill.fillEngravingSettings(o as EngravingSettings) },
-        { name: 'ExporterSettings', write: (o: unknown, w: IObjectWriter) => ExporterSettingsSerializer.write(o as ExporterSettings, w), read: (o: unknown, r: IObjectReader) => ExporterSettingsSerializer.read(o as ExporterSettings, r), fromJson: (o: unknown, r: IObjectReader) => ExporterSettingsSerializer.readFlexible(o as ExporterSettings, r), create: () => new ExporterSettings() as unknown, fill: (o: unknown) => SerializerFill.fillExporterSettings(o as ExporterSettings) },
-        { name: 'ImporterSettings', write: (o: unknown, w: IObjectWriter) => ImporterSettingsSerializer.write(o as ImporterSettings, w), read: (o: unknown, r: IObjectReader) => ImporterSettingsSerializer.read(o as ImporterSettings, r), fromJson: (o: unknown, r: IObjectReader) => ImporterSettingsSerializer.readFlexible(o as ImporterSettings, r), create: () => new ImporterSettings() as unknown, fill: (o: unknown) => SerializerFill.fillImporterSettings(o as ImporterSettings) },
-        { name: 'NotationSettings', write: (o: unknown, w: IObjectWriter) => NotationSettingsSerializer.write(o as NotationSettings, w), read: (o: unknown, r: IObjectReader) => NotationSettingsSerializer.read(o as NotationSettings, r), fromJson: (o: unknown, r: IObjectReader) => NotationSettingsSerializer.readFlexible(o as NotationSettings, r), create: () => new NotationSettings() as unknown, fill: (o: unknown) => SerializerFill.fillNotationSettings(o as NotationSettings) },
-        { name: 'VibratoPlaybackSettings', write: (o: unknown, w: IObjectWriter) => VibratoPlaybackSettingsSerializer.write(o as VibratoPlaybackSettings, w), read: (o: unknown, r: IObjectReader) => VibratoPlaybackSettingsSerializer.read(o as VibratoPlaybackSettings, r), fromJson: (o: unknown, r: IObjectReader) => VibratoPlaybackSettingsSerializer.readFlexible(o as VibratoPlaybackSettings, r), create: () => new VibratoPlaybackSettings() as unknown, fill: (o: unknown) => SerializerFill.fillVibratoPlaybackSettings(o as VibratoPlaybackSettings) },
-        { name: 'SlidePlaybackSettings', write: (o: unknown, w: IObjectWriter) => SlidePlaybackSettingsSerializer.write(o as SlidePlaybackSettings, w), read: (o: unknown, r: IObjectReader) => SlidePlaybackSettingsSerializer.read(o as SlidePlaybackSettings, r), fromJson: (o: unknown, r: IObjectReader) => SlidePlaybackSettingsSerializer.readFlexible(o as SlidePlaybackSettings, r), create: () => new SlidePlaybackSettings() as unknown, fill: (o: unknown) => SerializerFill.fillSlidePlaybackSettings(o as SlidePlaybackSettings) },
-        { name: 'PlayerSettings', write: (o: unknown, w: IObjectWriter) => PlayerSettingsSerializer.write(o as PlayerSettings, w), read: (o: unknown, r: IObjectReader) => PlayerSettingsSerializer.read(o as PlayerSettings, r), fromJson: (o: unknown, r: IObjectReader) => PlayerSettingsSerializer.readFlexible(o as PlayerSettings, r), create: () => new PlayerSettings() as unknown, fill: (o: unknown) => SerializerFill.fillPlayerSettings(o as PlayerSettings) },
-        { name: 'RenderingResources', write: (o: unknown, w: IObjectWriter) => RenderingResourcesSerializer.write(o as RenderingResources, w), read: (o: unknown, r: IObjectReader) => RenderingResourcesSerializer.read(o as RenderingResources, r), fromJson: (o: unknown, r: IObjectReader) => RenderingResourcesSerializer.readFlexible(o as RenderingResources, r), create: () => new RenderingResources() as unknown, fill: (o: unknown) => SerializerFill.fillRenderingResources(o as RenderingResources) },
-        { name: 'Settings', write: (o: unknown, w: IObjectWriter) => SettingsSerializer.write(o as Settings, w), read: (o: unknown, r: IObjectReader) => SettingsSerializer.read(o as Settings, r), fromJson: (o: unknown, r: IObjectReader) => SettingsSerializer.readFlexible(o as Settings, r), create: () => new Settings() as unknown, fill: (o: unknown) => SerializerFill.fillSettings(o as Settings) },
-        { name: 'SyncPointData', write: (o: unknown, w: IObjectWriter) => SyncPointDataSerializer.write(o as SyncPointData, w), read: (o: unknown, r: IObjectReader) => SyncPointDataSerializer.read(o as SyncPointData, r), fromJson: (o: unknown, r: IObjectReader) => SyncPointDataSerializer.read(o as SyncPointData, r), create: () => new SyncPointData() as unknown, fill: (o: unknown) => SerializerFill.fillSyncPointData(o as SyncPointData) },
-        { name: 'Automation', write: (o: unknown, w: IObjectWriter) => AutomationSerializer.write(o as Automation, w), read: (o: unknown, r: IObjectReader) => AutomationSerializer.read(o as Automation, r), fromJson: (o: unknown, r: IObjectReader) => AutomationSerializer.read(o as Automation, r), create: () => new Automation() as unknown, fill: (o: unknown) => SerializerFill.fillAutomation(o as Automation) },
-        { name: 'BackingTrack', write: (o: unknown, w: IObjectWriter) => BackingTrackSerializer.write(o as BackingTrack, w), read: (o: unknown, r: IObjectReader) => BackingTrackSerializer.read(o as BackingTrack, r), fromJson: (o: unknown, r: IObjectReader) => BackingTrackSerializer.read(o as BackingTrack, r), create: () => new BackingTrack() as unknown, fill: (o: unknown) => SerializerFill.fillBackingTrack(o as BackingTrack) },
-        { name: 'SustainPedalMarker', write: (o: unknown, w: IObjectWriter) => SustainPedalMarkerSerializer.write(o as SustainPedalMarker, w), read: (o: unknown, r: IObjectReader) => SustainPedalMarkerSerializer.read(o as SustainPedalMarker, r), fromJson: (o: unknown, r: IObjectReader) => SustainPedalMarkerSerializer.read(o as SustainPedalMarker, r), create: () => new SustainPedalMarker() as unknown, fill: (o: unknown) => SerializerFill.fillSustainPedalMarker(o as SustainPedalMarker) },
-        { name: 'BarStyle', write: (o: unknown, w: IObjectWriter) => BarStyleSerializer.write(o as BarStyle, w), read: (o: unknown, r: IObjectReader) => BarStyleSerializer.read(o as BarStyle, r), fromJson: (o: unknown, r: IObjectReader) => BarStyleSerializer.read(o as BarStyle, r), create: () => new BarStyle() as unknown, fill: (o: unknown) => SerializerFill.fillBarStyle(o as BarStyle) },
-        { name: 'Bar', write: (o: unknown, w: IObjectWriter) => BarSerializer.write(o as Bar, w), read: (o: unknown, r: IObjectReader) => BarSerializer.read(o as Bar, r), fromJson: (o: unknown, r: IObjectReader) => BarSerializer.read(o as Bar, r), create: () => new Bar() as unknown, fill: (o: unknown) => SerializerFill.fillBar(o as Bar) },
-        { name: 'ScoreBarOverride', write: (o: unknown, w: IObjectWriter) => ScoreBarOverrideSerializer.write(o as ScoreBarOverride, w), read: (o: unknown, r: IObjectReader) => ScoreBarOverrideSerializer.read(o as ScoreBarOverride, r), fromJson: (o: unknown, r: IObjectReader) => ScoreBarOverrideSerializer.readFlexible(o as ScoreBarOverride, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillScoreBarOverride(o as ScoreBarOverride) },
-        { name: 'TabBarOverride', write: (o: unknown, w: IObjectWriter) => TabBarOverrideSerializer.write(o as TabBarOverride, w), read: (o: unknown, r: IObjectReader) => TabBarOverrideSerializer.read(o as TabBarOverride, r), fromJson: (o: unknown, r: IObjectReader) => TabBarOverrideSerializer.readFlexible(o as TabBarOverride, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillTabBarOverride(o as TabBarOverride) },
-        { name: 'SlashBarOverride', write: (o: unknown, w: IObjectWriter) => SlashBarOverrideSerializer.write(o as SlashBarOverride, w), read: (o: unknown, r: IObjectReader) => SlashBarOverrideSerializer.read(o as SlashBarOverride, r), fromJson: (o: unknown, r: IObjectReader) => SlashBarOverrideSerializer.readFlexible(o as SlashBarOverride, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillSlashBarOverride(o as SlashBarOverride) },
-        { name: 'NumberedBarOverride', write: (o: unknown, w: IObjectWriter) => NumberedBarOverrideSerializer.write(o as NumberedBarOverride, w), read: (o: unknown, r: IObjectReader) => NumberedBarOverrideSerializer.read(o as NumberedBarOverride, r), fromJson: (o: unknown, r: IObjectReader) => NumberedBarOverrideSerializer.readFlexible(o as NumberedBarOverride, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillNumberedBarOverride(o as NumberedBarOverride) },
-        { name: 'BeatStyle', write: (o: unknown, w: IObjectWriter) => BeatStyleSerializer.write(o as BeatStyle, w), read: (o: unknown, r: IObjectReader) => BeatStyleSerializer.read(o as BeatStyle, r), fromJson: (o: unknown, r: IObjectReader) => BeatStyleSerializer.read(o as BeatStyle, r), create: () => new BeatStyle() as unknown, fill: (o: unknown) => SerializerFill.fillBeatStyle(o as BeatStyle) },
-        { name: 'Beat', write: (o: unknown, w: IObjectWriter) => BeatSerializer.write(o as Beat, w), read: (o: unknown, r: IObjectReader) => BeatSerializer.read(o as Beat, r), fromJson: (o: unknown, r: IObjectReader) => BeatSerializer.read(o as Beat, r), create: () => new Beat() as unknown, fill: (o: unknown) => SerializerFill.fillBeat(o as Beat) },
-        { name: 'BendPoint', write: (o: unknown, w: IObjectWriter) => BendPointSerializer.write(o as BendPoint, w), read: (o: unknown, r: IObjectReader) => BendPointSerializer.read(o as BendPoint, r), fromJson: (o: unknown, r: IObjectReader) => BendPointSerializer.read(o as BendPoint, r), create: () => new BendPoint() as unknown, fill: (o: unknown) => SerializerFill.fillBendPoint(o as BendPoint) },
-        { name: 'Chord', write: (o: unknown, w: IObjectWriter) => ChordSerializer.write(o as Chord, w), read: (o: unknown, r: IObjectReader) => ChordSerializer.read(o as Chord, r), fromJson: (o: unknown, r: IObjectReader) => ChordSerializer.read(o as Chord, r), create: () => new Chord() as unknown, fill: (o: unknown) => SerializerFill.fillChord(o as Chord) },
-        { name: 'ElementDisplay', write: (o: unknown, w: IObjectWriter) => ElementDisplaySerializer.write(o as ElementDisplay, w), read: (o: unknown, r: IObjectReader) => ElementDisplaySerializer.read(o as ElementDisplay, r), fromJson: (o: unknown, r: IObjectReader) => ElementDisplaySerializer.readFlexible(o as ElementDisplay, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillElementDisplay(o as ElementDisplay) },
-        { name: 'Fermata', write: (o: unknown, w: IObjectWriter) => FermataSerializer.write(o as Fermata, w), read: (o: unknown, r: IObjectReader) => FermataSerializer.read(o as Fermata, r), fromJson: (o: unknown, r: IObjectReader) => FermataSerializer.read(o as Fermata, r), create: () => new Fermata() as unknown, fill: (o: unknown) => SerializerFill.fillFermata(o as Fermata) },
-        { name: 'InstrumentArticulation', write: (o: unknown, w: IObjectWriter) => InstrumentArticulationSerializer.write(o as InstrumentArticulation, w), read: (o: unknown, r: IObjectReader) => InstrumentArticulationSerializer.read(o as InstrumentArticulation, r), fromJson: (o: unknown, r: IObjectReader) => InstrumentArticulationSerializer.read(o as InstrumentArticulation, r), create: () => new InstrumentArticulation() as unknown, fill: (o: unknown) => SerializerFill.fillInstrumentArticulation(o as InstrumentArticulation) },
-        { name: 'Lyrics', write: (o: unknown, w: IObjectWriter) => LyricsSerializer.write(o as Lyrics, w), read: (o: unknown, r: IObjectReader) => LyricsSerializer.read(o as Lyrics, r), fromJson: (o: unknown, r: IObjectReader) => LyricsSerializer.read(o as Lyrics, r), create: () => new Lyrics() as unknown, fill: (o: unknown) => SerializerFill.fillLyrics(o as Lyrics) },
-        { name: 'BeamingRules', write: (o: unknown, w: IObjectWriter) => BeamingRulesSerializer.write(o as BeamingRules, w), read: (o: unknown, r: IObjectReader) => BeamingRulesSerializer.read(o as BeamingRules, r), fromJson: (o: unknown, r: IObjectReader) => BeamingRulesSerializer.read(o as BeamingRules, r), create: () => new BeamingRules() as unknown, fill: (o: unknown) => SerializerFill.fillBeamingRules(o as BeamingRules) },
-        { name: 'MasterBar', write: (o: unknown, w: IObjectWriter) => MasterBarSerializer.write(o as MasterBar, w), read: (o: unknown, r: IObjectReader) => MasterBarSerializer.read(o as MasterBar, r), fromJson: (o: unknown, r: IObjectReader) => MasterBarSerializer.read(o as MasterBar, r), create: () => new MasterBar() as unknown, fill: (o: unknown) => SerializerFill.fillMasterBar(o as MasterBar) },
-        { name: 'NoteStyle', write: (o: unknown, w: IObjectWriter) => NoteStyleSerializer.write(o as NoteStyle, w), read: (o: unknown, r: IObjectReader) => NoteStyleSerializer.read(o as NoteStyle, r), fromJson: (o: unknown, r: IObjectReader) => NoteStyleSerializer.read(o as NoteStyle, r), create: () => new NoteStyle() as unknown, fill: (o: unknown) => SerializerFill.fillNoteStyle(o as NoteStyle) },
-        { name: 'Note', write: (o: unknown, w: IObjectWriter) => NoteSerializer.write(o as Note, w), read: (o: unknown, r: IObjectReader) => NoteSerializer.read(o as Note, r), fromJson: (o: unknown, r: IObjectReader) => NoteSerializer.read(o as Note, r), create: () => new Note() as unknown, fill: (o: unknown) => SerializerFill.fillNote(o as Note) },
-        { name: 'PlaybackInformation', write: (o: unknown, w: IObjectWriter) => PlaybackInformationSerializer.write(o as PlaybackInformation, w), read: (o: unknown, r: IObjectReader) => PlaybackInformationSerializer.read(o as PlaybackInformation, r), fromJson: (o: unknown, r: IObjectReader) => PlaybackInformationSerializer.read(o as PlaybackInformation, r), create: () => new PlaybackInformation() as unknown, fill: (o: unknown) => SerializerFill.fillPlaybackInformation(o as PlaybackInformation) },
-        { name: 'RenderStylesheet', write: (o: unknown, w: IObjectWriter) => RenderStylesheetSerializer.write(o as RenderStylesheet, w), read: (o: unknown, r: IObjectReader) => RenderStylesheetSerializer.read(o as RenderStylesheet, r), fromJson: (o: unknown, r: IObjectReader) => RenderStylesheetSerializer.read(o as RenderStylesheet, r), create: () => new RenderStylesheet() as unknown, fill: (o: unknown) => SerializerFill.fillRenderStylesheet(o as RenderStylesheet) },
-        { name: 'HeaderFooterStyle', write: (o: unknown, w: IObjectWriter) => HeaderFooterStyleSerializer.write(o as HeaderFooterStyle, w), read: (o: unknown, r: IObjectReader) => HeaderFooterStyleSerializer.read(o as HeaderFooterStyle, r), fromJson: (o: unknown, r: IObjectReader) => HeaderFooterStyleSerializer.read(o as HeaderFooterStyle, r), create: () => new HeaderFooterStyle() as unknown, fill: (o: unknown) => SerializerFill.fillHeaderFooterStyle(o as HeaderFooterStyle) },
-        { name: 'ScoreStyle', write: (o: unknown, w: IObjectWriter) => ScoreStyleSerializer.write(o as ScoreStyle, w), read: (o: unknown, r: IObjectReader) => ScoreStyleSerializer.read(o as ScoreStyle, r), fromJson: (o: unknown, r: IObjectReader) => ScoreStyleSerializer.read(o as ScoreStyle, r), create: () => new ScoreStyle() as unknown, fill: (o: unknown) => SerializerFill.fillScoreStyle(o as ScoreStyle) },
-        { name: 'Score', write: (o: unknown, w: IObjectWriter) => ScoreSerializer.write(o as Score, w), read: (o: unknown, r: IObjectReader) => ScoreSerializer.read(o as Score, r), fromJson: (o: unknown, r: IObjectReader) => ScoreSerializer.read(o as Score, r), create: () => new Score() as unknown, fill: (o: unknown) => SerializerFill.fillScore(o as Score) },
-        { name: 'Section', write: (o: unknown, w: IObjectWriter) => SectionSerializer.write(o as Section, w), read: (o: unknown, r: IObjectReader) => SectionSerializer.read(o as Section, r), fromJson: (o: unknown, r: IObjectReader) => SectionSerializer.read(o as Section, r), create: () => new Section() as unknown, fill: (o: unknown) => SerializerFill.fillSection(o as Section) },
-        { name: 'Staff', write: (o: unknown, w: IObjectWriter) => StaffSerializer.write(o as Staff, w), read: (o: unknown, r: IObjectReader) => StaffSerializer.read(o as Staff, r), fromJson: (o: unknown, r: IObjectReader) => StaffSerializer.read(o as Staff, r), create: () => new Staff() as unknown, fill: (o: unknown) => SerializerFill.fillStaff(o as Staff) },
-        { name: 'ScoreStaffConfig', write: (o: unknown, w: IObjectWriter) => ScoreStaffConfigSerializer.write(o as ScoreStaffConfig, w), read: (o: unknown, r: IObjectReader) => ScoreStaffConfigSerializer.read(o as ScoreStaffConfig, r), fromJson: (o: unknown, r: IObjectReader) => ScoreStaffConfigSerializer.readFlexible(o as ScoreStaffConfig, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillScoreStaffConfig(o as ScoreStaffConfig) },
-        { name: 'TabStaffConfig', write: (o: unknown, w: IObjectWriter) => TabStaffConfigSerializer.write(o as TabStaffConfig, w), read: (o: unknown, r: IObjectReader) => TabStaffConfigSerializer.read(o as TabStaffConfig, r), fromJson: (o: unknown, r: IObjectReader) => TabStaffConfigSerializer.readFlexible(o as TabStaffConfig, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillTabStaffConfig(o as TabStaffConfig) },
-        { name: 'SlashStaffConfig', write: (o: unknown, w: IObjectWriter) => SlashStaffConfigSerializer.write(o as SlashStaffConfig, w), read: (o: unknown, r: IObjectReader) => SlashStaffConfigSerializer.read(o as SlashStaffConfig, r), fromJson: (o: unknown, r: IObjectReader) => SlashStaffConfigSerializer.readFlexible(o as SlashStaffConfig, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillSlashStaffConfig(o as SlashStaffConfig) },
-        { name: 'NumberedStaffConfig', write: (o: unknown, w: IObjectWriter) => NumberedStaffConfigSerializer.write(o as NumberedStaffConfig, w), read: (o: unknown, r: IObjectReader) => NumberedStaffConfigSerializer.read(o as NumberedStaffConfig, r), fromJson: (o: unknown, r: IObjectReader) => NumberedStaffConfigSerializer.readFlexible(o as NumberedStaffConfig, r), create: () => ({}) as unknown, fill: (o: unknown) => SerializerFill.fillNumberedStaffConfig(o as NumberedStaffConfig) },
-        { name: 'TrackStyle', write: (o: unknown, w: IObjectWriter) => TrackStyleSerializer.write(o as TrackStyle, w), read: (o: unknown, r: IObjectReader) => TrackStyleSerializer.read(o as TrackStyle, r), fromJson: (o: unknown, r: IObjectReader) => TrackStyleSerializer.read(o as TrackStyle, r), create: () => new TrackStyle() as unknown, fill: (o: unknown) => SerializerFill.fillTrackStyle(o as TrackStyle) },
-        { name: 'Track', write: (o: unknown, w: IObjectWriter) => TrackSerializer.write(o as Track, w), read: (o: unknown, r: IObjectReader) => TrackSerializer.read(o as Track, r), fromJson: (o: unknown, r: IObjectReader) => TrackSerializer.read(o as Track, r), create: () => new Track() as unknown, fill: (o: unknown) => SerializerFill.fillTrack(o as Track) },
-        { name: 'TremoloPickingEffect', write: (o: unknown, w: IObjectWriter) => TremoloPickingEffectSerializer.write(o as TremoloPickingEffect, w), read: (o: unknown, r: IObjectReader) => TremoloPickingEffectSerializer.read(o as TremoloPickingEffect, r), fromJson: (o: unknown, r: IObjectReader) => TremoloPickingEffectSerializer.read(o as TremoloPickingEffect, r), create: () => new TremoloPickingEffect() as unknown, fill: (o: unknown) => SerializerFill.fillTremoloPickingEffect(o as TremoloPickingEffect) },
-        { name: 'Tuning', write: (o: unknown, w: IObjectWriter) => TuningSerializer.write(o as Tuning, w), read: (o: unknown, r: IObjectReader) => TuningSerializer.read(o as Tuning, r), fromJson: (o: unknown, r: IObjectReader) => TuningSerializer.read(o as Tuning, r), create: () => new Tuning() as unknown, fill: (o: unknown) => SerializerFill.fillTuning(o as Tuning) },
-        { name: 'VoiceStyle', write: (o: unknown, w: IObjectWriter) => VoiceStyleSerializer.write(o as VoiceStyle, w), read: (o: unknown, r: IObjectReader) => VoiceStyleSerializer.read(o as VoiceStyle, r), fromJson: (o: unknown, r: IObjectReader) => VoiceStyleSerializer.read(o as VoiceStyle, r), create: () => new VoiceStyle() as unknown, fill: (o: unknown) => SerializerFill.fillVoiceStyle(o as VoiceStyle) },
-        { name: 'Voice', write: (o: unknown, w: IObjectWriter) => VoiceSerializer.write(o as Voice, w), read: (o: unknown, r: IObjectReader) => VoiceSerializer.read(o as Voice, r), fromJson: (o: unknown, r: IObjectReader) => VoiceSerializer.read(o as Voice, r), create: () => new Voice() as unknown, fill: (o: unknown) => SerializerFill.fillVoice(o as Voice) }
+        {
+            name: 'CoreSettings',
+            write: (o: unknown, w: IObjectWriter) => CoreSettingsSerializer.write(o as CoreSettings, w),
+            read: (o: unknown, r: IObjectReader) => CoreSettingsSerializer.read(o as CoreSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) => CoreSettingsSerializer.readFlexible(o as CoreSettings, r),
+            create: () => new CoreSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillCoreSettings(o as CoreSettings)
+        },
+        {
+            name: 'DisplaySettings',
+            write: (o: unknown, w: IObjectWriter) => DisplaySettingsSerializer.write(o as DisplaySettings, w),
+            read: (o: unknown, r: IObjectReader) => DisplaySettingsSerializer.read(o as DisplaySettings, r),
+            fromJson: (o: unknown, r: IObjectReader) => DisplaySettingsSerializer.readFlexible(o as DisplaySettings, r),
+            create: () => new DisplaySettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillDisplaySettings(o as DisplaySettings)
+        },
+        {
+            name: 'EngravingStemInfo',
+            write: (o: unknown, w: IObjectWriter) => EngravingStemInfoSerializer.write(o as EngravingStemInfo, w),
+            read: (o: unknown, r: IObjectReader) => EngravingStemInfoSerializer.read(o as EngravingStemInfo, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                EngravingStemInfoSerializer.readFlexible(o as EngravingStemInfo, r),
+            create: () => new EngravingStemInfo() as unknown,
+            fill: (o: unknown) => SerializerFill.fillEngravingStemInfo(o as EngravingStemInfo)
+        },
+        {
+            name: 'EngravingSettings',
+            write: (o: unknown, w: IObjectWriter) => EngravingSettingsSerializer.write(o as EngravingSettings, w),
+            read: (o: unknown, r: IObjectReader) => EngravingSettingsSerializer.read(o as EngravingSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                EngravingSettingsSerializer.readFlexible(o as EngravingSettings, r),
+            create: () => new EngravingSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillEngravingSettings(o as EngravingSettings)
+        },
+        {
+            name: 'ExporterSettings',
+            write: (o: unknown, w: IObjectWriter) => ExporterSettingsSerializer.write(o as ExporterSettings, w),
+            read: (o: unknown, r: IObjectReader) => ExporterSettingsSerializer.read(o as ExporterSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                ExporterSettingsSerializer.readFlexible(o as ExporterSettings, r),
+            create: () => new ExporterSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillExporterSettings(o as ExporterSettings)
+        },
+        {
+            name: 'ImporterSettings',
+            write: (o: unknown, w: IObjectWriter) => ImporterSettingsSerializer.write(o as ImporterSettings, w),
+            read: (o: unknown, r: IObjectReader) => ImporterSettingsSerializer.read(o as ImporterSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                ImporterSettingsSerializer.readFlexible(o as ImporterSettings, r),
+            create: () => new ImporterSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillImporterSettings(o as ImporterSettings)
+        },
+        {
+            name: 'NotationSettings',
+            write: (o: unknown, w: IObjectWriter) => NotationSettingsSerializer.write(o as NotationSettings, w),
+            read: (o: unknown, r: IObjectReader) => NotationSettingsSerializer.read(o as NotationSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                NotationSettingsSerializer.readFlexible(o as NotationSettings, r),
+            create: () => new NotationSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillNotationSettings(o as NotationSettings)
+        },
+        {
+            name: 'VibratoPlaybackSettings',
+            write: (o: unknown, w: IObjectWriter) =>
+                VibratoPlaybackSettingsSerializer.write(o as VibratoPlaybackSettings, w),
+            read: (o: unknown, r: IObjectReader) =>
+                VibratoPlaybackSettingsSerializer.read(o as VibratoPlaybackSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                VibratoPlaybackSettingsSerializer.readFlexible(o as VibratoPlaybackSettings, r),
+            create: () => new VibratoPlaybackSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillVibratoPlaybackSettings(o as VibratoPlaybackSettings)
+        },
+        {
+            name: 'SlidePlaybackSettings',
+            write: (o: unknown, w: IObjectWriter) =>
+                SlidePlaybackSettingsSerializer.write(o as SlidePlaybackSettings, w),
+            read: (o: unknown, r: IObjectReader) => SlidePlaybackSettingsSerializer.read(o as SlidePlaybackSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                SlidePlaybackSettingsSerializer.readFlexible(o as SlidePlaybackSettings, r),
+            create: () => new SlidePlaybackSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillSlidePlaybackSettings(o as SlidePlaybackSettings)
+        },
+        {
+            name: 'PlayerSettings',
+            write: (o: unknown, w: IObjectWriter) => PlayerSettingsSerializer.write(o as PlayerSettings, w),
+            read: (o: unknown, r: IObjectReader) => PlayerSettingsSerializer.read(o as PlayerSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) => PlayerSettingsSerializer.readFlexible(o as PlayerSettings, r),
+            create: () => new PlayerSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillPlayerSettings(o as PlayerSettings)
+        },
+        {
+            name: 'RenderingResources',
+            write: (o: unknown, w: IObjectWriter) => RenderingResourcesSerializer.write(o as RenderingResources, w),
+            read: (o: unknown, r: IObjectReader) => RenderingResourcesSerializer.read(o as RenderingResources, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                RenderingResourcesSerializer.readFlexible(o as RenderingResources, r),
+            create: () => new RenderingResources() as unknown,
+            fill: (o: unknown) => SerializerFill.fillRenderingResources(o as RenderingResources)
+        },
+        {
+            name: 'Settings',
+            write: (o: unknown, w: IObjectWriter) => SettingsSerializer.write(o as Settings, w),
+            read: (o: unknown, r: IObjectReader) => SettingsSerializer.read(o as Settings, r),
+            fromJson: (o: unknown, r: IObjectReader) => SettingsSerializer.readFlexible(o as Settings, r),
+            create: () => new Settings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillSettings(o as Settings)
+        },
+        {
+            name: 'SyncPointData',
+            write: (o: unknown, w: IObjectWriter) => SyncPointDataSerializer.write(o as SyncPointData, w),
+            read: (o: unknown, r: IObjectReader) => SyncPointDataSerializer.read(o as SyncPointData, r),
+            fromJson: (o: unknown, r: IObjectReader) => SyncPointDataSerializer.read(o as SyncPointData, r),
+            create: () => new SyncPointData() as unknown,
+            fill: (o: unknown) => SerializerFill.fillSyncPointData(o as SyncPointData)
+        },
+        {
+            name: 'Automation',
+            write: (o: unknown, w: IObjectWriter) => AutomationSerializer.write(o as Automation, w),
+            read: (o: unknown, r: IObjectReader) => AutomationSerializer.read(o as Automation, r),
+            fromJson: (o: unknown, r: IObjectReader) => AutomationSerializer.read(o as Automation, r),
+            create: () => new Automation() as unknown,
+            fill: (o: unknown) => SerializerFill.fillAutomation(o as Automation)
+        },
+        {
+            name: 'BackingTrack',
+            write: (o: unknown, w: IObjectWriter) => BackingTrackSerializer.write(o as BackingTrack, w),
+            read: (o: unknown, r: IObjectReader) => BackingTrackSerializer.read(o as BackingTrack, r),
+            fromJson: (o: unknown, r: IObjectReader) => BackingTrackSerializer.read(o as BackingTrack, r),
+            create: () => new BackingTrack() as unknown,
+            fill: (o: unknown) => SerializerFill.fillBackingTrack(o as BackingTrack)
+        },
+        {
+            name: 'SustainPedalMarker',
+            write: (o: unknown, w: IObjectWriter) => SustainPedalMarkerSerializer.write(o as SustainPedalMarker, w),
+            read: (o: unknown, r: IObjectReader) => SustainPedalMarkerSerializer.read(o as SustainPedalMarker, r),
+            fromJson: (o: unknown, r: IObjectReader) => SustainPedalMarkerSerializer.read(o as SustainPedalMarker, r),
+            create: () => new SustainPedalMarker() as unknown,
+            fill: (o: unknown) => SerializerFill.fillSustainPedalMarker(o as SustainPedalMarker)
+        },
+        {
+            name: 'BarStyle',
+            write: (o: unknown, w: IObjectWriter) => BarStyleSerializer.write(o as BarStyle, w),
+            read: (o: unknown, r: IObjectReader) => BarStyleSerializer.read(o as BarStyle, r),
+            fromJson: (o: unknown, r: IObjectReader) => BarStyleSerializer.read(o as BarStyle, r),
+            create: () => new BarStyle() as unknown,
+            fill: (o: unknown) => SerializerFill.fillBarStyle(o as BarStyle)
+        },
+        {
+            name: 'Bar',
+            write: (o: unknown, w: IObjectWriter) => BarSerializer.write(o as Bar, w),
+            read: (o: unknown, r: IObjectReader) => BarSerializer.read(o as Bar, r),
+            fromJson: (o: unknown, r: IObjectReader) => BarSerializer.read(o as Bar, r),
+            create: () => new Bar() as unknown,
+            fill: (o: unknown) => SerializerFill.fillBar(o as Bar)
+        },
+        {
+            name: 'ScoreBarOverride',
+            write: (o: unknown, w: IObjectWriter) => ScoreBarOverrideSerializer.write(o as ScoreBarOverride, w),
+            read: (o: unknown, r: IObjectReader) => ScoreBarOverrideSerializer.read(o as ScoreBarOverride, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                ScoreBarOverrideSerializer.readFlexible(o as ScoreBarOverride, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillScoreBarOverride(o as ScoreBarOverride)
+        },
+        {
+            name: 'TabBarOverride',
+            write: (o: unknown, w: IObjectWriter) => TabBarOverrideSerializer.write(o as TabBarOverride, w),
+            read: (o: unknown, r: IObjectReader) => TabBarOverrideSerializer.read(o as TabBarOverride, r),
+            fromJson: (o: unknown, r: IObjectReader) => TabBarOverrideSerializer.readFlexible(o as TabBarOverride, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillTabBarOverride(o as TabBarOverride)
+        },
+        {
+            name: 'SlashBarOverride',
+            write: (o: unknown, w: IObjectWriter) => SlashBarOverrideSerializer.write(o as SlashBarOverride, w),
+            read: (o: unknown, r: IObjectReader) => SlashBarOverrideSerializer.read(o as SlashBarOverride, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                SlashBarOverrideSerializer.readFlexible(o as SlashBarOverride, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillSlashBarOverride(o as SlashBarOverride)
+        },
+        {
+            name: 'NumberedBarOverride',
+            write: (o: unknown, w: IObjectWriter) => NumberedBarOverrideSerializer.write(o as NumberedBarOverride, w),
+            read: (o: unknown, r: IObjectReader) => NumberedBarOverrideSerializer.read(o as NumberedBarOverride, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                NumberedBarOverrideSerializer.readFlexible(o as NumberedBarOverride, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillNumberedBarOverride(o as NumberedBarOverride)
+        },
+        {
+            name: 'BeatStyle',
+            write: (o: unknown, w: IObjectWriter) => BeatStyleSerializer.write(o as BeatStyle, w),
+            read: (o: unknown, r: IObjectReader) => BeatStyleSerializer.read(o as BeatStyle, r),
+            fromJson: (o: unknown, r: IObjectReader) => BeatStyleSerializer.read(o as BeatStyle, r),
+            create: () => new BeatStyle() as unknown,
+            fill: (o: unknown) => SerializerFill.fillBeatStyle(o as BeatStyle)
+        },
+        {
+            name: 'Beat',
+            write: (o: unknown, w: IObjectWriter) => BeatSerializer.write(o as Beat, w),
+            read: (o: unknown, r: IObjectReader) => BeatSerializer.read(o as Beat, r),
+            fromJson: (o: unknown, r: IObjectReader) => BeatSerializer.read(o as Beat, r),
+            create: () => new Beat() as unknown,
+            fill: (o: unknown) => SerializerFill.fillBeat(o as Beat)
+        },
+        {
+            name: 'BendPoint',
+            write: (o: unknown, w: IObjectWriter) => BendPointSerializer.write(o as BendPoint, w),
+            read: (o: unknown, r: IObjectReader) => BendPointSerializer.read(o as BendPoint, r),
+            fromJson: (o: unknown, r: IObjectReader) => BendPointSerializer.read(o as BendPoint, r),
+            create: () => new BendPoint() as unknown,
+            fill: (o: unknown) => SerializerFill.fillBendPoint(o as BendPoint)
+        },
+        {
+            name: 'Chord',
+            write: (o: unknown, w: IObjectWriter) => ChordSerializer.write(o as Chord, w),
+            read: (o: unknown, r: IObjectReader) => ChordSerializer.read(o as Chord, r),
+            fromJson: (o: unknown, r: IObjectReader) => ChordSerializer.read(o as Chord, r),
+            create: () => new Chord() as unknown,
+            fill: (o: unknown) => SerializerFill.fillChord(o as Chord)
+        },
+        {
+            name: 'ElementDisplay',
+            write: (o: unknown, w: IObjectWriter) => ElementDisplaySerializer.write(o as ElementDisplay, w),
+            read: (o: unknown, r: IObjectReader) => ElementDisplaySerializer.read(o as ElementDisplay, r),
+            fromJson: (o: unknown, r: IObjectReader) => ElementDisplaySerializer.readFlexible(o as ElementDisplay, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillElementDisplay(o as ElementDisplay)
+        },
+        {
+            name: 'Fermata',
+            write: (o: unknown, w: IObjectWriter) => FermataSerializer.write(o as Fermata, w),
+            read: (o: unknown, r: IObjectReader) => FermataSerializer.read(o as Fermata, r),
+            fromJson: (o: unknown, r: IObjectReader) => FermataSerializer.read(o as Fermata, r),
+            create: () => new Fermata() as unknown,
+            fill: (o: unknown) => SerializerFill.fillFermata(o as Fermata)
+        },
+        {
+            name: 'InstrumentArticulation',
+            write: (o: unknown, w: IObjectWriter) =>
+                InstrumentArticulationSerializer.write(o as InstrumentArticulation, w),
+            read: (o: unknown, r: IObjectReader) =>
+                InstrumentArticulationSerializer.read(o as InstrumentArticulation, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                InstrumentArticulationSerializer.read(o as InstrumentArticulation, r),
+            create: () => new InstrumentArticulation() as unknown,
+            fill: (o: unknown) => SerializerFill.fillInstrumentArticulation(o as InstrumentArticulation)
+        },
+        {
+            name: 'Lyrics',
+            write: (o: unknown, w: IObjectWriter) => LyricsSerializer.write(o as Lyrics, w),
+            read: (o: unknown, r: IObjectReader) => LyricsSerializer.read(o as Lyrics, r),
+            fromJson: (o: unknown, r: IObjectReader) => LyricsSerializer.read(o as Lyrics, r),
+            create: () => new Lyrics() as unknown,
+            fill: (o: unknown) => SerializerFill.fillLyrics(o as Lyrics)
+        },
+        {
+            name: 'BeamingRules',
+            write: (o: unknown, w: IObjectWriter) => BeamingRulesSerializer.write(o as BeamingRules, w),
+            read: (o: unknown, r: IObjectReader) => BeamingRulesSerializer.read(o as BeamingRules, r),
+            fromJson: (o: unknown, r: IObjectReader) => BeamingRulesSerializer.read(o as BeamingRules, r),
+            create: () => new BeamingRules() as unknown,
+            fill: (o: unknown) => SerializerFill.fillBeamingRules(o as BeamingRules)
+        },
+        {
+            name: 'MasterBar',
+            write: (o: unknown, w: IObjectWriter) => MasterBarSerializer.write(o as MasterBar, w),
+            read: (o: unknown, r: IObjectReader) => MasterBarSerializer.read(o as MasterBar, r),
+            fromJson: (o: unknown, r: IObjectReader) => MasterBarSerializer.read(o as MasterBar, r),
+            create: () => new MasterBar() as unknown,
+            fill: (o: unknown) => SerializerFill.fillMasterBar(o as MasterBar)
+        },
+        {
+            name: 'NoteStyle',
+            write: (o: unknown, w: IObjectWriter) => NoteStyleSerializer.write(o as NoteStyle, w),
+            read: (o: unknown, r: IObjectReader) => NoteStyleSerializer.read(o as NoteStyle, r),
+            fromJson: (o: unknown, r: IObjectReader) => NoteStyleSerializer.read(o as NoteStyle, r),
+            create: () => new NoteStyle() as unknown,
+            fill: (o: unknown) => SerializerFill.fillNoteStyle(o as NoteStyle)
+        },
+        {
+            name: 'Note',
+            write: (o: unknown, w: IObjectWriter) => NoteSerializer.write(o as Note, w),
+            read: (o: unknown, r: IObjectReader) => NoteSerializer.read(o as Note, r),
+            fromJson: (o: unknown, r: IObjectReader) => NoteSerializer.read(o as Note, r),
+            create: () => new Note() as unknown,
+            fill: (o: unknown) => SerializerFill.fillNote(o as Note)
+        },
+        {
+            name: 'PlaybackInformation',
+            write: (o: unknown, w: IObjectWriter) => PlaybackInformationSerializer.write(o as PlaybackInformation, w),
+            read: (o: unknown, r: IObjectReader) => PlaybackInformationSerializer.read(o as PlaybackInformation, r),
+            fromJson: (o: unknown, r: IObjectReader) => PlaybackInformationSerializer.read(o as PlaybackInformation, r),
+            create: () => new PlaybackInformation() as unknown,
+            fill: (o: unknown) => SerializerFill.fillPlaybackInformation(o as PlaybackInformation)
+        },
+        {
+            name: 'RenderStylesheet',
+            write: (o: unknown, w: IObjectWriter) => RenderStylesheetSerializer.write(o as RenderStylesheet, w),
+            read: (o: unknown, r: IObjectReader) => RenderStylesheetSerializer.read(o as RenderStylesheet, r),
+            fromJson: (o: unknown, r: IObjectReader) => RenderStylesheetSerializer.read(o as RenderStylesheet, r),
+            create: () => new RenderStylesheet() as unknown,
+            fill: (o: unknown) => SerializerFill.fillRenderStylesheet(o as RenderStylesheet)
+        },
+        {
+            name: 'HeaderFooterStyle',
+            write: (o: unknown, w: IObjectWriter) => HeaderFooterStyleSerializer.write(o as HeaderFooterStyle, w),
+            read: (o: unknown, r: IObjectReader) => HeaderFooterStyleSerializer.read(o as HeaderFooterStyle, r),
+            fromJson: (o: unknown, r: IObjectReader) => HeaderFooterStyleSerializer.read(o as HeaderFooterStyle, r),
+            create: () => new HeaderFooterStyle() as unknown,
+            fill: (o: unknown) => SerializerFill.fillHeaderFooterStyle(o as HeaderFooterStyle)
+        },
+        {
+            name: 'ScoreStyle',
+            write: (o: unknown, w: IObjectWriter) => ScoreStyleSerializer.write(o as ScoreStyle, w),
+            read: (o: unknown, r: IObjectReader) => ScoreStyleSerializer.read(o as ScoreStyle, r),
+            fromJson: (o: unknown, r: IObjectReader) => ScoreStyleSerializer.read(o as ScoreStyle, r),
+            create: () => new ScoreStyle() as unknown,
+            fill: (o: unknown) => SerializerFill.fillScoreStyle(o as ScoreStyle)
+        },
+        {
+            name: 'Score',
+            write: (o: unknown, w: IObjectWriter) => ScoreSerializer.write(o as Score, w),
+            read: (o: unknown, r: IObjectReader) => ScoreSerializer.read(o as Score, r),
+            fromJson: (o: unknown, r: IObjectReader) => ScoreSerializer.read(o as Score, r),
+            create: () => new Score() as unknown,
+            fill: (o: unknown) => SerializerFill.fillScore(o as Score)
+        },
+        {
+            name: 'Section',
+            write: (o: unknown, w: IObjectWriter) => SectionSerializer.write(o as Section, w),
+            read: (o: unknown, r: IObjectReader) => SectionSerializer.read(o as Section, r),
+            fromJson: (o: unknown, r: IObjectReader) => SectionSerializer.read(o as Section, r),
+            create: () => new Section() as unknown,
+            fill: (o: unknown) => SerializerFill.fillSection(o as Section)
+        },
+        {
+            name: 'Staff',
+            write: (o: unknown, w: IObjectWriter) => StaffSerializer.write(o as Staff, w),
+            read: (o: unknown, r: IObjectReader) => StaffSerializer.read(o as Staff, r),
+            fromJson: (o: unknown, r: IObjectReader) => StaffSerializer.read(o as Staff, r),
+            create: () => new Staff() as unknown,
+            fill: (o: unknown) => SerializerFill.fillStaff(o as Staff)
+        },
+        {
+            name: 'ScoreStaffConfig',
+            write: (o: unknown, w: IObjectWriter) => ScoreStaffConfigSerializer.write(o as ScoreStaffConfig, w),
+            read: (o: unknown, r: IObjectReader) => ScoreStaffConfigSerializer.read(o as ScoreStaffConfig, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                ScoreStaffConfigSerializer.readFlexible(o as ScoreStaffConfig, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillScoreStaffConfig(o as ScoreStaffConfig)
+        },
+        {
+            name: 'TabStaffConfig',
+            write: (o: unknown, w: IObjectWriter) => TabStaffConfigSerializer.write(o as TabStaffConfig, w),
+            read: (o: unknown, r: IObjectReader) => TabStaffConfigSerializer.read(o as TabStaffConfig, r),
+            fromJson: (o: unknown, r: IObjectReader) => TabStaffConfigSerializer.readFlexible(o as TabStaffConfig, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillTabStaffConfig(o as TabStaffConfig)
+        },
+        {
+            name: 'SlashStaffConfig',
+            write: (o: unknown, w: IObjectWriter) => SlashStaffConfigSerializer.write(o as SlashStaffConfig, w),
+            read: (o: unknown, r: IObjectReader) => SlashStaffConfigSerializer.read(o as SlashStaffConfig, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                SlashStaffConfigSerializer.readFlexible(o as SlashStaffConfig, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillSlashStaffConfig(o as SlashStaffConfig)
+        },
+        {
+            name: 'NumberedStaffConfig',
+            write: (o: unknown, w: IObjectWriter) => NumberedStaffConfigSerializer.write(o as NumberedStaffConfig, w),
+            read: (o: unknown, r: IObjectReader) => NumberedStaffConfigSerializer.read(o as NumberedStaffConfig, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                NumberedStaffConfigSerializer.readFlexible(o as NumberedStaffConfig, r),
+            create: () => ({}) as unknown,
+            fill: (o: unknown) => SerializerFill.fillNumberedStaffConfig(o as NumberedStaffConfig)
+        },
+        {
+            name: 'TrackStyle',
+            write: (o: unknown, w: IObjectWriter) => TrackStyleSerializer.write(o as TrackStyle, w),
+            read: (o: unknown, r: IObjectReader) => TrackStyleSerializer.read(o as TrackStyle, r),
+            fromJson: (o: unknown, r: IObjectReader) => TrackStyleSerializer.read(o as TrackStyle, r),
+            create: () => new TrackStyle() as unknown,
+            fill: (o: unknown) => SerializerFill.fillTrackStyle(o as TrackStyle)
+        },
+        {
+            name: 'Track',
+            write: (o: unknown, w: IObjectWriter) => TrackSerializer.write(o as Track, w),
+            read: (o: unknown, r: IObjectReader) => TrackSerializer.read(o as Track, r),
+            fromJson: (o: unknown, r: IObjectReader) => TrackSerializer.read(o as Track, r),
+            create: () => new Track() as unknown,
+            fill: (o: unknown) => SerializerFill.fillTrack(o as Track)
+        },
+        {
+            name: 'TremoloPickingEffect',
+            write: (o: unknown, w: IObjectWriter) => TremoloPickingEffectSerializer.write(o as TremoloPickingEffect, w),
+            read: (o: unknown, r: IObjectReader) => TremoloPickingEffectSerializer.read(o as TremoloPickingEffect, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                TremoloPickingEffectSerializer.read(o as TremoloPickingEffect, r),
+            create: () => new TremoloPickingEffect() as unknown,
+            fill: (o: unknown) => SerializerFill.fillTremoloPickingEffect(o as TremoloPickingEffect)
+        },
+        {
+            name: 'Tuning',
+            write: (o: unknown, w: IObjectWriter) => TuningSerializer.write(o as Tuning, w),
+            read: (o: unknown, r: IObjectReader) => TuningSerializer.read(o as Tuning, r),
+            fromJson: (o: unknown, r: IObjectReader) => TuningSerializer.read(o as Tuning, r),
+            create: () => new Tuning() as unknown,
+            fill: (o: unknown) => SerializerFill.fillTuning(o as Tuning)
+        },
+        {
+            name: 'VoiceStyle',
+            write: (o: unknown, w: IObjectWriter) => VoiceStyleSerializer.write(o as VoiceStyle, w),
+            read: (o: unknown, r: IObjectReader) => VoiceStyleSerializer.read(o as VoiceStyle, r),
+            fromJson: (o: unknown, r: IObjectReader) => VoiceStyleSerializer.read(o as VoiceStyle, r),
+            create: () => new VoiceStyle() as unknown,
+            fill: (o: unknown) => SerializerFill.fillVoiceStyle(o as VoiceStyle)
+        },
+        {
+            name: 'Voice',
+            write: (o: unknown, w: IObjectWriter) => VoiceSerializer.write(o as Voice, w),
+            read: (o: unknown, r: IObjectReader) => VoiceSerializer.read(o as Voice, r),
+            fromJson: (o: unknown, r: IObjectReader) => VoiceSerializer.read(o as Voice, r),
+            create: () => new Voice() as unknown,
+            fill: (o: unknown) => SerializerFill.fillVoice(o as Voice)
+        }
     ];
     /**
      * The serialized properties per class that are not filled (raw, union and deprecated alias values), by their JSON names.
      */
-    public static readonly unfilled: Map<string, string[]> = new Map<string, string[]>([['CoreSettings', ['tracks']], ['DisplaySettings', ['staveprofile', 'effectstaffpaddingtop', 'effectstaffpaddingbottom', 'systemslayoutmode']], ['PlayerSettings', ['enableplayer', 'positionupdateintervalinmilliseconds']], ['Bar', ['barnumberdisplay']], ['MasterBar', ['isdoublebar']], ['RenderStylesheet', ['barnumberdisplay']]]);
+    public static readonly unfilled: Map<string, string[]> = new Map<string, string[]>([
+        ['CoreSettings', ['tracks']],
+        ['DisplaySettings', ['staveprofile', 'effectstaffpaddingtop', 'effectstaffpaddingbottom', 'systemslayoutmode']],
+        ['PlayerSettings', ['enableplayer', 'positionupdateintervalinmilliseconds']],
+        ['Bar', ['barnumberdisplay']],
+        ['MasterBar', ['isdoublebar']],
+        ['RenderStylesheet', ['barnumberdisplay']]
+    ]);
     public static otherEnumValue(enumType: Record<string, unknown>, current: unknown): number {
         const values = Object.values(enumType).filter(v => typeof v === 'number') as number[];
         return values.find(v => v !== current && v !== 0) ?? values.find(v => v !== current)!;
@@ -263,7 +648,10 @@ export class SerializerFill {
         obj.fontDirectory = 'x ä€𝄞';
         {
             obj.smuflFontSources = new Map<FontFileFormat, string>();
-            obj.smuflFontSources!.set(SerializerFill.otherEnumValue(FontFileFormat, undefined) as FontFileFormat, 'x ä€𝄞');
+            obj.smuflFontSources!.set(
+                SerializerFill.otherEnumValue(FontFileFormat, undefined) as FontFileFormat,
+                'x ä€𝄞'
+            );
         }
         obj.file = 'x ä€𝄞';
         obj.tex = !obj.tex;
@@ -543,13 +931,21 @@ export class SerializerFill {
             obj.engravingSettings = v0;
         }
         {
-            obj.elementFonts!.set(SerializerFill.otherEnumValue(NotationElement, undefined) as NotationElement, Font.withFamilyList(['Fill', 'Other'], 7.25, FontStyle.Italic, FontWeight.Bold));
+            obj.elementFonts!.set(
+                SerializerFill.otherEnumValue(NotationElement, undefined) as NotationElement,
+                Font.withFamilyList(['Fill', 'Other'], 7.25, FontStyle.Italic, FontWeight.Bold)
+            );
         }
         {
             obj.numberedNotationFont = Font.withFamilyList(['Fill', 'Other'], 7.25, FontStyle.Italic, FontWeight.Bold);
         }
         {
-            obj.numberedNotationGraceFont = Font.withFamilyList(['Fill', 'Other'], 7.25, FontStyle.Italic, FontWeight.Bold);
+            obj.numberedNotationGraceFont = Font.withFamilyList(
+                ['Fill', 'Other'],
+                7.25,
+                FontStyle.Italic,
+                FontWeight.Bold
+            );
         }
         {
             obj.tablatureFont = Font.withFamilyList(['Fill', 'Other'], 7.25, FontStyle.Italic, FontWeight.Bold);
@@ -631,7 +1027,10 @@ export class SerializerFill {
         }
         {
             obj.colors = new Map<BarSubElement, Color | null>();
-            obj.colors!.set(SerializerFill.otherEnumValue(BarSubElement, undefined) as BarSubElement, new Color(1, 2, 3, 4));
+            obj.colors!.set(
+                SerializerFill.otherEnumValue(BarSubElement, undefined) as BarSubElement,
+                new Color(1, 2, 3, 4)
+            );
         }
     }
     public static fillBar(obj: Bar, depth: number = 0): void {
@@ -659,7 +1058,10 @@ export class SerializerFill {
         obj.barLineLeft = SerializerFill.otherEnumValue(BarLineStyle, obj.barLineLeft) as BarLineStyle;
         obj.barLineRight = SerializerFill.otherEnumValue(BarLineStyle, obj.barLineRight) as BarLineStyle;
         obj.keySignature = SerializerFill.otherEnumValue(KeySignature, obj.keySignature) as KeySignature;
-        obj.keySignatureType = SerializerFill.otherEnumValue(KeySignatureType, obj.keySignatureType) as KeySignatureType;
+        obj.keySignatureType = SerializerFill.otherEnumValue(
+            KeySignatureType,
+            obj.keySignatureType
+        ) as KeySignatureType;
         {
             const v0: ScoreBarOverride = {};
             SerializerFill.fillScoreBarOverride(v0, depth + 1);
@@ -756,7 +1158,10 @@ export class SerializerFill {
         }
         {
             obj.colors = new Map<BeatSubElement, Color | null>();
-            obj.colors!.set(SerializerFill.otherEnumValue(BeatSubElement, undefined) as BeatSubElement, new Color(1, 2, 3, 4));
+            obj.colors!.set(
+                SerializerFill.otherEnumValue(BeatSubElement, undefined) as BeatSubElement,
+                new Color(1, 2, 3, 4)
+            );
         }
     }
     public static fillBeat(obj: Beat, depth: number = 0): void {
@@ -822,7 +1227,10 @@ export class SerializerFill {
         obj.dynamics = SerializerFill.otherEnumValue(DynamicValue, obj.dynamics) as DynamicValue;
         obj.showDynamics = true;
         obj.invertBeamDirection = !obj.invertBeamDirection;
-        obj.preferredBeamDirection = SerializerFill.otherEnumValue(BeamDirection, obj.preferredBeamDirection) as BeamDirection;
+        obj.preferredBeamDirection = SerializerFill.otherEnumValue(
+            BeamDirection,
+            obj.preferredBeamDirection
+        ) as BeamDirection;
         obj.beamingMode = SerializerFill.otherEnumValue(BeatBeamingMode, obj.beamingMode) as BeatBeamingMode;
         obj.wahPedal = SerializerFill.otherEnumValue(WahPedal, obj.wahPedal) as WahPedal;
         obj.barreFret = 7.25;
@@ -885,7 +1293,10 @@ export class SerializerFill {
         obj.noteHeadHalf = SerializerFill.otherEnumValue(MusicFontSymbol, obj.noteHeadHalf) as MusicFontSymbol;
         obj.noteHeadWhole = SerializerFill.otherEnumValue(MusicFontSymbol, obj.noteHeadWhole) as MusicFontSymbol;
         obj.techniqueSymbol = SerializerFill.otherEnumValue(MusicFontSymbol, obj.techniqueSymbol) as MusicFontSymbol;
-        obj.techniqueSymbolPlacement = SerializerFill.otherEnumValue(TechniqueSymbolPlacement, obj.techniqueSymbolPlacement) as TechniqueSymbolPlacement;
+        obj.techniqueSymbolPlacement = SerializerFill.otherEnumValue(
+            TechniqueSymbolPlacement,
+            obj.techniqueSymbolPlacement
+        ) as TechniqueSymbolPlacement;
         obj.outputMidiNumber = 7.25;
     }
     public static fillLyrics(obj: Lyrics, depth: number = 0): void {
@@ -962,7 +1373,10 @@ export class SerializerFill {
         obj.noteHeadCenterOnStem = true;
         {
             obj.colors = new Map<NoteSubElement, Color | null>();
-            obj.colors!.set(SerializerFill.otherEnumValue(NoteSubElement, undefined) as NoteSubElement, new Color(1, 2, 3, 4));
+            obj.colors!.set(
+                SerializerFill.otherEnumValue(NoteSubElement, undefined) as NoteSubElement,
+                new Color(1, 2, 3, 4)
+            );
         }
     }
     public static fillNote(obj: Note, depth: number = 0): void {
@@ -1007,7 +1421,10 @@ export class SerializerFill {
         obj.trillSpeed = SerializerFill.otherEnumValue(Duration, obj.trillSpeed) as Duration;
         obj.isTrillStart = !obj.isTrillStart;
         obj.durationPercent = 7.25;
-        obj.accidentalMode = SerializerFill.otherEnumValue(NoteAccidentalMode, obj.accidentalMode) as NoteAccidentalMode;
+        obj.accidentalMode = SerializerFill.otherEnumValue(
+            NoteAccidentalMode,
+            obj.accidentalMode
+        ) as NoteAccidentalMode;
         obj.dynamics = SerializerFill.otherEnumValue(DynamicValue, obj.dynamics) as DynamicValue;
         obj.ornament = SerializerFill.otherEnumValue(NoteOrnament, obj.ornament) as NoteOrnament;
         {
@@ -1035,10 +1452,16 @@ export class SerializerFill {
             return;
         }
         obj.hideDynamics = !obj.hideDynamics;
-        obj.bracketExtendMode = SerializerFill.otherEnumValue(BracketExtendMode, obj.bracketExtendMode) as BracketExtendMode;
+        obj.bracketExtendMode = SerializerFill.otherEnumValue(
+            BracketExtendMode,
+            obj.bracketExtendMode
+        ) as BracketExtendMode;
         obj.useSystemSignSeparator = !obj.useSystemSignSeparator;
         obj.globalDisplayTuning = !obj.globalDisplayTuning;
-        obj.tuningDisplayMode = SerializerFill.otherEnumValue(TuningDisplayMode, obj.tuningDisplayMode) as TuningDisplayMode;
+        obj.tuningDisplayMode = SerializerFill.otherEnumValue(
+            TuningDisplayMode,
+            obj.tuningDisplayMode
+        ) as TuningDisplayMode;
         obj.lyricsPlacement = SerializerFill.otherEnumValue(LyricsPlacement, obj.lyricsPlacement) as LyricsPlacement;
         {
             obj.perTrackDisplayTuning = new Map<number, boolean>();
@@ -1050,12 +1473,30 @@ export class SerializerFill {
             obj.perTrackChordDiagramsOnTop!.set(3, true);
         }
         obj.globalDisplayChordDiagramsInScore = !obj.globalDisplayChordDiagramsInScore;
-        obj.singleTrackTrackNamePolicy = SerializerFill.otherEnumValue(TrackNamePolicy, obj.singleTrackTrackNamePolicy) as TrackNamePolicy;
-        obj.multiTrackTrackNamePolicy = SerializerFill.otherEnumValue(TrackNamePolicy, obj.multiTrackTrackNamePolicy) as TrackNamePolicy;
-        obj.firstSystemTrackNameMode = SerializerFill.otherEnumValue(TrackNameMode, obj.firstSystemTrackNameMode) as TrackNameMode;
-        obj.otherSystemsTrackNameMode = SerializerFill.otherEnumValue(TrackNameMode, obj.otherSystemsTrackNameMode) as TrackNameMode;
-        obj.firstSystemTrackNameOrientation = SerializerFill.otherEnumValue(TrackNameOrientation, obj.firstSystemTrackNameOrientation) as TrackNameOrientation;
-        obj.otherSystemsTrackNameOrientation = SerializerFill.otherEnumValue(TrackNameOrientation, obj.otherSystemsTrackNameOrientation) as TrackNameOrientation;
+        obj.singleTrackTrackNamePolicy = SerializerFill.otherEnumValue(
+            TrackNamePolicy,
+            obj.singleTrackTrackNamePolicy
+        ) as TrackNamePolicy;
+        obj.multiTrackTrackNamePolicy = SerializerFill.otherEnumValue(
+            TrackNamePolicy,
+            obj.multiTrackTrackNamePolicy
+        ) as TrackNamePolicy;
+        obj.firstSystemTrackNameMode = SerializerFill.otherEnumValue(
+            TrackNameMode,
+            obj.firstSystemTrackNameMode
+        ) as TrackNameMode;
+        obj.otherSystemsTrackNameMode = SerializerFill.otherEnumValue(
+            TrackNameMode,
+            obj.otherSystemsTrackNameMode
+        ) as TrackNameMode;
+        obj.firstSystemTrackNameOrientation = SerializerFill.otherEnumValue(
+            TrackNameOrientation,
+            obj.firstSystemTrackNameOrientation
+        ) as TrackNameOrientation;
+        obj.otherSystemsTrackNameOrientation = SerializerFill.otherEnumValue(
+            TrackNameOrientation,
+            obj.otherSystemsTrackNameOrientation
+        ) as TrackNameOrientation;
         obj.multiTrackMultiBarRest = !obj.multiTrackMultiBarRest;
         {
             obj.perTrackMultiBarRest = new Set<number>([7.25]);
@@ -1105,7 +1546,10 @@ export class SerializerFill {
         }
         {
             obj.colors = new Map<ScoreSubElement, Color | null>();
-            obj.colors!.set(SerializerFill.otherEnumValue(ScoreSubElement, undefined) as ScoreSubElement, new Color(1, 2, 3, 4));
+            obj.colors!.set(
+                SerializerFill.otherEnumValue(ScoreSubElement, undefined) as ScoreSubElement,
+                new Color(1, 2, 3, 4)
+            );
         }
     }
     public static fillScore(obj: Score, depth: number = 0): void {
@@ -1294,7 +1738,10 @@ export class SerializerFill {
         }
         {
             obj.colors = new Map<TrackSubElement, Color | null>();
-            obj.colors!.set(SerializerFill.otherEnumValue(TrackSubElement, undefined) as TrackSubElement, new Color(1, 2, 3, 4));
+            obj.colors!.set(
+                SerializerFill.otherEnumValue(TrackSubElement, undefined) as TrackSubElement,
+                new Color(1, 2, 3, 4)
+            );
         }
     }
     public static fillTrack(obj: Track, depth: number = 0): void {
@@ -1361,7 +1808,10 @@ export class SerializerFill {
         }
         {
             obj.colors = new Map<VoiceSubElement, Color | null>();
-            obj.colors!.set(SerializerFill.otherEnumValue(VoiceSubElement, undefined) as VoiceSubElement, new Color(1, 2, 3, 4));
+            obj.colors!.set(
+                SerializerFill.otherEnumValue(VoiceSubElement, undefined) as VoiceSubElement,
+                new Color(1, 2, 3, 4)
+            );
         }
     }
     public static fillVoice(obj: Voice, depth: number = 0): void {

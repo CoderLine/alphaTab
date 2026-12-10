@@ -3,15 +3,15 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Section } from "@coderline/alphatab/model/Section";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Section } from '@coderline/alphatab/model/Section';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class SectionSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["marker", "text"]);
+    private static readonly _fields: RecordFields = new RecordFields(['marker', 'text']);
     public static read(obj: Section, reader: IObjectReader): void {
         reader.readRecord(SectionSerializer._fields, (id, k, r) => {
             switch (id) {

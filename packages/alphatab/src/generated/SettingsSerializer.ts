@@ -3,23 +3,30 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Settings } from "@coderline/alphatab/Settings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { CoreSettingsSerializer } from "@coderline/alphatab/generated/CoreSettingsSerializer";
-import { DisplaySettingsSerializer } from "@coderline/alphatab/generated/DisplaySettingsSerializer";
-import { NotationSettingsSerializer } from "@coderline/alphatab/generated/NotationSettingsSerializer";
-import { ImporterSettingsSerializer } from "@coderline/alphatab/generated/ImporterSettingsSerializer";
-import { PlayerSettingsSerializer } from "@coderline/alphatab/generated/PlayerSettingsSerializer";
-import { ExporterSettingsSerializer } from "@coderline/alphatab/generated/ExporterSettingsSerializer";
-import { MapObjectReader } from "@coderline/alphatab/io/MapObjectReader";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
-import { MapObjectWriter } from "@coderline/alphatab/io/MapObjectWriter";
+import { Settings } from '@coderline/alphatab/Settings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { CoreSettingsSerializer } from '@coderline/alphatab/generated/CoreSettingsSerializer';
+import { DisplaySettingsSerializer } from '@coderline/alphatab/generated/DisplaySettingsSerializer';
+import { NotationSettingsSerializer } from '@coderline/alphatab/generated/NotationSettingsSerializer';
+import { ImporterSettingsSerializer } from '@coderline/alphatab/generated/ImporterSettingsSerializer';
+import { PlayerSettingsSerializer } from '@coderline/alphatab/generated/PlayerSettingsSerializer';
+import { ExporterSettingsSerializer } from '@coderline/alphatab/generated/ExporterSettingsSerializer';
+import { MapObjectReader } from '@coderline/alphatab/io/MapObjectReader';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
+import { MapObjectWriter } from '@coderline/alphatab/io/MapObjectWriter';
 /**
  * @internal
  */
 export class SettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["core", "display", "notation", "importer", "player", "exporter"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'core',
+        'display',
+        'notation',
+        'importer',
+        'player',
+        'exporter'
+    ]);
     public static fromJson(obj: Settings, m: unknown): void {
         if (!m) {
             return;
@@ -57,72 +64,79 @@ export class SettingsSerializer {
         return false;
     }
     public static readFlexible(obj: Settings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? SettingsSerializer._readField(obj, id, rr, false) : SettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? SettingsSerializer._readField(obj, id, rr, false)
+                : SettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: Settings, property: string, r: IObjectReader): boolean {
-        if (["core", "display", "notation", "importer", "player", "exporter"].indexOf(property) < 0 && SettingsSerializer.readProperty(obj, property, r, true)) {
+        if (
+            ['core', 'display', 'notation', 'importer', 'player', 'exporter'].indexOf(property) < 0 &&
+            SettingsSerializer.readProperty(obj, property, r, true)
+        ) {
             return true;
         }
-        if (["core", ""].indexOf(property) >= 0) {
+        if (['core', ''].indexOf(property) >= 0) {
             CoreSettingsSerializer.readFlexible(obj.core, r);
             return true;
         }
-        for (const c of ["core", ""]) {
+        for (const c of ['core', '']) {
             if (property.indexOf(c) === 0) {
                 if (CoreSettingsSerializer.readFlexibleProperty(obj.core, property.substring(c.length), r)) {
                     return true;
                 }
             }
         }
-        if (["display", ""].indexOf(property) >= 0) {
+        if (['display', ''].indexOf(property) >= 0) {
             DisplaySettingsSerializer.readFlexible(obj.display, r);
             return true;
         }
-        for (const c of ["display", ""]) {
+        for (const c of ['display', '']) {
             if (property.indexOf(c) === 0) {
                 if (DisplaySettingsSerializer.readFlexibleProperty(obj.display, property.substring(c.length), r)) {
                     return true;
                 }
             }
         }
-        if (["notation"].indexOf(property) >= 0) {
+        if (['notation'].indexOf(property) >= 0) {
             NotationSettingsSerializer.readFlexible(obj.notation, r);
             return true;
         }
-        for (const c of ["notation"]) {
+        for (const c of ['notation']) {
             if (property.indexOf(c) === 0) {
                 if (NotationSettingsSerializer.readFlexibleProperty(obj.notation, property.substring(c.length), r)) {
                     return true;
                 }
             }
         }
-        if (["importer"].indexOf(property) >= 0) {
+        if (['importer'].indexOf(property) >= 0) {
             ImporterSettingsSerializer.readFlexible(obj.importer, r);
             return true;
         }
-        for (const c of ["importer"]) {
+        for (const c of ['importer']) {
             if (property.indexOf(c) === 0) {
                 if (ImporterSettingsSerializer.readFlexibleProperty(obj.importer, property.substring(c.length), r)) {
                     return true;
                 }
             }
         }
-        if (["player"].indexOf(property) >= 0) {
+        if (['player'].indexOf(property) >= 0) {
             PlayerSettingsSerializer.readFlexible(obj.player, r);
             return true;
         }
-        for (const c of ["player"]) {
+        for (const c of ['player']) {
             if (property.indexOf(c) === 0) {
                 if (PlayerSettingsSerializer.readFlexibleProperty(obj.player, property.substring(c.length), r)) {
                     return true;
                 }
             }
         }
-        if (["exporter"].indexOf(property) >= 0) {
+        if (['exporter'].indexOf(property) >= 0) {
             ExporterSettingsSerializer.readFlexible(obj.exporter, r);
             return true;
         }
-        for (const c of ["exporter"]) {
+        for (const c of ['exporter']) {
             if (property.indexOf(c) === 0) {
                 if (ExporterSettingsSerializer.readFlexibleProperty(obj.exporter, property.substring(c.length), r)) {
                     return true;
