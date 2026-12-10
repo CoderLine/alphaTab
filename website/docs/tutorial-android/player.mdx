@@ -458,12 +458,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import java.io.ByteArrayOutputStream
-import kotlin.contracts.ExperimentalContracts
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
-@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
+@OptIn(ExperimentalUnsignedTypes::class)
 @SuppressLint("SetTextI18n")
 class MainActivity : AppCompatActivity() {
 
@@ -608,10 +607,7 @@ import alphaTab.model.Score
 import alphaTab.model.Track
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 class MainViewModel  : ViewModel() {
     val score = MutableLiveData<Score?>()
     val tracks = MutableLiveData<List<Track>?>()
@@ -652,9 +648,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
-import kotlin.contracts.ExperimentalContracts
 
-@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
 @SuppressLint("InflateParams")
 class ControlsPopupWindow(
     private val context: Context,

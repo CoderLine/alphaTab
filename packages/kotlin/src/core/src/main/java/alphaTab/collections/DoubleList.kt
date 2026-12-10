@@ -157,7 +157,6 @@ public class DoubleList : IDoubleIterable {
         return mapped
     }
 
-    @ExperimentalUnsignedTypes
     public fun map(transform: (v: Double) -> UByte): UByteList {
         val mapped = UByteList(_size)
         for (i in 0 until _size) {
@@ -166,7 +165,6 @@ public class DoubleList : IDoubleIterable {
         return mapped
     }
 
-    @ExperimentalUnsignedTypes
     public fun map(transform: (v: Double) -> UShort): UShortList {
         val mapped = UShortList(_size)
         for (i in 0 until _size) {
@@ -175,7 +173,6 @@ public class DoubleList : IDoubleIterable {
         return mapped
     }
 
-    @ExperimentalUnsignedTypes
     public fun map(transform: (v: Double) -> UInt): UIntList {
         val mapped = UIntList(_size)
         for (i in 0 until _size) {

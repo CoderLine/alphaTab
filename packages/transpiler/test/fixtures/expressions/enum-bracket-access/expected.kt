@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -66,8 +67,6 @@ public enum class Direction(override val value: Int): alphaTab.core.IAlphaTabEnu
  *  - Direction[d]   numeric value to member name
  *  - Direction[s]   member name to numeric value (via keyof typeof)
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class EnumBracketAccess
 {
     /**

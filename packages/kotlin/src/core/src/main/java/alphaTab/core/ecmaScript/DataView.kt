@@ -1,8 +1,9 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.core.ecmaScript
 
 import java.nio.ByteOrder
 
-@ExperimentalUnsignedTypes
 internal class DataView {
     private val _littleEndianBufferView: java.nio.ByteBuffer
     private val _bigEndianBufferView: java.nio.ByteBuffer

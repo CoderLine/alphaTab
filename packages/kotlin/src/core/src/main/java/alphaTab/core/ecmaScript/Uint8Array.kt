@@ -1,7 +1,8 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.core.ecmaScript
 
 @Suppress("NOTHING_TO_INLINE")
-@ExperimentalUnsignedTypes
 public class Uint8Array : Iterable<UByte> {
     public val buffer: ArrayBuffer
 

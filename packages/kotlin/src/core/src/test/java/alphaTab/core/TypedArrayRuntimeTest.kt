@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.core
 
 import alphaTab.core.ecmaScript.DataView
@@ -14,7 +16,6 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-@ExperimentalUnsignedTypes
 class TypedArrayRuntimeTest {
     @Test
     fun float64ArrayAliasesBuffer() {

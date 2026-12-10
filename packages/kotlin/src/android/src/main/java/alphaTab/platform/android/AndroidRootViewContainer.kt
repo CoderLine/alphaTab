@@ -8,10 +8,7 @@ import android.annotation.SuppressLint
 import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalContracts
-@ExperimentalUnsignedTypes
 @SuppressLint("ClickableViewAccessibility")
 internal class AndroidRootViewContainer : IContainer, View.OnLayoutChangeListener {
     private val _outerScroll: HorizontalScrollView

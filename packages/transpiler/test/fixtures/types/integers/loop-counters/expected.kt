@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -42,8 +43,6 @@ import alphaTab.core.*
  * `for` loop counters inferred as `int32` (SYNTAX.md): an `int32` initializer, written only by the
  * incrementor through `++`, `--`, `+=`/`-=` of an `int32` value, and not captured by a closure.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class InferredCounters
 {
     private var _step: Int = 2

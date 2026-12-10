@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -48,8 +49,6 @@ import alphaTab.core.*
  *  - a widened literal const passed to a defaulted parameter needs no nullable cast
  *  - `Promise.reject` carries the expected result type
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class NumericCoercions
 {
     /**
@@ -118,8 +117,6 @@ public class NumericCoercions
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class BitComparisons
 {
     /**

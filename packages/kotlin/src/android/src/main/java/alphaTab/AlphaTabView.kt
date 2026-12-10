@@ -14,10 +14,7 @@ import android.widget.HorizontalScrollView
 import android.widget.RelativeLayout
 import android.widget.ScrollView
 import net.alphatab.R
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalContracts
-@ExperimentalUnsignedTypes
 class AlphaTabView : RelativeLayout {
     private lateinit var _api: AlphaTabApiBase<AlphaTabView>
 

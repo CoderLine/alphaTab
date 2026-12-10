@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -43,8 +44,6 @@ import alphaTab.core.*
  * with type arguments, `slice`/`filter` of a family list, `map` with a written callback return type,
  * and a `for…of` over the keys and values of a family map.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class FamilyCollectionInference
 {
     public var counts: alphaTab.collections.IntList = alphaTab.collections.IntList(

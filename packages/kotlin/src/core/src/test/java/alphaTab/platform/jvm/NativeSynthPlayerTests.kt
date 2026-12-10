@@ -88,8 +88,6 @@ internal class NativeSynthTestLoop {
 }
 
 /** An output device of [NativeSynthHeadlessDevice]. */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class NativeSynthTestOutputDevice(
     override val deviceId: String,
     override val label: String,
@@ -97,8 +95,6 @@ internal class NativeSynthTestOutputDevice(
 ) : ISynthOutputDevice
 
 /** An audio device pulling the ring in real time without playing it. */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class NativeSynthHeadlessDevice(sink: SpscAudioSink, sampleRate: Int) : ISynthAudioDevice {
     private val _output = HeadlessAudioOutput(sink, sampleRate.toDouble(), 512)
 
@@ -140,8 +136,6 @@ internal class NativeSynthHeadlessDevice(sink: SpscAudioSink, sampleRate: Int) :
  * A synthesizer player built like `AndroidUiFacade` builds it, on headless devices, with the
  * events it raised.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class NativeSynthTestRig(outputLatencyFrames: Int = 0) : AutoCloseable {
     val loop = NativeSynthTestLoop()
     var device: NativeSynthHeadlessDevice? = null
@@ -192,8 +186,6 @@ internal class NativeSynthTestRig(outputLatencyFrames: Int = 0) : AutoCloseable 
 }
 
 /** A backing-track output whose media time the test sets, recording the calls of the player. */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class NativeSynthTestBackingTrackOutput(override var backingTrackDuration: Double) : IBackingTrackSynthOutput {
     val seekTimes = ArrayList<Double>()
     var playCalls = 0
@@ -255,8 +247,6 @@ internal class NativeSynthTestBackingTrackOutput(override var backingTrackDurati
 }
 
 /** An external media whose calls the test records. */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class NativeSynthTestMediaHandler(override var backingTrackDuration: Double) : IExternalMediaHandler {
     val seekTimes = ArrayList<Double>()
     var playCalls = 0
@@ -278,8 +268,6 @@ internal class NativeSynthTestMediaHandler(override var backingTrackDuration: Do
     }
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 class NativeSynthPlayerTests {
     companion object {
         /** Four bars of quarter notes at 120 bpm: 8 s. */

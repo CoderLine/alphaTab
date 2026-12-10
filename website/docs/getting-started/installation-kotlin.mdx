@@ -120,9 +120,8 @@ import alphaTab.importer.ScoreLoader
 import alphaTab.platform.skia.AlphaSkiaImage
 import alphaTab.rendering.ScoreRenderer
 import java.io.File
-import kotlin.contracts.ExperimentalContracts
 
-@OptIn(ExperimentalUnsignedTypes::class, ExperimentalContracts::class)
+@OptIn(ExperimentalUnsignedTypes::class)
 fun main(args: Array<String>) {
     AlphaSkiaLinux.INSTANCE.initialize()
     Environment.enableAlphaSkia(File("Bravura.otf").readBytes().asUByteArray(), null)

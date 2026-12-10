@@ -35,11 +35,10 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class TickRange: alphaTab.core.IRecord
 {
     public var startTick: Double = 0.0
@@ -58,8 +57,6 @@ public class TickRange: alphaTab.core.IRecord
 /**
  * A record literal in a branch of a conditional whose target is nullable.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class RangeFactory
 {
     /**

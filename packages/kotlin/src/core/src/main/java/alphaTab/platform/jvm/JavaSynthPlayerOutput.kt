@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.platform.jvm
 
 import alphaTab.alphaSynth.platform.JavaThreadSynthOutput
@@ -27,8 +29,6 @@ import kotlin.math.roundToLong
  * is paused or stopped: pause, stop and seek are applied in the ring, and reported positions only
  * advance while the device pulls.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public interface ISynthAudioDevice : AutoCloseable {
     /** Lists the selectable output devices; empty where the device cannot be chosen. */
     public suspend fun enumerateOutputDevices(): alphaTab.collections.List<ISynthOutputDevice>
@@ -45,8 +45,6 @@ public interface ISynthAudioDevice : AutoCloseable {
  * [ISynthAudioDevice] pulling from its ring. Device selection goes to the device; without one the
  * output has no devices.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class JavaSynthPlayerOutput(
     val output: JavaThreadSynthOutput,
     device: ISynthAudioDevice?
@@ -115,8 +113,6 @@ internal class JavaSynthPlayerOutput(
  * @param openDevice Opens the audio device pulling from a ring at a sample rate (`null`: the player
  * renders but nothing plays).
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class JavaSynthPlayerOutputFactory(
     private val postToMain: (() -> Unit) -> Unit,
     private val openDevice: (SpscAudioSink, Int) -> ISynthAudioDevice?
@@ -157,8 +153,6 @@ internal class JavaSynthPlayerOutputFactory(
  *
  * @param postToMain Runs an action on the UI thread, asynchronously.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class JavaPlayerClock(private val postToMain: (() -> Unit) -> Unit) : IPlayerClock {
     companion object {
         /** One daemon thread schedules the ticks of all player clocks; it only posts them. */

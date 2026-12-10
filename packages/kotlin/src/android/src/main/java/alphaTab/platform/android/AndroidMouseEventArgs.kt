@@ -5,10 +5,7 @@ import alphaTab.platform.IContainer
 import alphaTab.platform.IMouseEventArgs
 import android.view.MotionEvent
 import android.view.View
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalContracts
-@ExperimentalUnsignedTypes
 internal class AndroidMouseEventArgs(
     private val _event: MotionEvent
 ) : IMouseEventArgs {

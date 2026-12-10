@@ -11,10 +11,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import java.io.Closeable
 import java.lang.RuntimeException
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 internal class RenderPlaceholder(public var result: RenderFinishedEventArgs) : Closeable {
     companion object {
         const val STATE_LAYOUT_DONE = 0
@@ -40,8 +37,6 @@ internal class RenderPlaceholder(public var result: RenderFinishedEventArgs) : C
     }
 }
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 internal class AlphaTabRenderSurface(context: Context, attributeSet: AttributeSet) :
     View(context, attributeSet), View.OnScrollChangeListener {
     private val _placeholders: ArrayList<RenderPlaceholder> = arrayListOf()

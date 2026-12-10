@@ -14,8 +14,6 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.LockSupport
 import kotlin.math.min
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 class SpscAudioSinkTest {
     private fun takeReports(sink: SpscAudioSink): List<LongArray> {
         val reports = ArrayList<LongArray>()

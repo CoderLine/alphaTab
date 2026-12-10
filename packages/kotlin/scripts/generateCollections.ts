@@ -147,7 +147,7 @@ function generateList(e: ElementType): string {
     const n = e.name;
     const list = `${n}List`;
     const arr = arrayName(e);
-    const experimental = e.unsigned ? '@ExperimentalUnsignedTypes\n' : '';
+    const optInUnsigned = e.unsigned ? '@file:OptIn(ExperimentalUnsignedTypes::class)\n' : '';
     const imports = e.floatingPoint ? '\nimport alphaTab.core.toInvariantString\n' : '';
     // `map` into every other specialised list, `Double` first; `BooleanList` is internal
     const mapTargets = [...elementTypes.values()]
@@ -156,8 +156,7 @@ function generateList(e: ElementType): string {
     const mapToOthers = mapTargets
         .map(t => {
             const visibility = t.name === 'Boolean' ? 'internal' : 'public';
-            const optIn = t.unsigned && !e.unsigned ? '\n    @ExperimentalUnsignedTypes' : '';
-            return `${optIn}
+            return `
     ${visibility} fun map(transform: (v: ${n}) -> ${t.name}): ${t.name}List {
         val mapped = ${t.name}List(_size)
         for (i in 0 until _size) {
@@ -182,13 +181,13 @@ function generateList(e: ElementType): string {
 `;
 
     return `${header}
-package alphaTab.collections
+${optInUnsigned}package alphaTab.collections
 ${imports}
 public interface ${iterableName(e)} : Iterable<${n}> {
     override fun iterator(): ${iteratorName(e)}
 }
 
-${experimental}public class ${list} : ${iterableName(e)} {
+public class ${list} : ${iterableName(e)} {
     companion object {
         private const val DefaultCapacity: Int = 4
     }

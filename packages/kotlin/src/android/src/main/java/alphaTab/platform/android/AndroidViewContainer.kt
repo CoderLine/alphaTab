@@ -11,11 +11,8 @@ import android.view.animation.Animation
 import android.view.animation.LinearInterpolator
 import android.view.animation.Transformation
 import android.widget.RelativeLayout
-import kotlin.contracts.ExperimentalContracts
 import kotlin.math.abs
 
-@ExperimentalContracts
-@ExperimentalUnsignedTypes
 @SuppressLint("ClickableViewAccessibility")
 internal class AndroidViewContainer : GestureDetector.SimpleOnGestureListener, IContainer,
     View.OnLayoutChangeListener, View.OnTouchListener {

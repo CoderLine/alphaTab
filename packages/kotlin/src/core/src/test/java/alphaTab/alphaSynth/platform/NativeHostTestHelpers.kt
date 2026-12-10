@@ -42,8 +42,6 @@ internal object SinkTestData {
 }
 
 /** Records [SynthPlayer] events with wall-clock timestamps. */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class PlayerProbe(player: SynthPlayer) {
     private val _start = System.nanoTime()
     var ready = false

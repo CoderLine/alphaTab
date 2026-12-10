@@ -35,27 +35,22 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal interface HasSize
 {
     var width: Double
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal interface Named
 {
     var name: String
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class Point: alphaTab.core.IRecord
 {
     public var x: Double = 0.0
@@ -71,8 +66,6 @@ internal class Point: alphaTab.core.IRecord
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class PublicApi
 {
     public var visible: Double = 0.0
@@ -100,8 +93,6 @@ public class PublicApi
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal open class Base
 {
     public var width: Double = 0.0
@@ -128,8 +119,6 @@ internal open class Base
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class Derived: alphaTab.Base, alphaTab.HasSize, alphaTab.Named
 {
     public override var name: String = ""

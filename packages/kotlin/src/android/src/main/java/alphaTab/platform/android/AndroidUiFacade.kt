@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.platform.android
 
 import alphaTab.AlphaTabApiBase
@@ -46,11 +48,8 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
-import kotlin.contracts.ExperimentalContracts
 
 
-@ExperimentalContracts
-@ExperimentalUnsignedTypes
 @SuppressLint("ClickableViewAccessibility")
 internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
     private var _internalRootContainerBecameVisible: EventEmitter? = EventEmitter()
