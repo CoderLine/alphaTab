@@ -132,23 +132,18 @@ The score scrolls horizontally and vertically at once and cooperates with nested
 
 ## Jetpack Compose
 
-There is no first-party Compose control today. Wrap `AlphaTabView` in an `AndroidView` composable to embed it inside a Compose tree:
+For Compose UIs, use the Compose control `net.alphatab:alphaTab-compose` with `rememberAlphaTabState()` and the `AlphaTab` composable, see [Jetpack Compose on Android](/docs/features/extend/compose-android). It keeps its engine in a `ViewModel`, takes the source and the tracks as reactive parameters and offers the player state as `StateFlow`s.
+
+An existing `AlphaTabView` screen can still be placed inside a Compose tree with `AndroidView`. Give the view an id so it keeps its engine across rotations:
 
 ```kotlin
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.viewinterop.AndroidView
-
-@Composable
-fun AlphaTabScore(onReady: (alphaTab.AlphaTabView) -> Unit) {
-    AndroidView(
-        factory = { context -> alphaTab.AlphaTabView(context).also(onReady) },
-    )
-}
+AndroidView(factory = { context -> AlphaTabView(context).apply { id = R.id.alphatab_view } })
 ```
 
 ## Where to look next
 
 - [Installation (Kotlin)](/docs/getting-started/installation-kotlin#render-on-android) — Gradle setup, Maven coordinates, and the first-render walkthrough.
+- [Jetpack Compose on Android](/docs/features/extend/compose-android) — the Compose control on the same engine.
 - [Custom fonts on Skia](/docs/features/render/custom-fonts-on-skia) — how to register titles, lyrics, and fingering fonts on the Android Skia backend.
 - [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) — the sibling native hosts on .NET.
 - [Custom UI facade](/docs/features/extend/custom-ui-facade) — if you need alphaTab in a UI framework it has no shipped control for.

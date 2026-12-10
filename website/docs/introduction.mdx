@@ -69,10 +69,11 @@ The .NET build has a small number of third-party dependencies for drawing (throu
 
 ### Kotlin (JVM and Android) {#android}
 
-Two packages on Maven Central, depending on where you need it:
+Three packages on Maven Central, depending on where you need it:
 
 - [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer for servers, command-line tools, and headless use.
-- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library with an `AlphaTabView` for classic Android layouts. A Jetpack Compose control is not included yet — [vote on the roadmap issue](https://github.com/CoderLine/alphaTab/issues/1475) or [wrap the classic view](https://developer.android.com/develop/ui/compose/libraries) inside a Compose tree.
+- [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the [Jetpack Compose control](/docs/features/extend/compose-android) for Android apps.
+- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library with the [`AlphaTabView`](/docs/features/extend/alphatabview-android) for classic Android layouts. The Compose control is built on it.
 
 ## Next steps
 

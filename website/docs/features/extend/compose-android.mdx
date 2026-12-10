@@ -1,0 +1,167 @@
+---
+title: "Jetpack Compose on Android"
+description: "Embed in Compose UIs with rememberAlphaTabState and AlphaTab."
+sidebar_custom_props:
+  feature_chapter: hosting
+  feature_order: 5
+  feature_platforms: [android]
+keywords:
+  - alphaTab
+  - Android
+  - Jetpack Compose
+  - Compose
+  - Kotlin
+  - rememberAlphaTabState
+---
+
+import { AlphaTab } from '@site/src/components/AlphaTab';
+import * as Riffs from '@site/src/tex-riffs';
+
+`net.alphatab:alphaTab-compose` is the Jetpack Compose control of alphaTab. A state holder, `rememberAlphaTabState()`, owns the engine, and the `AlphaTab` composable displays it. The engine is the same one `AlphaTabView` and the web use: every score format, every setting and every event is available through `state.api`.
+
+<AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
+
+Rendered here on the Web backend. On Android, the `AlphaTab` composable shows the same output.
+
+## Install
+
+Add the Compose artifact. It brings in the Android library `net.alphatab:alphaTab` and `alphaTab-core` in the same version, and the Compose foundation and UI libraries through the Compose BOM. The app needs the Kotlin Compose compiler plugin, like any Compose app, and minSdk 26.
+
+```kotlin
+dependencies {
+    implementation("net.alphatab:alphaTab-compose:{{alphaTabVersion}}")
+}
+```
+
+## Show a score
+
+```kotlin
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.TrackSelection
+import alphaTab.compose.rememberAlphaTabState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+@Composable
+fun ScoreScreen() {
+    val state = rememberAlphaTabState()
+    AlphaTab(
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        source = AlphaTabSource.Asset("scores/song.gp"),
+        tracks = TrackSelection.Indexes(0, 1),
+    )
+}
+```
+
+`source` and `tracks` are reactive, like the props of the React provider:
+
+* a new `source` loads it; passing an equal source again does nothing, also after a rotation;
+* a change of `tracks` alone re-renders the displayed score with the new tracks, also a score the app loaded through `state.api`;
+* removing the source (`null`) keeps the displayed score.
+
+| Source | Loads |
+|---|---|
+| `AlphaTabSource.Uri(uri)` | A `content:` URI (e.g. from `ActivityResultContracts.OpenDocument`), `file:`, `android.resource:` or `http(s):` (needs the `INTERNET` permission). Read and parsed off the main thread. |
+| `AlphaTabSource.Asset(path)` | A file in the app's assets. Read and parsed off the main thread. |
+| `AlphaTabSource.Bytes(bytes)` | The content of a file in any format alphaTab reads; equal when the bytes are equal. Parsed off the main thread. |
+| `AlphaTabSource.Score(score)` | A `Score` the app loaded or built itself, compared by identity. |
+| `AlphaTabSource.Tex(tex)` | alphaTex, parsed on the main thread. |
+
+`TrackSelection.First` (the default), `TrackSelection.All` and `TrackSelection.Indexes(…)` select the tracks.
+
+## Settings
+
+`rememberAlphaTabState` creates the engine with the player enabled (`PlayerMode.EnabledAutomatic`), playback cursors, seek by tap and playback range selection by long press. Its `configureSettings` lambda changes these and any other setting before the engine is created. It runs once per engine, not after a rotation:
+
+```kotlin
+val state = rememberAlphaTabState {
+    display.layoutMode = LayoutMode.Horizontal
+    player.scrollMode = ScrollMode.Continuous
+}
+```
+
+Later changes go through `state.updateSettings { … }`, which applies them and renders once:
+
+```kotlin
+Button(onClick = { state.updateSettings { display.scale += 0.1 } }) { Text("Zoom in") }
+```
+
+## Playback and state
+
+`AlphaTabState` turns the events of the engine into `StateFlow`s, collected like any other state:
+
+```kotlin
+val score by state.score.collectAsStateWithLifecycle()
+val playerState by state.playerState.collectAsStateWithLifecycle()
+val isReady by state.isReadyForPlayback.collectAsStateWithLifecycle()
+val position by state.position.collectAsStateWithLifecycle()
+val error by state.error.collectAsStateWithLifecycle()
+
+Button(enabled = isReady, onClick = { state.playPause() }) {
+    Text(if (playerState == PlayerState.Playing) "Pause" else "Play")
+}
+Text(position?.let { "${it.currentTime / 1000} / ${it.endTime / 1000} s" } ?: "")
+```
+
+| Member | Meaning |
+|---|---|
+| `score` | The loaded score, `null` before the first load. |
+| `playerState` | Playing or paused. |
+| `isReadyForPlayback` | The SoundFont and the song are loaded, so `play()` starts playback. |
+| `position` | The latest playback position. It updates many times per second while playing; values between two reads are dropped. |
+| `error` | The latest error of loading, rendering or playback; `null` again after a score loads. |
+| `play()`, `pause()`, `playPause()`, `stop()` | Playback control. |
+| `api` | The full engine API, `alphaTab.AlphaTabApi`: `tickPosition`, `isLooping`, `playbackRange`, `playbackSpeed`, `changeTrackMute`, every event, … |
+
+For events without a flow on the state, `asFlow()` turns any event of `state.api` into a `Flow`, for example `state.api.playedBeatChanged.asFlow()`.
+
+## Lifetime
+
+`rememberAlphaTabState` keeps the engine in a `ViewModel` of the nearest `ViewModelStoreOwner`: the activity, a fragment or a navigation destination. A rotation keeps the loaded score, the layout, the player with its position, loop and selection, and the scroll position, and playback continues. The engine is destroyed when that owner is cleared, for example when the user leaves the navigation destination. Pass a `key` to keep several states in the same owner apart; without a key, the position of the call in the composition identifies the state, as for `rememberSaveable`.
+
+The scroll position, the playback position, the playback range, looping and the speed are also saved like `rememberSaveable` state. After the process was killed in the background, a new engine gets them back once the score is loaded again. The score itself is not saved: keep the source in saveable state of the app, `AlphaTabSource.Saver` saves `Uri`, `Asset` and `Tex` sources. For a `content:` URI from the document picker, take the persistable read permission so the file can be read again after a process death:
+
+```kotlin
+var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
+    mutableStateOf<AlphaTabSource?>(AlphaTabSource.Asset("scores/song.gp"))
+}
+val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    if (uri != null) {
+        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        source = AlphaTabSource.Uri(uri)
+    }
+}
+```
+
+Playback never resumes on its own after a process death. Show a state in one `AlphaTab` at a time: a second `AlphaTab` with the same state takes the display over.
+
+## Playback in the background and audio focus
+
+With `pauseOnStop = true` (the default), playback pauses when the app goes to the background, but not on a rotation. While playing, the engine holds the audio focus. It pauses when another app takes the focus and when the headphones are unplugged. Apps that manage the focus themselves, for example through a `MediaSession` for background playback, turn this off with `state.api.handleAudioFocus = false` and pass `pauseOnStop = false`.
+
+## Scrolling, gestures and colors
+
+The score scrolls horizontally and vertically at once, flings, and cooperates with nested scrolling parents such as a collapsing top app bar. With bounded constraints `AlphaTab` fills them; in a direction without bound, inside a vertically scrolling parent for example, it takes the size of the score. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says.
+
+A tap seeks to the tapped beat and a long press followed by a drag selects a playback range, depending on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). `onBeatClick` and `onNoteClick` report the tapped beat and note; notes are found only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds). Accessibility services read the title and artist of the score and can scroll it.
+
+```kotlin
+AlphaTab(
+    state = state,
+    source = source,
+    colors = AlphaTabDefaults.colors(beatCursor = MaterialTheme.colorScheme.primary),
+    contentPadding = PaddingValues(16.dp),
+    onBeatClick = { beat -> state.api.playBeat(beat) },
+)
+```
+
+`AlphaTabDefaults.colors()` uses alphaTab's default colors for the bar cursor, the beat cursor and the selection; pass theme colors to match the app.
+
+## Where to look next
+
+- [Installation (Kotlin)](/docs/getting-started/installation-kotlin#render-on-android): Gradle setup and the first render with both Android controls.
+- [AlphaTabView on Android](/docs/features/extend/alphatabview-android): the control for apps built with Views and XML layouts.
+- [Custom fonts on Skia](/docs/features/render/custom-fonts-on-skia): register fonts for titles, lyrics and fingerings.
