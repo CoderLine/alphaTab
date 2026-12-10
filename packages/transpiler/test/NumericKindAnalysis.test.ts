@@ -1,8 +1,16 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import ts from '@typescript/typescript6';
-import { afterAll, describe, expect, it } from 'vitest';
+import {
+    API,
+    DiagnosticCategory,
+    ModuleKind,
+    ModuleResolutionKind,
+    type Program,
+    type RawCompilerOptions,
+    ScriptTarget
+} from 'typescript/sync';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import CSharpEmitterContext from '../src/csharp/CSharpEmitterContext';
 import CSharpTargetStrategy from '../src/csharp/CSharpTargetStrategy';
 import * as cs from '../src/ir/Ir';
@@ -11,6 +19,7 @@ import { NumericKind } from '../src/numeric/NumericKind';
 import { NumericConsumer } from '../src/numeric/NumericKindAnalysis';
 import { ProjectLayout } from '../src/ProjectLayout';
 import { NumericInvariantPass } from '../src/passes/NumericInvariantPass';
+import * as ts from '../src/typescript';
 
 const source = `
 export enum Color { Red = 1, Green = 2 }
@@ -41,34 +50,66 @@ export class Kinds {
 }
 `;
 
+/** One program of {@link source}, shared by all tests; each test builds its own emitter context on it. */
 class TestSetup {
-    public static readonly dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alphatab-numeric-kinds-'));
+    private readonly _dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alphatab-numeric-kinds-'));
+    private readonly _api = new API();
+    private readonly _program: Program;
+    private readonly _file: ts.SourceFile;
 
-    public static createContext(): { context: CSharpEmitterContext; file: ts.SourceFile } {
-        const file = path.join(TestSetup.dir, 'input.ts');
+    public constructor() {
+        const file = path.join(this._dir, 'input.ts');
         fs.writeFileSync(file, source);
-        const options: ts.CompilerOptions = {
-            target: ts.ScriptTarget.ES2022,
-            module: ts.ModuleKind.Preserve,
-            moduleResolution: ts.ModuleResolutionKind.Bundler,
+        const options: RawCompilerOptions = {
+            target: ScriptTarget.ES2022,
+            module: ModuleKind.Preserve,
+            moduleResolution: ModuleResolutionKind.Bundler,
             lib: ['lib.es2022.d.ts'],
             strict: true,
             noEmit: true,
             skipLibCheck: true,
             types: [],
-            configFilePath: path.join(TestSetup.dir, 'tsconfig.json')
+            configFilePath: path.join(this._dir, 'tsconfig.json')
         };
-        const program = ts.createProgram({ rootNames: [file], options });
-        const errors = ts.getPreEmitDiagnostics(program).filter(d => d.category === ts.DiagnosticCategory.Error);
-        expect(errors.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([]);
+        try {
+            this._program = this._api.createProgram([file], options);
+            this._file = this._program.getSourceFile(file)!;
+        } catch (e) {
+            this._api.close();
+            throw e;
+        }
+    }
+
+    public diagnostics(): string[] {
+        return [
+            ...this._program.getSyntacticDiagnostics(),
+            ...this._program.getProgramDiagnostics(),
+            ...this._program.getGlobalDiagnostics(),
+            ...this._program.getSemanticDiagnostics()
+        ]
+            .filter(d => d.category === DiagnosticCategory.Error)
+            .map(d => d.text);
+    }
+
+    public createContext(): { context: CSharpEmitterContext; file: ts.SourceFile } {
         const context = new CSharpEmitterContext(
-            program,
-            TestSetup.dir,
-            TestSetup.dir,
+            this._api,
+            this._program,
+            this._dir,
+            this._dir,
             ctx => new CSharpTargetStrategy(ctx),
-            new ProjectLayout(TestSetup.dir)
+            new ProjectLayout(this._dir)
         );
-        return { context, file: program.getSourceFile(file)! };
+        return { context, file: this._file };
+    }
+
+    public dispose(): void {
+        try {
+            this._program.dispose();
+        } finally {
+            this._api.close();
+            fs.rmSync(this._dir, { recursive: true, force: true });
+        }
     }
 
     /** The expression whose source text is `text`, searched within the initializer of local `local`. */
@@ -78,7 +119,7 @@ class TestSetup {
             if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === local) {
                 declaration = node;
             }
-            ts.forEachChild(node, visit);
+            node.forEachChild(visit);
         };
         visit(file);
         expect(declaration, `local ${local}`).toBeDefined();
@@ -87,7 +128,7 @@ class TestSetup {
             if (!found && ts.isExpression(node) && node.getText(file) === text) {
                 found = node;
             }
-            ts.forEachChild(node, search);
+            node.forEachChild(search);
         };
         search(declaration!.initializer!);
         expect(found, `${text} in ${local}`).toBeDefined();
@@ -101,7 +142,7 @@ class TestSetup {
             if (ts.isExpressionStatement(node) && node.getText(file) === text) {
                 found = node.expression;
             }
-            ts.forEachChild(node, visit);
+            node.forEachChild(visit);
         };
         visit(file);
         expect(found, text).toBeDefined();
@@ -114,7 +155,7 @@ class TestSetup {
             if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name) {
                 found = node;
             }
-            ts.forEachChild(node, visit);
+            node.forEachChild(visit);
         };
         visit(file);
         return found!;
@@ -123,23 +164,30 @@ class TestSetup {
     public static parameter(file: ts.SourceFile, name: string): ts.ParameterDeclaration {
         let found: ts.ParameterDeclaration | undefined;
         const visit = (node: ts.Node): void => {
-            if (ts.isParameter(node) && ts.isIdentifier(node.name) && node.name.text === name) {
+            if (ts.isParameterDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name) {
                 found = node;
             }
-            ts.forEachChild(node, visit);
+            node.forEachChild(visit);
         };
         visit(file);
         return found!;
     }
 }
 
+let setup: TestSetup;
+
+beforeAll(() => {
+    setup = new TestSetup();
+    expect(setup.diagnostics()).toEqual([]);
+});
+
 afterAll(() => {
-    fs.rmSync(TestSetup.dir, { recursive: true, force: true });
+    setup?.dispose();
 });
 
 describe('NumericKindAnalysis', () => {
     it('classifies bit operations as int32 and widens them outside integer consumers', () => {
-        const { context, file } = TestSetup.createContext();
+        const { context, file } = setup.createContext();
         const kinds = context.numericKinds;
 
         const toInt = TestSetup.find(file, 'toInt', 'a | 0');
@@ -168,7 +216,7 @@ describe('NumericKindAnalysis', () => {
     });
 
     it('keeps a compared bit result integer only against integer comparands', () => {
-        const { context, file } = TestSetup.createContext();
+        const { context, file } = setup.createContext();
         const kinds = context.numericKinds;
 
         const againstLiteral = TestSetup.find(file, 'isOdd', 'a & 1');
@@ -183,7 +231,7 @@ describe('NumericKindAnalysis', () => {
     });
 
     it('gives the unsigned shift uint32, reinterpreted as int32 only inside bit operations', () => {
-        const { context, file } = TestSetup.createContext();
+        const { context, file } = setup.createContext();
         const kinds = context.numericKinds;
 
         const unsigned = TestSetup.find(file, 'unsigned', 'a >>> 0');
@@ -197,7 +245,7 @@ describe('NumericKindAnalysis', () => {
     });
 
     it('widens bitwise not outside integer consumers', () => {
-        const { context, file } = TestSetup.createContext();
+        const { context, file } = setup.createContext();
         const kinds = context.numericKinds;
 
         const inverted = TestSetup.find(file, 'inverted', '~a');
@@ -212,7 +260,7 @@ describe('NumericKindAnalysis', () => {
     });
 
     it('classifies literals, enums, bigints and non-numbers', () => {
-        const { context, file } = TestSetup.createContext();
+        const { context, file } = setup.createContext();
         const kinds = context.numericKinds;
 
         expect(kinds.kindOf(TestSetup.find(file, 'literals', '5'))).toBe(NumericKind.Int32);
@@ -231,7 +279,7 @@ describe('NumericKindAnalysis', () => {
     });
 
     it('classifies compound assignment operands', () => {
-        const { context, file } = TestSetup.createContext();
+        const { context, file } = setup.createContext();
         const kinds = context.numericKinds;
 
         const orAssign = TestSetup.statement(file, 'acc |= a & 15;') as ts.BinaryExpression;
@@ -245,7 +293,7 @@ describe('NumericKindAnalysis', () => {
     });
 
     it('declares every number slot as double', () => {
-        const { context, file } = TestSetup.createContext();
+        const { context, file } = setup.createContext();
         const kinds = context.numericKinds;
 
         expect(kinds.declaredKindOf(TestSetup.parameter(file, 'a'))).toBe(NumericKind.Double);
@@ -287,7 +335,7 @@ class InvariantSetup {
     }
 
     public static run(file: cs.SourceFile): string[] {
-        const { context } = TestSetup.createContext();
+        const { context } = setup.createContext();
         new NumericInvariantPass().run([file], context);
         return context.diagnostics.map(d => d.text);
     }

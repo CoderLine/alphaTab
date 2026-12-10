@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import ts from '@typescript/typescript6';
-import { afterEach, describe, expect, it } from 'vitest';
+import { API, DiagnosticCategory, type Program } from 'typescript/sync';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import csharpCreateEmit from '../src/csharp/CSharpEmitter';
 import type { TranspilerDiagnostic } from '../src/Diagnostics';
 import { ProjectLayout } from '../src/ProjectLayout';
@@ -76,21 +76,31 @@ function createWorkspace(root: string, inferLoopCounters = true) {
     return layout;
 }
 
-function createProgram(layout: ProjectLayout): ts.Program {
-    const parsed = ts.getParsedCommandLineOfConfigFile(path.join(layout.projectDir, 'tsconfig.json'), undefined, {
-        ...ts.sys,
-        onUnRecoverableConfigFileDiagnostic: d => {
-            throw new Error(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-        }
-    })!;
-    return ts.createProgram({
-        rootNames: parsed.fileNames.concat(layout.sourceRootFiles()),
-        options: parsed.options,
-        host: layout.createCompilerHost(parsed.options)
-    });
+function createProgram(api: API, layout: ProjectLayout): Program {
+    const parsed = api.parseConfigFile(path.join(layout.projectDir, 'tsconfig.json'));
+    if (parsed.errors.length > 0) {
+        throw new Error(parsed.errors.map(d => d.text).join('\n'));
+    }
+    return layout.createProgram(api, [...parsed.fileNames, ...layout.sourceRootFiles()], parsed.options);
+}
+
+/** The result of `use` on `program`, which is disposed afterwards. */
+function withProgram<T>(program: Program, use: (program: Program) => T): T {
+    try {
+        return use(program);
+    } finally {
+        program.dispose();
+    }
 }
 
 describe('ProjectLayout', () => {
+    let api: API;
+    beforeAll(() => {
+        api = new API();
+    });
+    afterAll(() => {
+        api?.close();
+    });
     const roots: string[] = [];
     const tempWorkspace = () => {
         const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'alphatab-layout-')));
@@ -125,27 +135,31 @@ describe('ProjectLayout', () => {
 
     it('resolves imports of source root files with the compiler options of their own project', () => {
         const root = tempWorkspace();
-        const program = createProgram(createWorkspace(root));
-
-        const diagnostics = ts
-            .getPreEmitDiagnostics(program)
-            .map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-        expect(diagnostics).toEqual([]);
-        expect(program.getSourceFile(path.join(root, 'ext/test/helpers/ExtHelper.ts'))).toBeDefined();
-        expect(program.getSourceFile(path.join(root, 'main/test/helpers/MainHelper.ts'))).toBeUndefined();
+        withProgram(createProgram(api, createWorkspace(root)), program => {
+            const diagnostics = [
+                ...program.getSyntacticDiagnostics(),
+                ...program.getProgramDiagnostics(),
+                ...program.getGlobalDiagnostics(),
+                ...program.getSemanticDiagnostics()
+            ].map(d => d.text);
+            expect(diagnostics).toEqual([]);
+            expect(program.getSourceFile(path.join(root, 'ext/test/helpers/ExtHelper.ts'))).toBeDefined();
+            expect(program.getSourceFile(path.join(root, 'main/test/helpers/MainHelper.ts'))).toBeUndefined();
+        });
     });
 
     it('derives namespaces, output paths and root visibility from the project layout', () => {
         const root = tempWorkspace();
         const layout = createWorkspace(root);
-        const program = createProgram(layout);
         const srcOut = path.join(root, 'out/src');
         const testOut = path.join(root, 'out/test');
 
         const diagnostics: TranspilerDiagnostic[] = [];
-        csharpCreateEmit(srcOut, testOut)(program, diagnostics, layout);
+        withProgram(createProgram(api, layout), program =>
+            csharpCreateEmit(srcOut, testOut)(program, diagnostics, layout, api)
+        );
 
-        expect(diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error)).toEqual([]);
+        expect(diagnostics.filter(d => d.category === DiagnosticCategory.Error)).toEqual([]);
         const score = fs.readFileSync(path.join(srcOut, 'model/Score.cs'), 'utf8');
         expect(score).toContain('namespace AlphaTab.Model');
         expect(score).toContain('public class Score');
@@ -168,9 +182,11 @@ describe('ProjectLayout', () => {
 
         const srcOut = path.join(root, 'out/src');
         const diagnostics: TranspilerDiagnostic[] = [];
-        csharpCreateEmit(srcOut, path.join(root, 'out/test'))(createProgram(layout), diagnostics, layout);
+        withProgram(createProgram(api, layout), program =>
+            csharpCreateEmit(srcOut, path.join(root, 'out/test'))(program, diagnostics, layout, api)
+        );
 
-        expect(diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error)).toEqual([]);
+        expect(diagnostics.filter(d => d.category === DiagnosticCategory.Error)).toEqual([]);
         expect(fs.readFileSync(path.join(srcOut, 'model/Score.cs'), 'utf8')).toContain('for (double i = 0;');
         expect(fs.readFileSync(path.join(srcOut, 'ext/engine/Engine.cs'), 'utf8')).toContain('for (double i = 0;');
     });
