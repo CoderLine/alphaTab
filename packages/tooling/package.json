@@ -10,7 +10,6 @@
         "test-web": "npm run test"
     },
     "devDependencies": {
-        "@microsoft/api-extractor": "^7.60.2",
         "@typescript/typescript6": "6.0.2",
         "magic-string": "^1.4.5",
         "rollup-plugin-license": "^3.7.2",

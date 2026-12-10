@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { transform } from 'esbuild';
-import { defineConfig, type Plugin } from 'vite';
-import dts from 'vite-plugin-dts';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
+import { addDts } from '../tooling/src/vite';
 
 /** Whole-chunk esbuild minification (whitespace, syntax, local names); `_`-prefixed members stay intact. */
 const minifyChunks: Plugin = {
@@ -14,22 +14,8 @@ const minifyChunks: Plugin = {
 
 export default defineConfig(({ mode }) => {
     const minified = mode === 'min';
-    return {
-        plugins: minified
-            ? [minifyChunks]
-            : [
-                  dts({
-                      include: ['src'],
-                      exclude: [
-                          'src/alphaSynth.worker.ts',
-                          'src/alphaSynth.worker.sf2.ts',
-                          'src/alphaSynth.worklet.ts'
-                      ],
-                      rollupTypes: false,
-                      tsconfigPath: './tsconfig.json',
-                      insertTypesEntry: false
-                  })
-              ],
+    const config: UserConfig = {
+        plugins: minified ? [minifyChunks] : [],
         build: {
             lib: {
                 entry: {
@@ -39,17 +25,21 @@ export default defineConfig(({ mode }) => {
                     'alphaSynth.worker.sf2': resolve(__dirname, 'src/alphaSynth.worker.sf2.ts'),
                     'alphaSynth.worklet': resolve(__dirname, 'src/alphaSynth.worklet.ts')
                 },
-                formats: ['es'],
                 fileName: (_fmt, name) => (minified ? `${name}.min.mjs` : `${name}.mjs`)
             },
             rollupOptions: {
-                output: { chunkFileNames: minified ? '[name]-[hash].min.js' : '[name]-[hash].js' },
+                output: [{ format: 'es', chunkFileNames: minified ? '[name]-[hash].min.js' : '[name]-[hash].js' }],
                 external: []
             },
             outDir: 'dist',
-            emptyOutDir: !minified,
+            // the declaration emit writes to dist/types before the bundle is written
+            emptyOutDir: false,
             sourcemap: false,
             minify: false
         }
     };
+    if (!minified) {
+        addDts(config, __dirname);
+    }
+    return config;
 });

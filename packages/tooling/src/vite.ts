@@ -8,9 +8,9 @@ import type { OutputChunk, OutputOptions, OutputPlugin } from 'rollup';
 import license from 'rollup-plugin-license';
 import { nodeExternals } from 'rollup-plugin-node-externals';
 import { defineConfig, type LibraryOptions, type MinifyOptions, type Plugin, type UserConfig } from 'vite';
+import { bundleDts, type DtsBundle } from './dtsBundler';
 import { buildTsconfigAliases } from './tsconfig-aliases';
 import { createApiDtsFiles } from './typescript';
-import generateDts from './vite.plugin.dts';
 import { emitDtsPlugin } from './vite.plugin.emit-dts';
 import min from './vite.plugin.min';
 import { stripProfilingPlugin } from './vite.plugin.strip-profiling';
@@ -204,10 +204,9 @@ export interface DtsRegistration {
 
 /**
  * Wires the DTS pipeline:
- * - {@link emitDtsPlugin} drives `ts.createProgram` to emit per-source `.d.ts`
- *   under `dist/types/` with {@link dtsPathsTransformer} applied.
- * - An output-side `writeBundle` plugin walks each ESM entry chunk and calls
- *   api-extractor to produce the published bundled `dist/<name>.d.ts`.
+ * - {@link emitDtsPlugin} emits the per-source `.d.ts` under `dist/types/`.
+ * - An output-side `writeBundle` plugin bundles the declarations of each ESM entry chunk
+ *   into the published `dist/<name>.d.ts` with {@link bundleDts}.
  */
 export function addDts(config: UserConfig, projectDir: string, options: DtsRegistration = {}) {
     const tsconfigPath = options.tsconfigPath ?? path.resolve(projectDir, 'tsconfig.json');
@@ -216,15 +215,13 @@ export function addDts(config: UserConfig, projectDir: string, options: DtsRegis
 
     config.plugins!.push(emitDtsPlugin({ projectDir, tsconfigPath, declarationDir: 'dist/types' }));
 
-    const externalTypes = options.externalTypes ?? [];
-
     const output = config.build!.rollupOptions!.output as OutputOptions[];
     const ensureBundlingPlugin = (o: OutputOptions) => {
         o.plugins ??= [];
         (o.plugins as OutputPlugin[]).push({
             name: 'alphatab:bundle-dts',
             async writeBundle(opts, bundle) {
-                const matchedExternals = new Set<string | RegExp>();
+                const bundles: DtsBundle[] = [];
                 for (const fileName of Object.keys(bundle)) {
                     const chunk = bundle[fileName];
                     if (
@@ -235,22 +232,13 @@ export function addDts(config: UserConfig, projectDir: string, options: DtsRegis
                     ) {
                         continue;
                     }
-                    const intermediate = intermediateDeclarationPath(declarationDir, chunk.facadeModuleId!);
-                    if (!fs.existsSync(intermediate)) {
-                        this.error(`Could not find intermediate d.ts at ${intermediate}`);
+                    const entry = intermediateDeclarationPath(declarationDir, chunk.facadeModuleId!);
+                    if (!fs.existsSync(entry)) {
+                        this.error(`Could not find intermediate d.ts at ${entry}`);
                     }
-                    const outFile = path.resolve(opts.dir!, fileName.replace(/\.mjs$/, '.d.ts'));
-                    for (const matched of generateDts(projectDir, intermediate, outFile, externalTypes)) {
-                        matchedExternals.add(matched);
-                    }
+                    bundles.push({ entry, outFile: path.resolve(opts.dir!, fileName.replace(/\.mjs$/, '.d.ts')) });
                 }
-                const unmatched = externalTypes.filter(e => !matchedExternals.has(e));
-                if (unmatched.length > 0) {
-                    this.error(
-                        `externalTypes ${unmatched.join(', ')} never matched an import of the declarations; ` +
-                            'they may have been inlined'
-                    );
-                }
+                bundleDts(bundles, { tsconfigPath, externalTypes: options.externalTypes });
             }
         });
     };

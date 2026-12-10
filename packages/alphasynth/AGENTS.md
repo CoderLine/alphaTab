@@ -125,8 +125,8 @@ These apply to `src/core/`, `src/player/` and their tests under `test/core/` and
   Fields shared by all variants are not available on the union type itself, and `.filter()` by
   discriminant does not narrow the element type; narrow each element with an `if`.
 - **`@internal` annotation**: members or classes marked `@internal` are stripped from `.d.ts`
-  declarations (`stripInternal: true` in `tsconfig.declarations.json`) and lower to `internal`
-  visibility in C#/Kotlin. Use this when a `private` member must be reachable from tests — make it
+  declarations (the declaration emit of `packages/tooling` runs with `stripInternal`) and lower to
+  `internal` visibility in C#/Kotlin. Use this when a `private` member must be reachable from tests — make it
   `public` and tag `@internal`. Tests MUST NOT reach into `private` members via
   `(obj as unknown as { _x: T })._x` or `obj['_x']`.
 - `bigint` is OK but maps to heap-allocated `BigInteger` in C# and Kotlin — use only where large

@@ -44,7 +44,6 @@
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.10",
-        "@microsoft/api-extractor": "^7.60.2",
         "@types/node": "^26.6.11",
         "rimraf": "^6.1.4",
         "tslib": "^2.9.1",
