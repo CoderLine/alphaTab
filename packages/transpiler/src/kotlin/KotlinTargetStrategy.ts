@@ -115,7 +115,7 @@ export default class KotlinTargetStrategy implements TargetStrategy {
     }
 
     public getNameFromSymbol(symbol: ts.Symbol): string {
-        const parent = 'parent' in symbol ? (symbol.parent as ts.Symbol) : undefined;
+        const parent = this._ctx.types.getParentOfSymbol(symbol);
 
         if (symbol.name === 'dispose' && (!parent || parent.name === 'SymbolConstructor')) {
             return 'close';

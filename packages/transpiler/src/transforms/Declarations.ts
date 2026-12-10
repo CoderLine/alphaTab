@@ -86,12 +86,7 @@ export function visitTypeAliasDeclaration(state: AstTransformer, node: ts.TypeAl
             parent: state.csharpFile,
             tsNode: node,
             skipEmit: shouldSkip(node, false, state.context.targetTag),
-            alias: createLazyTypeRef(
-                state.context,
-                null,
-                node.type,
-                state.context.typeChecker.getTypeAtLocation(node.type)
-            )
+            alias: createLazyTypeRef(state.context, null, node.type, state.context.types.getTypeAtLocation(node.type))
         };
         (using.alias as cs.LazyTypeRef).skipAliasSymbolOnResolve = true;
         state.csharpFile.usings.push(using);
@@ -101,8 +96,8 @@ export function visitTypeAliasDeclaration(state: AstTransformer, node: ts.TypeAl
 
 export function visitFunctionTypeAliasDeclaration(state: AstTransformer, node: ts.TypeAliasDeclaration) {
     const type = node.type as ts.FunctionTypeNode;
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(type);
-    const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature!);
+    const signature = state.context.types.getSignatureFromDeclaration(type);
+    const returnType = state.context.types.getReturnTypeOfSignature(signature!);
 
     const typeDeclaration: cs.DelegateDeclaration = {
         visibility: getVisibility(state.context, node),
@@ -341,12 +336,12 @@ export function visitClassDeclaration(
 }
 
 export function visitDocumentation(state: AstTransformer, node: ts.Node): string | undefined {
-    const symbol = state.context.typeChecker.getSymbolAtLocation(node);
+    const symbol = state.context.types.getSymbolAtLocation(node);
     if (!symbol) {
         return undefined;
     }
 
-    const docs = symbol.getDocumentationComment(state.context.typeChecker);
+    const docs = state.context.types.getDocumentationComment(symbol);
     if (!docs || docs.length === 0) {
         return undefined;
     }

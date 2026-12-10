@@ -1,5 +1,6 @@
 import path from 'node:path';
 import ts from '@typescript/typescript6';
+import type TypeQueries from './TypeQueries';
 
 const ignoredFiles = [/rollup.*/];
 
@@ -55,21 +56,21 @@ function findNode(node: ts.Node, kind: ts.SyntaxKind): ts.Node | null {
     return null;
 }
 
-export function unwrapArrayItemType(type: ts.Type, typeChecker: ts.TypeChecker): ts.Type | null {
-    if (type.symbol && type.symbol.name === 'Array') {
-        return (type as ts.TypeReference).typeArguments![0];
+export function unwrapArrayItemType(type: ts.Type, types: TypeQueries): ts.Type | null {
+    if (types.getSymbolOfType(type) && types.getSymbolOfType(type).name === 'Array') {
+        return types.getReferenceTypeArguments(type as ts.TypeReference)![0];
     }
 
     if (isPrimitiveType(type)) {
         return null;
     }
 
-    if (type.isUnion()) {
-        const nonNullable = typeChecker.getNonNullableType(type);
+    if (types.isUnionType(type)) {
+        const nonNullable = types.getNonNullableType(type);
         if (type === nonNullable) {
             return null;
         }
-        return unwrapArrayItemType(nonNullable, typeChecker);
+        return unwrapArrayItemType(nonNullable, types);
     }
 
     return null;

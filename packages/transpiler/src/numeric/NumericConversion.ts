@@ -785,7 +785,7 @@ export class NumericConversion {
 
     /** The family kind an `as` cast targets, `None` for every other cast. */
     public static familyCastTarget(state: AstTransformer, expression: ts.AsExpression): NumericKind {
-        return NumericTypeNodes.kindOf(state.context.typeChecker, expression.type);
+        return NumericTypeNodes.kindOf(state.context.types, expression.type);
     }
 
     /**

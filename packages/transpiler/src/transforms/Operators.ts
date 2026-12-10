@@ -52,8 +52,8 @@ function _visitInstanceofBinaryOp(state: AstTransformer, parent: cs.Node, expres
         state.context,
         csExpr,
         expression.right,
-        state.context.typeChecker.getTypeAtLocation(expression.right),
-        state.context.typeChecker.getSymbolAtLocation(expression.right)
+        state.context.types.getTypeAtLocation(expression.right),
+        state.context.types.getSymbolAtLocation(expression.right)
     );
 
     return csExpr;
@@ -86,7 +86,7 @@ function _visitBitwiseAssignmentBinaryOp(state: AstTransformer, parent: cs.Node,
         expression.operatorToken.kind === ts.SyntaxKind.BarBarEqualsToken ||
         expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandEqualsToken
     ) {
-        const lhsType = state.context.typeChecker.getTypeAtLocation(expression.left);
+        const lhsType = state.context.types.getTypeAtLocation(expression.left);
         const isBool =
             (lhsType.flags & ts.TypeFlags.Boolean) !== 0 || (lhsType.flags & ts.TypeFlags.BooleanLiteral) !== 0;
         if (!isBool) {
@@ -200,8 +200,8 @@ function _visitDefaultBinaryOp(state: AstTransformer, parent: cs.Node, expressio
         return null;
     }
 
-    const leftType = state.context.typeChecker.getTypeAtLocation(expression.left);
-    const rightType = state.context.typeChecker.getTypeAtLocation(expression.right);
+    const leftType = state.context.types.getTypeAtLocation(expression.left);
+    const rightType = state.context.types.getTypeAtLocation(expression.right);
 
     const isLeftEnum = state.context.numericKinds.isEnumValue(expression.left);
     const isRightEnum = state.context.numericKinds.isEnumValue(expression.right);
@@ -275,7 +275,7 @@ export function visitPrefixUnaryExpression(
 ) {
     // smartcast to enum
     if (ts.isNumericLiteral(expression.operand)) {
-        const type = state.context.typeChecker.getContextualType(expression);
+        const type = state.context.types.getContextualType(expression);
         if (type && state.context.isEnum(type)) {
             const enumAccess = tryCreateEnumAccess(state.context, parent, type, expression);
             if (enumAccess) {
@@ -401,20 +401,18 @@ export function visitAsExpression(
         return operand ? NumericConversion.convertFamilyCast(state, operand, expression, familyTarget) : null;
     }
     if (
-        state.context.typeChecker.getTypeFromTypeNode(expression.type) === state.context.typeChecker.getNumberType() &&
+        state.context.types.getTypeFromTypeNode(expression.type) === state.context.types.getNumberType() &&
         state.context.numericKinds.isFamily(expression.expression)
     ) {
         const operand = state.visitExpression(parent, expression.expression);
         return operand ? csf.castToPrimitive(parent, cs.PrimitiveType.Double, operand, expression) : null;
     }
-    const castedSymbol = state.context.typeChecker.getSymbolAtLocation(expression.expression);
-    if (castedSymbol?.valueDeclaration) {
-        const targetType = state.context.typeChecker.getTypeFromTypeNode(expression.type);
-        const sourceType = state.context.typeChecker.getTypeAtLocation(castedSymbol.valueDeclaration);
-        if (
-            targetType === state.context.typeChecker.getNumberType() &&
-            sourceType === state.context.typeChecker.getUnknownType()
-        ) {
+    const castedSymbol = state.context.types.getSymbolAtLocation(expression.expression);
+    const castedDeclaration = state.context.types.getValueDeclaration(castedSymbol);
+    if (castedDeclaration) {
+        const targetType = state.context.types.getTypeFromTypeNode(expression.type);
+        const sourceType = state.context.types.getTypeAtLocation(castedDeclaration);
+        if (targetType === state.context.types.getNumberType() && sourceType === state.context.types.getUnknownType()) {
             const csExpr = {
                 parent: parent,
                 tsNode: expression,
@@ -466,8 +464,8 @@ function _isArrayElementRemoval(state: AstTransformer, expression: ts.Expression
     if (expression.expression.name.text !== 'pop') {
         return false;
     }
-    const receiverType = state.context.typeChecker.getTypeAtLocation(expression.expression.expression);
-    return state.context.typeChecker.isArrayType(receiverType);
+    const receiverType = state.context.types.getTypeAtLocation(expression.expression.expression);
+    return state.context.types.isArrayType(receiverType);
 }
 
 export function visitNonNullExpression(state: AstTransformer, parent: cs.Node, expression: ts.NonNullExpression) {

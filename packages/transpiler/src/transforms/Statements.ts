@@ -141,8 +141,8 @@ export function visitVariableDeclaration(
     };
 
     if (ts.isIdentifier(s.name)) {
-        const symbol = state.context.typeChecker.getSymbolAtLocation(s.name);
-        const type = state.context.typeChecker.getTypeOfSymbolAtLocation(symbol!, s);
+        const symbol = state.context.types.getSymbolAtLocation(s.name);
+        const type = state.context.types.getTypeOfSymbolAtLocation(symbol!, s);
 
         variableStatement.name = s.name.text;
         if (cs.isCatchClause(parent)) {
@@ -180,8 +180,8 @@ export function visitVariableDeclaration(
         }
 
         if (s.initializer) {
-            const initType = state.context.typeChecker.getTypeAtLocation(s.initializer);
-            if (!state.context.typeChecker.isTupleType(initType)) {
+            const initType = state.context.types.getTypeAtLocation(s.initializer);
+            if (!state.context.types.isTupleType(initType)) {
                 state.context.addTsNodeDiagnostics(
                     s,
                     'Array destructuring of a non-tuple source ([a, b] = arr) is not supported. See SYNTAX.md for the workaround.',
@@ -203,7 +203,7 @@ export function visitVariableDeclaration(
         }
 
         if (s.initializer) {
-            const type = state.context.typeChecker.getTypeAtLocation(s);
+            const type = state.context.types.getTypeAtLocation(s);
             state.declarationOrAssignmentTypeStack.push(type);
             variableStatement.initializer = state.visitExpression(variableStatement, s.initializer) ?? undefined;
             state.declarationOrAssignmentTypeStack.pop();
@@ -503,7 +503,7 @@ export function visitCaseClause(
     }
     // enum member labels on a numeric switch value compare as numbers
     if (
-        state.context.isEnum(state.context.typeChecker.getTypeAtLocation(s.expression)) &&
+        state.context.isEnum(state.context.types.getTypeAtLocation(s.expression)) &&
         state.context.isDeclaredAsNumber((parent.tsNode as ts.SwitchStatement).expression)
     ) {
         caseClause.expression = NumericConversion.enumToNumber(state, caseClause.expression);

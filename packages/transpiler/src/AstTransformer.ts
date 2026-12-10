@@ -137,6 +137,8 @@ export default class AstTransformer {
             return;
         }
 
+        this.context.types.prepareFile(this.typeScriptFile);
+
         switch (this.typeScriptFile.statements[0].kind) {
             case ts.SyntaxKind.ClassDeclaration:
             case ts.SyntaxKind.InterfaceDeclaration:
@@ -391,7 +393,7 @@ function _validateCoreEntryExports(
                         ts.DiagnosticCategory.Error
                     );
                 } else {
-                    const module = transformer.context.typeChecker.getSymbolAtLocation(x.moduleSpecifier);
+                    const module = transformer.context.types.getSymbolAtLocation(x.moduleSpecifier);
                     if (!module) {
                         transformer.context.addTsNodeDiagnostics(
                             x.exportClause,
@@ -403,8 +405,9 @@ function _validateCoreEntryExports(
             } else {
                 for (const e of x.exportClause.elements) {
                     const symbol =
-                        transformer.context.typeChecker.getTypeAtLocation(e.name)?.symbol ??
-                        transformer.context.typeChecker.getSymbolAtLocation(e.name);
+                        transformer.context.types.getSymbolOfType(
+                            transformer.context.types.getTypeAtLocation(e.name)
+                        ) ?? transformer.context.types.getSymbolAtLocation(e.name);
                     if (!symbol) {
                         transformer.context.addTsNodeDiagnostics(
                             e,
@@ -424,7 +427,9 @@ function _validateCoreEntryExports(
                 if (d.initializer && ts.isObjectLiteralExpression(d.initializer)) {
                     for (const p of d.initializer.properties) {
                         if (ts.isShorthandPropertyAssignment(p)) {
-                            const symbol = transformer.context.typeChecker.getTypeAtLocation(p.name)?.symbol;
+                            const symbol = transformer.context.types.getSymbolOfType(
+                                transformer.context.types.getTypeAtLocation(p.name)
+                            );
                             if (!symbol) {
                                 transformer.context.addTsNodeDiagnostics(
                                     p,

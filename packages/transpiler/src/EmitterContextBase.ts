@@ -9,6 +9,7 @@ import { ProjectLayout } from './ProjectLayout';
 import SmartCastResolver from './SmartCastResolver';
 import SymbolRegistry from './SymbolRegistry';
 import type { TargetStrategy } from './TargetStrategy';
+import TypeQueries from './TypeQueries';
 import TypeResolver from './TypeResolver';
 import { AlphaTabCore, TsBuiltin } from './typeRegistry';
 
@@ -23,7 +24,7 @@ import { AlphaTabCore, TsBuiltin } from './typeRegistry';
  * and printers continue to work unchanged.
  *
  * Member groups (per docs/emitter-context-split-analysis.md §3):
- *  - Context glue (typeChecker, program, smartCast, typeResolver,
+ *  - Context glue (types, program, smartCast, typeResolver,
  *    globals, symbols, strategy, sourceFiles).
  *  - Symbol registry — extracted to `SymbolRegistry`
  *    (`context.symbols.register`, `.resolve`, `.iterateRegisteredTypes`,
@@ -50,7 +51,8 @@ import { AlphaTabCore, TsBuiltin } from './typeRegistry';
 export default class EmitterContextBase {
     private _diagnostics: ts.Diagnostic[] = [];
     private _program: ts.Program;
-    public typeChecker: ts.TypeChecker;
+    /** Type information about the program: the transpiler's only access to the type checker. */
+    public readonly types: TypeQueries;
 
     /**
      * Per-program symbol bookkeeping is delegated to a dedicated
@@ -132,9 +134,9 @@ export default class EmitterContextBase {
     /** Diagnostics: set to `true` the first time an `Error`-category diagnostic is added (see Diagnostics region below). */
     public hasErrors: boolean = false;
 
-    /** Type classification: convenience wrap around `typeChecker.getTypeAtLocation`. */
+    /** Type classification: convenience wrap around `types.getTypeAtLocation`. */
     public getType(n: ts.Node): ts.Type {
-        return this.typeChecker.getTypeAtLocation(n);
+        return this.types.getTypeAtLocation(n);
     }
 
     public toMethodNameCase(text: string): string {
@@ -186,8 +188,8 @@ export default class EmitterContextBase {
         if (targetType.flags === ts.TypeFlags.Any || targetType.flags === ts.TypeFlags.Unknown) {
             return true;
         }
-        if (actualType.isClassOrInterface()) {
-            return this.typeChecker.isTypeAssignableTo(actualType, targetType);
+        if (this.types.isClassOrInterface(actualType)) {
+            return this.types.isTypeAssignableTo(actualType, targetType);
         }
         return false;
     }
@@ -336,7 +338,7 @@ export default class EmitterContextBase {
 
     /** True when the symbol's declaration sits directly at SourceFile scope. */
     private _isTopLevelDeclaration(tsSymbol: ts.Symbol): boolean {
-        const decl = tsSymbol.valueDeclaration;
+        const decl = this.types.getValueDeclaration(tsSymbol);
         if (!decl) {
             return false;
         }
@@ -376,7 +378,7 @@ export default class EmitterContextBase {
      * class name from the declaration's source-file path.
      */
     private _resolveTopLevelWrapperName(tsSymbol: ts.Symbol, expr: cs.Node): string | null {
-        const declFile = tsSymbol.valueDeclaration?.getSourceFile();
+        const declFile = this.types.getValueDeclaration(tsSymbol)?.getSourceFile();
         if (!declFile) {
             // No declaration info available — fall back to legacy core path.
             return `${this.toNamespaceNameCase(AlphaTabCore.coreNamespace)}.Globals`;
@@ -446,7 +448,7 @@ export default class EmitterContextBase {
         // keep routing them through alphaTab.core.Globals.
         if (
             tsSymbol.flags & ts.SymbolFlags.NamespaceModule ||
-            !tsSymbol.valueDeclaration ||
+            !this.types.getValueDeclaration(tsSymbol) ||
             !this.isGlobalVariable(tsSymbol)
         ) {
             return `${this.toNamespaceNameCase(AlphaTabCore.coreNamespace)}.Globals.${memberName}`;
@@ -466,7 +468,7 @@ export default class EmitterContextBase {
         );
     }
     private isTestFunction(tsSymbol: ts.Symbol): boolean {
-        return tsSymbol.valueDeclaration?.getSourceFile().fileName.indexOf('jasmine') !== -1;
+        return this.types.getValueDeclaration(tsSymbol)?.getSourceFile().fileName.indexOf('jasmine') !== -1;
     }
     private isKnownModule(tsSymbol: ts.Symbol): boolean {
         switch (tsSymbol.name) {
@@ -478,14 +480,15 @@ export default class EmitterContextBase {
     }
     /** Type classification: top-level `var`/`let`/`const` declared at source-file scope. */
     public isGlobalVariable(symbol: ts.Symbol) {
-        if ((symbol.flags & ts.SymbolFlags.FunctionScopedVariable) === 0 || !symbol.valueDeclaration) {
+        const valueDeclaration = this.types.getValueDeclaration(symbol);
+        if ((symbol.flags & ts.SymbolFlags.FunctionScopedVariable) === 0 || !valueDeclaration) {
             return false;
         }
 
         if (
-            symbol.valueDeclaration.parent.kind === ts.SyntaxKind.VariableDeclarationList &&
-            symbol.valueDeclaration.parent.parent.kind === ts.SyntaxKind.VariableStatement &&
-            symbol.valueDeclaration.parent.parent.parent.kind === ts.SyntaxKind.SourceFile
+            valueDeclaration.parent.kind === ts.SyntaxKind.VariableDeclarationList &&
+            valueDeclaration.parent.parent.kind === ts.SyntaxKind.VariableStatement &&
+            valueDeclaration.parent.parent.parent.kind === ts.SyntaxKind.SourceFile
         ) {
             return true;
         }
@@ -585,9 +588,9 @@ export default class EmitterContextBase {
     ) {
         this._program = program;
         this.layout = layout ?? ProjectLayout.ofProgram(program);
-        this.typeChecker = program.getTypeChecker();
-        this.globals = new GlobalTypeCache(this.typeChecker, program);
-        this.symbols = new SymbolRegistry(this.typeChecker, node =>
+        this.types = new TypeQueries(program.getTypeChecker());
+        this.globals = new GlobalTypeCache(this.types, program);
+        this.symbols = new SymbolRegistry(this.types, node =>
             this.addNodeDiagnostics(node, 'Could not register symbol', ts.DiagnosticCategory.Error)
         );
         // Strategy is constructed last so the factory receives a fully
@@ -679,7 +682,10 @@ export default class EmitterContextBase {
         if (!type) {
             return false;
         }
-        return (type.symbol && type.symbol.name === 'Boolean') || type === this.typeChecker.getBooleanType();
+        return (
+            (this.types.getSymbolOfType(type) && this.types.getSymbolOfType(type).name === 'Boolean') ||
+            type === this.types.getBooleanType()
+        );
     }
 
     /** Type classification: `@record` JSDoc tag or type-alias-of-type-literal shape. */
@@ -849,8 +855,9 @@ export default class EmitterContextBase {
                 return '';
             }
 
-            if (aliasSymbol.declarations) {
-                for (const decl of aliasSymbol.declarations) {
+            const aliasDeclarations = this.types.getDeclarations(aliasSymbol);
+            if (aliasDeclarations) {
+                for (const decl of aliasDeclarations) {
                     let fileName = path.basename(decl.getSourceFile().fileName).toLowerCase();
                     if (fileName.startsWith('lib.') && fileName.endsWith('.d.ts')) {
                         fileName = fileName.substring(4, fileName.length - 5);
@@ -888,8 +895,8 @@ export default class EmitterContextBase {
 
     /** Type classification: is the type (or any non-null/undefined union member) an `Iterable` shape per `globals.isIterable`. */
     public isIterable(type: ts.Type) {
-        if (type.isUnion()) {
-            for (const t of type.types) {
+        if (this.types.isUnionType(type)) {
+            for (const t of this.types.getConstituentTypes(type)) {
                 if ((t.flags & ts.TypeFlags.Null) !== 0) {
                     // nullable
                 } else if ((t.flags & ts.TypeFlags.Undefined) !== 0) {
@@ -912,17 +919,20 @@ export default class EmitterContextBase {
     /** Type classification: union contains `null` or `undefined` (Kotlin nullability gate). */
     public isNullableType(declaredType: ts.Type): boolean {
         return (
-            declaredType.isUnion() &&
-            !!declaredType.types.find(t => t.flags & ts.TypeFlags.Null || t.flags & ts.TypeFlags.Undefined)
+            this.types.isUnionType(declaredType) &&
+            !!this.types
+                .getConstituentTypes(declaredType)
+                .find(t => t.flags & ts.TypeFlags.Null || t.flags & ts.TypeFlags.Undefined)
         );
     }
 
     /** Type classification: symbol's declarations include a function-type node (callable shape). */
     public isFunctionType(contextualType: ts.Type): boolean {
-        if (!contextualType.symbol || !contextualType.symbol.declarations) {
+        const declarations = this.types.getDeclarations(this.types.getSymbolOfType(contextualType));
+        if (!declarations) {
             return false;
         }
-        for (const declaration of contextualType.symbol.declarations) {
+        for (const declaration of declarations) {
             if (ts.isFunctionTypeNode(declaration)) {
                 return true;
             }
@@ -953,8 +963,7 @@ export default class EmitterContextBase {
         );
         if (overridden.length > 0) {
             const member =
-                this.typeChecker.getSymbolAtLocation(classElement) ??
-                this.typeChecker.getSymbolAtLocation(classElement.name!);
+                this.types.getSymbolAtLocation(classElement) ?? this.types.getSymbolAtLocation(classElement.name!);
             this.symbols.markOverride(member, overridden);
         }
 
@@ -1000,7 +1009,9 @@ export default class EmitterContextBase {
         if (classType.heritageClauses) {
             for (const implementsClause of classType.heritageClauses) {
                 for (const typeSyntax of implementsClause.types) {
-                    const declarations = this.typeChecker.getTypeFromTypeNode(typeSyntax)?.symbol.declarations;
+                    const declarations = this.types.getDeclarations(
+                        this.types.getSymbolOfType(this.types.getTypeFromTypeNode(typeSyntax))
+                    );
                     if (declarations) {
                         for (const decl of declarations) {
                             if (ts.isClassDeclaration(decl) || (allowInterfaces && ts.isInterfaceDeclaration(decl))) {
@@ -1017,17 +1028,18 @@ export default class EmitterContextBase {
     public isValueTypeExpression(expression: ts.NonNullExpression) {
         let tsType: ts.Type;
         if (ts.isIdentifier(expression.expression)) {
-            const symbol = this.typeChecker.getSymbolAtLocation(expression.expression);
-            if (symbol?.valueDeclaration) {
-                tsType = this.typeChecker.getTypeAtLocation(symbol.valueDeclaration);
+            const symbol = this.types.getSymbolAtLocation(expression.expression);
+            const valueDeclaration = this.types.getValueDeclaration(symbol);
+            if (valueDeclaration) {
+                tsType = this.types.getTypeAtLocation(valueDeclaration);
             } else {
-                tsType = this.typeChecker.getTypeAtLocation(expression);
+                tsType = this.types.getTypeAtLocation(expression);
             }
         } else {
-            tsType = this.typeChecker.getTypeAtLocation(expression);
+            tsType = this.types.getTypeAtLocation(expression);
         }
 
-        tsType = this.typeChecker.getNonNullableType(tsType);
+        tsType = this.types.getNonNullableType(tsType);
 
         return this.isValueType(tsType);
     }
@@ -1055,15 +1067,15 @@ export default class EmitterContextBase {
         while (ts.isParenthesizedExpression(expr)) {
             expr = expr.expression;
         }
-        const type = this.typeChecker.getTypeAtLocation(expr);
+        const type = this.types.getTypeAtLocation(expr);
         if (!this.isEnum(type)) {
-            return (this.typeChecker.getNonNullableType(type).flags & ts.TypeFlags.Number) !== 0;
+            return (this.types.getNonNullableType(type).flags & ts.TypeFlags.Number) !== 0;
         }
         if (!ts.isIdentifier(expr) && !ts.isPropertyAccessExpression(expr)) {
             return false;
         }
-        const symbol = this.typeChecker.getSymbolAtLocation(expr);
-        const declaration = symbol?.valueDeclaration;
+        const symbol = this.types.getSymbolAtLocation(expr);
+        const declaration = this.types.getValueDeclaration(symbol);
         if (
             !symbol ||
             !declaration ||
@@ -1076,16 +1088,19 @@ export default class EmitterContextBase {
         ) {
             return false;
         }
-        const declared = this.typeChecker.getNonNullableType(this.typeChecker.getTypeOfSymbol(symbol));
+        const declared = this.types.getNonNullableType(this.types.getTypeOfSymbol(symbol));
         return !this.isEnum(declared) && (declared.flags & ts.TypeFlags.Number) !== 0;
     }
 
     public isEnum(tsType: ts.Type) {
         // enums
-        if (tsType.symbol && tsType.symbol.flags & ts.SymbolFlags.Enum) {
+        if (this.types.getSymbolOfType(tsType) && this.types.getSymbolOfType(tsType).flags & ts.SymbolFlags.Enum) {
             return true;
         }
-        if (tsType.symbol && tsType.symbol.flags & ts.SymbolFlags.EnumMember) {
+        if (
+            this.types.getSymbolOfType(tsType) &&
+            this.types.getSymbolOfType(tsType).flags & ts.SymbolFlags.EnumMember
+        ) {
             return true;
         }
         if (tsType.flags & ts.TypeFlags.EnumLiteral) {
@@ -1093,12 +1108,13 @@ export default class EmitterContextBase {
         }
 
         // enums disguised as union
-        if (tsType.isUnion() && (tsType as ts.UnionType).types.length > 0) {
+        if (this.types.isUnionType(tsType) && this.types.getConstituentTypes(tsType as ts.UnionType).length > 0) {
             let isEnum = true;
-            for (const t of (tsType as ts.UnionType).types) {
+            for (const t of this.types.getConstituentTypes(tsType as ts.UnionType)) {
                 if (
-                    !t.symbol ||
-                    (!(t.symbol.flags & ts.SymbolFlags.Enum) && !(t.symbol.flags & ts.SymbolFlags.EnumMember))
+                    !this.types.getSymbolOfType(t) ||
+                    (!(this.types.getSymbolOfType(t).flags & ts.SymbolFlags.Enum) &&
+                        !(this.types.getSymbolOfType(t).flags & ts.SymbolFlags.EnumMember))
                 ) {
                     isEnum = false;
                     break;
@@ -1118,11 +1134,12 @@ export default class EmitterContextBase {
     }
 
     public getDelegatedName(tsSymbol: ts.Symbol | undefined): string | null {
-        if (!tsSymbol || !tsSymbol.declarations) {
+        const declarations = this.types.getDeclarations(tsSymbol);
+        if (!declarations) {
             return null;
         }
 
-        for (const declaration of tsSymbol.declarations) {
+        for (const declaration of declarations) {
             const delegation = findTagWithComment(
                 declaration,
                 JsDocTag.delegated,
@@ -1144,12 +1161,14 @@ export default class EmitterContextBase {
     public isStaticSymbol(tsSymbol: ts.Symbol) {
         return (
             (tsSymbol.flags & ts.SymbolFlags.EnumMember) !== 0 ||
-            !!tsSymbol.declarations?.find(
-                d =>
-                    'modifiers' in d &&
-                    d.modifiers &&
-                    !!(d.modifiers as ts.NodeArray<ts.Modifier>).find(m => m.kind === ts.SyntaxKind.StaticKeyword)
-            )
+            !!this.types
+                .getDeclarations(tsSymbol)
+                ?.find(
+                    d =>
+                        'modifiers' in d &&
+                        d.modifiers &&
+                        !!(d.modifiers as ts.NodeArray<ts.Modifier>).find(m => m.kind === ts.SyntaxKind.StaticKeyword)
+                )
         );
     }
 
@@ -1189,50 +1208,50 @@ export default class EmitterContextBase {
 
     /** Type classification: expression resolves (directly, via alias, or via union) to an `ArrayTuple` instance. */
     public isSymbolArrayTupleInstance(expression: ts.Expression) {
-        const symbol = this.typeChecker.getSymbolAtLocation(expression);
+        const symbol = this.types.getSymbolAtLocation(expression);
         let type: ts.Type;
         if (symbol) {
-            type = this.typeChecker.getTypeOfSymbolAtLocation(symbol!, expression);
-            if (this.typeChecker.isTupleType(type)) {
+            type = this.types.getTypeOfSymbolAtLocation(symbol!, expression);
+            if (this.types.isTupleType(type)) {
                 return true;
             }
 
-            type = this.typeChecker.getTypeOfSymbol(symbol!);
-            if (this.typeChecker.isTupleType(type)) {
+            type = this.types.getTypeOfSymbol(symbol!);
+            if (this.types.isTupleType(type)) {
                 return true;
             }
 
-            if (type.aliasSymbol) {
-                const alias = type.aliasSymbol;
-                type = this.typeChecker.getTypeOfSymbol(alias);
-                if (this.typeChecker.isTupleType(type)) {
+            const alias = this.types.getAliasSymbol(type);
+            if (alias) {
+                type = this.types.getTypeOfSymbol(alias);
+                if (this.types.isTupleType(type)) {
                     return true;
                 }
 
-                type = this.typeChecker.getDeclaredTypeOfSymbol(alias);
-                if (this.typeChecker.isTupleType(type)) {
+                type = this.types.getDeclaredTypeOfSymbol(alias);
+                if (this.types.isTupleType(type)) {
                     return true;
                 }
 
-                if (type.isUnion()) {
+                if (this.types.isUnionType(type)) {
                     let tupleTypes = 0;
-                    for (const t of type.types) {
-                        if (this.typeChecker.isTupleType(t)) {
+                    for (const t of this.types.getConstituentTypes(type)) {
+                        if (this.types.isTupleType(t)) {
                             tupleTypes++;
-                        } else if (t === this.typeChecker.getNullType()) {
+                        } else if (t === this.types.getNullType()) {
                             tupleTypes++; // nullable tuple
                         }
                     }
 
-                    if (tupleTypes === type.types.length) {
+                    if (tupleTypes === this.types.getConstituentTypes(type).length) {
                         return true;
                     }
                 }
             }
         }
 
-        type = this.typeChecker.getTypeAtLocation(expression);
-        if (this.typeChecker.isTupleType(type)) {
+        type = this.types.getTypeAtLocation(expression);
+        if (this.types.isTupleType(type)) {
             return true;
         }
 

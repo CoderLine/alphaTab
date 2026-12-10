@@ -104,7 +104,7 @@ export class RecordPostProcessPass implements IrPass {
             // inline initializer or `lateinit`, even when the constructor
             // body sets it.
             if (!member.initializer && !member.isAbstract) {
-                const propType = member.tsNode ? context.typeChecker.getTypeAtLocation(member.tsNode) : undefined;
+                const propType = member.tsNode ? context.types.getTypeAtLocation(member.tsNode) : undefined;
                 if (propType && context.isEnum(propType)) {
                     // Kotlin enums cannot be default-initialized with `0`; the
                     // KotlinAstPrinter renders `null!` initializers as
@@ -129,7 +129,7 @@ export class RecordPostProcessPass implements IrPass {
                               nodeType: cs.SyntaxKind.NumericLiteral,
                               value: '0'
                           } as cs.NumericLiteral);
-                } else if (propType && propType === context.typeChecker.getNonNullableType(propType)) {
+                } else if (propType && propType === context.types.getNonNullableType(propType)) {
                     member.initializer = {
                         parent: member,
                         nodeType: cs.SyntaxKind.NonNullExpression,

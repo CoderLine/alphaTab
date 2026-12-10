@@ -74,7 +74,7 @@ export class NumericApiPass implements IrPass {
         if (!tsNode) {
             return;
         }
-        const checker = context.typeChecker;
+        const types = context.types;
         const typeNodes: (ts.Node | undefined)[] = [];
         if (ts.isTypeAliasDeclaration(tsNode)) {
             typeNodes.push(tsNode.type);
@@ -86,7 +86,7 @@ export class NumericApiPass implements IrPass {
         } else if (ts.isPropertyDeclaration(tsNode) || ts.isPropertySignature(tsNode) || ts.isParameter(tsNode)) {
             typeNodes.push(tsNode.type);
         }
-        if (typeNodes.some(t => NumericTypeNodes.containsFamilyType(checker, t))) {
+        if (typeNodes.some(t => NumericTypeNodes.containsFamilyType(types, t))) {
             const name = (tsNode as ts.NamedDeclaration).name;
             context.addTsNodeDiagnostics(
                 name ?? tsNode,

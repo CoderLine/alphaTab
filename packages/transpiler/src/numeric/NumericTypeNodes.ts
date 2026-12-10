@@ -1,4 +1,5 @@
 import ts from '@typescript/typescript6';
+import type TypeQueries from '../TypeQueries';
 import { NumericKind } from './NumericKind';
 
 /**
@@ -27,13 +28,13 @@ export class NumericTypeNodes {
      * The family kind `typeNode` names, through parentheses and a union with `null`/`undefined`
      * (`int32 | null` is `Int32`); `None` for every other type node.
      */
-    public static kindOf(checker: ts.TypeChecker, typeNode: ts.Node | undefined): NumericKind {
+    public static kindOf(types: TypeQueries, typeNode: ts.Node | undefined): NumericKind {
         const inner = NumericTypeNodes.withoutNullable(typeNode);
         if (!inner || !ts.isTypeReferenceNode(inner) || !ts.isIdentifier(inner.typeName)) {
             return NumericKind.None;
         }
         const kind = NumericTypeNodes._familyKinds.get(inner.typeName.text);
-        if (kind === undefined || !NumericTypeNodes._isGlobalAlias(checker, inner.typeName)) {
+        if (kind === undefined || !NumericTypeNodes._isGlobalAlias(types, inner.typeName)) {
             return NumericKind.None;
         }
         return kind;
@@ -85,7 +86,7 @@ export class NumericTypeNodes {
     }
 
     /** Whether `node` or any type node below it names a family type (used for public-API checks). */
-    public static containsFamilyType(checker: ts.TypeChecker, node: ts.Node | undefined): boolean {
+    public static containsFamilyType(types: TypeQueries, node: ts.Node | undefined): boolean {
         if (!node) {
             return false;
         }
@@ -94,7 +95,7 @@ export class NumericTypeNodes {
             if (found) {
                 return;
             }
-            if (ts.isTypeReferenceNode(n) && NumericTypeNodes.kindOf(checker, n) !== NumericKind.None) {
+            if (ts.isTypeReferenceNode(n) && NumericTypeNodes.kindOf(types, n) !== NumericKind.None) {
                 found = true;
                 return;
             }
@@ -132,12 +133,12 @@ export class NumericTypeNodes {
         return ts.isLiteralTypeNode(node) && node.literal.kind === ts.SyntaxKind.NullKeyword;
     }
 
-    private static _isGlobalAlias(checker: ts.TypeChecker, name: ts.Identifier): boolean {
-        const symbol = checker.getSymbolAtLocation(name);
+    private static _isGlobalAlias(types: TypeQueries, name: ts.Identifier): boolean {
+        const symbol = types.getSymbolAtLocation(name);
         if (!symbol || (symbol.flags & ts.SymbolFlags.TypeAlias) === 0) {
             return false;
         }
-        const declaration = symbol.declarations?.[0];
+        const declaration = types.getDeclarations(symbol)?.[0];
         if (!declaration || !ts.isTypeAliasDeclaration(declaration)) {
             return false;
         }

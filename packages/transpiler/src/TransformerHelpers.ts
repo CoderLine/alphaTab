@@ -13,7 +13,7 @@ export function createLazyTypeRef(
     numericTypeNode?: ts.Node
 ): cs.LazyTypeRef {
     if (!tsType) {
-        tsType = context.typeChecker.getTypeAtLocation(tsNode);
+        tsType = context.types.getTypeAtLocation(tsNode);
     }
 
     const lazy = {
@@ -34,10 +34,10 @@ export function createLazyTypeRef(
         lazy.numericTypeNode = numericTypeNode;
     }
 
-    let typeArguments = (tsType as ts.TypeReference)?.typeArguments;
+    let typeArguments = context.types.getReferenceTypeArguments(tsType as ts.TypeReference);
     if (tsType && !typeArguments) {
-        const nonNullable = context.typeChecker.getNonNullableType(tsType);
-        typeArguments = (nonNullable as ts.TypeReference)?.typeArguments;
+        const nonNullable = context.types.getNonNullableType(tsType);
+        typeArguments = context.types.getReferenceTypeArguments(nonNullable as ts.TypeReference);
     }
     if (typeArguments) {
         const writtenArguments = NumericTypeNodes.typeArgumentNodes(numericTypeNode ?? tsNode);
@@ -178,21 +178,23 @@ export function tryCreateEnumAccess(
     expression: ts.Expression
 ): cs.Expression | undefined {
     const enumValue = Number.parseInt(expression.getText(), 10);
-    const enumMember = (type as ts.UnionType).types.find(t => (t as ts.NumberLiteralType).value === enumValue);
+    const enumMember = context.types
+        .getConstituentTypes(type as ts.UnionType)
+        .find(t => context.types.getLiteralValue(t as ts.NumberLiteralType) === enumValue);
     if (enumMember) {
         const access = {
             nodeType: cs.SyntaxKind.MemberAccessExpression,
             parent,
             expression: null!,
-            tsSymbol: enumMember.symbol,
-            member: context.toPropertyNameCase(enumMember.symbol.name)
+            tsSymbol: context.types.getSymbolOfType(enumMember),
+            member: context.toPropertyNameCase(context.types.getSymbolOfType(enumMember).name)
         } as cs.MemberAccessExpression;
         const identifier = {
             parent: access,
             tsNode: expression,
-            tsSymbol: type.symbol,
+            tsSymbol: context.types.getSymbolOfType(type),
             nodeType: cs.SyntaxKind.Identifier,
-            text: type.symbol.name
+            text: context.types.getSymbolOfType(type).name
         } as cs.Identifier;
         access.expression = identifier;
         return access;

@@ -123,7 +123,7 @@ export class NumericInvariantPass implements IrPass {
         if (!call || !ts.isCallExpression(call) || call.arguments.length !== invocation.arguments.length) {
             return;
         }
-        const declaration = context.typeChecker.getResolvedSignature(call)?.declaration;
+        const declaration = context.types.getSignatureDeclaration(context.types.getResolvedSignature(call));
         if (!declaration || ts.isJSDocSignature(declaration) || declaration.getSourceFile().isDeclarationFile) {
             return;
         }
