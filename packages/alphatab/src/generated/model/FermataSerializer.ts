@@ -3,17 +3,17 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Fermata } from "@coderline/alphatab/model/Fermata";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { FermataType } from "@coderline/alphatab/model/Fermata";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Fermata } from '@coderline/alphatab/model/Fermata';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { FermataType } from '@coderline/alphatab/model/Fermata';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class FermataSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["type", "length"]);
+    private static readonly _fields: RecordFields = new RecordFields(['type', 'length']);
     public static read(obj: Fermata, reader: IObjectReader): void {
         reader.readRecord(FermataSerializer._fields, (id, k, r) => {
             switch (id) {

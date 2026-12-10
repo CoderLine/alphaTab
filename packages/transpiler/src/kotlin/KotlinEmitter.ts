@@ -1,6 +1,7 @@
-import type ts from 'typescript';
+import type { API } from 'typescript/sync';
 import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
+import type { TranspilerDiagnostic } from '../Diagnostics';
 import type { ProjectLayout } from '../ProjectLayout';
 import { AsyncRewritePass } from '../passes/AsyncRewritePass';
 import { DoubleSuffixPass } from '../passes/DoubleSuffixPass';
@@ -12,6 +13,7 @@ import { RecordPostProcessPass } from '../passes/RecordPostProcessPass';
 import { ResolveTypesPass } from '../passes/ResolveTypesPass';
 import { RewriteVisibilitiesPass } from '../passes/RewriteVisibilitiesPass';
 import { SmartCastLoweringPass } from '../passes/SmartCastLoweringPass';
+import type * as ts from '../typescript';
 import KotlinAstPrinter from './KotlinAstPrinter';
 import KotlinEmitterContext from './KotlinEmitterContext';
 import { KotlinLanguage } from './KotlinLanguage';
@@ -31,8 +33,9 @@ const KOTLIN_PASSES: readonly IrPass[] = [
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {
-    return (program: ts.Program, diagnostics: ts.Diagnostic[], layout?: ProjectLayout) => {
+    return (program: ts.Program, diagnostics: TranspilerDiagnostic[], layout: ProjectLayout | undefined, api: API) => {
         const context = new KotlinEmitterContext(
+            api,
             program,
             srcOutDir,
             testOutDir,

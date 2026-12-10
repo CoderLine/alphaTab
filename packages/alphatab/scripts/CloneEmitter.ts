@@ -3,10 +3,10 @@
  * any data models following certain rules.
  */
 import path from 'node:path';
-import ts from 'typescript';
-import createEmitter from './EmitterBase';
+import * as ts from 'typescript/ast';
+import * as factory from 'typescript/ast/factory';
+import createEmitter, { createNamedImport, type GeneratorContext } from './EmitterBase';
 import { getTypeWithNullableInfo } from './TypeSchema';
-import { createNodeFromSource } from '@coderline/alphatab-transpiler/src/BuilderHelpers';
 
 function removeExtension(fileName: string) {
     return fileName.substring(0, fileName.lastIndexOf('.'));
@@ -17,7 +17,7 @@ function toImportPath(fileName: string) {
 }
 
 function isCloneMember(propertyDeclaration: ts.PropertyDeclaration) {
-    if (ts.isPrivateIdentifier(propertyDeclaration.name)){
+    if (ts.isPrivateIdentifier(propertyDeclaration.name)) {
         return false;
     }
 
@@ -42,16 +42,56 @@ function isCloneMember(propertyDeclaration: ts.PropertyDeclaration) {
     return true;
 }
 
+function identifier(name: string) {
+    return factory.createIdentifier(name);
+}
+
+/** `target.name` */
+function access(target: string | ts.Expression, name: string) {
+    return factory.createPropertyAccessExpression(
+        typeof target === 'string' ? identifier(target) : target,
+        undefined,
+        identifier(name),
+        ts.NodeFlags.None
+    );
+}
+
+function call(callee: ts.Expression, args: ts.Expression[]) {
+    return factory.createCallExpression(callee, undefined, undefined, args, ts.NodeFlags.None);
+}
+
+/** `condition ? whenTrue : whenFalse` */
+function conditional(condition: ts.Expression, whenTrue: ts.Expression, whenFalse: ts.Expression) {
+    return factory.createConditionalExpression(
+        condition,
+        factory.createToken(ts.SyntaxKind.QuestionToken),
+        whenTrue,
+        factory.createToken(ts.SyntaxKind.ColonToken),
+        whenFalse
+    );
+}
+
+function nullOrUndefined(isNullable: boolean): ts.Expression {
+    return isNullable ? factory.createKeywordExpression(ts.SyntaxKind.NullKeyword) : identifier('undefined');
+}
+
+function constVariable(name: string, initializer?: ts.Expression) {
+    return factory.createVariableDeclarationList(
+        [factory.createVariableDeclaration(identifier(name), undefined, undefined, initializer)],
+        ts.NodeFlags.Const
+    );
+}
+
 function generateClonePropertyStatements(
     prop: ts.PropertyDeclaration,
-    program: ts.Program,
+    context: GeneratorContext,
     importer: (name: string, module: string) => void
 ): ts.Statement[] {
     const propertyType = getTypeWithNullableInfo(
-        program,
-        prop.type ?? program.getTypeChecker().getTypeAtLocation(prop.name),
+        context,
+        prop.type ?? context.checker.getTypeAtLocation(prop.name),
         true,
-        !!prop.questionToken,
+        prop.postfixToken?.kind === ts.SyntaxKind.QuestionToken,
         undefined
     );
 
@@ -61,9 +101,12 @@ function generateClonePropertyStatements(
 
     function assign(expr: ts.Expression) {
         return [
-            ts.factory.createExpressionStatement(
-                ts.factory.createAssignment(
-                    ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier('clone'), propertyName),
+            factory.createExpressionStatement(
+                factory.createBinaryExpression(
+                    undefined,
+                    access('clone', propertyName),
+                    undefined,
+                    factory.createToken(ts.SyntaxKind.EqualsToken),
                     expr
                 )
             )
@@ -76,68 +119,26 @@ function generateClonePropertyStatements(
             const collectionAddMethod = ts
                 .getJSDocTags(prop)
                 .filter(t => t.tagName.text === 'clone_add')
-                .map(t => t.comment ?? '')[0] as string;
+                .map(t => ts.getTextOfJSDocComment(t.comment) ?? '')[0];
 
-            importer(`${arrayItemType.typeAsString}Cloner`, `@coderline/alphatab/generated/model/${arrayItemType.typeAsString}Cloner`);
+            const cloner = `${arrayItemType.typeAsString}Cloner`;
+            importer(cloner, `@coderline/alphatab/generated/model/${cloner}`);
+            const clonedItem = call(access(cloner, 'clone'), [identifier('i')]);
             const loopItems = [
-                ...assign(ts.factory.createArrayLiteralExpression(undefined)),
+                ...assign(factory.createArrayLiteralExpression([])),
 
-                ts.factory.createForOfStatement(
+                factory.createForOfStatement(
                     undefined,
-                    ts.factory.createVariableDeclarationList(
-                        [ts.factory.createVariableDeclaration('i')],
-                        ts.NodeFlags.Const
-                    ),
-                    ts.factory.createNonNullExpression(
-                        ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier('original'), propertyName)
-                    ),
-                    ts.factory.createBlock(
+                    constVariable('i'),
+                    factory.createNonNullExpression(access('original', propertyName), ts.NodeFlags.None),
+                    factory.createBlock(
                         [
-                            ts.factory.createExpressionStatement(
+                            factory.createExpressionStatement(
                                 collectionAddMethod
                                     ? // clone.addProp(ItemTypeCloner.clone(i))
-                                      ts.factory.createCallExpression(
-                                          ts.factory.createPropertyAccessExpression(
-                                              ts.factory.createIdentifier('clone'),
-                                              collectionAddMethod
-                                          ),
-                                          undefined,
-                                          [
-                                              ts.factory.createCallExpression(
-                                                  ts.factory.createPropertyAccessExpression(
-                                                      ts.factory.createIdentifier(
-                                                          `${arrayItemType.typeAsString}Cloner`
-                                                      ),
-                                                      'clone'
-                                                  ),
-                                                  undefined,
-                                                  [ts.factory.createIdentifier('i')]
-                                              )
-                                          ]
-                                      )
+                                      call(access('clone', collectionAddMethod), [clonedItem])
                                     : // clone.prop.push(ItemTypeCloner.clone(i))
-                                      ts.factory.createCallExpression(
-                                          ts.factory.createPropertyAccessExpression(
-                                              ts.factory.createPropertyAccessExpression(
-                                                  ts.factory.createIdentifier('clone'),
-                                                  propertyName
-                                              ),
-                                              'push'
-                                          ),
-                                          undefined,
-                                          [
-                                              ts.factory.createCallExpression(
-                                                  ts.factory.createPropertyAccessExpression(
-                                                      ts.factory.createIdentifier(
-                                                          `${arrayItemType.typeAsString}Cloner`
-                                                      ),
-                                                      'clone'
-                                                  ),
-                                                  undefined,
-                                                  [ts.factory.createIdentifier('i')]
-                                              )
-                                          ]
-                                      )
+                                      call(access(access('clone', propertyName), 'push'), [clonedItem])
                             )
                         ],
                         true
@@ -153,14 +154,7 @@ function generateClonePropertyStatements(
                 //   for(const i of original.prop) { clone.prop.add(ItemTypeCloner.clone(i)); }
                 // }
                 statements.push(
-                    ts.factory.createIfStatement(
-                        ts.factory.createPropertyAccessExpression(
-                            ts.factory.createIdentifier('original'),
-                            propertyName
-                        ),
-                        ts.factory.createBlock(loopItems, true),
-                        undefined
-                    )
+                    factory.createIfStatement(access('original', propertyName), factory.createBlock(loopItems, true))
                 );
             } else {
                 // clone.prop = [];
@@ -170,30 +164,15 @@ function generateClonePropertyStatements(
                 statements.push(...loopItems);
             }
         } else {
-            const sliceCall = ts.factory.createCallExpression(
-                ts.factory.createPropertyAccessExpression(
-                    ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier('original'), propertyName),
-                    'slice'
-                ),
-                undefined,
-                []
-            );
+            const sliceCall = call(access(access('original', propertyName), 'slice'), []);
 
-            const nullOrUndefined = propertyType.isNullable
-                ? ts.factory.createNull()
-                : ts.factory.createIdentifier('undefined');
             if (propertyType.isNullable || propertyType.isOptional) {
                 statements.push(
                     ...assign(
-                        ts.factory.createConditionalExpression(
-                            ts.factory.createPropertyAccessExpression(
-                                ts.factory.createIdentifier('original'),
-                                propertyName
-                            ),
-                            ts.factory.createToken(ts.SyntaxKind.QuestionToken),
+                        conditional(
+                            access('original', propertyName),
                             sliceCall,
-                            ts.factory.createToken(ts.SyntaxKind.ColonToken),
-                            nullOrUndefined
+                            nullOrUndefined(propertyType.isNullable)
                         )
                     )
                 );
@@ -203,33 +182,17 @@ function generateClonePropertyStatements(
             }
         }
     } else if (propertyType.isCloneable) {
-        importer(`${propertyType.typeAsString}Cloner`, `@coderline/alphatab/generated/model/${propertyType.typeAsString}Cloner`);
+        const cloner = `${propertyType.typeAsString}Cloner`;
+        importer(cloner, `@coderline/alphatab/generated/model/${cloner}`);
 
         // clone.prop = original.prop ? TypeNameCloner.clone(original.prop) : null
         // clone.prop = original.prop ? TypeNameCloner.clone(original.prop) : undefined
-        const nullOrUndefined = propertyType.isNullable
-            ? ts.factory.createNull()
-            : ts.factory.createIdentifier('undefined');
         statements.push(
             ...assign(
-                ts.factory.createConditionalExpression(
-                    ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier('original'), propertyName),
-                    ts.factory.createToken(ts.SyntaxKind.QuestionToken),
-                    ts.factory.createCallExpression(
-                        ts.factory.createPropertyAccessExpression(
-                            ts.factory.createIdentifier(`${propertyType.typeAsString}Cloner`),
-                            'clone'
-                        ),
-                        undefined,
-                        [
-                            ts.factory.createPropertyAccessExpression(
-                                ts.factory.createIdentifier('original'),
-                                propertyName
-                            )
-                        ]
-                    ),
-                    ts.factory.createToken(ts.SyntaxKind.ColonToken),
-                    nullOrUndefined
+                conditional(
+                    access('original', propertyName),
+                    call(access(cloner, 'clone'), [access('original', propertyName)]),
+                    nullOrUndefined(propertyType.isNullable)
                 )
             )
         );
@@ -241,25 +204,18 @@ function generateClonePropertyStatements(
 
         // clone.prop = new Map(original.prop)
         statements.push(
-            ...assign(
-                createNodeFromSource<ts.NewExpression>(
-                    `new Map(original.${propertyName})`,
-                    ts.SyntaxKind.NewExpression
-                )
-            )
+            ...assign(factory.createNewExpression(identifier('Map'), undefined, [access('original', propertyName)]))
         );
     } else {
         // clone.prop = original.prop
-        statements.push(
-            ...assign(ts.factory.createPropertyAccessExpression(ts.factory.createIdentifier('original'), propertyName))
-        );
+        statements.push(...assign(access('original', propertyName)));
     }
 
     return statements;
 }
 
 function generateCloneBody(
-    program: ts.Program,
+    context: GeneratorContext,
     input: ts.ClassDeclaration | ts.InterfaceDeclaration,
     importer: (name: string, module: string) => void
 ): ts.Block {
@@ -268,125 +224,71 @@ function generateCloneBody(
         .map(m => m as ts.PropertyDeclaration);
 
     const bodyStatements = propertiesToSerialize.reduce((stmts, prop) => {
-        stmts.push(...generateClonePropertyStatements(prop, program, importer));
+        stmts.push(...generateClonePropertyStatements(prop, context, importer));
         return stmts;
     }, [] as ts.Statement[]);
 
-    return ts.factory.createBlock(
+    return factory.createBlock(
         [
             // const clone = new Type();
-            ts.factory.createVariableStatement(
+            factory.createVariableStatement(
                 undefined,
-                ts.factory.createVariableDeclarationList(
-                    [
-                        ts.factory.createVariableDeclaration(
-                            'clone',
-                            undefined,
-                            undefined,
-                            ts.factory.createNewExpression(ts.factory.createIdentifier(input.name!.text), undefined, [])
-                        )
-                    ],
-                    ts.NodeFlags.Const
-                )
+                constVariable('clone', factory.createNewExpression(identifier(input.name!.text), undefined, []))
             ),
             ...bodyStatements,
             // return json;
-            ts.factory.createReturnStatement(ts.factory.createIdentifier('clone'))
+            factory.createReturnStatement(identifier('clone'))
         ],
         true
     );
 }
 
 function createCloneMethod(
-    program: ts.Program,
+    context: GeneratorContext,
     input: ts.ClassDeclaration | ts.InterfaceDeclaration,
     importer: (name: string, module: string) => void
 ) {
-    return ts.factory.createMethodDeclaration(
-        [
-            ts.factory.createModifier(ts.SyntaxKind.PublicKeyword),
-            ts.factory.createModifier(ts.SyntaxKind.StaticKeyword)
-        ],
+    return factory.createMethodDeclaration(
+        [factory.createToken(ts.SyntaxKind.PublicKeyword), factory.createToken(ts.SyntaxKind.StaticKeyword)],
         undefined,
-        'clone',
+        identifier('clone'),
         undefined,
         undefined,
         [
-            ts.factory.createParameterDeclaration(
+            factory.createParameterDeclaration(
                 undefined,
                 undefined,
-                'original',
+                identifier('original'),
                 undefined,
-                ts.factory.createTypeReferenceNode(input.name!.text, undefined),
-                undefined
+                factory.createTypeReferenceNode(identifier(input.name!.text))
             )
         ],
-        ts.factory.createTypeReferenceNode(input.name!.text, undefined),
-        generateCloneBody(program, input, importer)
+        factory.createTypeReferenceNode(identifier(input.name!.text)),
+        generateCloneBody(context, input, importer)
     );
 }
 
-export default createEmitter('cloneable', (program, input) => {
+export default createEmitter('cloneable', (context, input) => {
     console.log(`Writing Cloner for ${input.name!.text}`);
-    const sourceFileName = path.relative(
-        path.dirname(program.getCompilerOptions().configFilePath as string),
-        path.resolve(input.getSourceFile().fileName)
-    );
+    const sourceFileName = path.relative(context.projectDir, path.resolve(input.getSourceFile().fileName));
+    const name = `${input.name!.text}Cloner`;
 
-    const statements: ts.Statement[] = [];
+    const statements: ts.Statement[] = [createNamedImport(input.name!.text, toImportPath(sourceFileName))];
 
     function importer(name: string, module: string) {
-        statements.push(
-            ts.factory.createImportDeclaration(
-                undefined,
-                ts.factory.createImportClause(
-                    false,
-                    undefined,
-                    ts.factory.createNamedImports([
-                        ts.factory.createImportSpecifier(false, undefined, ts.factory.createIdentifier(name))
-                    ])
-                ),
-                ts.factory.createStringLiteral(module)
-            )
-        );
+        statements.push(createNamedImport(name, module));
     }
 
-    const clz = ts.addSyntheticLeadingComment(ts.factory.createClassDeclaration(
-            [ts.factory.createModifier(ts.SyntaxKind.ExportKeyword)],
-            `${input.name!.text}Cloner`,
-            undefined,
-            undefined,
-            [createCloneMethod(program, input, importer)]
-        ),
-        ts.SyntaxKind.MultiLineCommentTrivia,
-        '*\n * @internal\n ',
-        true
+    const clz = factory.createClassDeclaration(
+        [factory.createToken(ts.SyntaxKind.ExportKeyword)],
+        identifier(name),
+        undefined,
+        undefined,
+        [createCloneMethod(context, input, importer)]
     );
-
+    const emitContext = context.api.printer.createEmitContext();
+    emitContext.addSyntheticLeadingComment(clz, ts.SyntaxKind.MultiLineCommentTrivia, '*\n * @internal\n ', true, false);
     statements.push(clz);
 
-    const sourceFile = ts.factory.createSourceFile(
-        [
-            ts.factory.createImportDeclaration(
-                undefined,
-                ts.factory.createImportClause(
-                    false,
-                    undefined,
-                    ts.factory.createNamedImports([
-                        ts.factory.createImportSpecifier(
-                            false,
-                            undefined,
-                            ts.factory.createIdentifier(input.name!.text)
-                        )
-                    ])
-                ),
-                ts.factory.createStringLiteral(toImportPath(sourceFileName))
-            ),
-            ...statements
-        ],
-        ts.factory.createToken(ts.SyntaxKind.EndOfFileToken),
-        ts.NodeFlags.None
-    );
-
-    return sourceFile;
+    return { name, source: { statements, emitContext } };
 });

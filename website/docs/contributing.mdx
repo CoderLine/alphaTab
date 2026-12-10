@@ -148,7 +148,7 @@ npm run test-webpack   # test only the WebPack plugin
 
 ### Toolchain {#toolchain}
 
-TypeScript is the source of truth. All alphaTab development happens in the [`packages/alphatab`](https://github.com/CoderLine/alphaTab/tree/develop/packages/alphatab) workspace. The [`packages/transpiler`](https://github.com/CoderLine/alphaTab/tree/develop/packages/transpiler) workspace is a custom compiler built on top of the TypeScript compiler that translates the same source to C# and Kotlin. The `csharp` and `kotlin` packages consume the transpiler and hand off to `dotnet build` and `gradle` respectively.
+TypeScript is the source of truth. All alphaTab development happens in the [`packages/alphatab`](https://github.com/CoderLine/alphaTab/tree/develop/packages/alphatab) workspace. The [`packages/transpiler`](https://github.com/CoderLine/alphaTab/tree/develop/packages/transpiler) workspace is a custom compiler that translates the same source to C# and Kotlin. It reads the program through the TypeScript 7 compiler API (`typescript/sync`), which runs the TypeScript compiler in a separate process. The `csharp` and `kotlin` packages consume the transpiler and hand off to `dotnet build` and `gradle` respectively.
 
 <img src="/img/toolchain.svg" alt="alphaTab toolchain: TypeScript source, cross-compiled to JavaScript, C#, and Kotlin" />
 

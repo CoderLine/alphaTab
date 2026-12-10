@@ -1,9 +1,9 @@
-import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import { makeMemberAccess } from './ExprHelpers';
 import { makeParameter, visitTopLevelFunctionDeclaration } from './Members';
 
@@ -25,7 +25,7 @@ export function visitFunctionExpression(state: AstTransformer, parent: cs.Node, 
         returnType: {} as cs.TypeNode
     } as cs.LambdaExpression;
 
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(expression);
+    const signature = state.context.types.getSignatureFromDeclaration(expression);
     if (!signature) {
         state.context.addNodeDiagnostics(
             lambdaExpression,
@@ -34,7 +34,7 @@ export function visitFunctionExpression(state: AstTransformer, parent: cs.Node, 
         );
         lambdaExpression.returnType = csf.primitiveType(lambdaExpression, cs.PrimitiveType.Void);
     } else {
-        const returnType = signature.getReturnType();
+        const returnType = state.context.types.getReturnTypeOfSignature(signature);
         lambdaExpression.returnType = createLazyTypeRef(
             state.context,
             lambdaExpression,
@@ -67,7 +67,7 @@ export function visitArrowExpression(state: AstTransformer, parent: cs.Node, exp
     }
     _padOmittedParameters(state, lambdaExpression, expression);
 
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(expression);
+    const signature = state.context.types.getSignatureFromDeclaration(expression);
     if (!signature) {
         state.context.addTsNodeDiagnostics(
             expression,
@@ -79,7 +79,7 @@ export function visitArrowExpression(state: AstTransformer, parent: cs.Node, exp
         // `() => list.push(x)` passed as a `() => void` callback discards its value
         lambdaExpression.returnType = csf.primitiveType(lambdaExpression, cs.PrimitiveType.Void);
     } else {
-        const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature!);
+        const returnType = state.context.types.getReturnTypeOfSignature(signature!);
         lambdaExpression.returnType = createLazyTypeRef(
             state.context,
             lambdaExpression,
@@ -111,34 +111,34 @@ export function visitArrowExpression(state: AstTransformer, parent: cs.Node, exp
 }
 
 function _hasVoidContext(state: AstTransformer, expression: ts.ArrowFunction): boolean {
-    const checker = state.context.typeChecker;
-    const contextualType = checker.getContextualType(expression);
+    const types = state.context.types;
+    const contextualType = types.getContextualType(expression);
     if (!contextualType) {
         return false;
     }
-    const signatures = checker.getSignaturesOfType(checker.getNonNullableType(contextualType), ts.SignatureKind.Call);
-    return signatures.length === 1 && (checker.getReturnTypeOfSignature(signatures[0]).flags & ts.TypeFlags.Void) !== 0;
+    const signatures = types.getSignaturesOfType(types.getNonNullableType(contextualType), ts.SignatureKind.Call);
+    return signatures.length === 1 && (types.getReturnTypeOfSignature(signatures[0]).flags & ts.TypeFlags.Void) !== 0;
 }
 
 function _hasVoidContextualReturn(state: AstTransformer, expression: ts.ArrowFunction): boolean {
     if (ts.isBlock(expression.body)) {
         return false;
     }
-    const checker = state.context.typeChecker;
-    const contextualType = checker.getContextualType(expression);
+    const types = state.context.types;
+    const contextualType = types.getContextualType(expression);
     if (!contextualType) {
         return false;
     }
-    const signatures = checker.getSignaturesOfType(checker.getNonNullableType(contextualType), ts.SignatureKind.Call);
+    const signatures = types.getSignaturesOfType(types.getNonNullableType(contextualType), ts.SignatureKind.Call);
     if (signatures.length !== 1) {
         return false;
     }
-    const contextualReturn = checker.getReturnTypeOfSignature(signatures[0]);
+    const contextualReturn = types.getReturnTypeOfSignature(signatures[0]);
     if ((contextualReturn.flags & ts.TypeFlags.Void) === 0) {
         return false;
     }
-    const ownSignature = checker.getSignatureFromDeclaration(expression);
-    const ownReturn = ownSignature ? checker.getReturnTypeOfSignature(ownSignature) : undefined;
+    const ownSignature = types.getSignatureFromDeclaration(expression);
+    const ownReturn = ownSignature ? types.getReturnTypeOfSignature(ownSignature) : undefined;
     return !!ownReturn && (ownReturn.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)) === 0;
 }
 
@@ -149,20 +149,20 @@ function _hasVoidContextualReturn(state: AstTransformer, expression: ts.ArrowFun
  * libraries (`Array.map`, test frameworks) keep the written arity, matching their runtime overloads.
  */
 function _padOmittedParameters(state: AstTransformer, lambda: cs.LambdaExpression, expression: ts.ArrowFunction): void {
-    const checker = state.context.typeChecker;
+    const types = state.context.types;
     if (expression.parameters.some(p => p.dotDotDotToken)) {
         return;
     }
-    const contextualType = checker.getContextualType(expression);
+    const contextualType = types.getContextualType(expression);
     if (!contextualType) {
         return;
     }
-    const signatures = checker.getSignaturesOfType(checker.getNonNullableType(contextualType), ts.SignatureKind.Call);
+    const signatures = types.getSignaturesOfType(types.getNonNullableType(contextualType), ts.SignatureKind.Call);
     if (signatures.length !== 1) {
         return;
     }
     const target = signatures[0];
-    const declaration = target.getDeclaration();
+    const declaration = types.getSignatureDeclaration(target) as ts.SignatureDeclaration | undefined;
     if (
         !declaration ||
         declaration.getSourceFile().isDeclarationFile ||
@@ -170,9 +170,9 @@ function _padOmittedParameters(state: AstTransformer, lambda: cs.LambdaExpressio
     ) {
         return;
     }
-    const targetParameters = target.getParameters();
+    const targetParameters = types.getSignatureParameters(target);
     for (let i = expression.parameters.length; i < targetParameters.length; i++) {
-        const parameterType = checker.getTypeOfSymbolAtLocation(targetParameters[i], expression);
+        const parameterType = types.getTypeOfSymbolAtLocation(targetParameters[i], expression);
         const parameter: cs.ParameterDeclaration = {
             nodeType: cs.SyntaxKind.ParameterDeclaration,
             name: `__unused${i}`,
@@ -207,7 +207,7 @@ export function visitFunctionDeclaration(state: AstTransformer, parent: cs.Node,
         localFunction.parameters.push(makeParameter(state, localFunction, p));
     }
 
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(expression);
+    const signature = state.context.types.getSignatureFromDeclaration(expression);
     if (!signature) {
         state.context.addNodeDiagnostics(
             localFunction,
@@ -216,7 +216,7 @@ export function visitFunctionDeclaration(state: AstTransformer, parent: cs.Node,
         );
         localFunction.returnType = csf.primitiveType(localFunction, cs.PrimitiveType.Void);
     } else {
-        const returnType = signature.getReturnType();
+        const returnType = state.context.types.getReturnTypeOfSignature(signature);
         localFunction.returnType = createLazyTypeRef(
             state.context,
             localFunction,
@@ -309,7 +309,7 @@ export function visitThisExpression(state: AstTransformer, parent: cs.Node, expr
         const identifier = {
             parent: parent,
             tsNode: expression,
-            tsSymbol: state.context.typeChecker.getSymbolAtLocation(expression),
+            tsSymbol: state.context.types.getSymbolAtLocation(expression),
             nodeType: cs.SyntaxKind.Identifier,
             text: parent.tsSymbol.name
         } as cs.Identifier;

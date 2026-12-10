@@ -3,26 +3,44 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Staff } from "@coderline/alphatab/model/Staff";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { Bar } from "@coderline/alphatab/model/Bar";
-import { BarSerializer } from "@coderline/alphatab/generated/model/BarSerializer";
-import { Chord } from "@coderline/alphatab/model/Chord";
-import { ChordSerializer } from "@coderline/alphatab/generated/model/ChordSerializer";
-import { TuningSerializer } from "@coderline/alphatab/generated/model/TuningSerializer";
-import { ScoreStaffConfigSerializer } from "@coderline/alphatab/generated/model/ScoreStaffConfigSerializer";
-import { TabStaffConfigSerializer } from "@coderline/alphatab/generated/model/TabStaffConfigSerializer";
-import { SlashStaffConfigSerializer } from "@coderline/alphatab/generated/model/SlashStaffConfigSerializer";
-import { NumberedStaffConfigSerializer } from "@coderline/alphatab/generated/model/NumberedStaffConfigSerializer";
-import { Lyrics } from "@coderline/alphatab/model/Lyrics";
-import { LyricsSerializer } from "@coderline/alphatab/generated/model/LyricsSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Staff } from '@coderline/alphatab/model/Staff';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { Bar } from '@coderline/alphatab/model/Bar';
+import { BarSerializer } from '@coderline/alphatab/generated/model/BarSerializer';
+import { Chord } from '@coderline/alphatab/model/Chord';
+import { ChordSerializer } from '@coderline/alphatab/generated/model/ChordSerializer';
+import { TuningSerializer } from '@coderline/alphatab/generated/model/TuningSerializer';
+import { ScoreStaffConfigSerializer } from '@coderline/alphatab/generated/model/ScoreStaffConfigSerializer';
+import { TabStaffConfigSerializer } from '@coderline/alphatab/generated/model/TabStaffConfigSerializer';
+import { SlashStaffConfigSerializer } from '@coderline/alphatab/generated/model/SlashStaffConfigSerializer';
+import { NumberedStaffConfigSerializer } from '@coderline/alphatab/generated/model/NumberedStaffConfigSerializer';
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsSerializer } from '@coderline/alphatab/generated/model/LyricsSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class StaffSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["bars", "chords", "capo", "transpositionpitch", "displaytranspositionpitch", "stringtuning", "showslash", "shownumbered", "showtablature", "showstandardnotation", "scoreconfig", "tabconfig", "slashconfig", "numberedconfig", "ispercussion", "standardnotationlinecount", "lyrics"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'bars',
+        'chords',
+        'capo',
+        'transpositionpitch',
+        'displaytranspositionpitch',
+        'stringtuning',
+        'showslash',
+        'shownumbered',
+        'showtablature',
+        'showstandardnotation',
+        'scoreconfig',
+        'tabconfig',
+        'slashconfig',
+        'numberedconfig',
+        'ispercussion',
+        'standardnotationlinecount',
+        'lyrics'
+    ]);
     public static read(obj: Staff, reader: IObjectReader): void {
         reader.readRecord(StaffSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -59,8 +77,7 @@ export class StaffSerializer {
                 case 10:
                     if (r.isNullish()) {
                         obj.scoreConfig = undefined;
-                    }
-                    else {
+                    } else {
                         obj.scoreConfig = {};
                         ScoreStaffConfigSerializer.readFlexible(obj.scoreConfig, r);
                     }
@@ -68,8 +85,7 @@ export class StaffSerializer {
                 case 11:
                     if (r.isNullish()) {
                         obj.tabConfig = undefined;
-                    }
-                    else {
+                    } else {
                         obj.tabConfig = {};
                         TabStaffConfigSerializer.readFlexible(obj.tabConfig, r);
                     }
@@ -77,8 +93,7 @@ export class StaffSerializer {
                 case 12:
                     if (r.isNullish()) {
                         obj.slashConfig = undefined;
-                    }
-                    else {
+                    } else {
                         obj.slashConfig = {};
                         SlashStaffConfigSerializer.readFlexible(obj.slashConfig, r);
                     }
@@ -86,8 +101,7 @@ export class StaffSerializer {
                 case 13:
                     if (r.isNullish()) {
                         obj.numberedConfig = undefined;
-                    }
-                    else {
+                    } else {
                         obj.numberedConfig = {};
                         NumberedStaffConfigSerializer.readFlexible(obj.numberedConfig, r);
                     }

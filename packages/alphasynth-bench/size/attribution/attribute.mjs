@@ -10,7 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { decode } from '@jridgewell/sourcemap-codec';
 import * as esbuild from 'esbuild';
-import ts from 'typescript';
+import {
+    isArrayLiteralExpression,
+    isNoSubstitutionTemplateLiteral,
+    isPropertyDeclaration,
+    isSourceFile,
+    isStringLiteral,
+    isVariableDeclaration
+} from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BENCH = resolve(HERE, '../..');
@@ -292,38 +300,43 @@ async function literalTables() {
     };
     walk(SRC);
     const found = [];
-    for (const file of files) {
-        const text = readFileSync(file, 'utf8');
-        const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
-        const visit = node => {
-            const isArray = ts.isArrayLiteralExpression(node) && node.elements.length >= 16;
-            const isString =
-                (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text.length >= 200;
-            if (isArray || isString) {
-                const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-                let owner = node.parent;
-                while (
-                    owner &&
-                    !ts.isPropertyDeclaration(owner) &&
-                    !ts.isVariableDeclaration(owner) &&
-                    !ts.isSourceFile(owner)
-                ) {
-                    owner = owner.parent;
+    const api = new API({ cwd: REPO });
+    try {
+        for (const file of files) {
+            using retained = api.createSourceFile(file, readFileSync(file, 'utf8'));
+            const sf = retained.sourceFile;
+            const visit = node => {
+                const isArray = isArrayLiteralExpression(node) && node.elements.length >= 16;
+                const isString =
+                    (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) && node.text.length >= 200;
+                if (isArray || isString) {
+                    const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+                    let owner = node.parent;
+                    while (
+                        owner &&
+                        !isPropertyDeclaration(owner) &&
+                        !isVariableDeclaration(owner) &&
+                        !isSourceFile(owner)
+                    ) {
+                        owner = owner.parent;
+                    }
+                    const ownerName = owner && !isSourceFile(owner) && owner.name ? owner.name.getText() : '(inline)';
+                    found.push({
+                        file: relSrc(file),
+                        line,
+                        owner: ownerName,
+                        kind: isArray ? 'array' : 'string',
+                        elements: isArray ? node.elements.length : node.text.length,
+                        sourceText: node.getText()
+                    });
+                    return;
                 }
-                const ownerName = owner && !ts.isSourceFile(owner) && owner.name ? owner.name.getText() : '(inline)';
-                found.push({
-                    file: relSrc(file),
-                    line,
-                    owner: ownerName,
-                    kind: isArray ? 'array' : 'string',
-                    elements: isArray ? node.elements.length : node.text.length,
-                    sourceText: node.getText()
-                });
-                return;
-            }
-            ts.forEachChild(node, visit);
-        };
-        visit(sf);
+                node.forEachChild(visit);
+            };
+            visit(sf);
+        }
+    } finally {
+        api.close();
     }
     for (const t of found) {
         const r = await esbuild.transform(`x=${t.sourceText};`, { minify: true, loader: 'ts' });

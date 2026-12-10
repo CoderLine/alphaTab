@@ -1,10 +1,11 @@
-import ts from 'typescript';
 import type EmitterContextBase from './EmitterContextBase';
 import * as cs from './ir/Ir';
 import { primitiveTypeOfKind } from './numeric/NumericKind';
 import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
 import { NumericTypeNodes } from './numeric/NumericTypeNodes';
+import type TypeQueries from './TypeQueries';
 import { TsBuiltin } from './typeRegistry';
+import * as ts from './typescript';
 
 /**
  * Encapsulates the six-strategy `getTypeFromTsType` cascade that maps a
@@ -30,8 +31,8 @@ export default class TypeResolver {
         this._ctx = ctx;
     }
 
-    private get _typeChecker(): ts.TypeChecker {
-        return this._ctx.typeChecker;
+    private get _types(): TypeQueries {
+        return this._ctx.types;
     }
 
     /**
@@ -75,12 +76,12 @@ export default class TypeResolver {
             return csType;
         }
 
-        if (tsType.isTypeParameter()) {
+        if (this._types.isTypeParameter(tsType)) {
             return {
                 nodeType: cs.SyntaxKind.TypeReference,
                 parent: node.parent,
                 tsNode: node.tsNode,
-                reference: tsType.symbol.name
+                reference: this._types.getSymbolOfType(tsType).name
             } as cs.TypeReference;
         }
 
@@ -96,11 +97,11 @@ export default class TypeResolver {
                 const isKeyofTypeofEnum =
                     ts.isTypeQueryNode(operand) &&
                     (() => {
-                        const operandType = this._typeChecker.getTypeAtLocation(operand.exprName);
+                        const operandType = this._types.getTypeAtLocation(operand.exprName);
                         return (
                             (operandType.flags & ts.TypeFlags.Object) !== 0 &&
-                            operandType.symbol !== undefined &&
-                            (operandType.symbol.flags & ts.SymbolFlags.Enum) !== 0
+                            this._types.getSymbolOfType(operandType) !== undefined &&
+                            (this._types.getSymbolOfType(operandType).flags & ts.SymbolFlags.Enum) !== 0
                         );
                     })();
 
@@ -146,11 +147,11 @@ export default class TypeResolver {
         if (!writtenType) {
             return null;
         }
-        const nonNullable = this._typeChecker.getNonNullableType(tsType);
+        const nonNullable = this._types.getNonNullableType(tsType);
         if ((nonNullable.flags & ts.TypeFlags.NumberLike) === 0 || (nonNullable.flags & ts.TypeFlags.EnumLike) !== 0) {
             return null;
         }
-        const primitive = primitiveTypeOfKind(NumericTypeNodes.kindOf(this._typeChecker, writtenType));
+        const primitive = primitiveTypeOfKind(NumericTypeNodes.kindOf(this._types, writtenType));
         if (primitive === null) {
             return null;
         }
@@ -172,9 +173,9 @@ export default class TypeResolver {
     ): cs.TypeNode | null {
         if (
             !typeArguments ||
-            tsType.aliasSymbol ||
-            !this._typeChecker.isTupleType(tsType) ||
-            !typeArguments.some(a => NumericTypeNodes.containsFamilyType(this._typeChecker, a.numericTypeNode))
+            this._types.getAliasSymbol(tsType) ||
+            !this._types.isTupleType(tsType) ||
+            !typeArguments.some(a => NumericTypeNodes.containsFamilyType(this._types, a.numericTypeNode))
         ) {
             return null;
         }
@@ -204,15 +205,16 @@ export default class TypeResolver {
     ]);
 
     private _getReadonlyTarget(tsType: ts.Type): ts.Type | undefined {
-        const alias = tsType.aliasSymbol;
-        if (alias?.name !== 'Readonly' || tsType.aliasTypeArguments?.length !== 1) {
+        const alias = this._types.getAliasSymbol(tsType);
+        const aliasTypeArguments = this._types.getAliasTypeArguments(tsType);
+        if (alias?.name !== 'Readonly' || aliasTypeArguments?.length !== 1) {
             return undefined;
         }
-        const declaration = alias.declarations?.[0];
+        const declaration = this._types.getDeclarations(alias)?.[0];
         if (!declaration || !this._ctx.isDeclaredInDefaultLibrary(declaration)) {
             return undefined;
         }
-        return tsType.aliasTypeArguments[0];
+        return aliasTypeArguments[0];
     }
 
     private resolveKnownTypeSymbol(
@@ -220,7 +222,7 @@ export default class TypeResolver {
         tsType: ts.Type,
         typeArguments?: cs.LazyTypeRef[]
     ): cs.TypeNode | null {
-        const tsSymbol = tsType.aliasSymbol ?? tsType.symbol;
+        const tsSymbol = this._types.getAliasSymbol(tsType) ?? this._types.getSymbolOfType(tsType);
         if (!tsSymbol) {
             return null;
         }
@@ -251,7 +253,9 @@ export default class TypeResolver {
                 }
             }
         } else {
-            const tsTypeArguments = (tsType as ts.TypeReference).typeArguments ?? tsType.aliasTypeArguments;
+            const tsTypeArguments =
+                this._types.getReferenceTypeArguments(tsType as ts.TypeReference) ??
+                this._types.getAliasTypeArguments(tsType);
             if (tsTypeArguments) {
                 reference.typeArguments = [];
                 for (const a of tsTypeArguments) {
@@ -271,7 +275,7 @@ export default class TypeResolver {
 
         // union type alias with nullable?
         if (cs.isUsingDeclaration(declaration)) {
-            const nonNullable = this._typeChecker.getNonNullableType(tsType);
+            const nonNullable = this._types.getNonNullableType(tsType);
             if (nonNullable !== tsType) {
                 reference.isNullable = true;
             }
@@ -282,7 +286,7 @@ export default class TypeResolver {
 
     private resolvePrimitiveType(parent: cs.Node, tsType: ts.Type): cs.TypeNode | null {
         const handleNullablePrimitive = (type: cs.PrimitiveType) => {
-            const isNullable = this._typeChecker.getNonNullableType(tsType) !== tsType;
+            const isNullable = this._types.getNonNullableType(tsType) !== tsType;
 
             return {
                 nodeType: cs.SyntaxKind.PrimitiveTypeNode,
@@ -292,29 +296,27 @@ export default class TypeResolver {
         };
 
         // raw object without symbol -> dynamic
-        if ((tsType.flags & ts.TypeFlags.Object) !== 0 && !tsType.symbol) {
-            if (this._typeChecker.isTupleType(tsType)) {
+        if ((tsType.flags & ts.TypeFlags.Object) !== 0 && !this._types.getSymbolOfType(tsType)) {
+            if (this._types.isTupleType(tsType)) {
                 // Note: named tuples here if we start using it
-                if (tsType.aliasSymbol) {
-                    const type = this._typeChecker.getTypeOfSymbol(tsType.aliasSymbol);
-                    const aliasTuple = this.getTypeFromTsType(parent, type, tsType.aliasSymbol);
+                const aliasSymbol = this._types.getAliasSymbol(tsType);
+                if (aliasSymbol) {
+                    const type = this._types.getTypeOfSymbol(aliasSymbol);
+                    const aliasTuple = this.getTypeFromTsType(parent, type, aliasSymbol);
                     // nullable?
-                    if (this._typeChecker.getNonNullableType(type) !== type) {
+                    if (this._types.getNonNullableType(type) !== type) {
                         aliasTuple!.isNullable = true;
                     }
                     return aliasTuple;
                 }
 
                 // Array style tuples: [unknown,unknown]
-                return this._ctx.makeArrayTupleType(
-                    parent,
-                    this._typeChecker.getTypeArguments(tsType as ts.TypeReference)
-                );
+                return this._ctx.makeArrayTupleType(parent, this._types.getTypeArguments(tsType as ts.TypeReference));
             }
 
             this._ctx.addNodeDiagnostics(
                 parent,
-                `Could not translate type ${this._typeChecker.typeToString(tsType)}, fallback to object`,
+                `Could not translate type ${this._types.typeToString(tsType)}, fallback to object`,
                 ts.DiagnosticCategory.Warning
             );
             return handleNullablePrimitive(cs.PrimitiveType.Object);
@@ -336,7 +338,7 @@ export default class TypeResolver {
         }
 
         // object -> object
-        if (tsType.flags === ts.TypeFlags.NonPrimitive && 'objectFlags' in tsType && 'intrinsicName' in tsType) {
+        if (tsType.flags === ts.TypeFlags.NonPrimitive && this._types.getIntrinsicName(tsType) !== undefined) {
             const unknown = handleNullablePrimitive(cs.PrimitiveType.Object);
             unknown.isNullable = true;
             return unknown;
@@ -385,23 +387,24 @@ export default class TypeResolver {
     }
 
     private resolveUnionType(parent: cs.Node, tsType: ts.Type, typeArguments?: cs.LazyTypeRef[]): cs.TypeNode | null {
-        if (!tsType.isUnion()) {
+        if (!this._types.isUnionType(tsType)) {
             return null;
         }
 
         // external union type alias, refer by name
-        if (!tsType.symbol && tsType.aliasSymbol) {
-            const isNullable = this._typeChecker.getNonNullableType(tsType) !== tsType;
+        const externalAlias = this._types.getAliasSymbol(tsType);
+        if (!this._types.getSymbolOfType(tsType) && externalAlias) {
+            const isNullable = this._types.getNonNullableType(tsType) !== tsType;
 
             return {
                 nodeType: cs.SyntaxKind.TypeReference,
                 parent: parent,
-                reference: this._ctx.buildCoreNamespace(tsType.aliasSymbol) + tsType.aliasSymbol.name,
+                reference: this._ctx.buildCoreNamespace(externalAlias) + externalAlias.name,
                 isNullable: isNullable
             } as cs.TypeReference;
         }
 
-        const isNullable = this._typeChecker.getNonNullableType(tsType) !== tsType;
+        const isNullable = this._types.getNonNullableType(tsType) !== tsType;
 
         // `Alias | null` flattens into the alias members plus null and loses the alias symbol;
         // refer to the alias itself instead of picking one of its members.
@@ -409,7 +412,7 @@ export default class TypeResolver {
         if (memberAlias) {
             const aliasType = this.getTypeFromTsType(
                 parent,
-                this._typeChecker.getDeclaredTypeOfSymbol(memberAlias),
+                this._types.getDeclaredTypeOfSymbol(memberAlias),
                 undefined,
                 typeArguments
             );
@@ -425,9 +428,9 @@ export default class TypeResolver {
 
         let actualType: ts.Type | null = null;
         let fallbackToObject = false;
-        for (let t of tsType.types) {
-            if (t.isLiteral()) {
-                t = this._typeChecker.getBaseTypeOfLiteralType(t);
+        for (let t of this._types.getConstituentTypes(tsType)) {
+            if (this._types.isLiteralType(t)) {
+                t = this._types.getBaseTypeOfLiteralType(t);
             }
 
             if ((t.flags & ts.TypeFlags.Null) !== 0) {
@@ -477,7 +480,7 @@ export default class TypeResolver {
             type = {
                 nodeType: cs.SyntaxKind.TypeReference,
                 parent: parent,
-                reference: tsType.symbol.name,
+                reference: this._types.getSymbolOfType(tsType).name,
                 isNullable: isNullable
             } as cs.TypeReference;
         } else {
@@ -497,8 +500,11 @@ export default class TypeResolver {
      * union contains every non-nullable member of `tsType` (at least two), or undefined.
      */
     private _commonTypeAlias(tsType: ts.UnionType): ts.Symbol | undefined {
-        const members = tsType.types.filter(t => (t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)) === 0);
-        const declaration = members.length > 1 ? members[0].symbol?.declarations?.[0] : undefined;
+        const members = this._types
+            .getConstituentTypes(tsType)
+            .filter(t => (t.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)) === 0);
+        const declaration =
+            members.length > 1 ? this._types.getDeclarations(this._types.getSymbolOfType(members[0]))?.[0] : undefined;
         if (!declaration) {
             return undefined;
         }
@@ -506,9 +512,12 @@ export default class TypeResolver {
             if (!ts.isTypeAliasDeclaration(statement) || !this._ctx.isDiscriminatedUnion(statement)) {
                 continue;
             }
-            const symbol = this._typeChecker.getSymbolAtLocation(statement.name);
-            const aliasType = symbol ? this._typeChecker.getDeclaredTypeOfSymbol(symbol) : undefined;
-            if (aliasType?.isUnion() && members.every(m => aliasType.types.includes(m))) {
+            const symbol = this._types.getSymbolAtLocation(statement.name);
+            const aliasType = symbol ? this._types.getDeclaredTypeOfSymbol(symbol) : undefined;
+            if (
+                this._types.isUnionType(aliasType) &&
+                members.every(m => this._types.getConstituentTypes(aliasType).includes(m))
+            ) {
                 return symbol;
             }
         }
@@ -520,7 +529,7 @@ export default class TypeResolver {
         tsType: ts.Type,
         typeArguments?: cs.LazyTypeRef[]
     ): cs.TypeNode | null {
-        if (!tsType.isIntersection()) {
+        if (!this._types.isIntersectionType(tsType)) {
             return null;
         }
 
@@ -528,13 +537,16 @@ export default class TypeResolver {
         let actualType: ts.Type | null = null;
         let fallbackToObject = false;
         let multiOperandRefused = false;
-        for (let t of tsType.types) {
-            if (t.isLiteral()) {
-                t = this._typeChecker.getBaseTypeOfLiteralType(t);
+        for (let t of this._types.getConstituentTypes(tsType)) {
+            if (this._types.isLiteralType(t)) {
+                t = this._types.getBaseTypeOfLiteralType(t);
             }
 
             // NonNullable (e.g. type Y = X & {})
-            if ((t.flags & ts.TypeFlags.Object) !== 0 && (t as ts.ObjectType).getProperties().length === 0) {
+            if (
+                (t.flags & ts.TypeFlags.Object) !== 0 &&
+                this._types.getPropertiesOfType(t as ts.ObjectType).length === 0
+            ) {
                 isNonNullable = true;
             } else if (actualType == null) {
                 actualType = t;
@@ -588,7 +600,7 @@ export default class TypeResolver {
             type = {
                 nodeType: cs.SyntaxKind.TypeReference,
                 parent: parent,
-                reference: tsType.symbol.name,
+                reference: this._types.getSymbolOfType(tsType).name,
                 isNullable: isNonNullable
             } as cs.TypeReference;
         } else {
@@ -609,22 +621,22 @@ export default class TypeResolver {
         tsSymbol?: ts.Symbol,
         typeArguments?: cs.LazyTypeRef[]
     ): cs.TypeNode | null {
-        if (tsType.aliasSymbol) {
-            tsSymbol = tsType.aliasSymbol;
+        if (this._types.getAliasSymbol(tsType)) {
+            tsSymbol = this._types.getAliasSymbol(tsType);
         } else if (!tsSymbol) {
-            tsSymbol = tsType.symbol;
+            tsSymbol = this._types.getSymbolOfType(tsType);
         }
 
         if (!tsSymbol) {
             return null;
         }
-        if (tsType.isTypeParameter()) {
+        if (this._types.isTypeParameter(tsType)) {
             return {
                 nodeType: cs.SyntaxKind.TypeReference,
                 parent: node.parent,
                 tsNode: node.tsNode,
                 isAsync: false,
-                reference: tsType.symbol.name
+                reference: this._types.getSymbolOfType(tsType).name
             } as cs.TypeReference;
         }
 
@@ -675,12 +687,13 @@ export default class TypeResolver {
 
     private _resolvePromiseType(node: cs.Node, tsType: ts.Type, typeArguments?: cs.LazyTypeRef[]): cs.TypeReference {
         const promiseType = tsType as ts.TypeReference;
+        const promiseTypeArguments = this._types.getReferenceTypeArguments(promiseType);
 
         let promiseReturnType: cs.TypeNode | null = null;
         if (typeArguments) {
             promiseReturnType = typeArguments[0];
-        } else if (promiseType.typeArguments) {
-            promiseReturnType = this.getTypeFromTsType(node, promiseType.typeArguments[0]);
+        } else if (promiseTypeArguments) {
+            promiseReturnType = this.getTypeFromTsType(node, promiseTypeArguments[0]);
         }
 
         if (
@@ -713,20 +726,22 @@ export default class TypeResolver {
         typeArguments?: cs.LazyTypeRef[]
     ): cs.TypeNode {
         const mapType = tsType as ts.TypeReference;
+        const mapAliasTypeArguments = this._types.getAliasTypeArguments(mapType);
+        const mapTypeArguments = this._types.getReferenceTypeArguments(mapType);
         let mapKeyType: cs.TypeNode | null = null;
         let mapValueType: cs.TypeNode | null = null;
         if (typeArguments && typeArguments.length === 2) {
             mapKeyType = this._ctx.resolveLazyTypeRef(typeArguments[0]);
             mapValueType = this._ctx.resolveLazyTypeRef(typeArguments[1]);
-        } else if (mapType.aliasTypeArguments && mapType.aliasTypeArguments.length === 2) {
-            mapKeyType = this.getTypeFromTsType(node, mapType.aliasTypeArguments[0]);
-            mapValueType = this.getTypeFromTsType(node, mapType.aliasTypeArguments[1]);
-        } else if (mapType.typeArguments && mapType.typeArguments.length === 2) {
-            mapKeyType = this.getTypeFromTsType(node, mapType.typeArguments[0]);
-            mapValueType = this.getTypeFromTsType(node, mapType.typeArguments[1]);
+        } else if (mapAliasTypeArguments && mapAliasTypeArguments.length === 2) {
+            mapKeyType = this.getTypeFromTsType(node, mapAliasTypeArguments[0]);
+            mapValueType = this.getTypeFromTsType(node, mapAliasTypeArguments[1]);
+        } else if (mapTypeArguments && mapTypeArguments.length === 2) {
+            mapKeyType = this.getTypeFromTsType(node, mapTypeArguments[0]);
+            mapValueType = this.getTypeFromTsType(node, mapTypeArguments[1]);
         } else {
-            const inferredType = this._typeChecker.getTypeAtLocation(node.parent!.tsNode!);
-            const args = (inferredType as ts.TypeReference).typeArguments;
+            const inferredType = this._types.getTypeAtLocation(node.parent!.tsNode!);
+            const args = this._types.getReferenceTypeArguments(inferredType as ts.TypeReference);
             if (args?.length === 2) {
                 mapKeyType = this.getTypeFromTsType(node, args[0]);
                 mapValueType = this.getTypeFromTsType(node, args[1]);
@@ -751,11 +766,12 @@ export default class TypeResolver {
         reference: string
     ): cs.TypeReference {
         const refType = tsType as ts.TypeReference;
+        const refTypeArguments = this._types.getReferenceTypeArguments(refType);
         let itemType: cs.TypeNode | null = null;
         if (typeArguments) {
             itemType = typeArguments[0];
-        } else if (refType.typeArguments) {
-            itemType = this.getTypeFromTsType(node, refType.typeArguments[0]);
+        } else if (refTypeArguments) {
+            itemType = this.getTypeFromTsType(node, refTypeArguments[0]);
         }
         return {
             nodeType: cs.SyntaxKind.TypeReference,
@@ -773,11 +789,12 @@ export default class TypeResolver {
         typeArguments?: cs.LazyTypeRef[]
     ): cs.TypeNode {
         const arrayType = tsType as ts.TypeReference;
+        const arrayTypeArguments = this._types.getReferenceTypeArguments(arrayType);
         let arrayElementType: cs.TypeNode | null = null;
         if (typeArguments && typeArguments.length > 0) {
             arrayElementType = this._ctx.resolveLazyTypeRef(typeArguments[0]);
-        } else if (arrayType.typeArguments && arrayType.typeArguments.length > 0) {
-            arrayElementType = this.getTypeFromTsType(node, arrayType.typeArguments[0]);
+        } else if (arrayTypeArguments && arrayTypeArguments.length > 0) {
+            arrayElementType = this.getTypeFromTsType(node, arrayTypeArguments[0]);
         } else {
             this._ctx.addNodeDiagnostics(node, 'Could not resolve array type', ts.DiagnosticCategory.Error);
         }
@@ -822,8 +839,9 @@ export default class TypeResolver {
             typeRef.tsSymbol = undefined;
         }
 
-        if (!typeRef.typeArguments && tsType.aliasTypeArguments) {
-            typeRef.typeArguments = tsType.aliasTypeArguments.map(a => this.getTypeFromTsType(typeRef, a)!);
+        const aliasTypeArguments = this._types.getAliasTypeArguments(tsType);
+        if (!typeRef.typeArguments && aliasTypeArguments) {
+            typeRef.typeArguments = aliasTypeArguments.map(a => this.getTypeFromTsType(typeRef, a)!);
         }
 
         return typeRef;
@@ -840,7 +858,7 @@ export default class TypeResolver {
     }
 
     private resolveTypeFromInternalType(node: cs.Node, tsType: ts.Type): cs.TypeNode | null {
-        const typeNode = this._typeChecker.typeToTypeNode(tsType, node.tsNode, undefined);
+        const typeNode = this._types.typeToTypeNode(tsType, node.tsNode, undefined);
         if (typeNode) {
             switch (typeNode.kind) {
                 case ts.SyntaxKind.FunctionType:
@@ -848,7 +866,7 @@ export default class TypeResolver {
                 case ts.SyntaxKind.TypeReference:
                     const reference = typeNode as ts.TypeReferenceNode;
 
-                    const externalModule = this._ctx.buildCoreNamespace(tsType.symbol);
+                    const externalModule = this._ctx.buildCoreNamespace(this._types.getSymbolOfType(tsType));
                     const symbolName = this.entityNameToString(reference.typeName);
 
                     const ref = {
@@ -863,7 +881,7 @@ export default class TypeResolver {
                 default:
                     this._ctx.addNodeDiagnostics(
                         node,
-                        `Unsupported internal type of kind ${ts.SyntaxKind[typeNode.kind]}: ${this._typeChecker.typeToString(tsType)}`,
+                        `Unsupported internal type of kind ${ts.SyntaxKind[typeNode.kind]}: ${this._types.typeToString(tsType)}`,
                         ts.DiagnosticCategory.Error
                     );
                     return null;
@@ -872,7 +890,7 @@ export default class TypeResolver {
 
         this._ctx.addNodeDiagnostics(
             node,
-            `Unsupported internal type ${this._typeChecker.typeToString(tsType)}`,
+            `Unsupported internal type ${this._types.typeToString(tsType)}`,
             ts.DiagnosticCategory.Error
         );
 
@@ -883,22 +901,22 @@ export default class TypeResolver {
         // typescript compiler API somehow does not provide proper type symbols
         // for function types, we need to attempt resolving the types via the function type declaration
 
-        if (!tsType.symbol || !tsType.symbol.declarations) {
+        if (!this._types.getSymbolOfType(tsType) || !this._types.getDeclarations(this._types.getSymbolOfType(tsType))) {
             return null;
         }
 
-        const signatures = tsType.getCallSignatures();
+        const signatures = this._types.getSignaturesOfType(tsType, ts.SignatureKind.Call);
         if (signatures.length === 0) {
             return null;
         }
 
         const returnType = this.getTypeFromTsType(
             node,
-            signatures[0].getReturnType(),
+            this._types.getReturnTypeOfSignature(signatures[0]),
             undefined,
             undefined,
             undefined,
-            signatures[0].declaration?.type
+            this._types.getSignatureDeclaration(signatures[0])?.type
         );
         if (!returnType) {
             this._ctx.addNodeDiagnostics(node, 'Could not resolve return type', ts.DiagnosticCategory.Error);
@@ -906,29 +924,29 @@ export default class TypeResolver {
         }
 
         const parameterTypes: cs.TypeNode[] = [];
-        for (const p of signatures[0].parameters) {
-            const pTsType = this._typeChecker.getTypeOfSymbol(p);
+        for (const p of this._types.getSignatureParameters(signatures[0])) {
+            const pTsType = this._types.getTypeOfSymbol(p);
             if (!pTsType) {
                 this._ctx.addTsNodeDiagnostics(
-                    p.declarations![0],
+                    this._types.getDeclarations(p)![0],
                     'Could not resolve type for parameter',
                     ts.DiagnosticCategory.Error
                 );
                 return null;
             }
 
-            const pDeclaration = p.valueDeclaration;
+            const pDeclaration = this._types.getValueDeclaration(p);
             const pType = this.getTypeFromTsType(
                 node,
                 pTsType,
                 undefined,
                 undefined,
                 undefined,
-                pDeclaration && ts.isParameter(pDeclaration) ? pDeclaration.type : undefined
+                pDeclaration && ts.isParameterDeclaration(pDeclaration) ? pDeclaration.type : undefined
             );
             if (!pType) {
                 this._ctx.addTsNodeDiagnostics(
-                    p.declarations![0],
+                    this._types.getDeclarations(p)![0],
                     'Could not map type for parameter',
                     ts.DiagnosticCategory.Error
                 );
@@ -936,11 +954,11 @@ export default class TypeResolver {
             }
 
             if (
-                !TypeResolver._typedArraySymbolNames.has(pTsType.symbol?.name ?? '') &&
-                'typeArguments' in pTsType &&
+                !TypeResolver._typedArraySymbolNames.has(this._types.getSymbolOfType(pTsType)?.name ?? '') &&
+                this._types.isTypeReference(pTsType) &&
                 cs.isTypeReference(pType)
             ) {
-                const args = this._typeChecker.getTypeArguments(pTsType as ts.TypeReference);
+                const args = this._types.getTypeArguments(pTsType);
                 if (args.length > 0) {
                     pType.typeArguments = args.map(a => this.getTypeFromTsType(pType, a)!);
                 }
@@ -950,13 +968,14 @@ export default class TypeResolver {
         }
 
         let typeParameters: cs.TypeNode[] | undefined = undefined;
-        if (signatures[0].typeParameters) {
+        const signatureTypeParameters = this._types.getSignatureTypeParameters(signatures[0]);
+        if (signatureTypeParameters) {
             typeParameters = [];
-            for (const tp of signatures[0].typeParameters) {
-                const tpTsType = this._typeChecker.getTypeOfSymbol(tp.symbol);
+            for (const tp of signatureTypeParameters) {
+                const tpTsType = this._types.getTypeOfSymbol(this._types.getSymbolOfType(tp));
                 if (!tpTsType) {
                     this._ctx.addTsNodeDiagnostics(
-                        tp.symbol.declarations![0],
+                        this._types.getDeclarations(this._types.getSymbolOfType(tp))![0],
                         'Could not resolve type parameter',
                         ts.DiagnosticCategory.Error
                     );
@@ -966,7 +985,7 @@ export default class TypeResolver {
                 const tpType = this.getTypeFromTsType(node, tpTsType);
                 if (!tpType) {
                     this._ctx.addTsNodeDiagnostics(
-                        tp.symbol.declarations![0],
+                        this._types.getDeclarations(this._types.getSymbolOfType(tp))![0],
                         'Could not map type parameter',
                         ts.DiagnosticCategory.Error
                     );

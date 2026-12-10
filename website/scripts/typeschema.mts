@@ -1,4 +1,5 @@
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { type API, type Checker, type Symbol as TsSymbol, type Type, TypeFlags } from "typescript/sync";
 import path from "node:path";
 import url from "url";
 
@@ -7,17 +8,23 @@ export const repositoryRoot = path.resolve(
   ".."
 );
 
+/** The member and statement types of 'typescript/ast' do not expose the optional declaration name. */
+export type NamedDeclaration = ts.Declaration & { readonly name?: ts.DeclarationName };
+export type DeclarationStatement = ts.Statement & NamedDeclaration;
+export type MemberDeclaration = (ts.ClassElement | ts.TypeElement) & NamedDeclaration;
+
 export type GenerateContext = {
   emptyFiles: boolean;
-  checker: ts.TypeChecker;
+  api: API;
+  checker: Checker;
   settings: ts.ClassDeclaration;
   dts: string;
   nameToExportName: Map<string, string>;
-  flatExports: Map<string, ts.DeclarationStatement>;
+  flatExports: Map<string, DeclarationStatement>;
 };
 
 export type TypeWithNullableInfo = {
-  readonly symbol: ts.Symbol | undefined;
+  readonly symbol: TsSymbol | undefined;
   readonly isNullable: boolean;
   readonly isOptional: boolean;
   readonly isUnionType: boolean;
@@ -37,12 +44,12 @@ export type TypeWithNullableInfo = {
 
 type Writeable<T> = { -readonly [P in keyof T]: T[P] };
 
-export function findModule(type: ts.Type) {
-  const symbol = type.getSymbol() ?? type.aliasSymbol;
+export function findModule(type: Type) {
+  const symbol = type.getSymbol() ?? type.getAliasSymbol();
 
-  if (symbol && symbol.declarations) {
+  if (symbol) {
     for (const decl of symbol.declarations) {
-      const file = decl.getSourceFile();
+      const file = decl.resolve()?.getSourceFile();
       if (file) {
         const relative = path.relative(
           repositoryRoot,
@@ -101,7 +108,7 @@ export function getTypeWithNullableInfo(
 
   const fillBaseInfoFrom = (typeNode: ts.TypeNode) => {
     const type = context.checker.getTypeFromTypeNode(typeNode);
-    typeInfo.symbol = type.getSymbol() ?? type.aliasSymbol;
+    typeInfo.symbol = type.getSymbol() ?? type.getAliasSymbol();
     typeInfo.ownTypeAsString = typeNode.getText();
 
     const modulePath = findModule(type);
@@ -244,55 +251,51 @@ export function getTypeWithNullableInfo(
   return typeInfo;
 }
 
-function isEnumType(type: ts.Type) {
+function isEnumType(type: Type) {
   // if for some reason this returns true...
-  if (hasFlag(type, ts.TypeFlags.Enum)) { return true; }
+  if (hasFlag(type, TypeFlags.Enum)) { return true; }
   // it's not an enum type if it's an enum literal type
-  if (hasFlag(type, ts.TypeFlags.EnumLiteral)) { return true; }
+  if (hasFlag(type, TypeFlags.EnumLiteral)) { return true; }
   // get the symbol and check if its value declaration is an enum declaration
   const symbol = type.getSymbol();
   if (!symbol) { return false; }
-  const { valueDeclaration } = symbol;
-
-  return (
-    valueDeclaration && valueDeclaration.kind === ts.SyntaxKind.EnumDeclaration
-  );
+  return symbol.valueDeclaration?.kind === ts.SyntaxKind.EnumDeclaration;
 }
 
-function hasFlag(type: ts.Type, flag: ts.TypeFlags): boolean {
+function hasFlag(type: Type, flag: TypeFlags): boolean {
   return (type.flags & flag) === flag;
 }
 
-function isPrimitiveType(type: ts.Type | null) {
+function isPrimitiveType(type: Type | null) {
   if (!type) {
     return false;
   }
 
-  if (hasFlag(type, ts.TypeFlags.Number)) {
+  if (hasFlag(type, TypeFlags.Number)) {
     return true;
   }
-  if (hasFlag(type, ts.TypeFlags.String)) {
+  if (hasFlag(type, TypeFlags.String)) {
     return true;
   }
-  if (hasFlag(type, ts.TypeFlags.Boolean)) {
+  if (hasFlag(type, TypeFlags.Boolean)) {
     return true;
   }
-  if (hasFlag(type, ts.TypeFlags.BigInt)) {
+  if (hasFlag(type, TypeFlags.BigInt)) {
     return true;
   }
-  if (hasFlag(type, ts.TypeFlags.Unknown)) {
+  if (hasFlag(type, TypeFlags.Unknown)) {
     return true;
   }
 
   return false;
 }
 
-function isNumberType(type: ts.Type | null) {
+function isNumberType(type: Type | null) {
   if (!type) {
     return false;
   }
 
-  if (hasFlag(type, ts.TypeFlags.Number)) {
+  if (hasFlag(type, TypeFlags.Number)) {
     return true;
   }
 
@@ -301,30 +304,33 @@ function isNumberType(type: ts.Type | null) {
 
 export function valueOrFirstDeclarationInDts(
   context: GenerateContext,
-  s: ts.Symbol,
+  s: TsSymbol,
   errorNode: ts.Node
 ): ts.Declaration;
 export function valueOrFirstDeclarationInDts(
   context: GenerateContext,
-  s: ts.Symbol
+  s: TsSymbol | undefined
 ): ts.Declaration | undefined;
 export function valueOrFirstDeclarationInDts(
   context: GenerateContext,
-  s: ts.Symbol | undefined,
+  s: TsSymbol | undefined,
   errorNode?: ts.Node
 ) {
   if (!s) {
     return undefined;
   }
 
-  if (s.valueDeclaration) {
-    return s.valueDeclaration;
+  const valueDeclaration = s.valueDeclaration?.resolve();
+  if (valueDeclaration) {
+    return valueDeclaration;
   }
 
-  const d = s.declarations?.find(
-    (d) =>
-      path.basename(d.getSourceFile().fileName) === path.basename(context.dts)
-  );
+  const d = s.declarations
+    .map((d) => d.resolve())
+    .find(
+      (d) =>
+        d && path.basename(d.getSourceFile().fileName) === path.basename(context.dts)
+    );
   if (d) {
     return d;
   }

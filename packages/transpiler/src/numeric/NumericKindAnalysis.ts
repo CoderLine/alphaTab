@@ -1,5 +1,6 @@
-import ts from 'typescript';
 import type EmitterContextBase from '../EmitterContextBase';
+import type TypeQueries from '../TypeQueries';
+import * as ts from '../typescript';
 import { isInt32Family, isNarrowInteger, isUnsignedInteger, NumericKind } from './NumericKind';
 import { NumericTypeNodes } from './NumericTypeNodes';
 
@@ -64,8 +65,8 @@ export class NumericKindAnalysis {
         this._context = context;
     }
 
-    private get _checker(): ts.TypeChecker {
-        return this._context.typeChecker;
+    private get _types(): TypeQueries {
+        return this._context.types;
     }
 
     /** The kind `expression` computes, before any conversion at its consumer. */
@@ -150,7 +151,7 @@ export class NumericKindAnalysis {
 
     /** The kind of the TypeScript type at `node` (see {@link kindOfType}). */
     public kindOfNodeType(node: ts.Node): NumericKind {
-        return this.kindOfType(this._checker.getTypeAtLocation(node));
+        return this.kindOfType(this._types.getTypeAtLocation(node));
     }
 
     /**
@@ -159,7 +160,7 @@ export class NumericKindAnalysis {
      */
     public isEnumValue(expression: ts.Expression): boolean {
         return (
-            this._context.isEnum(this._checker.getTypeAtLocation(expression)) &&
+            this._context.isEnum(this._types.getTypeAtLocation(expression)) &&
             !this._context.isDeclaredAsNumber(expression)
         );
     }
@@ -456,7 +457,9 @@ export class NumericKindAnalysis {
         const node = NumericKindAnalysis._outermostParenthesized(expression);
         const parent = node.parent;
         if (
-            (ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent) || ts.isParameter(parent)) &&
+            (ts.isVariableDeclaration(parent) ||
+                ts.isPropertyDeclaration(parent) ||
+                ts.isParameterDeclaration(parent)) &&
             parent.initializer === node
         ) {
             return this.declaredKindOf(parent);
@@ -527,10 +530,12 @@ export class NumericKindAnalysis {
             return NumericKind.Int32;
         }
         if (ts.isPropertyAssignment(parent) && parent.initializer === node) {
-            const contextual = this._checker.getContextualType(parent.parent);
+            const contextual = this._types.getContextualType(parent.parent as ts.Expression);
             const property =
-                contextual && ts.isIdentifier(parent.name) ? contextual.getProperty(parent.name.text) : undefined;
-            const declaration = property?.valueDeclaration;
+                contextual && ts.isIdentifier(parent.name)
+                    ? this._types.getPropertyOfType(contextual, parent.name.text)
+                    : undefined;
+            const declaration = this._types.getValueDeclaration(property);
             return declaration ? this.declaredKindOf(declaration) : NumericKind.None;
         }
         return NumericKind.None;
@@ -542,17 +547,17 @@ export class NumericKindAnalysis {
      */
     private _arrayElementKind(array: ts.ArrayLiteralExpression, element: ts.Expression): NumericKind {
         const tupleElement = this.writtenTupleElementTypeNode(array, array.elements.indexOf(element));
-        const writtenTupleElement = NumericTypeNodes.kindOf(this._checker, tupleElement);
+        const writtenTupleElement = NumericTypeNodes.kindOf(this._types, tupleElement);
         if (writtenTupleElement !== NumericKind.None) {
             return writtenTupleElement;
         }
         const slotType = this.slotTypeNodeOfConsumer(array);
-        const written = NumericTypeNodes.kindOf(this._checker, NumericTypeNodes.typeArgumentNodes(slotType)?.[0]);
+        const written = NumericTypeNodes.kindOf(this._types, NumericTypeNodes.typeArgumentNodes(slotType)?.[0]);
         if (written !== NumericKind.None) {
             return written;
         }
-        const contextual = this._checker.getContextualType(element);
-        return contextual ? this.kindOfType(this._checker.getNonNullableType(contextual)) : NumericKind.None;
+        const contextual = this._types.getContextualType(element);
+        return contextual ? this.kindOfType(this._types.getNonNullableType(contextual)) : NumericKind.None;
     }
 
     /**
@@ -563,15 +568,15 @@ export class NumericKindAnalysis {
         const fn = NumericKindAnalysis._enclosingFunction(yieldExpression);
         if (fn && ts.isFunctionLike(fn)) {
             const returnType = this.writtenTypeNodeOf(fn as ts.Declaration);
-            const written = NumericTypeNodes.kindOf(this._checker, NumericTypeNodes.typeArgumentNodes(returnType)?.[0]);
+            const written = NumericTypeNodes.kindOf(this._types, NumericTypeNodes.typeArgumentNodes(returnType)?.[0]);
             if (written !== NumericKind.None) {
                 return written;
             }
         }
         const contextual = yieldExpression.expression
-            ? this._checker.getContextualType(yieldExpression.expression)
+            ? this._types.getContextualType(yieldExpression.expression)
             : undefined;
-        return contextual ? this.kindOfType(this._checker.getNonNullableType(contextual)) : NumericKind.None;
+        return contextual ? this.kindOfType(this._types.getNonNullableType(contextual)) : NumericKind.None;
     }
 
     /**
@@ -583,7 +588,9 @@ export class NumericKindAnalysis {
         const node = NumericKindAnalysis._outermostParenthesized(expression);
         const parent = node.parent;
         if (
-            (ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent) || ts.isParameter(parent)) &&
+            (ts.isVariableDeclaration(parent) ||
+                ts.isPropertyDeclaration(parent) ||
+                ts.isParameterDeclaration(parent)) &&
             parent.initializer === node
         ) {
             return this.writtenTypeNodeOf(parent);
@@ -593,7 +600,7 @@ export class NumericKindAnalysis {
             parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
             parent.right === node
         ) {
-            const declaration = this._checker.getSymbolAtLocation(parent.left)?.valueDeclaration;
+            const declaration = this._types.getValueDeclaration(this._types.getSymbolAtLocation(parent.left));
             return declaration ? this.writtenTypeNodeOf(declaration) : undefined;
         }
         if (ts.isReturnStatement(parent)) {
@@ -602,7 +609,7 @@ export class NumericKindAnalysis {
         }
         if ((ts.isCallExpression(parent) || ts.isNewExpression(parent)) && parent.arguments) {
             const written = this._writtenParameterType(parent, parent.arguments.indexOf(node));
-            return NumericTypeNodes.containsFamilyType(this._checker, written) ? written : undefined;
+            return NumericTypeNodes.containsFamilyType(this._types, written) ? written : undefined;
         }
         return undefined;
     }
@@ -613,7 +620,7 @@ export class NumericKindAnalysis {
      * ({@link _substituteTypeParameters}).
      */
     private _writtenParameterType(call: ts.CallExpression | ts.NewExpression, index: number): ts.Node | undefined {
-        const declaration = this._checker.getResolvedSignature(call)?.declaration;
+        const declaration = this._types.getSignatureDeclaration(this._types.getResolvedSignature(call));
         if (index < 0 || !declaration || ts.isJSDocSignature(declaration)) {
             return undefined;
         }
@@ -686,7 +693,7 @@ export class NumericKindAnalysis {
             return false;
         }
         if (ts.isAsExpression(parent)) {
-            return isInt32Family(NumericTypeNodes.kindOf(this._checker, parent.type));
+            return isInt32Family(NumericTypeNodes.kindOf(this._types, parent.type));
         }
         return isInt32Family(this.slotKindOfConsumer(expression));
     }
@@ -798,8 +805,8 @@ export class NumericKindAnalysis {
      * `Int16`, `Float32Array`: `Float32`, `Float64Array`: `Double`, ...); `None` if it is no typed array.
      */
     public typedArrayElementKind(expression: ts.Expression): NumericKind {
-        const type = this._checker.getNonNullableType(this._checker.getTypeAtLocation(expression));
-        const name = type.symbol?.name;
+        const type = this._types.getNonNullableType(this._types.getTypeAtLocation(expression));
+        const name = this._types.getSymbolOfType(type)?.name;
         return (name ? NumericKindAnalysis._typedArrayElementKinds.get(name) : undefined) ?? NumericKind.None;
     }
 
@@ -833,8 +840,8 @@ export class NumericKindAnalysis {
         if (!ts.isPropertyAccessExpression(expression) || expression.name.text !== 'length') {
             return false;
         }
-        const type = this._checker.getNonNullableType(this._checker.getTypeAtLocation(expression.expression));
-        return (type.flags & ts.TypeFlags.StringLike) !== 0 || this._checker.isArrayType(type);
+        const type = this._types.getNonNullableType(this._types.getTypeAtLocation(expression.expression));
+        return (type.flags & ts.TypeFlags.StringLike) !== 0 || this._types.isArrayType(type);
     }
 
     private _isTypedArrayLength(expression: ts.Expression): boolean {
@@ -863,8 +870,8 @@ export class NumericKindAnalysis {
         if (ts.isParenthesizedExpression(expression) || ts.isNonNullExpression(expression)) {
             return this.familyKindOf(expression.expression);
         }
-        if (ts.isAsExpression(expression) || ts.isTypeAssertionExpression(expression)) {
-            return NumericTypeNodes.kindOf(this._checker, expression.type);
+        if (ts.isAsExpression(expression) || ts.isTypeAssertion(expression)) {
+            return NumericTypeNodes.kindOf(this._types, expression.type);
         }
         if (ts.isIdentifier(expression) || ts.isPropertyAccessExpression(expression)) {
             if (withLength && this._isTypedArrayLength(expression)) {
@@ -873,7 +880,7 @@ export class NumericKindAnalysis {
             if (withLength && this._isArrayOrStringLength(expression)) {
                 return this.slotKindOfConsumer(expression) === NumericKind.Int32 ? NumericKind.Int32 : NumericKind.None;
             }
-            return this._declaredFamilyKindOfSymbol(this._checker.getSymbolAtLocation(expression));
+            return this._declaredFamilyKindOfSymbol(this._types.getSymbolAtLocation(expression));
         }
         if (ts.isElementAccessExpression(expression)) {
             const elementKind = this.typedArrayElementKind(expression.expression);
@@ -882,7 +889,7 @@ export class NumericKindAnalysis {
                     ? elementKind
                     : NumericKind.None;
             }
-            return NumericTypeNodes.kindOf(this._checker, this._writtenTypeArgument(expression.expression, 0));
+            return NumericTypeNodes.kindOf(this._types, this._writtenTypeArgument(expression.expression, 0));
         }
         if (ts.isCallExpression(expression)) {
             return this._callFamilyKind(expression);
@@ -999,22 +1006,22 @@ export class NumericKindAnalysis {
             expression.expression.name.text === 'get' &&
             expression.arguments.length === 1
         ) {
-            const receiverType = this._checker.getNonNullableType(
-                this._checker.getTypeAtLocation(expression.expression.expression)
+            const receiverType = this._types.getNonNullableType(
+                this._types.getTypeAtLocation(expression.expression.expression)
             );
-            if (receiverType.symbol?.name === 'Map') {
+            if (this._types.getSymbolOfType(receiverType)?.name === 'Map') {
                 return NumericTypeNodes.kindOf(
-                    this._checker,
+                    this._types,
                     this._writtenTypeArgument(expression.expression.expression, 1)
                 );
             }
         }
-        const signature = this._checker.getResolvedSignature(expression);
-        const declaration = signature?.declaration;
+        const signature = this._types.getResolvedSignature(expression);
+        const declaration = this._types.getSignatureDeclaration(signature);
         if (!declaration || ts.isJSDocSignature(declaration)) {
             return NumericKind.None;
         }
-        return NumericTypeNodes.kindOf(this._checker, this.writtenTypeNodeOf(declaration));
+        return NumericTypeNodes.kindOf(this._types, this.writtenTypeNodeOf(declaration));
     }
 
     /**
@@ -1024,8 +1031,8 @@ export class NumericKindAnalysis {
      * otherwise the kind of the parameter's type at the call (`Double` for a `number`).
      */
     private _parameterKind(call: ts.CallExpression | ts.NewExpression, index: number): NumericKind {
-        const signature = this._checker.getResolvedSignature(call);
-        const declaration = signature?.declaration;
+        const signature = this._types.getResolvedSignature(call);
+        const declaration = this._types.getSignatureDeclaration(signature);
         if (!declaration || ts.isJSDocSignature(declaration)) {
             return NumericKind.None;
         }
@@ -1041,7 +1048,7 @@ export class NumericKindAnalysis {
         if (parameter.dotDotDotToken) {
             typeNode = NumericTypeNodes.typeArgumentNodes(typeNode)?.[0];
         }
-        const written = NumericTypeNodes.kindOf(this._checker, typeNode);
+        const written = NumericTypeNodes.kindOf(this._types, typeNode);
         if (written !== NumericKind.None) {
             return written;
         }
@@ -1053,7 +1060,7 @@ export class NumericKindAnalysis {
             return this.declaredKindOf(parameter);
         }
         const argument = call.arguments?.[index];
-        const contextual = argument ? this._checker.getContextualType(argument) : undefined;
+        const contextual = argument ? this._types.getContextualType(argument) : undefined;
         return contextual ? this.kindOfType(contextual) : NumericKind.None;
     }
 
@@ -1070,7 +1077,7 @@ export class NumericKindAnalysis {
             return false;
         }
         const index = call.arguments.indexOf(node);
-        const declaration = this._checker.getResolvedSignature(call)?.declaration;
+        const declaration = this._types.getSignatureDeclaration(this._types.getResolvedSignature(call));
         if (index < 0 || !declaration || ts.isJSDocSignature(declaration)) {
             return false;
         }
@@ -1086,16 +1093,16 @@ export class NumericKindAnalysis {
         if (parameter.dotDotDotToken) {
             typeNode = NumericTypeNodes.typeArgumentNodes(typeNode)?.[0];
         }
-        if (!typeNode || NumericTypeNodes.kindOf(this._checker, typeNode) !== NumericKind.None) {
+        if (!typeNode || NumericTypeNodes.kindOf(this._types, typeNode) !== NumericKind.None) {
             return false;
         }
         if (this._isTypeParameterReference(typeNode)) {
-            const symbol = this._checker.getSymbolAtLocation((typeNode as ts.TypeReferenceNode).typeName);
-            const owner = symbol?.declarations?.find(ts.isTypeParameterDeclaration)?.parent;
+            const symbol = this._types.getSymbolAtLocation((typeNode as ts.TypeReferenceNode).typeName);
+            const owner = this._types.getDeclarations(symbol)?.find(ts.isTypeParameterDeclaration)?.parent;
             return !!owner && ts.isFunctionLike(owner);
         }
-        const type = this._checker.getTypeFromTypeNode(typeNode as ts.TypeNode);
-        return this.kindOfType(this._checker.getNonNullableType(type)) === NumericKind.None;
+        const type = this._types.getTypeFromTypeNode(typeNode as ts.TypeNode);
+        return this.kindOfType(this._types.getNonNullableType(type)) === NumericKind.None;
     }
 
     /** For a parameter typed `T` of the receiver's generic type, the family kind of the receiver's written `T`. */
@@ -1109,8 +1116,8 @@ export class NumericKindAnalysis {
         if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) {
             return NumericKind.None;
         }
-        const symbol = this._checker.getSymbolAtLocation(typeNode.typeName);
-        const typeParameter = symbol?.declarations?.find(ts.isTypeParameterDeclaration);
+        const symbol = this._types.getSymbolAtLocation(typeNode.typeName);
+        const typeParameter = this._types.getDeclarations(symbol)?.find(ts.isTypeParameterDeclaration);
         const owner = typeParameter?.parent;
         if (!typeParameter || !owner || !(ts.isInterfaceDeclaration(owner) || ts.isClassDeclaration(owner))) {
             return NumericKind.None;
@@ -1119,14 +1126,14 @@ export class NumericKindAnalysis {
         if (position < 0) {
             return NumericKind.None;
         }
-        return NumericTypeNodes.kindOf(this._checker, this._writtenTypeArgument(call.expression.expression, position));
+        return NumericTypeNodes.kindOf(this._types, this._writtenTypeArgument(call.expression.expression, position));
     }
 
     private _isTypeParameterReference(typeNode: ts.Node | undefined): boolean {
         if (!typeNode || !ts.isTypeReferenceNode(typeNode) || !ts.isIdentifier(typeNode.typeName)) {
             return false;
         }
-        const symbol = this._checker.getSymbolAtLocation(typeNode.typeName);
+        const symbol = this._types.getSymbolAtLocation(typeNode.typeName);
         return !!symbol && (symbol.flags & ts.SymbolFlags.TypeParameter) !== 0;
     }
 
@@ -1135,14 +1142,17 @@ export class NumericKindAnalysis {
             return NumericKind.None;
         }
         const declaration =
-            symbol.valueDeclaration ??
-            symbol.declarations?.find(d => ts.isGetAccessorDeclaration(d) || ts.isSetAccessorDeclaration(d));
+            this._types.getValueDeclaration(symbol) ??
+            this._types
+                .getDeclarations(symbol)
+                ?.find(d => ts.isGetAccessorDeclaration(d) || ts.isSetAccessorDeclaration(d));
         if (!declaration) {
             return NumericKind.None;
         }
         if (ts.isGetAccessorDeclaration(declaration) || ts.isSetAccessorDeclaration(declaration)) {
-            const getter = symbol.declarations?.find(d => ts.isGetAccessorDeclaration(d)) ?? declaration;
-            return NumericTypeNodes.kindOf(this._checker, this.writtenTypeNodeOf(getter));
+            const getter =
+                this._types.getDeclarations(symbol)?.find(d => ts.isGetAccessorDeclaration(d)) ?? declaration;
+            return NumericTypeNodes.kindOf(this._types, this.writtenTypeNodeOf(getter));
         }
         if (!NumericKindAnalysis._isSlotDeclaration(declaration) && !ts.isBindingElement(declaration)) {
             return NumericKind.None;
@@ -1162,16 +1172,16 @@ export class NumericKindAnalysis {
             return written;
         }
         if (
-            ts.isParameter(declaration) &&
+            ts.isParameterDeclaration(declaration) &&
             (ts.isArrowFunction(declaration.parent) || ts.isFunctionExpression(declaration.parent))
         ) {
             const signature = this._contextualSignature(declaration.parent);
             const index = declaration.parent.parameters.indexOf(declaration);
-            const contextual = signature?.parameters[index]?.valueDeclaration;
-            return contextual && ts.isParameter(contextual) ? contextual.type : undefined;
+            const contextual = this._types.getValueDeclaration(this._types.getSignatureParameters(signature)?.[index]);
+            return contextual && ts.isParameterDeclaration(contextual) ? contextual.type : undefined;
         }
         if (ts.isArrowFunction(declaration) || ts.isFunctionExpression(declaration)) {
-            const contextual = this._contextualSignature(declaration)?.declaration;
+            const contextual = this._types.getSignatureDeclaration(this._contextualSignature(declaration));
             return contextual && !ts.isJSDocSignature(contextual) ? contextual.type : undefined;
         }
         if (
@@ -1205,7 +1215,7 @@ export class NumericKindAnalysis {
 
     private _hasFamilyTypeArgument(typeNode: ts.Node | undefined): boolean {
         const typeArguments = NumericTypeNodes.typeArgumentNodes(typeNode);
-        return !!typeArguments && typeArguments.some(a => NumericTypeNodes.containsFamilyType(this._checker, a));
+        return !!typeArguments && typeArguments.some(a => NumericTypeNodes.containsFamilyType(this._types, a));
     }
 
     /**
@@ -1221,16 +1231,16 @@ export class NumericKindAnalysis {
             inner = NumericKindAnalysis.skipParentheses(inner.expression);
         }
         if (ts.isIdentifier(inner) || ts.isPropertyAccessExpression(inner)) {
-            const declaration = this._checker.getSymbolAtLocation(inner)?.valueDeclaration;
+            const declaration = this._types.getValueDeclaration(this._types.getSymbolAtLocation(inner));
             return declaration ? this.writtenTypeNodeOf(declaration) : undefined;
         }
         if (ts.isNewExpression(inner)) {
             return inner.typeArguments && ts.isIdentifier(inner.expression)
-                ? ts.factory.createTypeReferenceNode(inner.expression.text, inner.typeArguments)
+                ? ts.factory.createTypeReferenceNode(inner.expression, inner.typeArguments)
                 : undefined;
         }
         if (ts.isCallExpression(inner)) {
-            const declaration = this._checker.getResolvedSignature(inner)?.declaration;
+            const declaration = this._types.getSignatureDeclaration(this._types.getResolvedSignature(inner));
             if (!declaration || ts.isJSDocSignature(declaration)) {
                 return undefined;
             }
@@ -1298,16 +1308,16 @@ export class NumericKindAnalysis {
         call: ts.CallExpression | ts.NewExpression,
         signature: ts.SignatureDeclaration
     ): ts.TypeNode | undefined {
-        const typeParameter = this._checker
-            .getSymbolAtLocation(reference.typeName)
-            ?.declarations?.find(ts.isTypeParameterDeclaration);
+        const typeParameter = this._types
+            .getDeclarations(this._types.getSymbolAtLocation(reference.typeName))
+            ?.find(ts.isTypeParameterDeclaration);
         const owner = typeParameter?.parent;
         if (!typeParameter || !owner) {
             return undefined;
         }
         const ownTypeParameters =
             owner === signature || (ts.isNewExpression(call) && ts.isClassDeclaration(owner))
-                ? owner.typeParameters
+                ? (owner as ts.SignatureDeclaration | ts.ClassDeclaration).typeParameters
                 : undefined;
         if (ownTypeParameters) {
             const position = ownTypeParameters.indexOf(typeParameter);
@@ -1320,7 +1330,8 @@ export class NumericKindAnalysis {
                     !!type &&
                     ts.isFunctionTypeNode(type) &&
                     ts.isTypeReferenceNode(type.type) &&
-                    this._checker.getSymbolAtLocation(type.type.typeName)?.declarations?.[0] === typeParameter
+                    this._types.getDeclarations(this._types.getSymbolAtLocation(type.type.typeName))?.[0] ===
+                        typeParameter
                 );
             });
             const argument = callback >= 0 ? call.arguments?.[callback] : undefined;
@@ -1342,8 +1353,10 @@ export class NumericKindAnalysis {
 
     /** The call signature of the contextual type of the callback `fn` (`(x: int32) => void`). */
     private _contextualSignature(fn: ts.ArrowFunction | ts.FunctionExpression): ts.Signature | undefined {
-        const contextual = this._checker.getContextualType(fn);
-        return contextual ? this._checker.getNonNullableType(contextual).getCallSignatures()[0] : undefined;
+        const contextual = this._types.getContextualType(fn);
+        return contextual
+            ? this._types.getSignaturesOfType(this._types.getNonNullableType(contextual), ts.SignatureKind.Call)[0]
+            : undefined;
     }
 
     /**
@@ -1355,7 +1368,7 @@ export class NumericKindAnalysis {
     }
 
     private _isStringOperand(expression: ts.Expression): boolean {
-        const type = this._checker.getTypeAtLocation(expression);
+        const type = this._types.getTypeAtLocation(expression);
         return (type.flags & ts.TypeFlags.StringLike) !== 0;
     }
 
@@ -1545,7 +1558,7 @@ export class NumericKindAnalysis {
 
     private _storageKindOrType(expression: ts.Expression): NumericKind {
         if (ts.isIdentifier(expression) || ts.isPropertyAccessExpression(expression)) {
-            const declaration = this._checker.getSymbolAtLocation(expression)?.valueDeclaration;
+            const declaration = this._types.getValueDeclaration(this._types.getSymbolAtLocation(expression));
             if (declaration && NumericKindAnalysis._isSlotDeclaration(declaration)) {
                 const declared = this.declaredKindOf(declaration);
                 if (declared === NumericKind.Double) {
@@ -1559,7 +1572,7 @@ export class NumericKindAnalysis {
 
     /** The kind of the checker type at `expression`, with enums classified as in {@link isEnumValue}. */
     private _typeKind(expression: ts.Expression): NumericKind {
-        const type = this._checker.getTypeAtLocation(expression);
+        const type = this._types.getTypeAtLocation(expression);
         const kind = this.kindOfType(type);
         if (kind === NumericKind.Enum && this._context.isDeclaredAsNumber(expression)) {
             return NumericKind.Double;
@@ -1575,21 +1588,21 @@ export class NumericKindAnalysis {
      * ...), else the kind of its declared TypeScript type.
      */
     private _slotKind(declaration: ts.Declaration): NumericKind {
-        const written = NumericTypeNodes.kindOf(this._checker, this.writtenTypeNodeOf(declaration));
+        const written = NumericTypeNodes.kindOf(this._types, this.writtenTypeNodeOf(declaration));
         if (written !== NumericKind.None) {
             return written;
         }
         const symbol = (declaration as ts.NamedDeclaration).name
-            ? this._checker.getSymbolAtLocation((declaration as ts.NamedDeclaration).name!)
+            ? this._types.getSymbolAtLocation((declaration as ts.NamedDeclaration).name!)
             : undefined;
-        let type = symbol ? this._checker.getTypeOfSymbol(symbol) : this._checker.getTypeAtLocation(declaration);
+        let type = symbol ? this._types.getTypeOfSymbol(symbol) : this._types.getTypeAtLocation(declaration);
         if (ts.isFunctionLike(declaration)) {
-            const signature = this._checker.getSignatureFromDeclaration(declaration);
+            const signature = this._types.getSignatureFromDeclaration(declaration);
             if (signature) {
-                type = this._checker.getReturnTypeOfSignature(signature);
+                type = this._types.getReturnTypeOfSignature(signature);
             }
         }
-        type = this._checker.getNonNullableType(type);
+        type = this._types.getNonNullableType(type);
         if (this._context.isEnum(type)) {
             return NumericKind.Enum;
         }
@@ -1607,9 +1620,9 @@ export class NumericKindAnalysis {
             if (ts.isVariableDeclaration(node) && NumericKindAnalysis._enclosingFunction(node) === fn) {
                 locals.push(node);
             }
-            ts.forEachChild(node, collect);
+            node.forEachChild(collect);
         };
-        ts.forEachChild(fn, collect);
+        fn.forEachChild(collect);
 
         for (const local of locals) {
             this._declarationKinds.set(local, this._slotKind(local));
@@ -1693,7 +1706,7 @@ export class NumericKindAnalysis {
             return null;
         }
         const loop = list.parent;
-        const symbol = this._checker.getSymbolAtLocation(declaration.name);
+        const symbol = this._types.getSymbolAtLocation(declaration.name);
         if (!symbol) {
             return null;
         }
@@ -1720,18 +1733,18 @@ export class NumericKindAnalysis {
             }
             const closure =
                 inClosure || ts.isFunctionLike(node) || ts.isClassLike(node) || ts.isClassStaticBlockDeclaration(node);
-            ts.forEachChild(node, child => visit(child, closure));
+            node.forEachChild(child => visit(child, closure));
         };
-        ts.forEachChild(loop, child => visit(child, false));
+        loop.forEachChild(child => visit(child, false));
         return qualifies ? updates : null;
     }
 
     /** The variable `identifier` refers to, also as the name of a shorthand property `{ i }`. */
     private _referencedSymbol(identifier: ts.Identifier): ts.Symbol | undefined {
         if (ts.isShorthandPropertyAssignment(identifier.parent) && identifier.parent.name === identifier) {
-            return this._checker.getShorthandAssignmentValueSymbol(identifier.parent);
+            return this._types.getShorthandAssignmentValueSymbol(identifier.parent);
         }
-        return this._checker.getSymbolAtLocation(identifier);
+        return this._types.getSymbolAtLocation(identifier);
     }
 
     /** `++`, `--` (prefix or postfix), `+=` or `-=`. */
@@ -1815,9 +1828,9 @@ export class NumericKindAnalysis {
     private static _isSlotDeclaration(declaration: ts.Declaration): boolean {
         return (
             ts.isVariableDeclaration(declaration) ||
-            ts.isParameter(declaration) ||
+            ts.isParameterDeclaration(declaration) ||
             ts.isPropertyDeclaration(declaration) ||
-            ts.isPropertySignature(declaration)
+            ts.isPropertySignatureDeclaration(declaration)
         );
     }
 
