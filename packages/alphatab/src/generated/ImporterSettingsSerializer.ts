@@ -3,17 +3,25 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { ImporterSettings } from "@coderline/alphatab/ImporterSettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { ImporterSettings } from '@coderline/alphatab/ImporterSettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class ImporterSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["encoding", "gp3to5encoding", "mergepartgroupsinmusicxml", "beattextaslyrics", "maxdecodingbuffersize"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'encoding',
+        'gp3to5encoding',
+        'mergepartgroupsinmusicxml',
+        'beattextaslyrics',
+        'maxdecodingbuffersize'
+    ]);
     public static read(obj: ImporterSettings, reader: IObjectReader): void {
-        reader.readRecord(ImporterSettingsSerializer._fields, (id, k, rr) => ImporterSettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(ImporterSettingsSerializer._fields, (id, k, rr) =>
+            ImporterSettingsSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: ImporterSettings, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = ImporterSettingsSerializer._fields.idOf(property);
@@ -40,7 +48,11 @@ export class ImporterSettingsSerializer {
         return false;
     }
     public static readFlexible(obj: ImporterSettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? ImporterSettingsSerializer._readField(obj, id, rr, false) : ImporterSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? ImporterSettingsSerializer._readField(obj, id, rr, false)
+                : ImporterSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: ImporterSettings, property: string, r: IObjectReader): boolean {
         if (ImporterSettingsSerializer.readProperty(obj, property, r, true)) {

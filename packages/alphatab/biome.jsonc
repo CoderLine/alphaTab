@@ -8,9 +8,7 @@
             "!dist",
             "!.rollup.cache",
             "!node_modules",
-            "!test-data",
-            "!src/generated",
-            "!test/generated"
+            "!test-data"
         ]
     },
     "formatter": {
@@ -27,7 +25,9 @@
             "*.ts",
             "src/**",
             "test/**",
-            "src.compiler/**"
+            "src.compiler/**",
+            "!src/generated/**",
+            "!test/generated/**"
         ],
         "rules": {
             "style": {

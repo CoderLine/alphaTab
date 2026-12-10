@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import { toIdentifier } from '../casing';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, mapVisibility, shouldSkip } from '../TransformerHelpers';
+import * as ts from '../typescript';
 import { makeParameter } from './Members';
 
 export function visitTestClass(state: AstTransformer, d: ts.CallExpression, registerInNamespace: boolean = true) {
@@ -86,8 +86,8 @@ export function visitTestClassMethod(state: AstTransformer, parent: cs.ClassDecl
 }
 
 function _visitTestClassMethodBase(state: AstTransformer, parent: cs.ClassDeclaration, d: ts.FunctionDeclaration) {
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(d);
-    const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature!);
+    const signature = state.context.types.getSignatureFromDeclaration(d);
+    const returnType = state.context.types.getReturnTypeOfSignature(signature!);
 
     const csMethod: cs.MethodDeclaration = csf.methodDeclaration(
         parent,
@@ -109,7 +109,7 @@ function _visitTestClassMethodBase(state: AstTransformer, parent: cs.ClassDeclar
     );
     csMethod.isAsync = !!d.modifiers && !!d.modifiers.find(m => m.kind === ts.SyntaxKind.AsyncKeyword);
 
-    const type = state.context.typeChecker.getTypeAtLocation(d.name!);
+    const type = state.context.types.getTypeAtLocation(d.name!);
     csMethod.returnType.parent = csMethod;
 
     for (const p of d.parameters) {
@@ -236,12 +236,14 @@ export function visitTestMethod(state: AstTransformer, parent: cs.ClassDeclarati
 }
 
 function returnsPromise(state: AstTransformer, fn: ts.ArrowFunction): boolean {
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(fn);
+    const signature = state.context.types.getSignatureFromDeclaration(fn);
     if (!signature) {
         return false;
     }
-    const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature);
-    const types = returnType.isUnion() ? returnType.types : [returnType];
+    const returnType = state.context.types.getReturnTypeOfSignature(signature);
+    const types = state.context.types.isUnionType(returnType)
+        ? state.context.types.getConstituentTypes(returnType)
+        : [returnType];
     return types.every(t => state.context.globals.isPromise(t));
 }
 
@@ -305,7 +307,7 @@ function splitReturn(ret: cs.ReturnStatement, parent: cs.Node): cs.Statement[] {
 
 export function visitTestClassProperty(state: AstTransformer, parent: cs.ClassDeclaration, s: ts.VariableStatement) {
     for (const d of s.declarationList.declarations) {
-        const type = state.context.typeChecker.getTypeAtLocation(d.name);
+        const type = state.context.types.getTypeAtLocation(d.name);
         if (state.context.isFunctionType(type) && d.initializer && ts.isArrowFunction(d.initializer)) {
             const csMethod: cs.MethodDeclaration = csf.methodDeclaration(
                 parent,
@@ -327,7 +329,9 @@ export function visitTestClassProperty(state: AstTransformer, parent: cs.ClassDe
             csMethod.isAsync =
                 !!d.initializer.modifiers && !!d.initializer.modifiers.find(m => m.kind === ts.SyntaxKind.AsyncKeyword);
 
-            const functionType = type.symbol.declarations!.find(d => ts.isFunctionTypeNode(d)) as ts.FunctionTypeNode;
+            const functionType = state.context.types
+                .getDeclarations(state.context.types.getSymbolOfType(type))!
+                .find(d => ts.isFunctionTypeNode(d)) as ts.FunctionTypeNode;
 
             if (csMethod.isAsync) {
                 const mapped = createLazyTypeRef(state.context, csMethod, functionType.type);

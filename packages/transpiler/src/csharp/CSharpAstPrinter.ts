@@ -1,6 +1,6 @@
-import * as ts from 'typescript';
 import AstPrinterBase from '../AstPrinterBase';
 import * as cs from '../ir/Ir';
+import * as ts from '../typescript';
 import type CSharpEmitterContext from './CSharpEmitterContext';
 
 export default class CSharpAstPrinter extends AstPrinterBase {

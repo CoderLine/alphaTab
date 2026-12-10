@@ -1,10 +1,12 @@
 import fs from 'node:fs';
-import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import { API, DiagnosticCategory } from 'typescript/sync';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { TranspilerDiagnostic } from '../src/Diagnostics';
 
 import {
     discoverFixtures,
     errorsPath,
+    FixturePrograms,
     formatEmitDiagnostics,
     goldenPath,
     pickEmittedSource,
@@ -47,6 +49,24 @@ describe('transpiler fixtures', () => {
         return;
     }
 
+    // One compiler process serves every fixture program of the run.
+    let api: API;
+    let programs: FixturePrograms;
+    beforeAll(() => {
+        api = new API();
+        programs = new FixturePrograms(
+            api,
+            fixtures.map(f => f.dir)
+        );
+    });
+    afterAll(() => {
+        try {
+            programs?.dispose();
+        } finally {
+            api?.close();
+        }
+    });
+
     for (const fixture of fixtures) {
         const isNegative = fs.existsSync(errorsPath(fixture.dir));
         if (isNegative) {
@@ -57,7 +77,7 @@ describe('transpiler fixtures', () => {
 
             for (const target of ['csharp', 'kotlin'] as Target[]) {
                 it(`[${target}] ${fixture.name}`, () => {
-                    const result = runFixture(target, fixture.dir);
+                    const result = runFixture(api, programs.get(fixture.dir), target);
                     try {
                         // Sanity: refuse to share errors.txt with positive goldens.
                         for (const t of ['csharp', 'kotlin'] as Target[]) {
@@ -70,15 +90,13 @@ describe('transpiler fixtures', () => {
                             }
                         }
 
-                        const tsErrors = result.tsDiagnostics.filter(d => d.category === ts.DiagnosticCategory.Error);
+                        const tsErrors = result.tsDiagnostics.filter(d => d.category === DiagnosticCategory.Error);
                         expect(
                             tsErrors,
                             `Negative fixture ${fixture.name} must type-check cleanly; got TypeScript errors:\n${formatDiags(tsErrors)}`
                         ).toEqual([]);
 
-                        const emitErrors = result.emitDiagnostics.filter(
-                            d => d.category === ts.DiagnosticCategory.Error
-                        );
+                        const emitErrors = result.emitDiagnostics.filter(d => d.category === DiagnosticCategory.Error);
                         // Hard requirement: a negative fixture must actually fail the
                         // emitter. Otherwise the test silently becomes a no-op the
                         // day someone "fixes" the underlying behavior.
@@ -125,15 +143,15 @@ describe('transpiler fixtures', () => {
 
         for (const target of ['csharp', 'kotlin'] as Target[]) {
             it(`[${target}] ${fixture.name}`, () => {
-                const result = runFixture(target, fixture.dir);
+                const result = runFixture(api, programs.get(fixture.dir), target);
                 try {
-                    const tsErrors = result.tsDiagnostics.filter(d => d.category === ts.DiagnosticCategory.Error);
+                    const tsErrors = result.tsDiagnostics.filter(d => d.category === DiagnosticCategory.Error);
                     expect(
                         tsErrors,
                         `Fixture ${fixture.name} has TypeScript errors:\n${formatDiags(tsErrors)}`
                     ).toEqual([]);
 
-                    const emitErrors = result.emitDiagnostics.filter(d => d.category === ts.DiagnosticCategory.Error);
+                    const emitErrors = result.emitDiagnostics.filter(d => d.category === DiagnosticCategory.Error);
                     expect(
                         emitErrors,
                         `Fixture ${fixture.name} produced emitter errors:\n${formatDiags(emitErrors)}`
@@ -168,16 +186,15 @@ describe('transpiler fixtures', () => {
     }
 });
 
-function formatDiags(diags: ts.Diagnostic[]): string {
+function formatDiags(diags: TranspilerDiagnostic[]): string {
     return diags
         .slice(0, 20)
         .map(d => {
-            const msg = ts.flattenDiagnosticMessageText(d.messageText, '\n');
-            if (d.file && d.start !== undefined) {
-                const { line, character } = d.file.getLineAndCharacterOfPosition(d.start);
-                return `  ${d.file.fileName}:${line + 1}:${character + 1}: ${msg}`;
+            if (d.fileName && d.startPosition) {
+                const { line, character } = d.startPosition;
+                return `  ${d.fileName}:${line + 1}:${character + 1}: ${d.text}`;
             }
-            return `  ${msg}`;
+            return `  ${d.text}`;
         })
         .join('\n');
 }

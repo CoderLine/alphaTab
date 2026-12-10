@@ -53,7 +53,7 @@
     "resolve-url-loader": "^5.0.0",
     "sass": "^1.108.2",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3",
+    "typescript": "7.1.1-rc",
     "vitest": "^5.1.2"
   },
   "browserslist": {

@@ -1,5 +1,4 @@
 import path from 'node:path';
-import ts from 'typescript';
 import type { LanguageDescriptor } from '../AstTransformer';
 import type EmitterContextBase from '../EmitterContextBase';
 import type { HandlerRegistry } from '../HandlerRegistry';
@@ -10,6 +9,7 @@ import * as Decls from '../transforms/Declarations';
 import * as Exprs from '../transforms/Expressions';
 import * as Stmts from '../transforms/Statements';
 import * as Tests from '../transforms/Tests';
+import * as ts from '../typescript';
 
 export const CSharpLanguage: LanguageDescriptor = {
     fileExtension: '.cs',
@@ -124,13 +124,13 @@ export const CSharpLanguage: LanguageDescriptor = {
             return Decls.visitConstructorDeclaration(t, p as any, n as ts.ConstructorDeclaration);
         });
         registry.register(ts.SyntaxKind.MethodSignature, (t, p, n) => {
-            return Decls.visitMethodSignature(t, p as any, n as ts.MethodSignature);
+            return Decls.visitMethodSignature(t, p as any, n as ts.MethodSignatureDeclaration);
         });
         registry.register(ts.SyntaxKind.MethodDeclaration, (t, p, n) => {
             return Decls.visitMethodDeclaration(t, p as any, n as ts.MethodDeclaration);
         });
         registry.register(ts.SyntaxKind.PropertySignature, (t, p, n) => {
-            Decls.visitPropertySignature(t, p as any, n as ts.PropertySignature);
+            Decls.visitPropertySignature(t, p as any, n as ts.PropertySignatureDeclaration);
             return null;
         });
         registry.register(ts.SyntaxKind.PropertyDeclaration, (t, p, n) => {

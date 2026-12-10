@@ -1,10 +1,10 @@
-import ts from 'typescript';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { NumericConversion } from '../numeric/NumericConversion';
 import { NumericKind } from '../numeric/NumericKind';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -63,7 +63,7 @@ export class SmartCastLowering {
             }
         }
 
-        const type = this._context.typeChecker.getTypeAtLocation(expression.tsNode!);
+        const type = this._context.types.getTypeAtLocation(expression.tsNode!);
         if (type.flags & ts.TypeFlags.Boolean || type.flags & ts.TypeFlags.BooleanLiteral) {
             return expression as cs.Expression;
         }
@@ -130,7 +130,7 @@ export class SmartCastLowering {
                             null,
                             expression,
                             smartCastType,
-                            smartCastType.symbol ?? node.tsSymbol
+                            this._context.types.getSymbolOfType(smartCastType) ?? node.tsSymbol
                         ),
                         expression: node,
                         parent: paren,

@@ -1,7 +1,7 @@
-import ts from 'typescript';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { NumericTypeNodes } from '../numeric/NumericTypeNodes';
+import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -74,19 +74,23 @@ export class NumericApiPass implements IrPass {
         if (!tsNode) {
             return;
         }
-        const checker = context.typeChecker;
+        const types = context.types;
         const typeNodes: (ts.Node | undefined)[] = [];
         if (ts.isTypeAliasDeclaration(tsNode)) {
             typeNodes.push(tsNode.type);
         } else if (ts.isFunctionLike(tsNode)) {
             typeNodes.push(tsNode.type);
             for (const p of tsNode.parameters) {
-                typeNodes.push(p.type);
+                typeNodes.push((p as ts.ParameterDeclaration).type);
             }
-        } else if (ts.isPropertyDeclaration(tsNode) || ts.isPropertySignature(tsNode) || ts.isParameter(tsNode)) {
+        } else if (
+            ts.isPropertyDeclaration(tsNode) ||
+            ts.isPropertySignatureDeclaration(tsNode) ||
+            ts.isParameterDeclaration(tsNode)
+        ) {
             typeNodes.push(tsNode.type);
         }
-        if (typeNodes.some(t => NumericTypeNodes.containsFamilyType(checker, t))) {
+        if (typeNodes.some(t => NumericTypeNodes.containsFamilyType(types, t))) {
             const name = (tsNode as ts.NamedDeclaration).name;
             context.addTsNodeDiagnostics(
                 name ?? tsNode,

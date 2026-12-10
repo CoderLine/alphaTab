@@ -1,6 +1,6 @@
-import ts from 'typescript';
 import EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
+import * as ts from '../typescript';
 
 /**
  * C#-specific emitter context: holds whole-program facts only the C#
@@ -28,16 +28,16 @@ export default class CSharpEmitterContext extends EmitterContextBase {
                 continue;
             }
 
-            const classType = this.typeChecker.getTypeAtLocation(classNode);
+            const classType = this.types.getTypeAtLocation(classNode);
             for (const clause of classNode.heritageClauses ?? []) {
                 if (clause.token !== ts.SyntaxKind.ImplementsKeyword) {
                     continue;
                 }
                 for (const interfaceNode of clause.types) {
-                    const interfaceType = this.typeChecker.getTypeAtLocation(interfaceNode);
-                    for (const interfaceProperty of this.typeChecker.getPropertiesOfType(interfaceType)) {
-                        const member = this.typeChecker.getPropertyOfType(classType, interfaceProperty.name);
-                        for (const d of member?.declarations ?? []) {
+                    const interfaceType = this.types.getTypeAtLocation(interfaceNode);
+                    for (const interfaceProperty of this.types.getPropertiesOfType(interfaceType)) {
+                        const member = this.types.getPropertyOfType(classType, interfaceProperty.name);
+                        for (const d of this.types.getDeclarations(member) ?? []) {
                             implementations.add(d);
                         }
                     }

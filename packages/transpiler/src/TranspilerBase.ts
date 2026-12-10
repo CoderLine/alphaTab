@@ -1,7 +1,8 @@
 import path from 'node:path';
 import url from 'node:url';
-import { createDiagnosticReporter } from '@coderline/alphatab-tooling/typescript';
-import ts from 'typescript';
+import { version } from 'typescript';
+import { API, DiagnosticCategory, type Program } from 'typescript/sync';
+import { createDiagnostic, reportDiagnostic, reportDiagnostics, type TranspilerDiagnostic } from './Diagnostics';
 import { ProjectLayout, type SourceRoot } from './ProjectLayout';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
@@ -10,9 +11,13 @@ const packagesDir = path.resolve(__dirname, '../..');
 /** The global numeric type aliases (`int32`, `uint8`, ...), which every transpiled program must see. */
 export const numericTypesFile = path.join(packagesDir, 'transpiler', 'types', 'numeric.d.ts');
 
-interface Emitter {
+/**
+ * Emits output for a program. The API and the program stay alive until every emitter has run, so
+ * emitters can query the program's checker and print nodes through `api.printer`.
+ */
+export interface Emitter {
     name: string;
-    emit(program: ts.Program, diagnostics: ts.Diagnostic[], layout: ProjectLayout): void;
+    emit(program: Program, diagnostics: TranspilerDiagnostic[], layout: ProjectLayout, api: API): void;
 }
 
 /**
@@ -38,110 +43,102 @@ const alphaTabSourceRoots: SourceRoot[] = [
  * the project is alphaTab's together with {@link alphaTabSourceRoots}.
  */
 export default function (emitters: Emitter[], handleErrors: boolean) {
-    console.log(`Parsing using typescript ${ts.version}...`);
-    const commandLine = ts.parseCommandLine(ts.sys.args);
+    console.log(`Parsing using typescript ${version}...`);
+    const pretty = !!process.stdout.isTTY;
+    const collectTiming = !!process.env.TRANSPILER_TIMING;
+    const api = new API({ cwd: process.cwd(), collectTiming });
+    let exitCode: number | undefined;
+    try {
+        exitCode = transpile(api, emitters, handleErrors, pretty);
+        if (collectTiming) {
+            const { requestCount, roundTripMs, serverTimeMs, transportOverheadMs } = api.getTimingInfo().totals;
+            console.log(
+                `TypeScript API: ${requestCount} requests, round trips ${roundTripMs.toFixed(0)} ms, server ${serverTimeMs.toFixed(0)} ms, transport ${transportOverheadMs.toFixed(0)} ms`
+            );
+        }
+    } finally {
+        api.close();
+    }
+    if (exitCode !== undefined) {
+        process.exit(exitCode);
+    }
+}
+
+/** Exit codes of `tsc`. */
+enum ExitStatus {
+    Success = 0,
+    DiagnosticsPresent_OutputsGenerated = 2,
+    InvalidProject_OutputsSkipped = 3
+}
+
+/** @returns the process exit code, or `undefined` to keep the process running. */
+function transpile(api: API, emitters: Emitter[], handleErrors: boolean, pretty: boolean): number | undefined {
+    const commandLine = api.parseCommandLine(process.argv.slice(2));
+    let project: string | undefined = commandLine.options.project;
     let sourceRoots: SourceRoot[] = [];
-    if (!commandLine.options.project) {
-        commandLine.options.project = path.resolve(packagesDir, 'alphatab/tsconfig.json');
+    if (!project) {
+        project = path.resolve(packagesDir, 'alphatab/tsconfig.json');
         sourceRoots = alphaTabSourceRoots;
     }
 
-    let reportDiagnostic = createDiagnosticReporter(false, console);
-
-    const parseConfigFileHost: ts.ParseConfigFileHost = <any>ts.sys;
-    parseConfigFileHost.onUnRecoverableConfigFileDiagnostic = diagnostic => {
-        reportDiagnostic(diagnostic);
-        ts.sys.exit(ts.ExitStatus.InvalidProject_OutputsSkipped);
-    };
-
-    const parsedCommandLine = ts.getParsedCommandLineOfConfigFile(
-        commandLine.options.project!,
-        commandLine.options,
-        parseConfigFileHost,
-        /*extendedConfigCache*/ undefined,
-        commandLine.watchOptions
-    )!;
-
-    const layout = new ProjectLayout(path.dirname(parsedCommandLine.options.configFilePath as string), sourceRoots);
-    parsedCommandLine.fileNames = parsedCommandLine.fileNames
-        .filter(f => (!f.includes('playground') && f.includes('src/')) || f.includes('test/'))
-        .concat(layout.sourceRootFiles());
-    if (!parsedCommandLine.fileNames.some(f => path.resolve(f) === numericTypesFile)) {
-        parsedCommandLine.fileNames.push(numericTypesFile);
+    const parsedCommandLine = api.parseConfigFile(path.resolve(project));
+    if (parsedCommandLine.errors.some(e => e.category === DiagnosticCategory.Error)) {
+        reportDiagnostics(parsedCommandLine.errors, pretty);
+        return ExitStatus.InvalidProject_OutputsSkipped;
     }
 
-    const pretty = !!ts.sys.writeOutputIsTTY?.();
-    if (pretty) {
-        reportDiagnostic = createDiagnosticReporter(true, console);
+    const layout = new ProjectLayout(path.dirname(parsedCommandLine.options.configFilePath!), sourceRoots);
+    const rootFiles: string[] = [
+        ...parsedCommandLine.fileNames.filter(
+            f => (!f.includes('playground') && f.includes('src/')) || f.includes('test/')
+        ),
+        ...layout.sourceRootFiles()
+    ];
+    if (!rootFiles.some(f => path.resolve(f) === numericTypesFile)) {
+        rootFiles.push(numericTypesFile);
     }
 
-    const program = ts.createProgram({
-        rootNames: parsedCommandLine.fileNames,
-        options: parsedCommandLine.options,
-        projectReferences: parsedCommandLine.projectReferences,
-        host: layout.createCompilerHost(parsedCommandLine.options)
-    });
+    const program = layout.createProgram(api, rootFiles, parsedCommandLine.options);
 
-    let allDiagnostics: ts.Diagnostic[] = [];
+    const allDiagnostics: TranspilerDiagnostic[] = [];
     if (handleErrors) {
-        allDiagnostics = program.getConfigFileParsingDiagnostics().slice();
+        allDiagnostics.push(...parsedCommandLine.errors);
         const syntacticDiagnostics = program.getSyntacticDiagnostics();
         if (syntacticDiagnostics.length) {
             allDiagnostics.push(...syntacticDiagnostics);
         } else {
-            allDiagnostics.push(...program.getOptionsDiagnostics());
+            allDiagnostics.push(...program.getProgramDiagnostics());
             allDiagnostics.push(...program.getGlobalDiagnostics());
             allDiagnostics.push(...program.getSemanticDiagnostics());
         }
     }
 
-    program.getTypeChecker();
-
     for (const emitter of emitters) {
         console.log(`[${emitter.name}] Emitting...`);
-        emitter.emit(program, allDiagnostics, layout);
+        emitter.emit(program, allDiagnostics, layout, api);
     }
 
-    if (handleErrors) {
-        const diagnostics = ts.sortAndDeduplicateDiagnostics(allDiagnostics);
-        let errorCount = 0;
-        let warningCount = 0;
-        for (const d of diagnostics) {
-            switch (d.category) {
-                case ts.DiagnosticCategory.Error:
-                    errorCount++;
-                    break;
-                case ts.DiagnosticCategory.Warning:
-                    warningCount++;
-                    break;
-            }
-            reportDiagnostic(d);
-        }
-
-        if (pretty) {
-            reportDiagnostic({
-                file: undefined,
-                start: undefined,
-                length: undefined,
-                code: 6194,
-                messageText: `Compilation completed with ${errorCount} errors and ${warningCount} warnings${ts.sys.newLine}`,
-                category:
-                    errorCount > 0
-                        ? ts.DiagnosticCategory.Error
-                        : warningCount > 0
-                          ? ts.DiagnosticCategory.Warning
-                          : ts.DiagnosticCategory.Message
-            });
-        }
-
+    if (!handleErrors) {
         console.log('Done transpiling');
-
-        if (errorCount > 0) {
-            ts.sys.exit(ts.ExitStatus.DiagnosticsPresent_OutputsGenerated);
-        } else {
-            ts.sys.exit(ts.ExitStatus.Success);
-        }
-    } else {
-        console.log('Done transpiling');
+        return undefined;
     }
+
+    const { errorCount, warningCount } = reportDiagnostics(allDiagnostics, pretty);
+    if (pretty) {
+        reportDiagnostic(
+            createDiagnostic(
+                `Compilation completed with ${errorCount} errors and ${warningCount} warnings\n`,
+                errorCount > 0
+                    ? DiagnosticCategory.Error
+                    : warningCount > 0
+                      ? DiagnosticCategory.Warning
+                      : DiagnosticCategory.Message,
+                6194
+            ),
+            pretty
+        );
+    }
+
+    console.log('Done transpiling');
+    return errorCount > 0 ? ExitStatus.DiagnosticsPresent_OutputsGenerated : ExitStatus.Success;
 }

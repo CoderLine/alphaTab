@@ -3,43 +3,96 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Beat } from "@coderline/alphatab/model/Beat";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { Note } from "@coderline/alphatab/model/Note";
-import { NoteSerializer } from "@coderline/alphatab/generated/model/NoteSerializer";
-import { BendStyle } from "@coderline/alphatab/model/BendStyle";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { Ottavia } from "@coderline/alphatab/model/Ottavia";
-import { Duration } from "@coderline/alphatab/model/Duration";
-import { Automation } from "@coderline/alphatab/model/Automation";
-import { AutomationSerializer } from "@coderline/alphatab/generated/model/AutomationSerializer";
-import { FadeType } from "@coderline/alphatab/model/FadeType";
-import { BrushType } from "@coderline/alphatab/model/BrushType";
-import { WhammyType } from "@coderline/alphatab/model/WhammyType";
-import { BendPoint } from "@coderline/alphatab/model/BendPoint";
-import { BendPointSerializer } from "@coderline/alphatab/generated/model/BendPointSerializer";
-import { VibratoType } from "@coderline/alphatab/model/VibratoType";
-import { GraceType } from "@coderline/alphatab/model/GraceType";
-import { PickStroke } from "@coderline/alphatab/model/PickStroke";
-import { TremoloPickingEffect } from "@coderline/alphatab/model/TremoloPickingEffect";
-import { TremoloPickingEffectSerializer } from "@coderline/alphatab/generated/model/TremoloPickingEffectSerializer";
-import { CrescendoType } from "@coderline/alphatab/model/CrescendoType";
-import { GolpeType } from "@coderline/alphatab/model/GolpeType";
-import { DynamicValue } from "@coderline/alphatab/model/DynamicValue";
-import { BeamDirection } from "@coderline/alphatab/rendering/utils/BeamDirection";
-import { BeatBeamingMode } from "@coderline/alphatab/model/Beat";
-import { WahPedal } from "@coderline/alphatab/model/WahPedal";
-import { BarreShape } from "@coderline/alphatab/model/BarreShape";
-import { Rasgueado } from "@coderline/alphatab/model/Rasgueado";
-import { BeatStyle } from "@coderline/alphatab/model/Beat";
-import { BeatStyleSerializer } from "@coderline/alphatab/generated/model/BeatStyleSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Beat } from '@coderline/alphatab/model/Beat';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { Note } from '@coderline/alphatab/model/Note';
+import { NoteSerializer } from '@coderline/alphatab/generated/model/NoteSerializer';
+import { BendStyle } from '@coderline/alphatab/model/BendStyle';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { Ottavia } from '@coderline/alphatab/model/Ottavia';
+import { Duration } from '@coderline/alphatab/model/Duration';
+import { Automation } from '@coderline/alphatab/model/Automation';
+import { AutomationSerializer } from '@coderline/alphatab/generated/model/AutomationSerializer';
+import { FadeType } from '@coderline/alphatab/model/FadeType';
+import { BrushType } from '@coderline/alphatab/model/BrushType';
+import { WhammyType } from '@coderline/alphatab/model/WhammyType';
+import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { BendPointSerializer } from '@coderline/alphatab/generated/model/BendPointSerializer';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { PickStroke } from '@coderline/alphatab/model/PickStroke';
+import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEffect';
+import { TremoloPickingEffectSerializer } from '@coderline/alphatab/generated/model/TremoloPickingEffectSerializer';
+import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
+import { GolpeType } from '@coderline/alphatab/model/GolpeType';
+import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
+import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
+import { BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { WahPedal } from '@coderline/alphatab/model/WahPedal';
+import { BarreShape } from '@coderline/alphatab/model/BarreShape';
+import { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
+import { BeatStyle } from '@coderline/alphatab/model/Beat';
+import { BeatStyleSerializer } from '@coderline/alphatab/generated/model/BeatStyleSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class BeatSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["id", "notes", "isempty", "whammystyle", "ottava", "islegatoorigin", "duration", "automations", "dots", "fadein", "fade", "lyrics", "pop", "slap", "tap", "text", "slashed", "deadslapped", "restdisplaytone", "restdisplayoctave", "brushtype", "brushduration", "tupletdenominator", "tupletnumerator", "iscontinuedwhammy", "whammybartype", "whammybarpoints", "vibrato", "chordid", "gracetype", "pickstroke", "tremolopicking", "tremolospeed", "crescendo", "displaystart", "playbackstart", "displayduration", "playbackduration", "overridedisplayduration", "golpe", "dynamics", "showdynamics", "invertbeamdirection", "preferredbeamdirection", "beamingmode", "wahpedal", "barrefret", "barreshape", "rasgueado", "showtimer", "timer", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'id',
+        'notes',
+        'isempty',
+        'whammystyle',
+        'ottava',
+        'islegatoorigin',
+        'duration',
+        'automations',
+        'dots',
+        'fadein',
+        'fade',
+        'lyrics',
+        'pop',
+        'slap',
+        'tap',
+        'text',
+        'slashed',
+        'deadslapped',
+        'restdisplaytone',
+        'restdisplayoctave',
+        'brushtype',
+        'brushduration',
+        'tupletdenominator',
+        'tupletnumerator',
+        'iscontinuedwhammy',
+        'whammybartype',
+        'whammybarpoints',
+        'vibrato',
+        'chordid',
+        'gracetype',
+        'pickstroke',
+        'tremolopicking',
+        'tremolospeed',
+        'crescendo',
+        'displaystart',
+        'playbackstart',
+        'displayduration',
+        'playbackduration',
+        'overridedisplayduration',
+        'golpe',
+        'dynamics',
+        'showdynamics',
+        'invertbeamdirection',
+        'preferredbeamdirection',
+        'beamingmode',
+        'wahpedal',
+        'barrefret',
+        'barreshape',
+        'rasgueado',
+        'showtimer',
+        'timer',
+        'style'
+    ]);
     public static read(obj: Beat, reader: IObjectReader): void {
         reader.readRecord(BeatSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -139,8 +192,7 @@ export class BeatSerializer {
                 case 31:
                     if (r.isNullish()) {
                         obj.tremoloPicking = undefined;
-                    }
-                    else {
+                    } else {
                         obj.tremoloPicking = new TremoloPickingEffect();
                         TremoloPickingEffectSerializer.read(obj.tremoloPicking, r);
                     }
@@ -179,7 +231,8 @@ export class BeatSerializer {
                     obj.invertBeamDirection = r.readBoolean();
                     return true;
                 case 43:
-                    obj.preferredBeamDirection = JsonHelper.parseEnum<BeamDirection>(r.readValue(), BeamDirection) ?? null;
+                    obj.preferredBeamDirection =
+                        JsonHelper.parseEnum<BeamDirection>(r.readValue(), BeamDirection) ?? null;
                     return true;
                 case 44:
                     obj.beamingMode = JsonHelper.parseEnum<BeatBeamingMode>(r.readValue(), BeatBeamingMode)!;
@@ -205,8 +258,7 @@ export class BeatSerializer {
                 case 51:
                     if (r.isNullish()) {
                         obj.style = undefined;
-                    }
-                    else {
+                    } else {
                         obj.style = new BeatStyle();
                         BeatStyleSerializer.read(obj.style, r);
                     }

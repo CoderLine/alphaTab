@@ -3,17 +3,17 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { HeaderFooterStyle } from "@coderline/alphatab/model/Score";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { TextAlign } from "@coderline/alphatab/platform/ICanvas";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { HeaderFooterStyle } from '@coderline/alphatab/model/Score';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class HeaderFooterStyleSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["template", "isvisible", "textalign"]);
+    private static readonly _fields: RecordFields = new RecordFields(['template', 'isvisible', 'textalign']);
     public static read(obj: HeaderFooterStyle, reader: IObjectReader): void {
         reader.readRecord(HeaderFooterStyleSerializer._fields, (id, k, r) => {
             switch (id) {

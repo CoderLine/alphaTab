@@ -3,20 +3,22 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { ElementDisplay } from "@coderline/alphatab/model/ElementDisplay";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { StaffPlacement } from "@coderline/alphatab/model/ElementDisplay";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { SystemDisplay } from "@coderline/alphatab/model/ElementDisplay";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { ElementDisplay } from '@coderline/alphatab/model/ElementDisplay';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { StaffPlacement } from '@coderline/alphatab/model/ElementDisplay';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class ElementDisplaySerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["isvisible", "staffplacement", "systemdisplay"]);
+    private static readonly _fields: RecordFields = new RecordFields(['isvisible', 'staffplacement', 'systemdisplay']);
     public static read(obj: ElementDisplay, reader: IObjectReader): void {
-        reader.readRecord(ElementDisplaySerializer._fields, (id, k, rr) => ElementDisplaySerializer._readField(obj, id, rr, false));
+        reader.readRecord(ElementDisplaySerializer._fields, (id, k, rr) =>
+            ElementDisplaySerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: ElementDisplay, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = ElementDisplaySerializer._fields.idOf(property);
@@ -37,7 +39,11 @@ export class ElementDisplaySerializer {
         return false;
     }
     public static readFlexible(obj: ElementDisplay, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? ElementDisplaySerializer._readField(obj, id, rr, false) : ElementDisplaySerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? ElementDisplaySerializer._readField(obj, id, rr, false)
+                : ElementDisplaySerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: ElementDisplay, property: string, r: IObjectReader): boolean {
         if (ElementDisplaySerializer.readProperty(obj, property, r, true)) {

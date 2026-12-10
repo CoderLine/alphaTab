@@ -1,6 +1,6 @@
-import type ts from 'typescript';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
+import type * as ts from '../typescript';
 import { isInt32Family, kindOfPrimitiveType, NumericKind } from './NumericKind';
 
 /**

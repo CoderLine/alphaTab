@@ -1,9 +1,10 @@
-import type ts from 'typescript';
 import { makeTypeName, toIdentifier, toPascalCase } from '../casing';
 import type EmitterContextBase from '../EmitterContextBase';
 import type * as cs from '../ir/Ir';
 import type { TargetStrategy } from '../TargetStrategy';
+import type TypeQueries from '../TypeQueries';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import type * as ts from '../typescript';
 
 /**
  * C# implementation of the per-target customisation surface declared by
@@ -13,10 +14,10 @@ import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
  *
  * **Back-references.** After Backlog-14 B14.11 this strategy is fully
  * self-contained: no method calls back into `EmitterContextBase` at
- * runtime. The constructor still accepts a context reference so it
- * matches the `(ctx) => TargetStrategy` factory signature shared with
- * `KotlinTargetStrategy` (which uses its argument for a constructor-time
- * side-effect on `ctx.smartCast`); the C# variant simply ignores it.
+ * runtime. The constructor accepts a context reference to match the
+ * `(ctx) => TargetStrategy` factory signature shared with
+ * `KotlinTargetStrategy`; the C# variant keeps only `ctx.types` for
+ * reading symbol parents.
  * Per-target override-lookup tweaks are surfaced as plain data
  * (`overrideLookupAllowsInterfaces`) and consumed by
  * `EmitterContextBase.markOverride` directly. Pure naming helpers
@@ -32,8 +33,11 @@ import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
  *  - Inheritance / overrides:   `overrideLookupAllowsInterfaces` (data)
  */
 export default class CSharpTargetStrategy implements TargetStrategy {
-    // biome-ignore lint/complexity/noUselessConstructor: parameter matches the shared `(ctx) => TargetStrategy` factory contract; C# needs no back-reference but the signature must accept one.
-    public constructor(_ctx: EmitterContextBase) {}
+    private readonly _types: TypeQueries;
+
+    public constructor(ctx: EmitterContextBase) {
+        this._types = ctx.types;
+    }
 
     public readonly targetTag: string = 'csharp';
 
@@ -105,7 +109,7 @@ export default class CSharpTargetStrategy implements TargetStrategy {
     }
 
     public getNameFromSymbol(symbol: ts.Symbol): string {
-        const parent = 'parent' in symbol ? (symbol.parent as ts.Symbol) : undefined;
+        const parent = this._types.getParentOfSymbol(symbol);
 
         if (symbol.name === 'dispose' && (!parent || parent.name === 'SymbolConstructor')) {
             return symbol.name;

@@ -1,5 +1,5 @@
-import type ts from 'typescript';
 import type * as cs from './ir/Ir';
+import type * as ts from './typescript';
 
 /**
  * Per-target customization points consumed by EmitterContextBase.
