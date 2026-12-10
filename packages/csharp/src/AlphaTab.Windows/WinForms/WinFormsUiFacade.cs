@@ -73,7 +73,7 @@ namespace AlphaTab.WinForms
         protected override Stream? OpenDefaultSoundFont()
         {
             return typeof(DirectSoundSynthDevice).Assembly.GetManifestResourceStream(
-                typeof(DirectSoundSynthDevice), "default.sf2");
+                typeof(DirectSoundSynthDevice), "default.sf3");
         }
 
         public override void Initialize(AlphaTabApiBase<AlphaTabControl> api,

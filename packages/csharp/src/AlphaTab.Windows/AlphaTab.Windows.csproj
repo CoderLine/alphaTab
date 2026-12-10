@@ -23,7 +23,7 @@
 
     <ItemGroup>
 		    <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\"/>
-        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf2" Link="default.sf2" />
+        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf3" Link="default.sf3" />
     </ItemGroup>
 
     <ItemGroup>

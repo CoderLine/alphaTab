@@ -164,7 +164,7 @@ internal class AndroidUiFacade<TSettings>(
     }
 
     private fun openDefaultSoundFont(): InputStream {
-        return _appContext.assets.open("sonivox.sf2")
+        return _appContext.assets.open("sonivox.sf3")
     }
 
     /**

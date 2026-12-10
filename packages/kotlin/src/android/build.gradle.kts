@@ -70,7 +70,8 @@ android {
             "woff2",
             "json",
             "txt",
-            "md"
+            "md",
+            "sf2"
         //noinspection WrongGradleMethod
         ).joinToString(":") { "!*.${it}" }
     }
