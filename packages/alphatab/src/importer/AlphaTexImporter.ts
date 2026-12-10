@@ -36,7 +36,7 @@ import { UnsupportedFormatError } from '@coderline/alphatab/importer/Unsupported
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { Logger } from '@coderline/alphatab/Logger';
-import type { FlatSyncPoint } from '@coderline/alphatab/model/Automation';
+import { Automation, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { Bar, type SustainPedalMarker } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import { Clef } from '@coderline/alphatab/model/Clef';
@@ -294,6 +294,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         ModelUtils.consolidate(this._state.score);
         this._state.score.finish(this.settings);
+        this._ensureInitialTempo();
         ModelUtils.trimEmptyBarsAtEnd(this._state.score);
         this._state.score.rebuildRepeatGroups();
         this._state.score.applyFlatSyncPoints(this._state.syncPoints);
@@ -316,6 +317,19 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             }
         }
         return this._state.score;
+    }
+
+    /**
+     * Ensures the song starts with a tempo: without `\tempo` it plays at 120 BPM until the first beat tempo change.
+     * @remarks
+     * Beat tempo changes get their position only when the score is finished, so {@link ModelUtils.consolidate}
+     * takes a change on a later beat of the first bar for the initial tempo.
+     */
+    private _ensureInitialTempo(): void {
+        const firstBar = this._state.score.masterBars[0];
+        if (!firstBar.tempoAutomations.some(a => a.ratioPosition === 0)) {
+            firstBar.tempoAutomations.splice(0, 0, Automation.buildTempoAutomation(false, 0, 120, 2, false));
+        }
     }
 
     private _createDefaultScore(): void {

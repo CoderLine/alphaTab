@@ -1423,6 +1423,30 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('beat-tempo-change-without-initial-tempo', () => {
+        const score = parseTex(`
+            . 1.1.4 1.1 1.1{tempo 60} 1.1 | 1.1.4*4
+        `);
+        expect(score.tempo).toBe(120);
+        expect(score.masterBars[0].tempoAutomations.length).toBe(2);
+        expect(score.masterBars[0].tempoAutomations[0].value).toBe(120);
+        expect(score.masterBars[0].tempoAutomations[0].ratioPosition).toBe(0);
+        expect(score.masterBars[0].tempoAutomations[0].isVisible).toBe(false);
+        expect(score.masterBars[0].tempoAutomations[1].value).toBe(60);
+        expect(score.masterBars[0].tempoAutomations[1].ratioPosition).toBe(0.5);
+        testExportRoundtrip(score);
+    });
+
+    it('beat-tempo-change-on-first-beat', () => {
+        const score = parseTex(`
+            . 1.1.4{tempo 60} 1.1 1.1 1.1
+        `);
+        expect(score.tempo).toBe(60);
+        expect(score.masterBars[0].tempoAutomations.length).toBe(1);
+        expect(score.masterBars[0].tempoAutomations[0].ratioPosition).toBe(0);
+        testExportRoundtrip(score);
+    });
+
     it('note-accidentals', () => {
         let tex = '. \n';
         const expectedAccidentalModes: NoteAccidentalMode[] = [];
