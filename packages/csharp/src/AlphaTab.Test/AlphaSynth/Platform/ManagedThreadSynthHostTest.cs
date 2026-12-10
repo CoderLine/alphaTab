@@ -9,6 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TestClassAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute;
 using TestMethodAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 
 namespace AlphaTab.AlphaSynth.Platform
 {
@@ -234,6 +235,21 @@ namespace AlphaTab.AlphaSynth.Platform
             Assert.IsTrue(sink.TryTakeReport(out _, out var played));
             Assert.AreEqual(300, played);
             Assert.AreEqual(0, sink.OutputLatencyFrames);
+        }
+
+        [TestMethod]
+        public void NAudioProviderFillsTheByteBuffersOfNAudioPlayers()
+        {
+            // NAudio's players read through SampleToWaveProvider, which hands over a byte[] reinterpreted as float[]
+            var sink = new SpscAudioSink(SampleRate, 50);
+            sink.Write(SinkTestData.Constant(300, 0.5f), 300);
+            var player = new SampleToWaveProvider(new NAudioSynthAudioProvider(sink, SampleRate));
+            var bytes = new byte[8 * 400];
+            Assert.AreEqual(bytes.Length, player.Read(bytes, 0, bytes.Length));
+            Assert.AreEqual(0.5f, BitConverter.ToSingle(bytes, 0));
+            Assert.AreEqual(0.5f, BitConverter.ToSingle(bytes, 4 * 599));
+            Assert.AreEqual(0f, BitConverter.ToSingle(bytes, 4 * 600), "silence after the queued audio");
+            Assert.AreEqual(0f, BitConverter.ToSingle(bytes, bytes.Length - 4));
         }
 
         [TestMethod]
