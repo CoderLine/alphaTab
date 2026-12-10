@@ -1,6 +1,5 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import * as ts from '@typescript/typescript6';
 import {
     type EntityName,
     type Expression,
@@ -34,31 +33,6 @@ import { API } from 'typescript/sync';
 import { applySplices, type TextSplice } from './vite.plugin.emit-dts';
 
 type Logger = Pick<Console, 'log' | 'info' | 'warn' | 'error'>;
-
-export function createDiagnosticReporter(pretty: boolean, logger: Logger): ts.DiagnosticReporter {
-    const host: ts.FormatDiagnosticsHost = {
-        getCurrentDirectory: () => ts.sys.getCurrentDirectory(),
-        getNewLine: () => ts.sys.newLine,
-        getCanonicalFileName: ts.sys.useCaseSensitiveFileNames ? x => x : x => x.toLowerCase()
-    };
-
-    const mapping: Record<ts.DiagnosticCategory, keyof Logger> = {
-        [ts.DiagnosticCategory.Warning]: 'warn',
-        [ts.DiagnosticCategory.Error]: 'error',
-        [ts.DiagnosticCategory.Message]: 'info',
-        [ts.DiagnosticCategory.Suggestion]: 'log'
-    };
-
-    if (!pretty) {
-        return diagnostic => logger[mapping[diagnostic.category]](ts.formatDiagnostic(diagnostic, host));
-    }
-
-    return diagnostic => {
-        logger[mapping[diagnostic.category]](
-            ts.formatDiagnosticsWithColorAndContext([diagnostic], host) + host.getNewLine()
-        );
-    };
-}
 
 function hasModifier(node: Node, kind: SyntaxKind) {
     return canHaveModifiers(node) && (node.getModifiers()?.some(m => m.kind === kind) ?? false);

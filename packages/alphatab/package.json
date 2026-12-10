@@ -97,7 +97,6 @@
         "@coderline/alphaskia-linux": "^4.0.157",
         "@coderline/alphaskia-windows": "^4.0.157",
         "@types/node": "^26.6.11",
-        "@typescript/typescript6": "6.0.2",
         "opentype.js": "^2.0.0",
         "rimraf": "^6.1.4",
         "tslib": "^2.9.1",
