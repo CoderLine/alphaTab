@@ -394,3 +394,4 @@ The deprecated APIs still work, the deprecated synthesizer types on the new engi
 * NuGet: the `AlphaTab` package grows to 2.43 MB with its two builds, while `AlphaTab.xml` shrinks to 490 KB per build, see [sizes](#packages-sizes).
 * Android: apps need no change, `net.alphatab:alphaTab` brings in `net.alphatab:alphaTab-core` in the same version. Builds that do not resolve transitive dependencies must add `alphaTab-core` themselves. Together the two libraries are 20 % larger than the AAR of 1.9, see [sizes](#packages-sizes).
 * Android: the installation page moved to [Installation (Kotlin)](/docs/getting-started/installation-kotlin); the old address redirects there.
+* npm: the type declarations of the npm packages are built with TypeScript 7. They type check in projects with TypeScript 6 or 7.
