@@ -1,7 +1,19 @@
 /** @target web */
 import fs from 'node:fs';
-import ts from '@typescript/typescript6';
-import { describe, expect, it } from 'vitest';
+import {
+    type Expression,
+    getJSDocTags,
+    getTextOfJSDocComment,
+    isIdentifier,
+    isNumericLiteral,
+    isPrefixUnaryExpression,
+    isPropertyAccessExpression,
+    isPropertyDeclaration,
+    type Node,
+    SyntaxKind
+} from 'typescript/ast';
+import { API } from 'typescript/sync';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
  * The website reference shows `@defaultValue` as the default of each setting,
@@ -19,17 +31,25 @@ describe('SettingsDocumentationTests', () => {
         'src/RenderingResources.ts'
     ];
 
-    function isComparable(initializer: ts.Expression, documented: string): boolean {
-        if (ts.isPropertyAccessExpression(initializer)) {
+    let api: API;
+    beforeAll(() => {
+        api = new API({ cwd: process.cwd() });
+    });
+    afterAll(() => {
+        api.close();
+    });
+
+    function isComparable(initializer: Expression, documented: string): boolean {
+        if (isPropertyAccessExpression(initializer)) {
             // enum members are documented by name (a number is reported as a mismatch); static fields
             // holding fonts or engraving defaults are documented by their JSON value
-            return ts.isIdentifier(initializer.expression) && /^([A-Z]\w*\.\w+|-?[\d.]+)$/.test(documented);
+            return isIdentifier(initializer.expression) && /^([A-Z]\w*\.\w+|-?[\d.]+)$/.test(documented);
         }
         return (
-            ts.isNumericLiteral(initializer) ||
-            (ts.isPrefixUnaryExpression(initializer) && ts.isNumericLiteral(initializer.operand)) ||
-            initializer.kind === ts.SyntaxKind.TrueKeyword ||
-            initializer.kind === ts.SyntaxKind.FalseKeyword
+            isNumericLiteral(initializer) ||
+            (isPrefixUnaryExpression(initializer) && isNumericLiteral(initializer.operand)) ||
+            initializer.kind === SyntaxKind.TrueKeyword ||
+            initializer.kind === SyntaxKind.FalseKeyword
         );
     }
 
@@ -46,15 +66,16 @@ describe('SettingsDocumentationTests', () => {
         const mismatches: string[] = [];
         let checked = 0;
         for (const file of files) {
-            const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-            const visit = (node: ts.Node) => {
-                if (ts.isPropertyDeclaration(node) && node.initializer) {
-                    for (const tag of ts.getJSDocTags(node)) {
+            using retained = api.createSourceFile(file, fs.readFileSync(file, 'utf8'));
+            const source = retained.sourceFile;
+            const visit = (node: Node) => {
+                if (isPropertyDeclaration(node) && node.initializer) {
+                    for (const tag of getJSDocTags(node)) {
                         if (tag.tagName.text !== 'defaultValue') {
                             continue;
                         }
                         // only plain code values like `6` or `LayoutMode.Page`; prose and expressions are skipped
-                        const match = /^`([^`]+)`$/.exec(ts.getTextOfJSDocComment(tag.comment)?.trim() ?? '');
+                        const match = /^`([^`]+)`$/.exec(getTextOfJSDocComment(tag.comment)?.trim() ?? '');
                         if (!match || !isComparable(node.initializer, match[1])) {
                             continue;
                         }
@@ -67,7 +88,7 @@ describe('SettingsDocumentationTests', () => {
                         }
                     }
                 }
-                ts.forEachChild(node, visit);
+                node.forEachChild(visit);
             };
             visit(source);
         }

@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
 import {
   collectMembers,
   getDeprecation,
@@ -18,6 +18,7 @@ import {
   GenerateContext,
   getTypeWithNullableInfo,
   repositoryRoot,
+  type MemberDeclaration,
 } from "./typeschema.mjs";
 import { trackGeneratedPages, FileStream, openFileStream } from "./util.mjs";
 
@@ -136,19 +137,19 @@ export async function generateTypeDocs(context: GenerateContext) {
 
       const properties: (
         | ts.PropertyDeclaration
-        | ts.PropertySignature
+        | ts.PropertySignatureDeclaration
         | ts.GetAccessorDeclaration
       )[] = [];
 
       const events: (
         | ts.PropertyDeclaration
-        | ts.PropertySignature
+        | ts.PropertySignatureDeclaration
         | ts.GetAccessorDeclaration
       )[] = [];
 
-      const methods: (ts.MethodDeclaration | ts.MethodSignature)[] = [];
+      const methods: (ts.MethodDeclaration | ts.MethodSignatureDeclaration)[] = [];
 
-      const members: Map<string, ts.ClassElement | ts.TypeElement> = new Map();
+      const members: Map<string, MemberDeclaration> = new Map();
       if (!ts.isTypeAliasDeclaration(exportedType)) {
         collectMembers(context, members, exportedType);
 
@@ -161,11 +162,11 @@ export async function generateTypeDocs(context: GenerateContext) {
             events.push(m as (typeof events)[0]);
           } else if (
             ts.isPropertyDeclaration(m) ||
-            ts.isPropertySignature(m) ||
+            ts.isPropertySignatureDeclaration(m) ||
             ts.isGetAccessorDeclaration(m)
           ) {
             properties.push(m);
-          } else if (ts.isMethodDeclaration(m) || ts.isMethodSignature(m)) {
+          } else if (ts.isMethodDeclaration(m) || ts.isMethodSignatureDeclaration(m)) {
             methods.push(m);
           }
         }
@@ -196,7 +197,7 @@ async function writeProperties(
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
   properties: (
     | ts.PropertyDeclaration
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.GetAccessorDeclaration
   )[]
 ) {
@@ -225,7 +226,7 @@ async function writeMethods(
   context: GenerateContext,
   fileStream: FileStream,
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
-  methods: (ts.MethodDeclaration | ts.MethodSignature)[]
+  methods: (ts.MethodDeclaration | ts.MethodSignatureDeclaration)[]
 ) {
   if (methods.length === 0) {
     return;
@@ -254,7 +255,7 @@ async function writeEvents(
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
   events: (
     | ts.PropertyDeclaration
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.GetAccessorDeclaration
   )[]
 ) {
@@ -297,15 +298,17 @@ async function writeEnumMembers(
   );
   await fileStream.write(`  <tbody>\n`);
 
-  for (const member of exportedType.members) {
+  const numericValues = context.api.batch(
+    ...exportedType.members.map((m) => context.checker.getConstantValue.gen(m))
+  );
+  for (const [i, member] of exportedType.members.entries()) {
     await fileStream.write(`    <tr>\n`);
 
     await fileStream.write(
       `      <td><Link id="${member.name.getText().toLowerCase()}" />\`${member.name.getText()}\`</td>\n`
     );
 
-    const numericValue = context.checker.getConstantValue(member);
-    await fileStream.write(`      <td>\`${numericValue}\`</td>\n`);
+    await fileStream.write(`      <td>\`${numericValues[i]}\`</td>\n`);
 
     let description = getFullDescription(context, member);
     const deprecation = getDeprecation(context, member);
@@ -336,7 +339,7 @@ async function writeFrontMatter(
   context: GenerateContext,
   fileStream: FileStream,
   memberName: string,
-  member: ts.ClassElement | ts.TypeElement,
+  member: MemberDeclaration,
   kind: string
 ) {
   await fileStream.write("---\n");

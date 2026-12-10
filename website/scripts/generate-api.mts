@@ -1,6 +1,10 @@
 import path from "path";
 import fs from "fs";
-import { GenerateContext, repositoryRoot } from "./typeschema.mjs";
+import {
+  GenerateContext,
+  repositoryRoot,
+  type MemberDeclaration,
+} from "./typeschema.mjs";
 import {
   collectMembers,
   getCategory,
@@ -16,7 +20,7 @@ import {
   writePropertyDetails,
   writeReferenceTable,
 } from "./generate-common.mjs";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
 import { trackGeneratedPages, FileStream, openFileStream } from "./util.mjs";
 
 type Member<TMember> = {
@@ -30,18 +34,18 @@ export async function generateApiDocs(context: GenerateContext) {
   await fs.promises.mkdir(basePath, { recursive: true });
 
   const properties: Member<ts.PropertyDeclaration
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.GetAccessorDeclaration
   >[] = [];
 
   const events: Member<ts.PropertyDeclaration
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.GetAccessorDeclaration
   >[] = [];
 
-  const methods: Member<ts.MethodDeclaration | ts.MethodSignature>[] = [];
+  const methods: Member<ts.MethodDeclaration | ts.MethodSignatureDeclaration>[] = [];
 
-  const members: Map<string, ts.ClassElement | ts.TypeElement> = new Map();
+  const members: Map<string, MemberDeclaration> = new Map();
   collectMembers(context, members, context.flatExports.get(
     "alphaTab.AlphaTabApiBase"
   ) as ts.ClassDeclaration, false);
@@ -59,14 +63,14 @@ export async function generateApiDocs(context: GenerateContext) {
       });
     } else if (
       ts.isPropertyDeclaration(m) ||
-      ts.isPropertySignature(m) ||
+      ts.isPropertySignatureDeclaration(m) ||
       ts.isGetAccessorDeclaration(m)
     ) {
       properties.push({
         parent: m.parent as ts.ClassDeclaration | ts.InterfaceDeclaration,
         member: m as ts.PropertyDeclaration
       });
-    } else if (ts.isMethodDeclaration(m) || ts.isMethodSignature(m)) {
+    } else if (ts.isMethodDeclaration(m) || ts.isMethodSignatureDeclaration(m)) {
       methods.push({
         parent: m.parent as ts.ClassDeclaration | ts.InterfaceDeclaration,
         member: m as ts.MethodDeclaration
@@ -93,7 +97,7 @@ async function writeProperties(
   context: GenerateContext,
   basePath: string,
   properties: Member<ts.PropertyDeclaration
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.GetAccessorDeclaration
   >[],
   referenceTable: ReferenceTableData
@@ -106,7 +110,7 @@ async function writeProperties(
 async function writeMethods(
   context: GenerateContext,
   basePath: string,
-  methods: Member<ts.MethodDeclaration | ts.MethodSignature>[],
+  methods: Member<ts.MethodDeclaration | ts.MethodSignatureDeclaration>[],
   referenceTable: ReferenceTableData
 ) {
   for (const member of methods) {
@@ -119,7 +123,7 @@ async function writeEvents(
   basePath: string,
   events: Member<
     ts.PropertyDeclaration
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.GetAccessorDeclaration
   >[],
   referenceTable: ReferenceTableData
@@ -133,7 +137,7 @@ async function writeFrontMatter(
   context: GenerateContext,
   fileStream: FileStream,
   memberName: string,
-  member: ts.ClassElement | ts.TypeElement,
+  member: MemberDeclaration,
   kind: string,
   referenceTable: ReferenceTableData,
   additionalDependencies: string[] = []
@@ -185,7 +189,7 @@ async function writePropertyPage(
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
   member:
     | ts.PropertyDeclaration
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.GetAccessorDeclaration,
   referenceTable: ReferenceTableData
 ) {
@@ -215,7 +219,7 @@ async function writeEventPage(
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
   member:
     | ts.PropertyDeclaration
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.GetAccessorDeclaration,
   referenceTable: ReferenceTableData
 ) {
@@ -232,7 +236,7 @@ async function writeMethodPage(
   context: GenerateContext,
   basePath: string,
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
-  member: ts.MethodDeclaration | ts.MethodSignature,
+  member: ts.MethodDeclaration | ts.MethodSignatureDeclaration,
   referenceTable: ReferenceTableData
 ) {
   const memberName = member.name!.getText();
