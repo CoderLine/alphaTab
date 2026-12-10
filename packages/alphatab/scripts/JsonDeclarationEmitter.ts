@@ -3,37 +3,48 @@
  * any data models following certain rules.
  */
 
-import * as ts from '@typescript/typescript6';
-import createEmitter, { generateFile } from './EmitterBase';
+import type { Emitter } from '@coderline/alphatab-transpiler/src/TranspilerBase';
+import * as ts from 'typescript/ast';
+import * as factory from 'typescript/ast/factory';
+import type { EmitContext } from 'typescript/sync';
+import createEmitter, {
+    createGeneratorContext,
+    createNamedImport,
+    type GeneratedType,
+    type GeneratorContext,
+    generateFile
+} from './EmitterBase';
 import { getTypeWithNullableInfo, type TypeWithNullableInfo } from './TypeSchema';
 
-function createDefaultJsonTypeNode(checker: ts.TypeChecker, type: TypeWithNullableInfo, isNullable: boolean): ts.TypeNode {
+function createDefaultJsonTypeNode(type: TypeWithNullableInfo, isNullable: boolean): ts.TypeNode {
     if (isNullable) {
-        const notNullable = createDefaultJsonTypeNode(checker, type, false);
-        return ts.factory.createUnionTypeNode([notNullable, ts.factory.createLiteralTypeNode(ts.factory.createNull())]);
+        const notNullable = createDefaultJsonTypeNode(type, false);
+        return factory.createUnionTypeNode([
+            notNullable,
+            factory.createLiteralTypeNode(factory.createKeywordExpression(ts.SyntaxKind.NullKeyword))
+        ]);
     }
 
     return type.createTypeNode();
 }
 
 function createJsonTypeNode(
-    checker: ts.TypeChecker,
     typeInfo: TypeWithNullableInfo,
     importer: (name: string, module: string) => void
 ): ts.TypeNode | undefined {
     if (typeInfo.isEnumType) {
         importer(typeInfo.typeAsString, typeInfo.modulePath);
 
-        return ts.factory.createUnionTypeNode([
+        return factory.createUnionTypeNode([
             typeInfo.createTypeNode(),
-            ts.factory.createTypeOperatorNode(
+            factory.createTypeOperatorNode(
                 ts.SyntaxKind.KeyOfKeyword,
-                ts.factory.createTypeQueryNode(ts.factory.createIdentifier(typeInfo.typeAsString))
+                factory.createTypeQueryNode(factory.createIdentifier(typeInfo.typeAsString))
             ),
-            ts.factory.createTypeReferenceNode(ts.factory.createIdentifier('Lowercase'), [
-                ts.factory.createTypeOperatorNode(
+            factory.createTypeReferenceNode(factory.createIdentifier('Lowercase'), [
+                factory.createTypeOperatorNode(
                     ts.SyntaxKind.KeyOfKeyword,
-                    ts.factory.createTypeQueryNode(ts.factory.createIdentifier(typeInfo.typeAsString))
+                    factory.createTypeQueryNode(factory.createIdentifier(typeInfo.typeAsString))
                 )
             ])
         ]);
@@ -42,11 +53,11 @@ function createJsonTypeNode(
     if (typeInfo.isArray) {
         const arrayItemType = typeInfo.arrayItemType;
         if (arrayItemType) {
-            const result = createJsonTypeNode(checker, arrayItemType, importer);
+            const result = createJsonTypeNode(arrayItemType, importer);
             if (result) {
-                return ts.factory.createArrayTypeNode(result);
+                return factory.createArrayTypeNode(result);
             }
-            return ts.factory.createArrayTypeNode(createDefaultJsonTypeNode(checker, arrayItemType, false));
+            return factory.createArrayTypeNode(createDefaultJsonTypeNode(arrayItemType, false));
         }
         return undefined;
     }
@@ -54,14 +65,14 @@ function createJsonTypeNode(
     if (!typeInfo.isPrimitiveType && typeInfo.isUnionType) {
         const types: ts.TypeNode[] = [];
         for (const type of typeInfo.unionTypes!) {
-            const mapped = createJsonTypeNode(checker, type, importer);
+            const mapped = createJsonTypeNode(type, importer);
             if (mapped) {
                 types.push(mapped);
             } else {
-                types.push(createDefaultJsonTypeNode(checker, type, false));
+                types.push(createDefaultJsonTypeNode(type, false));
             }
         }
-        return ts.factory.createUnionTypeNode(types);
+        return factory.createUnionTypeNode(types);
     }
     if (typeInfo.modulePath) {
         const isOwnType = typeInfo.isOwnType;
@@ -79,18 +90,18 @@ function createJsonTypeNode(
         if (typeInfo.typeArguments) {
             args = [];
             for (const arg of typeInfo.typeArguments) {
-                const mapped = createJsonTypeNode(checker, arg, importer);
+                const mapped = createJsonTypeNode(arg, importer);
 
                 if (mapped) {
                     args.push(mapped);
                 } else {
-                    args.push(createDefaultJsonTypeNode(checker, arg, arg.isNullable));
+                    args.push(createDefaultJsonTypeNode(arg, arg.isNullable));
                 }
             }
         }
 
-        const symbolType: ts.TypeNode = ts.factory.createTypeReferenceNode(
-            typeInfo.typeAsString + (isOwnType ? 'Json' : ''),
+        const symbolType: ts.TypeNode = factory.createTypeReferenceNode(
+            factory.createIdentifier(typeInfo.typeAsString + (isOwnType ? 'Json' : '')),
             args
         );
 
@@ -99,11 +110,17 @@ function createJsonTypeNode(
     return undefined;
 }
 
-function cloneJsDoc<T extends ts.Node>(node: T, source: ts.Node, additionalTags: string[]): T {
+function cloneJsDoc<T extends ts.Node>(emitContext: EmitContext, node: T, source: ts.Node, additionalTags: string[]): T {
+    // A JSDoc node spans its host's leading trivia, which can hold further comments.
+    const sourceText = source.getSourceFile().text;
+    const commentRanges = ts.getLeadingCommentRanges(sourceText, source.pos) ?? [];
     const docs = ts
         .getJSDocCommentsAndTags(source)
-        .filter(s => ts.isJSDoc(s))
-        .map(s => s.getText()) as string[];
+        .filter(d => ts.isJSDoc(d))
+        .map(d => {
+            const range = commentRanges.find(r => r.end === d.end)!;
+            return sourceText.substring(range.pos, range.end);
+        });
 
     for (let text of docs) {
         if (text.startsWith('/**')) {
@@ -121,32 +138,40 @@ function cloneJsDoc<T extends ts.Node>(node: T, source: ts.Node, additionalTags:
             }
         }
 
-        node = ts.addSyntheticLeadingComment(node, ts.SyntaxKind.MultiLineCommentTrivia, text, true);
+        emitContext.addSyntheticLeadingComment(node, ts.SyntaxKind.MultiLineCommentTrivia, text, true, false);
     }
 
     return node;
 }
 
 function createJsonMember(
-    program: ts.Program,
+    context: GeneratorContext,
+    emitContext: EmitContext,
     input: ts.PropertyDeclaration | ts.GetAccessorDeclaration,
     importer: (name: string, module: string) => void
 ): ts.TypeElement {
-    const typeInfo = getTypeWithNullableInfo(program, input.type ?? program.getTypeChecker().getTypeAtLocation(input.name), true, false, undefined);
-    const type = createJsonTypeNode(program.getTypeChecker(), typeInfo, importer) ?? typeInfo.createTypeNode();
+    const typeInfo = getTypeWithNullableInfo(
+        context,
+        input.type ?? context.checker.getTypeAtLocation(input.name),
+        true,
+        false,
+        undefined
+    );
+    const type = createJsonTypeNode(typeInfo, importer) ?? typeInfo.createTypeNode();
 
-    const prop = ts.factory.createPropertySignature(
+    const prop = factory.createPropertySignatureDeclaration(
         undefined,
-        input.name,
-        ts.factory.createToken(ts.SyntaxKind.QuestionToken),
+        ts.getSynthesizedDeepClone(input.name),
+        factory.createToken(ts.SyntaxKind.QuestionToken),
         type
     );
 
-    return cloneJsDoc(prop, input, []);
+    return cloneJsDoc(emitContext, prop, input, []);
 }
 
 function createJsonMembers(
-    program: ts.Program,
+    context: GeneratorContext,
+    emitContext: EmitContext,
     input: ts.ClassDeclaration | ts.InterfaceDeclaration,
     importer: (name: string, module: string) => void
 ): ts.TypeElement[] {
@@ -161,13 +186,22 @@ function createJsonMembers(
                 !ts.getJSDocTags(m).find(t => t.tagName.text === 'json_ignore') &&
                 (!ts.isGetAccessorDeclaration(m) || hasMatchingSetter((m.name as ts.Identifier).text))
         )
-        .map(m => createJsonMember(program, m as ts.PropertyDeclaration | ts.GetAccessorDeclaration, importer));
+        .map(m => createJsonMember(context, emitContext, m as ts.PropertyDeclaration | ts.GetAccessorDeclaration, importer));
 }
 
-let allJsonTypes: Map<string, string> = new Map<string, string>();
-const emit = createEmitter('json_declaration', (program, input) => {
+/**
+ * Generates the JSON declaration of a class, and records it and every JSON declaration it imports in
+ * `jsonTypes` (name to module).
+ */
+function generateJsonDeclaration(
+    context: GeneratorContext,
+    input: ts.ClassDeclaration | ts.InterfaceDeclaration,
+    jsonTypes: Map<string, string>
+): GeneratedType {
     console.log(`Writing JSON Type Declaration for ${input.name!.text}`);
+    const name = `${input.name!.text}Json`;
     const statements: ts.Statement[] = [];
+    const emitContext = context.api.printer.createEmitContext();
 
     const imported = new Set<string>();
     function importer(name: string, module: string) {
@@ -177,68 +211,53 @@ const emit = createEmitter('json_declaration', (program, input) => {
         imported.add(name);
 
         if (name.endsWith('Json')) {
-            allJsonTypes.set(name, module);
+            jsonTypes.set(name, module);
         }
 
-        statements.push(
-            ts.factory.createImportDeclaration(
-                undefined,
-                ts.factory.createImportClause(
-                    false,
-                    undefined,
-                    ts.factory.createNamedImports([
-                        ts.factory.createImportSpecifier(false, undefined, ts.factory.createIdentifier(name))
-                    ])
-                ),
-                ts.factory.createStringLiteral(module)
-            )
-        );
+        statements.push(createNamedImport(name, module));
     }
 
     statements.push(
         cloneJsDoc(
-            ts.factory.createInterfaceDeclaration(
-                [ts.factory.createModifier(ts.SyntaxKind.ExportKeyword)],
-                `${input.name!.text}Json`,
+            emitContext,
+            factory.createInterfaceDeclaration(
+                [factory.createToken(ts.SyntaxKind.ExportKeyword)],
+                factory.createIdentifier(name),
                 undefined,
                 undefined,
-                createJsonMembers(program, input, importer)
+                createJsonMembers(context, emitContext, input, importer)
             ),
             input,
             ['@target web']
         )
     );
 
-    allJsonTypes.set(`${input.name!.text}Json`, `@coderline/alphatab/generated/${input.name!.text}Json`);
-    const sourceFile = ts.factory.createSourceFile(
-        [...statements],
-        ts.factory.createToken(ts.SyntaxKind.EndOfFileToken),
-        ts.NodeFlags.None
+    jsonTypes.set(name, `@coderline/alphatab/generated/${name}`);
+    return { name, source: { statements, emitContext } };
+}
+
+const emitWithIndex: Emitter['emit'] = (program, diagnostics, layout, api) => {
+    const jsonTypes = new Map<string, string>();
+    createEmitter('json_declaration', (context, input) => generateJsonDeclaration(context, input, jsonTypes))(
+        program,
+        diagnostics,
+        layout,
+        api
     );
 
-    return sourceFile;
-});
-export default function emitWithIndex(program: ts.Program) {
-    allJsonTypes = new Map<string, string>();
-
-    emit(program);
-
-    const statements = Array.from(allJsonTypes.entries()).map(type =>
-        ts.factory.createExportDeclaration(
+    const statements = Array.from(jsonTypes.entries()).map(([name, module]) =>
+        factory.createExportDeclaration(
             undefined,
             true,
-            ts.factory.createNamedExports([
-                ts.factory.createExportSpecifier(false, undefined, ts.factory.createIdentifier(type[0]))
-            ]),
-            ts.factory.createStringLiteral(type[1])
+            factory.createNamedExports([factory.createExportSpecifier(false, undefined, factory.createIdentifier(name))]),
+            factory.createStringLiteral(module, ts.TokenFlags.None)
         )
     );
 
-    const sourceFile = ts.factory.createSourceFile(
-        [...statements],
-        ts.factory.createToken(ts.SyntaxKind.EndOfFileToken),
-        ts.NodeFlags.None
+    generateFile(
+        createGeneratorContext(program, api, layout.projectDir),
+        { statements },
+        '_jsonbarrel.ts'
     );
-
-    generateFile(program, sourceFile, '_jsonbarrel.ts');
-}
+};
+export default emitWithIndex;

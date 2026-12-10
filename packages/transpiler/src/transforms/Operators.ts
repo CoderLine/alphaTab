@@ -1,4 +1,3 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
@@ -7,6 +6,7 @@ import { NumericKind } from '../numeric/NumericKind';
 import { NumericKindAnalysis } from '../numeric/NumericKindAnalysis';
 import { createLazyTypeRef, tryCreateEnumAccess } from '../TransformerHelpers';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import {
     _bitwiseAssignmentOperators,
     makeMemberAccess,

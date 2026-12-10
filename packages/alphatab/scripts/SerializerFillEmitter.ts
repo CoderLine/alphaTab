@@ -4,8 +4,10 @@
  */
 
 import path from 'node:path';
-import ts from '@typescript/typescript6';
-import { generateFile } from './EmitterBase';
+import type { Emitter } from '@coderline/alphatab-transpiler/src/TranspilerBase';
+import * as ts from 'typescript/ast';
+import type { API } from 'typescript/sync';
+import { createGeneratorContext, generateFile, markedDeclarations } from './EmitterBase';
 import {
     findSerializerModule,
     isNullableOrOptional,
@@ -14,7 +16,7 @@ import {
     primaryJsonName,
     printTypeNode
 } from './Serializer.common';
-import { buildTypeSchema, type TypeProperty, toImportPath, type TypeWithNullableInfo } from './TypeSchema';
+import { buildTypeSchema, type TypeProperty, type TypeWithNullableInfo, toImportPath } from './TypeSchema';
 
 type Importer = (name: string, module: string) => void;
 
@@ -92,7 +94,7 @@ function mapKey(type: TypeWithNullableInfo, importer: Importer): string {
     return type.isNumberType ? '3' : "'k'";
 }
 
-function propertyFill(prop: TypeProperty, importer: Importer, unfilled: string[]): string | null {
+function propertyFill(api: API, prop: TypeProperty, importer: Importer, unfilled: string[]): string | null {
     const type = prop.type;
     const field = `obj.${prop.name}`;
     let n = 0;
@@ -127,7 +129,7 @@ function propertyFill(prop: TypeProperty, importer: Importer, unfilled: string[]
         }
         const create = prop.isReadOnly
             ? ''
-            : `${field} = new Map<${printTypeNode(type.typeArguments![0])}, ${printTypeNode(type.typeArguments![1])}>();\n`;
+            : `${field} = new Map<${printTypeNode(api, type.typeArguments![0])}, ${printTypeNode(api, type.typeArguments![1])}>();\n`;
         return block(`${create}${field}!.set(${key}, ${value});`);
     }
     if (type.isSet) {
@@ -136,7 +138,7 @@ function propertyFill(prop: TypeProperty, importer: Importer, unfilled: string[]
         if (add) {
             return block(`obj.${add}(${item});`);
         }
-        return block(`${field} = new Set<${printTypeNode(type.typeArguments![0])}>([${item}]);`);
+        return block(`${field} = new Set<${printTypeNode(api, type.typeArguments![0])}>([${item}]);`);
     }
     if (type.isArray && !isPrimitiveForSerialization(type)) {
         const item = valueOf(type.arrayItemType!, importer, prelude, id);
@@ -158,7 +160,8 @@ function propertyFill(prop: TypeProperty, importer: Importer, unfilled: string[]
     return block(`${field} = ${value};`);
 }
 
-export default function emit(program: ts.Program) {
+const emit: Emitter['emit'] = (program, _diagnostics, layout, api) => {
+    const context = createGeneratorContext(program, api, layout.projectDir);
     const imports = new Map<string, string>();
     const importer: Importer = (name, module) => {
         if (!imports.has(name)) {
@@ -171,49 +174,41 @@ export default function emit(program: ts.Program) {
     importer('IObjectReader', '@coderline/alphatab/io/IObjectReader');
     importer('IObjectWriter', '@coderline/alphatab/io/IObjectWriter');
 
-    const configDir = path.dirname(program.getCompilerOptions().configFilePath as string);
-    for (const file of program.getRootFileNames()) {
-        const sourceFile = program.getSourceFile(file)!;
-        for (const stmt of sourceFile.statements) {
-            if (
-                !(ts.isClassDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) ||
-                !ts.getJSDocTags(stmt).some(t => t.tagName.text === 'json')
-            ) {
+    for (const stmt of markedDeclarations(program, 'json')) {
+        const className = stmt.name!.text;
+        const modulePath = toImportPath(
+            path.relative(context.projectDir, path.resolve(stmt.getSourceFile().fileName))
+        );
+        importer(className, modulePath);
+        const schema = buildTypeSchema(context, stmt);
+        const serializer = `${className}Serializer`;
+        importer(serializer, findSerializerModule({ modulePath, typeAsString: className } as TypeWithNullableInfo));
+        const create = ts.isInterfaceDeclaration(stmt) ? '({})' : `new ${className}()`;
+        const fromJson = schema.isStrict ? 'read' : 'readFlexible';
+        cases.push(
+            `{ name: '${className}', write: (o: unknown, w: IObjectWriter) => ${serializer}.write(o as ${className}, w), read: (o: unknown, r: IObjectReader) => ${serializer}.read(o as ${className}, r), fromJson: (o: unknown, r: IObjectReader) => ${serializer}.${fromJson}(o as ${className}, r), create: () => ${create} as unknown, fill: (o: unknown) => SerializerFill.fill${className}(o as ${className}) }`
+        );
+        const unfilled: string[] = [];
+        const body: string[] = [];
+        for (const prop of schema.properties) {
+            if (primaryJsonName(prop) === undefined || prop.isJsonReadOnly) {
                 continue;
             }
-            const className = stmt.name!.text;
-            const modulePath = toImportPath(path.relative(configDir, path.resolve(sourceFile.fileName)));
-            importer(className, modulePath);
-            const schema = buildTypeSchema(program, stmt);
-            const serializer = `${className}Serializer`;
-            importer(serializer, findSerializerModule({ modulePath, typeAsString: className } as TypeWithNullableInfo));
-            const create = ts.isInterfaceDeclaration(stmt) ? '({})' : `new ${className}()`;
-            const fromJson = schema.isStrict ? 'read' : 'readFlexible';
-            cases.push(
-                `{ name: '${className}', write: (o: unknown, w: IObjectWriter) => ${serializer}.write(o as ${className}, w), read: (o: unknown, r: IObjectReader) => ${serializer}.read(o as ${className}, r), fromJson: (o: unknown, r: IObjectReader) => ${serializer}.${fromJson}(o as ${className}, r), create: () => ${create} as unknown, fill: (o: unknown) => SerializerFill.fill${className}(o as ${className}) }`
-            );
-            const unfilled: string[] = [];
-            const body: string[] = [];
-            for (const prop of schema.properties) {
-                if (primaryJsonName(prop) === undefined || prop.isJsonReadOnly) {
-                    continue;
-                }
-                const code = propertyFill(prop, importer, unfilled);
-                if (code !== null) {
-                    body.push(code);
-                }
+            const code = propertyFill(api, prop, importer, unfilled);
+            if (code !== null) {
+                body.push(code);
             }
-            if (unfilled.length > 0) {
-                unfilledLines.push(`['${className}', [${unfilled.map(u => `'${u.toLowerCase()}'`).join(', ')}]]`);
-            }
-            methods.push(`
+        }
+        if (unfilled.length > 0) {
+            unfilledLines.push(`['${className}', [${unfilled.map(u => `'${u.toLowerCase()}'`).join(', ')}]]`);
+        }
+        methods.push(`
     public static fill${className}(obj: ${className}, depth: number = 0): void {
         if (depth > 8) {
             return;
         }
         ${body.join('\n')}
     }`);
-        }
     }
 
     const source = `/** @target web */
@@ -253,9 +248,6 @@ export class SerializerFill {
 ${methods.join('\n')}
 }
 `;
-    generateFile(
-        program,
-        ts.createSourceFile('SerializerFill.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS),
-        '../../test/generated/SerializerFill.ts'
-    );
-}
+    generateFile(context, source, '../../test/generated/SerializerFill.ts');
+};
+export default emit;

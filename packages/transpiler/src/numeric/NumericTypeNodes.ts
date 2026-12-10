@@ -1,5 +1,5 @@
-import ts from '@typescript/typescript6';
 import type TypeQueries from '../TypeQueries';
+import * as ts from '../typescript';
 import { NumericKind } from './NumericKind';
 
 /**
@@ -99,7 +99,7 @@ export class NumericTypeNodes {
                 found = true;
                 return;
             }
-            ts.forEachChild(n, visit);
+            n.forEachChild(visit);
         };
         visit(node);
         return found;
@@ -116,12 +116,12 @@ export class NumericTypeNodes {
         }
         if (
             ts.isVariableDeclaration(declaration) ||
-            ts.isParameter(declaration) ||
+            ts.isParameterDeclaration(declaration) ||
             ts.isPropertyDeclaration(declaration) ||
-            ts.isPropertySignature(declaration) ||
+            ts.isPropertySignatureDeclaration(declaration) ||
             ts.isFunctionLike(declaration)
         ) {
-            return declaration.type;
+            return declaration.type as ts.TypeNode | undefined;
         }
         return undefined;
     }

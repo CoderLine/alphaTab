@@ -1,10 +1,10 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
-import { findTag, JsDocTag } from '../jsDocTags';
+import { findTag, getTagComment, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import * as ts from '../typescript';
 import { makeParameter } from './Members';
 
 export let _recordCreation = 0;
@@ -362,7 +362,7 @@ export function visitDiscriminatedUnionCreate(
         state.context.types.getDeclarations(state.context.types.getAliasSymbol(unionType)!)![0],
         JsDocTag.discriminated
     )!;
-    const values = (tag.comment as string).split(' ');
+    const values = getTagComment(tag)!.split(' ');
     const discriminatorField = values[0];
 
     const discriminatorProp = expression.properties.find(

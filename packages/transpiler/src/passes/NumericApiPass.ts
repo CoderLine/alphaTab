@@ -1,7 +1,7 @@
-import ts from '@typescript/typescript6';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { NumericTypeNodes } from '../numeric/NumericTypeNodes';
+import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -81,9 +81,13 @@ export class NumericApiPass implements IrPass {
         } else if (ts.isFunctionLike(tsNode)) {
             typeNodes.push(tsNode.type);
             for (const p of tsNode.parameters) {
-                typeNodes.push(p.type);
+                typeNodes.push((p as ts.ParameterDeclaration).type);
             }
-        } else if (ts.isPropertyDeclaration(tsNode) || ts.isPropertySignature(tsNode) || ts.isParameter(tsNode)) {
+        } else if (
+            ts.isPropertyDeclaration(tsNode) ||
+            ts.isPropertySignatureDeclaration(tsNode) ||
+            ts.isParameterDeclaration(tsNode)
+        ) {
             typeNodes.push(tsNode.type);
         }
         if (typeNodes.some(t => NumericTypeNodes.containsFamilyType(types, t))) {

@@ -1,8 +1,8 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import type * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { createLazyTypeRef } from '../TransformerHelpers';
+import * as ts from '../typescript';
 
 export const _bitwiseAssignmentOperators = new Map<ts.SyntaxKind, string>([
     [ts.SyntaxKind.BarBarEqualsToken, '||'],

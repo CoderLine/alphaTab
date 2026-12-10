@@ -1,10 +1,10 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, getVisibility, shouldSkip, visitDocumentationAttributes } from '../TransformerHelpers';
 import type TypeQueries from '../TypeQueries';
+import * as ts from '../typescript';
 import { visitInterfaceElement, visitMethodParameter } from './Members';
 import { visitDiscriminatedUnion, visitRecordDeclaration } from './RecordDecls';
 
@@ -149,7 +149,7 @@ export function visitInterfaceDeclaration(state: AstTransformer, node: ts.Interf
         return;
     }
 
-    let extendsClauses: ts.ExpressionWithTypeArguments[] = [];
+    let extendsClauses: ts.HeritageClauseElement[] = [];
 
     if (node.heritageClauses) {
         for (const c of node.heritageClauses) {
@@ -240,13 +240,13 @@ export function visitClassDeclaration(
     _additionalNestedNonExportsDeclarations?: ts.Declaration[],
     globalStatements?: ts.Statement[]
 ) {
-    let extendsClause: ts.ExpressionWithTypeArguments | null = null;
-    let implementsClauses: ts.ExpressionWithTypeArguments[] = [];
+    let extendsClause: ts.HeritageClauseElement | null = null;
+    let implementsClauses: ts.HeritageClauseElement[] = [];
 
     if (node.heritageClauses) {
         for (const c of node.heritageClauses) {
             if (c.token === ts.SyntaxKind.ExtendsKeyword) {
-                extendsClause = c.types[0];
+                extendsClause = c.types[0] ?? null;
             }
             if (c.token === ts.SyntaxKind.ImplementsKeyword) {
                 implementsClauses = c.types.slice();
@@ -280,7 +280,7 @@ export function visitClassDeclaration(
     }
 
     if (extendsClause) {
-        const ex = extendsClause as ts.ExpressionWithTypeArguments;
+        const ex = extendsClause as ts.HeritageClauseElement;
         const baseClass = createLazyTypeRef(state.context, csClass, ex);
         if (ex.typeArguments) {
             baseClass.typeArguments = ex.typeArguments.map(a => createLazyTypeRef(state.context, csClass, a));
@@ -425,15 +425,16 @@ function commentPartsOfDeclarations(declarations: readonly ts.Declaration[]): Do
             const inheritDoc = ts.isJSDoc(jsDoc)
                 ? jsDoc.tags?.find(
                       t =>
-                          t.kind === ts.SyntaxKind.JSDocTag &&
+                          t.kind === ts.SyntaxKind.JSDocUnknownTag &&
                           (t.tagName.text === 'inheritDoc' || t.tagName.text === 'inheritdoc')
                   )
                 : undefined;
-            if ((jsDoc.comment === undefined && !inheritDoc) || isTypedefOnlyJSDoc(jsDoc)) {
+            const hasComment = !!jsDoc.comment && jsDoc.comment.length > 0;
+            if ((!hasComment && !inheritDoc) || isTypedefOnlyJSDoc(jsDoc)) {
                 continue;
             }
-            let parts = jsDoc.comment ? commentParts(jsDoc.comment) : [];
-            if (inheritDoc?.comment) {
+            let parts = hasComment ? commentParts(jsDoc.comment!) : [];
+            if (inheritDoc?.comment && inheritDoc.comment.length > 0) {
                 parts = parts.concat(commentParts(inheritDoc.comment));
             }
             if (!lists.some(l => areIdenticalParts(l, parts))) {
@@ -454,15 +455,18 @@ function isTypedefOnlyJSDoc(jsDoc: ts.JSDoc | ts.JSDocTag): boolean {
     );
 }
 
-function commentParts(comment: string | ts.NodeArray<ts.JSDocComment>): DocPart[] {
-    if (typeof comment === 'string') {
-        return [{ kind: 'text', text: comment }];
-    }
-    return comment.map(c =>
+/** The parts of a comment, without trailing whitespace. */
+function commentParts(comment: ts.NodeArray<ts.JSDocComment>): DocPart[] {
+    const parts: DocPart[] = comment.map(c =>
         c.kind === ts.SyntaxKind.JSDocText
             ? { kind: 'text', text: c.text }
             : { kind: 'link', text: c.getSourceFile().text.substring(c.pos, c.end) }
     );
+    const last = parts[parts.length - 1];
+    if (last?.kind === 'text') {
+        last.text = last.text.trimEnd();
+    }
+    return parts;
 }
 
 function areIdenticalParts(a: readonly DocPart[], b: readonly DocPart[]): boolean {
@@ -485,9 +489,7 @@ function forEachBaseMember<T>(
     if (!owner) {
         return undefined;
     }
-    const isStatic =
-        ts.canHaveModifiers(declaration) &&
-        !!ts.getModifiers(declaration)?.some(m => m.kind === ts.SyntaxKind.StaticKeyword);
+    const isStatic = !!declaration.getModifiers()?.some(m => m.kind === ts.SyntaxKind.StaticKeyword);
     for (const baseTypeNode of baseTypeNodes(owner)) {
         const baseType = types.getTypeAtLocation(baseTypeNode);
         const baseSymbol = types.getSymbolOfType(baseType);
@@ -502,7 +504,7 @@ function forEachBaseMember<T>(
 }
 
 /** The `extends` types of an interface; the first `extends` type and the `implements` types of a class. */
-function baseTypeNodes(node: ts.Node): readonly ts.ExpressionWithTypeArguments[] {
+function baseTypeNodes(node: ts.Node): readonly ts.HeritageClauseElement[] {
     const clauseTypes = (clauses: ts.NodeArray<ts.HeritageClause> | undefined, token: ts.SyntaxKind) =>
         clauses?.find(c => c.token === token)?.types ?? [];
     if (ts.isInterfaceDeclaration(node)) {

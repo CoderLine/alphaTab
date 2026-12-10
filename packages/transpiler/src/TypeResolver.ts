@@ -1,11 +1,11 @@
-import ts from '@typescript/typescript6';
-import type TypeQueries from './TypeQueries';
 import type EmitterContextBase from './EmitterContextBase';
 import * as cs from './ir/Ir';
 import { primitiveTypeOfKind } from './numeric/NumericKind';
 import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
 import { NumericTypeNodes } from './numeric/NumericTypeNodes';
+import type TypeQueries from './TypeQueries';
 import { TsBuiltin } from './typeRegistry';
+import * as ts from './typescript';
 
 /**
  * Encapsulates the six-strategy `getTypeFromTsType` cascade that maps a
@@ -942,7 +942,7 @@ export default class TypeResolver {
                 undefined,
                 undefined,
                 undefined,
-                pDeclaration && ts.isParameter(pDeclaration) ? pDeclaration.type : undefined
+                pDeclaration && ts.isParameterDeclaration(pDeclaration) ? pDeclaration.type : undefined
             );
             if (!pType) {
                 this._ctx.addTsNodeDiagnostics(

@@ -1,8 +1,8 @@
-import ts from '@typescript/typescript6';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { IrNumericKinds } from '../numeric/IrNumericKinds';
 import { isInt32Family, NumericKind } from '../numeric/NumericKind';
+import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**

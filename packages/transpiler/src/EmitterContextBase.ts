@@ -1,6 +1,5 @@
 import path from 'node:path';
-import ts from '@typescript/typescript6';
-import { DiagnosticCategory } from 'typescript/sync';
+import { type API, DiagnosticCategory } from 'typescript/sync';
 import { fileNameToWrapperClassName, makeTypeName } from './casing';
 import { createDiagnostic, createFileDiagnostic, type TranspilerDiagnostic } from './Diagnostics';
 import GlobalTypeCache from './GlobalTypeCache';
@@ -14,6 +13,7 @@ import type { TargetStrategy } from './TargetStrategy';
 import TypeQueries from './TypeQueries';
 import TypeResolver from './TypeResolver';
 import { AlphaTabCore, TsBuiltin } from './typeRegistry';
+import * as ts from './typescript';
 
 /**
  * Shared state container for both C# and Kotlin emission. Holds program
@@ -353,7 +353,7 @@ export default class EmitterContextBase {
                 (ts.isModuleBlock(decl.parent) &&
                     decl.parent.parent &&
                     ts.isDeclarationStatement(decl.parent.parent) &&
-                    decl.parent.parent.name?.text === 'global'))
+                    (decl.parent.parent as ts.NamedDeclaration).name?.getText() === 'global'))
         ) {
             return true;
         }
@@ -542,7 +542,7 @@ export default class EmitterContextBase {
         if (node.tsNode) {
             this.addTsNodeDiagnostics(node.tsNode, message, category);
         } else {
-            this.addDiagnostic(createDiagnostic(message, category as number as DiagnosticCategory, 1));
+            this.addDiagnostic(createDiagnostic(message, category, 1));
         }
     }
 
@@ -552,16 +552,7 @@ export default class EmitterContextBase {
      */
     public addTsNodeDiagnostics(node: ts.Node, message: string, category: ts.DiagnosticCategory) {
         const file = this.findTsSourceFile(node);
-        this.addDiagnostic(
-            createFileDiagnostic(
-                file,
-                node.getStart(file),
-                node.getEnd(),
-                message,
-                category as number as DiagnosticCategory,
-                4000
-            )
-        );
+        this.addDiagnostic(createFileDiagnostic(file, node.getStart(file), node.getEnd(), message, category, 4000));
     }
 
     /** Diagnostics helper: walk parent chain to the enclosing `ts.SourceFile`. */
@@ -574,6 +565,7 @@ export default class EmitterContextBase {
     // #endregion Diagnostics
 
     public constructor(
+        api: API,
         program: ts.Program,
         public readonly srcOutDir: string,
         public readonly testOutDir: string,
@@ -582,7 +574,7 @@ export default class EmitterContextBase {
     ) {
         this._program = program;
         this.layout = layout ?? ProjectLayout.ofProgram(program);
-        this.types = new TypeQueries(program.getTypeChecker());
+        this.types = new TypeQueries(api, program.getProject().checker);
         this.globals = new GlobalTypeCache(this.types, program);
         this.symbols = new SymbolRegistry(this.types, node =>
             this.addNodeDiagnostics(node, 'Could not register symbol', ts.DiagnosticCategory.Error)
@@ -957,7 +949,8 @@ export default class EmitterContextBase {
         );
         if (overridden.length > 0) {
             const member =
-                this.types.getSymbolAtLocation(classElement) ?? this.types.getSymbolAtLocation(classElement.name!);
+                this.types.getSymbolAtLocation(classElement) ??
+                this.types.getSymbolAtLocation((classElement as ts.NamedDeclaration).name!);
             this.symbols.markOverride(member, overridden);
         }
 
@@ -981,7 +974,7 @@ export default class EmitterContextBase {
         this.collectOverriddenMembersByName(
             overriddenItems,
             classType,
-            classElement.name!.getText(),
+            (classElement as ts.NamedDeclaration).name!.getText(),
             includeOwnMembers,
             allowInterfaces
         );
@@ -995,7 +988,7 @@ export default class EmitterContextBase {
         includeOwnMembers: boolean = false,
         allowInterfaces: boolean = false
     ) {
-        const member = classType.members.find(m => m.name?.getText() === memberName);
+        const member = classType.members.find(m => (m as ts.NamedDeclaration).name?.getText() === memberName);
         if (includeOwnMembers && member) {
             overriddenItems.push(member);
         }
@@ -1004,7 +997,7 @@ export default class EmitterContextBase {
             for (const implementsClause of classType.heritageClauses) {
                 for (const typeSyntax of implementsClause.types) {
                     const declarations = this.types.getDeclarations(
-                        this.types.getSymbolOfType(this.types.getTypeFromTypeNode(typeSyntax))
+                        this.types.getSymbolOfType(this.types.getTypeAtLocation(typeSyntax))
                     );
                     if (declarations) {
                         for (const decl of declarations) {
@@ -1074,10 +1067,10 @@ export default class EmitterContextBase {
             !symbol ||
             !declaration ||
             !(
-                ts.isParameter(declaration) ||
+                ts.isParameterDeclaration(declaration) ||
                 ts.isVariableDeclaration(declaration) ||
                 ts.isPropertyDeclaration(declaration) ||
-                ts.isPropertySignature(declaration)
+                ts.isPropertySignatureDeclaration(declaration)
             )
         ) {
             return false;
@@ -1157,12 +1150,7 @@ export default class EmitterContextBase {
             (tsSymbol.flags & ts.SymbolFlags.EnumMember) !== 0 ||
             !!this.types
                 .getDeclarations(tsSymbol)
-                ?.find(
-                    d =>
-                        'modifiers' in d &&
-                        d.modifiers &&
-                        !!(d.modifiers as ts.NodeArray<ts.Modifier>).find(m => m.kind === ts.SyntaxKind.StaticKeyword)
-                )
+                ?.find(d => d.getModifiers()?.some(m => m.kind === ts.SyntaxKind.StaticKeyword))
         );
     }
 

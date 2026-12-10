@@ -1,9 +1,9 @@
-import type * as ts from '@typescript/typescript6';
 import { makeTypeName, toIdentifier, toPascalCase } from '../casing';
 import type EmitterContextBase from '../EmitterContextBase';
 import type * as cs from '../ir/Ir';
 import type { TargetStrategy } from '../TargetStrategy';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import type * as ts from '../typescript';
 import type KotlinEmitterContext from './KotlinEmitterContext';
 
 /**

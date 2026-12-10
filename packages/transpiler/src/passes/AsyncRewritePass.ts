@@ -1,8 +1,8 @@
-import ts from '@typescript/typescript6';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -142,7 +142,7 @@ export class AsyncRewritePass implements IrPass {
         const isSuspend =
             methodDeclaration &&
             ((methodDeclaration as ts.MethodDeclaration).modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) ||
-                (ts.isMethodSignature(methodDeclaration) && hasTag(methodDeclaration, JsDocTag.async)));
+                (ts.isMethodSignatureDeclaration(methodDeclaration) && hasTag(methodDeclaration, JsDocTag.async)));
 
         if (!isAwaited && isSuspend) {
             this._wrapInSuspendToDeferred(invocation, context);

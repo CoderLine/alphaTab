@@ -1,10 +1,10 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { NumericConversion } from '../numeric/NumericConversion';
 import { NumericKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode, shouldSkip } from '../TransformerHelpers';
+import * as ts from '../typescript';
 import { visitFunctionDeclaration } from './Functions';
 
 export function visitStatement(state: AstTransformer, parent: cs.Node, s: ts.Statement): cs.Statement | null {
@@ -195,10 +195,9 @@ export function visitVariableDeclaration(
         variableStatement.type = createVarTypeNode(variableStatement, s.type ?? s);
         variableStatement.deconstructNames = [];
         for (const el of s.name.elements) {
-            if (ts.isOmittedExpression(el)) {
-                variableStatement.deconstructNames.push('_');
-            } else if (ts.isBindingElement(el)) {
-                variableStatement.deconstructNames.push((el.name as ts.Identifier).text);
+            // a hole (`[, b]`) is a binding element without a name
+            if (ts.isBindingElement(el)) {
+                variableStatement.deconstructNames.push(el.name ? (el.name as ts.Identifier).text : '_');
             }
         }
 

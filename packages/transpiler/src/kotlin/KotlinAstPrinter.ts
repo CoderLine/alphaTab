@@ -1,8 +1,8 @@
-import * as ts from '@typescript/typescript6';
 import AstPrinterBase from '../AstPrinterBase';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import { KotlinCollectionNames } from './KotlinCollectionNames';
 
 export default class KotlinAstPrinter extends AstPrinterBase {

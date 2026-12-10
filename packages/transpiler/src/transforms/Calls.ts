@@ -1,4 +1,3 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
@@ -8,6 +7,7 @@ import { NumericKindAnalysis } from '../numeric/NumericKindAnalysis';
 import { NumericTypeNodes } from '../numeric/NumericTypeNodes';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import * as ts from '../typescript';
 import {
     buildNumberFromString,
     getDeclarationOrAssignmentType,
@@ -416,7 +416,7 @@ export function visitPropertyAccessExpression(
         if (!parentSymbol) {
             const propertyDeclaration = state.context.types
                 .getDeclarations(memberAccess.tsSymbol)
-                ?.find(d => ts.isPropertyDeclaration(d) || ts.isPropertySignature(d));
+                ?.find(d => ts.isPropertyDeclaration(d) || ts.isPropertySignatureDeclaration(d));
             if (propertyDeclaration) {
                 parentSymbol =
                     propertyDeclaration.parent &&

@@ -1,8 +1,8 @@
-import ts from '@typescript/typescript6';
 import type EmitterContextBase from './EmitterContextBase';
 import * as cs from './ir/Ir';
-import { findAllTags, hasTag, JsDocTag } from './jsDocTags';
+import { findAllTags, getDeprecatedTag, getTagComment, hasTag, JsDocTag } from './jsDocTags';
 import { NumericTypeNodes } from './numeric/NumericTypeNodes';
+import * as ts from './typescript';
 
 export function createLazyTypeRef(
     context: EmitterContextBase,
@@ -68,7 +68,7 @@ export function shouldSkip(node: ts.Node, checkComments: boolean, targetTag: str
     }
     const tags = findAllTags(node, JsDocTag.target);
     if (tags.length > 0) {
-        return !tags.find(t => t.comment === targetTag);
+        return !tags.find(t => getTagComment(t) === targetTag);
     }
     return false;
 }
@@ -101,8 +101,9 @@ export function mapVisibility(context: EmitterContextBase, node: ts.Node, fallba
     if (context.isInternal(node)) {
         return cs.Visibility.Internal;
     }
-    if ('modifiers' in node && node.modifiers) {
-        for (const m of node.modifiers as ts.NodeArray<ts.Modifier>) {
+    const modifiers = node.getModifiers();
+    if (modifiers) {
+        for (const m of modifiers) {
             switch (m.kind) {
                 case ts.SyntaxKind.PublicKeyword:
                     return cs.Visibility.Public;
@@ -122,7 +123,7 @@ export function visitDocumentationAttributes(
     a: cs.AttributedElement,
     node: ts.Node
 ): void {
-    const deprecated = ts.getJSDocDeprecatedTag(node);
+    const deprecated = getDeprecatedTag(node);
     if (deprecated) {
         a.attributes ??= [];
         a.attributes.push({
@@ -143,31 +144,27 @@ export function visitDocumentationAttributes(
     }
 }
 
-function _jsDocToString(
-    comment: string | ts.NodeArray<ts.JSDocComment> | ts.JSDocComment | ts.EntityName | ts.JSDocMemberName | undefined
-): string {
+function _jsDocToString(comment: ts.NodeArray<ts.JSDocComment> | ts.JSDocComment | ts.EntityName | undefined): string {
     switch (typeof comment) {
-        case 'string':
-            return comment;
         case 'undefined':
             return '';
         default:
-            if ('kind' in comment) {
-                switch (comment.kind) {
+            if (!Array.isArray(comment)) {
+                const node = comment as ts.JSDocComment | ts.EntityName;
+                switch (node.kind) {
                     case ts.SyntaxKind.Identifier:
-                        return comment.text;
+                        return node.text;
                     case ts.SyntaxKind.QualifiedName:
-                    case ts.SyntaxKind.JSDocMemberName:
-                        return `${_jsDocToString(comment.left)}.${_jsDocToString(comment.right)}`;
+                        return `${_jsDocToString(node.left)}.${_jsDocToString(node.right as ts.Identifier)}`;
                     case ts.SyntaxKind.JSDocText:
-                        return comment.text;
+                        return node.text;
                     case ts.SyntaxKind.JSDocLink:
                     case ts.SyntaxKind.JSDocLinkCode:
                     case ts.SyntaxKind.JSDocLinkPlain:
-                        return comment.text || _jsDocToString(comment.name);
+                        return node.text || _jsDocToString(node.name as ts.EntityName | undefined);
                 }
             }
-            return comment.map(v => _jsDocToString(v)).join('');
+            return (comment as ts.NodeArray<ts.JSDocComment>).map(v => _jsDocToString(v)).join('');
     }
 }
 

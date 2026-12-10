@@ -1,9 +1,9 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import { makeMemberAccess } from './ExprHelpers';
 import { makeParameter, visitTopLevelFunctionDeclaration } from './Members';
 

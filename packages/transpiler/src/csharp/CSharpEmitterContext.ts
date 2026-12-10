@@ -1,6 +1,6 @@
-import ts from '@typescript/typescript6';
 import EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
+import * as ts from '../typescript';
 
 /**
  * C#-specific emitter context: holds whole-program facts only the C#

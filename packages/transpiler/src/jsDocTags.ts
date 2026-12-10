@@ -1,4 +1,4 @@
-import ts from '@typescript/typescript6';
+import * as ts from './typescript';
 
 /**
  * Canonical names of JSDoc tags the transpiler treats as semantic directives.
@@ -47,16 +47,14 @@ export function findAllTags(node: ts.Node, name: string): ts.JSDocTag[] {
     return ts.getJSDocTags(node).filter(t => t.tagName.text === name);
 }
 
-/**
- * The free-text comment that follows a tag, or undefined if there is none.
- * Returns a string regardless of TS's union (it returns string | NodeArray | undefined).
- */
+/** The free-text comment that follows a tag, or undefined if there is none. */
 export function getTagComment(tag: ts.JSDocTag): string | undefined {
-    const c = tag.comment;
-    if (c === undefined) {
-        return undefined;
-    }
-    return typeof c === 'string' ? c : ts.getTextOfJSDocComment(c);
+    return tag.comment === undefined ? undefined : ts.getTextOfJSDocComment(tag.comment);
+}
+
+/** The first `@deprecated` tag of a node, or undefined. */
+export function getDeprecatedTag(node: ts.Node): ts.JSDocDeprecatedTag | undefined {
+    return ts.getJSDocTags(node).find(ts.isJSDocDeprecatedTag);
 }
 
 /**

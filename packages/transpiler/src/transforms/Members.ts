@@ -1,8 +1,7 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
-import { hasTag, JsDocTag } from '../jsDocTags';
+import { getDeprecatedTag, hasTag, JsDocTag } from '../jsDocTags';
 import {
     createLazyTypeRef,
     getVisibility,
@@ -10,6 +9,7 @@ import {
     shouldSkip,
     visitDocumentationAttributes
 } from '../TransformerHelpers';
+import * as ts from '../typescript';
 import { visitDocumentation, visitTypeParameterDeclaration } from './Declarations';
 
 export function visitPropertyDeclaration(
@@ -76,7 +76,7 @@ export function visitPropertyDeclaration(
         state.declarationOrAssignmentTypeStack.push(type);
         csProperty.initializer = state.visitExpression(csProperty, classElement.initializer) ?? undefined;
         state.declarationOrAssignmentTypeStack.pop();
-    } else if (classElement.exclamationToken) {
+    } else if (classElement.postfixToken?.kind === ts.SyntaxKind.ExclamationToken) {
         if (state.context.isValueType(type)) {
             const isBool =
                 (type.flags & ts.TypeFlags.Boolean) !== 0 || (type.flags & ts.TypeFlags.BooleanLiteral) !== 0;
@@ -200,7 +200,7 @@ export function visitMethodDeclaration(
 export function visitMethodSignature(
     state: AstTransformer,
     parent: cs.ClassDeclaration | cs.InterfaceDeclaration,
-    classElement: ts.MethodSignature
+    classElement: ts.MethodSignatureDeclaration
 ): cs.MethodDeclaration {
     const signature = state.context.types.getSignatureFromDeclaration(classElement);
     const returnType = state.context.types.getReturnTypeOfSignature(signature!);
@@ -342,7 +342,7 @@ function visitAccessorDocumentation(
     property.documentation ??= visitDocumentation(state, accessor.name);
 
     const firstAccessor = property.tsNode;
-    if (firstAccessor === accessor || !firstAccessor || !ts.getJSDocDeprecatedTag(firstAccessor)) {
+    if (firstAccessor === accessor || !firstAccessor || !getDeprecatedTag(firstAccessor)) {
         visitDocumentationAttributes(state.context, state.attributeNames, property, accessor);
     }
 }
@@ -641,7 +641,7 @@ export function makeParameter(
 export function visitPropertySignature(
     state: AstTransformer,
     parent: cs.ClassDeclaration | cs.InterfaceDeclaration,
-    classElement: ts.PropertySignature
+    classElement: ts.PropertySignatureDeclaration
 ) {
     const overridden = state.context.getOverriddenMembers(
         classElement.parent as ts.ClassDeclaration | ts.InterfaceDeclaration,
@@ -701,7 +701,7 @@ export function visitInterfaceElement(
     parent: cs.InterfaceDeclaration,
     classElement: ts.TypeElement
 ) {
-    if (ts.isMethodSignature(classElement) || ts.isPropertySignature(classElement)) {
+    if (ts.isMethodSignatureDeclaration(classElement) || ts.isPropertySignatureDeclaration(classElement)) {
         // Go through the registry so language-specific wraps (e.g. the
         // Kotlin @async → isAsync handler) fire on interface members.
         state.visit(parent as unknown as cs.Node, classElement);
@@ -736,7 +736,7 @@ export function applyMethodOverride(
 
             if (ts.isMethodDeclaration(o)) {
                 typeNode = o.type;
-            } else if (ts.isMethodSignature(o)) {
+            } else if (ts.isMethodSignatureDeclaration(o)) {
                 typeNode = o.type;
             }
 
@@ -753,7 +753,11 @@ export function applyMethodOverride(
 export function applyPropertyOverride(
     state: AstTransformer,
     csProperty: cs.PropertyDeclaration,
-    classElement: ts.PropertyDeclaration | ts.GetAccessorDeclaration | ts.SetAccessorDeclaration | ts.PropertySignature
+    classElement:
+        | ts.PropertyDeclaration
+        | ts.GetAccessorDeclaration
+        | ts.SetAccessorDeclaration
+        | ts.PropertySignatureDeclaration
 ) {
     const overrides = state.context.markOverride(classElement);
     if (overrides.length > 0) {
@@ -775,7 +779,7 @@ export function applyPropertyOverride(
             } else if (ts.isPropertyDeclaration(o)) {
                 type = state.context.types.getTypeAtLocation(o);
                 typeNode = o.type;
-            } else if (ts.isPropertySignature(o)) {
+            } else if (ts.isPropertySignatureDeclaration(o)) {
                 type = state.context.types.getTypeAtLocation(o);
                 typeNode = o.type;
             }

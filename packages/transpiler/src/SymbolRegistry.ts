@@ -1,6 +1,6 @@
-import ts from '@typescript/typescript6';
-import type TypeQueries from './TypeQueries';
 import * as cs from './ir/Ir';
+import type TypeQueries from './TypeQueries';
+import * as ts from './typescript';
 
 type SymbolKey = string;
 
@@ -149,7 +149,8 @@ export default class SymbolRegistry {
     ): void {
         this.virtualSymbols.set(this.keyOf(member), true);
         for (const s of overridden) {
-            const overriddenMember = this._types.getSymbolAtLocation(s) ?? this._types.getSymbolAtLocation(s.name!);
+            const overriddenMember =
+                this._types.getSymbolAtLocation(s) ?? this._types.getSymbolAtLocation((s as ts.NamedDeclaration).name!);
             this.virtualSymbols.set(this.keyOf(overriddenMember), true);
         }
     }

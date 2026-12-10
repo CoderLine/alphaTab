@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from '@typescript/typescript6';
 import type { TranspilerDiagnostic } from './Diagnostics';
 import type EmitterContextBase from './EmitterContextBase';
 import * as cs from './ir/Ir';
@@ -39,7 +38,7 @@ export default abstract class AstPrinterBase {
         if (txt) {
             this.write(txt);
         }
-        this.write(ts.sys.newLine);
+        this.write('\n');
         this._isStartOfLine = true;
     }
 

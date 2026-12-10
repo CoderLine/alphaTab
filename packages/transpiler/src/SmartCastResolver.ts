@@ -1,6 +1,6 @@
-import ts from '@typescript/typescript6';
-import type TypeQueries from './TypeQueries';
 import type EmitterContextBase from './EmitterContextBase';
+import type TypeQueries from './TypeQueries';
+import * as ts from './typescript';
 
 /**
  * Encapsulates the family of "smart cast" predicates that the transformer

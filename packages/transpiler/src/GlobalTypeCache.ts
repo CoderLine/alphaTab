@@ -1,5 +1,5 @@
-import ts from '@typescript/typescript6';
 import type TypeQueries from './TypeQueries';
+import * as ts from './typescript';
 
 /**
  * Sentinel for "looked up, not found". Distinct from `undefined`
@@ -48,23 +48,18 @@ export default class GlobalTypeCache {
      * the lookup location for `resolveName`. The choice is arbitrary
      * (`resolveName` walks the global scope chain from any source
      * file) but a real file must exist for the call to succeed. Cached
-     * after the first lookup so we don't re-scan `getSourceFiles()`.
+     * after the first lookup.
      */
     private _location(): ts.SourceFile | undefined {
         if (this._lookupLocation === undefined) {
-            this._lookupLocation =
-                this._program.getSourceFiles().find(f => !f.isDeclarationFile) ?? this._program.getSourceFiles()[0];
+            const fileNames = this._program.getSourceFileNames();
+            const fileName = fileNames.find(f => !f.endsWith('.d.ts')) ?? fileNames[0];
+            this._lookupLocation = fileName ? this._program.getSourceFile(fileName) : undefined;
         }
         return this._lookupLocation;
     }
 
-    /**
-     * Resolve a global type by name via `resolveName`. The
-     * `getGlobal*Type` accessors return `undefined` in this checker
-     * configuration even though the symbols exist; `resolveName` works
-     * where they don't. This is also the documented public-API
-     * workaround in §7.3 of `docs/type-resolution-rethink.md`.
-     */
+    /** The declared type of the global type named `name`, resolved from the global scope. */
     private _resolveGlobalByName(name: string): ts.Type | undefined {
         const location = this._location();
         if (!location) {
@@ -79,52 +74,49 @@ export default class GlobalTypeCache {
 
     public get promiseType(): ts.Type | undefined {
         if (this._promise === undefined) {
-            this._promise = this._types.getGlobalType('Promise') ?? this._resolveGlobalByName('Promise') ?? MISSING;
+            this._promise = this._resolveGlobalByName('Promise') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._promise);
     }
 
     public get promiseLikeType(): ts.Type | undefined {
         if (this._promiseLike === undefined) {
-            this._promiseLike =
-                this._types.getGlobalType('PromiseLike') ?? this._resolveGlobalByName('PromiseLike') ?? MISSING;
+            this._promiseLike = this._resolveGlobalByName('PromiseLike') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._promiseLike);
     }
 
     public get iterableType(): ts.Type | undefined {
         if (this._iterable === undefined) {
-            this._iterable = this._types.getGlobalType('Iterable') ?? this._resolveGlobalByName('Iterable') ?? MISSING;
+            this._iterable = this._resolveGlobalByName('Iterable') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._iterable);
     }
 
     public get iteratorType(): ts.Type | undefined {
         if (this._iterator === undefined) {
-            this._iterator = this._types.getGlobalType('Iterator') ?? this._resolveGlobalByName('Iterator') ?? MISSING;
+            this._iterator = this._resolveGlobalByName('Iterator') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._iterator);
     }
 
     public get generatorType(): ts.Type | undefined {
         if (this._generator === undefined) {
-            this._generator =
-                this._types.getGlobalType('Generator') ?? this._resolveGlobalByName('Generator') ?? MISSING;
+            this._generator = this._resolveGlobalByName('Generator') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._generator);
     }
 
     public get arrayLikeType(): ts.Type | undefined {
         if (this._arrayLike === undefined) {
-            this._arrayLike =
-                this._types.getGlobalType('ArrayLike') ?? this._resolveGlobalByName('ArrayLike') ?? MISSING;
+            this._arrayLike = this._resolveGlobalByName('ArrayLike') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._arrayLike);
     }
 
     /**
      * The checker's intrinsic `number` type. Public on the
-     * `ts.TypeChecker` surface since TS 4.3, but cached here for
+     * `ts.Checker` surface since TS 4.3, but cached here for
      * parity with the global lookups so all built-in-type access
      * flows through one place.
      */

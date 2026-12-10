@@ -3,8 +3,8 @@
  * rejected by readers of other generator output.
  */
 
-import ts from '@typescript/typescript6';
-import { generateFile } from './EmitterBase';
+import type { Emitter } from '@coderline/alphatab-transpiler/src/TranspilerBase';
+import { createGeneratorContext, generateFile, markedDeclarations } from './EmitterBase';
 import { primaryJsonName, printTypeNode, serializedFields } from './Serializer.common';
 import { buildTypeSchema } from './TypeSchema';
 
@@ -20,21 +20,14 @@ function hash(text: string): number {
     return h;
 }
 
-export default function emit(program: ts.Program) {
+const emit: Emitter['emit'] = (program, _diagnostics, layout, api) => {
+    const context = createGeneratorContext(program, api, layout.projectDir);
     const classes: string[] = [];
-    for (const file of program.getRootFileNames()) {
-        const sourceFile = program.getSourceFile(file)!;
-        for (const stmt of sourceFile.statements) {
-            if (
-                (ts.isClassDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) &&
-                ts.getJSDocTags(stmt).some(t => t.tagName.text === 'json')
-            ) {
-                const fields = serializedFields(buildTypeSchema(program, stmt)).map(
-                    p => `${primaryJsonName(p)}:${printTypeNode(p.type)}`
-                );
-                classes.push(`${stmt.name!.text}{${fields.join(',')}}`);
-            }
-        }
+    for (const declaration of markedDeclarations(program, 'json')) {
+        const fields = serializedFields(buildTypeSchema(context, declaration)).map(
+            p => `${primaryJsonName(p)}:${printTypeNode(api, p.type)}`
+        );
+        classes.push(`${declaration.name!.text}{${fields.join(',')}}`);
     }
     classes.sort();
 
@@ -50,9 +43,6 @@ export class SerializerSchema {
     public static readonly fingerprint: number = 0x${hash(classes.join(';')).toString(16).padStart(8, '0')};
 }
 `;
-    generateFile(
-        program,
-        ts.createSourceFile('SerializerSchema.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS),
-        'SerializerSchema.ts'
-    );
-}
+    generateFile(context, source, 'SerializerSchema.ts');
+};
+export default emit;

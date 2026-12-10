@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import { toIdentifier } from '../casing';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, mapVisibility, shouldSkip } from '../TransformerHelpers';
+import * as ts from '../typescript';
 import { makeParameter } from './Members';
 
 export function visitTestClass(state: AstTransformer, d: ts.CallExpression, registerInNamespace: boolean = true) {

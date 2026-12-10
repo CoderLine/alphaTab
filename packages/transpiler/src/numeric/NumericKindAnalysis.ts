@@ -1,6 +1,6 @@
-import ts from '@typescript/typescript6';
-import type TypeQueries from '../TypeQueries';
 import type EmitterContextBase from '../EmitterContextBase';
+import type TypeQueries from '../TypeQueries';
+import * as ts from '../typescript';
 import { isInt32Family, isNarrowInteger, isUnsignedInteger, NumericKind } from './NumericKind';
 import { NumericTypeNodes } from './NumericTypeNodes';
 
@@ -457,7 +457,9 @@ export class NumericKindAnalysis {
         const node = NumericKindAnalysis._outermostParenthesized(expression);
         const parent = node.parent;
         if (
-            (ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent) || ts.isParameter(parent)) &&
+            (ts.isVariableDeclaration(parent) ||
+                ts.isPropertyDeclaration(parent) ||
+                ts.isParameterDeclaration(parent)) &&
             parent.initializer === node
         ) {
             return this.declaredKindOf(parent);
@@ -528,7 +530,7 @@ export class NumericKindAnalysis {
             return NumericKind.Int32;
         }
         if (ts.isPropertyAssignment(parent) && parent.initializer === node) {
-            const contextual = this._types.getContextualType(parent.parent);
+            const contextual = this._types.getContextualType(parent.parent as ts.Expression);
             const property =
                 contextual && ts.isIdentifier(parent.name)
                     ? this._types.getPropertyOfType(contextual, parent.name.text)
@@ -586,7 +588,9 @@ export class NumericKindAnalysis {
         const node = NumericKindAnalysis._outermostParenthesized(expression);
         const parent = node.parent;
         if (
-            (ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent) || ts.isParameter(parent)) &&
+            (ts.isVariableDeclaration(parent) ||
+                ts.isPropertyDeclaration(parent) ||
+                ts.isParameterDeclaration(parent)) &&
             parent.initializer === node
         ) {
             return this.writtenTypeNodeOf(parent);
@@ -866,7 +870,7 @@ export class NumericKindAnalysis {
         if (ts.isParenthesizedExpression(expression) || ts.isNonNullExpression(expression)) {
             return this.familyKindOf(expression.expression);
         }
-        if (ts.isAsExpression(expression) || ts.isTypeAssertionExpression(expression)) {
+        if (ts.isAsExpression(expression) || ts.isTypeAssertion(expression)) {
             return NumericTypeNodes.kindOf(this._types, expression.type);
         }
         if (ts.isIdentifier(expression) || ts.isPropertyAccessExpression(expression)) {
@@ -1168,13 +1172,13 @@ export class NumericKindAnalysis {
             return written;
         }
         if (
-            ts.isParameter(declaration) &&
+            ts.isParameterDeclaration(declaration) &&
             (ts.isArrowFunction(declaration.parent) || ts.isFunctionExpression(declaration.parent))
         ) {
             const signature = this._contextualSignature(declaration.parent);
             const index = declaration.parent.parameters.indexOf(declaration);
             const contextual = this._types.getValueDeclaration(this._types.getSignatureParameters(signature)?.[index]);
-            return contextual && ts.isParameter(contextual) ? contextual.type : undefined;
+            return contextual && ts.isParameterDeclaration(contextual) ? contextual.type : undefined;
         }
         if (ts.isArrowFunction(declaration) || ts.isFunctionExpression(declaration)) {
             const contextual = this._types.getSignatureDeclaration(this._contextualSignature(declaration));
@@ -1232,7 +1236,7 @@ export class NumericKindAnalysis {
         }
         if (ts.isNewExpression(inner)) {
             return inner.typeArguments && ts.isIdentifier(inner.expression)
-                ? ts.factory.createTypeReferenceNode(inner.expression.text, inner.typeArguments)
+                ? ts.factory.createTypeReferenceNode(inner.expression, inner.typeArguments)
                 : undefined;
         }
         if (ts.isCallExpression(inner)) {
@@ -1313,7 +1317,7 @@ export class NumericKindAnalysis {
         }
         const ownTypeParameters =
             owner === signature || (ts.isNewExpression(call) && ts.isClassDeclaration(owner))
-                ? owner.typeParameters
+                ? (owner as ts.SignatureDeclaration | ts.ClassDeclaration).typeParameters
                 : undefined;
         if (ownTypeParameters) {
             const position = ownTypeParameters.indexOf(typeParameter);
@@ -1616,9 +1620,9 @@ export class NumericKindAnalysis {
             if (ts.isVariableDeclaration(node) && NumericKindAnalysis._enclosingFunction(node) === fn) {
                 locals.push(node);
             }
-            ts.forEachChild(node, collect);
+            node.forEachChild(collect);
         };
-        ts.forEachChild(fn, collect);
+        fn.forEachChild(collect);
 
         for (const local of locals) {
             this._declarationKinds.set(local, this._slotKind(local));
@@ -1729,9 +1733,9 @@ export class NumericKindAnalysis {
             }
             const closure =
                 inClosure || ts.isFunctionLike(node) || ts.isClassLike(node) || ts.isClassStaticBlockDeclaration(node);
-            ts.forEachChild(node, child => visit(child, closure));
+            node.forEachChild(child => visit(child, closure));
         };
-        ts.forEachChild(loop, child => visit(child, false));
+        loop.forEachChild(child => visit(child, false));
         return qualifies ? updates : null;
     }
 
@@ -1824,9 +1828,9 @@ export class NumericKindAnalysis {
     private static _isSlotDeclaration(declaration: ts.Declaration): boolean {
         return (
             ts.isVariableDeclaration(declaration) ||
-            ts.isParameter(declaration) ||
+            ts.isParameterDeclaration(declaration) ||
             ts.isPropertyDeclaration(declaration) ||
-            ts.isPropertySignature(declaration)
+            ts.isPropertySignatureDeclaration(declaration)
         );
     }
 

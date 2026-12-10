@@ -1,18 +1,18 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
-import { findTag, hasTag, JsDocTag } from '../jsDocTags';
+import { findTag, getTagComment, hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, getVisibility, shouldSkip, visitDocumentationAttributes } from '../TransformerHelpers';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import { visitDocumentation, visitTypeParameterDeclaration } from './Declarations';
 import { applyPropertyOverride } from './Members';
 
 export function visitRecordDeclaration(state: AstTransformer, node: ts.InterfaceDeclaration | ts.TypeAliasDeclaration) {
     let members: ts.TypeElement[] = [];
 
-    let baseClass: ts.ExpressionWithTypeArguments | undefined;
-    const interfaces: ts.ExpressionWithTypeArguments[] = [];
+    let baseClass: ts.HeritageClauseElement | undefined;
+    const interfaces: ts.HeritageClauseElement[] = [];
 
     if (ts.isInterfaceDeclaration(node)) {
         const named = new Map<string, ts.TypeElement>();
@@ -98,18 +98,21 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
     csClass.interfaces.push(csf.typeReference(csClass, state.context.makeTypeName(AlphaTabCore.recordInterface)));
 
     if (!csClass.skipEmit) {
-        const allRecordMembers: ts.PropertySignature[] = [];
-        const ownRecordMembers: ts.PropertySignature[] = [];
-        const parentRecordMembers: ts.PropertySignature[] = [];
+        const allRecordMembers: ts.PropertySignatureDeclaration[] = [];
+        const ownRecordMembers: ts.PropertySignatureDeclaration[] = [];
+        const parentRecordMembers: ts.PropertySignatureDeclaration[] = [];
         const interfaceSymbols = new Set(
             interfaces.map(i => state.context.types.getSymbolOfType(state.context.types.getTypeAtLocation(i)))
         );
         for (const m of members) {
-            if (ts.isPropertySignature(m)) {
+            if (ts.isPropertySignatureDeclaration(m)) {
                 const type = state.context.types.getTypeAtLocation(m);
                 const containedSymbol = state.context.types.getSymbolAtLocation((m.parent as any).name ?? m.parent)!;
                 allRecordMembers.push(m);
-                if (m.parent === node || (!state.context.isRecord(m.parent) && interfaceSymbols.has(containedSymbol))) {
+                if (
+                    m.parent === node ||
+                    (!state.context.isRecord(m.parent as ts.Declaration) && interfaceSymbols.has(containedSymbol))
+                ) {
                     const csProperty: cs.PropertyDeclaration = {
                         parent: csClass,
                         nodeType: cs.SyntaxKind.PropertyDeclaration,
@@ -177,7 +180,7 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
                 params: false,
                 isOptional: false
             };
-            if (p.questionToken !== undefined) {
+            if (p.postfixToken?.kind === ts.SyntaxKind.QuestionToken) {
                 csParameter.isOptional = true;
                 csParameter.initializer = {
                     parent: csParameter,
@@ -231,7 +234,7 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
 
 export function visitDiscriminatedUnion(state: AstTransformer, node: ts.TypeAliasDeclaration) {
     const tag = findTag(node, JsDocTag.discriminated)!;
-    const values = (tag.comment as string).split(' ');
+    const values = getTagComment(tag)!.split(' ');
     const discriminatorField = values[0];
     const discriminatorValuePrefix = values[1];
 
@@ -504,8 +507,9 @@ export function _collectMembers(
     }
 
     for (const m of type.members) {
-        if (!members.has(m.name!.getText())) {
-            members.set(m.name!.getText(), m);
+        const name = (m as ts.NamedDeclaration).name!.getText();
+        if (!members.has(name)) {
+            members.set(name, m);
         }
     }
 }

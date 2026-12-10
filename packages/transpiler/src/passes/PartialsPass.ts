@@ -3,6 +3,7 @@ import * as cs from '../ir/Ir';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import type KotlinEmitterContext from '../kotlin/KotlinEmitterContext';
 import type TypeQueries from '../TypeQueries';
+import type * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -93,7 +94,7 @@ export class PartialsPass implements IrPass {
         }
     }
 
-    private _isSymbolPartial(types: TypeQueries, tsSymbol: import('@typescript/typescript6').Symbol): boolean {
+    private _isSymbolPartial(types: TypeQueries, tsSymbol: ts.Symbol): boolean {
         const valueDeclaration = types.getValueDeclaration(tsSymbol);
         if (!valueDeclaration) {
             return false;

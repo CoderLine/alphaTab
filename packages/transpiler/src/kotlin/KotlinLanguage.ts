@@ -1,5 +1,4 @@
 import path from 'node:path';
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import type { LanguageDescriptor } from '../AstTransformer';
 import { CSharpLanguage } from '../csharp/CSharpLanguage';
@@ -13,6 +12,7 @@ import { NumericKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode } from '../TransformerHelpers';
 import { getFamilyMapTypes, getNarrowingFilterTypes } from '../transforms/Calls';
 import * as Members from '../transforms/Members';
+import * as ts from '../typescript';
 
 export const KotlinLanguage: LanguageDescriptor = {
     fileExtension: '.kt',
@@ -110,9 +110,7 @@ export const KotlinLanguage: LanguageDescriptor = {
                 cs.isBinaryExpression(bin) &&
                 (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
                     node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken) &&
-                t.currentClassElement?.name &&
-                ts.isIdentifier(t.currentClassElement.name) &&
-                t.currentClassElement.name.text === 'equals' &&
+                (t.currentClassElement as ts.NamedDeclaration | undefined)?.name?.getText() === 'equals' &&
                 (node.left.kind === ts.SyntaxKind.ThisKeyword || node.right.kind === ts.SyntaxKind.ThisKeyword)
             ) {
                 (bin as cs.BinaryExpression).operator = '===';
@@ -233,7 +231,7 @@ export const KotlinLanguage: LanguageDescriptor = {
                 : null;
 
             const valueDeclaration = t.context.types.getValueDeclaration(identifier?.tsSymbol);
-            if (identifier && valueDeclaration && ts.isParameter(valueDeclaration)) {
+            if (identifier && valueDeclaration && ts.isParameterDeclaration(valueDeclaration)) {
                 if (!_isSuperCall(node.parent)) {
                     const currentParamRefs = paramReferences[paramReferences.length - 1];
                     if (currentParamRefs) {
@@ -271,7 +269,7 @@ export const KotlinLanguage: LanguageDescriptor = {
             if (!parentSymbol) {
                 const propertyDeclaration = t.context.types
                     .getDeclarations(memberAccess.tsSymbol)
-                    ?.find(d => ts.isPropertyDeclaration(d) || ts.isPropertySignature(d));
+                    ?.find(d => ts.isPropertyDeclaration(d) || ts.isPropertySignatureDeclaration(d));
                 if (propertyDeclaration) {
                     parentSymbol =
                         propertyDeclaration.parent &&
@@ -396,14 +394,18 @@ export const KotlinLanguage: LanguageDescriptor = {
 
         // ── Class element wraps ───────────────────────────────────────────────
 
-        registry.wrap<ts.MethodSignature>(ts.SyntaxKind.MethodSignature, (base, t, p, node) => {
+        registry.wrap<ts.MethodSignatureDeclaration>(ts.SyntaxKind.MethodSignature, (base, t, p, node) => {
             base(t, p, node);
             // Parent is either a ClassDeclaration or an InterfaceDeclaration —
             // both expose `members`. The method may have been skipped, so
             // verify the last member actually corresponds to this signature.
             const parentDecl = p as unknown as { members: cs.Node[] };
             const last = parentDecl.members[parentDecl.members.length - 1] as cs.MethodDeclaration | undefined;
-            if (last && last.tsNode === node && hasTag(node as unknown as ts.MethodSignature, JsDocTag.async)) {
+            if (
+                last &&
+                last.tsNode === node &&
+                hasTag(node as unknown as ts.MethodSignatureDeclaration, JsDocTag.async)
+            ) {
                 last.isAsync = true;
             }
             return null;
@@ -500,7 +502,10 @@ export const KotlinLanguage: LanguageDescriptor = {
                 (node as unknown as ts.PropertyDeclaration).parent !== csClass.tsNode
             ) {
                 prop.isOverride = true;
-                if (!(node as unknown as ts.PropertyDeclaration).questionToken && !prop.initializer) {
+                if (
+                    (node as unknown as ts.PropertyDeclaration).postfixToken?.kind !== ts.SyntaxKind.QuestionToken &&
+                    !prop.initializer
+                ) {
                     prop.initializer = {
                         nodeType: cs.SyntaxKind.NonNullExpression,
                         parent: prop,
