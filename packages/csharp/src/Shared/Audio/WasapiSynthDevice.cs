@@ -166,15 +166,21 @@ namespace AlphaTab
         /// <inheritdoc />
         public Task<IList<ISynthOutputDevice>> EnumerateOutputDevices()
         {
+            return Task.FromResult(EnumerateWasapiOutputDevices(_enumerator));
+        }
+
+        /// <summary>The active WASAPI playback devices, flagged with the system default.</summary>
+        internal static IList<ISynthOutputDevice> EnumerateWasapiOutputDevices(MMDeviceEnumerator enumerator)
+        {
             string? defaultId = null;
-            if (_enumerator.TryGetDefaultAudioEndpoint(DataFlow.Render, Role.Console, out var defaultDevice))
+            if (enumerator.TryGetDefaultAudioEndpoint(DataFlow.Render, Role.Console, out var defaultDevice))
             {
                 defaultId = defaultDevice.ID;
                 defaultDevice.Dispose();
             }
 
             IList<ISynthOutputDevice> result = new List<ISynthOutputDevice>();
-            using (var devices = _enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            using (var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
             {
                 foreach (var device in devices)
                 {
@@ -183,7 +189,7 @@ namespace AlphaTab
                 }
             }
 
-            return Task.FromResult(result);
+            return result;
         }
 
         /// <inheritdoc />
