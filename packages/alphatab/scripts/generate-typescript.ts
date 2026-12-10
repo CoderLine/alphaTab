@@ -61,4 +61,7 @@ export class VersionInfo {
 }
 `
 );
+fs.closeSync(fileHandle);
+
+execSync('npx @biomejs/biome format --write src/generated test/generated', { stdio: 'inherit' });
 process.exit(0);

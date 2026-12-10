@@ -4,6 +4,8 @@
  */
 
 import type { Emitter } from '@coderline/alphatab-transpiler/src/TranspilerBase';
+import * as ts from 'typescript/ast';
+import * as factory from 'typescript/ast/factory';
 import { createGeneratorContext, generateFile, markedDeclarations } from './EmitterBase';
 import { primaryJsonName, printTypeNode, serializedFields } from './Serializer.common';
 import { buildTypeSchema } from './TypeSchema';
@@ -31,18 +33,43 @@ const emit: Emitter['emit'] = (program, _diagnostics, layout, api) => {
     }
     classes.sort();
 
-    const source = `/** @target web */
-/**
- * @target web
- * @internal
- */
-export class SerializerSchema {
-    /**
-     * A hash of the field ids, keys and types of all serialized classes (${classes.length} classes).
-     */
-    public static readonly fingerprint: number = 0x${hash(classes.join(';')).toString(16).padStart(8, '0')};
-}
-`;
-    generateFile(context, source, 'SerializerSchema.ts');
+    const fingerprint = factory.createPropertyDeclaration(
+        [
+            factory.createToken(ts.SyntaxKind.PublicKeyword),
+            factory.createToken(ts.SyntaxKind.StaticKeyword),
+            factory.createToken(ts.SyntaxKind.ReadonlyKeyword)
+        ],
+        factory.createIdentifier('fingerprint'),
+        undefined,
+        factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword),
+        factory.createNumericLiteral(
+            `0x${hash(classes.join(';')).toString(16).padStart(8, '0')}`,
+            ts.TokenFlags.HexSpecifier
+        )
+    );
+    const schema = factory.createClassDeclaration(
+        [factory.createToken(ts.SyntaxKind.ExportKeyword)],
+        factory.createIdentifier('SerializerSchema'),
+        undefined,
+        undefined,
+        [fingerprint]
+    );
+    const emitContext = context.api.printer.createEmitContext();
+    emitContext.addSyntheticLeadingComment(schema, ts.SyntaxKind.MultiLineCommentTrivia, '* @target web ', true, false);
+    emitContext.addSyntheticLeadingComment(
+        schema,
+        ts.SyntaxKind.MultiLineCommentTrivia,
+        '*\n * @target web\n * @internal\n ',
+        true,
+        false
+    );
+    emitContext.addSyntheticLeadingComment(
+        fingerprint,
+        ts.SyntaxKind.MultiLineCommentTrivia,
+        `*\n * A hash of the field ids, keys and types of all serialized classes (${classes.length} classes).\n `,
+        true,
+        false
+    );
+    generateFile(context, { statements: [schema], emitContext }, 'SerializerSchema.ts');
 };
 export default emit;
