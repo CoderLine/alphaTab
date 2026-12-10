@@ -428,10 +428,33 @@ export class ModelUtils {
         return value;
     }
 
+    /**
+     * Whether every given track forces a line break before the given bar ({@link Track.lineBreaks}).
+     */
+    public static hasForcedLineBreakBefore(tracks: Track[], barIndex: number): boolean {
+        if (tracks.length === 0) {
+            return false;
+        }
+        for (const track of tracks) {
+            if (!track.lineBreaks || !track.lineBreaks!.has(barIndex)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Groups the bars of the given range into multi-bar rests, if the stylesheet enables them for the tracks.
+     * @param splitAtLineBreaks Whether a group ends before a forced line break of the tracks
+     * (see {@link hasForcedLineBreakBefore}).
+     * @returns The bar indices following the first bar of each group, keyed by that first bar index,
+     * or `null` if multi-bar rests are not shown.
+     */
     public static buildMultiBarRestInfo(
         tracks: Track[] | null,
         startIndex: number,
-        endIndexInclusive: number
+        endIndexInclusive: number,
+        splitAtLineBreaks: boolean
     ): Map<number, number[]> | null {
         if (!tracks) {
             return null;
@@ -474,6 +497,9 @@ export class ModelUtils {
                     masterBar.isAnacrusis ||
                     masterBar.section !== null ||
                     (masterBar.index !== currentGroupStartIndex && hasTempoChange) ||
+                    (masterBar.index !== currentGroupStartIndex &&
+                        splitAtLineBreaks &&
+                        ModelUtils.hasForcedLineBreakBefore(tracks, masterBar.index)) ||
                     (masterBar.fermata !== null && masterBar.fermata.size > 0) ||
                     (masterBar.directions !== null && masterBar.directions.size > 0)
                 ) {
@@ -541,7 +567,8 @@ export class ModelUtils {
             if (currentGroup) {
                 lookup.set(currentGroupStartIndex, currentGroup);
             } else {
-                currentIndex++;
+                // the bar which ended a single-bar group can start the next group
+                currentIndex = currentGroupStartIndex + 1;
             }
         }
 

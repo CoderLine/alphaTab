@@ -317,6 +317,9 @@ export class Bar {
      * A relative scale for the size of the bar when displayed. The scale is relative
      * within a single line (system). The sum of all scales in one line make the total width,
      * and then this individual scale gives the relative size.
+     *
+     * When the scales of a line sum up to less than 1 and the line is not stretched to the full width
+     * (usually the last line), the sum is the share of the available width the bars of the line take.
      */
     public displayScale: number = 1;
 

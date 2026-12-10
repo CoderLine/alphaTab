@@ -47,6 +47,7 @@ import { PickStroke } from '@coderline/alphatab/model/PickStroke';
 import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import { Score } from '@coderline/alphatab/model/Score';
 import { Section } from '@coderline/alphatab/model/Section';
+import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { Staff } from '@coderline/alphatab/model/Staff';
 import { Track } from '@coderline/alphatab/model/Track';
@@ -309,6 +310,42 @@ export class MusicXmlImporter extends ScoreImporter {
      */
     private _octaveShiftEndsBeforeLastNote: boolean = false;
 
+    // the systems layout data of the file, see _applySystemsLayout. Values in tenths, NaN if not written.
+    private _isBeforeVersion2: boolean = false;
+    /**
+     * `supports element="print" attribute="new-system" type="yes"`: the file writes every system break.
+     */
+    private _declaresAllSystemBreaks: boolean = false;
+    /**
+     * `supports element="print" attribute="new-system" type="no"`: the file writes no system breaks.
+     */
+    private _declaresNoSystemBreaks: boolean = false;
+    private _pageContentWidth: number = Number.NaN;
+    private _systemLeftMargin: number = 0;
+    private _systemRightMargin: number = 0;
+    /**
+     * Per master bar, the width of the first part that writes one.
+     */
+    private _measureWidths: number[] = [];
+    private _measureWidthCount: number = 0;
+    /**
+     * Per master bar, the smallest `default-x` of its notes except whole-measure rests.
+     */
+    private _contentStarts: number[] = [];
+    private _systemBreaks: Set<number> = new Set<number>();
+    private _printSystemLeftMargins: Map<number, number> = new Map<number, number>();
+    private _printSystemRightMargins: Map<number, number> = new Map<number, number>();
+    /**
+     * The bar count of each `multiple-rest`, by its first bar.
+     */
+    private _multipleRests: Map<number, number> = new Map<number, number>();
+
+    /**
+     * The share a last system that fills the row is stored with: the layout reads scales summing up to 1 or more as
+     * relative to each other and does not stretch a last system.
+     */
+    private static readonly _fullLastSystemShare: number = 0.9999;
+
     public get name(): string {
         return 'MusicXML';
     }
@@ -330,6 +367,7 @@ export class MusicXmlImporter extends ScoreImporter {
         this._applyDynamics();
         this._applyLyricsPlacement();
         ModelUtils.consolidate(this._score);
+        this._applySystemsLayout();
         this._score.finish(this.settings);
         this._applyLyrics();
         this._score.rebuildRepeatGroups();
@@ -361,6 +399,257 @@ export class MusicXmlImporter extends ScoreImporter {
                 this._octaveShiftEndsBeforeLastNote
             ).apply(info.spans.finish());
             info.noteLinks.apply();
+        }
+    }
+
+    /**
+     * Writes the systems of the file to the model: the system and page breaks as line breaks of all tracks, the bars
+     * per system as systems layout of the score and all tracks, and the bar widths as display scales.
+     * Without breaks, without page and widths of all bars, and without the declaration that the file writes all
+     * system breaks, the model defaults are kept. All master bars, bars and simile marks must exist.
+     */
+    private _applySystemsLayout() {
+        const count = this._measureWidths.length;
+        const breaks = this._systemBreaks;
+        const isPageUsable = !Number.isNaN(this._pageContentWidth) && !this._declaresNoSystemBreaks;
+        if (
+            count === 0 ||
+            (breaks.size === 0 &&
+                !this._declaresAllSystemBreaks &&
+                !(isPageUsable && this._measureWidthCount === count))
+        ) {
+            return;
+        }
+
+        // the bars within a multiple-rest are drawn as one with the first bar
+        let sumWidths = this._measureWidths;
+        if (this._multipleRests.size > 0) {
+            sumWidths = sumWidths.slice();
+            for (const [firstBar, barCount] of this._multipleRests) {
+                const end = Math.min(count, firstBar + barCount);
+                for (let i = firstBar + 1; i < end; i++) {
+                    if (!Number.isNaN(sumWidths[i])) {
+                        sumWidths[i] = 0;
+                    }
+                }
+            }
+        }
+
+        const starts: number[] = [];
+        if (breaks.size === 0) {
+            if (isPageUsable && this._measureWidthCount === count) {
+                this._fillSystemsByWidths(sumWidths, 0, count, starts);
+            } else {
+                starts.push(0);
+            }
+        } else {
+            const isDeclared =
+                !this._declaresNoSystemBreaks && (this._declaresAllSystemBreaks || this._isBeforeVersion2);
+            let segmentStart = 0;
+            for (let i = 1; i <= count; i++) {
+                if (i < count && !breaks.has(i)) {
+                    continue;
+                }
+                if (isDeclared) {
+                    starts.push(segmentStart);
+                } else if (isPageUsable && this._hasMeasureWidths(segmentStart, i)) {
+                    this._fillSystemsByWidths(sumWidths, segmentStart, i, starts);
+                } else {
+                    this._splitSystemsEvenly(segmentStart, i, starts);
+                }
+                segmentStart = i;
+            }
+            for (const track of this._score.tracks) {
+                for (const barIndex of breaks) {
+                    track.addLineBreaks(barIndex);
+                }
+            }
+        }
+
+        const systemsLayout: number[] = [];
+        let largestRightEnd = Number.NaN;
+        for (let s = 0; s < starts.length; s++) {
+            const start = starts[s];
+            const end = s + 1 < starts.length ? starts[s + 1] : count;
+            systemsLayout.push(end - start);
+            if (!this._hasMeasureWidths(start, end)) {
+                continue;
+            }
+
+            let smallestContent = Number.NaN;
+            let totalContent = 0;
+            let totalHeader = 0;
+            let totalWidth = 0;
+            for (let i = start; i < end; i++) {
+                const content = this._contentWidth(i);
+                if (Number.isNaN(smallestContent) || content < smallestContent) {
+                    smallestContent = content;
+                }
+                totalContent += content;
+                totalHeader += this._measureWidths[i] - content;
+                totalWidth += sumWidths[i];
+            }
+
+            const leftMargin = this._systemMargin(this._printSystemLeftMargins, start, this._systemLeftMargin);
+            if (s + 1 < starts.length) {
+                const rightEnd = leftMargin + totalWidth;
+                if (Number.isNaN(largestRightEnd) || rightEnd > largestRightEnd) {
+                    largestRightEnd = rightEnd;
+                }
+                for (let i = start; i < end; i++) {
+                    this._setDisplayScale(i, this._contentWidth(i) / smallestContent);
+                }
+            } else if (isPageUsable) {
+                // a last system ending where the other systems end fills the row, one ending earlier takes its share
+                let rowEnd = this._pageContentWidth - this._systemRightMargin;
+                if (!Number.isNaN(largestRightEnd) && largestRightEnd < rowEnd) {
+                    rowEnd = largestRightEnd;
+                }
+                const rowWidth = rowEnd - leftMargin;
+                const share =
+                    totalWidth < rowWidth - MusicXmlImporter._widthTolerance(end - start)
+                        ? totalContent / (rowWidth - totalHeader)
+                        : MusicXmlImporter._fullLastSystemShare;
+                for (let i = start; i < end; i++) {
+                    this._setDisplayScale(i, (share * this._contentWidth(i)) / totalContent);
+                }
+            }
+        }
+
+        this._score.systemsLayout = systemsLayout;
+        for (const track of this._score.tracks) {
+            track.systemsLayout = systemsLayout.slice();
+        }
+    }
+
+    /**
+     * Adds the starts of the systems the bars of the given range fill in order on the page width.
+     * @param sumWidths The widths the bars add to the width of their system.
+     */
+    private _fillSystemsByWidths(sumWidths: number[], start: number, end: number, starts: number[]) {
+        let systemStart = start;
+        starts.push(systemStart);
+        let available = this._availableSystemWidth(systemStart);
+        let total = sumWidths[start];
+        let barCount = 1;
+        for (let i = start + 1; i < end; i++) {
+            const width = sumWidths[i];
+            if (total + width <= available + MusicXmlImporter._widthTolerance(barCount + 1)) {
+                total += width;
+                barCount++;
+                continue;
+            }
+            const newStart = this._latestSystemStart(i, systemStart);
+            if (newStart === systemStart) {
+                total += width;
+                barCount++;
+                continue;
+            }
+            systemStart = newStart;
+            starts.push(systemStart);
+            available = this._availableSystemWidth(systemStart);
+            total = 0;
+            for (let k = systemStart; k <= i; k++) {
+                total += sumWidths[k];
+            }
+            barCount = i - systemStart + 1;
+        }
+    }
+
+    /**
+     * Adds the starts of the systems of {@link Score.defaultSystemsLayout} bars the given range is split into,
+     * as equal in size as possible, larger ones first.
+     */
+    private _splitSystemsEvenly(start: number, end: number, starts: number[]) {
+        const barCount = end - start;
+        const systemCount = Math.ceil(barCount / this._score.defaultSystemsLayout);
+        const smallSize = Math.floor(barCount / systemCount);
+        const largeCount = barCount - smallSize * systemCount;
+        starts.push(start);
+        let position = start;
+        for (let s = 1; s < systemCount; s++) {
+            position += s <= largeCount ? smallSize + 1 : smallSize;
+            const previousStart = starts[starts.length - 1];
+            const newStart = this._latestSystemStart(position, previousStart);
+            if (newStart > previousStart) {
+                starts.push(newStart);
+            }
+        }
+    }
+
+    /**
+     * The latest bar from the given one back to the start of the current system which can start a system: the second
+     * bar of a double simile stays with its first bar. Returns the start of the current system if there is none.
+     */
+    private _latestSystemStart(barIndex: number, systemStart: number): number {
+        let start = barIndex;
+        while (start > systemStart && this._isSecondOfDoubleSimile(start)) {
+            start--;
+        }
+        return start;
+    }
+
+    private _isSecondOfDoubleSimile(barIndex: number): boolean {
+        for (const track of this._score.tracks) {
+            for (const staff of track.staves) {
+                if (staff.bars[barIndex].simileMark === SimileMark.SecondOfDouble) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The tolerance for comparing sums of widths written in whole tenths: half a tenth for each of the given bar
+     * widths and the 5 page and system values.
+     */
+    private static _widthTolerance(barCount: number): number {
+        return (barCount + 5) / 2;
+    }
+
+    private _hasMeasureWidths(start: number, end: number): boolean {
+        for (let i = start; i < end; i++) {
+            if (Number.isNaN(this._measureWidths[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The width of a bar without the space before its first note, which holds the system header and signature changes.
+     */
+    private _contentWidth(barIndex: number): number {
+        const width = this._measureWidths[barIndex];
+        const contentStart = this._contentStarts[barIndex];
+        return contentStart >= 0 && contentStart < width ? width - contentStart : width;
+    }
+
+    private _systemMargin(printMargins: Map<number, number>, barIndex: number, defaultMargin: number): number {
+        if (printMargins.has(barIndex)) {
+            const margin = printMargins.get(barIndex)!;
+            if (!Number.isNaN(margin)) {
+                return margin;
+            }
+        }
+        return defaultMargin;
+    }
+
+    private _availableSystemWidth(systemStart: number): number {
+        return (
+            this._pageContentWidth -
+            this._systemMargin(this._printSystemLeftMargins, systemStart, this._systemLeftMargin) -
+            this._systemMargin(this._printSystemRightMargins, systemStart, this._systemRightMargin)
+        );
+    }
+
+    private _setDisplayScale(barIndex: number, scale: number) {
+        this._score.masterBars[barIndex].displayScale = scale;
+        for (const track of this._score.tracks) {
+            for (const staff of track.staves) {
+                staff.bars[barIndex].displayScale = scale;
+            }
         }
     }
 
@@ -430,6 +719,7 @@ export class MusicXmlImporter extends ScoreImporter {
         if (!root) {
             throw new UnsupportedFormatError('Unsupported format');
         }
+        this._isBeforeVersion2 = Number.parseFloat(root.getAttribute('version', '1.0')) < 2;
         switch (root.localName) {
             case 'score-partwise':
                 this._parsePartwise(root);
@@ -448,7 +738,9 @@ export class MusicXmlImporter extends ScoreImporter {
                 case 'credit':
                     this._parseCredit(c);
                     break;
-                // case 'defaults': Ignored (see below)
+                case 'defaults':
+                    this._parseDefaults(c);
+                    break;
                 case 'identification':
                     this._parseIdentification(c);
                     break;
@@ -476,7 +768,9 @@ export class MusicXmlImporter extends ScoreImporter {
                 case 'credit':
                     this._parseCredit(c);
                     break;
-                // case 'defaults': Ignored (see below)
+                case 'defaults':
+                    this._parseDefaults(c);
+                    break;
                 case 'identification':
                     this._parseIdentification(c);
                     break;
@@ -631,26 +925,80 @@ export class MusicXmlImporter extends ScoreImporter {
     // visual aspects of credits are ignored
     // #parseCredit(element: XmlNode) { }
 
-    // visual aspects of music notation are ignored.
+    // apart from the page and system widths, the visual aspects of music notation are ignored.
     // with https://github.com/CoderLine/alphaTab/issues/1949 we could use some more information
     // but we also need the "real" page layout (or parchment) for some alignment aspects.
     // also for some styling stuff we need the settings as part of the renderstylesheet.
-    // #parseDefaults(element: XmlNode) {
-    //     for (const c of element.childElements()) {
-    //         switch (c.localName) {
-    //             // case 'scaling':
-    //             // case 'concert-score':
-    //             // case 'page-layout':
-    //             // case 'system-layout':
-    //             // case 'staff-layout':
-    //             // case 'appearance':
-    //             // case 'music-font':
-    //             // case 'word-font':
-    //             // case 'lyric-font':
-    //             // case 'lyric-language':
-    //         }
-    //     }
-    // }
+    private _parseDefaults(element: XmlNode) {
+        for (const c of element.childElements()) {
+            switch (c.localName) {
+                // case 'scaling': Ignored
+                // case 'concert-score': Ignored
+                case 'page-layout':
+                    this._parsePageLayout(c);
+                    break;
+                case 'system-layout': {
+                    const margins = c.findChildElement('system-margins');
+                    if (margins !== null) {
+                        const left = MusicXmlImporter._parseChildNumber(margins, 'left-margin');
+                        const right = MusicXmlImporter._parseChildNumber(margins, 'right-margin');
+                        this._systemLeftMargin = Number.isNaN(left) ? 0 : left;
+                        this._systemRightMargin = Number.isNaN(right) ? 0 : right;
+                    }
+                    break;
+                }
+                // case 'staff-layout': Ignored
+                // case 'appearance': Ignored
+                // case 'music-font': Ignored
+                // case 'word-font': Ignored
+                // case 'lyric-font': Ignored
+                // case 'lyric-language': Ignored
+            }
+        }
+    }
+
+    /**
+     * Reads the width of the page without the page margins of both pages or odd pages, else of the first margins.
+     */
+    private _parsePageLayout(element: XmlNode) {
+        let pageWidth = Number.NaN;
+        let firstMargins: XmlNode | null = null;
+        let margins: XmlNode | null = null;
+        for (const c of element.childElements()) {
+            switch (c.localName) {
+                case 'page-width':
+                    pageWidth = Number.parseFloat(c.innerText);
+                    break;
+                case 'page-margins': {
+                    if (firstMargins === null) {
+                        firstMargins = c;
+                    }
+                    const type = c.getAttribute('type', '');
+                    if (margins === null && (type === 'both' || type === 'odd')) {
+                        margins = c;
+                    }
+                    break;
+                }
+            }
+        }
+        if (margins === null) {
+            margins = firstMargins;
+        }
+        if (margins !== null) {
+            this._pageContentWidth =
+                pageWidth -
+                MusicXmlImporter._parseChildNumber(margins, 'left-margin') -
+                MusicXmlImporter._parseChildNumber(margins, 'right-margin');
+        }
+    }
+
+    /**
+     * The number in the first child element with the given name, `NaN` if there is none.
+     */
+    private static _parseChildNumber(element: XmlNode, name: string): number {
+        const c = element.findChildElement(name);
+        return c !== null ? Number.parseFloat(c.innerText) : Number.NaN;
+    }
 
     private _parseIdentification(element: XmlNode) {
         for (const c of element.childElements()) {
@@ -718,8 +1066,26 @@ export class MusicXmlImporter extends ScoreImporter {
                 case 'encoding-description':
                     this._score.notices += MusicXmlImporter._sanitizeDisplay(c.innerText);
                     break;
-                // case 'supports': Ignored
+                case 'supports':
+                    this._parseSupports(c);
+                    break;
             }
+        }
+    }
+
+    private _parseSupports(element: XmlNode) {
+        if (element.getAttribute('element', '') !== 'print' || element.getAttribute('attribute', '') !== 'new-system') {
+            return;
+        }
+        switch (element.getAttribute('type', '')) {
+            case 'yes':
+                if (element.getAttribute('value', 'yes') === 'yes') {
+                    this._declaresAllSystemBreaks = true;
+                }
+                break;
+            case 'no':
+                this._declaresNoSystemBreaks = true;
+                break;
         }
     }
 
@@ -1024,12 +1390,14 @@ export class MusicXmlImporter extends ScoreImporter {
 
     private _parsePartwiseMeasure(element: XmlNode, track: Track, index: number) {
         const masterBar = this._getOrCreateMasterBar(element, index, element.getAttribute('number'));
+        this._parseMeasureWidth(element, index);
         const implicit = element.attributes.get('implicit') === 'yes';
         this._parsePartMeasure(element, masterBar, track, implicit);
     }
 
     private _parseTimewiseMeasure(element: XmlNode, index: number) {
         const masterBar = this._getOrCreateMasterBar(element, index, element.getAttribute('number'));
+        this._parseMeasureWidth(element, index);
         const implicit = element.attributes.get('implicit') === 'yes';
 
         for (const c of element.childElements()) {
@@ -1041,6 +1409,17 @@ export class MusicXmlImporter extends ScoreImporter {
                     this._parsePrint(c, masterBar, undefined);
                     break;
             }
+        }
+    }
+
+    private _parseMeasureWidth(element: XmlNode, index: number) {
+        if (!Number.isNaN(this._measureWidths[index])) {
+            return;
+        }
+        const width = Number.parseFloat(element.getAttribute('width', ''));
+        if (width > 0) {
+            this._measureWidths[index] = width;
+            this._measureWidthCount++;
         }
     }
 
@@ -1066,6 +1445,8 @@ export class MusicXmlImporter extends ScoreImporter {
             }
 
             this._score.addMasterBar(newMasterBar);
+            this._measureWidths.push(Number.NaN);
+            this._contentStarts.push(Number.NaN);
             if (newMasterBar.index > 0) {
                 newMasterBar.timeSignatureDenominator = newMasterBar.previousMasterBar!.timeSignatureDenominator;
                 newMasterBar.timeSignatureNumerator = newMasterBar.previousMasterBar!.timeSignatureNumerator;
@@ -1174,17 +1555,19 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _parsePrint(element: XmlNode, masterBar: MasterBar, track: Track | undefined) {
-        if (track !== undefined) {
-            if (element.getAttribute('new-system', 'no') === 'yes') {
-                track.addLineBreaks(masterBar.index);
-            } else if (element.getAttribute('new-page', 'no') === 'yes') {
-                track.addLineBreaks(masterBar.index);
-            }
+        if (
+            masterBar.index > 0 &&
+            (element.getAttribute('new-system', 'no') === 'yes' || element.getAttribute('new-page', 'no') === 'yes')
+        ) {
+            this._systemBreaks.add(masterBar.index);
         }
 
         let newDisplay: BarNumberDisplay | undefined = undefined;
         for (const c of element.childElements()) {
             switch (c.localName) {
+                case 'system-layout':
+                    this._parsePrintSystemLayout(c, masterBar.index);
+                    break;
                 case 'measure-numbering':
                     switch (c.innerText) {
                         case 'none':
@@ -1210,6 +1593,18 @@ export class MusicXmlImporter extends ScoreImporter {
         } else {
             this._barNumberDisplayByTrack.set(track, newDisplay);
         }
+    }
+
+    /**
+     * Reads the system margins of the system starting at the given bar, the first part writing them wins.
+     */
+    private _parsePrintSystemLayout(element: XmlNode, barIndex: number) {
+        const margins = element.findChildElement('system-margins');
+        if (margins === null || this._printSystemLeftMargins.has(barIndex)) {
+            return;
+        }
+        this._printSystemLeftMargins.set(barIndex, MusicXmlImporter._parseChildNumber(margins, 'left-margin'));
+        this._printSystemRightMargins.set(barIndex, MusicXmlImporter._parseChildNumber(margins, 'right-margin'));
     }
 
     private _parseBarLine(element: XmlNode, masterBar: MasterBar, track: Track) {
@@ -1929,6 +2324,11 @@ export class MusicXmlImporter extends ScoreImporter {
     }
 
     private _parseMeasureStyle(element: XmlNode, masterBar: MasterBar, track: Track, midBar: boolean) {
+        const multipleRest = element.findChildElement('multiple-rest');
+        if (multipleRest !== null) {
+            this._multipleRests.set(masterBar.index, Number.parseInt(multipleRest.innerText, 10));
+        }
+
         const events: MusicXmlSpanEvent[] = [];
         MusicXmlSpanReader.readMeasureStyle(element, midBar, events);
         if (events.length > 0) {
@@ -2752,6 +3152,7 @@ export class MusicXmlImporter extends ScoreImporter {
         let tupletDenominator = -1;
 
         let preferredBeamDirection: BeamDirection | null = null;
+        let isMeasureRest = false;
 
         for (const c of element.childElements()) {
             switch (c.localName) {
@@ -2780,6 +3181,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     if (beatDuration === null) {
                         beatDuration = Duration.Whole;
                     }
+                    isMeasureRest = c.getAttribute('measure', 'no') === 'yes';
                     break;
 
                 case 'duration':
@@ -2867,6 +3269,15 @@ export class MusicXmlImporter extends ScoreImporter {
                     this._parsePlay(c, note);
                     break;
                 // case 'listen': Ignored
+            }
+        }
+
+        // whole-measure rests are centered in the measure and do not mark where its content starts
+        if (!isMeasureRest) {
+            const x = Number.parseFloat(element.getAttribute('default-x', ''));
+            const contentStart = this._contentStarts[masterBar.index];
+            if (!Number.isNaN(x) && (Number.isNaN(contentStart) || x < contentStart)) {
+                this._contentStarts[masterBar.index] = x;
             }
         }
 

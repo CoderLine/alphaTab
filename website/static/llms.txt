@@ -44,7 +44,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Load alphaTex inline](https://alphatab.net/docs/features/import-load/load-alphatex-inline): Writing score content in the DOM or through `api.tex()`; demo with a short tex snippet.
 - [Direct importer use](https://alphatab.net/docs/features/import-load/direct-importer-use): `alphaTab.importer.*` classes (`ScoreLoader`, `Gp7To8Importer`, `MusicXmlImporter`, etc.) for advanced pipelines that bypass `AlphaTabApi`.
 - [Guitar Pro (3 through 8)](https://alphatab.net/docs/features/import-load/guitar-pro): One page covering every GP version, what each ships, and how alphaTab picks the right importer. Cross-links to per-version compatibility under `/docs/formats/`.
-- [MusicXML](https://alphatab.net/docs/features/import-load/musicxml): MusicXML support: part-group merging, chord diagrams, ties, track volume, tempo, lyrics.
+- [MusicXML](https://alphatab.net/docs/features/import-load/musicxml): MusicXML support: part-group merging, chord diagrams, ties, track volume, tempo, lyrics, systems layout.
 - [Capella (CapXML)](https://alphatab.net/docs/features/import-load/capella): `.capx` support and its scope.
 - [TablEdit](https://alphatab.net/docs/features/import-load/tabledit): `.tef` support and its scope.
 - [Tuning importer behavior](https://alphatab.net/docs/features/import-load/tuning-importer-behavior): Encoding hint, MusicXML part-group merging, beat-text-as-lyrics for GP3-5, decoding buffer size. One page with a sample showing the four knobs in context.
@@ -53,9 +53,9 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Handling load errors](https://alphatab.net/docs/features/import-load/handling-load-errors): `error` event, `FormatError`, `FileLoadError`, and what to render when a load fails.
 
 - [Render](https://alphatab.net/docs/features/render/): How alphaTab lays out and draws music notation — layouts, backends, notation types, engraving details, and styling.
-- [Page layout](https://alphatab.net/docs/features/render/page-layout): The default LayoutMode.Page; bars flowing into rows, when to use.
+- [Page layout](https://alphatab.net/docs/features/render/page-layout): The default LayoutMode.Page; bars flowing into rows by the available width, independent of the layout stored in the file.
 - [Horizontal layout](https://alphatab.net/docs/features/render/horizontal-layout): LayoutMode.Horizontal; single-line scrolling view for timeline UIs.
-- [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout): LayoutMode.Parchment; respects the systems layout from the source file (Guitar Pro embedded layout), with per-bar displayScale for relative sizing.
+- [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout): LayoutMode.Parchment; fixed systems from the systems layout and line breaks of the score (Guitar Pro, MusicXML, TablEdit), with per-bar displayScale for relative sizing.
 - [Density and spacing](https://alphatab.net/docs/features/render/density-and-spacing): One page for spacing controls. In 1.9 the classical Gourlay stretchForce was replaced by a power-law model, new stretching / spacing options exist, and fillLastSystem now takes a fill-factor.
 - [Effect placement](https://alphatab.net/docs/features/render/effect-placement): How alphaTab places annotations such as texts, chord names, dynamics, palm mute and let ring against the outline of the notation, and which settings control their clearances.
 - [Zoom and scale](https://alphatab.net/docs/features/render/zoom-and-scale): display.scale, live slider demo.

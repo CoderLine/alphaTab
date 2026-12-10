@@ -1,5 +1,6 @@
 import type { EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { Logger } from '@coderline/alphatab/Logger';
+import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { ScoreSubElement } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { type ICanvas, TextAlign } from '@coderline/alphatab/platform/ICanvas';
@@ -46,6 +47,10 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
     private _previousSystemCount: number = 0;
     // the measured master bars in order; systems are built from them
     private _allMasterBarRenderers: MasterBarsRenderers[] = [];
+    // the index of the model's system holding the first displayed bar, see _updateSystemsLayoutStart
+    private _firstModelSystemIndex: number = 0;
+    // the units of the model's first displayed system which lie before the first displayed bar
+    private _unitsBeforeFirstBar: number = 0;
 
     public override get systems(): StaffSystem[] {
         return this._systems;
@@ -71,6 +76,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         this._systems = [];
         this._systemPool = [];
         this._systemFills = [];
+        this._updateSystemsLayoutStart();
 
         //
         // 1. Score Info
@@ -134,6 +140,8 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         if (systemIndex === -1 || !this.renderer.settings.core.enableLazyLoading) {
             return false;
         }
+        // an edit within the first displayed system can move it within the model's systems
+        this._updateSystemsLayoutStart();
 
         // Bars from the start of the re-layouted system onward will be re-registered during the
         // paint pass. Clear their old entries from the preserved bounds so registration
@@ -320,7 +328,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
 
     private _resizeAndRenderScore(y: number, oldHeight: number): number {
         // if we have a fixed number of bars per row, we only need to refit them.
-        const barsPerRowActive = this.getBarsPerSystem(0) > 0;
+        const barsPerRowActive = this._barsPerSystem(0) > 0;
         this._systemPartialIds = [];
         if (barsPerRowActive) {
             for (let i = 0; i < this._systems.length; i++) {
@@ -395,7 +403,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         let index = firstIndex;
         while (true) {
             const systemIndex = this._systems.length;
-            const barsPerSystem = this.getBarsPerSystem(systemIndex);
+            const barsPerSystem = this._barsPerSystem(systemIndex);
             let system: StaffSystem;
             let fill: SystemFill;
             if (systemIndex < pool.length) {
@@ -455,7 +463,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
                 this._detachForeignBars(next, system);
                 // a bar that cannot start a system (the second of a double simile) stays with its predecessor
                 if (next.canWrap) {
-                    const keepsFollowing = !this._canWrapBefore(next.lastMasterBarIndex + 1);
+                    const keepsFollowing = this._keepsFollowing(next.lastMasterBarIndex);
                     const count = keepsFollowing ? 2 : 1;
                     if (barsPerSystem > 0) {
                         if (system.masterBarsRenderers.length + count > barsPerSystem) {
@@ -627,16 +635,32 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         // Overflow is handled before the threshold: if the natural width already exceeds the
         // available staff width, the system must compress to fit regardless of the threshold,
         // since otherwise content would overflow horizontally.
+        const width = shouldJustify ? this._maxWidth : this._unjustifiedWidth(system);
         if (system.isLast && !shouldJustify && this._maxWidth > 0) {
             const threshold = Math.max(0, Math.min(1, display.lastSystemFillThreshold));
-            const fillRatio = system.width / this._maxWidth;
+            const fillRatio = width / this._maxWidth;
             if (fillRatio >= threshold) {
                 shouldJustify = true;
             }
         }
 
-        this._scaleToWidth(system, shouldJustify ? this._maxWidth : system.width);
+        this._scaleToWidth(system, shouldJustify ? this._maxWidth : width);
         system.finalizeSystem();
+    }
+
+    /**
+     * The width of a system that is not stretched to the available width. When its bars are weighted by
+     * {@link Bar.displayScale} and the scales sum up to less than 1, the sum is the share of the available
+     * bar width the system takes, otherwise the system takes the natural width of its bars.
+     */
+    private _unjustifiedWidth(system: StaffSystem): number {
+        const totalScale = system.totalBarDisplayScale;
+        // scales like 3 x 0.333 sum up to 1 apart from the rounding
+        if (!this.shouldApplyBarScale || totalScale <= 0 || totalScale >= 1 - 1e-6) {
+            return system.width;
+        }
+        const fixedWidth = system.accoladeWidth + system.totalFixedOverhead;
+        return fixedWidth + totalScale * Math.max(0, this._maxWidth - fixedWidth);
     }
 
     /**
@@ -647,6 +671,14 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
      * Prefix/postfix overhead (clef, key sig, time sig, barlines) is treated as fixed in both modes.
      */
     protected abstract get shouldApplyBarScale(): boolean;
+
+    /**
+     * Whether a system ends at the bars before which every rendered track has a forced line break
+     * ({@link Track.lineBreaks}). When `true`, the systems also follow the model's systems from the first bar
+     * of the score on, also if the display starts at a later bar. When `false`, systems are filled without
+     * regard to forced breaks.
+     */
+    protected abstract get shouldApplyLineBreaks(): boolean;
 
     private _scaleToWidth(system: StaffSystem, width: number): void {
         const staffWidth = width - system.accoladeWidth;
@@ -694,7 +726,65 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         system.width = width;
     }
 
+    /**
+     * The bar count of the model's system at the given index. A value `<= 0` fills the system by the available width.
+     */
     protected abstract getBarsPerSystem(systemIndex: number): number;
+
+    /**
+     * The bar count of the displayed system at the given index, in units (a multi-bar rest is one unit).
+     */
+    private _barsPerSystem(systemIndex: number): number {
+        const barsPerSystem = this.getBarsPerSystem(this._firstModelSystemIndex + systemIndex);
+        return systemIndex === 0 && barsPerSystem > 0 ? barsPerSystem - this._unitsBeforeFirstBar : barsPerSystem;
+    }
+
+    /**
+     * Finds the model's system holding the first displayed bar by filling the counts in units from the
+     * first bar of the score on, so a render starting at a later bar shows the systems of the full score.
+     */
+    private _updateSystemsLayoutStart(): void {
+        this._firstModelSystemIndex = 0;
+        this._unitsBeforeFirstBar = 0;
+        const firstBarIndex = this.firstBarIndex;
+        if (!this.shouldApplyLineBreaks || firstBarIndex === 0) {
+            return;
+        }
+
+        const multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.renderer.tracks, 0, this.lastBarIndex, true);
+        let systemIndex = 0;
+        let units = 0;
+        let barIndex = 0;
+        while (true) {
+            const group: number[] | null =
+                multiBarRestInfo !== null && multiBarRestInfo.has(barIndex) ? multiBarRestInfo.get(barIndex)! : null;
+            const lastBarIndex = group !== null ? group[group.length - 1] : barIndex;
+            if (
+                units > 0 &&
+                (this._needsLineBreak(barIndex - 1) ||
+                    (this._canWrapBefore(barIndex) &&
+                        units + (this._keepsFollowing(lastBarIndex) ? 2 : 1) > this.getBarsPerSystem(systemIndex)))
+            ) {
+                systemIndex++;
+                units = 0;
+            }
+            if (lastBarIndex >= firstBarIndex) {
+                break;
+            }
+            units++;
+            barIndex = lastBarIndex + 1;
+        }
+        this._firstModelSystemIndex = systemIndex;
+        this._unitsBeforeFirstBar = units;
+    }
+
+    /**
+     * Whether the unit ending at the given bar is kept in a system together with the following bar:
+     * the second bar of a double simile stays with the first one unless a forced line break lies between them.
+     */
+    private _keepsFollowing(lastBarIndex: number): boolean {
+        return !this._needsLineBreak(lastBarIndex) && !this._canWrapBefore(lastBarIndex + 1);
+    }
 
     /**
      * Whether a system can start with the given bar: the second bar of a double simile stays with
@@ -715,18 +805,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
     }
 
     private _needsLineBreak(barIndex: number) {
-        let anyTrackNeedsLineBreak = false;
-        let allTracksNeedLineBreak = true;
-        const tracks = this.renderer.tracks!;
-        for (let i = 0, n = tracks.length; i < n; i++) {
-            const track = tracks[i];
-            if (track.lineBreaks && track.lineBreaks!.has(barIndex + 1)) {
-                anyTrackNeedsLineBreak = true;
-            } else {
-                allTracksNeedLineBreak = false;
-            }
-        }
-        return anyTrackNeedsLineBreak && allTracksNeedLineBreak;
+        return this.shouldApplyLineBreaks && ModelUtils.hasForcedLineBreakBefore(this.renderer.tracks!, barIndex + 1);
     }
 
     private get _maxWidth(): number {

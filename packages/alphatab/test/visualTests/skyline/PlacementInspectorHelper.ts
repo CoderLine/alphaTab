@@ -215,8 +215,8 @@ export class PlacementInspectorHelper {
      * The `matchVisualTest` flag (default `true`) mirrors the settings the
      * MusicXML / non-tex visual test suites apply, so the layout numbers in the
      * report match what the reference PNG would render at the given width:
-     *   - `justifyLastSystem = true` when the score has > 4 master bars;
-     *   - `layoutMode = Parchment` when any track has an explicit systems layout;
+     *   - `layoutMode = Parchment` and no stretched last system when any track has an explicit systems layout;
+     *   - otherwise the page layout, with `justifyLastSystem = true` when the score has > 4 master bars;
      *   - all tracks rendered.
      */
     public static async inspectScoreFromBytes(
@@ -241,9 +241,11 @@ export class PlacementInspectorHelper {
 
         let tracks: number[] | undefined;
         if (matchVisualTest) {
-            settings.display.justifyLastSystem = score.masterBars.length > 4;
             if (score.tracks.some(t => t.systemsLayout.length > 0)) {
                 settings.display.layoutMode = LayoutMode.Parchment;
+                settings.display.lastSystemFillThreshold = 1;
+            } else {
+                settings.display.justifyLastSystem = score.masterBars.length > 4;
             }
             tracks = score.tracks.map(t => t.index);
         } else {
