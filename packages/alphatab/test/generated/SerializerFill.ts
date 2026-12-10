@@ -142,6 +142,7 @@ import { RenderStylesheetSerializer } from "@coderline/alphatab/generated/model/
 import { BracketExtendMode } from "@coderline/alphatab/model/RenderStylesheet";
 import { TuningDisplayMode } from "@coderline/alphatab/model/RenderStylesheet";
 import { LyricsPlacement } from "@coderline/alphatab/model/RenderStylesheet";
+import { FullBarCenteringMode } from "@coderline/alphatab/model/RenderStylesheet";
 import { TrackNamePolicy } from "@coderline/alphatab/model/RenderStylesheet";
 import { TrackNameMode } from "@coderline/alphatab/model/RenderStylesheet";
 import { TrackNameOrientation } from "@coderline/alphatab/model/RenderStylesheet";
@@ -1040,6 +1041,7 @@ export class SerializerFill {
         obj.globalDisplayTuning = !obj.globalDisplayTuning;
         obj.tuningDisplayMode = SerializerFill.otherEnumValue(TuningDisplayMode, obj.tuningDisplayMode) as TuningDisplayMode;
         obj.lyricsPlacement = SerializerFill.otherEnumValue(LyricsPlacement, obj.lyricsPlacement) as LyricsPlacement;
+        obj.fullBarCenteringMode = SerializerFill.otherEnumValue(FullBarCenteringMode, obj.fullBarCenteringMode) as FullBarCenteringMode;
         {
             obj.perTrackDisplayTuning = new Map<number, boolean>();
             obj.perTrackDisplayTuning!.set(3, true);
