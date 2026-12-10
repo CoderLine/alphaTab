@@ -54,7 +54,8 @@ export {
     TrackNameOrientation,
     TuningDisplayMode,
     BarNumberDisplay,
-    LyricsPlacement
+    LyricsPlacement,
+    FullBarCenteringMode
 } from '@coderline/alphatab/model/RenderStylesheet';
 export { RepeatGroup } from '@coderline/alphatab/model/RepeatGroup';
 export { Score, ScoreSubElement, ScoreStyle, HeaderFooterStyle } from '@coderline/alphatab/model/Score';

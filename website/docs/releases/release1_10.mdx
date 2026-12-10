@@ -69,6 +69,20 @@ The new [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renders
 :4 7.3{b (0 4)} 9.3 :8 7.3 9.3 :4 7.2{v} | :2 9.3{b (0 4 0)} 7.3
 `}</AlphaTab>
 
+#### render: centered bar rests, configurable full-bar centering
+https://github.com/CoderLine/alphaTab/issues/3063
+
+A bar rest, a whole rest that is the only beat of its voice, is centered in the free space of its bar also when other staves or voices play in the bar, following Behind Bars (pp. 159–160). Notes that fill a whole bar start at the beginning of the bar like any other beat. The new [`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) controls this: [`FullBarCenteringMode.Rests`](/docs/reference/types/model/fullbarcenteringmode) is the default, `NotesAndRests` also centers full-bar notes when every voice of every staff holds a single beat that fills the bar, like alphaTab 1.9, and `None` centers nothing. alphaTex sets it with `\fullBarCenteringMode`. Details: [Centered bar rests and full-bar notes](/docs/features/render/coverage-rests#centered).
+
+<AlphaTab tex={true} tracks="all">{`
+\\track "Flute"
+\\staff {score}
+C5.1 | C5.1 | r.1
+\\track "Oboe"
+\\staff {score}
+r.1 | :4 C4 r :2 r | :4 C4 D4 E4 F4
+`}</AlphaTab>
+
 #### render: sharp and flat tunings
 https://github.com/CoderLine/alphaTab/issues/2802
 
@@ -309,6 +323,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * Tenuto and heavy accent marks on standard notation take the height of their own glyph instead of the height of the accent, so effects stacked above or below them sit closer to the note.
 * The articulation marks of a beat stack in a fixed order, the smallest closest to the note: staccato or staccatissimo, then tenuto, accent and heavy accent. Earlier versions stacked them in the order of the chord's notes.
 * Lyrics of tab-only tracks are shown below the tab staff instead of above it. With standard notation and tabs, they sit directly below the standard notation staff. Set [`score.stylesheet.lyricsPlacement`](/docs/reference/types/model/renderstylesheet/#lyricsplacement) to `LyricsPlacement.Above` (alphaTex: `\lyricsPlacement above`) to show them above the staff.
+* Notes that fill a whole bar start at the beginning of the bar instead of being centered, and bar rests (a whole rest as the only beat of its voice) are centered also when other staves or voices play in the bar. Set [`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) to `FullBarCenteringMode.NotesAndRests` (alphaTex: `\fullBarCenteringMode notesAndRests`) to center full-bar notes again.
 * Augmentation dots in the rhythm of tabs move up: on top of the beams of beamed notes, at the tip of flags, and onto the stem end instead of below it for notes without beams or flags.
 * The Page layout no longer applies forced line breaks ([`Track.lineBreaks`](/docs/reference/types/model/track/#linebreaks)): the system and page breaks of MusicXML files, the line breaks of TablEdit files, and line breaks set from code or in the score JSON no longer start a new system. Set [`display.layoutMode`](/docs/reference/settings/display/layoutmode) to `LayoutMode.Parchment` to keep them.
 * MusicXML files with system breaks, with a page and a width for every measure, or with a `<supports>` declaration of their system breaks show the systems of the file in the Parchment layout instead of three bars per system.

@@ -142,6 +142,30 @@ export enum LyricsPlacement {
 }
 
 /**
+ * Lists which notes and rests that fill a whole bar are centered in the bar.
+ * @since 1.10.0
+ * @public
+ */
+export enum FullBarCenteringMode {
+    /**
+     * No note or rest is centered, all are placed at the start of the bar.
+     */
+    None = 0,
+
+    /**
+     * Bar rests, a whole rest as the only beat of a voice, are centered in the free space of their bar,
+     * regardless of what other voices and staves play. Notes and other rests are placed at the start of the bar.
+     */
+    Rests = 1,
+
+    /**
+     * Bar rests are centered like in {@link FullBarCenteringMode.Rests}. When every voice of every staff rendered in the bar
+     * holds a single beat that fills the bar, these notes and rests are centered as well.
+     */
+    NotesAndRests = 2
+}
+
+/**
  * This class represents the rendering stylesheet.
  * It contains settings which control the display of the score when rendered.
  * @json
@@ -180,6 +204,12 @@ export class RenderStylesheet {
      * @since 1.10.0
      */
     public lyricsPlacement: LyricsPlacement = LyricsPlacement.Below;
+
+    /**
+     * Which notes and rests that fill a whole bar are centered in the bar.
+     * @since 1.10.0
+     */
+    public fullBarCenteringMode: FullBarCenteringMode = FullBarCenteringMode.Rests;
 
     /**
      * Whether to show the tuning.(per-track)
