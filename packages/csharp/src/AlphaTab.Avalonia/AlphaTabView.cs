@@ -306,6 +306,7 @@ public class AlphaTabView : TemplatedControl
         {
             _topLevel.ScalingChanged += OnScalingChanged;
             _scale = _topLevel.RenderScaling;
+            _port.Scale = _scale;
         }
 
         AttachEngine();
@@ -384,7 +385,7 @@ public class AlphaTabView : TemplatedControl
             return;
         }
 
-        _port.Update(e.EffectiveViewport, _scrollViewer.Offset, _scale);
+        _port.Update(e.EffectiveViewport, _scrollViewer.Offset);
         _attachedApi?.Surface.ViewportChanged();
     }
 
@@ -397,6 +398,7 @@ public class AlphaTabView : TemplatedControl
         }
 
         _scale = topLevel.RenderScaling;
+        _port.Scale = _scale;
         var api = _attachedApi;
         if (api != null)
         {
@@ -498,7 +500,6 @@ public class AlphaTabView : TemplatedControl
         private readonly ScrollAnimation _y = new();
         private Rect _viewport;
         private Vector _offset;
-        private double _scale = 1;
         private bool _isFrameRequested;
 
         public ViewScrollPort(AlphaTabView view)
@@ -506,28 +507,30 @@ public class AlphaTabView : TemplatedControl
             _view = view;
         }
 
-        public int ViewportWidth => (int)Math.Round(_viewport.Width * _scale);
-        public int ViewportHeight => (int)Math.Round(_viewport.Height * _scale);
-        public int ScrollX => (int)Math.Round(_offset.X * _scale);
-        public int ScrollY => (int)Math.Round(_offset.Y * _scale);
-        public int ContentLeft => (int)Math.Round((_offset.X - _viewport.X) * _scale);
-        public int ContentTop => (int)Math.Round((_offset.Y - _viewport.Y) * _scale);
+        public int ViewportWidth => (int)Math.Round(_viewport.Width * Scale);
+        public int ViewportHeight => (int)Math.Round(_viewport.Height * Scale);
+        public int ScrollX => (int)Math.Round(_offset.X * Scale);
+        public int ScrollY => (int)Math.Round(_offset.Y * Scale);
+        public int ContentLeft => (int)Math.Round((_offset.X - _viewport.X) * Scale);
+        public int ContentTop => (int)Math.Round((_offset.Y - _viewport.Y) * Scale);
 
-        public void Update(Rect viewport, Vector offset, double scale)
+        /// <summary>Device pixels per device independent pixel.</summary>
+        public double Scale { get; set; } = 1;
+
+        public void Update(Rect viewport, Vector offset)
         {
             _viewport = viewport;
             _offset = offset;
-            _scale = scale;
         }
 
         public void ScrollToX(int offset, int durationMs)
         {
-            ScrollTo(_x, offset / _scale, durationMs);
+            ScrollTo(_x, offset / Scale, durationMs);
         }
 
         public void ScrollToY(int offset, int durationMs)
         {
-            ScrollTo(_y, offset / _scale, durationMs);
+            ScrollTo(_y, offset / Scale, durationMs);
         }
 
         public void StopScrolling()
