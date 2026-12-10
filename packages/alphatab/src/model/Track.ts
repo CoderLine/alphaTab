@@ -110,7 +110,7 @@ export class Track {
     public systemsLayout: number[] = [];
 
     /**
-     * Defines on which bars specifically a line break is forced.
+     * Defines on which bars specifically a line break is forced. Only the Parchment layout applies them.
      * @json_add addLineBreaks
      */
     public lineBreaks?: Set<number>;
