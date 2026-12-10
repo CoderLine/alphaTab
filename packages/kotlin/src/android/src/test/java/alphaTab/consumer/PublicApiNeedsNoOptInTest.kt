@@ -1,8 +1,13 @@
 package alphaTab.consumer
 
+import alphaTab.AlphaTabApi
 import alphaTab.AlphaTabApiBase
 import alphaTab.AlphaTabView
 import alphaTab.Settings
+import alphaTab.asFlow
+import alphaTab.updateSettings
+import android.content.Context
+import kotlinx.coroutines.flow.Flow
 import alphaTab.core.ecmaScript.Uint8Array
 import alphaTab.exporter.Gp7Exporter
 import alphaTab.importer.ScoreLoader
@@ -22,6 +27,9 @@ class PublicApiNeedsNoOptInTest {
         val data: Uint8Array = Gp7Exporter().export(score, settings)
         val loaded: Score = ScoreLoader.loadScoreFromBytes(data, settings)
         assertEquals("Opt-In", loaded.title)
+
+        val bytes = ByteArray(data.length.toInt()) { data[it].toInt().toByte() }
+        assertEquals("Opt-In", ScoreLoader.loadScoreFromBytes(Uint8Array(bytes), settings).title)
     }
 
     // Needs an Android context to run; compiling it is the check.
@@ -31,5 +39,17 @@ class PublicApiNeedsNoOptInTest {
         api.settings.display.scale = 1.2
         api.renderScore(score)
         api.playPause()
+        api.updateSettings { display.scale = 1.5 }
+        val scores: Flow<Score> = api.scoreLoaded.asFlow()
+        view.attachApi(AlphaTabView.createApi(view.context))
+    }
+
+    @Suppress("unused")
+    private fun useEngine(context: Context, data: ByteArray) {
+        val api = AlphaTabApi(context)
+        api.handleAudioFocus = false
+        api.load(data)
+        api.surface.renderSurface.forEachVisibleBitmap { _, _ -> }
+        api.destroy()
     }
 }

@@ -3,10 +3,9 @@
 package alphaTab.platform.android
 
 import alphaTab.AlphaTabApiBase
-import alphaTab.AlphaTabView
-import alphaTab.Environment
 import alphaTab.EventEmitter
 import alphaTab.IEventEmitter
+import alphaTab.Settings
 import alphaTab.core.ecmaScript.Error
 import alphaTab.core.ecmaScript.Uint8Array
 import alphaTab.importer.ScoreLoader
@@ -23,145 +22,128 @@ import alphaTab.platform.worker.AlphaTabWorkerScoreRenderer
 import alphaTab.rendering.IScoreRenderer
 import alphaTab.rendering.RenderFinishedEventArgs
 import alphaTab.rendering.utils.Bounds
-import alphaTab.synth.ExternalMediaSynthOutput
 import alphaTab.synth.AlphaSynth
+import alphaTab.synth.ExternalMediaSynthOutput
 import alphaTab.synth.IAlphaSynth
-import alphaTab.synth.createWithAudioDevice
 import alphaTab.synth.IAudioExporterWorker
+import alphaTab.synth.createWithAudioDevice
 import alphaTab.synth.player.SynthPlayerFactory
-import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
-import android.view.ViewTreeObserver
-import android.widget.RelativeLayout
-import androidx.core.view.children
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 
+/**
+ * The UI facade of the Android engines, independent of the host displaying them.
+ *
+ * It reads the [Settings] from the settings container once in [initialize] and keeps no
+ * reference to the container, a view or an activity; it holds only the application context. The
+ * view state lives in the models of [surface], which the attached host draws.
+ *
+ * @param settingsOf Reads the settings from the settings container passed to [initialize].
+ */
+internal class AndroidUiFacade<TSettings>(
+    context: Context,
+    private val settingsOf: (TSettings) -> Settings
+) : IUiFacade<TSettings> {
+    private val _appContext: Context = context.applicationContext ?: context
+    private val _uiLooper = Handler(Looper.getMainLooper())
+    private val _scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var _isDestroyed = false
 
-@SuppressLint("ClickableViewAccessibility")
-internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
-    private var _internalRootContainerBecameVisible: EventEmitter? = EventEmitter()
-    private val _outerScroll: SuspendableHorizontalScrollView
-    private val _innerScroll: SuspendableScrollView
-    private val _renderSurface: AlphaTabRenderSurface
-    private val _renderWrapper: RelativeLayout
+    /** The dispatcher reading and parsing the data of `load` and `loadSoundFont`. */
+    internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 
-    private val _uiLooper:Handler;
+    /** Counts score loads; a finished load only applies if no later one started. */
+    private var _loadId = 0
 
-    public constructor(
-        outerScroll: SuspendableHorizontalScrollView,
-        innerScroll: SuspendableScrollView,
-        renderWrapper: RelativeLayout,
-        renderSurface: AlphaTabRenderSurface
-    ) {
-        _outerScroll = outerScroll
-        _innerScroll = innerScroll
-        _renderSurface = renderSurface
-        _renderWrapper = renderWrapper
-        _uiLooper = Handler(Looper.getMainLooper())
+    private var _restorableSource: String? = null
+    private var _restorableScore: Score? = null
 
-        rootContainer =
-            AndroidRootViewContainer(outerScroll, innerScroll, renderSurface, this::beginInvoke)
+    val surface: AlphaTabSurface = AlphaTabSurface(this::runOnUiThread)
 
-        rootContainerBecameVisible = object : IEventEmitter,
-            ViewTreeObserver.OnGlobalLayoutListener, View.OnLayoutChangeListener {
-            override fun on(value: () -> Unit): () -> Unit {
-                if (rootContainer.isVisible) {
-                    value()
-                } else {
-                    outerScroll.viewTreeObserver.addOnGlobalLayoutListener(this)
-                    outerScroll.addOnLayoutChangeListener(this)
-                }
-                return fun() { off(value) }
-            }
+    lateinit var api: AlphaTabApiBase<TSettings>
 
-            override fun off(value: () -> Unit) {
-                _internalRootContainerBecameVisible?.off(value)
-            }
+    private val _audioFocus = AudioFocusHandler(_appContext, { api.pause() }, { api.play() })
 
-            override fun onGlobalLayout() {
-                outerScroll.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                outerScroll.removeOnLayoutChangeListener(this)
-                if (rootContainer.isVisible) {
-                    _internalRootContainerBecameVisible?.trigger()
-                    _internalRootContainerBecameVisible = null
-                }
-            }
-
-            override fun onLayoutChange(
-                v: View?,
-                left: Int,
-                top: Int,
-                right: Int,
-                bottom: Int,
-                oldLeft: Int,
-                oldTop: Int,
-                oldRight: Int,
-                oldBottom: Int
-            ) {
-                onGlobalLayout()
-            }
+    /** Whether the engine holds the audio focus while playing, see [AudioFocusHandler]. */
+    var handleAudioFocus: Boolean
+        get() = _audioFocus.isEnabled
+        set(value) {
+            _audioFocus.isEnabled = value
         }
-    }
 
-
-    public override val resizeThrottle: Double
+    override val resizeThrottle: Double
         get() = 25.0
 
-    public override val areWorkersSupported: Boolean
+    override val areWorkersSupported: Boolean
         get() = true
 
     override val canRender: Boolean
         get() = true
 
-    public lateinit var api: AlphaTabApiBase<AlphaTabView>
-    public lateinit var settingsContainer: AlphaTabView
+    override val rootContainer: IContainer
+        get() = surface.rootContainer
 
-    public override fun initialize(api: AlphaTabApiBase<AlphaTabView>, settings: AlphaTabView) {
+    override val rootContainerBecameVisible: IEventEmitter
+        get() = surface.rootContainer.rootContainerBecameVisible
+
+    private val _canRenderChanged: EventEmitter = EventEmitter()
+    override val canRenderChanged: IEventEmitter
+        get() = _canRenderChanged
+
+    override fun initialize(api: AlphaTabApiBase<TSettings>, settings: TSettings) {
         this.api = api
-        settingsContainer = settings
-        api.settings = settings.settings
-        _renderSurface.requestRender = {
+        api.settings = settingsOf(settings)
+        surface.renderSurface.requestRender = {
             api.renderer.renderResult(it)
         }
-        settings.settingsChanged.on(this::onSettingsChanged)
-        api.settingsUpdated.on(this::onSettingsUpdated)
-    }
-
-    private fun onSettingsChanged() {
-        api.settings = settingsContainer.settings
-        api.updateSettings()
-        api.render()
-    }
-
-    private fun onSettingsUpdated() {
-        (this._cursors?.barCursor as AndroidViewContainer?)?.view?.setBackgroundColor(
-            settingsContainer.barCursorFillColor
-        )
-        (this._cursors?.beatCursor as AndroidViewContainer?)?.view?.setBackgroundColor(
-            settingsContainer.beatCursorFillColor
-        )
-
-        val selectionWrapper = (this._cursors?.selectionWrapper as AndroidViewContainer?)?.view
-        if (selectionWrapper is ViewGroup) {
-            for (c in selectionWrapper.children) {
-                c.setBackgroundColor(
-                    settingsContainer.selectionFillColor
-                )
+        surface.onDensityChanged = {
+            if (api.score != null) {
+                api.updateSettings()
+                api.render()
             }
         }
+    }
+
+    /**
+     * Attaches a host; [density] refreshes `Environment.highDpiFactor`.
+     * @see AlphaTabSurface.attach
+     */
+    internal fun attach(port: ScrollPort, density: Float) {
+        surface.attach(port, density)
+    }
+
+    /** @see AlphaTabSurface.detach */
+    internal fun detach() {
+        surface.detach()
+    }
+
+    /**
+     * The source of the displayed score if it was loaded from a [android.net.Uri] or a URI string
+     * through [load], or recorded with [rememberSource]; `null` otherwise.
+     */
+    internal val restorableSource: String?
+        get() {
+            val score = api.score
+            return if (score != null && score === _restorableScore) _restorableSource else null
+        }
+
+    /** Records [source] as the origin of [score], see [restorableSource]. */
+    internal fun rememberSource(source: String, score: Score) {
+        _restorableSource = source
+        _restorableScore = score
     }
 
     override fun createWorkerRenderer(): IScoreRenderer {
@@ -173,8 +155,16 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
         _uiLooper.post(action)
     }
 
+    private fun runOnUiThread(action: () -> Unit) {
+        if (Looper.myLooper() === Looper.getMainLooper()) {
+            action()
+        } else {
+            postToUIThread(action)
+        }
+    }
+
     private fun openDefaultSoundFont(): InputStream {
-        return settingsContainer.context.assets.open("sonivox.sf2")
+        return _appContext.assets.open("sonivox.sf2")
     }
 
     /**
@@ -182,16 +172,14 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
      * synthesized playback on an [AudioTrackSynthDevice].
      */
     private val _synthOutputs: JavaSynthPlayerOutputFactory by lazy {
-        val context = _renderWrapper.context
         JavaSynthPlayerOutputFactory(this::postToUIThread) { sink, sampleRate ->
-            AudioTrackSynthDevice(context, sink, sampleRate)
+            AudioTrackSynthDevice(_appContext, sink, sampleRate)
         }
     }
 
     override fun createWorkerPlayer(): IAlphaSynth {
-        val context = _renderWrapper.context
         val player = AlphaSynth.createWithAudioDevice(api.settings, this::postToUIThread) { sink, sampleRate ->
-            AudioTrackSynthDevice(context, sink, sampleRate)
+            AudioTrackSynthDevice(_appContext, sink, sampleRate)
         }
         player.ready.on {
             player.loadSoundFont(readDefaultSoundFont(), false)
@@ -200,11 +188,9 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
     }
 
     private fun readDefaultSoundFont(): Uint8Array {
-        val bos = ByteArrayOutputStream()
-        openDefaultSoundFont().use {
-            it.copyTo(bos)
+        return openDefaultSoundFont().use {
+            Uint8Array(it.readBytes())
         }
-        return Uint8Array(bos.toByteArray().toUByteArray())
     }
 
     /** A player following a media; plays the song with the default sound font in the mixed player modes. */
@@ -215,19 +201,14 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
         return SynthPlayerFactory.createAudioExporter(_synthOutputs, synth)
     }
 
-
-    override var rootContainer: IContainer
-
-    private val _canRenderChanged: EventEmitter = EventEmitter()
-    override val canRenderChanged: IEventEmitter
-        get() = _canRenderChanged
-
-    override var rootContainerBecameVisible: IEventEmitter
-
     override fun destroy() {
-        settingsContainer.settingsChanged.off(this::onSettingsChanged)
-        (rootContainer as AndroidRootViewContainer).destroy()
-        api.settingsUpdated.off(this::onSettingsUpdated)
+        _isDestroyed = true
+        _scope.cancel()
+        _audioFocus.release()
+        surface.detach()
+        surface.renderSurface.clear()
+        surface.cursors.hide()
+        _restorableScore = null
     }
 
     override fun triggerEvent(
@@ -236,41 +217,42 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
         details: Any?,
         originalEvent: IMouseEventArgs?
     ) {
+        // Kotlin code receives the events through the emitters of the API object.
     }
 
     override fun initialRender() {
+        api.playerStateChanged.on { e ->
+            _audioFocus.onPlayerStateChanged(e.state)
+        }
+
         api.renderer.preRender.on { _ ->
-            _renderSurface.clearPlaceholders()
+            surface.renderSurface.clear()
         }
 
         rootContainerBecameVisible.on {
             api.renderer.width = rootContainer.width
             api.renderer.updateSettings(api.settings)
-            renderTracks()
+            if (api.score != null) {
+                api.render()
+            }
         }
     }
 
-    private fun renderTracks() {
-        settingsContainer.renderTracks()
-    }
-
     override fun beginAppendRenderResults(renderResults: RenderFinishedEventArgs?) {
-        postToUIThread {
-            if (renderResults != null) {
-                _renderSurface.addPlaceholder(renderResults)
+        if (renderResults != null) {
+            postToUIThread {
+                surface.renderSurface.add(renderResults)
             }
         }
     }
 
     override fun beginUpdateRenderResults(renderResults: RenderFinishedEventArgs) {
         postToUIThread {
-            // convert AlphaSkia image to Android Bitmap
             val renderResult = renderResults.renderResult
             if (renderResult is AlphaSkiaImage) {
                 renderResults.renderResult = convertAlphaSkiaImageToAndroidBitmap(renderResult)
             }
-
-            _renderSurface.fillPlaceholder(renderResults)
+            surface.renderSurface.fill(renderResults)
         }
     }
 
@@ -287,84 +269,25 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
     }
 
     override fun destroyCursors() {
-        val cursors = _cursors
-        if (cursors != null) {
-            (cursors.cursorWrapper as AndroidViewContainer).destroy()
-            (cursors.beatCursor as AndroidViewContainer).destroy()
-            (cursors.barCursor as AndroidViewContainer).destroy()
-            (cursors.selectionWrapper as AndroidViewContainer).destroy()
-
-            _renderWrapper.removeView(
-                (cursors.cursorWrapper as AndroidViewContainer).view
-            )
-            _renderWrapper.removeView(
-                (cursors.selectionWrapper as AndroidViewContainer).view
-            )
+        runOnUiThread {
+            surface.cursors.hide()
         }
     }
 
-    private var _cursors: Cursors? = null
-    override fun createCursors(): Cursors? {
-        val cursorWrapper = object : RelativeLayout(_renderWrapper.context) {
-            override fun onTouchEvent(event: MotionEvent?): Boolean {
-                return false
-            }
+    override fun createCursors(): Cursors {
+        runOnUiThread {
+            surface.cursors.show()
         }
-        cursorWrapper.layoutParams = RelativeLayout.LayoutParams(
-            RelativeLayout.LayoutParams.MATCH_PARENT,
-            RelativeLayout.LayoutParams.MATCH_PARENT
+        return Cursors(
+            surface.createCursorWrapper(),
+            surface.createBarCursor(),
+            surface.createBeatCursor(),
+            surface.createSelectionWrapper()
         )
-        _renderWrapper.addView(cursorWrapper)
-
-        val selectionWrapper = object : RelativeLayout(_renderWrapper.context) {
-            override fun onTouchEvent(event: MotionEvent?): Boolean {
-                return false
-            }
-        }
-        selectionWrapper.layoutParams = RelativeLayout.LayoutParams(
-            RelativeLayout.LayoutParams.MATCH_PARENT,
-            RelativeLayout.LayoutParams.MATCH_PARENT
-        )
-        _renderWrapper.addView(selectionWrapper)
-
-        val barCursor = object : View(_renderWrapper.context) {
-            override fun onTouchEvent(event: MotionEvent?): Boolean {
-                return false
-            }
-        }
-        barCursor.layoutParams = RelativeLayout.LayoutParams(
-            0,
-            0
-        )
-        barCursor.setBackgroundColor(settingsContainer.barCursorFillColor)
-        cursorWrapper.addView(barCursor)
-
-        val beatCursor = object : View(_renderWrapper.context) {
-            @SuppressLint("ClickableViewAccessibility")
-            override fun onTouchEvent(event: MotionEvent?): Boolean {
-                return false
-            }
-        }
-        beatCursor.layoutParams = RelativeLayout.LayoutParams(
-            (3 * Environment.highDpiFactor).toInt(),
-            0
-        )
-        beatCursor.setBackgroundColor(settingsContainer.beatCursorFillColor)
-        cursorWrapper.addView(beatCursor)
-
-        _cursors = Cursors(
-            AndroidViewContainer(cursorWrapper, this::beginInvoke),
-            AndroidViewContainer(barCursor, this::beginInvoke),
-            AndroidViewContainer(beatCursor, this::beginInvoke),
-            AndroidViewContainer(selectionWrapper, this::beginInvoke)
-        )
-        return _cursors
     }
 
     override fun createCanvasElement(): IContainer {
-        val c = AndroidViewContainer(_renderSurface, this::beginInvoke)
-        c.enableUserInteraction(_outerScroll, _innerScroll)
-        return c
+        return surface.canvasContainer
     }
 
     override fun beginInvoke(action: () -> Unit) {
@@ -380,40 +303,29 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
     }
 
     override fun removeHighlights() {
+        // Partials are bitmaps: there are no elements to highlight.
+    }
+
+    override fun highlightElements(groupId: String, masterBarIndex: Double) {
+        // Partials are bitmaps: there are no elements to highlight.
     }
 
     // The main throttle scope is not on Main but we then trigger the actual logic via postToUIThread.
     // this way we do not load the UI thread unnecessarily until we have actual work.
-    private val throttleScope = CoroutineScope(Dispatchers.Default)
     override fun throttle(action: () -> Unit, delay: Double): () -> Unit {
-        // we schedule delayed jobs
         var job: Job? = null
         return {
             job?.cancel()
             @Suppress("AssignedValueIsNeverRead")
-            job = throttleScope.launch {
+            job = _scope.launch {
                 delay(delay.toLong())
                 postToUIThread(action)
             }
         }
     }
 
-    override fun createSelectionElement(): IContainer? {
-        val selection = object : View(_renderWrapper.context) {
-            override fun onTouchEvent(event: MotionEvent?): Boolean {
-                return false
-            }
-        }
-        selection.layoutParams = RelativeLayout.LayoutParams(
-            0,
-            0
-        )
-        selection.setBackgroundColor(settingsContainer.selectionFillColor)
-
-        return AndroidViewContainer(selection, this::beginInvoke)
-    }
-
-    override fun highlightElements(groupId: String, masterBarIndex: Double) {
+    override fun createSelectionElement(): IContainer {
+        return surface.createSelectionElement()
     }
 
     override fun getScrollContainer(): IContainer {
@@ -421,28 +333,33 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
     }
 
     override fun getOffset(scrollElement: IContainer?, container: IContainer): Bounds {
-        val bounds = Bounds()
-        // TODO
-        bounds.x = 0.0
-        bounds.y = 0.0
-        bounds.w = container.width
-        bounds.h = container.height
-        return bounds
+        val root = surface.rootContainer
+        return if (scrollElement == null) {
+            Bounds(0.0, 0.0, container.width, container.height)
+        } else {
+            // the score starts after the content padding of the scrollable area
+            Bounds(root.contentLeft, root.contentTop, container.width, container.height)
+        }
     }
 
+    private fun scrollDuration(speed: Double): Int = if (speed < 10) 0 else speed.toInt()
+
     override fun scrollToX(scrollElement: IContainer, offset: Double, speed: Double) {
-        val view = (scrollElement as AndroidRootViewContainer)
-        view.scrollToX(offset, speed)
+        runOnUiThread {
+            surface.port?.scrollToX((offset * surface.scale).toInt(), scrollDuration(speed))
+        }
     }
 
     override fun scrollToY(scrollElement: IContainer, offset: Double, speed: Double) {
-        val view = (scrollElement as AndroidRootViewContainer)
-        view.scrollToY(offset, speed)
+        runOnUiThread {
+            surface.port?.scrollToY((offset * surface.scale).toInt(), scrollDuration(speed))
+        }
     }
 
     override fun stopScrolling(scrollElement: IContainer) {
-        val view = (scrollElement as AndroidRootViewContainer)
-        view.stopScrolling()
+        runOnUiThread {
+            surface.port?.stopScrolling()
+        }
     }
 
     override fun setCanvasOverflow(
@@ -450,13 +367,8 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
         overflow: Double,
         isVertical: Boolean
     ) {
-        val view = (canvasElement as AndroidViewContainer).view
-        if (view is AlphaTabRenderSurface) {
-            if (isVertical) {
-                view.setPadding(0, 0, 0, overflow.toInt())
-            } else {
-                view.setPadding(0, 0, overflow.toInt(), 0)
-            }
+        runOnUiThread {
+            surface.renderSurface.setOverflow(overflow, isVertical)
         }
     }
 
@@ -465,79 +377,74 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
         success: (arg1: Score) -> Unit,
         error: (arg1: Error) -> Unit
     ): Boolean {
-        when (data) {
-            (data is Score) -> {
-                success(data as Score)
-                return true
-            }
+        if (data is Score) {
+            success(data)
+            return true
+        }
 
-            (data is ByteArray) -> {
-                success(
-                    ScoreLoader.loadScoreFromBytes(
-                        Uint8Array((data as ByteArray).asUByteArray()),
-                        api.settings
-                    )
-                )
-                return true
+        val read = AndroidDataSource.reader(_appContext, data) ?: return false
+        val source = if (AndroidDataSource.isDeferred(data)) data.toString() else null
+        val settings = api.settings
+        val loadId = ++_loadId
+        _scope.launch(ioDispatcher) {
+            val score = try {
+                ScoreLoader.loadScoreFromBytes(read(), settings)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                postToUIThread {
+                    if (!_isDestroyed && loadId == _loadId) {
+                        error(e)
+                    }
+                }
+                return@launch
             }
-
-            (data is UByteArray) -> {
-                success(
-                    ScoreLoader.loadScoreFromBytes(
-                        Uint8Array((data as UByteArray)),
-                        api.settings
-                    )
-                )
-                return true
-            }
-
-            (data is InputStream) -> {
-                val bos = ByteArrayOutputStream()
-                (data as InputStream).copyTo(bos)
-                success(
-                    ScoreLoader.loadScoreFromBytes(
-                        Uint8Array(bos.toByteArray().asUByteArray()),
-                        api.settings
-                    )
-                )
-                return true
-            }
-
-            else -> {
-                return false
+            postToUIThread {
+                if (!_isDestroyed && loadId == _loadId) {
+                    if (source != null) {
+                        rememberSource(source, score)
+                    }
+                    success(score)
+                }
             }
         }
+        return true
     }
 
     override fun loadSoundFont(data: Any?, append: Boolean): Boolean {
-        val player = api.player ?: return false
+        if (api.player == null) {
+            return false
+        }
+        val read = AndroidDataSource.reader(_appContext, data) ?: return false
+        if (!AndroidDataSource.isDeferred(data)) {
+            api.player?.loadSoundFont(read(), append)
+            return true
+        }
 
-        when (data) {
-            (data is ByteArray) -> {
-                player.loadSoundFont(Uint8Array((data as ByteArray).asUByteArray()), append)
-                return true
+        _scope.launch(ioDispatcher) {
+            val bytes = try {
+                read()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                postToUIThread {
+                    if (!_isDestroyed) {
+                        api.onError(e)
+                    }
+                }
+                return@launch
             }
-
-            (data is UByteArray) -> {
-                player.loadSoundFont(Uint8Array((data as UByteArray)), append)
-                return true
-            }
-
-            (data is InputStream) -> {
-                val bos = ByteArrayOutputStream()
-                (data as InputStream).copyTo(bos)
-                player.loadSoundFont(Uint8Array(bos.toByteArray().asUByteArray()), append)
-                return true
-            }
-
-            else -> {
-                return false
+            postToUIThread {
+                if (!_isDestroyed) {
+                    api.player?.loadSoundFont(bytes, append)
+                }
             }
         }
+        return true
     }
 
     override fun createBackingTrackPlayer(): IAlphaSynth {
-        val output = AndroidBackingTrackSynthOutput(_renderWrapper.context, this::beginInvoke)
+        val output = AndroidBackingTrackSynthOutput(_appContext, this::beginInvoke)
         return withDefaultSoundFont(
             SynthPlayerFactory.createExternalPlayer(_synthOutputs, output, api.settings, output.mediaEnded)
         )
