@@ -126,6 +126,27 @@ describe('SyncPointTests', () => {
         }
     });
 
+    it('end-sync-point-after-tempo-change', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\tempo 120
+            .
+            C4.4*4 | C4.4*4 | C4.4 C4.4 {tempo 60} C4.4*2 | C4.4*4
+            .
+            \\sync 0 0 0
+            \\sync 1 0 3000
+        `);
+        const generator = new MidiFileGenerator(score, new Settings(), new FlatMidiEventGenerator());
+        generator.generate();
+
+        // bars 0 and 1 at 120 BPM (4000 ms), bar 2 one quarter at 120 and three at 60 BPM (3500 ms), bar 3 at 60 BPM (4000 ms)
+        const end = generator.syncPoints[generator.syncPoints.length - 1];
+        expect(end.synthTick).toBe(4 * 3840);
+        expect(end.synthTime).toBeCloseTo(11500, 6);
+        expect(generator.tickLookup.tickToTime(end.synthTick)).toBeCloseTo(11500, 6);
+        // the media plays bar 0 in 1.5 times the song time and keeps that ratio after the last sync point
+        expect(end.syncTime).toBeCloseTo(3000 + 9500 * 1.5, 6);
+    });
+
     it('sync-point-generation-new', async () => {
         const score = await syncPointTestScore();
 

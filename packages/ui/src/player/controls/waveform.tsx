@@ -63,7 +63,13 @@ export const BackingTrackWaveform: React.FC<{ className?: string }> = ({ classNa
     useAlphaTabEvent(api, 'scoreLoaded', refresh);
     useAlphaTabEvent(api, 'playerReady', refresh);
     useAlphaTabEvent(api, 'playerStateChanged', refresh);
-    useAlphaTabEvent(api, 'playerPositionChanged', e => setPosition(e.currentTime));
+    // the waveform shows the backing track's own time: the media time of the played tick
+    useAlphaTabEvent(api, 'playerPositionChanged', e => {
+        const tickCache = api?.tickCache;
+        if (tickCache) {
+            setPosition(tickCache.tickToTime(e.currentTick, true));
+        }
+    });
 
     useEffect(() => {
         setPeaks(null);
@@ -106,8 +112,10 @@ export const BackingTrackWaveform: React.FC<{ className?: string }> = ({ classNa
             className={clsx(styles.waveform, className)}
             onClick={e => {
                 const rect = e.currentTarget.getBoundingClientRect();
-                if (api && rect.width > 0) {
-                    api.timePosition = ((e.clientX - rect.left) / rect.width) * peaks.durationMs;
+                const tickCache = api?.tickCache;
+                if (api && tickCache && rect.width > 0) {
+                    const mediaTime = ((e.clientX - rect.left) / rect.width) * peaks.durationMs;
+                    api.tickPosition = tickCache.timeToTick(mediaTime, true);
                 }
             }}>
             <canvas ref={canvasRef} className={styles.canvas} role="img" aria-label="Backing track waveform" />

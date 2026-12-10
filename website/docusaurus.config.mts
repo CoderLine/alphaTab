@@ -436,9 +436,9 @@ async function createConfig(): Promise<Config> {
                     return 1;
                   } else if (typeof av === "string") {
                     if (ascending) {
-                      result = av.localeCompare(bv as string);
+                      result = av.localeCompare(bv as string, undefined, { numeric: true });
                     } else {
-                      result = (bv as string).localeCompare(av);
+                      result = (bv as string).localeCompare(av, undefined, { numeric: true });
                     }
                   } else {
                     if (ascending) {

@@ -10,6 +10,7 @@ import {
     type MidiEvent,
     MidiEventType,
     NoteOnEvent,
+    TempoChangeEvent,
     type TimeSignatureEvent
 } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile, MidiFileFormat } from '@coderline/alphatab/midi/MidiFile';
@@ -2228,6 +2229,27 @@ describe('MidiFileGeneratorTest', () => {
         expect(firstNote.tick).toBe(0);
     });
 
+    it('tickshift-tempo-changes', () => {
+        const score = parseTex(`
+            \\tempo 120 C4 {gr bb} C4 C4 C4 {tempo 60} C4 | C4 {tempo 90} C4 C4 C4
+        `);
+
+        const file = new MidiFile();
+        const handler = new AlphaSynthMidiFileHandler(file);
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+
+        expect(handler.tickShift).toBe(120);
+        const tempoChanges: string[] = [];
+        for (const e of file.events) {
+            if (e instanceof TempoChangeEvent) {
+                tempoChanges.push(`${e.tick}:${(e as TempoChangeEvent).beatsPerMinute}`);
+            }
+        }
+        // the initial tempo covers the lead-in, the changes move with the notes
+        expect(tempoChanges.join(',')).toBe('0:120,2040:60,3960:90');
+    });
+
     it('synthwrapper-mapping', () => {
         const wrapper = new AlphaSynthWrapper();
         const outputs = new InProcessSynthOutputFactory();
@@ -2281,6 +2303,59 @@ describe('MidiFileGeneratorTest', () => {
         wrapper.tickPosition = 0;
         expect(lastArgs!.currentTick).toBe(tickImprecision);
         expect(synth.tickPosition).toBe(handler.tickShift + tickImprecision);
+    });
+
+    it('synthwrapper-time-mapping', () => {
+        const wrapper = new AlphaSynthWrapper();
+        const outputs = new InProcessSynthOutputFactory();
+        outputs.startMode = InProcessStart.Manual;
+        const settings = new Settings();
+        settings.player.bufferTimeInMilliseconds = 100;
+        const synth = SynthPlayerFactory.createPlayer(outputs, settings);
+        outputs.last.start();
+        wrapper.instance = synth;
+
+        const score = parseTex(`
+            \\tempo 90 C4 {gr bb} C4 C4 C4 {tempo 60} C4 | C4 C4 {tempo 150} C4 C4
+        `);
+
+        const file = new MidiFile();
+        const handler = new AlphaSynthMidiFileHandler(file);
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+        const lookup = generator.tickLookup;
+
+        expect(handler.tickShift).toBe(120);
+        wrapper.midiTickShift = handler.tickShift;
+        wrapper.midiTimeShift = lookup.tickToTime(0) - lookup.tickToTime(-handler.tickShift);
+        expect(wrapper.midiTimeShift).toBeCloseTo(MidiUtils.ticksToMillis(120, 90), 9);
+        wrapper.loadMidiFile(file);
+
+        let lastArgs: PositionChangedEventArgs | null = null;
+        wrapper.positionChanged.on(e => {
+            lastArgs = e;
+        });
+
+        // the song time of the score ticks is the reported time times the playback speed
+        for (const speed of [1, 0.5]) {
+            wrapper.playbackSpeed = speed;
+            for (const tick of [-120, 0, 960, 2880, 3840, 5760, 7000]) {
+                wrapper.tickPosition = tick;
+                expect(wrapper.tickPosition).toBe(tick);
+                expect(
+                    Math.abs(lookup.tickToTime(tick) - wrapper.timePosition * speed),
+                    `${speed} ${tick}`
+                ).toBeLessThan(1);
+                expect(
+                    Math.abs(lookup.tickToTime(tick) - lastArgs!.currentTime * speed),
+                    `${speed} ${tick}`
+                ).toBeLessThan(1);
+            }
+
+            wrapper.timePosition = lookup.tickToTime(5760) / speed;
+            expect(Math.abs(wrapper.tickPosition - 5760), `${speed}`).toBeLessThanOrEqual(1);
+            expect(Math.abs(lookup.tickToTime(7680) - wrapper.currentPosition.endTime * speed)).toBeLessThan(1);
+        }
     });
 
     describe('effect-note-durations', () => {

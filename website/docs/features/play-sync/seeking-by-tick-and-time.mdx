@@ -9,6 +9,8 @@ keywords:
   - seek
   - tick
   - time
+  - milliseconds
+  - tick cache
 ---
 
 import { SeekDemo } from '@site/src/components/PlaySync';
@@ -59,9 +61,58 @@ progress.addEventListener('input', () => {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
 
+## Times of bars and beats {#times-of-bars-and-beats}
+
+The tick cache, [`api.tickCache`](/docs/reference/api/tickcache), converts between ticks and milliseconds and holds the start and end time of every played bar and beat. Each time query takes a `respectSyncPoints` flag that selects one of two time axes:
+
+- **Song time** (`respectSyncPoints = false`, the default) — milliseconds at the score's tempo at 100 % speed. No query applies the playback speed: `tickCache.tickToTime(api.tickPosition)` is about `api.timePosition * api.playbackSpeed`. To seek to a song time, set `api.timePosition` to the time divided by `api.playbackSpeed`.
+- **Media time** (`respectSyncPoints = true`) — the position in the backing track or external media, mapped through the sync points the player uses. The playback speed does not change it. Without sync points, because the score has none or [`api.useSyncPoints`](/docs/reference/api/usesyncpoints) is `false`, media time is song time plus the duration of any grace notes before the first beat, because the media starts with them. With sync points, media time runs from 0 where playback starts to the first sync point. If the first sync point is at the start of the first bar, grace notes before the first beat follow the first sync segment instead: they sit shortly before the media time of that sync point, never before 0.
+
+The queries:
+
+- `tickToTime(tick, respectSyncPoints)` and `timeToTick(time, respectSyncPoints)` convert in both directions. In song time, grace notes played before the first beat of the song have negative times, as they have negative ticks.
+- `getMasterBarStartTime(masterBar, respectSyncPoints)` and `getBeatStartTime(beat, respectSyncPoints)` return the time a bar or beat is first played, as `getMasterBarStart` and `getBeatStart` return its first tick.
+
+A bar inside a repeat is played more than once. `tickCache.masterBars` holds one `MasterBarTickLookup` per played bar in playback order, repeats included, with absolute ticks and times: `startTime`/`endTime` in song time and `startSyncTime`/`endSyncTime` in media time. The beat slices of each entry (`BeatTickLookup`, from `firstBeat` along `nextBeat`) carry the same four fields relative to the start of that entry, as their `start` and `end` ticks are. The song time of a slice is `bar.startTime + slice.startTime`, its media time `bar.startSyncTime + slice.startSyncTime`.
+
+There is no separate query for the beat at a time. Convert the time to a tick and pass it to `findBeat`: `api.tickCache.findBeat(trackIndexes, api.tickCache.timeToTick(time, respectSyncPoints), previousResult)`. Pass the previous result as the hint when you look up consecutive positions. The result's `beatLookup` is the slice, and its `masterBar` the played bar the slice belongs to. The start time of a beat converted back with `timeToTick` finds that beat again.
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const container = getAlphaTabContainer();
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/song.gp' },
+  player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer },
+});
+
+api.midiLoad.on(() => {
+  const lookup = api.tickCache;
+
+  // Bar 4 (zero-based index 3), first time it is played.
+  console.log(lookup.getMasterBarStartTime(api.score.masterBars[3]));
+
+  // Every played bar, repeats included: song time and media time.
+  for (const bar of lookup.masterBars) {
+    console.log(bar.masterBar.index, bar.startTime, bar.startSyncTime);
+  }
+
+  // The beat of the first track that plays 10 seconds into the song.
+  const tick = lookup.timeToTick(10000);
+  const result = lookup.findBeat(new Set([0]), tick);
+  if (result) {
+    console.log(result.beat.index, result.masterBar.startTime + result.beatLookup.startTime);
+  }
+});
+```
+
+alphaTab fills the tick cache when it generates the MIDI, before [`midiLoad`](/docs/reference/api/midiload) fires, so the times are available without waiting for the SoundFont. It updates its media times on [`api.updateSyncPoints()`](/docs/reference/api/updatesyncpoints) and when `api.useSyncPoints` changes. A lookup that you build yourself with `MidiFileGenerator` holds the generator's sync points; call its `updateSyncPoints(syncPoints)` to give it others.
+
 ## Where to look next
 
 - [Looping a section](./looping-a-section) — `playbackRange` uses the same tick coordinate system.
 - [The MIDI event stream](./midi-event-stream) — subscribe to per-event ticks for finer-grained wiring than `playerPositionChanged`.
 - [Playback cursor](/docs/features/interact/cursor-and-element-highlighting) — the visual counterpart to `playerPositionChanged`.
+- [Backing-track audio](./backing-track-audio) and [Video sync](./video-sync) — the media whose time `respectSyncPoints: true` returns.
+- [`tickCache`](/docs/reference/api/tickcache) and [`MidiTickLookup`](/docs/reference/types/midi/miditicklookup) reference entries — the time queries and the times of bars and beat slices.
 - [`tickPosition`](/docs/reference/api/tickposition), [`timePosition`](/docs/reference/api/timeposition), [`endTick`](/docs/reference/api/endtick), [`endTime`](/docs/reference/api/endtime), and [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) reference entries.

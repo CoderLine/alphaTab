@@ -80,7 +80,7 @@ import {
 import type { Settings } from '@coderline/alphatab/Settings';
 import { ActiveBeatsChangedEventArgs } from '@coderline/alphatab/synth/ActiveBeatsChangedEventArgs';
 import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
-import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import {
     AudioExportOptions,
     type IAudioExporter,
@@ -186,7 +186,8 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * An indicator by how many midi-ticks the song contents are shifted.
      * Grace beats at start might require a shift for the first beat to start at 0.
-     * This information can be used to translate back the player time axis to the music notation.
+     * The ticks and times the API and its events report are already translated to the music notation; the shift
+     * applies to the generated MIDI file itself and to the positions of audio export chunks.
      */
     public get midiTickShift() {
         return this._player.midiTickShift;
@@ -1156,6 +1157,8 @@ export class AlphaTabApiBase<TSettings> {
      * exact midi ticks when beats are played.
      *
      * The {@link MidiTickLookup.findBeat} method allows a lookup of the beat related to a given input midi tick.
+     * The tick cache also provides the times of bars and beats in milliseconds and converts between ticks and milliseconds,
+     * on the score's time axis or the one of the sync points the player uses (see {@link MidiTickLookup.tickToTime}).
      *
      * @category Properties - Player
      * @since 1.2.3
@@ -1164,7 +1167,10 @@ export class AlphaTabApiBase<TSettings> {
      * ```js
      * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
      * const lookupResult = api.tickCache.findBeat(new Set([0, 1]), 100);
-     * const currentBeat = lookupResult?.currentBeat;
+     * const currentBeat = lookupResult?.beat;
+     * if (currentBeat) {
+     *     const beatStartMillis = api.tickCache.getBeatStartTime(currentBeat);
+     * }
      * ```
      *
      * @example
@@ -1172,7 +1178,11 @@ export class AlphaTabApiBase<TSettings> {
      * ```cs
      * var api = new AlphaTabApi<MyControl>(...);
      * var lookupResult = api.TickCache.FindBeat(new AlphaTab.Core.EcmaScript.Set(0, 1), 100);
-     * var currentBeat = lookupResult?.CurrentBeat;
+     * var currentBeat = lookupResult?.Beat;
+     * if (currentBeat != null)
+     * {
+     *     var beatStartMillis = api.TickCache.GetBeatStartTime(currentBeat);
+     * }
      * ```
      *
      * @example
@@ -1180,7 +1190,10 @@ export class AlphaTabApiBase<TSettings> {
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * val lookupResult = api.tickCache.findBeat(alphaTab.core.ecmaScript.Set(0, 1), 100);
-     * val currentBeat = lookupResult?.CurrentBeat;
+     * val currentBeat = lookupResult?.beat
+     * if (currentBeat != null) {
+     *     val beatStartMillis = api.tickCache.getBeatStartTime(currentBeat)
+     * }
      * ```
      */
     public get tickCache(): MidiTickLookup | null {
@@ -1532,6 +1545,7 @@ export class AlphaTabApiBase<TSettings> {
      * The song's own time at the score tempo (and playback speed), in every player mode: with sync points
      * it is not the time of the backing track or external media. Setting it seeks to the tick of that
      * time; the media is sent the media time the sync points map the tick to.
+     * The time is 0 at the start of the first bar; pre-beat grace notes before it play at negative times.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1574,6 +1588,8 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * The total length of the song in milliseconds.
+     * @remarks
+     * Measured like {@link timePosition}, from the start of the first bar.
      * @category Properties - Player
      * @since 1.6.2
      */
@@ -1917,7 +1933,7 @@ export class AlphaTabApiBase<TSettings> {
         if (value) {
             this.updateSyncPoints();
         } else if (this.score) {
-            this._player.updateSyncPoints([]);
+            this._applySyncPoints([]);
         }
     }
 
@@ -2060,17 +2076,32 @@ export class AlphaTabApiBase<TSettings> {
         generator.applyTranspositionPitches = false;
 
         generator.generate();
-        this._tickCache = generator.tickLookup;
-        this._tickCache.playbackRange = this.playbackRange;
+        const tickCache = generator.tickLookup;
+        tickCache.playbackRange = this.playbackRange;
+        // the generation filled the times with its sync points
+        const syncPoints: BackingTrackSyncPoint[] = this._useSyncPoints ? generator.syncPoints : [];
+        if (!this._useSyncPoints) {
+            tickCache.updateSyncPoints(syncPoints);
+        }
+        this._tickCache = tickCache;
 
         this._onMidiLoad(midiFile);
 
         const player = this._player;
         player.midiTickShift = handler.tickShift;
+        player.midiTimeShift = tickCache.timeShift;
         player.loadMidiFile(midiFile);
         player.loadBackingTrack(score);
-        player.updateSyncPoints(this._useSyncPoints ? generator.syncPoints : []);
+        player.updateSyncPoints(syncPoints);
         player.applyTranspositionPitches(generator.transpositionPitches);
+    }
+
+    /**
+     * Gives the player and the tick cache the same sync points.
+     */
+    private _applySyncPoints(syncPoints: BackingTrackSyncPoint[]) {
+        this._player.updateSyncPoints(syncPoints);
+        this._tickCache?.updateSyncPoints(syncPoints);
     }
 
     /**
@@ -2099,9 +2130,7 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
 
-        const score = this.score!;
-        const player = this._player;
-        player.updateSyncPoints(MidiFileGenerator.generateSyncPoints(score));
+        this._applySyncPoints(MidiFileGenerator.generateSyncPoints(this.score!));
     }
 
     /**
@@ -4976,7 +5005,12 @@ export class AlphaTabApiBase<TSettings> {
         optionsWithChannels.useSyncPoints = options.useSyncPoints;
         optionsWithChannels.masterVolume = options.masterVolume;
         optionsWithChannels.metronomeVolume = options.metronomeVolume;
-        optionsWithChannels.playbackRange = options.playbackRange;
+        if (options.playbackRange) {
+            optionsWithChannels.playbackRange = AlphaSynthWrapper.shiftPlaybackRangeToPlayer(
+                options.playbackRange,
+                handler.tickShift
+            )!;
+        }
 
         for (const [trackIndex, volume] of options.trackVolume) {
             if (trackIndex < this.score.tracks.length) {
@@ -4994,7 +5028,12 @@ export class AlphaTabApiBase<TSettings> {
             }
         }
 
-        await exporter.initialize(optionsWithChannels, midiFile, generator.syncPoints, generator.transpositionPitches);
+        const syncPoints = AlphaSynthWrapper.shiftSyncPointsToPlayer(
+            generator.syncPoints,
+            handler.tickShift,
+            generator.tickLookup.timeShift
+        );
+        await exporter.initialize(optionsWithChannels, midiFile, syncPoints, generator.transpositionPitches);
 
         return exporter;
     }

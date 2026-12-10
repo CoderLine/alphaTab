@@ -186,6 +186,40 @@ describe('SeekTimeAxesTests', () => {
         });
     });
 
+    it('mode-3-seeks-on-the-tick-cache-with-tempo-change-after-the-last-sync-point', () => {
+        // the backing track plays the whole song 1000 ms later and is longer than the song
+        const score = ScoreLoader.loadAlphaTex(
+            '\\tempo 120 . C4.4*4 | C4.4*4 | \\tempo 60 C4.4*4 | C4.4*4 . \\sync 0 0 1000'
+        );
+        const backingTrack = new BackingTrack();
+        backingTrack.rawAudioFile = new Uint8Array(4);
+        score.backingTrack = backingTrack;
+        const midi = new MidiFile();
+        const generator = new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi));
+        generator.generate();
+        const tickCache = generator.tickLookup;
+
+        const media = new SeekAxesTestMedia();
+        const settings = new Settings();
+        settings.player.playerMode = PlayerMode.EnabledBackingTrack;
+        const player = SynthPlayerFactory.createExternalPlayer(new InProcessSynthOutputFactory(), media, settings);
+        player.loadMidiFile(midi);
+        player.loadBackingTrack(score);
+        player.updateSyncPoints(generator.syncPoints);
+        // the known media length lets the player continue after the last sync point towards the media end
+        media.report(0);
+
+        for (const speed of [1, 0.5]) {
+            player.playbackSpeed = speed;
+            for (let tick = 0; tick < 15360; tick += 960) {
+                player.tickPosition = tick;
+                const seekTime = media.seekTimes[media.seekTimes.length - 1];
+                expect(Math.abs(seekTime - tickCache.tickToTime(tick, true)), `${speed} ${tick}`).toBeLessThan(1);
+            }
+        }
+        player.destroy();
+    });
+
     it('mode-3-api-seek-by-tick', () => testApiSeekByTick(PlayerMode.EnabledBackingTrack));
     it('mode-4-api-seek-by-tick', () => testApiSeekByTick(PlayerMode.EnabledExternalMedia));
     it('mode-5-api-seek-by-tick', () => testApiSeekByTick(PlayerMode.EnabledBackingTrackWithSynthesizer));
