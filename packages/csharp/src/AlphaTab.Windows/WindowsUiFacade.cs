@@ -87,7 +87,7 @@ namespace AlphaTab
 
         public override IAlphaSynth? CreateBackingTrackPlayer()
         {
-            return CreateBackingTrackPlayer(new NAudioBackingTrackOutput(PostToUIThread));
+            return CreateBackingTrackPlayer(new NAudioBackingTrackOutput(PostToUIThread, e => Api.OnError(e)));
         }
 
         /// <summary>Relative URIs are app files, see <see cref="ResolveAsset"/>.</summary>

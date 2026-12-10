@@ -18,7 +18,7 @@ namespace AlphaTab
     /// <remarks>
     /// The device plays from creation to disposal; pause, stop and seek are handled in the ring. Its
     /// configured latency is the ring's output latency, so reported positions follow the audible audio.
-    /// The WPF and WinForms controls play through it; <see cref="Open"/> gives it to
+    /// The WPF and WinForms controls play through it; <see cref="Open(SpscAudioSink, int)"/> gives it to
     /// <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
     /// </remarks>
     public sealed class DirectSoundSynthDevice : ISynthAudioDevice
