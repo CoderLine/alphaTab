@@ -2,3 +2,5 @@
 
 [assembly: InternalsVisibleTo("AlphaTab.Test")]
 [assembly: InternalsVisibleTo("AlphaTab.Windows")]
+[assembly: InternalsVisibleTo("AlphaTab.Avalonia")]
+[assembly: InternalsVisibleTo("AlphaTab.Avalonia.Test")]
