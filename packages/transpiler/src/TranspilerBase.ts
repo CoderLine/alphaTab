@@ -1,7 +1,14 @@
 import path from 'node:path';
 import url from 'node:url';
-import { createDiagnosticReporter } from '@coderline/alphatab-tooling/typescript';
 import ts from '@typescript/typescript6';
+import { DiagnosticCategory } from 'typescript/sync';
+import {
+    createDiagnostic,
+    createFileDiagnostic,
+    reportDiagnostic,
+    reportDiagnostics,
+    type TranspilerDiagnostic
+} from './Diagnostics';
 import { ProjectLayout, type SourceRoot } from './ProjectLayout';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
@@ -12,7 +19,7 @@ export const numericTypesFile = path.join(packagesDir, 'transpiler', 'types', 'n
 
 interface Emitter {
     name: string;
-    emit(program: ts.Program, diagnostics: ts.Diagnostic[], layout: ProjectLayout): void;
+    emit(program: ts.Program, diagnostics: TranspilerDiagnostic[], layout: ProjectLayout): void;
 }
 
 /**
@@ -46,11 +53,11 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
         sourceRoots = alphaTabSourceRoots;
     }
 
-    let reportDiagnostic = createDiagnosticReporter(false, console);
+    const pretty = !!ts.sys.writeOutputIsTTY?.();
 
     const parseConfigFileHost: ts.ParseConfigFileHost = <any>ts.sys;
     parseConfigFileHost.onUnRecoverableConfigFileDiagnostic = diagnostic => {
-        reportDiagnostic(diagnostic);
+        reportDiagnostic(fromCompilerDiagnostic(diagnostic), pretty);
         ts.sys.exit(ts.ExitStatus.InvalidProject_OutputsSkipped);
     };
 
@@ -70,11 +77,6 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
         parsedCommandLine.fileNames.push(numericTypesFile);
     }
 
-    const pretty = !!ts.sys.writeOutputIsTTY?.();
-    if (pretty) {
-        reportDiagnostic = createDiagnosticReporter(true, console);
-    }
-
     const program = ts.createProgram({
         rootNames: parsedCommandLine.fileNames,
         options: parsedCommandLine.options,
@@ -82,18 +84,19 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
         host: layout.createCompilerHost(parsedCommandLine.options)
     });
 
-    let allDiagnostics: ts.Diagnostic[] = [];
+    const compilerDiagnostics: ts.Diagnostic[] = [];
     if (handleErrors) {
-        allDiagnostics = program.getConfigFileParsingDiagnostics().slice();
+        compilerDiagnostics.push(...program.getConfigFileParsingDiagnostics());
         const syntacticDiagnostics = program.getSyntacticDiagnostics();
         if (syntacticDiagnostics.length) {
-            allDiagnostics.push(...syntacticDiagnostics);
+            compilerDiagnostics.push(...syntacticDiagnostics);
         } else {
-            allDiagnostics.push(...program.getOptionsDiagnostics());
-            allDiagnostics.push(...program.getGlobalDiagnostics());
-            allDiagnostics.push(...program.getSemanticDiagnostics());
+            compilerDiagnostics.push(...program.getOptionsDiagnostics());
+            compilerDiagnostics.push(...program.getGlobalDiagnostics());
+            compilerDiagnostics.push(...program.getSemanticDiagnostics());
         }
     }
+    const allDiagnostics = compilerDiagnostics.map(fromCompilerDiagnostic);
 
     program.getTypeChecker();
 
@@ -103,35 +106,20 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
     }
 
     if (handleErrors) {
-        const diagnostics = ts.sortAndDeduplicateDiagnostics(allDiagnostics);
-        let errorCount = 0;
-        let warningCount = 0;
-        for (const d of diagnostics) {
-            switch (d.category) {
-                case ts.DiagnosticCategory.Error:
-                    errorCount++;
-                    break;
-                case ts.DiagnosticCategory.Warning:
-                    warningCount++;
-                    break;
-            }
-            reportDiagnostic(d);
-        }
-
+        const { errorCount, warningCount } = reportDiagnostics(allDiagnostics, pretty);
         if (pretty) {
-            reportDiagnostic({
-                file: undefined,
-                start: undefined,
-                length: undefined,
-                code: 6194,
-                messageText: `Compilation completed with ${errorCount} errors and ${warningCount} warnings${ts.sys.newLine}`,
-                category:
+            reportDiagnostic(
+                createDiagnostic(
+                    `Compilation completed with ${errorCount} errors and ${warningCount} warnings${ts.sys.newLine}`,
                     errorCount > 0
-                        ? ts.DiagnosticCategory.Error
+                        ? DiagnosticCategory.Error
                         : warningCount > 0
-                          ? ts.DiagnosticCategory.Warning
-                          : ts.DiagnosticCategory.Message
-            });
+                          ? DiagnosticCategory.Warning
+                          : DiagnosticCategory.Message,
+                    6194
+                ),
+                pretty
+            );
         }
 
         console.log('Done transpiling');
@@ -144,4 +132,14 @@ export default function (emitters: Emitter[], handleErrors: boolean) {
     } else {
         console.log('Done transpiling');
     }
+}
+
+/** A compiler diagnostic in the transpiler's diagnostic shape. */
+export function fromCompilerDiagnostic(d: ts.Diagnostic): TranspilerDiagnostic {
+    const text = ts.flattenDiagnosticMessageText(d.messageText, ts.sys.newLine);
+    const category = d.category as number as DiagnosticCategory;
+    if (!d.file || d.start === undefined) {
+        return createDiagnostic(text, category, d.code);
+    }
+    return createFileDiagnostic(d.file, d.start, d.start + (d.length ?? 0), text, category, d.code);
 }

@@ -218,10 +218,10 @@ const emit = createEmitter('json_declaration', (program, input) => {
 
     return sourceFile;
 });
-export default function emitWithIndex(program: ts.Program, _diagnostics: ts.Diagnostic[]) {
+export default function emitWithIndex(program: ts.Program) {
     allJsonTypes = new Map<string, string>();
 
-    emit(program, _diagnostics);
+    emit(program);
 
     const statements = Array.from(allJsonTypes.entries()).map(type =>
         ts.factory.createExportDeclaration(

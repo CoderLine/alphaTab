@@ -5,7 +5,9 @@ import url from 'node:url';
 import ts from '@typescript/typescript6';
 
 import csharpCreateEmit from '../src/csharp/CSharpEmitter';
+import type { TranspilerDiagnostic } from '../src/Diagnostics';
 import kotlinCreateEmit from '../src/kotlin/KotlinEmitter';
+import { fromCompilerDiagnostic } from '../src/TranspilerBase';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
@@ -91,9 +93,9 @@ export interface FixtureRunResult {
     /** Absolute path of the temp directory that holds the emitted output. */
     tempRoot: string;
     /** TS semantic + syntactic diagnostics from the fixture program. */
-    tsDiagnostics: ts.Diagnostic[];
+    tsDiagnostics: TranspilerDiagnostic[];
     /** Diagnostics produced by the emitter (errors / warnings on the fixture). */
-    emitDiagnostics: ts.Diagnostic[];
+    emitDiagnostics: TranspilerDiagnostic[];
     /** Map of POSIX-relative path -> file contents for everything emitted. */
     files: Map<string, string>;
 }
@@ -135,19 +137,19 @@ export function runFixture(target: Target, dir: string): FixtureRunResult {
         host
     });
 
-    const tsDiagnostics: ts.Diagnostic[] = [
+    const tsDiagnostics: TranspilerDiagnostic[] = [
         ...program.getSyntacticDiagnostics(),
         ...program.getOptionsDiagnostics(),
         ...program.getGlobalDiagnostics(),
         ...program.getSemanticDiagnostics()
-    ];
+    ].map(fromCompilerDiagnostic);
 
     program.getTypeChecker();
 
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), `alphatab-fixture-${target}-`));
     const srcOut = path.join(tempRoot, 'main');
     const testOut = path.join(tempRoot, 'test');
-    const emitDiagnostics: ts.Diagnostic[] = [];
+    const emitDiagnostics: TranspilerDiagnostic[] = [];
 
     const factory = target === 'csharp' ? csharpCreateEmit : kotlinCreateEmit;
     factory(srcOut, testOut)(program, emitDiagnostics);
@@ -209,14 +211,13 @@ export function errorsPath(dir: string): string {
  *
  * Diagnostics without a file/position degrade gracefully to just the message.
  */
-export function formatEmitDiagnostics(diags: ts.Diagnostic[]): string {
+export function formatEmitDiagnostics(diags: TranspilerDiagnostic[]): string {
     const lines = diags.map(d => {
-        const msg = ts.flattenDiagnosticMessageText(d.messageText, '\n');
-        if (d.file && d.start !== undefined) {
-            const { line, character } = d.file.getLineAndCharacterOfPosition(d.start);
-            return `${path.basename(d.file.fileName)}:${line + 1}:${character + 1}: ${msg}`;
+        if (d.fileName && d.startPosition) {
+            const { line, character } = d.startPosition;
+            return `${path.basename(d.fileName)}:${line + 1}:${character + 1}: ${d.text}`;
         }
-        return msg;
+        return d.text;
     });
     lines.sort();
     return lines.join('\n');

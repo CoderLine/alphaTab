@@ -4,6 +4,7 @@ import path from 'node:path';
 import ts from '@typescript/typescript6';
 import { afterEach, describe, expect, it } from 'vitest';
 import csharpCreateEmit from '../src/csharp/CSharpEmitter';
+import type { TranspilerDiagnostic } from '../src/Diagnostics';
 import { ProjectLayout } from '../src/ProjectLayout';
 
 const compilerOptions = {
@@ -141,7 +142,7 @@ describe('ProjectLayout', () => {
         const srcOut = path.join(root, 'out/src');
         const testOut = path.join(root, 'out/test');
 
-        const diagnostics: ts.Diagnostic[] = [];
+        const diagnostics: TranspilerDiagnostic[] = [];
         csharpCreateEmit(srcOut, testOut)(program, diagnostics, layout);
 
         expect(diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error)).toEqual([]);
@@ -166,7 +167,7 @@ describe('ProjectLayout', () => {
         expect(layout.infersLoopCounters(path.join(root, 'ext/test/engine/EngineProbe.ts'))).toBe(true);
 
         const srcOut = path.join(root, 'out/src');
-        const diagnostics: ts.Diagnostic[] = [];
+        const diagnostics: TranspilerDiagnostic[] = [];
         csharpCreateEmit(srcOut, path.join(root, 'out/test'))(createProgram(layout), diagnostics, layout);
 
         expect(diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error)).toEqual([]);

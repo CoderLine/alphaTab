@@ -96,7 +96,7 @@ export default function createEmitter(
         }
     }
 
-    return function emit(program: ts.Program, _diagnostics: ts.Diagnostic[]) {
+    return function emit(program: ts.Program) {
         for (const file of program.getRootFileNames()) {
             scanSourceFile(program, program.getSourceFile(file)!);
         }

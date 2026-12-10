@@ -20,7 +20,7 @@ function hash(text: string): number {
     return h;
 }
 
-export default function emit(program: ts.Program, _diagnostics: ts.Diagnostic[]) {
+export default function emit(program: ts.Program) {
     const classes: string[] = [];
     for (const file of program.getRootFileNames()) {
         const sourceFile = program.getSourceFile(file)!;

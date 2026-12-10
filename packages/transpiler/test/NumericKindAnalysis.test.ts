@@ -289,7 +289,7 @@ class InvariantSetup {
     public static run(file: cs.SourceFile): string[] {
         const { context } = TestSetup.createContext();
         new NumericInvariantPass().run([file], context);
-        return context.diagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+        return context.diagnostics.map(d => d.text);
     }
 
     public static bitAnd(parent: cs.Node): cs.BinaryExpression {

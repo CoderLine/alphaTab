@@ -1,6 +1,8 @@
 import path from 'node:path';
 import ts from '@typescript/typescript6';
+import { DiagnosticCategory } from 'typescript/sync';
 import { fileNameToWrapperClassName, makeTypeName } from './casing';
+import { createDiagnostic, createFileDiagnostic, type TranspilerDiagnostic } from './Diagnostics';
 import GlobalTypeCache from './GlobalTypeCache';
 import * as cs from './ir/Ir';
 import { findTagWithComment, getTagComment, hasTag, JsDocTag } from './jsDocTags';
@@ -49,7 +51,7 @@ import { AlphaTabCore, TsBuiltin } from './typeRegistry';
  *    `createArrayListType`, `createMapType`, `createBasicFunctionType`).
  */
 export default class EmitterContextBase {
-    private _diagnostics: ts.Diagnostic[] = [];
+    private _diagnostics: TranspilerDiagnostic[] = [];
     private _program: ts.Program;
     /** Type information about the program: the transpiler's only access to the type checker. */
     public readonly types: TypeQueries;
@@ -128,7 +130,7 @@ export default class EmitterContextBase {
         return this._program.isSourceFileDefaultLibrary(node.getSourceFile());
     }
     /** Diagnostics: readonly view of the per-program diagnostic buffer (see Diagnostics region below). */
-    public get diagnostics(): readonly ts.Diagnostic[] {
+    public get diagnostics(): readonly TranspilerDiagnostic[] {
         return this._diagnostics;
     }
     /** Diagnostics: set to `true` the first time an `Error`-category diagnostic is added (see Diagnostics region below). */
@@ -528,7 +530,7 @@ export default class EmitterContextBase {
      * Diagnostic for an IR node. If the node carries a `tsNode` back-link
      * the message is anchored to that TS source location via
      * `addTsNodeDiagnostics`; otherwise the diagnostic is location-less
-     * (`code: 1`, `file: undefined`).
+     * (`code: 1`).
      *
      * The IR namespace is named `cs` for historical reasons but the
      * `cs.Node` type is the shared IR for both targets — this helper is
@@ -540,34 +542,26 @@ export default class EmitterContextBase {
         if (node.tsNode) {
             this.addTsNodeDiagnostics(node.tsNode, message, category);
         } else {
-            this.addDiagnostic({
-                category: category,
-                code: 1,
-                file: undefined,
-                messageText: message,
-                start: undefined,
-                length: undefined
-            });
+            this.addDiagnostic(createDiagnostic(message, category as number as DiagnosticCategory, 1));
         }
     }
 
     /**
-     * Diagnostic for a TS source node. Walks up to the containing
-     * `SourceFile` to populate the `file`/`start`/`length` triple
-     * required by the TS compiler diagnostic shape (`code: 4000`).
+     * Diagnostic for a TS source node, spanning the node without its leading trivia
+     * (`code: 4000`).
      */
     public addTsNodeDiagnostics(node: ts.Node, message: string, category: ts.DiagnosticCategory) {
         const file = this.findTsSourceFile(node);
-        const start = node.getStart(file);
-        const end = node.getEnd();
-        this.addDiagnostic({
-            category: category,
-            code: 4000,
-            file: file,
-            messageText: message,
-            start: start,
-            length: end - start
-        });
+        this.addDiagnostic(
+            createFileDiagnostic(
+                file,
+                node.getStart(file),
+                node.getEnd(),
+                message,
+                category as number as DiagnosticCategory,
+                4000
+            )
+        );
     }
 
     /** Diagnostics helper: walk parent chain to the enclosing `ts.SourceFile`. */
@@ -601,14 +595,14 @@ export default class EmitterContextBase {
     }
 
     /**
-     * Diagnostics: append a fully-formed `ts.Diagnostic`. Flips
+     * Diagnostics: append a fully-formed diagnostic. Flips
      * `hasErrors` when the category is `Error`. The other diagnostic
      * helpers (`addNodeDiagnostics`, `addTsNodeDiagnostics`) construct
      * the diagnostic shape and funnel through this method.
      */
-    public addDiagnostic(diagnostics: ts.Diagnostic) {
+    public addDiagnostic(diagnostics: TranspilerDiagnostic) {
         this._diagnostics.push(diagnostics);
-        if (diagnostics.category === ts.DiagnosticCategory.Error) {
+        if (diagnostics.category === DiagnosticCategory.Error) {
             this.hasErrors = true;
         }
     }

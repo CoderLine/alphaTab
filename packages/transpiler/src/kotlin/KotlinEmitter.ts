@@ -1,6 +1,7 @@
 import type ts from '@typescript/typescript6';
 import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
+import type { TranspilerDiagnostic } from '../Diagnostics';
 import type { ProjectLayout } from '../ProjectLayout';
 import { AsyncRewritePass } from '../passes/AsyncRewritePass';
 import { DoubleSuffixPass } from '../passes/DoubleSuffixPass';
@@ -31,7 +32,7 @@ const KOTLIN_PASSES: readonly IrPass[] = [
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {
-    return (program: ts.Program, diagnostics: ts.Diagnostic[], layout?: ProjectLayout) => {
+    return (program: ts.Program, diagnostics: TranspilerDiagnostic[], layout?: ProjectLayout) => {
         const context = new KotlinEmitterContext(
             program,
             srcOutDir,

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import ts from '@typescript/typescript6';
 import { describe, expect, it } from 'vitest';
+import type { TranspilerDiagnostic } from '../src/Diagnostics';
 
 import {
     discoverFixtures,
@@ -168,16 +169,15 @@ describe('transpiler fixtures', () => {
     }
 });
 
-function formatDiags(diags: ts.Diagnostic[]): string {
+function formatDiags(diags: TranspilerDiagnostic[]): string {
     return diags
         .slice(0, 20)
         .map(d => {
-            const msg = ts.flattenDiagnosticMessageText(d.messageText, '\n');
-            if (d.file && d.start !== undefined) {
-                const { line, character } = d.file.getLineAndCharacterOfPosition(d.start);
-                return `  ${d.file.fileName}:${line + 1}:${character + 1}: ${msg}`;
+            if (d.fileName && d.startPosition) {
+                const { line, character } = d.startPosition;
+                return `  ${d.fileName}:${line + 1}:${character + 1}: ${d.text}`;
             }
-            return `  ${msg}`;
+            return `  ${d.text}`;
         })
         .join('\n');
 }

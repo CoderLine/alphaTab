@@ -268,13 +268,6 @@ export default class TypeQueries {
         return this._unknownType;
     }
 
-    /**
-     * The documentation comment of `symbol`, as `ts.Symbol.getDocumentationComment` returns it.
-     */
-    public getDocumentationComment(symbol: ts.Symbol): ts.SymbolDisplayPart[] {
-        return symbol.getDocumentationComment(this._checker);
-    }
-
     // Types
 
     public getSymbolOfType(type: ts.Type): ts.Symbol;

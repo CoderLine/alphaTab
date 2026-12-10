@@ -158,7 +158,7 @@ function propertyFill(prop: TypeProperty, importer: Importer, unfilled: string[]
     return block(`${field} = ${value};`);
 }
 
-export default function emit(program: ts.Program, _diagnostics: ts.Diagnostic[]) {
+export default function emit(program: ts.Program) {
     const imports = new Map<string, string>();
     const importer: Importer = (name, module) => {
         if (!imports.has(name)) {

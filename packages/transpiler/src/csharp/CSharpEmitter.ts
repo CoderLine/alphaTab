@@ -1,6 +1,7 @@
 import type ts from '@typescript/typescript6';
 import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
+import type { TranspilerDiagnostic } from '../Diagnostics';
 import type { ProjectLayout } from '../ProjectLayout';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
 import { NumericApiPass } from '../passes/NumericApiPass';
@@ -23,7 +24,7 @@ const CSHARP_PASSES: readonly IrPass[] = [
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {
-    return (program: ts.Program, diagnostics: ts.Diagnostic[], layout?: ProjectLayout) => {
+    return (program: ts.Program, diagnostics: TranspilerDiagnostic[], layout?: ProjectLayout) => {
         const context = new CSharpEmitterContext(
             program,
             srcOutDir,
