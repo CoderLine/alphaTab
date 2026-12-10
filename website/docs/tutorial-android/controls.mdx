@@ -785,11 +785,8 @@ see what functionalities are offered.
 package net.alphatab.tutorial.android
 
 import alphaTab.AlphaTabView
-import alphaTab.core.ecmaScript.Uint8Array
-import alphaTab.importer.ScoreLoader
 import alphaTab.model.Score
 import android.annotation.SuppressLint
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
@@ -803,9 +800,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
-import java.io.ByteArrayOutputStream
 
-@OptIn(ExperimentalUnsignedTypes::class)
 @SuppressLint("SetTextI18n")
 class MainActivity : AppCompatActivity() {
 
@@ -870,38 +865,22 @@ class MainActivity : AppCompatActivity() {
             mAlphaTabView.api.updateSettings()
             mAlphaTabView.renderTracks()
         }
+        mAlphaTabView.api.scoreLoaded.on { score ->
+            // renderScore raises scoreLoaded again for the same score
+            if (mViewModel.score.value !== score) {
+                mViewModel.score.value = score
+                mViewModel.tracks.value = arrayListOf(score.tracks[0])
+            }
+        }
+        mAlphaTabView.api.error.on { e ->
+            Log.e("AlphaTab", "Failed to load file: $e, ${e.stackTraceToString()}")
+            Toast.makeText(this, "Failed to load file: ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private val mOpenFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
         val uri = it ?: return@registerForActivityResult
-        val score: Score
-        try {
-            val fileData = readFileData(uri)
-            score = ScoreLoader.loadScoreFromBytes(fileData, mAlphaTabView.settings)
-            Log.i("AlphaTab", "File loaded: ${score.title}")
-        } catch (e: Exception) {
-            Log.e("AlphaTab", "Failed to load file: $e, ${e.stackTraceToString()}")
-            Toast.makeText(this, "Failed to load file: ${e.message}", Toast.LENGTH_LONG).show()
-            return@registerForActivityResult
-        }
-
-        try {
-            mViewModel.score.value = score
-            mViewModel.tracks.value = arrayListOf(score.tracks[0])
-        } catch (e: Exception) {
-            Log.e("AlphaTab", "Failed to render file: $e, ${e.stackTraceToString()}")
-            Toast.makeText(this, "Failed to render file: ${e.message}", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun readFileData(uri: Uri): Uint8Array {
-        val inputStream = contentResolver.openInputStream(uri)
-        inputStream.use {
-            ByteArrayOutputStream().use {
-                inputStream!!.copyTo(it)
-                return Uint8Array(it.toByteArray().asUByteArray())
-            }
-        }
+        mAlphaTabView.api.load(uri)
     }
 }
 ```

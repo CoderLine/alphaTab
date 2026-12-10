@@ -148,19 +148,14 @@ We replace the `TextView` with a `alphaTab.AlphaTabView`.
 
 * First we load references to our views with `findViewById`. 
 * Then we hook up a click listener to the info control to spawn a file selector via `ActivityResultContracts.OpenDocument()`.
-* When a file is opened we first read it into memory.
-* With the raw file data available we use the [`ScoreLoader`](/docs/guides/lowlevel-apis#loading-files-via-scoreloader) to load a score from the file.
-* With the `Score` loaded we pass it into the UI to be displayed. 
+* When a file is opened we pass its `Uri` to `api.load`. alphaTab reads and parses the file in the background and renders the first track.
+* The `scoreLoaded` event tells us about the loaded song, so we can show its title and the name of the track; the `error` event reports files which cannot be loaded.
 
 ```kotlin
 package net.alphatab.tutorial.android
 
 import alphaTab.AlphaTabView
-import alphaTab.core.ecmaScript.Uint8Array
-import alphaTab.importer.ScoreLoader
-import alphaTab.model.Score
 import android.annotation.SuppressLint
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -171,9 +166,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import java.io.ByteArrayOutputStream
 
-@OptIn(ExperimentalUnsignedTypes::class)
 @SuppressLint("SetTextI18n")
 class MainActivity : AppCompatActivity() {
 
@@ -197,39 +190,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.info).setOnClickListener {
             mOpenFile.launch(arrayOf("*/*"))
         }
+        mAlphaTabView.api.scoreLoaded.on { score ->
+            mTrackName.text = score.tracks[0].name
+            mSongName.text = "${score.title} - ${score.artist}"
+        }
+        mAlphaTabView.api.error.on { e ->
+            Log.e("AlphaTab", "Failed to load file: $e, ${e.stackTraceToString()}")
+            Toast.makeText(this, "Failed to load file: ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private val mOpenFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
         val uri = it ?: return@registerForActivityResult
-        val score: Score
-        try {
-            val fileData = readFileData(uri)
-            score = ScoreLoader.loadScoreFromBytes(fileData, mAlphaTabView.settings)
-            Log.i("AlphaTab", "File loaded: ${score.title}")
-        } catch (e: Exception) {
-            Log.e("AlphaTab", "Failed to load file: $e, ${e.stackTraceToString()}")
-            Toast.makeText(this, "Failed to load file: ${e.message}", Toast.LENGTH_LONG).show()
-            return@registerForActivityResult
-        }
-
-        try {
-            mTrackName.text = score.tracks[0].name
-            mSongName.text = "${score.title} - ${score.artist}"
-            mAlphaTabView.tracks = arrayListOf(score.tracks[0])
-        } catch (e: Exception) {
-            Log.e("AlphaTab", "Failed to render file: $e, ${e.stackTraceToString()}")
-            Toast.makeText(this, "Failed to render file: ${e.message}", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun readFileData(uri: Uri): Uint8Array {
-        val inputStream = contentResolver.openInputStream(uri)
-        inputStream.use {
-            ByteArrayOutputStream().use {
-                inputStream!!.copyTo(it)
-                return Uint8Array(it.toByteArray().asUByteArray())
-            }
-        }
+        mAlphaTabView.api.load(uri)
     }
 }
 ```
@@ -344,11 +317,7 @@ When running debug versions of your app the opening can be quite slow, to experi
 package net.alphatab.tutorial.android
 
 import alphaTab.AlphaTabView
-import alphaTab.core.ecmaScript.Uint8Array
-import alphaTab.importer.ScoreLoader
-import alphaTab.model.Score
 import android.annotation.SuppressLint
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -359,9 +328,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import java.io.ByteArrayOutputStream
 
-@OptIn(ExperimentalUnsignedTypes::class)
 @SuppressLint("SetTextI18n")
 class MainActivity : AppCompatActivity() {
 
@@ -385,39 +352,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.info).setOnClickListener {
             mOpenFile.launch(arrayOf("*/*"))
         }
+        mAlphaTabView.api.scoreLoaded.on { score ->
+            mTrackName.text = score.tracks[0].name
+            mSongName.text = "${score.title} - ${score.artist}"
+        }
+        mAlphaTabView.api.error.on { e ->
+            Log.e("AlphaTab", "Failed to load file: $e, ${e.stackTraceToString()}")
+            Toast.makeText(this, "Failed to load file: ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private val mOpenFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
         val uri = it ?: return@registerForActivityResult
-        val score: Score
-        try {
-            val fileData = readFileData(uri)
-            score = ScoreLoader.loadScoreFromBytes(fileData, mAlphaTabView.settings)
-            Log.i("AlphaTab", "File loaded: ${score.title}")
-        } catch (e: Exception) {
-            Log.e("AlphaTab", "Failed to load file: $e, ${e.stackTraceToString()}")
-            Toast.makeText(this, "Failed to load file: ${e.message}", Toast.LENGTH_LONG).show()
-            return@registerForActivityResult
-        }
-
-        try {
-            mTrackName.text = score.tracks[0].name
-            mSongName.text = "${score.title} - ${score.artist}"
-            mAlphaTabView.tracks = arrayListOf(score.tracks[0])
-        } catch (e: Exception) {
-            Log.e("AlphaTab", "Failed to render file: $e, ${e.stackTraceToString()}")
-            Toast.makeText(this, "Failed to render file: ${e.message}", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun readFileData(uri: Uri): Uint8Array {
-        val inputStream = contentResolver.openInputStream(uri)
-        inputStream.use {
-            ByteArrayOutputStream().use {
-                inputStream!!.copyTo(it)
-                return Uint8Array(it.toByteArray().asUByteArray())
-            }
-        }
+        mAlphaTabView.api.load(uri)
     }
 }
 ```
