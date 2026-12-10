@@ -5,754 +5,673 @@ title: Player
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-
 ## Basic setup
 
-Now as we have the basic component ready, it is time to add some sound. 
-AlphaTab comes with an audio synthesis engine named AlphaSynth to play the songs
-via Midi and a SoundFont2 file. 
+Now as we have the basic app ready, it is time to add some sound.
+alphaTab comes with an audio synthesis engine named alphaSynth to play the songs
+via MIDI and a SoundFont2 file.
 
-To get the player configured is also quite easy as it is enabled by default in the main control. 
-alphaTab ships a free SoundFont2 file for usage on your website and it is already loaded by default.
-You can choose to load a different one using the [`loadSoundFont`](/docs/reference/api/loadsoundfont) method.
+There is nothing to configure: `rememberAlphaTabState` creates the engine with the player enabled.
+alphaTab ships a free SoundFont2 file and loads it by default.
+You can choose to load a different one using the [`loadSoundFont`](/docs/reference/api/loadsoundfont) method of `alphaTab.api`.
 
 We just need to add some UI elements for the user to start/pause the playback and show the current position.
 
+## Main player controls
 
- ## Main player controls
+We add one button for play/pause to the start of the bottom bar, which changes its icon depending on the current playback state.
 
-Now we need to add the required controls for the users to play and pause the audio. 
-We will add one button for play/pause which will change the icon depending on the current playback state. The placeholder we already prepared earlier.
+`AlphaTabState` offers the playback state as flows, next to `score` and `error`:
 
-We will use the [`playPause()`](/docs/reference/api/playpause) and [`stop()`](/docs/reference/api/stop) to send the right signals to alphaTab and we use the 
-[`playerStateChanged`](/docs/reference/api/playerstatechanged) event to update the button icon. To ensure that the user does not interact with the player
-before it is ready, we will keep the play button hidden until the player is ready. 
+* `isReadyForPlayback` turns `true` when the SoundFont and the song are loaded and the playback can start.
+  Until then the button is disabled, so the user cannot interact with the player before it is ready.
+* `playerState` tells whether alphaTab is playing or paused; it reflects the [`playerStateChanged`](/docs/reference/api/playerstatechanged) event.
 
-<Tabs
-  defaultValue="activity_main"
-  values={[
-    { label: 'activity_main.xml', value: 'activity_main', },
-    { label: 'MainActivity.kt', value: 'MainActivity', },
-  ]
-}>
-<TabItem value="activity_main">
-
-We adjust the button slightly to be invisible on start.
-
-```xml
-...
-<ImageButton
-    android:id="@+id/playPause"
-    android:layout_width="48dp"
-    android:layout_height="48dp"
-    android:background="@null"
-    android:textColor="@color/white"
-    android:paddingHorizontal="7dp"
-    android:contentDescription="Play/Pause"
-    android:visibility="invisible"
-    android:src="@drawable/baseline_play_arrow_24" />
-```
-
-</TabItem>
-<TabItem value="MainActivity">
-
-In the main activity we set up the click to start/pause playback and listen to the state change to change the icon and show the button.
-
-```kotlin
-    override fun onCreate(savedInstanceState: Bundle?) {
-        ...
-        val playPause = findViewById<ImageButton>(R.id.playPause)
-        playPause.setOnClickListener {
-            mAlphaTabView.api.playPause()
-        }
-        mAlphaTabView.api.playerStateChanged.on {
-            val image = if(it.state == PlayerState.Playing) R.drawable.baseline_pause_24 else R.drawable.baseline_play_arrow_24
-            playPause.setImageResource(image)
-        }
-        mAlphaTabView.api.playerReady.on {
-            playPause.visibility = View.VISIBLE
-        }
-    }
-```
-
-</TabItem>
-</Tabs>
-
-The result looks like this: 
-
-<img src="/img/tutorial-android/play-invisible.png" width="300" />
-<img src="/img/tutorial-android/playing.png" width="300" />
-
-## Showing the current time
-
-In this step we will add a textual indicator the current position of the playback. 
-You might use the provided information to also build a progress bar indicator for the users
-which could be even interactive with seeking. This tutorial will skip this part. 
-
-As in most other steps we will add some new UI elements and hook it up with information from alphaTab.
-In this case the alphaTab event `playerPositionChanged` provides the necessary data.
+The button calls `playPause()` of the state, which starts or pauses the playback. The state also has `play()`, `pause()` and
+[`stop()`](/docs/reference/api/stop) for apps which need separate buttons.
 
 <Tabs
-  defaultValue="activity_main"
+  defaultValue="MainActivity"
   values={[
-    { label: 'activity_main.xml', value: 'activity_main', },
     { label: 'MainActivity.kt', value: 'MainActivity', },
+    { label: 'res/drawable/ic_play_arrow.xml', value: 'play', },
+    { label: 'res/drawable/ic_pause.xml', value: 'pause', },
   ]
 }>
-<TabItem value="activity_main">
-
-We adjust the button slightly to be invisible on start.
-
-```xml
-<LinearLayout
-    android:id="@+id/controls"
-    android:layout_alignParentEnd="true"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content">
-    // highlight-start
-    <TextView
-        android:id="@+id/timePosition"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="@color/white"
-        android:layout_gravity="center_vertical"
-        android:text=""
-        />
-    // highlight-end
-```
-
-</TabItem>
 <TabItem value="MainActivity">
 
-In the main activity we set up the click to start/pause playback and listen to the state change to change the icon and show the button.
-
 ```kotlin
-override fun onCreate(savedInstanceState: Bundle?) {
-    ...
-    val timePosition = findViewById<TextView>(R.id.timePosition)
-    var previousTime = -1
-    mAlphaTabView.api.playerPositionChanged.on {
-        // prevent too many UI updates
-        val currentSeconds = (it.currentTime / 1000).toInt()
-        if (currentSeconds == previousTime) {
-            return@on
+val isReady by alphaTab.isReadyForPlayback.collectAsStateWithLifecycle()
+val playerState by alphaTab.playerState.collectAsStateWithLifecycle()
+
+// ...
+
+BottomAppBar {
+    IconButton(enabled = isReady, onClick = { alphaTab.playPause() }) {
+        if (playerState == PlayerState.Playing) {
+            Icon(painterResource(R.drawable.ic_pause), contentDescription = "Pause")
+        } else {
+            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = "Play")
         }
-
-        previousTime = currentSeconds;
-
-        val currentTimePosition = it.currentTime.toDuration(DurationUnit.MILLISECONDS)
-        val totalTimePosition = it.endTime.toDuration(DurationUnit.MILLISECONDS)
-
-        val currentTimePositionText = currentTimePosition.toComponents { hours, minutes, seconds, _ -> "%02d:%02d".format(hours * 60 + minutes, seconds) }
-        val totalTimePositionText = totalTimePosition.toComponents { hours, minutes, seconds, _ -> "%02d:%02d".format(hours * 60 + minutes, seconds) }
-
-        timePosition.text = "$currentTimePositionText / $totalTimePositionText"
     }
+    // ...
 }
 ```
 
 </TabItem>
+<TabItem value="play">
+
+With **New > Vector Asset** it is the clip art "play arrow", named `ic_play_arrow`.
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M8,5v14l11,-7z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="pause">
+
+With **New > Vector Asset** it is the clip art "pause", named `ic_pause`.
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z" />
+</vector>
+```
+
+</TabItem>
 </Tabs>
 
-The result looks like this: 
+The result looks like this:
+
+<img src="/img/tutorial-android/play-disabled.png" width="300" />
+<img src="/img/tutorial-android/playing.png" width="300" />
+
+While playing, alphaTab moves the cursor along the music sheet and scrolls it into view. A tap on a beat moves the playback there,
+and a long press followed by a drag selects a range to play. With the loop toggle of the previous step, alphaTab repeats this range.
+
+The playback survives a rotation as well: the engine lives on in its `ViewModel`, so the song keeps playing while Android recreates the activity.
+When the app goes to the background, alphaTab pauses the playback.
+
+## Showing the current time
+
+In this step we add a textual indicator of the current position of the playback.
+You might use the provided information to also build a progress bar indicator for the users,
+which could even be interactive with seeking. This tutorial skips this part.
+
+The `position` flow of the state provides the data, the latest [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) event of alphaTab.
+`currentTime` and `endTime` are milliseconds, which we format as minutes and seconds.
+The track names and the time share a `Column` between the two buttons of the bottom bar.
+
+```kotlin
+val position by alphaTab.position.collectAsStateWithLifecycle()
+
+// ...
+
+Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+    Text(trackNames ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(
+        position?.let { "${formatTime(it.currentTime)} / ${formatTime(it.endTime)}" } ?: "",
+        style = MaterialTheme.typography.bodySmall
+    )
+}
+
+// ...
+
+private fun formatTime(milliseconds: Double): String {
+    val seconds = (milliseconds / 1000).toInt()
+    return "%02d:%02d".format(seconds / 60, seconds % 60)
+}
+```
+
+The position changes many times per second while playing. As `position` is only read inside the bottom bar,
+Compose only recomposes the bottom bar on these changes, not the whole screen.
+
+The result looks like this:
 
 <img src="/img/tutorial-android/time-indicator.png" width="300" />
 
 ## Final Files
 
+These are all files of the app which we changed or added compared to the "Empty Activity" template.
+
 <Tabs
-  defaultValue="activity_main"
+  defaultValue="MainActivity"
   values={[
-    { label: 'res/layout/activity_main.xml', value: 'activity_main', },
-    { label: 'res/layout/popup_controls.xml', value: 'popup_controls', },
-    { label: 'res/menu/layout.xml', value: 'layout', },
-    { label: 'res/menu/zoom.xml', value: 'zoom', },
-    { label: 'res/values/colors.xml', value: 'colors', },
-    { label: 'res/values/themes/themes.xml', value: 'themes', },
     { label: 'MainActivity.kt', value: 'MainActivity', },
     { label: 'MainViewModel.kt', value: 'MainViewModel', },
-    { label: 'ControlsPopupWindow.kt', value: 'ControlsPopupWindow', }
+    { label: 'ControlsSheet.kt', value: 'ControlsSheet', },
+    { label: 'app/build.gradle.kts', value: 'build', },
+    { label: 'gradle/libs.versions.toml', value: 'toml', },
+    { label: 'res/drawable', value: 'drawable', },
   ]
 }>
-<TabItem value="activity_main">
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/main"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    tools:ignore="HardcodedText"
-    tools:context=".MainActivity">
-
-    <alphaTab.AlphaTabView
-        android:id="@+id/alphatab"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="6dp"
-        android:padding="6dp"
-        android:background="#436d9d"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <LinearLayout
-            android:id="@+id/info"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentStart="true"
-            android:layout_centerVertical="true"
-            android:layout_toStartOf="@+id/controls"
-            android:orientation="vertical"
-            >
-            <TextView
-                android:id="@+id/trackName"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Track Name"
-                android:textColor="@color/white" />
-            <TextView
-                android:id="@+id/songName"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Song Name - Artist Name"
-                android:textStyle="bold"
-                android:textColor="@color/white"
-                />
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/controls"
-            android:layout_alignParentEnd="true"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
-
-            <TextView
-                android:id="@+id/timePosition"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/white"
-                android:layout_gravity="center_vertical"
-                android:text=""
-                />
-
-            <ImageButton
-                android:id="@+id/playPause"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="@null"
-                android:textColor="@color/white"
-                android:paddingHorizontal="7dp"
-                android:contentDescription="Play/Pause"
-                android:visibility="invisible"
-                android:src="@drawable/baseline_play_arrow_24" />
-
-        </LinearLayout>
-
-    </RelativeLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
-```
-</TabItem>
-<TabItem value="popup_controls">
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    tools:ignore="HardcodedText"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <HorizontalScrollView
-        android:id="@+id/buttons"
-        android:layout_width="match_parent"
-        android:background="@color/design_default_color_background"
-        android:layout_alignParentStart="true"
-        android:layout_height="wrap_content">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_gravity="center_vertical"
-            android:padding="4dp">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/back"
-                style="@style/PopupButton"
-                app:icon="@drawable/baseline_arrow_back_48"
-                app:iconSize="48dp"
-                app:iconGravity="textStart"
-                app:iconTint="@color/black"
-                android:layout_marginHorizontal="8dp"
-                android:padding="0dp"
-                app:backgroundTint="@android:color/transparent"
-                />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/openFile"
-                style="@style/PopupButton"
-                app:icon="@drawable/baseline_file_open_24"
-                android:text="Open File" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/countIn"
-                style="@style/PopupButton"
-                android:checkable="true"
-                app:icon="@drawable/baseline_hourglass_empty_24"
-                android:text="Count-In" />
-
-            <com.google.android.material.button.MaterialButton
-                style="@style/PopupButton"
-                android:checkable="true"
-                android:id="@+id/metronome"
-                app:icon="@drawable/baseline_edit_square_24"
-                android:text="Metronome"/>
-
-            <com.google.android.material.button.MaterialButton
-                style="@style/PopupButton"
-                android:checkable="true"
-                android:id="@+id/looping"
-                app:icon="@drawable/baseline_repeat_24"
-                android:text="Looping" />
-
-            <com.google.android.material.button.MaterialButton
-                style="@style/PopupButton"
-                android:id="@+id/zoom"
-                app:icon="@drawable/baseline_zoom_in_24"
-                android:text="Zoom" />
-
-            <com.google.android.material.button.MaterialButton
-                style="@style/PopupButton"
-                android:id="@+id/layout"
-                app:icon="@drawable/baseline_view_quilt_24"
-                android:text="Layout" />
-
-        </LinearLayout>
-    </HorizontalScrollView>
-
-    <ListView
-        android:id="@+id/trackList"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/buttons"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentBottom="true"
-        android:layout_marginStart="-12dp"
-        android:layout_marginTop="-4dp"
-        android:layout_marginBottom="3dp"
-        android:background="@color/design_default_color_background">
-
-    </ListView>
-
-</RelativeLayout>
-```
-</TabItem>
-<TabItem value="layout">
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:tools="http://schemas.android.com/tools"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    tools:ignore="HardcodedText">
-    <item android:title="Page" />
-    <item android:title="Horizontal" />
-</menu>
-```
-</TabItem>
-<TabItem value="zoom">
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:tools="http://schemas.android.com/tools"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    tools:ignore="HardcodedText" >
-    <item android:title="25%" />
-    <item android:title="50%" />
-    <item android:title="75%" />
-    <item android:title="90%" />
-    <item android:title="100%" />
-    <item android:title="110%" />
-    <item android:title="125%" />
-    <item android:title="150%" />
-    <item android:title="200%" />
-</menu>
-```
-</TabItem>
-<TabItem value="colors">
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-    <color name="checkedIconColor">#FF436d9d</color>
-    <color name="uncheckedIconColor">#7F436d9d</color>
-    <color name="checkedTextColor">#FF000000</color>
-    <color name="uncheckedTextColor">#7F000000</color>
-</resources>
-```
-</TabItem>
-<TabItem value="themes">
-```xml
-<resources xmlns:tools="http://schemas.android.com/tools"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    >
-    <!-- Base application theme. -->
-    <style name="Base.Theme.AlphaTabTutorial" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
-    </style>
-    <style name="Theme.AlphaTabTutorial" parent="Base.Theme.AlphaTabTutorial" />
-
-    <style name="PopupButton" parent="Widget.Material3.Button">
-        <item name="iconPadding">0dp</item>
-        <item name="cornerRadius">0dp</item>
-        <item name="iconTint">#FF436d9d</item>
-        <item name="iconGravity">top</item>
-        <item name="iconSize">24dp</item>
-        <item name="backgroundTint">#dedede</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:textColor">#000</item>
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_gravity">center_vertical</item>
-        <item name="android:layout_marginEnd">4dp</item>
-        <item name="android:minWidth">0dp</item>
-        <item name="android:paddingHorizontal">8dp</item>
-    </style>
-</resources>
-```
-</TabItem>
 <TabItem value="MainActivity">
+
 ```kotlin
 package net.alphatab.tutorial.android
 
-import alphaTab.AlphaTabView
-import alphaTab.model.Score
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.TrackSelection
+import alphaTab.compose.rememberAlphaTabState
 import alphaTab.synth.PlayerState
-import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
-import android.util.Log
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageButton
-import android.widget.TextView
-import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.ViewModelProvider
-import kotlin.time.Duration
-import kotlin.time.DurationUnit
-import kotlin.time.toDuration
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import net.alphatab.tutorial.android.ui.theme.AlphaTabTutorialTheme
 
-@SuppressLint("SetTextI18n")
-class MainActivity : AppCompatActivity() {
-
-    private lateinit var mAlphaTabView: AlphaTabView
-    private lateinit var mTrackName: TextView
-    private lateinit var mSongName: TextView
-
-    private lateinit var mViewModel: MainViewModel
-
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
-
-        mAlphaTabView = findViewById(R.id.alphatab)
-        mTrackName = findViewById(R.id.trackName)
-        mSongName = findViewById(R.id.songName)
-        findViewById<View>(R.id.info).setOnClickListener {
-            val popup = ControlsPopupWindow(
-                this, mViewModel,
-            ) {
-                mOpenFile.launch(arrayOf("*/*"))
-            }
-            popup.width = ViewGroup.LayoutParams.MATCH_PARENT
-            popup.height = ViewGroup.LayoutParams.MATCH_PARENT
-            popup.showAtLocation(mAlphaTabView, Gravity.CENTER, 0, 0)
-        }
-
-        mViewModel = ViewModelProvider(this)[MainViewModel::class.java]
-        mViewModel.settings.observe(this) {
-            mAlphaTabView.settings = it
-        }
-        mViewModel.tracks.observe(this) {
-            mAlphaTabView.tracks = it
-            val first = it?.firstOrNull()
-            if (first != null) {
-                mTrackName.text = first.name
-                mSongName.text = "${first.score.title} - ${first.score.artist}"
+        setContent {
+            AlphaTabTutorialTheme {
+                TutorialScreen()
             }
         }
-        mViewModel.countIn.observe(this) {
-            mAlphaTabView.api.countInVolume = if (it) 1.0 else 0.0
-        }
-        mViewModel.metronome.observe(this) {
-            mAlphaTabView.api.metronomeVolume = if (it) 1.0 else 0.0
-        }
-        mViewModel.looping.observe(this) {
-            mAlphaTabView.api.isLooping = it
-        }
-        mViewModel.zoomLevel.observe(this) {
-            mAlphaTabView.settings.display.scale = it / 100.0
-            mAlphaTabView.api.updateSettings()
-            mAlphaTabView.renderTracks()
-        }
-        mViewModel.layout.observe(this) {
-            mAlphaTabView.settings.display.layoutMode = it
-            mAlphaTabView.api.updateSettings()
-            mAlphaTabView.renderTracks()
-        }
-
-        val playPause = findViewById<ImageButton>(R.id.playPause)
-        playPause.setOnClickListener {
-            mAlphaTabView.api.playPause()
-        }
-
-        mAlphaTabView.api.playerStateChanged.on {
-            val image =
-                if (it.state == PlayerState.Playing) R.drawable.baseline_pause_24 else R.drawable.baseline_play_arrow_24
-            playPause.setImageResource(image)
-        }
-        mAlphaTabView.api.playerReady.on {
-            playPause.visibility = View.VISIBLE
-        }
-
-        val timePosition = findViewById<TextView>(R.id.timePosition)
-        var previousTime = -1
-        mAlphaTabView.api.playerPositionChanged.on {
-            // prevent too many UI updates
-            val currentSeconds = (it.currentTime / 1000).toInt()
-            if (currentSeconds == previousTime) {
-                return@on
-            }
-
-            previousTime = currentSeconds;
-
-            val currentTimePosition = it.currentTime.toDuration(DurationUnit.MILLISECONDS)
-            val totalTimePosition = it.endTime.toDuration(DurationUnit.MILLISECONDS)
-
-            val currentTimePositionText = currentTimePosition.toComponents { hours, minutes, seconds, _ -> "%02d:%02d".format(hours * 60 + minutes, seconds) }
-            val totalTimePositionText = totalTimePosition.toComponents { hours, minutes, seconds, _ -> "%02d:%02d".format(hours * 60 + minutes, seconds) }
-
-            timePosition.text = "$currentTimePositionText / $totalTimePositionText"
-        }
-        mAlphaTabView.api.scoreLoaded.on { score ->
-            // renderScore raises scoreLoaded again for the same score
-            if (mViewModel.score.value !== score) {
-                mViewModel.score.value = score
-                mViewModel.tracks.value = arrayListOf(score.tracks[0])
-            }
-        }
-        mAlphaTabView.api.error.on { e ->
-            Log.e("AlphaTab", "Failed to load file: $e, ${e.stackTraceToString()}")
-            Toast.makeText(this, "Failed to load file: ${e.message}", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private val mOpenFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
-        val uri = it ?: return@registerForActivityResult
-        mAlphaTabView.api.load(uri)
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
+    val alphaTab = rememberAlphaTabState()
+    val score by alphaTab.score.collectAsStateWithLifecycle()
+    val error by alphaTab.error.collectAsStateWithLifecycle()
+    val isReady by alphaTab.isReadyForPlayback.collectAsStateWithLifecycle()
+    val playerState by alphaTab.playerState.collectAsStateWithLifecycle()
+    val position by alphaTab.position.collectAsStateWithLifecycle()
+    val controls by viewModel.controls.collectAsStateWithLifecycle()
+    var showControls by rememberSaveable { mutableStateOf(false) }
+
+    var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
+        mutableStateOf<AlphaTabSource?>(null)
+    }
+    val context = LocalContext.current
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            source = AlphaTabSource.Uri(uri)
+            viewModel.resetTracks()
+        }
+    }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(error) {
+        error?.let { snackbarHostState.showSnackbar("Failed to load file: ${it.message}") }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(score?.title ?: "No file opened")
+                        Text(score?.artist ?: "", style = MaterialTheme.typography.bodyMedium)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { openFile.launch(arrayOf("*/*")) }) {
+                        Icon(painterResource(R.drawable.ic_folder_open), contentDescription = "Open file")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            BottomAppBar {
+                IconButton(enabled = isReady, onClick = { alphaTab.playPause() }) {
+                    if (playerState == PlayerState.Playing) {
+                        Icon(painterResource(R.drawable.ic_pause), contentDescription = "Pause")
+                    } else {
+                        Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = "Play")
+                    }
+                }
+                val trackNames = score?.tracks
+                    ?.filter { it.index.toInt() in controls.selectedTracks }
+                    ?.joinToString { it.name }
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    Text(trackNames ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        position?.let { "${formatTime(it.currentTime)} / ${formatTime(it.endTime)}" } ?: "",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                IconButton(onClick = { showControls = true }) {
+                    Icon(painterResource(R.drawable.ic_tune), contentDescription = "Controls")
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        AlphaTab(
+            state = alphaTab,
+            modifier = Modifier.padding(innerPadding).fillMaxSize(),
+            source = source,
+            tracks = TrackSelection.Indexes(controls.selectedTracks.sorted())
+        )
+    }
+
+    if (showControls) {
+        ControlsSheet(
+            controls = controls,
+            tracks = score?.tracks?.toList().orEmpty(),
+            onToggleTrack = viewModel::toggleTrack,
+            onCountInChange = { enabled ->
+                viewModel.setCountIn(enabled)
+                alphaTab.api.countInVolume = if (enabled) 1.0 else 0.0
+            },
+            onMetronomeChange = { enabled ->
+                viewModel.setMetronome(enabled)
+                alphaTab.api.metronomeVolume = if (enabled) 1.0 else 0.0
+            },
+            onLoopingChange = { enabled ->
+                viewModel.setLooping(enabled)
+                alphaTab.api.isLooping = enabled
+            },
+            onZoomChange = { zoom ->
+                viewModel.setZoom(zoom)
+                alphaTab.updateSettings { display.scale = zoom }
+            },
+            onLayoutChange = { layout ->
+                viewModel.setLayout(layout)
+                alphaTab.updateSettings { display.layoutMode = layout }
+            },
+            onDismiss = { showControls = false }
+        )
+    }
+}
+
+private fun formatTime(milliseconds: Double): String {
+    val seconds = (milliseconds / 1000).toInt()
+    return "%02d:%02d".format(seconds / 60, seconds % 60)
+}
 ```
+
 </TabItem>
 <TabItem value="MainViewModel">
+
 ```kotlin
 package net.alphatab.tutorial.android
 
 import alphaTab.LayoutMode
-import alphaTab.Settings
-import alphaTab.model.Score
-import alphaTab.model.Track
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
-class MainViewModel  : ViewModel() {
-    val score = MutableLiveData<Score?>()
-    val tracks = MutableLiveData<List<Track>?>()
-    val countIn = MutableLiveData(false)
-    val metronome = MutableLiveData(false)
-    val looping = MutableLiveData(false)
-    val zoomLevel = MutableLiveData(100)
-    val layout = MutableLiveData(LayoutMode.Page)
-    val settings = MutableLiveData<Settings>().apply {
-        value = Settings().apply {
-            this.player.enableCursor = true
-            this.player.enablePlayer = true
-            this.player.enableUserInteraction = true
-            this.display.barCountPerPartial = 4.0
-            this.display.resources.barNumberFont
+data class ControlsState(
+    val selectedTracks: Set<Int> = setOf(0),
+    val countIn: Boolean = false,
+    val metronome: Boolean = false,
+    val looping: Boolean = false,
+    val zoom: Double = 1.0,
+    val layout: LayoutMode = LayoutMode.Page
+)
+
+class MainViewModel : ViewModel() {
+    private val _controls = MutableStateFlow(ControlsState())
+    val controls: StateFlow<ControlsState> = _controls.asStateFlow()
+
+    fun resetTracks() {
+        _controls.update { it.copy(selectedTracks = setOf(0)) }
+    }
+
+    fun toggleTrack(index: Int) {
+        _controls.update {
+            val tracks = if (index in it.selectedTracks) it.selectedTracks - index else it.selectedTracks + index
+            if (tracks.isEmpty()) it else it.copy(selectedTracks = tracks)
         }
     }
-}
 
+    fun setCountIn(enabled: Boolean) {
+        _controls.update { it.copy(countIn = enabled) }
+    }
+
+    fun setMetronome(enabled: Boolean) {
+        _controls.update { it.copy(metronome = enabled) }
+    }
+
+    fun setLooping(enabled: Boolean) {
+        _controls.update { it.copy(looping = enabled) }
+    }
+
+    fun setZoom(zoom: Double) {
+        _controls.update { it.copy(zoom = zoom) }
+    }
+
+    fun setLayout(layout: LayoutMode) {
+        _controls.update { it.copy(layout = layout) }
+    }
+}
 ```
+
 </TabItem>
-<TabItem value="ControlsPopupWindow">
+<TabItem value="ControlsSheet">
+
 ```kotlin
 package net.alphatab.tutorial.android
 
 import alphaTab.LayoutMode
 import alphaTab.model.Track
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.res.ColorStateList
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.ListView
-import android.widget.PopupMenu
-import android.widget.PopupWindow
-import android.widget.TextView
-import androidx.core.content.ContextCompat
-import com.google.android.material.button.MaterialButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
-@SuppressLint("InflateParams")
-class ControlsPopupWindow(
-    private val context: Context,
-    private val mainViewModel: MainViewModel,
-    onOpenFile: () -> Unit
-) : PopupWindow(context) {
-    private val mOpenButton: MaterialButton
-    private val mTrackList: ListView
+private val zoomLevels = listOf(0.25, 0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0)
+private val layouts = listOf(LayoutMode.Page to "Page", LayoutMode.Horizontal to "Horizontal")
 
-    init {
-        val view = LayoutInflater.from(context).inflate(R.layout.popup_controls, null)
-
-        mOpenButton = view.findViewById(R.id.openFile)
-        mOpenButton.setOnClickListener {
-            onOpenFile()
-            dismiss()
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ControlsSheet(
+    controls: ControlsState,
+    tracks: List<Track>,
+    onToggleTrack: (Int) -> Unit,
+    onCountInChange: (Boolean) -> Unit,
+    onMetronomeChange: (Boolean) -> Unit,
+    onLoopingChange: (Boolean) -> Unit,
+    onZoomChange: (Double) -> Unit,
+    onLayoutChange: (LayoutMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = controls.countIn,
+                onClick = { onCountInChange(!controls.countIn) },
+                label = { Text("Count-in") }
+            )
+            FilterChip(
+                selected = controls.metronome,
+                onClick = { onMetronomeChange(!controls.metronome) },
+                label = { Text("Metronome") }
+            )
+            FilterChip(
+                selected = controls.looping,
+                onClick = { onLoopingChange(!controls.looping) },
+                label = { Text("Loop") }
+            )
         }
-
-        mTrackList = view.findViewById(R.id.trackList)
-        mTrackList.adapter =
-            TrackListAdapter(context, mainViewModel.score.value?.tracks?.toList() ?: emptyList())
-        mTrackList.setOnItemClickListener { _, _, position, _ ->
-            mainViewModel.tracks.value =
-                mutableListOf((mTrackList.adapter as TrackListAdapter).getItem(position)!!)
-            dismiss()
-        }
-
-        view.findViewById<MaterialButton>(R.id.back).setOnClickListener {
-            dismiss()
-        }
-
-        initToggle(view.findViewById(R.id.countIn), mainViewModel.countIn.value ?: false) {
-            mainViewModel.countIn.value = it
-        }
-
-        initToggle(view.findViewById(R.id.metronome), mainViewModel.metronome.value ?: false) {
-            mainViewModel.metronome.value = it
-        }
-
-        initToggle(view.findViewById(R.id.looping), mainViewModel.looping.value ?: false) {
-            mainViewModel.looping.value = it
-        }
-
-        val zoom = view.findViewById<MaterialButton>(R.id.zoom)
-        @SuppressLint("SetTextI18n")
-        zoom.text = "${mainViewModel.zoomLevel.value}%"
-        zoom.setOnClickListener {
-            PopupMenu(context, zoom).apply {
-                setOnMenuItemClickListener {
-                    val zoomLevel = it.title!!.trim('%').toString().toInt()
-                    mainViewModel.zoomLevel.value = zoomLevel
-                    this@ControlsPopupWindow.dismiss()
-                    true
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box {
+                var expanded by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { expanded = true }) {
+                    Text("Zoom ${(controls.zoom * 100).toInt()}%")
                 }
-                inflate(R.menu.zoom)
-                show()
-
-            }
-        }
-
-        val layout = view.findViewById<MaterialButton>(R.id.layout)
-        @SuppressLint("SetTextI18n")
-        layout.text = "${mainViewModel.layout.value!!.name}"
-        layout.setOnClickListener {
-            PopupMenu(context, layout).apply {
-                setOnMenuItemClickListener {
-                    mainViewModel.layout.value = when(it.title) {
-                        "Page" -> LayoutMode.Page
-                        "Horizontal" -> LayoutMode.Horizontal
-                        else -> throw IllegalStateException("Unknown Layout")
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    zoomLevels.forEach { zoom ->
+                        DropdownMenuItem(
+                            text = { Text("${(zoom * 100).toInt()}%") },
+                            onClick = {
+                                expanded = false
+                                onZoomChange(zoom)
+                            }
+                        )
                     }
-                    this@ControlsPopupWindow.dismiss()
-                    true
                 }
-                inflate(R.menu.layout)
-                show()
+            }
+            SingleChoiceSegmentedButtonRow {
+                layouts.forEachIndexed { i, (layout, label) ->
+                    SegmentedButton(
+                        selected = controls.layout == layout,
+                        onClick = { onLayoutChange(layout) },
+                        shape = SegmentedButtonDefaults.itemShape(i, layouts.size),
+                        label = { Text(label) }
+                    )
+                }
             }
         }
-
-        contentView = view
-    }
-
-    private fun initToggle(
-        button: MaterialButton,
-        initialState: Boolean,
-        onChange: (newValue: Boolean) -> Unit
-    ) {
-        updateToggleColors(button, initialState)
-        button.addOnCheckedChangeListener { _, isChecked ->
-            updateToggleColors(button, isChecked)
-            onChange(isChecked)
-        }
-    }
-
-    private fun updateToggleColors(buttonView: MaterialButton, isChecked: Boolean) {
-        val textColor = if (isChecked) R.color.checkedTextColor else R.color.uncheckedTextColor
-        val iconColor = if (isChecked) R.color.checkedIconColor else R.color.uncheckedIconColor
-
-        val textColorList = ColorStateList.valueOf(ContextCompat.getColor(context, textColor))
-        val iconColorList = ColorStateList.valueOf(ContextCompat.getColor(context, iconColor))
-
-        buttonView.iconTint = iconColorList
-        buttonView.setTextColor(textColorList)
-    }
-
-
-    class TrackListAdapter(context: Context, tracks: List<Track>) :
-        ArrayAdapter<Track>(context, android.R.layout.simple_list_item_1, tracks) {
-
-        private val mInflater: LayoutInflater = LayoutInflater.from(context)
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val view =
-                convertView ?: mInflater.inflate(android.R.layout.simple_list_item_1, parent, false)
-
-            if (view !is TextView) {
-                throw IllegalStateException("Expected simple_list_item_1 to be a TextView")
+        Text(
+            "Tracks",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        LazyColumn {
+            items(tracks) { track ->
+                val index = track.index.toInt()
+                val selected = index in controls.selectedTracks
+                ListItem(
+                    headlineContent = { Text(track.name) },
+                    leadingContent = { Checkbox(checked = selected, onCheckedChange = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.toggleable(value = selected, onValueChange = { onToggleTrack(index) })
+                )
             }
-
-            val item = getItem(position)
-            view.text = item!!.name
-            return view
         }
     }
 }
 ```
+
+</TabItem>
+<TabItem value="build">
+
+```kotlin
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "net.alphatab.tutorial.android"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "net.alphatab.tutorial.android"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.alphatab.compose)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}
+```
+
+</TabItem>
+<TabItem value="toml">
+
+```toml
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+coreKtx = "1.19.1"
+lifecycleRuntimeKtx = "2.10.0"
+activityCompose = "1.13.0"
+composeBom = "2026.09.00"
+alphaTab = "{{alphaTabVersion}}"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
+alphatab-compose = { group = "net.alphatab", name = "alphaTab-compose", version.ref = "alphaTab" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+```
+
+</TabItem>
+<TabItem value="drawable">
+
+`res/drawable/ic_folder_open.xml`
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M20,6h-8l-2,-2L4,4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2L22,8c0,-1.1 -0.9,-2 -2,-2zM20,18L4,18L4,8h16v10z" />
+</vector>
+```
+
+`res/drawable/ic_tune.xml`
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L17,5h-4L15,3h-2v6z" />
+</vector>
+```
+
+`res/drawable/ic_play_arrow.xml`
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M8,5v14l11,-7z" />
+</vector>
+```
+
+`res/drawable/ic_pause.xml`
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z" />
+</vector>
+```
+
 </TabItem>
 </Tabs>

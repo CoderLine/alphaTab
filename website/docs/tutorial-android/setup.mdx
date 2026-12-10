@@ -2,24 +2,167 @@
 title: Setup Project
 ---
 
-First we will set the stage for our new application. 
-We launch Android Studio and create a new project for Phone And Tablet with an Empty Views Activity.
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 
-:::info
+First we set the stage for our new application.
 
-Important: Be sure to use a project with the term "Views" in it so that the classical XML Views are used as UI framework.
-This tutorial builds the app with the `AlphaTabView`. For Compose apps, alphaTab has the [Jetpack Compose control](/docs/features/extend/compose-android) `net.alphatab:alphaTab-compose`.
+## Create the project
 
-:::
+We launch Android Studio and create a new project with **File > New > New Project**:
 
-<img src="/img/tutorial-android/create-project.png" />
+1. In the category **Phone and Tablet** we choose the template **Empty Activity**. It creates an app with Jetpack Compose.
+   (The template **Empty Views Activity** is the one for XML layouts, which this tutorial does not use.)
+2. On the next page we fill in the project details:
+   * **Name**: `AlphaTabTutorial`
+   * **Package name**: `net.alphatab.tutorial.android`
+   * **Minimum SDK**: `API 26 ("Oreo"; Android 8.0)`. alphaTab needs at least API 26.
+   * **Build configuration language**: Kotlin DSL
+3. With **Finish**, Android Studio creates the project and synchronizes it.
 
-Then we enter some project name and choose a location. 
+The template brings a `MainActivity.kt` showing "Hello Android!" and a Material 3 theme in the `ui/theme` package.
+The theme is named after the project, `AlphaTabTutorialTheme`.
 
-<img src="/img/tutorial-android/project-details.png" />
+## Add alphaTab
 
-After the project is created and loaded, we add alphaTab as dependency to the project and let Android Studio synchronize the Gradle configuration.
+alphaTab for Compose is the package `net.alphatab:alphaTab-compose` on Maven Central. It brings in the Android library
+`net.alphatab:alphaTab` and the engine `net.alphatab:alphaTab-core` in the same version, including the music font and a default SoundFont for the playback.
+Beside alphaTab we add two AndroidX libraries we use in the next steps:
 
-<img src="/img/tutorial-android/project-dependency.png" />
+* `lifecycle-runtime-compose` provides `collectAsStateWithLifecycle()`, which turns the state flows of alphaTab into Compose state.
+* `lifecycle-viewmodel-compose` provides `viewModel()`, which gives a composable access to a `ViewModel`.
 
-With this is everything we need to actually get started on developing. 
+The template manages its dependencies in the version catalog `gradle/libs.versions.toml`. We add a version and three libraries to it.
+The two lifecycle libraries use the version of `lifecycle-runtime-ktx`, which the template already contains:
+
+```toml
+[versions]
+# ...
+alphaTab = "{{alphaTabVersion}}"
+
+[libraries]
+# ...
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
+alphatab-compose = { group = "net.alphatab", name = "alphaTab-compose", version.ref = "alphaTab" }
+```
+
+In `app/build.gradle.kts` we add the libraries to the dependencies. alphaTab and the current AndroidX libraries
+need to be compiled against API 37 or newer, so we also check `compileSdk`:
+
+```kotlin
+android {
+    // ...
+    compileSdk = 37
+    // ...
+}
+
+dependencies {
+    // ...
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.alphatab.compose)
+}
+```
+
+After a Gradle sync (**File > Sync Project with Gradle Files**) we can launch the app. It still shows the "Hello Android!" of the template.
+The versions of the Android Gradle plugin, Kotlin and the AndroidX libraries in your project might differ from the ones below,
+depending on your Android Studio version.
+
+## Final Files
+
+<Tabs
+  defaultValue="build"
+  values={[
+    { label: 'app/build.gradle.kts', value: 'build', },
+    { label: 'gradle/libs.versions.toml', value: 'toml', },
+  ]
+}>
+<TabItem value="build">
+
+```kotlin
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "net.alphatab.tutorial.android"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "net.alphatab.tutorial.android"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.alphatab.compose)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}
+```
+
+</TabItem>
+<TabItem value="toml">
+
+```toml
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+coreKtx = "1.19.1"
+lifecycleRuntimeKtx = "2.10.0"
+activityCompose = "1.13.0"
+composeBom = "2026.09.00"
+alphaTab = "{{alphaTabVersion}}"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
+alphatab-compose = { group = "net.alphatab", name = "alphaTab-compose", version.ref = "alphaTab" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+```
+
+</TabItem>
+</Tabs>

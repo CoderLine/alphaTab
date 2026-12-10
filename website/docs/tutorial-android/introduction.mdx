@@ -4,33 +4,41 @@ title: Introduction
 
 # What are we building?
 
-We will build a component which connects all main aspects of alphaTab together. 
-The result will look similar to what you might have already seen on the homepage but in a 
-mobile app variant: 
+We will build an Android app which connects all main aspects of alphaTab: it displays a music sheet,
+lets the user choose the tracks to show, plays the song and offers controls for the playback and the display.
+The result looks similar to what you might have already seen on the homepage, but as a mobile app:
 
-<img src="/img/tutorial-android/conclusion-1.png" width="400" />
-<img src="/img/tutorial-android/conclusion-2.png" width="400" />
+<img src="/img/tutorial-android/conclusion-1.png" width="300" />
+<img src="/img/tutorial-android/conclusion-2.png" width="300" />
 
-The overall outline of the tutorial can be seen in the menu and we will step by step
-add each feature until we have a full player component which displays music sheets.
-After this tutorial you should have all knowledge needed to use alphaTab in your own 
-project. 
+The app is built with [Jetpack Compose](https://developer.android.com/compose) and Material 3.
+The overall outline of the tutorial can be seen in the menu. Step by step we add one feature after the other,
+and after each step the app can be launched again. After this tutorial you should have all knowledge needed
+to use alphaTab in your own project.
 
-This tutorial will leave out some features which are provided on the control of the homepage
+This tutorial leaves out some features which the control on the homepage provides,
 but you will learn all required steps to build the remaining parts.
+
+:::info Apps with Views and XML layouts
+
+This tutorial uses the Jetpack Compose control `net.alphatab:alphaTab-compose`.
+Apps built with the classic Views and XML layouts use the `AlphaTabView` of `net.alphatab:alphaTab` instead,
+see [AlphaTabView on Android](/docs/features/extend/alphatabview-android).
+Both controls run the same engine: the settings, events and API calls of this tutorial work the same way with the `AlphaTabView`.
+
+:::
 
 # Prerequisites
 
-As a pre-requisite you should be already familiar at least with the basics of Android development.
-As alphaTab is a **library** (or **SDK** if you like) for building apps/websites that
-want to show music sheets basic knowledge about software development is needed. 
+As a prerequisite you should already be familiar with the basics of Android development in Kotlin and with Jetpack Compose:
+composable functions, state and the `Scaffold` of Material 3. The [Compose tutorial](https://developer.android.com/develop/ui/compose/tutorial)
+of Android covers these basics.
 
-For simplicity we will rather leave out aspects like following special patterns and rather put the functional code 
-close to the UI. In a real app you will likely follow stricter separation of components and use a reactive and layered architecture.  
+To keep the code short, the app consists of a few files only: the screen, a bottom sheet with the controls and a `ViewModel`
+holding the state of the controls. A real app will likely split its UI into more components and follow a stricter layered architecture.
+Goal of this tutorial is to show you the usage of and interaction with alphaTab, not to teach Android app architecture.
 
-Goal of this tutorial is to show you the usage and interaction with alphaTab and not teach proper Android app development. 
-
-To follow this tutorial you will need to have a Android IDE installed. We will use Android Studio
-but beside the project setup anyhow most of things will happen on code level so feel free to use any IDE you are familiar with. 
+To follow this tutorial you need an Android IDE. We use Android Studio, but beside the project setup everything
+happens on code level, so feel free to use any IDE you are familiar with.
 
 So, let's get started! :wink:
