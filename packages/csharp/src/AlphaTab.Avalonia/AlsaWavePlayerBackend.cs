@@ -1,0 +1,43 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.Versioning;
+using AlphaTab.AlphaSynth.Platform.Windows;
+using AlphaTab.Synth;
+using NAudio.Wave;
+using NAudio.Wave.Alsa;
+
+namespace AlphaTab.Avalonia
+{
+    /// <summary>
+    /// Backing-track playback on Linux: ALSA players and the WAV reader of NAudio, which is the only
+    /// format NAudio decodes without native codecs.
+    /// </summary>
+    [SupportedOSPlatform("linux")]
+    internal sealed class AlsaWavePlayerBackend : IWavePlayerBackend
+    {
+        public IWavePlayer OpenPlayer(string? deviceId)
+        {
+            return new AlsaOut(deviceId ?? AlsaSynthDevice.DefaultPcm);
+        }
+
+        public IList<ISynthOutputDevice> EnumerateDevices()
+        {
+            return AlsaSynthDevice.EnumerateAlsaOutputDevices();
+        }
+
+        public WaveStream OpenReader(Stream data)
+        {
+            try
+            {
+                return new WaveFileReader(data);
+            }
+            catch (FormatException e)
+            {
+                throw new NotSupportedException(
+                    "Backing tracks play only from WAV files on Linux; use PlayerMode.EnabledExternalMedia for other formats.",
+                    e);
+            }
+        }
+    }
+}
