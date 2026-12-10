@@ -71,7 +71,7 @@ internal class AndroidUiFacade<TSettings>(
     private var _restorableSource: String? = null
     private var _restorableScore: Score? = null
 
-    val surface: AlphaTabSurface = AlphaTabSurface(this::runOnUiThread)
+    val surface: AlphaTabSurface = AlphaTabSurface(this::runOnUiThread, this::postToUIThread)
 
     lateinit var api: AlphaTabApiBase<TSettings>
 

@@ -175,6 +175,25 @@ class AndroidUiFacadeTest {
     }
 
     @Test
+    fun resizeEndsWithTheSizeOfTheNewLayout() {
+        api.tex(tex)
+        val port = FakePort(1600, 600)
+        facade.attach(port, 1f)
+        idle()
+        idleThrottle()
+        val wideHeight = surface.renderSurface.contentHeight
+
+        // the partials of a resize report the previous height, the end of the render the new one
+        port.width = 400
+        surface.viewportChanged()
+        idle()
+        idleThrottle()
+        assertEquals(400.0, api.renderer.width, 0.0)
+        assertEquals(kotlin.math.ceil(api.canvasElement.height).toInt(), surface.renderSurface.contentHeight)
+        assertTrue(surface.renderSurface.contentHeight > wideHeight)
+    }
+
+    @Test
     fun densityChangeOnAttachRerenders() {
         api.tex(tex)
         facade.attach(FakePort(800, 600), 1f)

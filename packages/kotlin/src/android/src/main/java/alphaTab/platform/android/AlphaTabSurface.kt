@@ -20,7 +20,8 @@ import alphaTab.platform.IMouseEventArgs
  * @since 1.10.0
  */
 public class AlphaTabSurface internal constructor(
-    private val uiInvoke: (action: () -> Unit) -> Unit
+    private val uiInvoke: (action: () -> Unit) -> Unit,
+    private val uiPost: (action: () -> Unit) -> Unit = uiInvoke
 ) {
     /** The rendered partials to draw. */
     public val renderSurface: RenderSurfaceModel = RenderSurfaceModel()
@@ -190,7 +191,11 @@ public class AlphaTabSurface internal constructor(
             get() = (_port?.contentTop ?: 0) / scale
     }
 
-    /** The container of the rendered partials, in content space. */
+    /**
+     * The container of the rendered partials, in content space. Its size is the final size of a
+     * render and applies after the partials of that render, which are posted to the main thread
+     * and report the previous size while a resize is laid out.
+     */
     internal inner class CanvasContainer : AndroidContainer() {
         private var _width = 0.0
         private var _height = 0.0
@@ -199,14 +204,14 @@ public class AlphaTabSurface internal constructor(
             get() = _width
             set(value) {
                 _width = value
-                uiInvoke { renderSurface.setTotalSize(_width, _height) }
+                uiPost { renderSurface.setTotalSize(_width, _height) }
             }
 
         override var height: Double
             get() = _height
             set(value) {
                 _height = value
-                uiInvoke { renderSurface.setTotalSize(_width, _height) }
+                uiPost { renderSurface.setTotalSize(_width, _height) }
             }
 
         override val isVisible: Boolean
