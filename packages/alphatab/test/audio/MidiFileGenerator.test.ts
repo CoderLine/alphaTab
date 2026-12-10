@@ -2117,7 +2117,7 @@ describe('MidiFileGeneratorTest', () => {
     it('anacrusis-tempo-automation', () => {
         // automation positions are relative to the full time signature (like in Guitar Pro)
         const score: Score = parseTex('\\ts 2 4 \\ac 3.3.8 3.3.8 3.3.8 { tempo 60 } | 3.3.2');
-        expect(score.masterBars[0].tempoAutomations.map(a => a.ratioPosition).join(',')).toBe('0.5');
+        expect(score.masterBars[0].tempoAutomations.map(a => a.ratioPosition).join(',')).toBe('0,0.5');
 
         const handler: FlatMidiEventGenerator = new FlatMidiEventGenerator();
         const generator: MidiFileGenerator = new MidiFileGenerator(score, null, handler);
@@ -2129,7 +2129,7 @@ describe('MidiFileGeneratorTest', () => {
                 tempoChanges.push(`${e.tick}:${e.tempo}`);
             }
         }
-        expect(tempoChanges.join(' ')).toBe('960:60');
+        expect(tempoChanges.join(' ')).toBe('0:120 960:60');
     });
 
     it('multi-track-format-events', () => {
