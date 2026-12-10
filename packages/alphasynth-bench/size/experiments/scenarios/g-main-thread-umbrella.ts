@@ -1,2 +1,4 @@
-// Same symbols as f-main-thread, imported from the umbrella entry (the playground's import style).
-export { AudioEngine, SynthPlayer } from '@coderline/alphasynth';
+// Same symbols as f-main-thread.
+
+export { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
+export { AudioEngine } from '@coderline/alphasynth/webaudio/AudioEngine';

@@ -1,7 +1,7 @@
 /**
  * General MIDI program name lookup table and display helper.
  *
- * @public
+ * @internal
  */
 export class GmProgramNames {
     /** All 128 General MIDI program names (0-based index). */

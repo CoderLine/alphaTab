@@ -1,5 +1,5 @@
 // MIDI scene for the transport benchmark: sustained notes on melodic channels (one program each), retriggered every second.
-import type { MidiEvent } from '@coderline/alphasynth';
+import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
 
 export const TPB = 1000;
 export const TEMPO = 500_000; // 120 BPM: 1 tick = 0.5 ms

@@ -24,10 +24,9 @@ const src = resolve(repo, 'packages/alphasynth/src');
 const alias = {
     name: 'alphasynth-alias',
     setup(b) {
-        b.onResolve({ filter: /^@coderline\/alphasynth(\/.*)?$/ }, a => {
-            const sub = a.path.slice('@coderline/alphasynth'.length);
-            return { path: resolve(src, `${sub === '' ? 'alphaSynth.main' : sub.slice(1)}.ts`) };
-        });
+        b.onResolve({ filter: /^@coderline\/alphasynth\// }, a => ({
+            path: resolve(src, `${a.path.slice('@coderline/alphasynth/'.length)}.ts`)
+        }));
     }
 };
 

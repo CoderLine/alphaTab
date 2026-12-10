@@ -12,7 +12,11 @@ import type {
     WebWorkerOutboundMessage
 } from '@coderline/alphasynth/webaudio/WebTransportProtocol';
 
-/** Which node plays the audio on the web. */
+/**
+ * Which node plays the audio on the web.
+ *
+ * @internal
+ */
 export enum WebOutputMode {
     /** AudioWorklet when available in a secure context, else ScriptProcessor. */
     Auto = 0,
@@ -25,6 +29,8 @@ export enum WebOutputMode {
 /**
  * Host-supplied pieces of the web output. Only `createWorker` is required;
  * nothing is loaded from a hard-coded URL.
+ *
+ * @internal
  */
 export interface WebAudioOutputOptions {
     /** Creates the worker that runs `SynthWorkerHost.install` (e.g. the `alphaSynth.worker` entry). */
@@ -48,7 +54,11 @@ export interface WebAudioOutputOptions {
     outputMode?: WebOutputMode;
 }
 
-/** Transport counters of all three threads, for diagnostics and benchmarks. */
+/**
+ * Transport counters of all three threads, for diagnostics and benchmarks.
+ *
+ * @internal
+ */
 export interface WebTransportStats {
     /** Messages the main thread posted to / received from the worker. */
     mainPosted: number;
@@ -88,6 +98,8 @@ interface SinkSelectableContext extends AudioContext {
  * A player can be connected before {@link init} finishes: control messages
  * sent earlier are kept and delivered in order once the worker exists, so
  * `player.connect(output); output.init()` needs no await in between.
+ *
+ * @internal
  */
 export class WebAudioOutput implements ISynthRendererOutput {
     /** Frames per transport chunk (8 render quanta). */

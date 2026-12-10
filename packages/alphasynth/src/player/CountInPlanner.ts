@@ -7,7 +7,7 @@ import { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConv
  * and meter of that tick.
  *
  * @record
- * @public
+ * @internal
  */
 export interface CountInPlan {
     /** Tempo of the count-in in microseconds per beat (sanitised). */
@@ -29,7 +29,7 @@ export interface CountInPlan {
  * and the {@link PlaybackTimeline} reports its clicks; both plan through this class, so their
  * count-ins are identical.
  *
- * @public
+ * @internal
  */
 export class CountInPlanner {
     /**

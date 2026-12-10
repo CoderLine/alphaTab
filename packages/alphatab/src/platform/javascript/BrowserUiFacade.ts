@@ -32,6 +32,7 @@ import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/Rend
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { Settings } from '@coderline/alphatab/Settings';
+import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
 import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
@@ -782,7 +783,7 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
 
         let player: IAlphaSynth;
         try {
-            player = SynthPlayerFactory.createPlayer(this._synthOutputs(), this._api.settings);
+            player = AlphaSynth.createWithPlatformOutput(this._api.settings);
         } catch (e) {
             Logger.error('Player', 'Failed to create the player', e);
             return null;

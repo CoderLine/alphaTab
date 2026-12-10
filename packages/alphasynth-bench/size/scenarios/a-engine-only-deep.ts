@@ -1,4 +1,4 @@
-// Control for a-engine-only: identical symbols imported from their defining modules instead of the barrel.
+// Control for a-engine-only: identical symbols, each imported from its defining module.
 
 export { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
 export { SoundBankManager } from '@coderline/alphasynth/core/bank/SoundBankManager';

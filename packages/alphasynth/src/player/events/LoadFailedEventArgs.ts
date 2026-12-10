@@ -4,7 +4,7 @@
  * Error message text from the worker. Shared shape so future fields
  * (error code, recoverable flag) can be added in one place.
  *
- * @public
+ * @internal
  */
 export class LoadFailedEventArgs {
     /** Underlying error message from the worker. */

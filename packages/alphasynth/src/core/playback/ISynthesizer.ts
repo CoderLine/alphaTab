@@ -18,7 +18,7 @@ import type { SoundBankInfo } from '@coderline/alphasynth/core/playback/SoundBan
  * 4. Call `synthesize` in a tight loop to generate audio frames.
  * 5. Call `destroy` when done to release bank fresources.
  *
- * @public
+ * @internal
  */
 export interface ISynthesizer {
     /** Host audio engine sample rate in Hz. Set at construction; never changes. */

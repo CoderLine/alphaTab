@@ -1,17 +1,19 @@
 import type { AudioExportChunk as SynthAudioExportChunk } from '@coderline/alphasynth/player/AudioExportChunk';
 import type { AudioExporter } from '@coderline/alphasynth/player/AudioExporter';
 import type { AudioExportOptions as SynthAudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
-import type { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
+import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
+import { Logger } from '@coderline/alphatab/Logger';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import {
     AudioExportChunk,
-    type AudioExportOptions,
+    AudioExportOptions,
     type IAudioExporterWorker
 } from '@coderline/alphatab/synth/IAudioExporter';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
 import { type ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import type { ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
 /**
@@ -25,16 +27,62 @@ import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 export class SynthPlayerAudioExporter implements IAudioExporterWorker {
     private readonly _player: SynthPlayer;
     private readonly _ownedOutput: ISynthPlayerOutput | null;
+    private readonly _defaultSoundFonts: (() => Uint8Array[]) | null;
     private _exporter: AudioExporter | null = null;
     private _destroyed = false;
 
     /**
      * @param player The player whose worker renders the export.
      * @param ownedOutput An output created only for this export, released with the exporter.
+     * @param defaultSoundFonts The sound fonts of an export whose options have none, read when it is
+     * initialized; `null` uses the banks loaded into the player's worker.
      */
-    public constructor(player: SynthPlayer, ownedOutput: ISynthPlayerOutput | null) {
+    public constructor(
+        player: SynthPlayer,
+        ownedOutput: ISynthPlayerOutput | null,
+        defaultSoundFonts: (() => Uint8Array[]) | null = null
+    ) {
         this._player = player;
         this._ownedOutput = ownedOutput;
+        this._defaultSoundFonts = defaultSoundFonts;
+    }
+
+    /**
+     * The sample rate of the silent outputs created for audio exports; the export
+     * renders at the sample rate of its options.
+     */
+    public static readonly SilentOutputSampleRate: number = 44100;
+
+    /**
+     * An exporter rendering on a synthesis thread of `outputs` created for and released with it.
+     * @param defaultSoundFonts See the constructor; without them an export whose options have no sound
+     * fonts is silent.
+     */
+    public static createSilent(
+        outputs: ISynthPlayerOutputFactory,
+        defaultSoundFonts: (() => Uint8Array[]) | null = null
+    ): SynthPlayerAudioExporter {
+        const output = outputs.createSilentOutput(SynthPlayerAudioExporter.SilentOutputSampleRate);
+        const player = new SynthPlayer();
+        player.setBankSelectMode(SynthPlayerAdapter.BankSelect);
+        player.connect(output);
+        return new SynthPlayerAudioExporter(player, output, defaultSoundFonts);
+    }
+
+    /**
+     * A copy of `options` exporting with `soundFonts`.
+     */
+    private static _withSoundFonts(options: AudioExportOptions, soundFonts: Uint8Array[]): AudioExportOptions {
+        const copy = new AudioExportOptions();
+        copy.soundFonts = soundFonts;
+        copy.sampleRate = options.sampleRate;
+        copy.useSyncPoints = options.useSyncPoints;
+        copy.masterVolume = options.masterVolume;
+        copy.metronomeVolume = options.metronomeVolume;
+        copy.playbackRange = options.playbackRange;
+        copy.trackVolume = options.trackVolume;
+        copy.trackTranspositionPitches = options.trackTranspositionPitches;
+        return copy;
     }
 
     public async initialize(
@@ -43,9 +91,18 @@ export class SynthPlayerAudioExporter implements IAudioExporterWorker {
         syncPoints: BackingTrackSyncPoint[],
         transpositionPitches: Map<number, number>
     ): Promise<void> {
+        let exportOptions = options;
+        const defaultSoundFonts = this._defaultSoundFonts;
+        if (!options.soundFonts && defaultSoundFonts !== null) {
+            const soundFonts = defaultSoundFonts();
+            if (soundFonts.length === 0) {
+                Logger.warning('AudioExport', 'The audio export is silent: no sound font is loaded');
+            }
+            exportOptions = SynthPlayerAudioExporter._withSoundFonts(options, soundFonts);
+        }
         const converted = SynthMidiConverter.fromMidiFile(midi);
         const synthOptions = SynthPlayerAudioExporter.buildOptions(
-            options,
+            exportOptions,
             converted,
             syncPoints,
             transpositionPitches

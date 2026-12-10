@@ -7,7 +7,7 @@ import type { ISynthOutputDevices } from '@coderline/alphasynth/player/SynthOutp
  * where the platform has none) and the release of the thread and the audio device. Implemented
  * per platform (web: `WebAudioOutput`; .NET and Android: the thread hosts of alphaTab).
  *
- * @public
+ * @internal
  */
 export interface ISynthRendererOutput extends ISynthOutput, ISynthOutputDevices {
     /** Releases the synthesis thread and any audio resources. */

@@ -19,6 +19,8 @@ import type {
  * media times on. Install it from any worker
  * script, so hosts (alphaTab, bundler setups) control how the worker is
  * loaded; `alphaSynth.worker.ts` is the standalone entry.
+ *
+ * @internal
  */
 export class SynthWorkerHost {
     /**

@@ -9,7 +9,6 @@ import alphaTab.Settings
 import alphaTab.TestPlatformPartials
 import alphaTab.alphaSynth.platform.HeadlessAudioOutput
 import alphaTab.alphaSynth.platform.SpscAudioSink
-import alphaTab.alphaSynth.player.SynthOutputDevice
 import alphaTab.collections.DoubleDoubleMap
 import alphaTab.core.ecmaScript.Float32Array
 import alphaTab.core.ecmaScript.Uint8Array
@@ -18,7 +17,10 @@ import alphaTab.midi.AlphaSynthMidiFileHandler
 import alphaTab.midi.MidiFile
 import alphaTab.midi.MidiFileGenerator
 import alphaTab.model.BackingTrack
+import alphaTab.AlphaTabError
+import alphaTab.synth.AlphaSynth
 import alphaTab.synth.AudioExportChunk
+import alphaTab.synth.createWithAudioDevice
 import alphaTab.synth.AudioExportOptions
 import alphaTab.synth.BackingTrackSyncPoint
 import alphaTab.synth.IAlphaSynth
@@ -85,6 +87,15 @@ internal class NativeSynthTestLoop {
     }
 }
 
+/** An output device of [NativeSynthHeadlessDevice]. */
+@kotlin.contracts.ExperimentalContracts
+@kotlin.ExperimentalUnsignedTypes
+internal class NativeSynthTestOutputDevice(
+    override val deviceId: String,
+    override val label: String,
+    override val isDefault: Boolean
+) : ISynthOutputDevice
+
 /** An audio device pulling the ring in real time without playing it. */
 @kotlin.contracts.ExperimentalContracts
 @kotlin.ExperimentalUnsignedTypes
@@ -105,19 +116,19 @@ internal class NativeSynthHeadlessDevice(sink: SpscAudioSink, sampleRate: Int) :
         _output.start()
     }
 
-    var selected: SynthOutputDevice? = null
+    var selected: ISynthOutputDevice? = null
 
-    override suspend fun enumerateOutputDevices(): alphaTab.collections.List<SynthOutputDevice> =
+    override suspend fun enumerateOutputDevices(): alphaTab.collections.List<ISynthOutputDevice> =
         alphaTab.collections.List(
-            SynthOutputDevice("headless", "Headless", true),
-            SynthOutputDevice("second", "Second", false)
+            NativeSynthTestOutputDevice("headless", "Headless", true),
+            NativeSynthTestOutputDevice("second", "Second", false)
         )
 
-    override suspend fun setOutputDevice(device: SynthOutputDevice?) {
+    override suspend fun setOutputDevice(device: ISynthOutputDevice?) {
         selected = device
     }
 
-    override suspend fun getOutputDevice(): SynthOutputDevice? = selected
+    override suspend fun getOutputDevice(): ISynthOutputDevice? = selected
 
     override fun close() {
         closed = true
@@ -747,6 +758,71 @@ class NativeSynthPlayerTests {
         val count = positions.size
         loop.runFor(200)
         assertEquals(count, positions.size)
+    }
+
+    @Test
+    fun createWithAudioDeviceOpensTheDevice() {
+        val loop = NativeSynthTestLoop()
+        var device: NativeSynthHeadlessDevice? = null
+        val settings = Settings()
+        settings.player.playerMode = PlayerMode.EnabledSynthesizer
+        val player = AlphaSynth.createWithAudioDevice(settings, loop::post) { sink, sampleRate ->
+            val d = NativeSynthHeadlessDevice(sink, sampleRate)
+            device = d
+            d
+        }
+        try {
+            assertNotNull("device not opened", device)
+            assertTrue("player not ready", loop.runUntil { player.isReady })
+            player.loadSoundFont(NativeSynthTestRig.soundFont(), false)
+            player.loadMidiFile(NativeSynthTestRig.midi(ONE_SHORT_BAR))
+            assertTrue("not ready for playback", loop.runUntil { player.isReadyForPlayback })
+            assertTrue(player.play())
+            assertTrue("the device does not play the song", loop.runUntil { device!!.peak > 0.01f })
+
+            val devices = loop.await { player.enumerateOutputDevices() }
+            assertEquals(2.0, devices.length, 0.0)
+            loop.await { player.setOutputDevice(devices[1]) }
+            assertEquals("second", device!!.selected!!.deviceId)
+            assertEquals("second", loop.await { player.getOutputDevice() }!!.deviceId)
+        } finally {
+            player.destroy()
+            loop.runFor(50)
+        }
+        assertTrue(device!!.closed)
+    }
+
+    @Test
+    fun createWithPlatformOutputRendersSilentlyAndExports() {
+        // without a UI thread the events are raised on the synthesis threads; the loop only waits
+        val loop = NativeSynthTestLoop()
+        val settings = Settings()
+        settings.player.playerMode = PlayerMode.EnabledAutomatic
+        val player = AlphaSynth.createWithPlatformOutput(settings)
+        try {
+            assertTrue("player not ready", loop.runUntil { player.isReady })
+            assertEquals(0.0, loop.await { player.enumerateOutputDevices() }.length, 0.0)
+            player.loadSoundFont(NativeSynthTestRig.soundFont(), false)
+            player.loadMidiFile(NativeSynthTestRig.midi(ONE_SHORT_BAR))
+            assertTrue("not ready for playback", loop.runUntil { player.isReadyForPlayback })
+
+            // the export uses the loaded sound font
+            val exporter = player.createAudioExporter()
+            assertExport(loop, exporter, AudioExportOptions())
+            exporter.destroy()
+        } finally {
+            player.destroy()
+            loop.runFor(50)
+        }
+    }
+
+    @Test
+    fun createWithPlatformOutputRejectsModesWithoutOutput() {
+        val settings = Settings()
+        settings.player.playerMode = PlayerMode.EnabledBackingTrack
+        org.junit.Assert.assertThrows(AlphaTabError::class.java) { AlphaSynth.createWithPlatformOutput(settings) }
+        settings.player.playerMode = PlayerMode.Disabled
+        org.junit.Assert.assertThrows(AlphaTabError::class.java) { AlphaSynth.createWithPlatformOutput(settings) }
     }
 
     private fun assertExport(loop: NativeSynthTestLoop, exporter: IAudioExporterWorker, options: AudioExportOptions) {

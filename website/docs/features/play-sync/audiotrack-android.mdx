@@ -66,6 +66,28 @@ api.playerReady.on {
 
 `getAlphaTabApi()` is a placeholder for the platform-specific step of obtaining the API instance — on Android you get one from the `AlphaTabView` you embedded in your layout.
 
+## Without an AlphaTabView {#without-a-view}
+
+A player without an `AlphaTabView` plays through the same device: pass `alphaTab.platform.android.AudioTrackSynthDevice` to `AlphaSynth.createWithAudioDevice`, together with a function that runs the player's events on the main thread. `AlphaSynth.createWithPlatformOutput` comes from `alphaTab-core`, which has no audio device, so its player renders without being heard. The [low-level API guide](/docs/guides/lowlevel-apis#platform-player) shows the whole player.
+
+```kotlin
+import alphaTab.PlayerMode
+import alphaTab.Settings
+import alphaTab.platform.android.AudioTrackSynthDevice
+import alphaTab.synth.AlphaSynth
+import alphaTab.synth.createWithAudioDevice
+import android.os.Handler
+import android.os.Looper
+
+val settings = Settings()
+settings.player.playerMode = PlayerMode.EnabledSynthesizer
+val main = Handler(Looper.getMainLooper())
+// context: an Android Context, for example your Activity
+val player = AlphaSynth.createWithAudioDevice(settings, { main.post(it) }) { sink, sampleRate ->
+    AudioTrackSynthDevice(context, sink, sampleRate)
+}
+```
+
 ## Where to look next
 
 - [Audio buffer size](audio-buffer-size) — how much audio the synthesizer renders ahead.

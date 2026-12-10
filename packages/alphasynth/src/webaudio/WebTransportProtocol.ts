@@ -5,6 +5,8 @@ import type { PortAudioConsumerStats } from '@coderline/alphasynth/webaudio/Port
  * Messages that set up the web audio transport (main thread → worker, main
  * thread → audio consumer). Control traffic afterwards uses
  * {@link AlphaSynthWorkerMessage}.
+ *
+ * @internal
  */
 export type WebTransportSetupMessage =
     | {
@@ -25,7 +27,11 @@ export type WebTransportSetupMessage =
           cmd: 'alphasynth.transport.stats';
       };
 
-/** Transport counters, answered to `alphasynth.transport.stats`. */
+/**
+ * Transport counters, answered to `alphasynth.transport.stats`.
+ *
+ * @internal
+ */
 export type WebTransportStatsReply =
     | {
           /** worker → main: messages the worker posted/received (sink port and main scope). */
@@ -49,6 +55,8 @@ export type WebTransportStatsReply =
  * so the pool size bounds the buffered audio and every returned chunk is a
  * credit for the renderer. Reports (`epoch`, `played`) describe the
  * consumer's state at the time of posting.
+ *
+ * @internal
  */
 export type WebTransportPortMessage =
     | {
@@ -94,13 +102,25 @@ export type WebTransportPortMessage =
           played: number;
       };
 
-/** Any message a web worker running the synthesis host accepts. */
+/**
+ * Any message a web worker running the synthesis host accepts.
+ *
+ * @internal
+ */
 export type WebWorkerInboundMessage = AlphaSynthWorkerMessage | WebTransportSetupMessage;
 
-/** Any message a web worker running the synthesis host posts to the main thread. */
+/**
+ * Any message a web worker running the synthesis host posts to the main thread.
+ *
+ * @internal
+ */
 export type WebWorkerOutboundMessage = AlphaSynthWorkerMessage | WebTransportStatsReply;
 
-/** The subset of a `DedicatedWorkerGlobalScope` the synthesis host needs. */
+/**
+ * The subset of a `DedicatedWorkerGlobalScope` the synthesis host needs.
+ *
+ * @internal
+ */
 export interface ISynthWorkerScope {
     postMessage(message: WebWorkerOutboundMessage): void;
     addEventListener(type: 'message', listener: (ev: MessageEvent<WebWorkerInboundMessage>) => void): void;

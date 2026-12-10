@@ -12,7 +12,7 @@
  *
  * @record
  *
- * @public
+ * @internal
  */
 export interface AudioExportChunk {
     /**

@@ -73,7 +73,7 @@ import { WallClockInput } from '@coderline/alphasynth/player/WallClockInput';
  * frames before they are heard) goes to the {@link PlayedFramesClockInput}, so the timeline
  * describes what is heard.
  *
- * @public
+ * @internal
  */
 export class TimelinePlayerOutput implements ISynthRendererOutput, PlaybackTimelineOutput {
     private readonly _hasMedia: boolean;

@@ -11,7 +11,7 @@
  *
  * @record
  *
- * @public
+ * @internal
  */
 export interface BackingTrackSyncPoint {
     /** MIDI-side position in ticks at this anchor. */

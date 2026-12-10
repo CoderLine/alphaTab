@@ -21,7 +21,7 @@
  * the output after the song frames are counted, they are never counted as
  * played, belong to no epoch and are unaffected by {@link flush}.
  *
- * @public
+ * @internal
  */
 export interface ISynthAudioSink {
     /** Stereo frames acceptable now without exceeding the configured buffer fill. */

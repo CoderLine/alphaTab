@@ -10,7 +10,7 @@
  * real-time streaming. A single `encode` call allocates one `Uint8Array`
  * large enough for the complete file.
  *
- * @public
+ * @internal
  */
 export class WavWriter {
     /** PCM (uncompressed) audio format tag. */

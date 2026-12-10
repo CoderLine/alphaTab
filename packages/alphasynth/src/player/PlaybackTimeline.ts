@@ -18,7 +18,7 @@ import type { TickSampleConverter } from '@coderline/alphasynth/player/TickSampl
  * The host of a {@link PlaybackTimeline}: the message channel to the player, plus the clock the
  * timeline's input reads, a periodic tick it can request and the channel to the renderer.
  *
- * @public
+ * @internal
  */
 export interface PlaybackTimelineOutput extends SynthWorkerOutput {
     /** The clock moments of media times and ticks are read from; `null` for a host without one. */
@@ -72,7 +72,7 @@ export interface PlaybackTimelineOutput extends SynthWorkerOutput {
  * with `exporter.error`. Messages run to completion; the timeline schedules no work of its own.
  * Transpilable to C#/Kotlin.
  *
- * @public
+ * @internal
  */
 export class PlaybackTimeline {
     private _output!: PlaybackTimelineOutput;

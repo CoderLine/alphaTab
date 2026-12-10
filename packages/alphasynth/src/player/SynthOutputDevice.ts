@@ -3,7 +3,7 @@
  * alphaTab's `ISynthOutputDevice`, so records pass through an adapter as they are.
  *
  * @record
- * @public
+ * @internal
  */
 export interface SynthOutputDevice {
     /** Platform id of the device (web: `MediaDeviceInfo.deviceId`). */
@@ -19,7 +19,7 @@ export interface SynthOutputDevice {
  * device members). Implemented by outputs that can route to a chosen device
  * (`WebAudioOutput`); outputs without device choice do not implement it.
  *
- * @public
+ * @internal
  */
 export interface ISynthOutputDevices {
     /**

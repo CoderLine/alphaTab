@@ -16,7 +16,6 @@ import { build } from 'esbuild';
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../../..');
 const bench = resolve(here, '../..');
-const alphasynthSrc = resolve(repo, 'packages/alphasynth/src');
 const bankPath = resolve(repo, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');
 const benchData = resolve(bench, 'test-data');
 
@@ -38,11 +37,8 @@ const SONGS = [
 async function bundle(outfile, endCb) {
     const plugins = [
         {
-            name: 'alphasynth-main',
+            name: 'release-end-cb',
             setup(b) {
-                b.onResolve({ filter: /^@coderline\/alphasynth$/ }, () => ({
-                    path: resolve(alphasynthSrc, 'alphaSynth.main.ts')
-                }));
                 if (endCb !== null) {
                     b.onLoad({ filter: /[\\/]core[\\/]synthesis[\\/]Envelope\.ts$/ }, a => {
                         const text = readFileSync(a.path, 'utf8');

@@ -52,7 +52,7 @@ export class PlayedFramesHeardReport {
  * are heard (the .NET and Android sinks) report no latency, and a host without a clock applies
  * every report at once.
  *
- * @public
+ * @internal
  */
 export class PlayedFramesClockInput implements ITimelineClockInput {
     private readonly _timeline: PlaybackTimeline;

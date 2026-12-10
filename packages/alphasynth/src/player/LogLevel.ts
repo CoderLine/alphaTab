@@ -2,7 +2,7 @@
  * Verbosity threshold of {@link Logger}. Numeric values match alphaTab's
  * `LogLevel` so a host can pass its setting through unchanged.
  *
- * @public
+ * @internal
  */
 export enum LogLevel {
     /** No output. */

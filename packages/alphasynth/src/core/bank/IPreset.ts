@@ -8,7 +8,7 @@ import type { IRegion } from '@coderline/alphasynth/core/bank/IRegion';
  * key/velocity zone covers the incoming note, then spawns one voice per match.
  * Multiple regions overlapping the same key/velocity pair produce layered sound.
  *
- * @public
+ * @internal
  */
 export interface IPreset {
     /** MIDI bank number (0–127 for melodic banks, 128 for the percussion bank). */

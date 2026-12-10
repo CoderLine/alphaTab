@@ -6,7 +6,7 @@
 /**
  * @record
  *
- * @public
+ * @internal
  */
 export interface MidiTempoEvent {
     /** Absolute tick position of this tempo change. */
@@ -19,7 +19,7 @@ export interface MidiTempoEvent {
  * MIDI time signature meta-event (0xFF 0x58).
  * @record
  *
- * @public
+ * @internal
  */
 export interface MidiTimeSigEvent {
     ticks: number;
@@ -271,7 +271,7 @@ export interface MidiUserEvent {
 /**
  * @discriminated type
  *
- * @public
+ * @internal
  */
 export type MidiEvent =
     | MidiNoteOnEvent
@@ -298,7 +298,7 @@ export type MidiEvent =
  * Parsed representation of a Standard MIDI File (format 0 or 1).
  * @record
  *
- * @public
+ * @internal
  */
 export interface MidiFile {
     format: number;

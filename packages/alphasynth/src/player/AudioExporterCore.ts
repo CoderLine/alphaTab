@@ -30,7 +30,7 @@ import { TickSampleConverter } from '@coderline/alphasynth/player/TickSampleConv
  * Purely synchronous and transpilable. Both `WavExporter` and the worker's
  * `exporter.*` handlers drive this core; no duplicated render logic.
  *
- * @public
+ * @internal
  */
 export class AudioExporterCore {
     /**

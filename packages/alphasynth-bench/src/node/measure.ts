@@ -1,4 +1,5 @@
-import { InterpolationMode, type MidiFile } from '@coderline/alphasynth';
+import { InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { MidiFile } from '@coderline/alphasynth/player/MidiTypes';
 import { type LoadedBank, PolyDriver, type Scene, SongDriver, songFile } from './scenes';
 
 export interface BenchConfig {

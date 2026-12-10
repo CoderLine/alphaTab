@@ -6,7 +6,7 @@
  * fires the event by casting the field to the concrete {@link EventEmitter}
  * and calling `trigger()` — `trigger` is intentionally not on this interface.
  *
- * @public
+ * @internal
  */
 export interface IEventEmitter {
     /**
@@ -32,7 +32,7 @@ export interface IEventEmitter {
  * when the event payload is genuinely a single scalar.
  *
  * @partial
- * @public
+ * @internal
  */
 export interface IEventEmitterOfT<T> {
     /**
@@ -63,7 +63,7 @@ export interface IEventEmitterOfT<T> {
  * (e.g. `ready`, `bankLoaded`, `midiLoaded`) where a component that mounts
  * after the engine is already ready would otherwise miss the signal.
  *
- * @public
+ * @internal
  */
 export class EventEmitter implements IEventEmitter {
     private _listeners: Array<() => void> = [];
@@ -104,7 +104,7 @@ export class EventEmitter implements IEventEmitter {
  * primitives), since `T | null` boxes a primitive in the C#/Kotlin transpile.
  *
  * @partial
- * @public
+ * @internal
  */
 export class EventEmitterOfT<T> implements IEventEmitterOfT<T> {
     private _listeners: Array<(arg: T) => void> = [];

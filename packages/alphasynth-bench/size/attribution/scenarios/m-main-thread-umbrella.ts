@@ -1,2 +1,4 @@
-// Web main-thread consumer: SynthPlayer + AudioEngine from the umbrella entry; the engine runs in alphaSynth.worker.
-export { AudioEngine, SynthPlayer } from '@coderline/alphasynth';
+// Web main-thread consumer: SynthPlayer + AudioEngine; the engine runs in alphaSynth.worker.
+
+export { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
+export { AudioEngine } from '@coderline/alphasynth/webaudio/AudioEngine';

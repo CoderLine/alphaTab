@@ -4,6 +4,7 @@ import {
     type IEventEmitter,
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
@@ -11,14 +12,14 @@ import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiTickLookup } from '@coderline/alphatab/midi/MidiTickLookup';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { BackingTrackSyncPoint, type IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
-import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
 /**
@@ -41,6 +42,10 @@ export class AlphaSynthWrapper implements IAlphaSynth {
     private _playbackSpeed: number = 1;
     private _isLooping: boolean = false;
     private _midiEventsPlayedFilter: MidiEventType[] = [];
+    private _isSynthesizerEnabled: boolean = false;
+    private _synthesizerVolume: number = 1;
+    private _isMediaEnabled: boolean = true;
+    private _mediaVolume: number = 1;
 
     private _instance?: IAlphaSynth;
     private _instanceEventUnregister?: (() => void)[];
@@ -145,6 +150,11 @@ export class AlphaSynthWrapper implements IAlphaSynth {
             if (!readyForwarded && value.isReady) {
                 this._onInstanceReady(value);
             }
+
+            value.synthesizerVolume = this._synthesizerVolume;
+            value.mediaVolume = this._mediaVolume;
+            value.isMediaEnabled = this._isMediaEnabled;
+            value.isSynthesizerEnabled = this._isSynthesizerEnabled;
         } else {
             this._instanceEventUnregister = undefined;
         }
@@ -272,6 +282,97 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         }
     }
 
+    /**
+     * Kept across instances: applied to each instance when it is set.
+     */
+    public get isSynthesizerEnabled(): boolean {
+        return this._isSynthesizerEnabled;
+    }
+
+    public set isSynthesizerEnabled(value: boolean) {
+        this._isSynthesizerEnabled = value;
+        if (this._instance) {
+            this._instance.isSynthesizerEnabled = value;
+        }
+    }
+
+    /**
+     * Kept across instances: applied to each instance when it is set.
+     */
+    public get synthesizerVolume(): number {
+        return this._synthesizerVolume;
+    }
+
+    public set synthesizerVolume(value: number) {
+        this._synthesizerVolume = value;
+        if (this._instance) {
+            this._instance.synthesizerVolume = value;
+        }
+    }
+
+    /**
+     * Kept across instances: applied to each instance when it is set.
+     */
+    public get isMediaEnabled(): boolean {
+        return this._isMediaEnabled;
+    }
+
+    public set isMediaEnabled(value: boolean) {
+        this._isMediaEnabled = value;
+        if (this._instance) {
+            this._instance.isMediaEnabled = value;
+        }
+    }
+
+    /**
+     * Kept across instances: applied to each instance when it is set.
+     */
+    public get mediaVolume(): number {
+        return this._mediaVolume;
+    }
+
+    public set mediaVolume(value: number) {
+        this._mediaVolume = value;
+        if (this._instance) {
+            this._instance.mediaVolume = value;
+        }
+    }
+
+    /** Empty without an instance. */
+    public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
+        if (this._instance) {
+            return await this._instance.enumerateOutputDevices();
+        }
+        const none: ISynthOutputDevice[] = [];
+        return none;
+    }
+
+    /** No effect without an instance. */
+    public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
+        if (this._instance) {
+            await this._instance.setOutputDevice(device);
+        }
+    }
+
+    /** `null` without an instance. */
+    public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
+        if (this._instance) {
+            return await this._instance.getOutputDevice();
+        }
+        return null;
+    }
+
+    /**
+     * The exporter of the instance.
+     * @throws AlphaTabError without an instance.
+     */
+    public createAudioExporter(): IAudioExporterWorker {
+        if (!this._instance) {
+            throw new AlphaTabError(AlphaTabErrorType.General, 'No player is active');
+        }
+        return this._instance.createAudioExporter();
+    }
+
     public get countInVolume(): number {
         return this._countInVolume;
     }
@@ -329,13 +430,9 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         }
     }
 
-    /**
-     * Releases what alphaTab's own player keeps for one-time playback; other players are not affected.
-     */
     public releaseOneTimeSynthesizer(): void {
-        const instance = this._instance;
-        if (instance instanceof SynthPlayerAdapter) {
-            instance.releaseOneTimeSynthesizer();
+        if (this._instance) {
+            this._instance.releaseOneTimeSynthesizer();
         }
     }
 

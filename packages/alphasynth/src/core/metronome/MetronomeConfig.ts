@@ -9,7 +9,7 @@
  * All fields are mutable so `MetronomeGenerator` can update them in-place on
  * `setTimeSignature` and `setMetronomeAccentPattern` calls.
  *
- * @public
+ * @internal
  */
 export class MetronomeConfig {
     /**

@@ -5,7 +5,7 @@ import { LogLevel } from '@coderline/alphasynth/player/LogLevel';
  * platform consoles; hosts install an implementation (`ConsoleLogger` on the
  * web) in each context they run the player or the worker in.
  *
- * @public
+ * @internal
  */
 export interface ILogger {
     /** Receives a {@link LogLevel.Debug} message. */
@@ -24,7 +24,7 @@ export interface ILogger {
  * per execution context: the main thread and the synthesis worker each hold
  * their own level (`SynthPlayer.logLevel` sets both).
  *
- * @public
+ * @internal
  */
 export class Logger {
     /** Messages below this level are dropped. */

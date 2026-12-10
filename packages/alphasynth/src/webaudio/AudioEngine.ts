@@ -7,6 +7,8 @@ import { WebPlayerClock } from '@coderline/alphasynth/webaudio/WebPlayerClock';
  * Web Audio entry point. Creates a {@link SynthPlayer} on a {@link TimelinePlayerOutput} whose
  * renderer is a {@link WebAudioOutput} (AudioContext + AudioWorklet or ScriptProcessor + Worker):
  * the player's timeline runs on the page and follows the frames the audio output played.
+ *
+ * @internal
  */
 export class AudioEngine {
     private readonly _output: WebAudioOutput;

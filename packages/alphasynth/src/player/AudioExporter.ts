@@ -6,7 +6,7 @@ import type { AudioExportChunk } from '@coderline/alphasynth/player/AudioExportC
  * whatever transport `SynthPlayer` uses (Web Worker postMessage, native pipe,
  * etc.). Lives next to `AudioExporter` so the facade stays transport-agnostic.
  *
- * @public
+ * @internal
  */
 export interface AudioExporterTransport {
     /** Sends an `alphasynth.exporter.render` request for `milliseconds` worth of audio. */
@@ -34,7 +34,7 @@ export interface AudioExporterTransport {
  * Instances are obtained from `SynthPlayer.createAudioExporter` (Promise) or
  * the callback-style `createAudioExporterCallback`; never construct directly.
  *
- * @public
+ * @internal
  */
 export class AudioExporter {
     private readonly _exporterId: number;

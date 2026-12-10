@@ -13,11 +13,11 @@ namespace AlphaTab
     /// </summary>
     /// <remarks>
     /// The output requests samples through <see cref="SampleRequest"/> and plays what it receives through
-    /// <see cref="AddSamples"/>, as the deprecated <see cref="AlphaTab.Synth.AlphaSynth"/> expects:
+    /// <see cref="AddSamples"/>, as a constructed <see cref="AlphaTab.Synth.AlphaSynth"/> expects:
     /// <c>new AlphaSynth(new NAudioSynthOutput(), 500)</c>. DirectSound reads on its own thread, which
     /// raises <see cref="SampleRequest"/> and <see cref="SamplesPlayed"/> there.
     /// </remarks>
-    [Obsolete("Use the player of the alphaTab API (AlphaTabApi.Player), which plays through DirectSound on Windows.")]
+    [Obsolete("Use AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open), which synthesizes on a thread of its own and plays through DirectSound.")]
     public class NAudioSynthOutput : WaveProvider32, ISynthOutput, IDisposable
     {
         private const int BufferSize = 4096;
