@@ -17,6 +17,7 @@ alphaTab reads `.tef` files saved by TablEdit 3. Files of TablEdit 1 and 2 are n
 
 TablEdit stores the notes on a fine time grid instead of in beats. alphaTab rebuilds beats and voices from that grid: notes of different length that sound together are placed in additional voices.
 The playback order of a TablEdit file comes from its reading list. alphaTab expresses it through repeats, alternate endings and jump directions, and writes out the passages these cannot express.
+The line breaks and measures per line of the file become line breaks of the [Parchment layout](/docs/features/render/parchment-layout#tabledit). The Page layout arranges the bars automatically.
 
 ## Feature Table
 
@@ -145,13 +146,13 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
         <FileFormatFeatureRow feature="Line break"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
-                              render={[FeatureStatus.Supported]}
+                              render={[FeatureStatus.Partial, "", "Parchment layout only"]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.NotSupported, "", "alphaTex has no forced line breaks"]} />
         <FileFormatFeatureRow feature="Page break"
                               model={[FeatureStatus.Partial, "", "Shown as a line break, alphaTab has no page breaks"]}
                               reading={[FeatureStatus.Partial, "", "Shown as a line break, alphaTab has no page breaks"]}
-                              render={[FeatureStatus.Partial, "", "Shown as a line break, alphaTab has no page breaks"]}
+                              render={[FeatureStatus.Partial, "", "Shown as a line break in the Parchment layout, alphaTab has no page breaks"]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.NotSupported, "", "alphaTex has no forced line breaks"]} />
         <FileFormatFeatureRow feature="Double bar"
@@ -163,7 +164,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
         <FileFormatFeatureRow feature="Measures per line"
                               model={[FeatureStatus.Supported]}
                               reading={[FeatureStatus.Supported]}
-                              render={[FeatureStatus.Supported]}
+                              render={[FeatureStatus.Partial, "", "Parchment layout only"]}
                               audio={[FeatureStatus.Ignored]}
                               tex={[FeatureStatus.NotSupported, "", "alphaTex has no forced line breaks"]} />
         <FileFormatFeatureRow feature="Line options: truncate, indent, spacing, restart of numbering"
