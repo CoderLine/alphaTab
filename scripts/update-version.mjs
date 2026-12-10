@@ -7,6 +7,20 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 const rootPkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf-8'));
 const currentNpmVersion = rootPkg.version.match(/([0-9]+\.[0-9]+\.[0-9]+)/)[0];
 
+const npmPackageJsonFilePaths = [path.resolve(__dirname, '../package.json')];
+for (const entry of fs.readdirSync(path.resolve(__dirname, '../packages/'), { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+        const packageJsonFilePath = path.resolve(__dirname, `../packages/${entry.name}/package.json`);
+        if (fs.existsSync(packageJsonFilePath)) {
+            npmPackageJsonFilePaths.push(packageJsonFilePath);
+        }
+    }
+}
+
+const workspacePackageNames = new Set(
+    npmPackageJsonFilePaths.map(p => JSON.parse(fs.readFileSync(p, 'utf-8')).name)
+);
+
 function updateNpmVersion(packageJsonFilePath) {
     let version = currentNpmVersion;
     if (process.argv.length === 4) {
@@ -21,7 +35,9 @@ function updateNpmVersion(packageJsonFilePath) {
     let packageJson = fs.readFileSync(packageJsonFilePath, 'utf-8');
     packageJson = packageJson
         .replace(/"version": "[^"]+"/, `"version": "${version}"`)
-        .replaceAll(/("@coderline\/alphatab[^"]*"): "\^[^"]+"/g, `$1: "^${version}"`);
+        .replaceAll(/"([^"]+)": "\^[^"]+"/g, (dependency, name) =>
+            workspacePackageNames.has(name) ? `"${name}": "^${version}"` : dependency
+        );
     fs.writeFileSync(packageJsonFilePath, packageJson);
 }
 
@@ -84,14 +100,8 @@ function updateKotlinVersion(buildFile) {
     fs.writeFileSync(buildFile, propsSource);
 }
 
-updateNpmVersion(path.resolve(__dirname, '../package.json'));
-for (const entry of fs.readdirSync(path.resolve(__dirname, '../packages/'), { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-        const packageJsonFilePath = path.resolve(__dirname, `../packages/${entry.name}/package.json`);
-        if (fs.existsSync(packageJsonFilePath)) {
-            updateNpmVersion(packageJsonFilePath);
-        }
-    }
+for (const packageJsonFilePath of npmPackageJsonFilePaths) {
+    updateNpmVersion(packageJsonFilePath);
 }
 
 updateCSharpVersion(path.resolve(__dirname, '../packages/csharp/src/Directory.Build.props'));
