@@ -1,6 +1,6 @@
 import path from "path";
 import fs from "fs";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
 import {
   disableWarningsOnMissingDocs,
   enableWarningsOnMissingDocs,
@@ -49,8 +49,10 @@ export async function generateSettings(context: GenerateContext) {
         basePathRelative
       );
 
-      const subSettingType =
-        context.checker.getTypeAtLocation(m).symbol.valueDeclaration;
+      const subSettingType = context.checker
+        .getTypeAtLocation(m)
+        .getSymbol()
+        ?.valueDeclaration?.resolve();
       if (subSettingType && ts.isClassDeclaration(subSettingType)) {
         for (const member of subSettingType.members) {
           const isSubSettingPropStatic =
