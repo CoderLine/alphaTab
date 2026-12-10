@@ -40,15 +40,21 @@ internal abstract class ManagedThreadWorkerBase<T> : IAlphaTabWorker<T>
     {
         _threadStartedEvent.Set();
         OnStartInsideWorker();
-        while (_workerQueue.TryTake(out var action, Timeout.Infinite,
-                   _workerCancellationToken.Token))
+        try
         {
-            if (_workerCancellationToken.IsCancellationRequested)
+            while (_workerQueue.TryTake(out var action, Timeout.Infinite,
+                       _workerCancellationToken.Token))
             {
-                break;
-            }
+                if (_workerCancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
 
-            action();
+                action();
+            }
+        }
+        catch (OperationCanceledException) when (_workerCancellationToken.IsCancellationRequested)
+        {
         }
     }
 

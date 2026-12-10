@@ -165,18 +165,29 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
 
     public Action Throttle(Action action, double delay)
     {
-        CancellationTokenSource? cancellationTokenSource = null;
+        CancellationTokenSource? pending = null;
         return () =>
         {
-            cancellationTokenSource?.Cancel();
-            cancellationTokenSource = new CancellationTokenSource();
+            if (pending != null)
+            {
+                pending.Cancel();
+                pending.Dispose();
+            }
 
+            pending = new CancellationTokenSource();
+            var token = pending.Token;
             Task.Run(async () =>
                 {
-                    await Task.Delay((int)delay, cancellationTokenSource.Token);
-                    PostToUIThread(action);
+                    await Task.Delay((int)delay, token);
+                    PostToUIThread(() =>
+                    {
+                        if (!token.IsCancellationRequested)
+                        {
+                            action();
+                        }
+                    });
                 },
-                cancellationTokenSource.Token);
+                token);
         };
     }
 
