@@ -42,7 +42,7 @@ public fun IEventEmitter.asFlow(): Flow<Unit> = callbackFlow {
  * ```
  * @since 1.10.0
  */
-public inline fun AlphaTabApiBase<*>.updateSettings(block: Settings.() -> Unit) {
+public fun AlphaTabApiBase<*>.updateSettings(block: Settings.() -> Unit) {
     settings.block()
     updateSettings()
     render()
