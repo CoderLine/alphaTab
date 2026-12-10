@@ -26,10 +26,10 @@
     <!-- System.Drawing.Common 11 supports .NET 10+ and .NET Standard only; the net8.0 target keeps the
          latest version that supports .NET 8, so .NET 8 consumers resolve a supported dependency. -->
     <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
-        <PackageReference Include="System.Drawing.Common" Version="10.0.14"/>
+        <PackageReference Include="System.Drawing.Common" Version="11.0.1"/>
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' != 'net8.0'">
-        <PackageReference Include="System.Drawing.Common" Version="11.0.0"/>
+        <PackageReference Include="System.Drawing.Common" Version="11.0.1"/>
     </ItemGroup>
 
     <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
