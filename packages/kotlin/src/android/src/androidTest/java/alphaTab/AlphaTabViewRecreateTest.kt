@@ -6,9 +6,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -59,6 +61,30 @@ class AlphaTabViewRecreateTest {
                 assertEquals(1, scoresLoaded)
                 assertNotNull(view.api.score)
             }
+        }
+    }
+
+    @Test
+    fun recreateReleasesThePreviousActivity() {
+        ActivityScenario.launch(AlphaTabViewTestActivity::class.java).use { scenario ->
+            var previous: WeakReference<AlphaTabViewTestActivity>? = null
+            scenario.onActivity { activity ->
+                activity.view.api.tex(tex)
+                previous = WeakReference(activity)
+            }
+
+            scenario.recreate()
+            scenario.onActivity { }
+
+            for (i in 0 until 20) {
+                if (previous!!.get() == null) {
+                    break
+                }
+                Runtime.getRuntime().gc()
+                System.runFinalization()
+                Thread.sleep(100)
+            }
+            assertNull(previous!!.get())
         }
     }
 }

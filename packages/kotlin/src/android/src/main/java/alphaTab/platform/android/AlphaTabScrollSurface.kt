@@ -85,27 +85,37 @@ internal class AlphaTabScrollSurface(context: Context) : View(context), NestedSc
         if (_surface === surface) {
             return
         }
-        _surface?.let { unbind(it) }
+        disconnect()
         _surface = surface
-        if (surface != null) {
-            _unsubscribe.add(surface.renderSurface.addChangeListener { onContentChanged() })
-            _unsubscribe.add(surface.cursors.addChangeListener { postInvalidateOnAnimation() })
-            if (isAttachedToWindow) {
-                surface.attach(_port, resources.displayMetrics.density)
-            }
-            onContentChanged()
+        if (surface != null && isAttachedToWindow) {
+            connect(surface)
         }
         invalidate()
     }
 
-    private fun unbind(surface: AlphaTabSurface) {
+    /**
+     * Attaches to [surface] and observes its models while this view is attached to a window. The
+     * surface usually outlives the view (its engine is retained across activities), so the view
+     * must not stay registered with it after it left the window.
+     */
+    private fun connect(surface: AlphaTabSurface) {
+        _unsubscribe.add(surface.renderSurface.addChangeListener { onContentChanged() })
+        _unsubscribe.add(surface.cursors.addChangeListener { postInvalidateOnAnimation() })
+        surface.attach(_port, resources.displayMetrics.density)
+        onContentChanged()
+    }
+
+    private fun disconnect() {
+        if (_unsubscribe.isEmpty()) {
+            return
+        }
         for (u in _unsubscribe) {
             u()
         }
         _unsubscribe.clear()
         stopScrollAnimations()
         _scroller.forceFinished(true)
-        surface.detach()
+        _surface?.detach()
     }
 
     /** Scrolls to the given offsets once the content is large enough, unless the user scrolls first. */
@@ -117,13 +127,11 @@ internal class AlphaTabScrollSurface(context: Context) : View(context), NestedSc
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        _surface?.attach(_port, resources.displayMetrics.density)
+        _surface?.let { connect(it) }
     }
 
     override fun onDetachedFromWindow() {
-        stopScrollAnimations()
-        _scroller.forceFinished(true)
-        _surface?.detach()
+        disconnect()
         super.onDetachedFromWindow()
     }
 
