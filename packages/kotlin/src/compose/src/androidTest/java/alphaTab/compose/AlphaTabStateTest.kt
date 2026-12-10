@@ -1,0 +1,188 @@
+package alphaTab.compose
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private const val TEX = "\\title \"Compose\" \\track \"A\" . " +
+    "C4.4 D4.4 E4.4 F4.4 | C4.1 | C4.4 D4.4 E4.4 F4.4 | C4.1 " +
+    "\\track \"B\" . E4.4 F4.4 G4.4 A4.4 | E4.1 | E4.4 F4.4 G4.4 A4.4 | E4.1"
+
+private val LONG_TEX = "\\title \"Long\" . " + (1..60).joinToString(" | ") { "C4.4 D4.4 E4.4 F4.4" }
+
+/** An activity showing an [AlphaTab] whose state survives recreation. */
+class AlphaTabTestActivity : ComponentActivity() {
+    lateinit var state: AlphaTabState
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            state = rememberAlphaTabState()
+            AlphaTab(
+                state,
+                Modifier.fillMaxSize(),
+                source = AlphaTabSource.Tex(TEX),
+                tracks = TrackSelection.Indexes(1)
+            )
+        }
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class AlphaTabRecreateTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<AlphaTabTestActivity>()
+
+    @Test
+    fun recreateKeepsEngineTracksAndPosition() {
+        rule.waitUntil(30_000) { rule.activity.state.api.isReadyForPlayback }
+        val state = rule.activity.state
+        var scoresLoaded = 0
+        rule.runOnUiThread {
+            state.api.scoreLoaded.on { scoresLoaded++ }
+            state.api.tickPosition = 960.0 * 2
+        }
+        rule.waitForIdle()
+        val loadsBefore = scoresLoaded
+
+        rule.activityRule.scenario.recreate()
+        rule.waitForIdle()
+
+        val recreated = rule.activity.state
+        assertSame(state, recreated)
+        rule.runOnUiThread {
+            assertEquals(listOf(1.0), recreated.api.tracks.toList().map { it.index })
+            assertEquals(960.0 * 2, recreated.api.tickPosition, 1.0)
+            assertEquals(loadsBefore, scoresLoaded)
+            assertTrue(recreated.api.surface.isAttached)
+        }
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class AlphaTabSourceTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun sourceChangeLoadsOnceAndTracksChangeOnlyRenders() {
+        var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.Tex(TEX))
+        var tracks by mutableStateOf<TrackSelection>(TrackSelection.First)
+        var otherState by mutableStateOf(0)
+        lateinit var state: AlphaTabState
+        rule.setContent {
+            state = rememberAlphaTabState()
+            // recompositions without a change of source or tracks must not reload
+            otherState.toString()
+            AlphaTab(state, Modifier.fillMaxSize(), source = source, tracks = tracks)
+        }
+        rule.waitUntil(30_000) { state.api.score != null }
+
+        var scoresLoaded = 0
+        var rendersStarted = 0
+        rule.runOnUiThread {
+            state.api.scoreLoaded.on { scoresLoaded++ }
+            state.api.renderStarted.on { rendersStarted++ }
+        }
+        rule.waitForIdle()
+        val firstScore = state.api.score
+        val loadsBefore = scoresLoaded
+
+        otherState++
+        rule.waitForIdle()
+        assertEquals(loadsBefore, scoresLoaded)
+
+        tracks = TrackSelection.Indexes(1)
+        rule.waitForIdle()
+        rule.runOnUiThread {
+            assertSame(firstScore, state.api.score)
+            assertEquals(listOf(1.0), state.api.tracks.toList().map { it.index })
+        }
+        assertEquals(loadsBefore, scoresLoaded)
+        assertTrue(rendersStarted > 0)
+
+        tracks = TrackSelection.Indexes(1)
+        source = AlphaTabSource.Tex(TEX)
+        rule.waitForIdle()
+        assertEquals(loadsBefore, scoresLoaded)
+
+        source = AlphaTabSource.Tex(TEX.replace("Compose", "Changed"))
+        rule.waitForIdle()
+        rule.waitUntil(30_000) { state.api.score?.title == "Changed" }
+        assertEquals(loadsBefore + 1, scoresLoaded)
+        rule.runOnUiThread {
+            assertNotSame(firstScore, state.api.score)
+            assertEquals(listOf(1.0), state.api.tracks.toList().map { it.index })
+        }
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class AlphaTabStateRestorationTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private class Owner : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+    }
+
+    @Test
+    fun viewStateIsRestoredIntoANewEngine() {
+        val owners = ArrayList<Owner>()
+        lateinit var state: AlphaTabState
+        val tester = StateRestorationTester(rule)
+        tester.setContent {
+            // a new store per composition: after a process death the ViewModel is gone as well
+            val owner = remember { Owner().also { owners.add(it) } }
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                state = rememberAlphaTabState()
+                AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.Tex(LONG_TEX))
+            }
+        }
+        try {
+            rule.waitUntil(30_000) { state.api.isReadyForPlayback }
+            val first = state
+            rule.runOnUiThread {
+                first.api.isLooping = true
+                first.api.playbackSpeed = 0.5
+                first.api.tickPosition = 960.0 * 3
+            }
+            rule.waitForIdle()
+
+            tester.emulateSavedInstanceStateRestore()
+            rule.waitForIdle()
+
+            val restored = state
+            assertNotSame(first, restored)
+            // the scroll offsets are restored as well, but each render scrolls to the cursor
+            rule.waitUntil(30_000) { restored.api.isReadyForPlayback && restored.api.tickPosition > 0 }
+            rule.runOnUiThread {
+                assertTrue(restored.api.isLooping)
+                assertEquals(0.5, restored.api.playbackSpeed, 0.0)
+                assertEquals(960.0 * 3, restored.api.tickPosition, 1.0)
+            }
+        } finally {
+            rule.runOnUiThread { owners.forEach { it.viewModelStore.clear() } }
+        }
+    }
+}
