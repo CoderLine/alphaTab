@@ -35,14 +35,13 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
 /**
  * A callback written with fewer parameters than the program's function type declares.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class BeatSource
 {
     private var _onBeat: ((arg1: Double, arg2: Double) -> Unit)? = null
@@ -74,8 +73,6 @@ public class BeatSource
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class NoOpCallbacks
 {
     /**

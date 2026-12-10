@@ -1,4 +1,5 @@
 @file:Suppress("NOTHING_TO_INLINE")
+@file:OptIn(ExperimentalUnsignedTypes::class)
 
 package alphaTab.core
 
@@ -24,7 +25,6 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.truncate
 
-@ExperimentalUnsignedTypes
 internal inline fun UByteArray.decodeToFloatArray(): FloatArray {
     val fb = ByteBuffer.wrap(this.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
     val fa = FloatArray(fb.limit())
@@ -32,7 +32,6 @@ internal inline fun UByteArray.decodeToFloatArray(): FloatArray {
     return fa
 }
 
-@ExperimentalUnsignedTypes
 internal inline fun UByteArray.decodeToDoubleArray(): DoubleArray {
     val db = ByteBuffer.wrap(this.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asDoubleBuffer();
     val da = DoubleArray(db.limit())
@@ -360,7 +359,6 @@ internal fun <T> Deferred<T>.catch(callback: (alphaTab.core.ecmaScript.Error) ->
     return this
 }
 
-@OptIn(ExperimentalUnsignedTypes::class)
 internal val ArrayBuffer.byteLength: Double
     get() = this.size.toDouble()
 
@@ -430,13 +428,11 @@ internal inline fun <reified T> List<T>.concat(other: Iterable<T>): List<T> {
     return copy
 }
 
-@ExperimentalUnsignedTypes
 internal fun ArrayBuffer.slice(begin: Double): ArrayBuffer {
     return this.slice(begin, this.size.toDouble())
 }
 
 /** Copies the byte range [begin, end); negative indices count from the end like `ArrayBuffer.prototype.slice`. */
-@ExperimentalUnsignedTypes
 internal fun ArrayBuffer.slice(begin: Double, end: Double): ArrayBuffer {
     val size = this.size
     val s = (if (begin < 0) maxOf(size + begin.toInt(), 0) else minOf(begin.toInt(), size))

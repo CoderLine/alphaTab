@@ -1,12 +1,10 @@
-package alphaTab.platform.skia
+@file:OptIn(ExperimentalUnsignedTypes::class)
 
-import kotlin.contracts.ExperimentalContracts
+package alphaTab.platform.skia
 
 internal class SkiaCanvasPartials {
     companion object {
         @Suppress("UNUSED_PARAMETER")
-        @ExperimentalContracts
-        @ExperimentalUnsignedTypes
         fun enable(musicFontData: alphaTab.core.ecmaScript.ArrayBuffer, alphaSkia: Any?) {
             SkiaCanvas.initializeMusicFont(AlphaSkiaTypeface.register(musicFontData)!!)
         }

@@ -8,6 +8,6 @@
         "clean": "rimraf src/core/src/main-generated && rimraf src/core/src/test-generated",
         "transpile": "tsx scripts/transpile.ts",
         "build": "npm run transpile && node scripts/gradlew.mjs assemble",
-        "test": "node scripts/gradlew.mjs :core:check --info"
+        "test": "node scripts/gradlew.mjs :core:check :android:testDebugUnitTest :compose:testDebugUnitTest --info"
     }
 }

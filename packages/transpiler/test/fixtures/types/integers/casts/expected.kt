@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -43,8 +44,6 @@ import alphaTab.core.*
  * expressions, `Math.fround(…)` and narrow integers to `float32`, family values to `number`.
  * Kotlin uses conversion functions, never `as`.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class FamilyCasts
 {
     /**

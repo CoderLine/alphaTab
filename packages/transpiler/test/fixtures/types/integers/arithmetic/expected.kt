@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -43,8 +44,6 @@ import alphaTab.core.*
  * operands widened to double, `uint32` mixed with `int32` in 64 bits, literals typed by the
  * promoted type, string conversion, and compound assignments.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class FamilyArithmetic
 {
     /**

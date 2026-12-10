@@ -36,14 +36,13 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab.testHelpers
 import alphaTab.core.*
 
 /**
  * Lives in a kebab-case folder; the Kotlin package segment must be an identifier.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class EventLog
 {
     public var entries: alphaTab.collections.List<String> = alphaTab.collections.List<String>(
@@ -93,11 +92,10 @@ internal class EventLog
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class Recorder
 {
     public var log: alphaTab.testHelpers.EventLog = alphaTab.testHelpers.EventLog()

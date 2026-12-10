@@ -174,7 +174,6 @@ public class List<T> : Iterable<T> {
         return mapped
     }
 
-    @ExperimentalUnsignedTypes
     @kotlin.jvm.JvmName("mapToUByte")
     public fun map(transform: (v: T) -> UByte): UByteList {
         val mapped = UByteList(_data.size)
@@ -184,7 +183,6 @@ public class List<T> : Iterable<T> {
         return mapped
     }
 
-    @ExperimentalUnsignedTypes
     @kotlin.jvm.JvmName("mapToUShort")
     public fun map(transform: (v: T) -> UShort): UShortList {
         val mapped = UShortList(_data.size)
@@ -194,7 +192,6 @@ public class List<T> : Iterable<T> {
         return mapped
     }
 
-    @ExperimentalUnsignedTypes
     @kotlin.jvm.JvmName("mapToUInt")
     public fun map(transform: (v: T) -> UInt): UIntList {
         val mapped = UIntList(_data.size)

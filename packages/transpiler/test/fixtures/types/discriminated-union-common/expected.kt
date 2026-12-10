@@ -35,11 +35,10 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public interface NoteEvent
 {
     var ticks: Double
@@ -52,8 +51,6 @@ public interface NoteEvent
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public interface TempoEvent
 {
     var ticks: Double
@@ -70,8 +67,6 @@ public interface TempoEvent
  * Variants declared as named interfaces. `ticks` and `channel` exist on every
  * variant with the same type, so they are accessible on the union itself.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public interface TimedEvent
 {
     public var type: String
@@ -82,8 +77,6 @@ public interface TimedEvent
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class TimedEventNote: TimedEvent
 {
     public override var type: String = "note"
@@ -101,8 +94,6 @@ public class TimedEventNote: TimedEvent
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class TimedEventTempo: TimedEvent
 {
     public override var type: String = "tempo"
@@ -120,8 +111,6 @@ public class TimedEventTempo: TimedEvent
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class EventTools
 {
     /**
@@ -169,8 +158,6 @@ public class EventTools
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class WideTarget
 {
     /**

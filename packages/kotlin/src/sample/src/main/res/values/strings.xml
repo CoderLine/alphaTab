@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">alphaTab Sample</string>
+    <string name="compose_screen">Jetpack Compose</string>
+    <string name="view_screen">AlphaTabView</string>
+    <string name="open">Open</string>
+    <string name="tracks">Tracks</string>
+    <string name="layout">Layout</string>
+    <string name="zoom_out">−</string>
+    <string name="zoom_in">+</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="stop">Stop</string>
+    <string name="loop">Loop</string>
+</resources>

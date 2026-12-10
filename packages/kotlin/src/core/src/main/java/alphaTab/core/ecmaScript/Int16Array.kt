@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.core.ecmaScript
 
 import java.nio.ByteBuffer
@@ -9,7 +11,6 @@ import java.nio.ShortBuffer
  * directly over the shared bytes of that buffer (little endian).
  */
 @Suppress("NOTHING_TO_INLINE")
-@ExperimentalUnsignedTypes
 public class Int16Array : Iterable<Short> {
     public companion object {
         public fun from(values: Iterable<Double>): Int16Array {

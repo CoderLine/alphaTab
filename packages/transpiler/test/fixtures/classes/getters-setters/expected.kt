@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -44,8 +45,6 @@ import alphaTab.core.*
  *  - get-only (auto-promotes to a property on C# / val on Kotlin)
  *  - getter that is also tagged as a computed alias (@json_read_only path)
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Accessors
 {
     private var _value: Double = 0.0

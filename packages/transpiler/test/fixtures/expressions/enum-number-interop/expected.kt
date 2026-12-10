@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -61,8 +62,6 @@ public enum class Curve(override val value: Int): alphaTab.core.IAlphaTabEnum
  *  - equality between a number and an enum member
  *  - passing / assigning an enum member to a number
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class EnumNumberInterop
 {
     /**
@@ -111,8 +110,6 @@ public class EnumNumberInterop
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class NarrowedMode
 {
     private var _mode: Double = 0.0

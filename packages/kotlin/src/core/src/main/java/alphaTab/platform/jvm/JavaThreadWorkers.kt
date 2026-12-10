@@ -9,9 +9,7 @@ import alphaTab.platform.worker.IAlphaTabWorkerMessage
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.Semaphore
-import kotlin.contracts.ExperimentalContracts
 
-@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
 internal abstract class JavaThreadWorkerBase<T> : IAlphaTabWorker<T>, Runnable {
     private val _postToMain: (action: () -> Unit) -> Unit
     protected val workerThread: Thread
@@ -108,7 +106,6 @@ internal abstract class JavaThreadWorkerBase<T> : IAlphaTabWorker<T>, Runnable {
     }
 }
 
-@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
 internal class JavaThreadAlphaTabRendererWorker(postToMain: (action: () -> Unit) -> Unit) :
     JavaThreadWorkerBase<IAlphaTabWorkerMessage>(postToMain),
     IAlphaTabRenderingWorker,
@@ -122,7 +119,6 @@ internal class JavaThreadAlphaTabRendererWorker(postToMain: (action: () -> Unit)
             }
     }
 
-    @OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
     override fun onStartInsideWorker() {
         workerLookup[Thread.currentThread().id] = this;
         AlphaTabWebWorker.init();

@@ -16,8 +16,6 @@ import java.util.concurrent.locks.LockSupport
  * @param sampleRate Frames per second of wall-clock time.
  * @param quantumFrames Frames per simulated callback.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class HeadlessAudioOutput(
     private val sink: SpscAudioSink,
     private val sampleRate: Double,

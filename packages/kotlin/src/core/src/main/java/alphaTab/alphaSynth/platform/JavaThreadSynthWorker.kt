@@ -30,8 +30,6 @@ import java.util.concurrent.locks.LockSupport
  * @param bufferTimeMilliseconds Ring size, the audio buffered ahead of the device.
  * @param _sendToMain Receives every handler message, on the worker thread.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class JavaThreadSynthWorker(
     private val sampleRate: Double,
     bufferTimeMilliseconds: Double,

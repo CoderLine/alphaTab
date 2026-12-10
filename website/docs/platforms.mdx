@@ -23,6 +23,7 @@ alphaTab ships for three ecosystems from one TypeScript source. This page lists 
 | [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) | .NET 8 on Windows | WPF and WinForms controls | Skia, GDI+, SVG | NAudio |
 | [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) | JVM 17+ | — | Skia, SVG | — |
 | [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) | Android 8.0+ (API 26) | `AlphaTabView` | Skia, Android Canvas, SVG | Android `AudioTrack` |
+| [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) | Android 8.0+ (API 26) | `AlphaTab` composable | Skia, Android Canvas, SVG | Android `AudioTrack` |
 
 Packages without a UI control are used through the [low-level APIs](/docs/guides/lowlevel-apis): load files, render to images or SVG, generate MIDI, synthesize and export audio. Packages without an audio output still run the synthesizer: export the audio as samples, play it through an audio device of your own with [`AlphaSynth.createWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player), or push the samples into an [`ISynthOutput`](/docs/guides/lowlevel-apis#custom-output) for the sound API of your platform.
 
@@ -47,6 +48,7 @@ Start with [Installation (.NET)](/docs/getting-started/installation-net).
 
 - [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer, on servers, in command-line tools and in desktop applications. It is the platform-independent part of alphaTab for Kotlin and Java code.
 - [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library. It adds the `AlphaTabView`, the Android canvas and audio output, bundles the Bravura font and the default SoundFont, and depends on `alphaTab-core` in exactly the same version.
+- [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the Jetpack Compose control, `rememberAlphaTabState` and the `AlphaTab` composable. It depends on `net.alphatab:alphaTab` in exactly the same version and on the Compose foundation and UI libraries.
 - `net.alphatab:alphaSkia-windows`, `alphaSkia-linux` and `alphaSkia-macos` provide the native Skia library on the JVM. The Android library brings `alphaSkia-android`.
 
 There is no UI control for desktop JVM toolkits such as Swing or JavaFX, and none is planned.

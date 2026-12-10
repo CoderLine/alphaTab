@@ -1,15 +1,14 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.visualTests
 
 import alphaTab.Environment
 import alphaTab.alphaSkia.AlphaSkiaLinux
 import alphaTab.alphaSkia.AlphaSkiaMacOs
 import alphaTab.alphaSkia.AlphaSkiaWindows
-import kotlin.contracts.ExperimentalContracts
 
 class VisualTestHelperPartials {
     companion object {
-        @ExperimentalUnsignedTypes
-        @ExperimentalContracts
         suspend fun enableAlphaSkia(bravura: alphaTab.core.ecmaScript.ArrayBuffer) {
             val os = System.getProperty("os.name") ?: "none"
             when {

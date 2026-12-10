@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.alphaSynth.platform
 
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
@@ -21,8 +23,6 @@ import alphaTab.core.ecmaScript.ArrayBuffer
  * @param bufferTimeMilliseconds Audio buffered ahead of the device (ring size).
  * @param postToMain Runs an action on the main (UI) thread, asynchronously.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class JavaThreadSynthOutput(
     override val sampleRate: Double,
     bufferTimeMilliseconds: Double,

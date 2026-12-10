@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -42,16 +43,12 @@ import alphaTab.core.*
  * A variant field typed as `ArrayBuffer`, which Kotlin represents by an inline value class
  * that cannot be `lateinit`.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public interface Message
 {
     public var cmd: String
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class MessageLoad: Message
 {
     public override var cmd: String = "msg.load"
@@ -66,8 +63,6 @@ public class MessageLoad: Message
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class MessageStop: Message
 {
     public override var cmd: String = "msg.stop"
@@ -76,8 +71,6 @@ public class MessageStop: Message
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class MessageSink
 {
     /**

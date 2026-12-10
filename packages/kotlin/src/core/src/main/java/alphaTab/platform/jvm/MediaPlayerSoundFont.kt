@@ -10,8 +10,6 @@ import alphaTab.synth.player.SynthPlayerAdapter
  * one ([SynthPlayerAdapter.claimSoundFontRequest]), as `AndroidUiFacade.createWorkerPlayer` does
  * for synthesized playback.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal object MediaPlayerSoundFont {
     /**
      * Loads the sound font of [readSoundFont] into [player] once it is ready and whenever its

@@ -1,42 +1,28 @@
 package alphaTab.platform.android
 
-import alphaTab.Environment
 import alphaTab.platform.IContainer
 import alphaTab.platform.IMouseEventArgs
-import android.view.MotionEvent
-import android.view.View
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalContracts
-@ExperimentalUnsignedTypes
+/** A finger event at a content position given by the host (alphaTab units). */
 internal class AndroidMouseEventArgs(
-    private val _event: MotionEvent
+    private val _x: Double,
+    private val _y: Double,
+    private val _surface: AlphaTabSurface
 ) : IMouseEventArgs {
     private var _defaultPrevented = false
-    public val defaultPrevented: Boolean get() = _defaultPrevented
+    val defaultPrevented: Boolean get() = _defaultPrevented
 
     override val isLeftMouseButton: Boolean
         get() = true
 
     override fun getX(relativeTo: IContainer): Double {
-        val location = IntArray(2)
-        if (relativeTo is AndroidRootViewContainer) {
-            relativeTo.renderSurface.getLocationOnScreen(location)
-        } else if (relativeTo is AndroidViewContainer) {
-            relativeTo.view.getLocationOnScreen(location)
-        }
-
-        return (_event.rawX - location[0]) / Environment.highDpiFactor
+        val root = _surface.rootContainer
+        return if (relativeTo === root) _x + root.contentLeft - root.scrollLeft else _x
     }
 
-    override fun getY(relativeTo: IContainer): Double {val location = IntArray(2)
-        if (relativeTo is AndroidRootViewContainer) {
-            relativeTo.renderSurface.getLocationOnScreen(location)
-        } else if (relativeTo is AndroidViewContainer) {
-            relativeTo.view.getLocationOnScreen(location)
-        }
-
-        return (_event.rawY - location[1]) / Environment.highDpiFactor
+    override fun getY(relativeTo: IContainer): Double {
+        val root = _surface.rootContainer
+        return if (relativeTo === root) _y + root.contentTop - root.scrollTop else _y
     }
 
     override fun preventDefault() {

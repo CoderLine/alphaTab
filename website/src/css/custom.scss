@@ -318,8 +318,7 @@ li.types-item .menu__link {
 // but stay in the sidebar tree so tools like FeatureChapterGrid can still read
 // their frontmatter. Applied by the custom sidebarItemsGenerator in
 // docusaurus.config.mts to feature-catalog external-link stubs.
-.theme-doc-sidebar-menu .menu__list-item:has(.sidebar-hidden),
-.theme-doc-sidebar-menu .menu__list-item > .sidebar-hidden {
+.theme-doc-sidebar-menu .menu__list-item.sidebar-hidden {
   display: none;
 }
 
