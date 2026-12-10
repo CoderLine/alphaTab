@@ -10,7 +10,7 @@ import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
  *
  * @record
  *
- * @public
+ * @internal
  */
 export interface SynthEvent {
     /** Absolute sample position at which this event fires (computed from tick via tempo map). */

@@ -11,7 +11,7 @@ import type { DecodedSampleData } from '@coderline/alphasynth/core/soundfont/Dec
  * work and reports what is left in {@link pendingStreams}; repeating the same request
  * resumes where the previous call stopped, including in the middle of a stream.
  *
- * @public
+ * @internal
  */
 export class SampleDecodeRequest {
     /** MIDI bank number of the preset to decode (0–127 melodic, 128 percussion). */

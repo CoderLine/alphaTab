@@ -6,7 +6,7 @@
  *
  * @record
  *
- * @public
+ * @internal
  */
 export interface SoundBankInfo {
     /** Unique integer ID assigned during parsing (from the RIFF data). */

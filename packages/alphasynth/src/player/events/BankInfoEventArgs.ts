@@ -2,7 +2,7 @@
  * Argument passed to {@link SynthPlayer.bankInfo} listeners. Reports the
  * human-readable name of a sound bank shortly after it is loaded.
  *
- * @public
+ * @internal
  */
 export class BankInfoEventArgs {
     /** Worker-side bank id (matches the protocol `bankInfo.bankId`). */

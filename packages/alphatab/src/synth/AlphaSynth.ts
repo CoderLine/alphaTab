@@ -1,14 +1,24 @@
 import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
+import { Environment } from '@coderline/alphatab/Environment';
 import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
+import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
+import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import type { Settings } from '@coderline/alphatab/Settings';
 import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
-import { type AudioExportChunk, AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
-import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import {
+    type AudioExportChunk,
+    AudioExportOptions,
+    type IAudioExporterWorker
+} from '@coderline/alphatab/synth/IAudioExporter';
+import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
 import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
@@ -20,22 +30,34 @@ import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiCo
 import { SynthOutputAudioSink } from '@coderline/alphatab/synth/player/SynthOutputAudioSink';
 import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
+import {
+    type ISynthPlayerOutputFactory,
+    SynthPlayerFactory
+} from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
- * This is the main synthesizer component which can be used to
- * play a {@link MidiFile} via a {@link ISynthOutput}.
+ * The SoundFont and MIDI player of alphaTab, usable without an alphaTab API object.
  *
  * @remarks
- * The synthesizer runs in the thread that uses it. The output is opened in the constructor
- * and the synthesizer is ready once the output fires `ready`; from then on loading and
- * seeking take effect before the call returns (calls made earlier take effect when the
- * output becomes ready). The audio is rendered in the thread in which the output fires
- * `sampleRequest`. Each `sampleRequest` is answered with one call
- * of `addSamples` (an empty array when nothing plays); the frames the output reports
- * through `samplesPlayed` move the playback position. Seeks, stops and pauses call
- * `resetSamples`. The class is not thread-safe.
- * @deprecated Use the player of the alphaTab API (`AlphaTabApi.player`) for playback and
- * `AlphaTabApi.exportAudio` for audio exports.
+ * There are two ways to get a player:
+ *
+ * * {@link createWithPlatformOutput} creates the player alphaTab itself uses: it synthesizes on a worker
+ *   (web) or thread (.NET, Android, JVM) and plays through the platform's audio device. On .NET and the JVM a
+ *   second factory, `createWithAudioDevice`, plays through an audio device given by the caller.
+ * * The constructor creates a player pushing the synthesized samples into an own {@link ISynthOutput}. It
+ *   synthesizes in the thread that uses it: the audio is rendered in the thread in which the output fires
+ *   `sampleRequest`, which on the web is the main thread and competes with the UI. Choose it when the samples
+ *   go somewhere alphaTab has no output for.
+ *
+ * {@link exportAudio} and {@link AlphaSynthAudioExporter} render audio synchronously in the calling thread,
+ * without worker or audio device (for example in Node.js).
+ *
+ * For a constructed player the output is opened in the constructor and the synthesizer is ready once the
+ * output fires `ready`; from then on loading and seeking take effect before the call returns (calls made
+ * earlier take effect when the output becomes ready). Each `sampleRequest` is answered with one call of
+ * `addSamples` (an empty array when nothing plays); the frames the output reports through `samplesPlayed`
+ * move the playback position. Seeks, stops and pauses call `resetSamples`. The class is not thread-safe.
+ * @partial
  * @public
  */
 export class AlphaSynth implements IAlphaSynth {
@@ -70,9 +92,39 @@ export class AlphaSynth implements IAlphaSynth {
     public readonly playbackRangeChanged: IEventEmitterOfT<PlaybackRangeChangedEventArgs>;
 
     /**
-     * Initializes a new instance of the {@link AlphaSynth} class.
+     * Initializes a new player pushing the synthesized audio into `output`.
      * @param output The output to use for playing the generated samples.
      * @param bufferTimeInMilliseconds The amount of audio, in milliseconds, the output is opened to buffer.
+     * @remarks
+     * The player synthesizes in the thread in which `output` fires `sampleRequest`; on the web that is usually
+     * the main thread, where synthesis competes with rendering and user input and playback stutters when the
+     * thread is busy. {@link createWithPlatformOutput} synthesizes on a worker or thread of its own instead.
+     * @example
+     * JavaScript
+     * ```js
+     * const player = new alphaTab.synth.AlphaSynth(new MyOutput(), 500);
+     * player.loadSoundFont(soundFontData, false);
+     * player.loadMidiFile(midiFile);
+     * player.play();
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = new AlphaSynth(new MyOutput(), 500);
+     * player.LoadSoundFont(soundFontData, false);
+     * player.LoadMidiFile(midiFile);
+     * player.Play();
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val player = AlphaSynth(MyOutput(), 500.0)
+     * player.loadSoundFont(soundFontData, false)
+     * player.loadMidiFile(midiFile)
+     * player.play()
+     * ```
      */
     public constructor(output: ISynthOutput, bufferTimeInMilliseconds: number) {
         this._output = output;
@@ -113,9 +165,192 @@ export class AlphaSynth implements IAlphaSynth {
         output.open(bufferTimeInMilliseconds);
     }
 
-    /** @inheritdoc */
+    /**
+     * Creates the player alphaTab itself uses, playing through the audio output of the platform.
+     * @param settings The settings of the player: `player.playerMode` (which is `Disabled` by default) selects
+     * the player, `player.outputMode`
+     * and `player.bufferTimeInMilliseconds` configure its audio output, `core.scriptFile` and `core.logLevel`
+     * its worker (web).
+     * @returns The player; it is not an instance of {@link AlphaSynth}.
+     * @throws {@link AlphaTabError} for `PlayerMode.Disabled`, for the backing-track modes on a platform whose
+     * core package has no backing-track output (.NET, JVM, Android) and where the platform cannot play (on the
+     * web without Web Audio API and web workers, for example in Node.js).
+     * @remarks
+     * The player synthesizes on a worker (web: alphaTab's worker and audio worklet, set up by the bundler
+     * plugins or `core.scriptFile`) or thread (.NET, JVM, Android). Its audio device is the Web Audio API on
+     * the web; the core packages of .NET and the JVM have no audio device, there the player renders but
+     * nothing is heard: use `createWithAudioDevice` with a device (for example the NAudio device of
+     * `AlphaTab.Windows` or the AudioTrack device of the Android package) instead. On .NET the events are
+     * raised through the `SynchronizationContext` current at creation (directly on the synthesis threads
+     * without one); on the JVM they are raised on the synthesis threads.
+     *
+     * `player.playerMode` decides what the player plays:
+     * * `EnabledSynthesizer` and `EnabledAutomatic`: the synthesizer plays the song.
+     * * `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` (web): the player follows the backing
+     *   track of the score given to {@link IAlphaSynth.loadBackingTrack}, played by an audio element
+     *   ({@link IAlphaSynth.output} is an `IAudioElementBackingTrackSynthOutput`).
+     * * `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`: the player follows an external media
+     *   connected through {@link IAlphaSynth.output}, an `IExternalMediaSynthOutput`.
+     *
+     * The modes with synthesizer start with {@link IAlphaSynth.isSynthesizerEnabled} set; both switches can be
+     * changed at runtime. A different media kind needs a new player. No SoundFont is loaded: call
+     * {@link IAlphaSynth.loadSoundFont} once the player is ready.
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const settings = new alphaTab.Settings();
+     * settings.player.playerMode = alphaTab.PlayerMode.EnabledSynthesizer;
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * player.ready.on(() => {
+     *   player.loadSoundFont(soundFontData, false);
+     *   player.loadMidiFile(midiFile);
+     * });
+     * player.readyForPlayback.on(() => player.play());
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var settings = new Settings();
+     * settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * player.Ready.On(() =>
+     * {
+     *     player.LoadSoundFont(soundFontData, false);
+     *     player.LoadMidiFile(midiFile);
+     * });
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val settings = Settings()
+     * settings.player.playerMode = PlayerMode.EnabledSynthesizer
+     * val player = AlphaSynth.createWithPlatformOutput(settings)
+     * player.ready.on {
+     *     player.loadSoundFont(soundFontData, false)
+     *     player.loadMidiFile(midiFile)
+     * }
+     * ```
+     */
+    public static createWithPlatformOutput(settings: Settings): IAlphaSynth {
+        return SynthPlayerFactory.createForPlayerMode(
+            () => AlphaSynth._createPlatformOutputs(settings),
+            settings,
+            (outputs, s) => AlphaSynth._createPlatformBackingTrackPlayer(outputs, s)
+        );
+    }
+
+    /**
+     * The synthesis outputs of the platform: alphaTab's worker and the Web Audio API.
+     * @target web
+     * @partial
+     */
+    private static _createPlatformOutputs(settings: Settings): ISynthPlayerOutputFactory {
+        const createWorker = BrowserUiFacade.createAlphaSynthWebWorker;
+        const addWorkletModule = BrowserUiFacade.createAlphaSynthAudioWorklet;
+        if (!createWorker || !addWorkletModule || !('AudioContext' in Environment.globalThis)) {
+            throw new AlphaTabError(
+                AlphaTabErrorType.General,
+                'The player requires web workers and the Web Audio API, which are not available here'
+            );
+        }
+        return new WebSynthOutputFactory(settings, createWorker, addWorkletModule);
+    }
+
+    /**
+     * The backing-track player of the platform: an audio element plays the backing track.
+     * @target web
+     * @partial
+     */
+    private static _createPlatformBackingTrackPlayer(
+        outputs: ISynthPlayerOutputFactory,
+        settings: Settings
+    ): IAlphaSynth | null {
+        return AudioElementBackingTrackSynthOutput.createPlayer(outputs, settings);
+    }
+
+    /**
+     * The output given to the constructor; it receives the synthesized samples.
+     */
     public get output(): ISynthOutput {
         return this._output;
+    }
+
+    /**
+     * Always `true`: the synthesized samples drive the output and the playback position. Setting it has no
+     * effect.
+     */
+    public get isSynthesizerEnabled(): boolean {
+        return true;
+    }
+
+    public set isSynthesizerEnabled(_value: boolean) {}
+
+    /** @inheritdoc */
+    public get synthesizerVolume(): number {
+        return this._player.synthesizerVolume;
+    }
+
+    public set synthesizerVolume(value: number) {
+        this._player.synthesizerVolume = value;
+    }
+
+    /**
+     * Has no effect: the player has no media.
+     */
+    public get isMediaEnabled(): boolean {
+        return this._player.isMediaEnabled;
+    }
+
+    public set isMediaEnabled(value: boolean) {
+        this._player.isMediaEnabled = value;
+    }
+
+    /**
+     * Has no effect: the player has no media.
+     */
+    public get mediaVolume(): number {
+        return this._player.mediaVolume;
+    }
+
+    public set mediaVolume(value: number) {
+        this._player.mediaVolume = value;
+    }
+
+    /**
+     * The devices of the output given to the constructor.
+     */
+    public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
+        return await this._output.enumerateOutputDevices();
+    }
+
+    /**
+     * Selects the device of the output given to the constructor.
+     */
+    public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
+        await this._output.setOutputDevice(device);
+    }
+
+    /**
+     * The device of the output given to the constructor.
+     */
+    public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
+        return await this._output.getOutputDevice();
+    }
+
+    /**
+     * Creates an exporter rendering synchronously in the thread calling `render`, like {@link exportAudio}.
+     * Without sound fonts in the options of `initialize`, the sound fonts loaded into this player are used.
+     */
+    public createAudioExporter(): IAudioExporterWorker {
+        return new AlphaSynthAudioExporterWorker(this);
+    }
+
+    /** @inheritdoc */
+    public releaseOneTimeSynthesizer(): void {
+        this._player.releaseOneTimeSynthesizer();
     }
 
     /** @inheritdoc */
@@ -345,7 +580,8 @@ export class AlphaSynth implements IAlphaSynth {
     }
 
     /**
-     * Creates a new audio exporter, initialized with the given data.
+     * Creates a new audio exporter, initialized with the given data, rendering synchronously in the calling
+     * thread without worker or audio device.
      * @param options The export options to use.
      * The track volumes and transposition pitches must be keyed by MIDI channel.
      * Without sound fonts in the options, the sound fonts loaded into this synthesizer are used.
@@ -397,8 +633,8 @@ export class AlphaSynth implements IAlphaSynth {
 
 /**
  * An audio exporter allowing streaming synthesis of audio samples with a fixed configuration.
- * This is the internal synchronous version of the public {@link IAudioExporter}.
- * @deprecated Use {@link IAudioExporter} (`AlphaTabApi.exportAudio`).
+ * This is the synchronous, headless counterpart of {@link IAudioExporter}: it renders in the calling thread,
+ * without worker or audio device (for example in Node.js).
  * @public
  */
 export interface IAlphaSynthAudioExporter {
@@ -421,9 +657,9 @@ export interface IAlphaSynthAudioExporter {
  * An audio exporter allowing streaming synthesis of audio samples with a fixed configuration.
  *
  * @remarks
- * The exporter renders in the calling thread. The settings take effect in {@link setup},
- * which {@link render} calls when it was not called before.
- * @deprecated Use {@link IAudioExporter} (`AlphaTabApi.exportAudio`).
+ * The synchronous, headless exporter: it renders in the calling thread, without worker or audio device (for
+ * example in Node.js). The settings take effect in {@link setup}, which {@link render} calls when it was not
+ * called before. {@link IAlphaSynth.createAudioExporter} renders on the worker or thread of a player instead.
  * @public
  */
 export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
@@ -548,5 +784,51 @@ export class AlphaSynthAudioExporter implements IAlphaSynthAudioExporter {
             return undefined;
         }
         return SynthPlayerAudioExporter.toChunk(chunk);
+    }
+}
+
+/**
+ * The exporter of {@link AlphaSynth.createAudioExporter}: {@link AlphaSynth.exportAudio} as
+ * {@link IAudioExporterWorker}, each chunk rendered synchronously when requested.
+ * @internal
+ */
+export class AlphaSynthAudioExporterWorker implements IAudioExporterWorker {
+    private readonly _synth: AlphaSynth;
+    private _exporter: IAlphaSynthAudioExporter | null = null;
+    private _destroyed: boolean = false;
+
+    public constructor(synth: AlphaSynth) {
+        this._synth = synth;
+    }
+
+    public async initialize(
+        options: AudioExportOptions,
+        midi: MidiFile,
+        syncPoints: BackingTrackSyncPoint[],
+        transpositionPitches: Map<number, number>
+    ): Promise<void> {
+        if (!this._destroyed) {
+            this._exporter = this._synth.exportAudio(options, midi, syncPoints, transpositionPitches);
+        }
+    }
+
+    public async render(milliseconds: number): Promise<AudioExportChunk | undefined> {
+        if (this._destroyed) {
+            return undefined;
+        }
+        const exporter = this._exporter;
+        if (!exporter) {
+            throw new AlphaTabError(AlphaTabErrorType.General, 'Exporter is not initialized');
+        }
+        return exporter.render(milliseconds);
+    }
+
+    public destroy(): void {
+        this._destroyed = true;
+        this._exporter = null;
+    }
+
+    public [Symbol.dispose](): void {
+        this.destroy();
     }
 }

@@ -11,7 +11,7 @@ import type { IOggVorbisDecodeJob } from '@coderline/alphasynth/core/audio/IOggV
  * `Sf2SoundBank.decodeSamplesForPreset`; neither method is called on the audio render
  * thread, so heap allocation inside them is acceptable.
  *
- * @public
+ * @internal
  */
 export interface IOggVorbisDecoder {
     /**

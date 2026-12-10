@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Session } from 'node:inspector';
 import { dirname, resolve } from 'node:path';
-import type { Synthesizer } from '@coderline/alphasynth';
+import type { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import { LoadedBank, PARTS, Prng } from '../scenes';
 
 interface HeapNode {

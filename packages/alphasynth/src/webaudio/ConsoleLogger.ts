@@ -6,6 +6,8 @@ import type { ILogger } from '@coderline/alphasynth/player/Logger';
  * via `Logger.log = new ConsoleLogger()`.
  *
  * Web-only: uses the `console` global.
+ *
+ * @internal
  */
 export class ConsoleLogger implements ILogger {
     public debug(category: string, msg: string): void {

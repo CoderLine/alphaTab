@@ -2,7 +2,10 @@
 // @coderline/alphasynth on a page WITHOUT cross-origin isolation and measures underruns under main-thread
 // jank, messages/s per thread, seek-to-sound, pause-to-silence and cursor behaviour.
 // Bundled to transport-page.js by build-transport.mjs; driven by run-transport.mjs (window.__transport.run).
-import { AudioEngine, type PlaybackPosition, WebOutputMode, type WebTransportStats } from '@coderline/alphasynth';
+
+import type { PlaybackPosition } from '@coderline/alphasynth/player/SynthPlayer';
+import { AudioEngine } from '@coderline/alphasynth/webaudio/AudioEngine';
+import { WebOutputMode, type WebTransportStats } from '@coderline/alphasynth/webaudio/WebAudioOutput';
 import { buildScene, SONG_TICKS, TEMPO, TPB } from './scene';
 
 interface RunOptions {

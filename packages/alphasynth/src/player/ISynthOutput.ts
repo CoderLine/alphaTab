@@ -11,7 +11,7 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * The {@link SynthPlayer} consumes this interface — it never touches
  * platform APIs directly, making it fully transpilable to C#/Kotlin.
  *
- * @public
+ * @internal
  */
 export interface ISynthOutput {
     /** Host audio sample rate (e.g. 44100). */

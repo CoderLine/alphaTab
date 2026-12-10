@@ -24,7 +24,7 @@ alphaTab ships for three ecosystems from one TypeScript source. This page lists 
 | [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) | JVM 17+ | — | Skia, SVG | — |
 | [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) | Android 8.0+ (API 26) | `AlphaTabView` | Skia, Android Canvas, SVG | Android `AudioTrack` |
 
-Packages without a UI control are used through the [low-level APIs](/docs/guides/lowlevel-apis): load files, render to images or SVG, generate MIDI, synthesize and export audio. Packages without an audio output still run the synthesizer: export the audio as samples, or play it through an `ISynthOutput` for the sound API of your platform with the deprecated [`AlphaSynth`](/docs/guides/lowlevel-apis#alphasynth) class.
+Packages without a UI control are used through the [low-level APIs](/docs/guides/lowlevel-apis): load files, render to images or SVG, generate MIDI, synthesize and export audio. Packages without an audio output still run the synthesizer: export the audio as samples, play it through an audio device of your own with [`AlphaSynth.createWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player), or push the samples into an [`ISynthOutput`](/docs/guides/lowlevel-apis#custom-output) for the sound API of your platform.
 
 ## Web
 

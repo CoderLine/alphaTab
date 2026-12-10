@@ -11,7 +11,7 @@ import type { SoundBankFormat } from '@coderline/alphasynth/core/core/SynthTypes
  * precedence (last-loaded wins) and GM fallback lookup across banks.
  * Call `destroy()` to release all held resources when the bank is no longer needed.
  *
- * @public
+ * @internal
  */
 export interface ISoundBank {
     /** Unique integer ID assigned by the loading factory (e.g. `Sf2SoundBank.load`). */

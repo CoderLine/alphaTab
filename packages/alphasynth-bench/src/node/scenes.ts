@@ -1,8 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { MidiFile } from '@coderline/alphasynth';
-import { MidiParser, MidiSequencer, SampleDecodeRequest, Synthesizer, VorbisDecoder } from '@coderline/alphasynth';
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
+import { MidiParser } from '@coderline/alphasynth/player/MidiParser';
+import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
+import type { MidiFile } from '@coderline/alphasynth/player/MidiTypes';
 
 export const REPO_ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
 export const SF3_PATH = resolve(REPO_ROOT, 'packages/alphasynth/test-data/core/FluidR3Mono_GM.sf3');

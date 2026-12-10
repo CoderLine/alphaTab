@@ -22,7 +22,7 @@ Bake a slowed-down study track a student can loop in any audio player. Generate 
 
 The demo synthesizes the full score, wraps the samples in a WAV file, and pipes the resulting blob URL into an `<audio>` element. Read the source under `src/components/AudioExportSample/` for the complete implementation.
 
-The export uses the same [synthesizer](/docs/features/play-sync/synthesizer) as playback, with the same reverb and chorus, but renders on a synthesizer of its own, in the synthesis Web Worker in the browser and on a synthesis thread on .NET and Android. Playback keeps playing during an export, and the export works in every [player mode](/docs/reference/settings/player/playermode). It always synthesizes the score; a backing track or external media is never part of the exported audio.
+The export uses the same [synthesizer](/docs/features/play-sync/synthesizer) as playback, with the same reverb and chorus, but renders on a synthesizer of its own, in the synthesis Web Worker in the browser and on a synthesis thread on .NET and Android. Playback keeps playing during an export, and the export works in every [player mode](/docs/reference/settings/player/playermode). It always synthesizes the score; a backing track or external media is never part of the exported audio. Without an API object, the exporter of a player or the headless `AlphaSynthAudioExporter` renders a `MidiFile`, see [Audio export](/docs/guides/lowlevel-apis#audio-export) in the low-level API guide.
 
 ## Pull-based rendering
 
@@ -84,4 +84,4 @@ Hand the chunks to a codec library (LAME, OggEncoder, Opus) instead when you wan
 - [Backing-track audio](/docs/features/play-sync/backing-track-audio) — combine exported audio with sync points for hybrid playback.
 - [`AlphaTabApi.exportAudio`](/docs/reference/api/exportaudio). With the player disabled, pass the SoundFonts in `soundFonts`.
 - [`AudioExportOptions`](/docs/reference/types/synth/audioexportoptions), [`AudioExportChunk`](/docs/reference/types/synth/audioexportchunk), and [`IAudioExporter`](/docs/reference/types/synth/iaudioexporter) in the API reference.
-- [Low-level APIs](/docs/guides/lowlevel-apis#alphasynth) — rendering audio without an API object, for example in Node.js or on a server.
+- [Low-level APIs](/docs/guides/lowlevel-apis#audio-export) — rendering audio without an API object, with `player.createAudioExporter()` or headless in Node.js or on a server.

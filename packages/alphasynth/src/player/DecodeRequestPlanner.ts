@@ -9,7 +9,7 @@ import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
  * The worker runs it on every MIDI load and one-time preview; hosts use it to
  * request presets for events the worker has not seen (`SynthPlayer.decodeSamples`).
  *
- * @public
+ * @internal
  */
 export class DecodeRequestPlanner {
     private static readonly _percussionBank: number = 128;

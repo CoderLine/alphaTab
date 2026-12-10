@@ -73,7 +73,7 @@ enum OutputSegmentKind {
  * Callback interface for the synthesis worker to communicate with the
  * platform-specific output layer (Web Worker postMessage, native pipe, etc.).
  *
- * @public
+ * @internal
  */
 export interface SynthWorkerOutput {
     /** Sends a status message to the main thread. */
@@ -152,7 +152,7 @@ export interface SynthWorkerOutput {
  *
  * This class is fully transpilable to C#/Kotlin.
  *
- * @public
+ * @internal
  */
 export class SynthWorkerHandler {
     private static readonly _renderBlock: number = 128;

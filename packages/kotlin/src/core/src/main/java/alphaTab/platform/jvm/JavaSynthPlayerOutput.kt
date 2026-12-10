@@ -6,6 +6,7 @@ import alphaTab.alphaSynth.platform.SpscAudioSink
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
 import alphaTab.alphaSynth.player.SynthOutputDevice
 import alphaTab.core.ecmaScript.ArrayBuffer
+import alphaTab.synth.ISynthOutputDevice
 import alphaTab.synth.player.IPlayerClock
 import alphaTab.synth.player.ISynthPlayerOutput
 import alphaTab.synth.player.ISynthPlayerOutputFactory
@@ -17,21 +18,26 @@ import kotlin.math.max
 import kotlin.math.roundToLong
 
 /**
- * The audio device a synthesizer player plays on: pulls the ring of the synthesis thread for the
- * lifetime of the player and optionally routes it to a selectable output device. Closed when the
- * player is destroyed, before the synthesis thread stops.
+ * The audio device a synthesizer player plays on: pulls the rendered audio from a [SpscAudioSink]
+ * for the lifetime of the player and optionally routes it to a selectable output device.
+ *
+ * Opened by the opener given to `AlphaSynth.createWithAudioDevice` (on Android the `AlphaTabView`
+ * opens an `AudioTrackSynthDevice`) for every synthesizer output of a player, and closed when the
+ * player is destroyed, before its synthesis thread stops. The device keeps pulling while the player
+ * is paused or stopped: pause, stop and seek are applied in the ring, and reported positions only
+ * advance while the device pulls.
  */
 @kotlin.contracts.ExperimentalContracts
 @kotlin.ExperimentalUnsignedTypes
-internal interface ISynthAudioDevice : AutoCloseable {
+public interface ISynthAudioDevice : AutoCloseable {
     /** Lists the selectable output devices; empty where the device cannot be chosen. */
-    suspend fun enumerateOutputDevices(): alphaTab.collections.List<SynthOutputDevice>
+    public suspend fun enumerateOutputDevices(): alphaTab.collections.List<ISynthOutputDevice>
 
-    /** Routes the audio to [device], or to the system default for `null`. */
-    suspend fun setOutputDevice(device: SynthOutputDevice?)
+    /** Routes the audio to the device with the [ISynthOutputDevice.deviceId] of [device], or to the system default for `null`. */
+    public suspend fun setOutputDevice(device: ISynthOutputDevice?)
 
     /** The selected device, `null` for the system default. */
-    suspend fun getOutputDevice(): SynthOutputDevice?
+    public suspend fun getOutputDevice(): ISynthOutputDevice?
 }
 
 /**
@@ -66,13 +72,19 @@ internal class JavaSynthPlayerOutput(
         output.activate()
     }
 
-    override suspend fun enumerateOutputDevices(): alphaTab.collections.List<SynthOutputDevice> =
-        device?.enumerateOutputDevices() ?: output.enumerateOutputDevices()
+    override suspend fun enumerateOutputDevices(): alphaTab.collections.List<SynthOutputDevice> {
+        val d = device ?: return output.enumerateOutputDevices()
+        val result = alphaTab.collections.List<SynthOutputDevice>()
+        for (selectable in d.enumerateOutputDevices()) {
+            result.push(toSynthOutputDevice(selectable))
+        }
+        return result
+    }
 
     override suspend fun setOutputDevice(device: SynthOutputDevice?) {
         val d = this.device
         if (d != null) {
-            d.setOutputDevice(device)
+            d.setOutputDevice(if (device == null) null else alphaTab.synth.player.SynthPlayerOutputDevice(device))
         } else {
             output.setOutputDevice(device)
         }
@@ -80,8 +92,12 @@ internal class JavaSynthPlayerOutput(
 
     override suspend fun getOutputDevice(): SynthOutputDevice? {
         val d = device ?: return output.getOutputDevice()
-        return d.getOutputDevice()
+        val selected = d.getOutputDevice() ?: return null
+        return toSynthOutputDevice(selected)
     }
+
+    private fun toSynthOutputDevice(device: ISynthOutputDevice): SynthOutputDevice =
+        SynthOutputDevice(device.deviceId, device.label, device.isDefault)
 
     /** Stops the device, then the synthesis thread. */
     override fun destroy() {

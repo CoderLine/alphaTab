@@ -25,7 +25,7 @@ import type { BackingTrackSyncPoint } from '@coderline/alphasynth/player/Backing
  * array (assumed sorted by `syncTime` and `synthTime`, ascending) and the
  * end-of-track boundaries.
  *
- * @public
+ * @internal
  */
 export class SyncPointMath {
     /**

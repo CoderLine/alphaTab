@@ -3,7 +3,7 @@
  * external-media time the worker positioned the sequencer at, which the host
  * applies to its media element (alphaTab `IBackingTrackSynthOutput.seekTo`).
  *
- * @public
+ * @internal
  */
 export class ExternalSeekEventArgs {
     /** Target position on the external media's timeline, in milliseconds. */

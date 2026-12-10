@@ -8,7 +8,7 @@ import { MathTables } from '@coderline/alphasynth/core/core/MathTables';
  * at render time. Other methods fall back to direct arithmetic because they are
  * invoked only during parameter setup.
  *
- * @public
+ * @internal
  */
 export class SynthHelper {
     /**

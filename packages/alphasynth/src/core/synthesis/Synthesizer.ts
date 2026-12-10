@@ -25,7 +25,7 @@ import { VoicePool } from '@coderline/alphasynth/core/synthesis/VoicePool';
  * All DSP state is pre-allocated at construction time; the hot-path methods
  * (`synthesize`) perform zero heap allocations.
  *
- * @public
+ * @internal
  */
 export class Synthesizer implements ISynthesizer {
     /** Host audio sample rate in Hz; set at construction and never mutated. */

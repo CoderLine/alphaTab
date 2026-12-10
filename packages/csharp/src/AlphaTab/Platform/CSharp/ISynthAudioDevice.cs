@@ -12,10 +12,11 @@ namespace AlphaTab.Platform.CSharp;
 /// selectable output device.
 /// </summary>
 /// <remarks>
-/// Opened by <see cref="ManagedUiFacade{TSettings}.OpenSynthAudioDevice"/> for every synthesized
-/// player and disposed when the player is destroyed, before its synthesis thread stops. The device
-/// keeps pulling while the player is paused or stopped: pause, stop and seek are applied in the ring,
-/// and reported positions only advance while the device pulls.
+/// Opened by the opener given to <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/> (for the
+/// UI controls <see cref="ManagedUiFacade{TSettings}.OpenSynthAudioDevice"/>) for every synthesizer
+/// output of a player and disposed when the player is destroyed, before its synthesis thread stops. The
+/// device keeps pulling while the player is paused or stopped: pause, stop and seek are applied in the
+/// ring, and reported positions only advance while the device pulls.
 /// </remarks>
 public interface ISynthAudioDevice : IDisposable
 {

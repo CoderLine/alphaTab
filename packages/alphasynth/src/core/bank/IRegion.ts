@@ -8,7 +8,7 @@ import type { ISampleData } from '@coderline/alphasynth/core/bank/ISampleData';
  * The `srcOper` and `amtSrcOper` fields are bit-packed descriptor words
  * encoding source index, curve type, polarity, and direction.
  *
- * @public
+ * @internal
  */
 export interface IModulator {
     /** Source controller descriptor (`sfModSrcOper`): index, curve type, polarity, and direction bits. */
@@ -35,7 +35,7 @@ export interface IModulator {
  * generators (SF2 §8.1.3 gen 0–4, 45, 50). Key and velocity ranges define the
  * zone this region covers; multiple regions may overlap for layered sounds.
  *
- * @public
+ * @internal
  */
 export interface IRegion {
     /**

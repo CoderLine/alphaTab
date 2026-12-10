@@ -28,7 +28,7 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * Playback position data sent from the worker via positionUpdate messages.
  * @record
  *
- * @public
+ * @internal
  */
 export interface PlaybackPosition {
     /** Current position in MIDI ticks. */
@@ -54,7 +54,7 @@ export interface PlaybackPosition {
  * Tick-based playback range.
  * @record
  *
- * @public
+ * @internal
  */
 export interface PlaybackRange {
     /** Start position in MIDI ticks. */
@@ -109,7 +109,7 @@ interface QueuedMessage {
  *
  * This class is fully transpilable to C#/Kotlin — it contains no platform APIs.
  *
- * @public
+ * @internal
  */
 export class SynthPlayer {
     private _output: ISynthOutput | null = null;

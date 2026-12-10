@@ -4,7 +4,7 @@
  * ({@link PlayedFramesClockInput}); the handler renders accordingly and reports the frames it
  * played with `alphasynth.played`.
  *
- * @public
+ * @internal
  */
 export enum TransportAction {
     /** Start playing at the current position, without a count-in. */

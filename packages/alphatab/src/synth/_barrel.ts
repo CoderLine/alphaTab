@@ -1,6 +1,10 @@
 export type { IAudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
 export { ActiveBeatsChangedEventArgs } from '@coderline/alphatab/synth/ActiveBeatsChangedEventArgs';
-export { AlphaSynth, type IAlphaSynthAudioExporter } from '@coderline/alphatab/synth/AlphaSynth';
+export {
+    AlphaSynth,
+    AlphaSynthAudioExporter,
+    type IAlphaSynthAudioExporter
+} from '@coderline/alphatab/synth/AlphaSynth';
 export type {
     IExternalMediaHandler,
     IExternalMediaSynthOutput

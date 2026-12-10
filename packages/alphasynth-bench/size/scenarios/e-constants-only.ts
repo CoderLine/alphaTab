@@ -1,2 +1,2 @@
-// Tree-shaking baseline: a single constant class from the umbrella entry; everything else is dead code.
-export { SynthConstants } from '@coderline/alphasynth';
+// Tree-shaking baseline: a single constant class; no other module may reach the bundle.
+export { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';

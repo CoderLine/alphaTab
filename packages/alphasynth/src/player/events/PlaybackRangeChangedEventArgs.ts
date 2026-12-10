@@ -5,7 +5,7 @@ import type { PlaybackRange } from '@coderline/alphasynth/player/SynthPlayer';
  * playback range the synthesis worker now applies (alphaTab
  * `PlaybackRangeChangedEventArgs`).
  *
- * @public
+ * @internal
  */
 export class PlaybackRangeChangedEventArgs {
     /** The active range, or `null` when the whole song plays. */

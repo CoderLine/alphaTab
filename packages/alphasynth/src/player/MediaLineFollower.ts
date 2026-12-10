@@ -4,7 +4,7 @@ import type { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 /**
  * What a {@link SynthWorkerHandler} following a media line does with its next block.
  *
- * @public
+ * @internal
  */
 export enum MediaLineAction {
     /** The line does not move: render nothing and fade out what is buffered. */
@@ -43,7 +43,7 @@ export enum MediaLineAction {
  * Allocation-free; the line is kept by reference. Moments are milliseconds of the
  * {@link ISynthClock} the line was observed on.
  *
- * @public
+ * @internal
  */
 export class MediaLineFollower {
     /** The largest relative tempo correction applied to a block. */

@@ -10,7 +10,9 @@ import { spawnSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SampleDecodeRequest, Synthesizer, VorbisDecoder } from '@coderline/alphasynth';
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import { loadSong, REPO_ROOT, SongDriver } from './scenes';
 
 const CORE = resolve(REPO_ROOT, 'packages/alphasynth/test-data/core');

@@ -4,19 +4,7 @@
     "license": "MPL-2.0",
     "private": true,
     "type": "module",
-    "module": "./dist/alphaSynth.main.mjs",
-    "types": "./dist/alphaSynth.main.d.ts",
     "exports": {
-        ".": {
-            "types": "./src/alphaSynth.main.ts",
-            "import": "./src/alphaSynth.main.ts",
-            "default": "./dist/alphaSynth.main.mjs"
-        },
-        "./core": {
-            "types": "./src/alphaSynth.core.ts",
-            "import": "./src/alphaSynth.core.ts",
-            "default": "./dist/alphaSynth.core.mjs"
-        },
         "./worker": {
             "types": "./src/alphaSynth.worker.ts",
             "import": "./src/alphaSynth.worker.ts"

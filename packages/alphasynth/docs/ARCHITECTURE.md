@@ -6,7 +6,7 @@ This document describes the synthesizer's design, subsystem responsibilities, da
 
 ## Package Structure
 
-The project ships as a single npm workspace package, `@coderline/alphasynth`, organized internally into feature subfolders that mirror the original three-package layout:
+alphaSynth is alphaTab's internal synthesizer engine: a single private npm workspace package, `@coderline/alphasynth`, that is never published and has no public API. alphaTab exposes playback only through its own `IAlphaSynth`/`AlphaSynth`. Every engine type is tagged `@internal`, there are no barrel files, and every consumer (alphaTab, `packages/alphasynth-bench`) imports each type from its defining module (`@coderline/alphasynth/player/SynthPlayer`). The package is organized into feature subfolders that mirror the original three-package layout:
 
 | Subfolder | Path | Transpiled | Responsibility |
 |-----------|------|-----------|----------------|
@@ -17,15 +17,13 @@ The project ships as a single npm workspace package, `@coderline/alphasynth`, or
 
 Top-level entries (in `packages/alphasynth/src/`):
 
-- `alphaSynth.main.ts` — umbrella public entry (re-exports core + player + webaudio)
-- `alphaSynth.core.ts` — engine-only entry (re-exports core; alphaTab consumes this)
 - `alphaSynth.worker.ts` — standalone Web Worker entry with SF3 support: `SynthWorkerHost.install(self, new VorbisDecoder())` (NOT transpiled)
 - `alphaSynth.worker.sf2.ts` — SF2-only worker entry (`install(self)`, no decoder bundled; ~8 KiB gz smaller); loading an SF3 bank answers `soundFontLoadFailed`
 - `alphaSynth.worklet.ts` — standalone AudioWorklet entry: `SynthProcessor.register('alphasynth-processor')` (NOT transpiled)
 
 Hosts with their own worker/worklet scripts (alphaTab) call `SynthWorkerHost.install(scope, decoder)` (pass `new VorbisDecoder()` for SF3 support, nothing or `null` for SF2-only) and `SynthProcessor.register(name)` themselves; nothing is loaded from a fixed URL.
 
-**Dependency graph (intra-package):** `core ← player ← webaudio` ← `playground`/`packages/comparison` (external workspaces).
+**Dependency graph:** `core ← player ← webaudio` inside the package; alphaTab and `packages/alphasynth-bench` import from all three by deep path.
 
 ### Player Architecture
 
@@ -454,7 +452,7 @@ Timeline → player: `alphasynth.externalSeek { timeMs }`, the media time to see
 - **`GeneratorType`** — 61 slots per SF2 §8.1.3 (0 = `StartAddrsOffset` … 60 = `EndOper`)
 - **`LoopMode`** — `NoLoop = 0`, `Loop = 1`, `LoopUntilRelease = 3`
 - **`EnvelopePhase`** — `Delay | Attack | Hold | Decay | Sustain | Release | Done`
-- **`InterpolationMode`** — `None = 0` (nearest), `Linear = 1` (default), `Cubic = 2` (4-point Catmull-Rom); public, exported from the barrel
+- **`InterpolationMode`** — `None = 0` (nearest), `Linear = 1` (default), `Cubic = 2` (4-point Catmull-Rom)
 - **`SampleLinkType`** — `MonoSample`, `RightSample`, `LeftSample`, `LinkedSample` (and ROM variants)
 - **`TransformType`** — `Linear = 0`, `AbsoluteValue = 2`
 - **`SoundBankFormat`** — `Sf2 = 0`, `Sf3 = 1`
@@ -922,9 +920,9 @@ SF3 soundfonts require sample decoding before playback. The worker handler autom
 
 During normal playback, metronome beats are generated internally by `MidiSequencer.load()`. It walks the tempo map and time-signature map to create `MidiMetronomeClickEvent` objects at every beat position — unless the loaded events contain clicks of their own, which then replace the grid (see *MIDI Event Subscription*). These are merged with the MIDI events and converted to `SynthEvent` objects with sample positions. During playback they are dispatched via `Synthesizer.triggerMetronomeBeat(key, velocity)`, which allocates a percussion voice on the virtual channel. Because beats live in the sequencer's event stream, the metronome automatically follows play/pause/stop/seek — no separate state management.
 
-### Autonomous Beat Clock (Historical)
+### No Autonomous Beat Clock
 
-The synthesizer previously had an autonomous beat clock for count-in (`startCountIn`, `CountInController`). This has been removed from the public API — count-in is now handled exclusively by `SynthWorkerHandler` via the playlist-style approach described below. The `CountInController` and `_countInGenerator` fields remain internally but are inert.
+The synthesizer has no beat clock of its own for count-in: count-in is handled exclusively by `SynthWorkerHandler` via the playlist-style approach described below. `CountInController` and the `_countInGenerator` field exist but are inert.
 
 ### MIDI-Driven Tempo and Time Signature
 

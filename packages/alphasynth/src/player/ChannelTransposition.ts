@@ -11,7 +11,7 @@ import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
  * note-off and per-note bend before the synthesizer sees it, so the shifted
  * key also selects the sample zone (key-shift, not a cents offset).
  *
- * @public
+ * @internal
  */
 export class ChannelTransposition {
     private static readonly _percussionChannel: number = 9;

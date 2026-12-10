@@ -14,6 +14,8 @@ import type {
  * `AudioWorkletProcessor` exists only in the `AudioWorkletGlobalScope`; importing
  * this module elsewhere is harmless. The main thread transfers the worker end
  * of the chunk channel with `alphasynth.transport.connect` on the node's port.
+ *
+ * @internal
  */
 export class SynthProcessor {
     /** Processor name registered by the standalone `alphaSynth.worklet.ts` entry. */

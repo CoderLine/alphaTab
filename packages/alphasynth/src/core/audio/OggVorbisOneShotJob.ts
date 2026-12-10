@@ -7,7 +7,7 @@ import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVor
  *
  * Hosts that wrap a platform decoder use it to implement `beginDecode`.
  *
- * @public
+ * @internal
  */
 export class OggVorbisOneShotJob implements IOggVorbisDecodeJob {
     private readonly _decoder: IOggVorbisDecoder;

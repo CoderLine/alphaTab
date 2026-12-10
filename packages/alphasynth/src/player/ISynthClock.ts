@@ -4,7 +4,7 @@
  * Implemented per platform: on the web `performance.timeOrigin + performance.now()`, on .NET a
  * `Stopwatch`, on Android `System.nanoTime()`. Only differences between readings are meaningful.
  *
- * @public
+ * @internal
  */
 export interface ISynthClock {
     /** The current time in milliseconds. */

@@ -12,7 +12,7 @@ import { VorbisDecodeJob } from '@coderline/alphasynth/core/audio/ogg/VorbisDeco
  *
  * Spec reference: https://xiph.org/vorbis/doc/Vorbis_I_spec.html
  *
- * @public
+ * @internal
  */
 export class VorbisDecoder implements IOggVorbisDecoder {
     /**

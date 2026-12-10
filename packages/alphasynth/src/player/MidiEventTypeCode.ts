@@ -7,7 +7,7 @@
  * as a compact `Int32Array` (index = code, value = 0/1), cheap to send to the
  * worker and tested with a single indexed load per dispatched event.
  *
- * @public
+ * @internal
  */
 export enum MidiEventTypeCode {
     NoteOn = 0,
@@ -36,7 +36,7 @@ export enum MidiEventTypeCode {
  * legacy type values to {@link MidiEventTypeCode}. Separate class to keep
  * the enum free of members in transpiled output.
  *
- * @public
+ * @internal
  */
 export class MidiEventTypeCodes {
     /**

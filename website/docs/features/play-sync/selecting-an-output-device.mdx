@@ -32,6 +32,8 @@ A desktop user has a USB audio interface plugged in for practice, Bluetooth head
 
 In backing-track mode the device applies to the audio element of the backing track. In the modes that play the synthesizer with the media (`EnabledBackingTrackWithSynthesizer`, `EnabledExternalMediaWithSynthesizer`), `setOutputDevice` moves the media and the synthesizer to the same device. External media offers no devices of its own: `enumerateOutputDevices` returns an empty array, and the synthesizer plays on the default device unless you pass a device to `setOutputDevice`. The device applies to the synthesizer of every player, also when you switch it on with [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) in backing-track or external-media mode.
 
+The three methods also exist on [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth#enumerateoutputdevices), so a player without an API object ([`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player)) selects its device the same way. The methods of the API delegate to [`api.player`](/docs/reference/api/player).
+
 Devices can appear and disappear at runtime — a Bluetooth headset connects, a USB interface unplugs. Enumerate again when you know the environment changed, or listen for the `navigator.mediaDevices.devicechange` event and refresh your dropdown from there.
 
 ## Show it in code

@@ -8,7 +8,7 @@ import type { PlayerState } from '@coderline/alphasynth/player/PlayerState';
  * event; it is `true` only when the host or an internal reset flipped the
  * worker to idle without the song reaching its end naturally.
  *
- * @public
+ * @internal
  */
 export class PlayerStateChangedEventArgs {
     /** The new {@link PlayerState}. */

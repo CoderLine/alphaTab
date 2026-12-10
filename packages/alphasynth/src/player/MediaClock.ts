@@ -1,7 +1,7 @@
 /**
  * How {@link MediaClock.observe} classified a media time.
  *
- * @public
+ * @internal
  */
 export enum MediaObservation {
     /** The media reports the time it reported before: no new information about its progress. */
@@ -19,7 +19,7 @@ export enum MediaObservation {
  * {@link observedAtMs} and advances {@link rate} milliseconds per millisecond.
  *
  * @record
- * @public
+ * @internal
  */
 export interface MediaLine {
     /**
@@ -69,7 +69,7 @@ export interface MediaLine {
  * stall is never further ahead than the tolerance. Free of platform dependencies; moments come
  * from the caller.
  *
- * @public
+ * @internal
  */
 export class MediaClock {
     /** Lower bound of the tolerance in media milliseconds. */

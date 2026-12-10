@@ -1,7 +1,11 @@
 import type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSink';
 import type { WebTransportPortMessage } from '@coderline/alphasynth/webaudio/WebTransportProtocol';
 
-/** The `MessagePort` surface the sink uses (a real port, or a test double). */
+/**
+ * The `MessagePort` surface the sink uses (a real port, or a test double).
+ *
+ * @internal
+ */
 export interface IChunkPort {
     postMessage(message: WebTransportPortMessage, transfer: Transferable[]): void;
     onmessage: ((ev: MessageEvent<WebTransportPortMessage>) => void) | null;
@@ -19,6 +23,8 @@ export interface IChunkPort {
  * `chunkCount * chunkFrames` frames, and each returned chunk is both a render
  * credit ({@link onCredit}) and a position report ({@link onReport}).
  * One-shot buffers are transferred on the same port, outside the pool.
+ *
+ * @internal
  */
 export class PortAudioSink implements ISynthAudioSink {
     private readonly _port: IChunkPort;

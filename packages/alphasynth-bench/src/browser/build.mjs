@@ -13,11 +13,9 @@ export async function buildWorker(root, outDir) {
     const plugin = {
         name: 'alphasynth-alias',
         setup(b) {
-            b.onResolve({ filter: /^@coderline\/alphasynth(\/.*)?$/ }, a => {
-                const sub = a.path.slice('@coderline/alphasynth'.length);
-                const p = sub === '' ? 'alphaSynth.main' : sub.slice(1);
-                return { path: resolve(src, `${p}.ts`) };
-            });
+            b.onResolve({ filter: /^@coderline\/alphasynth\// }, a => ({
+                path: resolve(src, `${a.path.slice('@coderline/alphasynth/'.length)}.ts`)
+            }));
             b.onResolve({ filter: /^node:/ }, a => ({ path: a.path, namespace: 'stub' }));
             b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
                 contents:
