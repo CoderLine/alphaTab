@@ -47,13 +47,14 @@
     "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/tsconfig": "3.10.2",
     "@types/react": "^19.3.3",
+    "@typescript/typescript6": "6.0.2",
     "copy-webpack-plugin": "^14.0.0",
     "docusaurus-plugin-sass": "^0.2.6",
     "remark-github-admonitions-to-directives": "^2.1.0",
     "resolve-url-loader": "^5.0.0",
     "sass": "^1.108.2",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3",
+    "typescript": "7.1.1-rc",
     "vitest": "^5.1.2"
   },
   "browserslist": {

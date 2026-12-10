@@ -21,12 +21,13 @@
     "devDependencies": {
         "@biomejs/biome": "^2.6.3",
         "@types/node": "^26.6.5",
+        "@typescript/typescript6": "6.0.2",
         "esbuild": "^0.28.1",
         "playwright": "1.60.0",
         "rollup-plugin-visualizer": "^7.1.1",
         "spessasynth_core": "~4.2.12",
         "tsx": "^4.23.15",
-        "typescript": "^6.0.3",
+        "typescript": "7.1.1-rc",
         "vitest": "^5.0.5"
     }
 }

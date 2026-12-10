@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import * as ts from 'typescript';
+import * as ts from '@typescript/typescript6';
 
 type Logger = Pick<Console, 'log' | 'info' | 'warn' | 'error'>;
 

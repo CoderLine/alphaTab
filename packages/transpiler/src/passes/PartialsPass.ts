@@ -88,7 +88,7 @@ export class PartialsPass implements IrPass {
         }
     }
 
-    private _isSymbolPartial(tsSymbol: import('typescript').Symbol): boolean {
+    private _isSymbolPartial(tsSymbol: import('@typescript/typescript6').Symbol): boolean {
         if (!tsSymbol.valueDeclaration) {
             return false;
         }

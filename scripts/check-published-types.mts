@@ -1,7 +1,7 @@
 /**
  * Verifies the type declarations of the npm packages as consumers receive them: packs the built packages, installs
  * the tarballs into a project outside the repository and type checks every public entry point, including the
- * shipped `.d.ts` files themselves (`skipLibCheck: false`).
+ * shipped `.d.ts` files themselves (`skipLibCheck: false`), with each compiler in `consumerCompilers`.
  *
  * Usage (after building the web packages):
  *
@@ -38,8 +38,11 @@ const workerDeclarations: Record<string, string[]> = {
     '@coderline/alphatab-language-server': ['dist/server/browser.d.ts']
 };
 
-/** Third-party packages a consumer installs next to ours: compiler, environment types and optional peers. */
-const consumerDependencies = ['typescript@^6.0.3', '@types/node', '@types/react@^19'];
+/** Third-party packages a consumer installs next to ours: environment types and optional peers. */
+const consumerDependencies = ['@types/node', '@types/react@^19'];
+
+/** The compilers the declarations must type check with; each replaces the previous one in the consumer project. */
+const consumerCompilers = ['typescript@^6.0.3', 'typescript@7.1.1-rc'];
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
 
@@ -291,9 +294,14 @@ function main() {
     }
 
     let typecheckFailed = false;
-    for (const environment of [page, worker]) {
-        if (!typecheck(consumerDir, environment)) {
-            typecheckFailed = true;
+    for (const compiler of consumerCompilers) {
+        console.info(`Installing ${compiler} into`, consumerDir);
+        run('npm', ['install', '--no-audit', '--no-fund', compiler], consumerDir);
+        for (const environment of [page, worker]) {
+            if (!typecheck(consumerDir, environment)) {
+                console.error(`The ${environment.name} declarations fail to type check with ${compiler}`);
+                typecheckFailed = true;
+            }
         }
     }
 

@@ -3,7 +3,7 @@
  * rejected by readers of other generator output.
  */
 
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { generateFile } from './EmitterBase';
 import { primaryJsonName, printTypeNode, serializedFields } from './Serializer.common';
 import { buildTypeSchema } from './TypeSchema';

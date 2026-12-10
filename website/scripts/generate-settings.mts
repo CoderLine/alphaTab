@@ -1,6 +1,6 @@
 import path from "path";
 import fs from "fs";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import {
   disableWarningsOnMissingDocs,
   enableWarningsOnMissingDocs,

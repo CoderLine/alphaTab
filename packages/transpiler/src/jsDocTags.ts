@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 /**
  * Canonical names of JSDoc tags the transpiler treats as semantic directives.

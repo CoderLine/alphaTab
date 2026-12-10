@@ -1,4 +1,4 @@
-import type ts from 'typescript';
+import type ts from '@typescript/typescript6';
 import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
 import type { ProjectLayout } from '../ProjectLayout';

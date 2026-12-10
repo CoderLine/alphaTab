@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { hasTag, JsDocTag } from '../jsDocTags';

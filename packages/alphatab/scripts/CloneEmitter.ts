@@ -3,7 +3,7 @@
  * any data models following certain rules.
  */
 import path from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import createEmitter from './EmitterBase';
 import { getTypeWithNullableInfo } from './TypeSchema';
 import { createNodeFromSource } from '@coderline/alphatab-transpiler/src/BuilderHelpers';

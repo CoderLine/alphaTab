@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import url from 'node:url';
 import { Extractor, ExtractorConfig, type ExtractorResult } from '@microsoft/api-extractor';
 
 // Internal API of API Extractor; the version is pinned in package.json and every declared external
@@ -96,14 +95,12 @@ export default function generateDts(
         }
     });
 
-    const typescriptPath = path.resolve(url.fileURLToPath(import.meta.resolve('typescript')), '..', '..');
     const modules = externalTypeModules;
     let extractorResult: ExtractorResult;
     let resolvedToSources: string[];
     try {
         extractorResult = Extractor.invoke(extractorConfig, {
-            localBuild: process.env.GITHUB_ACTIONS !== 'true',
-            typescriptCompilerFolder: typescriptPath
+            localBuild: process.env.GITHUB_ACTIONS !== 'true'
         });
     } catch (e) {
         // API Extractor may fail on the sources before reporting a result

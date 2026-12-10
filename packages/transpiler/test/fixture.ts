@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 import csharpCreateEmit from '../src/csharp/CSharpEmitter';
 import kotlinCreateEmit from '../src/kotlin/KotlinEmitter';

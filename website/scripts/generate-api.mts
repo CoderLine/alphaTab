@@ -16,7 +16,7 @@ import {
   writePropertyDetails,
   writeReferenceTable,
 } from "./generate-common.mjs";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { trackGeneratedPages, FileStream, openFileStream } from "./util.mjs";
 
 type Member<TMember> = {

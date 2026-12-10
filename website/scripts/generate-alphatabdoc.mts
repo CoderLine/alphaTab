@@ -1,6 +1,6 @@
 import path from "path";
 import url from "url";
-import ts, { JSDocParsingMode } from "typescript";
+import ts, { JSDocParsingMode } from "@typescript/typescript6";
 import { generateSettings } from "./generate-settings.mjs";
 import { GenerateContext, repositoryRoot } from "./typeschema.mjs";
 import { generateTypeDocs } from "./generate-typedocs.mjs";

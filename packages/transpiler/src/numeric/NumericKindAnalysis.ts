@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import type EmitterContextBase from '../EmitterContextBase';
 import { isInt32Family, isNarrowInteger, isUnsignedInteger, NumericKind } from './NumericKind';
 import { NumericTypeNodes } from './NumericTypeNodes';

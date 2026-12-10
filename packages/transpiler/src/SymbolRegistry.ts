@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import * as cs from './ir/Ir';
 
 type SymbolKey = string;

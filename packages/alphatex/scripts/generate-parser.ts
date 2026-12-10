@@ -1,6 +1,6 @@
 import * as definitions from '@coderline/alphatab-alphatex/definitions';
 
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import fs from 'node:fs';
 import path from 'node:path';
 import child_process from 'node:child_process';

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import type { LanguageDescriptor } from '../AstTransformer';
 import { CSharpLanguage } from '../csharp/CSharpLanguage';

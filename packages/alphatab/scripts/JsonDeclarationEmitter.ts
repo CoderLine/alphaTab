@@ -3,7 +3,7 @@
  * any data models following certain rules.
  */
 
-import * as ts from 'typescript';
+import * as ts from '@typescript/typescript6';
 import createEmitter, { generateFile } from './EmitterBase';
 import { getTypeWithNullableInfo, type TypeWithNullableInfo } from './TypeSchema';
 

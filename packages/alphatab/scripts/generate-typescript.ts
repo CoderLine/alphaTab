@@ -1,7 +1,7 @@
 import transpiler from '@coderline/alphatab-transpiler/src/TranspilerBase';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import cloneEmit from './CloneEmitter';
 import { GENERATED_FILE_HEADER } from './EmitterBase';
 import jsonDeclarationEmit from './JsonDeclarationEmitter';

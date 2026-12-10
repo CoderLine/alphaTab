@@ -9,7 +9,7 @@
  * (The `cs` alias is historical — the C# target was implemented first.
  * The namespace is the canonical IR; the alias preserves diff churn cost.)
  */
-import type * as ts from 'typescript';
+import type * as ts from '@typescript/typescript6';
 
 // Base
 export enum SyntaxKind {

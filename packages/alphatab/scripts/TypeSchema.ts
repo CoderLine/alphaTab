@@ -1,7 +1,7 @@
 import { isEnumType, isNumberType, isPrimitiveType } from '@coderline/alphatab-transpiler/src/BuilderHelpers';
 import path from 'node:path';
 import url from 'node:url';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 export type TypeWithNullableInfo = {
     readonly isNullable: boolean;

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { fileNameToWrapperClassName, makeTypeName } from './casing';
 import GlobalTypeCache from './GlobalTypeCache';
 import * as cs from './ir/Ir';

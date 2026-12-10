@@ -4,7 +4,7 @@
  */
 
 import path from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import createEmitter from './EmitterBase';
 import { createReadMethods } from './Serializer.read';
 import { createWriteMethods } from './Serializer.write';

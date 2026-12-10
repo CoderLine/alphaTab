@@ -1,4 +1,4 @@
-import type * as ts from 'typescript';
+import type * as ts from '@typescript/typescript6';
 import { makeTypeName, toIdentifier, toPascalCase } from '../casing';
 import type EmitterContextBase from '../EmitterContextBase';
 import type * as cs from '../ir/Ir';

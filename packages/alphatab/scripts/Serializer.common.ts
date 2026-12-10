@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import type { TypeProperty, TypeSchema, TypeWithNullableInfo } from './TypeSchema';
 
 export function findSerializerModule(type: TypeWithNullableInfo) {

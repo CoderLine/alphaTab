@@ -1,4 +1,4 @@
-import * as ts from 'typescript';
+import * as ts from '@typescript/typescript6';
 import AstPrinterBase from '../AstPrinterBase';
 import * as cs from '../ir/Ir';
 import type CSharpEmitterContext from './CSharpEmitterContext';
