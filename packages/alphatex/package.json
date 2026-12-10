@@ -10,7 +10,6 @@
         "generate": "tsx scripts/generate.ts"
     },
     "devDependencies": {
-        "@typescript/typescript6": "6.0.2",
         "rimraf": "^6.1.4",
         "tslib": "^2.9.1",
         "tsx": "^4.23.15",

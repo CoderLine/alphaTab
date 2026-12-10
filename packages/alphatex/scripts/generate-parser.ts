@@ -1,6 +1,21 @@
 import * as definitions from '@coderline/alphatab-alphatex/definitions';
 
-import ts from '@typescript/typescript6';
+import {
+    type ClassElement,
+    type Expression,
+    getNameOfDeclaration,
+    isClassDeclaration,
+    isPropertyDeclaration,
+    type Node,
+    NodeFlags,
+    type PropertyDeclaration,
+    SyntaxKind,
+    TokenFlags,
+    type Visitor,
+    visitEachChild
+} from 'typescript/ast';
+import * as factory from 'typescript/ast/factory';
+import { API } from 'typescript/sync';
 import fs from 'node:fs';
 import path from 'node:path';
 import child_process from 'node:child_process';
@@ -31,6 +46,37 @@ type LanguageDefinitionsVisitorContext = {
     foundNoteProperties: boolean;
 };
 
+function createStringLiteral(text: string) {
+    return factory.createStringLiteral(text, TokenFlags.None);
+}
+
+function createNull() {
+    return factory.createKeywordExpression(SyntaxKind.NullKeyword);
+}
+
+function createStaticCall(className: string, method: string, args: Expression[]) {
+    return factory.createCallExpression(
+        factory.createPropertyAccessExpression(
+            factory.createIdentifier(className),
+            undefined,
+            factory.createIdentifier(method),
+            NodeFlags.None
+        ),
+        undefined,
+        undefined,
+        args,
+        NodeFlags.None
+    );
+}
+
+function createPublicStaticReadonly() {
+    return [
+        factory.createToken(SyntaxKind.PublicKeyword),
+        factory.createToken(SyntaxKind.StaticKeyword),
+        factory.createToken(SyntaxKind.ReadonlyKeyword)
+    ];
+}
+
 function createAlphaTexParameterDefinition(e: ParameterDefinition) {
     const typeArray = Array.isArray(e.type) ? e.type : [e.type];
     if (e.allowAllStringTypes) {
@@ -47,159 +93,130 @@ function createAlphaTexParameterDefinition(e: ParameterDefinition) {
         typeArray.push(alphaTab.importer.alphaTex.AlphaTexNodeType.Arguments);
     }
 
-    const args: ts.Expression[] = [
-        ts.factory.createArrayLiteralExpression(typeArray.map(t => ts.factory.createNumericLiteral(t))),
-        ts.factory.createNumericLiteral(e.parseMode)
+    const args: Expression[] = [
+        factory.createArrayLiteralExpression(typeArray.map(t => createNumericLiteral(t))),
+        createNumericLiteral(e.parseMode)
     ];
 
     if (e.values && !e.valuesOnlyForCompletion) {
-        args.push(
-            ts.factory.createArrayLiteralExpression(
-                e.values.map(v => ts.factory.createStringLiteral(v.name.toLowerCase()))
-            )
-        );
+        args.push(factory.createArrayLiteralExpression(e.values.map(v => createStringLiteral(v.name.toLowerCase()))));
     }
 
     if (e.reservedIdentifiers) {
         if (args.length === 2) {
-            args.push(ts.factory.createNull());
+            args.push(createNull());
         }
         args.push(
-            ts.factory.createArrayLiteralExpression(
-                e.reservedIdentifiers.map(v => ts.factory.createStringLiteral(v.toLowerCase()))
-            )
+            factory.createArrayLiteralExpression(e.reservedIdentifiers.map(v => createStringLiteral(v.toLowerCase())))
         );
     }
 
-    return ts.factory.createArrayLiteralExpression(args);
+    return factory.createArrayLiteralExpression(args);
 }
 
 function createAlphaTexSignatureDefinition(e: SignatureDefinition) {
-    const params: ts.Expression[] = [...e.parameters.map(createAlphaTexParameterDefinition)];
+    const params: Expression[] = [...e.parameters.map(createAlphaTexParameterDefinition)];
     if (e.strict) {
-        params.unshift(ts.factory.createNull());
+        params.unshift(createNull());
     }
-    return ts.factory.createArrayLiteralExpression(params);
+    return factory.createArrayLiteralExpression(params);
 }
 
-function updateMetaDataSignatures(element: ts.PropertyDeclaration, definitions: Map<string, MetadataTagDefinition>) {
+function updateMetaDataSignatures(element: PropertyDeclaration, definitions: Map<string, MetadataTagDefinition>) {
     console.log(`Start update of ${element.name.getText()}`);
 
-    const sigs = ts.factory.createCallExpression(
-        ts.factory.createPropertyAccessExpression(
-            ts.factory.createIdentifier('AlphaTex1LanguageDefinitions'),
-            '_signatures'
-        ),
-        undefined,
-        [
-            ts.factory.createArrayLiteralExpression(
-                Array.from(definitions.values()).map(d =>
-                    ts.factory.createArrayLiteralExpression([
-                        ts.factory.createStringLiteral(d.tag.substring(1).toLowerCase()),
-                        d.signatures.length === 1 && d.signatures[0].parameters.length === 0
-                            ? ts.factory.createNull()
-                            : ts.factory.createArrayLiteralExpression(
-                                  d.signatures.map(createAlphaTexSignatureDefinition)
-                              )
-                    ])
-                ),
-                true
-            )
-        ]
-    );
+    const sigs = createStaticCall('AlphaTex1LanguageDefinitions', '_signatures', [
+        factory.createArrayLiteralExpression(
+            Array.from(definitions.values()).map(d =>
+                factory.createArrayLiteralExpression([
+                    createStringLiteral(d.tag.substring(1).toLowerCase()),
+                    d.signatures.length === 1 && d.signatures[0].parameters.length === 0
+                        ? createNull()
+                        : factory.createArrayLiteralExpression(d.signatures.map(createAlphaTexSignatureDefinition))
+                ])
+            ),
+            true
+        )
+    ]);
 
-    return ts.factory.updatePropertyDeclaration(
+    return factory.updatePropertyDeclaration(
         element,
         element.modifiers,
         element.name,
-        element.questionToken,
+        element.postfixToken,
         element.type,
         sigs
     );
 }
 
 function createAlphaTexPropertyDefinition(p: PropertyDefinition) {
-    return ts.factory.createArrayLiteralExpression([
-        ts.factory.createStringLiteral(p.property.toLowerCase()),
+    return factory.createArrayLiteralExpression([
+        createStringLiteral(p.property.toLowerCase()),
         p.signatures.length === 1 && p.signatures[0].parameters.length === 0
-            ? ts.factory.createNull()
-            : ts.factory.createArrayLiteralExpression(p.signatures.map(createAlphaTexSignatureDefinition))
+            ? createNull()
+            : factory.createArrayLiteralExpression(p.signatures.map(createAlphaTexSignatureDefinition))
     ]);
 }
 
-function updateMetaDataProperties(element: ts.PropertyDeclaration, tags: Map<string, MetadataTagDefinition>) {
+function updateMetaDataProperties(element: PropertyDeclaration, tags: Map<string, MetadataTagDefinition>) {
     console.log(`Start update of ${element.name.getText()}`);
 
-    const props = ts.factory.createCallExpression(
-        ts.factory.createPropertyAccessExpression(
-            ts.factory.createIdentifier('AlphaTex1LanguageDefinitions'),
-            '_metaProps'
-        ),
-        undefined,
-        [
-            ts.factory.createArrayLiteralExpression(
-                Array.from(tags.values()).map(d =>
-                    ts.factory.createArrayLiteralExpression([
-                        ts.factory.createStringLiteral(d.tag.substring(1).toLowerCase()),
-                        d.properties === undefined
-                            ? ts.factory.createNull()
-                            : ts.factory.createArrayLiteralExpression(
-                                  Array.from(d.properties.values()).map(createAlphaTexPropertyDefinition)
-                              )
-                    ])
-                ),
-                true
-            )
-        ]
-    );
+    const props = createStaticCall('AlphaTex1LanguageDefinitions', '_metaProps', [
+        factory.createArrayLiteralExpression(
+            Array.from(tags.values()).map(d =>
+                factory.createArrayLiteralExpression([
+                    createStringLiteral(d.tag.substring(1).toLowerCase()),
+                    d.properties === undefined
+                        ? createNull()
+                        : factory.createArrayLiteralExpression(
+                              Array.from(d.properties.values()).map(createAlphaTexPropertyDefinition)
+                          )
+                ])
+            ),
+            true
+        )
+    ]);
 
-    return ts.factory.updatePropertyDeclaration(
+    return factory.updatePropertyDeclaration(
         element,
         element.modifiers,
         element.name,
-        element.questionToken,
+        element.postfixToken,
         element.type,
         props
     );
 }
 
-function updateProperties(element: ts.PropertyDeclaration, props: Map<string, PropertyDefinition>) {
+function updateProperties(element: PropertyDeclaration, props: Map<string, PropertyDefinition>) {
     console.log(`Start update of ${element.name.getText()}`);
 
-    const expr = ts.factory.createCallExpression(
-        ts.factory.createPropertyAccessExpression(
-            ts.factory.createIdentifier('AlphaTex1LanguageDefinitions'),
-            '_props'
-        ),
-        undefined,
-        [
-            ts.factory.createArrayLiteralExpression(
-                Array.from(props.values()).map(d => createAlphaTexPropertyDefinition(d)),
-                true
-            )
-        ]
-    );
+    const expr = createStaticCall('AlphaTex1LanguageDefinitions', '_props', [
+        factory.createArrayLiteralExpression(
+            Array.from(props.values()).map(d => createAlphaTexPropertyDefinition(d)),
+            true
+        )
+    ]);
 
-    return ts.factory.updatePropertyDeclaration(
+    return factory.updatePropertyDeclaration(
         element,
         element.modifiers,
         element.name,
-        element.questionToken,
+        element.postfixToken,
         element.type,
         expr
     );
 }
 
-function languageDefinitionsVisitor<TNode extends ts.Node>(
+function languageDefinitionsVisitor<TNode extends Node>(
     node: TNode,
     context: LanguageDefinitionsVisitorContext,
-    visitor: ts.Visitor
+    visitor: Visitor
 ): TNode {
-    if (ts.isClassDeclaration(node) && node.name?.text === 'AlphaTex1LanguageDefinitions') {
+    if (isClassDeclaration(node) && node.name?.text === 'AlphaTex1LanguageDefinitions') {
         context.foundDefinitions = true;
-        return ts.visitEachChild(node, visitor, undefined);
+        return visitEachChild(node, visitor);
     }
-    if (ts.isPropertyDeclaration(node)) {
+    if (isPropertyDeclaration(node)) {
         switch (node.name.getText()) {
             case 'scoreMetaDataSignatures':
                 context.foundScoreMetaDataSignatures = true;
@@ -230,29 +247,16 @@ function languageDefinitionsVisitor<TNode extends ts.Node>(
     return node;
 }
 
-async function generateFile(alphaTabRelativeFile: string, visitor: ts.Visitor) {
+async function generateFile(alphaTabRelativeFile: string, visitor: Visitor) {
     const fullFile = path.resolve(import.meta.dirname, '../../alphatab/src/', alphaTabRelativeFile);
-    let source = ts.createSourceFile(
-        'file.ts',
-        await fs.promises.readFile(fullFile, 'utf-8'),
-        {
-            languageVersion: ts.ScriptTarget.ES2022,
-            jsDocParsingMode: ts.JSDocParsingMode.ParseAll
-        },
-        true,
-        ts.ScriptKind.TS
-    );
-
-    source = ts.visitEachChild(source, visitor, undefined);
-
-    const printer = ts.createPrinter({
-        newLine: ts.NewLineKind.LineFeed,
-        noEmitHelpers: true,
-        omitTrailingSemicolon: true,
-        removeComments: false
-    });
-
-    await fs.promises.writeFile(fullFile, printer.printFile(source));
+    const api = new API({ cwd: import.meta.dirname });
+    try {
+        using retained = api.createSourceFile('file.ts', await fs.promises.readFile(fullFile, 'utf-8'));
+        const source = visitEachChild(retained.sourceFile, visitor);
+        await fs.promises.writeFile(fullFile, api.printer.printFile(source));
+    } finally {
+        api.close();
+    }
 
     child_process.execSync(`npx @biomejs/biome format --write "${fullFile}"`);
 }
@@ -269,7 +273,7 @@ async function generateLanguageDefinitions() {
         foundBeatProperties: false,
         foundNoteProperties: false
     };
-    const visitor = (node: ts.Node) => languageDefinitionsVisitor(node, ctx, visitor);
+    const visitor = (node: Node) => languageDefinitionsVisitor(node, ctx, visitor);
 
     await generateFile('importer/alphaTex/AlphaTex1LanguageDefinitions.ts', visitor);
     const error = Object.values(ctx).includes(false);
@@ -286,28 +290,24 @@ type EnumMappingsVisitorContext = {
 
 function generateEnumMapping(type: AlphaTexMappedEnumName) {
     return [
-        ts.factory.createPropertyDeclaration(
-            [
-                ts.factory.createModifier(ts.SyntaxKind.PublicKeyword),
-                ts.factory.createModifier(ts.SyntaxKind.StaticKeyword),
-                ts.factory.createModifier(ts.SyntaxKind.ReadonlyKeyword)
-            ],
-            type.substring(0, 1).toLowerCase() + type.substring(1),
+        factory.createPropertyDeclaration(
+            createPublicStaticReadonly(),
+            factory.createIdentifier(type.substring(0, 1).toLowerCase() + type.substring(1)),
             undefined,
             undefined,
-            ts.factory.createNewExpression(
-                ts.factory.createIdentifier('Map'),
+            factory.createNewExpression(
+                factory.createIdentifier('Map'),
                 [
-                    ts.factory.createKeywordTypeNode(ts.SyntaxKind.StringKeyword),
-                    ts.factory.createTypeReferenceNode(type)
+                    factory.createKeywordTypeNode(SyntaxKind.StringKeyword),
+                    factory.createTypeReferenceNode(factory.createIdentifier(type))
                 ],
                 [
-                    ts.factory.createArrayLiteralExpression([
+                    factory.createArrayLiteralExpression([
                         ...Object.entries(alphaTexMappedEnumMapping[type])
                             .filter(e => e[1] !== null)
                             .map(e =>
-                                ts.factory.createArrayLiteralExpression([
-                                    ts.factory.createStringLiteral(e[1]!.snippet.toLowerCase()),
+                                factory.createArrayLiteralExpression([
+                                    createStringLiteral(e[1]!.snippet.toLowerCase()),
                                     createNumericLiteral((alphaTexMappedEnumLookup[type] as any)[e[0]])
                                 ])
                             ),
@@ -315,8 +315,8 @@ function generateEnumMapping(type: AlphaTexMappedEnumName) {
                             .filter(e => e[1]?.aliases)
                             .flatMap(e =>
                                 e[1]!.aliases!.map(a =>
-                                    ts.factory.createArrayLiteralExpression([
-                                        ts.factory.createStringLiteral(a.toLowerCase()),
+                                    factory.createArrayLiteralExpression([
+                                        createStringLiteral(a.toLowerCase()),
                                         createNumericLiteral((alphaTexMappedEnumLookup[type] as any)[e[0]])
                                     ])
                                 )
@@ -325,56 +325,43 @@ function generateEnumMapping(type: AlphaTexMappedEnumName) {
                 ]
             )
         ),
-        ts.factory.createPropertyDeclaration(
-            [
-                ts.factory.createModifier(ts.SyntaxKind.PublicKeyword),
-                ts.factory.createModifier(ts.SyntaxKind.StaticKeyword),
-                ts.factory.createModifier(ts.SyntaxKind.ReadonlyKeyword)
-            ],
-            `${type.substring(0, 1).toLowerCase() + type.substring(1)}Reversed`,
+        factory.createPropertyDeclaration(
+            createPublicStaticReadonly(),
+            factory.createIdentifier(`${type.substring(0, 1).toLowerCase() + type.substring(1)}Reversed`),
             undefined,
             undefined,
-            ts.factory.createCallExpression(
-                ts.factory.createPropertyAccessExpression(
-                    ts.factory.createIdentifier('AlphaTex1EnumMappings'),
-                    '_reverse'
-                ),
-                undefined,
-                [
-                    ts.factory.createPropertyAccessExpression(
-                        ts.factory.createIdentifier('AlphaTex1EnumMappings'),
-                        `${type.substring(0, 1).toLowerCase() + type.substring(1)}`
-                    )
-                ]
-            )
+            createStaticCall('AlphaTex1EnumMappings', '_reverse', [
+                factory.createPropertyAccessExpression(
+                    factory.createIdentifier('AlphaTex1EnumMappings'),
+                    undefined,
+                    factory.createIdentifier(`${type.substring(0, 1).toLowerCase() + type.substring(1)}`),
+                    NodeFlags.None
+                )
+            ])
         )
     ];
 }
 
 function generateKeySignaturesReversed(name: string, selectMapping: (entry: AlphaTexMappedEnumMappingEntry) => string) {
-    return ts.factory.createPropertyDeclaration(
-        [
-            ts.factory.createModifier(ts.SyntaxKind.PublicKeyword),
-            ts.factory.createModifier(ts.SyntaxKind.StaticKeyword),
-            ts.factory.createModifier(ts.SyntaxKind.ReadonlyKeyword)
-        ],
-        name,
+    return factory.createPropertyDeclaration(
+        createPublicStaticReadonly(),
+        factory.createIdentifier(name),
         undefined,
         undefined,
-        ts.factory.createNewExpression(
-            ts.factory.createIdentifier('Map'),
+        factory.createNewExpression(
+            factory.createIdentifier('Map'),
             [
-                ts.factory.createTypeReferenceNode('KeySignature'),
-                ts.factory.createKeywordTypeNode(ts.SyntaxKind.StringKeyword)
+                factory.createTypeReferenceNode(factory.createIdentifier('KeySignature')),
+                factory.createKeywordTypeNode(SyntaxKind.StringKeyword)
             ],
             [
-                ts.factory.createArrayLiteralExpression([
+                factory.createArrayLiteralExpression([
                     ...Object.entries(alphaTexMappedEnumMapping.KeySignature)
                         .filter(e => e[1] !== null)
                         .map(e =>
-                            ts.factory.createArrayLiteralExpression([
+                            factory.createArrayLiteralExpression([
                                 createNumericLiteral((alphaTexMappedEnumLookup.KeySignature as any)[e[0]]),
-                                ts.factory.createStringLiteral(selectMapping(e[1]))
+                                createStringLiteral(selectMapping(e[1]))
                             ])
                         )
                 ])
@@ -383,13 +370,10 @@ function generateKeySignaturesReversed(name: string, selectMapping: (entry: Alph
     );
 }
 
-function enumMappingsVisitor<TNode extends ts.Node>(
-    node: TNode,
-    context: EnumMappingsVisitorContext
-): TNode | undefined {
-    if (ts.isClassDeclaration(node) && node.name?.text === 'AlphaTex1EnumMappings') {
+function enumMappingsVisitor<TNode extends Node>(node: TNode, context: EnumMappingsVisitorContext): TNode | undefined {
+    if (isClassDeclaration(node) && node.name?.text === 'AlphaTex1EnumMappings') {
         context.foundEnumMappings = true;
-        const members = node.members.filter(m => m.name?.getText().startsWith('_'));
+        const members = node.members.filter((m: ClassElement) => getNameOfDeclaration(m)?.getText().startsWith('_'));
         members.push(
             ...Object.keys(alphaTexMappedEnumMapping).flatMap(e => generateEnumMapping(e as AlphaTexMappedEnumName))
         );
@@ -405,7 +389,7 @@ function enumMappingsVisitor<TNode extends ts.Node>(
             })
         );
 
-        return ts.factory.updateClassDeclaration(
+        return factory.updateClassDeclaration(
             node,
             node.modifiers,
             node.name,
@@ -421,7 +405,7 @@ async function generateEnumMappings() {
     const ctx: EnumMappingsVisitorContext = {
         foundEnumMappings: false
     };
-    const visitor = (node: ts.Node) => enumMappingsVisitor(node, ctx);
+    const visitor = (node: Node) => enumMappingsVisitor(node, ctx);
 
     await generateFile('importer/alphaTex/AlphaTex1EnumMappings.ts', visitor);
 
@@ -437,13 +421,12 @@ export async function generateParser() {
     await generateLanguageDefinitions();
     await generateEnumMappings();
 }
-function createNumericLiteral(value: number): ts.Expression {
+function createNumericLiteral(value: number): Expression {
     if (value < 0) {
-        return ts.factory.createPrefixUnaryExpression(
-            ts.SyntaxKind.MinusToken,
-            ts.factory.createNumericLiteral(Math.abs(value))
+        return factory.createPrefixUnaryExpression(
+            SyntaxKind.MinusToken,
+            factory.createNumericLiteral(String(Math.abs(value)), TokenFlags.None)
         );
-    } else {
-        return ts.factory.createNumericLiteral(value);
     }
+    return factory.createNumericLiteral(String(value), TokenFlags.None);
 }
