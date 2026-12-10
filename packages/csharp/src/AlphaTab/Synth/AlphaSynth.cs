@@ -63,7 +63,11 @@ partial class AlphaSynth
         return null;
     }
 
-    private static Action<Action> CurrentContextPost()
+    /// <summary>
+    /// Posts to the <see cref="SynchronizationContext"/> current at this call, or runs actions directly
+    /// when there is none.
+    /// </summary>
+    internal static Action<Action> CurrentContextPost()
     {
         var context = SynchronizationContext.Current;
         if (context == null)
