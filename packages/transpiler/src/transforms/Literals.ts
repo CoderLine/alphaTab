@@ -50,8 +50,8 @@ export function visitBigIntLiteral(state: AstTransformer, parent: cs.Node, expre
     return numeric;
 }
 
-export function visitStringLiteral(_state: AstTransformer, parent: cs.Node, expression: ts.Identifier) {
-    return csf.stringLiteral(parent, expression.text, expression);
+export function visitStringLiteral(_state: AstTransformer, parent: cs.Node, expression: ts.StringLiteral) {
+    return csf.stringLiteral(parent, ts.literalText(expression), expression);
 }
 
 export function visitRegularExpressionLiteral(
@@ -81,7 +81,7 @@ export function visitNoSubstitutionTemplateLiteral(
     parent: cs.Node,
     expression: ts.NoSubstitutionTemplateLiteral
 ): cs.Expression {
-    return csf.stringLiteral(parent, expression.text, expression);
+    return csf.stringLiteral(parent, ts.literalText(expression), expression);
 }
 
 export function visitTemplateExpression(
@@ -96,8 +96,9 @@ export function visitTemplateExpression(
         chunks: []
     } as cs.StringTemplateExpression;
 
-    if (expression.head.text) {
-        templateString.chunks.push(csf.stringLiteral(templateString, expression.head.text, expression.head));
+    const head = ts.literalText(expression.head);
+    if (head) {
+        templateString.chunks.push(csf.stringLiteral(templateString, head, expression.head));
     }
 
     for (const s of expression.templateSpans) {
@@ -105,7 +106,7 @@ export function visitTemplateExpression(
         if (e) {
             templateString.chunks.push(NumericConversion.familyToStringOperand(state, e, s.expression));
         }
-        templateString.chunks.push(csf.stringLiteral(templateString, s.literal.text, s));
+        templateString.chunks.push(csf.stringLiteral(templateString, ts.literalText(s.literal), s));
     }
 
     return templateString;
