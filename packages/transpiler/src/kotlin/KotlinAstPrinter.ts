@@ -1,8 +1,8 @@
-import * as ts from '@typescript/typescript6';
 import AstPrinterBase from '../AstPrinterBase';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import { KotlinCollectionNames } from './KotlinCollectionNames';
 
 export default class KotlinAstPrinter extends AstPrinterBase {
@@ -1035,7 +1035,8 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                     this.write('>');
                 } else if (typeReference.tsSymbol) {
                     // we have to resolve the number of potential type parameters of the type
-                    const expectedParameters = typeReference.tsSymbol.declarations
+                    const expectedParameters = this._context.types
+                        .getDeclarations(typeReference.tsSymbol)
                         ?.map(d => {
                             if (ts.isInterfaceDeclaration(d) || ts.isClassDeclaration(d)) {
                                 return d.typeParameters;
@@ -1389,29 +1390,31 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             return false;
         }
 
-        const symbol = this._context.typeChecker.getSymbolAtLocation(tsNode);
+        const symbol = this._context.types.getSymbolAtLocation(tsNode);
+        const valueDeclaration = this._context.types.getValueDeclaration(symbol);
         let type: ts.Type;
-        if (symbol && symbol.valueDeclaration) {
+        if (symbol && valueDeclaration) {
             if (
                 (symbol.flags & ts.SymbolFlags.BlockScopedVariable) !== 0 ||
                 (symbol.flags & ts.SymbolFlags.FunctionScopedVariable) !== 0 ||
                 (symbol.flags & ts.SymbolFlags.BlockScoped) !== 0
             ) {
-                type = this._context.typeChecker.getTypeAtLocation(tsNode);
+                type = this._context.types.getTypeAtLocation(tsNode);
             } else {
-                type = this._context.typeChecker.getTypeOfSymbolAtLocation(symbol, symbol.valueDeclaration);
+                type = this._context.types.getTypeOfSymbolAtLocation(symbol, valueDeclaration);
             }
         } else {
-            type = this._context.typeChecker.getTypeAtLocation(tsNode);
+            type = this._context.types.getTypeAtLocation(tsNode);
         }
 
         return this._context.isNullableType(type);
     }
 
     protected isMethodAsDelegate(expr: cs.MemberAccessExpression) {
+        const valueDeclaration = this._context.types.getValueDeclaration(expr.tsSymbol);
         if (
-            expr.tsSymbol?.valueDeclaration &&
-            ts.isMethodDeclaration(expr.tsSymbol.valueDeclaration) &&
+            valueDeclaration &&
+            ts.isMethodDeclaration(valueDeclaration) &&
             (!ts.isCallExpression(expr.tsNode!.parent) ||
                 (expr.tsNode!.parent as ts.CallExpression).expression !== expr.tsNode)
         ) {
@@ -2094,7 +2097,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     protected override writeSpreadExpression(expr: cs.SpreadExpression) {
         this.write('*');
         this.writeExpression(expr.expression);
-        const valueDeclaration = expr.expression.tsSymbol?.valueDeclaration;
+        const valueDeclaration = this._context.types.getValueDeclaration(expr.expression.tsSymbol);
         if (
             valueDeclaration?.kind !== ts.SyntaxKind.Parameter ||
             (valueDeclaration as ts.ParameterDeclaration).dotDotDotToken === undefined

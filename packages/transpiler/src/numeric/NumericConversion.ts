@@ -1,7 +1,7 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
+import * as ts from '../typescript';
 import {
     integerWidth,
     isInt32Family,
@@ -785,7 +785,7 @@ export class NumericConversion {
 
     /** The family kind an `as` cast targets, `None` for every other cast. */
     public static familyCastTarget(state: AstTransformer, expression: ts.AsExpression): NumericKind {
-        return NumericTypeNodes.kindOf(state.context.typeChecker, expression.type);
+        return NumericTypeNodes.kindOf(state.context.types, expression.type);
     }
 
     /**

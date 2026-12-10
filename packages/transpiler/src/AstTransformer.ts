@@ -1,16 +1,16 @@
 import path from 'node:path';
-import ts from '@typescript/typescript6';
 import { fileNameToWrapperClassName } from './casing';
 import type EmitterContextBase from './EmitterContextBase';
 import { HandlerRegistry } from './HandlerRegistry';
 import * as cs from './ir/Ir';
-import { findAllTags, JsDocTag } from './jsDocTags';
+import { findAllTags, getTagComment, JsDocTag } from './jsDocTags';
 import { NumericConversion } from './numeric/NumericConversion';
 import { SmartCastLowering } from './passes/SmartCastLoweringPass';
 import { createLazyTypeRef } from './TransformerHelpers';
 import { removeExtension } from './transforms/ExprHelpers';
 import { visitTopLevelVariableStatement } from './transforms/Members';
 import { AlphaTabCore } from './typeRegistry';
+import * as ts from './typescript';
 
 export interface AttributeNames {
     testClassAttribute: string;
@@ -137,6 +137,8 @@ export default class AstTransformer {
             return;
         }
 
+        this.context.types.prepareFile(this.typeScriptFile);
+
         switch (this.typeScriptFile.statements[0].kind) {
             case ts.SyntaxKind.ClassDeclaration:
             case ts.SyntaxKind.InterfaceDeclaration:
@@ -184,8 +186,7 @@ export default class AstTransformer {
                     additionalNonExportDeclarations.push(s);
                 }
             } else if (ts.isVariableStatement(s) || ts.isFunctionDeclaration(s)) {
-                const isExport =
-                    'modifiers' in s && s.modifiers && !!s.modifiers.find(m => m.kind === ts.SyntaxKind.ExportKeyword);
+                const isExport = !!s.getModifiers()?.some(m => m.kind === ts.SyntaxKind.ExportKeyword);
                 if (isExport) {
                     additionalNestedExportDeclarations.push(s as ts.Declaration);
                 } else {
@@ -350,11 +351,7 @@ export default class AstTransformer {
 }
 
 function _isDefaultExport(s: ts.NamedDeclaration, typeScriptFile: ts.SourceFile): boolean {
-    if (
-        'modifiers' in s &&
-        s.modifiers &&
-        (s.modifiers as ts.NodeArray<ts.Modifier>).find(m => m.kind === ts.SyntaxKind.DefaultKeyword)
-    ) {
+    if (s.getModifiers()?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword)) {
         return true;
     }
     const fileName = removeExtension(path.basename(typeScriptFile.fileName));
@@ -371,7 +368,7 @@ export function shouldSkip(node: ts.Node, checkComments: boolean, targetTag: str
     }
     const tags = findAllTags(node, JsDocTag.target);
     if (tags.length > 0) {
-        return !tags.find(t => t.comment === targetTag);
+        return !tags.find(t => getTagComment(t) === targetTag);
     }
     return false;
 }
@@ -382,7 +379,7 @@ function _validateCoreEntryExports(
     globalStatements: ts.Statement[]
 ): void {
     for (const x of globalExports) {
-        if (!x.name && x.exportClause) {
+        if (x.exportClause) {
             if (ts.isNamespaceExport(x.exportClause)) {
                 if (!x.moduleSpecifier) {
                     transformer.context.addTsNodeDiagnostics(
@@ -391,7 +388,7 @@ function _validateCoreEntryExports(
                         ts.DiagnosticCategory.Error
                     );
                 } else {
-                    const module = transformer.context.typeChecker.getSymbolAtLocation(x.moduleSpecifier);
+                    const module = transformer.context.types.getSymbolAtLocation(x.moduleSpecifier);
                     if (!module) {
                         transformer.context.addTsNodeDiagnostics(
                             x.exportClause,
@@ -403,8 +400,9 @@ function _validateCoreEntryExports(
             } else {
                 for (const e of x.exportClause.elements) {
                     const symbol =
-                        transformer.context.typeChecker.getTypeAtLocation(e.name)?.symbol ??
-                        transformer.context.typeChecker.getSymbolAtLocation(e.name);
+                        transformer.context.types.getSymbolOfType(
+                            transformer.context.types.getTypeAtLocation(e.name)
+                        ) ?? transformer.context.types.getSymbolAtLocation(e.name);
                     if (!symbol) {
                         transformer.context.addTsNodeDiagnostics(
                             e,
@@ -424,7 +422,9 @@ function _validateCoreEntryExports(
                 if (d.initializer && ts.isObjectLiteralExpression(d.initializer)) {
                     for (const p of d.initializer.properties) {
                         if (ts.isShorthandPropertyAssignment(p)) {
-                            const symbol = transformer.context.typeChecker.getTypeAtLocation(p.name)?.symbol;
+                            const symbol = transformer.context.types.getSymbolOfType(
+                                transformer.context.types.getTypeAtLocation(p.name)
+                            );
                             if (!symbol) {
                                 transformer.context.addTsNodeDiagnostics(
                                     p,

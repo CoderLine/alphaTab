@@ -1,5 +1,7 @@
+import fs from 'node:fs';
 import path from 'node:path';
-import ts from '@typescript/typescript6';
+import { isNoSubstitutionTemplateLiteral, isStringLiteral } from 'typescript/ast/is';
+import type { API, CompilerOptions, ModuleResolutionEntry, Program } from 'typescript/sync';
 
 /**
  * A folder outside the transpiled project whose sources are transpiled as if they were located at
@@ -47,7 +49,7 @@ export class ProjectLayout {
     }
 
     /** The layout of a program without additional source roots. */
-    public static ofProgram(program: ts.Program): ProjectLayout {
+    public static ofProgram(program: Program): ProjectLayout {
         const configFile = program.getCompilerOptions().configFilePath as string | undefined;
         return new ProjectLayout(configFile ? path.dirname(configFile) : program.getCurrentDirectory());
     }
@@ -95,9 +97,10 @@ export class ProjectLayout {
     public sourceRootFiles(): string[] {
         const files: string[] = [];
         for (const root of this.sourceRoots) {
-            const rootFiles = ts.sys
-                .readDirectory(root.dir, ['.ts'], undefined, undefined)
-                .filter(f => !f.endsWith('.d.ts'))
+            const rootFiles = fs
+                .readdirSync(root.dir, { recursive: true, encoding: 'utf8' })
+                .filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts'))
+                .map(f => path.join(root.dir, f))
                 .sort();
             files.push(...rootFiles);
         }
@@ -105,66 +108,67 @@ export class ProjectLayout {
     }
 
     /**
-     * A compiler host whose module resolution uses, for files of a source root, the compiler options
-     * of the root's tsconfig, and the program's options for all other files.
+     * Creates the program of `rootFiles`. Imports in files of a source root resolve with the
+     * compiler options of the root's tsconfig, all other imports with `options`.
      */
-    public createCompilerHost(options: ts.CompilerOptions): ts.CompilerHost {
-        const host = ts.createCompilerHost(options);
+    public createProgram(api: API, rootFiles: readonly string[], options: CompilerOptions): Program {
         if (this.sourceRoots.length === 0) {
-            return host;
+            return api.createProgram(rootFiles, options);
         }
-
-        const getCanonicalFileName = (f: string) => host.getCanonicalFileName(f);
-        const currentDirectory = host.getCurrentDirectory();
-        const scopes = new Map<string, { options: ts.CompilerOptions; cache: ts.ModuleResolutionCache }>();
-        const scopeOf = (tsconfig: string | undefined, fallback: ts.CompilerOptions) => {
-            const key = tsconfig ?? '';
-            let scope = scopes.get(key);
-            if (!scope) {
-                const scopeOptions = tsconfig ? ProjectLayout._readCompilerOptions(tsconfig) : fallback;
-                scope = {
-                    options: scopeOptions,
-                    cache: ts.createModuleResolutionCache(currentDirectory, getCanonicalFileName, scopeOptions)
-                };
-                scopes.set(key, scope);
-            }
-            return scope;
-        };
-
-        host.resolveModuleNameLiterals = (
-            moduleLiterals,
-            containingFile,
-            redirectedReference,
-            programOptions,
-            containingSourceFile
-        ) => {
-            const scope = scopeOf(this.sourceRootOf(containingFile)?.tsconfig, programOptions);
-            return moduleLiterals.map(literal =>
-                ts.resolveModuleName(
-                    literal.text,
-                    containingFile,
-                    scope.options,
-                    host,
-                    scope.cache,
-                    redirectedReference,
-                    ts.getModeForUsageLocation(containingSourceFile, literal, scope.options)
-                )
-            );
-        };
-        return host;
+        const moduleResolver = api.createModuleResolver(options, {
+            moduleResolutions: { fallback: 'resolve', entries: this._sourceRootModuleResolutions(api) }
+        });
+        try {
+            return api.createProgram(rootFiles, options, { moduleResolver });
+        } finally {
+            moduleResolver.dispose();
+        }
     }
 
-    private static _readCompilerOptions(tsconfig: string): ts.CompilerOptions {
-        const parsed = ts.getParsedCommandLineOfConfigFile(tsconfig, undefined, {
-            ...ts.sys,
-            onUnRecoverableConfigFileDiagnostic: d => {
-                throw new Error(ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+    /**
+     * The resolution of every import of the source root files, resolved with the root's tsconfig.
+     * Imports without a resolution are left to the program's resolution.
+     */
+    private _sourceRootModuleResolutions(api: API): ModuleResolutionEntry[] {
+        const entries = new Map<string, ModuleResolutionEntry>();
+        for (const root of this.sourceRoots) {
+            const parsed = api.parseConfigFile(root.tsconfig);
+            if (parsed.errors.length > 0) {
+                throw new Error(`Could not read ${root.tsconfig}: ${parsed.errors.map(e => e.text).join('\n')}`);
             }
-        });
-        if (!parsed) {
-            throw new Error(`Could not read ${tsconfig}`);
+            const resolver = api.createModuleResolver(parsed.options);
+            try {
+                for (const file of this.sourceRootFiles().filter(f => this.sourceRootOf(f) === root)) {
+                    const containingDirectory = path.dirname(file);
+                    const sourceFile = api.createSourceFileFromFile(file);
+                    try {
+                        for (const specifier of sourceFile.sourceFile.imports) {
+                            if (!isStringLiteral(specifier) && !isNoSubstitutionTemplateLiteral(specifier)) {
+                                continue;
+                            }
+                            const moduleName = specifier.text;
+                            const key = `${containingDirectory}\0${moduleName}`;
+                            if (entries.has(key)) {
+                                continue;
+                            }
+                            const resolved = resolver.resolveModuleName(moduleName, containingDirectory).resolvedModule;
+                            if (resolved) {
+                                entries.set(key, {
+                                    moduleName,
+                                    containingDirectory,
+                                    result: { resolvedFileName: resolved.resolvedFileName }
+                                });
+                            }
+                        }
+                    } finally {
+                        sourceFile.dispose();
+                    }
+                }
+            } finally {
+                resolver.dispose();
+            }
         }
-        return parsed.options;
+        return [...entries.values()];
     }
 
     private static _isInside(dir: string, file: string): boolean {

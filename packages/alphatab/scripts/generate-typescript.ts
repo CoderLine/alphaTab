@@ -1,7 +1,6 @@
-import transpiler from '@coderline/alphatab-transpiler/src/TranspilerBase';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-import ts from '@typescript/typescript6';
+import transpiler from '@coderline/alphatab-transpiler/src/TranspilerBase';
 import cloneEmit from './CloneEmitter';
 import { GENERATED_FILE_HEADER } from './EmitterBase';
 import jsonDeclarationEmit from './JsonDeclarationEmitter';
@@ -62,4 +61,4 @@ export class VersionInfo {
 }
 `
 );
-ts.sys.exit(ts.ExitStatus.Success);
+process.exit(0);

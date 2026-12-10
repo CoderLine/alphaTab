@@ -2,6 +2,8 @@ import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import type KotlinEmitterContext from '../kotlin/KotlinEmitterContext';
+import type TypeQueries from '../TypeQueries';
+import type * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -54,7 +56,11 @@ export class PartialsPass implements IrPass {
             }
             seen.add(node);
 
-            if (cs.isMemberAccessExpression(node) && node.tsSymbol && this._isSymbolPartial(node.tsSymbol)) {
+            if (
+                cs.isMemberAccessExpression(node) &&
+                node.tsSymbol &&
+                this._isSymbolPartial(context.types, node.tsSymbol)
+            ) {
                 // The class name on the left of the `.` is the one that
                 // needs the suffix; record the IR node holding it.
                 context.partialSuffixExpressions.add(node.expression);
@@ -88,10 +94,11 @@ export class PartialsPass implements IrPass {
         }
     }
 
-    private _isSymbolPartial(tsSymbol: import('@typescript/typescript6').Symbol): boolean {
-        if (!tsSymbol.valueDeclaration) {
+    private _isSymbolPartial(types: TypeQueries, tsSymbol: ts.Symbol): boolean {
+        const valueDeclaration = types.getValueDeclaration(tsSymbol);
+        if (!valueDeclaration) {
             return false;
         }
-        return hasTag(tsSymbol.valueDeclaration, JsDocTag.partial);
+        return hasTag(valueDeclaration, JsDocTag.partial);
     }
 }

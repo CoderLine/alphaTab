@@ -2,17 +2,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
-import ts from '@typescript/typescript6';
+import {
+    type API,
+    ModuleDetectionKind,
+    ModuleKind,
+    ModuleResolutionKind,
+    type Program,
+    type RawCompilerOptions,
+    ScriptTarget,
+    type Snapshot
+} from 'typescript/sync';
 
 import csharpCreateEmit from '../src/csharp/CSharpEmitter';
+import type { TranspilerDiagnostic } from '../src/Diagnostics';
 import kotlinCreateEmit from '../src/kotlin/KotlinEmitter';
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
 export type Target = 'csharp' | 'kotlin';
-
-/** Parsed TypeScript lib files, reused by every fixture program; valid because all fixtures share one set of compiler options. */
-const libSourceFiles = new Map<string, ts.SourceFile | undefined>();
 
 const FIXTURES_DIR = path.resolve(__dirname, 'fixtures');
 
@@ -49,11 +56,11 @@ export function discoverFixtures(): { name: string; dir: string }[] {
  * don't need a tsconfig.json and don't reach back into the main alphaTab
  * source tree for path aliases.
  */
-function fixtureCompilerOptions(): ts.CompilerOptions {
+function fixtureCompilerOptions(): RawCompilerOptions {
     return {
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.Preserve,
+        moduleResolution: ModuleResolutionKind.Bundler,
+        target: ScriptTarget.ES2022,
+        module: ModuleKind.Preserve,
         lib: [
             'lib.es2015.d.ts',
             'lib.es2016.d.ts',
@@ -62,7 +69,7 @@ function fixtureCompilerOptions(): ts.CompilerOptions {
             'lib.es2022.regexp.d.ts',
             'lib.es2022.error.d.ts',
             'lib.es2024.promise.d.ts',
-            "lib.esnext.disposable.d.ts",
+            'lib.esnext.disposable.d.ts',
             'lib.webworker.d.ts',
             'lib.dom.d.ts',
             'lib.dom.iterable.d.ts',
@@ -70,7 +77,7 @@ function fixtureCompilerOptions(): ts.CompilerOptions {
             'lib.es2024.arraybuffer.d.ts'
         ],
         isolatedModules: true,
-        moduleDetection: ts.ModuleDetectionKind.Force,
+        moduleDetection: ModuleDetectionKind.Force,
         noEmit: true,
         strict: true,
         allowSyntheticDefaultImports: true,
@@ -91,66 +98,73 @@ export interface FixtureRunResult {
     /** Absolute path of the temp directory that holds the emitted output. */
     tempRoot: string;
     /** TS semantic + syntactic diagnostics from the fixture program. */
-    tsDiagnostics: ts.Diagnostic[];
+    tsDiagnostics: TranspilerDiagnostic[];
     /** Diagnostics produced by the emitter (errors / warnings on the fixture). */
-    emitDiagnostics: ts.Diagnostic[];
+    emitDiagnostics: TranspilerDiagnostic[];
     /** Map of POSIX-relative path -> file contents for everything emitted. */
     files: Map<string, string>;
 }
 
 /**
- * Builds a ts.Program rooted at `<dir>/input.ts`, runs the chosen emitter
- * into a temp directory, and returns the resulting file map alongside any
- * diagnostics. Caller is responsible for cleaning up `tempRoot`.
+ * The programs of a set of fixtures, one per fixture directory, rooted at every `.ts` file of the
+ * directory. They are created in one snapshot, which lets them share the parsed lib files.
  */
-export function runFixture(target: Target, dir: string): FixtureRunResult {
-    const inputFile = path.join(dir, 'input.ts');
-    if (!fs.existsSync(inputFile)) {
-        throw new Error(`Fixture missing input.ts: ${dir}`);
+export class FixturePrograms {
+    private readonly _snapshot: Snapshot;
+    private readonly _programs = new Map<string, Program>();
+
+    public constructor(api: API, dirs: readonly string[]) {
+        const createPrograms = dirs.map(dir => {
+            if (!fs.existsSync(path.join(dir, 'input.ts'))) {
+                throw new Error(`Fixture missing input.ts: ${dir}`);
+            }
+            const compilerOptions = fixtureCompilerOptions();
+            // The transformer reads `compilerOptions.configFilePath` to compute the
+            // emitted file's relative path. Point it at a virtual tsconfig inside the
+            // fixture dir so `path.relative(dir, input.ts)` resolves to `input.ts`.
+            compilerOptions.configFilePath = path.join(dir, 'tsconfig.json');
+            return { rootFiles: [...collectFixtureSources(dir), NUMERIC_TYPES_FILE], compilerOptions };
+        });
+        this._snapshot = api.createSnapshot({ createPrograms });
+        const programs = this._snapshot.operation.createdPrograms ?? [];
+        for (let i = 0; i < programs.length; i++) {
+            this._programs.set(dirs[i], programs[i]);
+        }
     }
 
-    const options = fixtureCompilerOptions();
-    // The transformer reads `compilerOptions.configFilePath` to compute the
-    // emitted file's relative path. Point it at a virtual tsconfig inside the
-    // fixture dir so `path.relative(dir, input.ts)` resolves to `input.ts`.
-    options.configFilePath = path.join(dir, 'tsconfig.json');
-    const host = ts.createCompilerHost(options);
-    const libDir = path.posix.dirname(ts.getDefaultLibFilePath(options));
-    const getSourceFile = host.getSourceFile;
-    host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
-        if (path.posix.dirname(fileName) !== libDir) {
-            return getSourceFile.call(host, fileName, languageVersion, onError, shouldCreate);
+    /** The program of the fixture in `dir`. */
+    public get(dir: string): Program {
+        const program = this._programs.get(dir);
+        if (!program) {
+            throw new Error(`No program for fixture ${dir}`);
         }
-        let file = libSourceFiles.get(fileName);
-        if (!file) {
-            file = getSourceFile.call(host, fileName, languageVersion, onError, shouldCreate);
-            libSourceFiles.set(fileName, file);
-        }
-        return file;
-    };
-    // every .ts file of the fixture is part of the program (e.g. cross-file references)
-    const program = ts.createProgram({
-        rootNames: [...collectFixtureSources(dir), NUMERIC_TYPES_FILE],
-        options,
-        host
-    });
+        return program;
+    }
 
-    const tsDiagnostics: ts.Diagnostic[] = [
+    public dispose(): void {
+        this._snapshot.dispose();
+    }
+}
+
+/**
+ * Runs the chosen emitter on a fixture program into a temp directory, and returns the resulting
+ * file map alongside any diagnostics. Caller is responsible for cleaning up `tempRoot`.
+ */
+export function runFixture(api: API, program: Program, target: Target): FixtureRunResult {
+    const tsDiagnostics: TranspilerDiagnostic[] = [
         ...program.getSyntacticDiagnostics(),
-        ...program.getOptionsDiagnostics(),
+        ...program.getProgramDiagnostics(),
         ...program.getGlobalDiagnostics(),
         ...program.getSemanticDiagnostics()
     ];
 
-    program.getTypeChecker();
-
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), `alphatab-fixture-${target}-`));
     const srcOut = path.join(tempRoot, 'main');
     const testOut = path.join(tempRoot, 'test');
-    const emitDiagnostics: ts.Diagnostic[] = [];
+    const emitDiagnostics: TranspilerDiagnostic[] = [];
 
     const factory = target === 'csharp' ? csharpCreateEmit : kotlinCreateEmit;
-    factory(srcOut, testOut)(program, emitDiagnostics);
+    factory(srcOut, testOut)(program, emitDiagnostics, undefined, api);
 
     const files = readAllFiles(tempRoot);
     return { tempRoot, tsDiagnostics, emitDiagnostics, files };
@@ -209,14 +223,13 @@ export function errorsPath(dir: string): string {
  *
  * Diagnostics without a file/position degrade gracefully to just the message.
  */
-export function formatEmitDiagnostics(diags: ts.Diagnostic[]): string {
+export function formatEmitDiagnostics(diags: TranspilerDiagnostic[]): string {
     const lines = diags.map(d => {
-        const msg = ts.flattenDiagnosticMessageText(d.messageText, '\n');
-        if (d.file && d.start !== undefined) {
-            const { line, character } = d.file.getLineAndCharacterOfPosition(d.start);
-            return `${path.basename(d.file.fileName)}:${line + 1}:${character + 1}: ${msg}`;
+        if (d.fileName && d.startPosition) {
+            const { line, character } = d.startPosition;
+            return `${path.basename(d.fileName)}:${line + 1}:${character + 1}: ${d.text}`;
         }
-        return msg;
+        return d.text;
     });
     lines.sort();
     return lines.join('\n');

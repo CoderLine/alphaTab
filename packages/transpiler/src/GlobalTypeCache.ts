@@ -1,38 +1,5 @@
-import ts from '@typescript/typescript6';
-
-/**
- * TS-internal checker surface for global built-in type lookups.
- *
- * The `getGlobal*Type` family is part of the checker's *internal* API
- * — it is not declared on the public `ts.TypeChecker`. Rather than
- * fall back to `as any` (which is what the type-resolution rethink is
- * moving away from), we narrow the cast through this typed shim. Each
- * method is marked optional so that a future TS release that drops or
- * renames the entry yields `undefined` instead of a runtime crash.
- *
- * The `false` argument tells the checker not to report a diagnostic
- * if the global is missing (e.g. when the lib files don't declare it).
- *
- * Note: in the alphaTab checker configuration these accessors all
- * return `undefined` (the audit finding from S2.C5). They are kept as
- * the preferred-path because they are the documented internal API, but
- * the cache transparently falls back to `resolveName` against a source
- * file when they yield nothing — that path *does* work here.
- */
-interface InternalChecker {
-    getGlobalPromiseType?(reportErrors: boolean): ts.Type | undefined;
-    getGlobalPromiseLikeType?(reportErrors: boolean): ts.Type | undefined;
-    getGlobalIterableType?(reportErrors: boolean): ts.Type | undefined;
-    getGlobalIteratorType?(reportErrors: boolean): ts.Type | undefined;
-    getGlobalGeneratorType?(reportErrors: boolean): ts.Type | undefined;
-    getGlobalArrayLikeType?(reportErrors: boolean): ts.Type | undefined;
-    resolveName?(
-        name: string,
-        location: ts.Node | undefined,
-        meaning: ts.SymbolFlags,
-        excludeGlobals: boolean
-    ): ts.Symbol | undefined;
-}
+import type TypeQueries from './TypeQueries';
+import * as ts from './typescript';
 
 /**
  * Sentinel for "looked up, not found". Distinct from `undefined`
@@ -55,7 +22,7 @@ type Slot = ts.Type | typeof MISSING | undefined;
  * Session 1 lands the cache inert; consumers migrate in Session 2.
  */
 export default class GlobalTypeCache {
-    private readonly _checker: ts.TypeChecker;
+    private readonly _types: TypeQueries;
     private readonly _program: ts.Program;
     private _lookupLocation: ts.SourceFile | undefined;
 
@@ -67,13 +34,9 @@ export default class GlobalTypeCache {
     private _arrayLike: Slot;
     private _number: Slot;
 
-    public constructor(checker: ts.TypeChecker, program: ts.Program) {
-        this._checker = checker;
+    public constructor(types: TypeQueries, program: ts.Program) {
+        this._types = types;
         this._program = program;
-    }
-
-    private _internal(): InternalChecker {
-        return this._checker as unknown as InternalChecker;
     }
 
     private static _materialise(slot: Slot): ts.Type | undefined {
@@ -85,94 +48,81 @@ export default class GlobalTypeCache {
      * the lookup location for `resolveName`. The choice is arbitrary
      * (`resolveName` walks the global scope chain from any source
      * file) but a real file must exist for the call to succeed. Cached
-     * after the first lookup so we don't re-scan `getSourceFiles()`.
+     * after the first lookup.
      */
     private _location(): ts.SourceFile | undefined {
         if (this._lookupLocation === undefined) {
-            this._lookupLocation =
-                this._program.getSourceFiles().find(f => !f.isDeclarationFile) ?? this._program.getSourceFiles()[0];
+            const fileNames = this._program.getSourceFileNames();
+            const fileName = fileNames.find(f => !f.endsWith('.d.ts')) ?? fileNames[0];
+            this._lookupLocation = fileName ? this._program.getSourceFile(fileName) : undefined;
         }
         return this._lookupLocation;
     }
 
-    /**
-     * Resolve a global type by name via `resolveName`. The
-     * `getGlobal*Type` accessors return `undefined` in this checker
-     * configuration even though the symbols exist; `resolveName` works
-     * where they don't. This is also the documented public-API
-     * workaround in §7.3 of `docs/type-resolution-rethink.md`.
-     */
+    /** The declared type of the global type named `name`, resolved from the global scope. */
     private _resolveGlobalByName(name: string): ts.Type | undefined {
         const location = this._location();
         if (!location) {
             return undefined;
         }
-        const sym = this._internal().resolveName?.(name, location, ts.SymbolFlags.Type, false);
+        const sym = this._types.resolveName(name, location, ts.SymbolFlags.Type, false);
         if (!sym) {
             return undefined;
         }
-        return this._checker.getDeclaredTypeOfSymbol(sym);
+        return this._types.getDeclaredTypeOfSymbol(sym);
     }
 
     public get promiseType(): ts.Type | undefined {
         if (this._promise === undefined) {
-            this._promise =
-                this._internal().getGlobalPromiseType?.(false) ?? this._resolveGlobalByName('Promise') ?? MISSING;
+            this._promise = this._resolveGlobalByName('Promise') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._promise);
     }
 
     public get promiseLikeType(): ts.Type | undefined {
         if (this._promiseLike === undefined) {
-            this._promiseLike =
-                this._internal().getGlobalPromiseLikeType?.(false) ??
-                this._resolveGlobalByName('PromiseLike') ??
-                MISSING;
+            this._promiseLike = this._resolveGlobalByName('PromiseLike') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._promiseLike);
     }
 
     public get iterableType(): ts.Type | undefined {
         if (this._iterable === undefined) {
-            this._iterable =
-                this._internal().getGlobalIterableType?.(false) ?? this._resolveGlobalByName('Iterable') ?? MISSING;
+            this._iterable = this._resolveGlobalByName('Iterable') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._iterable);
     }
 
     public get iteratorType(): ts.Type | undefined {
         if (this._iterator === undefined) {
-            this._iterator =
-                this._internal().getGlobalIteratorType?.(false) ?? this._resolveGlobalByName('Iterator') ?? MISSING;
+            this._iterator = this._resolveGlobalByName('Iterator') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._iterator);
     }
 
     public get generatorType(): ts.Type | undefined {
         if (this._generator === undefined) {
-            this._generator =
-                this._internal().getGlobalGeneratorType?.(false) ?? this._resolveGlobalByName('Generator') ?? MISSING;
+            this._generator = this._resolveGlobalByName('Generator') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._generator);
     }
 
     public get arrayLikeType(): ts.Type | undefined {
         if (this._arrayLike === undefined) {
-            this._arrayLike =
-                this._internal().getGlobalArrayLikeType?.(false) ?? this._resolveGlobalByName('ArrayLike') ?? MISSING;
+            this._arrayLike = this._resolveGlobalByName('ArrayLike') ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._arrayLike);
     }
 
     /**
      * The checker's intrinsic `number` type. Public on the
-     * `ts.TypeChecker` surface since TS 4.3, but cached here for
+     * `ts.Checker` surface since TS 4.3, but cached here for
      * parity with the global lookups so all built-in-type access
      * flows through one place.
      */
     public get numberType(): ts.Type | undefined {
         if (this._number === undefined) {
-            this._number = this._checker.getNumberType() ?? MISSING;
+            this._number = this._types.getNumberType() ?? MISSING;
         }
         return GlobalTypeCache._materialise(this._number);
     }
@@ -191,7 +141,10 @@ export default class GlobalTypeCache {
             return false;
         }
         const ref = type as ts.TypeReference;
-        return (ref.objectFlags & ts.ObjectFlags.Reference) !== 0 && ref.target === target;
+        return (
+            (this._types.getObjectFlags(ref) & ts.ObjectFlags.Reference) !== 0 &&
+            this._types.getTargetOfReference(ref) === target
+        );
     }
 
     /**

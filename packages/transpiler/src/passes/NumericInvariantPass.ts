@@ -1,8 +1,8 @@
-import ts from '@typescript/typescript6';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { IrNumericKinds } from '../numeric/IrNumericKinds';
 import { isInt32Family, NumericKind } from '../numeric/NumericKind';
+import * as ts from '../typescript';
 import type { IrPass } from './IrPass';
 
 /**
@@ -123,7 +123,7 @@ export class NumericInvariantPass implements IrPass {
         if (!call || !ts.isCallExpression(call) || call.arguments.length !== invocation.arguments.length) {
             return;
         }
-        const declaration = context.typeChecker.getResolvedSignature(call)?.declaration;
+        const declaration = context.types.getSignatureDeclaration(context.types.getResolvedSignature(call));
         if (!declaration || ts.isJSDocSignature(declaration) || declaration.getSourceFile().isDeclarationFile) {
             return;
         }

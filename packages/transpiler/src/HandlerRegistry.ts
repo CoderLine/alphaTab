@@ -1,6 +1,6 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from './AstTransformer';
 import type * as cs from './ir/Ir';
+import * as ts from './typescript';
 
 export type Handler<TNode extends ts.Node = ts.Node, TResult extends cs.Node | null = cs.Node | null> = (
     transformer: AstTransformer,

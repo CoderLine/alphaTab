@@ -1,10 +1,10 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { NumericConversion } from '../numeric/NumericConversion';
 import { NumericKind } from '../numeric/NumericKind';
 import { createLazyTypeRef, createVarTypeNode, shouldSkip } from '../TransformerHelpers';
+import * as ts from '../typescript';
 import { visitFunctionDeclaration } from './Functions';
 
 export function visitStatement(state: AstTransformer, parent: cs.Node, s: ts.Statement): cs.Statement | null {
@@ -141,8 +141,8 @@ export function visitVariableDeclaration(
     };
 
     if (ts.isIdentifier(s.name)) {
-        const symbol = state.context.typeChecker.getSymbolAtLocation(s.name);
-        const type = state.context.typeChecker.getTypeOfSymbolAtLocation(symbol!, s);
+        const symbol = state.context.types.getSymbolAtLocation(s.name);
+        const type = state.context.types.getTypeOfSymbolAtLocation(symbol!, s);
 
         variableStatement.name = s.name.text;
         if (cs.isCatchClause(parent)) {
@@ -180,8 +180,8 @@ export function visitVariableDeclaration(
         }
 
         if (s.initializer) {
-            const initType = state.context.typeChecker.getTypeAtLocation(s.initializer);
-            if (!state.context.typeChecker.isTupleType(initType)) {
+            const initType = state.context.types.getTypeAtLocation(s.initializer);
+            if (!state.context.types.isTupleType(initType)) {
                 state.context.addTsNodeDiagnostics(
                     s,
                     'Array destructuring of a non-tuple source ([a, b] = arr) is not supported. See SYNTAX.md for the workaround.',
@@ -195,15 +195,14 @@ export function visitVariableDeclaration(
         variableStatement.type = createVarTypeNode(variableStatement, s.type ?? s);
         variableStatement.deconstructNames = [];
         for (const el of s.name.elements) {
-            if (ts.isOmittedExpression(el)) {
-                variableStatement.deconstructNames.push('_');
-            } else if (ts.isBindingElement(el)) {
-                variableStatement.deconstructNames.push((el.name as ts.Identifier).text);
+            // a hole (`[, b]`) is a binding element without a name
+            if (ts.isBindingElement(el)) {
+                variableStatement.deconstructNames.push(el.name ? (el.name as ts.Identifier).text : '_');
             }
         }
 
         if (s.initializer) {
-            const type = state.context.typeChecker.getTypeAtLocation(s);
+            const type = state.context.types.getTypeAtLocation(s);
             state.declarationOrAssignmentTypeStack.push(type);
             variableStatement.initializer = state.visitExpression(variableStatement, s.initializer) ?? undefined;
             state.declarationOrAssignmentTypeStack.pop();
@@ -503,7 +502,7 @@ export function visitCaseClause(
     }
     // enum member labels on a numeric switch value compare as numbers
     if (
-        state.context.isEnum(state.context.typeChecker.getTypeAtLocation(s.expression)) &&
+        state.context.isEnum(state.context.types.getTypeAtLocation(s.expression)) &&
         state.context.isDeclaredAsNumber((parent.tsNode as ts.SwitchStatement).expression)
     ) {
         caseClause.expression = NumericConversion.enumToNumber(state, caseClause.expression);

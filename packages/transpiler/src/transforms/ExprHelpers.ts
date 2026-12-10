@@ -1,8 +1,8 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import type * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { createLazyTypeRef } from '../TransformerHelpers';
+import * as ts from '../typescript';
 
 export const _bitwiseAssignmentOperators = new Map<ts.SyntaxKind, string>([
     [ts.SyntaxKind.BarBarEqualsToken, '||'],
@@ -16,7 +16,7 @@ export const _bitwiseAssignmentOperators = new Map<ts.SyntaxKind, string>([
 ]);
 
 export function wrapIntoCastToTargetType(state: AstTransformer, expression: cs.Expression): cs.Expression {
-    const actualType = state.context.typeChecker.getTypeAtLocation(expression.tsNode!);
+    const actualType = state.context.types.getTypeAtLocation(expression.tsNode!);
     const cast = csf.castExpression(
         expression.parent!,
         createLazyTypeRef(state.context, null, expression.tsNode!, actualType),
@@ -181,8 +181,11 @@ export function getDeclarationOrAssignmentType(state: AstTransformer): ts.Type |
 }
 
 export function isEnumFromOrToString(state: AstTransformer, expression: ts.ElementAccessExpression): boolean {
-    const enumType = state.context.typeChecker.getTypeAtLocation(expression.expression);
-    return !!(enumType?.symbol && enumType.symbol.flags & ts.SymbolFlags.RegularEnum);
+    const enumType = state.context.types.getTypeAtLocation(expression.expression);
+    return !!(
+        state.context.types.getSymbolOfType(enumType) &&
+        state.context.types.getSymbolOfType(enumType).flags & ts.SymbolFlags.RegularEnum
+    );
 }
 
 export function isBind(_state: AstTransformer, expression: ts.CallExpression) {

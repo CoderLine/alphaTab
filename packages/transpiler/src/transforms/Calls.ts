@@ -1,4 +1,3 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
@@ -8,6 +7,7 @@ import { NumericKindAnalysis } from '../numeric/NumericKindAnalysis';
 import { NumericTypeNodes } from '../numeric/NumericTypeNodes';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import * as ts from '../typescript';
 import {
     buildNumberFromString,
     getDeclarationOrAssignmentType,
@@ -28,7 +28,7 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
     if (ts.isIdentifier(expression.expression) && expression.arguments.length === 1) {
         switch (expression.expression.text) {
             case 'String': {
-                const stringArgType = state.context.typeChecker.getTypeAtLocation(expression.arguments[0]);
+                const stringArgType = state.context.types.getTypeAtLocation(expression.arguments[0]);
                 const tempParent = { parent: parent, nodeType: cs.SyntaxKind.ParenthesizedExpression } as cs.Node;
                 const stringValue = state.visitExpression(tempParent, expression.arguments[0]);
                 if (!stringValue) {
@@ -67,7 +67,7 @@ export function visitCallExpression(state: AstTransformer, parent: cs.Node, expr
                 bigIntCastExpression.expression = bigIntValue;
                 return bigIntCastExpression;
             case 'Number':
-                const numberArgType = state.context.typeChecker.getTypeAtLocation(expression.arguments[0]);
+                const numberArgType = state.context.types.getTypeAtLocation(expression.arguments[0]);
                 if ((numberArgType.flags & ts.TypeFlags.StringLike) !== 0) {
                     return buildNumberFromString(state, parent, expression);
                 }
@@ -163,30 +163,30 @@ export function getNarrowingFilterTypes(
     ) {
         return undefined;
     }
-    const checker = state.context.typeChecker;
-    const receiverType = checker.getNonNullableType(checker.getTypeAtLocation(expression.expression.expression));
-    if (!checker.isArrayType(receiverType)) {
+    const types = state.context.types;
+    const receiverType = types.getNonNullableType(types.getTypeAtLocation(expression.expression.expression));
+    if (!types.isArrayType(receiverType)) {
         return undefined;
     }
-    const signature = checker.getResolvedSignature(expression);
+    const signature = types.getResolvedSignature(expression);
     if (!signature) {
         return undefined;
     }
-    const resultType = checker.getReturnTypeOfSignature(signature);
-    if (!checker.isArrayType(resultType)) {
+    const resultType = types.getReturnTypeOfSignature(signature);
+    if (!types.isArrayType(resultType)) {
         return undefined;
     }
-    const source = checker.getTypeArguments(receiverType as ts.TypeReference)[0];
-    const narrowed = checker.getTypeArguments(resultType as ts.TypeReference)[0];
+    const source = types.getTypeArguments(receiverType as ts.TypeReference)[0];
+    const narrowed = types.getTypeArguments(resultType as ts.TypeReference)[0];
     // nullability-only narrowing (`x => x !== null`) needs no cast
-    if (!source || !narrowed || source === narrowed || checker.getNonNullableType(source) === narrowed) {
+    if (!source || !narrowed || source === narrowed || types.getNonNullableType(source) === narrowed) {
         return undefined;
     }
     // a wider target (`const all: Base[] = xs.filter(isDerived)`) keeps the source element type
-    const contextualType = checker.getContextualType(expression);
+    const contextualType = types.getContextualType(expression);
     if (contextualType) {
-        const target = checker.getNonNullableType(contextualType);
-        if (!checker.isArrayType(target) || checker.getTypeArguments(target as ts.TypeReference)[0] !== narrowed) {
+        const target = types.getNonNullableType(contextualType);
+        if (!types.isArrayType(target) || types.getTypeArguments(target as ts.TypeReference)[0] !== narrowed) {
             return undefined;
         }
     }
@@ -216,13 +216,13 @@ export function getFamilyMapTypes(
     ) {
         return undefined;
     }
-    const checker = state.context.typeChecker;
-    const receiverType = checker.getNonNullableType(checker.getTypeAtLocation(expression.expression.expression));
-    if (!checker.isArrayType(receiverType) || !NumericTypeNodes.containsFamilyType(checker, callback.type)) {
+    const types = state.context.types;
+    const receiverType = types.getNonNullableType(types.getTypeAtLocation(expression.expression.expression));
+    if (!types.isArrayType(receiverType) || !NumericTypeNodes.containsFamilyType(types, callback.type)) {
         return undefined;
     }
     const parameter = callback.parameters[0];
-    const signature = checker.getSignatureFromDeclaration(callback);
+    const signature = types.getSignatureFromDeclaration(callback);
     if (!signature) {
         return undefined;
     }
@@ -231,11 +231,11 @@ export function getFamilyMapTypes(
             state.context,
             null,
             parameter,
-            checker.getTypeAtLocation(parameter),
+            types.getTypeAtLocation(parameter),
             undefined,
             state.context.numericKinds.writtenTypeNodeOf(parameter)
         ),
-        result: createLazyTypeRef(state.context, null, callback.type, checker.getReturnTypeOfSignature(signature))
+        result: createLazyTypeRef(state.context, null, callback.type, types.getReturnTypeOfSignature(signature))
     };
 }
 
@@ -248,17 +248,17 @@ export function getPromiseRejectResultType(state: AstTransformer, expression: ts
         expression.typeArguments ||
         !ts.isPropertyAccessExpression(expression.expression) ||
         expression.expression.name.text !== 'reject' ||
-        !state.context.globals.isPromise(state.context.typeChecker.getTypeAtLocation(expression))
+        !state.context.globals.isPromise(state.context.types.getTypeAtLocation(expression))
     ) {
         return undefined;
     }
-    const checker = state.context.typeChecker;
-    const receiver = checker.getSymbolAtLocation(expression.expression.expression);
+    const types = state.context.types;
+    const receiver = types.getSymbolAtLocation(expression.expression.expression);
     if (receiver?.name !== 'Promise') {
         return undefined;
     }
-    const resultType = checker.getTypeAtLocation(expression) as ts.TypeReference;
-    const valueType = checker.getTypeArguments(resultType)[0];
+    const resultType = types.getTypeAtLocation(expression) as ts.TypeReference;
+    const valueType = types.getTypeArguments(resultType)[0];
     if (!valueType || valueType.flags & (ts.TypeFlags.Never | ts.TypeFlags.Any | ts.TypeFlags.Unknown)) {
         return undefined;
     }
@@ -266,13 +266,13 @@ export function getPromiseRejectResultType(state: AstTransformer, expression: ts
 }
 
 export function visitNewExpression(state: AstTransformer, parent: cs.Node, expression: ts.NewExpression) {
-    const symbol = state.context.typeChecker.getSymbolAtLocation(expression.expression);
+    const symbol = state.context.types.getSymbolAtLocation(expression.expression);
     let type: ts.Type | undefined = undefined;
     if (symbol) {
-        type = state.context.typeChecker.getTypeOfSymbolAtLocation(symbol, expression.expression) ?? null;
+        type = state.context.types.getTypeOfSymbolAtLocation(symbol, expression.expression) ?? null;
     }
 
-    if (type?.symbol?.name === 'PromiseConstructor') {
+    if (state.context.types.getSymbolOfType(type)?.name === 'PromiseConstructor') {
         const invocation = csf.invocation(parent, {} as cs.Identifier, [], expression);
 
         invocation.expression = makeMemberAccess(
@@ -321,12 +321,15 @@ export function visitNewExpression(state: AstTransformer, parent: cs.Node, expre
             csType.typeArguments!.push(createLazyTypeRef(state.context, newExpression, a));
         }
     } else {
-        const typeAtLocation = state.context.typeChecker.getTypeAtLocation(expression) as ts.TypeReference;
-        if (typeAtLocation.typeArguments && typeAtLocation.typeArguments.length > 0) {
+        const typeAtLocation = state.context.types.getTypeAtLocation(expression) as ts.TypeReference;
+        const typeArgumentsAtLocation = state.context.types.getReferenceTypeArguments(typeAtLocation);
+        if (typeArgumentsAtLocation && typeArgumentsAtLocation.length > 0) {
             const declarationOrAssignmentType = getDeclarationOrAssignmentType(state);
-            const actualTypeArguments = (declarationOrAssignmentType as ts.TypeReference)?.typeArguments;
+            const actualTypeArguments = state.context.types.getReferenceTypeArguments(
+                declarationOrAssignmentType as ts.TypeReference
+            );
             // we have some inferred type arguments here
-            if (actualTypeArguments && actualTypeArguments.length === typeAtLocation.typeArguments.length) {
+            if (actualTypeArguments && actualTypeArguments.length === typeArgumentsAtLocation.length) {
                 csType.typeArguments = [];
                 for (const a of actualTypeArguments) {
                     csType.typeArguments!.push(
@@ -355,7 +358,12 @@ export function visitNewExpression(state: AstTransformer, parent: cs.Node, expre
         }
     }
 
-    if (type && type.symbol && type.symbol.name === 'ArrayConstructor' && newExpression.arguments.length === 1) {
+    if (
+        type &&
+        state.context.types.getSymbolOfType(type) &&
+        state.context.types.getSymbolOfType(type).name === 'ArrayConstructor' &&
+        newExpression.arguments.length === 1
+    ) {
         newExpression.arguments[0] = NumericConversion.toArrayLength(state, newExpression.arguments[0]);
     }
 
@@ -367,7 +375,7 @@ export function visitPropertyAccessExpression(
     parent: cs.Node,
     expression: ts.PropertyAccessExpression
 ) {
-    const tsSymbol = state.context.typeChecker.getSymbolAtLocation(expression);
+    const tsSymbol = state.context.types.getSymbolAtLocation(expression);
 
     // check if member is delegated
     const delegation = state.context.getDelegatedName(tsSymbol);
@@ -404,17 +412,17 @@ export function visitPropertyAccessExpression(
     }
 
     if (memberAccess.tsSymbol) {
-        let parentSymbol = (memberAccess.tsSymbol as any).parent as ts.Symbol | undefined;
+        let parentSymbol = state.context.types.getParentOfSymbol(memberAccess.tsSymbol);
         if (!parentSymbol) {
-            const propertyDeclaration = memberAccess.tsSymbol.declarations?.find(
-                d => ts.isPropertyDeclaration(d) || ts.isPropertySignature(d)
-            );
+            const propertyDeclaration = state.context.types
+                .getDeclarations(memberAccess.tsSymbol)
+                ?.find(d => ts.isPropertyDeclaration(d) || ts.isPropertySignatureDeclaration(d));
             if (propertyDeclaration) {
                 parentSymbol =
                     propertyDeclaration.parent &&
                     (ts.isClassLike(propertyDeclaration.parent) ||
                         ts.isInterfaceDeclaration(propertyDeclaration.parent))
-                        ? state.context.typeChecker.getSymbolAtLocation(propertyDeclaration.parent.name!)
+                        ? state.context.types.getSymbolAtLocation(propertyDeclaration.parent.name!)
                         : undefined;
             }
         }
@@ -467,9 +475,9 @@ export function visitElementAccessExpression(
     // Enum[enumValue] => value.toString()
     // Enum[string] => TypeHelper.parseEnum<Type>(value, Type)
     if (isEnumFromOrToString(state, expression)) {
-        const elementType = state.context.typeChecker.getTypeAtLocation(expression);
+        const elementType = state.context.types.getTypeAtLocation(expression);
 
-        if (elementType === state.context.typeChecker.getStringType()) {
+        if (elementType === state.context.types.getStringType()) {
             const callExpr = csf.invocation(parent, {} as cs.Expression, [], expression);
 
             const memberAccess = csf.memberAccess(
@@ -497,9 +505,15 @@ export function visitElementAccessExpression(
             state.context.toMethodNameCase('parseEnum')
         );
 
-        const enumType = state.context.typeChecker.getTypeAtLocation(expression.expression);
+        const enumType = state.context.types.getTypeAtLocation(expression.expression);
         callExpr.typeArguments = [
-            createLazyTypeRef(state.context, callExpr, expression.argumentExpression, enumType, enumType.symbol)
+            createLazyTypeRef(
+                state.context,
+                callExpr,
+                expression.argumentExpression,
+                enumType,
+                state.context.types.getSymbolOfType(enumType)
+            )
         ];
 
         const typeOf: cs.TypeOfExpression = {
@@ -511,7 +525,7 @@ export function visitElementAccessExpression(
             typeOf,
             expression.argumentExpression,
             enumType,
-            enumType.symbol
+            state.context.types.getSymbolOfType(enumType)
         );
 
         callExpr.arguments = [state.visitExpression(callExpr, expression.argumentExpression)!, typeOf];
@@ -519,7 +533,7 @@ export function visitElementAccessExpression(
         return callExpr;
     }
 
-    const argumentSymbol = state.context.typeChecker.getSymbolAtLocation(expression.argumentExpression);
+    const argumentSymbol = state.context.types.getSymbolAtLocation(expression.argumentExpression);
     const elementAccessMethod = argumentSymbol ? state.context.getNameFromSymbol(argumentSymbol) : '';
     if (elementAccessMethod) {
         const memberAccess = csf.memberAccess(
@@ -561,17 +575,21 @@ export function visitElementAccessExpression(
         return null;
     }
 
-    const symbol = state.context.typeChecker.getSymbolAtLocation(expression.expression);
+    const symbol = state.context.types.getSymbolAtLocation(expression.expression);
     const isArrayTupleAccessor = state.context.isSymbolArrayTupleInstance(expression.expression);
     let type = symbol
-        ? state.context.typeChecker.getTypeOfSymbolAtLocation(symbol!, expression.expression)
-        : state.context.typeChecker.getTypeAtLocation(expression.expression);
+        ? state.context.types.getTypeOfSymbolAtLocation(symbol!, expression.expression)
+        : state.context.types.getTypeAtLocation(expression.expression);
     if (type) {
-        type = state.context.typeChecker.getNonNullableType(type);
+        type = state.context.types.getNonNullableType(type);
     }
     const isArrayAccessor =
         (!isArrayTupleAccessor && !symbol) ||
-        (type && type.symbol && !!type.symbol.members?.has(ts.escapeLeadingUnderscores('slice')));
+        (type &&
+            state.context.types.getSymbolOfType(type) &&
+            !!state.context.types
+                .getMembersOfSymbol(state.context.types.getSymbolOfType(type))
+                ?.has(ts.escapeLeadingUnderscores('slice')));
 
     const forceCast = false;
     if (isArrayAccessor) {
@@ -618,7 +636,7 @@ export function visitIdentifier(state: AstTransformer, parent: cs.Node, expressi
     }
 
     const identifier = csf.identifier(parent, '', expression);
-    identifier.tsSymbol = state.context.typeChecker.getSymbolAtLocation(expression);
+    identifier.tsSymbol = state.context.types.getSymbolAtLocation(expression);
 
     identifier.text = expression.text;
 
@@ -685,11 +703,11 @@ function _isBuiltinClassPassedAsValue(state: AstTransformer, expression: ts.Iden
     if ((symbol.flags & ts.SymbolFlags.Interface) === 0 || (symbol.flags & ts.SymbolFlags.Variable) === 0) {
         return false;
     }
-    return !!symbol.declarations?.every(d => state.context.isDeclaredInDefaultLibrary(d));
+    return !!state.context.types.getDeclarations(symbol)?.every(d => state.context.isDeclaredInDefaultLibrary(d));
 }
 
 function _isTypeShapedAlias(state: AstTransformer, symbol: ts.Symbol): boolean {
-    const aliased = state.context.typeChecker.getAliasedSymbol(symbol);
+    const aliased = state.context.types.getAliasedSymbol(symbol);
     return (
         (aliased.flags &
             (ts.SymbolFlags.Class | ts.SymbolFlags.Enum | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) !==

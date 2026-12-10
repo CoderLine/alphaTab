@@ -1,9 +1,9 @@
-import type * as ts from '@typescript/typescript6';
 import { makeTypeName, toIdentifier, toPascalCase } from '../casing';
 import type EmitterContextBase from '../EmitterContextBase';
 import type * as cs from '../ir/Ir';
 import type { TargetStrategy } from '../TargetStrategy';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import type * as ts from '../typescript';
 import type KotlinEmitterContext from './KotlinEmitterContext';
 
 /**
@@ -115,7 +115,7 @@ export default class KotlinTargetStrategy implements TargetStrategy {
     }
 
     public getNameFromSymbol(symbol: ts.Symbol): string {
-        const parent = 'parent' in symbol ? (symbol.parent as ts.Symbol) : undefined;
+        const parent = this._ctx.types.getParentOfSymbol(symbol);
 
         if (symbol.name === 'dispose' && (!parent || parent.name === 'SymbolConstructor')) {
             return 'close';

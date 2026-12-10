@@ -1,10 +1,10 @@
-import ts from '@typescript/typescript6';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { NumericConversion } from '../numeric/NumericConversion';
 import { createLazyTypeRef, tryCreateEnumAccess } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import * as ts from '../typescript';
 import { makeMemberAccess, wrapIntoCastToTargetType } from './ExprHelpers';
 
 export function visitNullLiteral(_state: AstTransformer, parent: cs.Node, expression: ts.NullLiteral) {
@@ -27,7 +27,7 @@ export function visitNumericLiteral(state: AstTransformer, parent: cs.Node, expr
     }
 
     // smartcast to enum
-    const type = state.context.typeChecker.getContextualType(expression);
+    const type = state.context.types.getContextualType(expression);
     if (type && state.context.isEnum(type)) {
         const enumAccess = tryCreateEnumAccess(state.context, parent, type, expression);
         if (enumAccess) {
@@ -127,8 +127,8 @@ export function visitArrayLiteralExpression(
     parent: cs.Node,
     expression: ts.ArrayLiteralExpression
 ): cs.Expression {
-    const type = state.context.typeChecker.getTypeAtLocation(expression);
-    if (state.context.typeChecker.isTupleType(type)) {
+    const type = state.context.types.getTypeAtLocation(expression);
+    if (state.context.types.isTupleType(type)) {
         // deconstruction
         // [x, y] = expression
         if (
@@ -161,41 +161,40 @@ export function visitArrayLiteralExpression(
 
         csExpr.type = state.context.makeArrayTupleType(csExpr, []);
 
-        let tupleType = state.context.typeChecker.getContextualType(expression);
-        let typeArgs = tupleType
-            ? state.context.typeChecker.getTypeArguments(tupleType as ts.TypeReference)
-            : undefined;
+        let tupleType = state.context.types.getContextualType(expression);
+        let typeArgs = tupleType ? state.context.types.getTypeArguments(tupleType as ts.TypeReference) : undefined;
         let isAliasedTuple = false;
 
         if (!typeArgs || typeArgs.length !== expression.elements.length) {
             // x ? [tuple, type] : undefined
             if (ts.isConditionalExpression(expression.parent)) {
-                const parentContextualType = state.context.typeChecker.getContextualType(expression.parent);
+                const parentContextualType = state.context.types.getContextualType(expression.parent);
                 const parentType = parentContextualType
-                    ? state.context.typeChecker.getNonNullableType(parentContextualType)
+                    ? state.context.types.getNonNullableType(parentContextualType)
                     : undefined;
 
-                if (parentType && state.context.typeChecker.isTupleType(parentType)) {
+                if (parentType && state.context.types.isTupleType(parentType)) {
                     tupleType = parentType;
-                    typeArgs = state.context.typeChecker.getTypeArguments(tupleType as ts.TypeReference);
+                    typeArgs = state.context.types.getTypeArguments(tupleType as ts.TypeReference);
                 }
             } else if (ts.isArrayLiteralExpression(expression.parent)) {
                 // array of arraytuples, use the exact type declared
-                const parentContextualType = state.context.typeChecker.getContextualType(expression.parent);
+                const parentContextualType = state.context.types.getContextualType(expression.parent);
                 if (
-                    parentContextualType?.symbol.name === TsBuiltin.Array &&
-                    !state.context.typeChecker.isTupleType(parentContextualType)
+                    parentContextualType &&
+                    state.context.types.getSymbolOfType(parentContextualType)?.name === TsBuiltin.Array &&
+                    !state.context.types.isTupleType(parentContextualType)
                 ) {
                     const elementTypeCandidates = [
-                        state.context.typeChecker.getTypeArguments(parentContextualType as ts.TypeReference)![0]
+                        state.context.types.getTypeArguments(parentContextualType as ts.TypeReference)![0]
                     ];
-                    elementTypeCandidates.push(state.context.typeChecker.getNonNullableType(elementTypeCandidates[0]));
+                    elementTypeCandidates.push(state.context.types.getNonNullableType(elementTypeCandidates[0]));
                     for (const t of elementTypeCandidates) {
-                        if (state.context.typeChecker.isTupleType(t)) {
+                        if (state.context.types.isTupleType(t)) {
                             tupleType = t;
-                            typeArgs = state.context.typeChecker.getTypeArguments(tupleType as ts.TypeReference);
+                            typeArgs = state.context.types.getTypeArguments(tupleType as ts.TypeReference);
                             break;
-                        } else if (t.aliasSymbol) {
+                        } else if (state.context.types.getAliasSymbol(t)) {
                             tupleType = t;
                             typeArgs = [];
                             isAliasedTuple = true;
@@ -211,7 +210,7 @@ export function visitArrayLiteralExpression(
         } else {
             if (!typeArgs || typeArgs.length !== expression.elements.length) {
                 tupleType = type;
-                typeArgs = state.context.typeChecker.getTypeArguments(tupleType as ts.TypeReference);
+                typeArgs = state.context.types.getTypeArguments(tupleType as ts.TypeReference);
             }
 
             (csExpr.type as cs.ArrayTupleNode).types = typeArgs!.map((p, i) =>
@@ -242,8 +241,12 @@ export function visitArrayLiteralExpression(
         values: []
     } as cs.ArrayCreationExpression;
 
-    const contextual = state.context.typeChecker.getContextualType(expression);
-    if (!contextual || !contextual.symbol || contextual.symbol.name !== TsBuiltin.Iterable) {
+    const contextual = state.context.types.getContextualType(expression);
+    if (
+        !contextual ||
+        !state.context.types.getSymbolOfType(contextual) ||
+        state.context.types.getSymbolOfType(contextual).name !== TsBuiltin.Iterable
+    ) {
         csExpr.type = createLazyTypeRef(
             state.context,
             csExpr,
@@ -270,5 +273,8 @@ export function isSetInitializer(state: AstTransformer, expression: ts.ArrayLite
         return false;
     }
 
-    return state.context.typeChecker.getTypeAtLocation(expression.parent).symbol.name === TsBuiltin.Set;
+    return (
+        state.context.types.getSymbolOfType(state.context.types.getTypeAtLocation(expression.parent)).name ===
+        TsBuiltin.Set
+    );
 }
