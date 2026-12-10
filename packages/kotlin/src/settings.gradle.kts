@@ -23,3 +23,4 @@ rootProject.name = "alphaTab"
 include(":core")
 include(":android")
 include(":compose")
+include(":sample")
