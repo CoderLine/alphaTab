@@ -1,14 +1,16 @@
+import { SyncPointMath } from '@coderline/alphasynth/player/SyncPointMath';
 import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { Logger } from '@coderline/alphatab/Logger';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
+import { BeatTickLookup } from '@coderline/alphatab/midi/BeatTickLookup';
 import { MasterBarTickLookup, MasterBarTickLookupTempoChange } from '@coderline/alphatab/midi/MasterBarTickLookup';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import {
     MidiTickLookup,
-    type MidiTickLookupFindBeatResult,
+    MidiTickLookupFindBeatResult,
     MidiTickLookupFindBeatResultCursorMode
 } from '@coderline/alphatab/midi/MidiTickLookup';
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
@@ -23,8 +25,15 @@ import { Track } from '@coderline/alphatab/model/Track';
 import { Voice } from '@coderline/alphatab/model/Voice';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
+import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
-import { type FlatMidiEvent, FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
+import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
+import {
+    type FlatMidiEvent,
+    FlatMidiEventGenerator,
+    FlatNoteEvent,
+    FlatTempoEvent
+} from 'test/audio/FlatMidiEventGenerator';
 import { TestPlatform } from 'test/TestPlatform';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
@@ -1527,5 +1536,371 @@ describe('MidiTickLookupTest', () => {
                 expect(api.playbackRange!.endTick).toBe(nextNoteEnd - playbackRangePadding);
             }
         }
+    });
+});
+
+describe('MidiTickLookupTimeTests', () => {
+    function generate(score: Score): MidiFileGenerator {
+        const generator = new MidiFileGenerator(score, new Settings(), new FlatMidiEventGenerator());
+        generator.generate();
+        return generator;
+    }
+
+    async function loadScore(file: string): Promise<Score> {
+        const buffer = await TestPlatform.loadFile(file);
+        return ScoreLoader.loadScoreFromBytes(buffer, new Settings());
+    }
+
+    /**
+     * The song time of a tick read from the tempo events of the generated MIDI file.
+     */
+    function songTimeOfTick(handler: FlatMidiEventGenerator, tick: number): number {
+        let time = 0;
+        let previousTick = 0;
+        let tempo = 120;
+        for (const e of handler.midiEvents) {
+            if (e instanceof FlatTempoEvent) {
+                const tempoEvent = e as FlatTempoEvent;
+                if (tempoEvent.tick >= tick) {
+                    break;
+                }
+                time += MidiUtils.ticksToMillis(tempoEvent.tick - previousTick, tempo);
+                previousTick = tempoEvent.tick;
+                tempo = tempoEvent.tempo;
+            }
+        }
+        return time + MidiUtils.ticksToMillis(tick - previousTick, tempo);
+    }
+
+    /** Some ticks spread over the song, before and after it, including fractional ones. */
+    function sampleTicks(lookup: MidiTickLookup): number[] {
+        const end = lookup.masterBars[lookup.masterBars.length - 1].end;
+        const ticks: number[] = [-960, -0.5, end + 0.25, end + 1920];
+        for (let i = 0; i < 200; i++) {
+            ticks.push(((i * 7919.37) % end) + (i % 3) * 0.125);
+        }
+        return ticks;
+    }
+
+    it('song-times-tempo-changes', async () => {
+        const score = await loadScore('test-data/visual-tests/effects-and-annotations/beat-tempo-change.gp');
+        const handler = new FlatMidiEventGenerator();
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+        const lookup = generator.tickLookup;
+
+        for (const bar of lookup.masterBars) {
+            expect(bar.startTime).toBeCloseTo(songTimeOfTick(handler, bar.start), 9);
+            expect(bar.endTime).toBeCloseTo(songTimeOfTick(handler, bar.end), 9);
+            expect(bar.startSyncTime).toBe(bar.startTime);
+            expect(bar.endSyncTime).toBe(bar.endTime);
+            for (const change of bar.tempoChanges) {
+                expect(lookup.tickToTime(change.tick)).toBeCloseTo(songTimeOfTick(handler, change.tick), 9);
+            }
+            let beat = bar.firstBeat;
+            while (beat != null) {
+                // slices are relative to their bar, in ticks and times
+                expect(bar.startTime + beat.startTime).toBeCloseTo(songTimeOfTick(handler, bar.start + beat.start), 9);
+                expect(bar.startTime + beat.endTime).toBeCloseTo(songTimeOfTick(handler, bar.start + beat.end), 9);
+                beat = beat.nextBeat;
+            }
+        }
+
+        // bar 0: two quarters at 120 BPM, two at 60 BPM
+        expect(lookup.masterBars[1].startTime).toBeCloseTo(3000, 9);
+        // bar 1 at 100 BPM, the 3rd quarter (tick 5760) is split by the change to 120 BPM at tick 6288
+        const split = lookup.findBeat(new Set<number>([0]), 5760)!;
+        expect(split.masterBar.startTime + split.beatLookup.startTime).toBeCloseTo(4200, 9);
+        expect(split.beatLookup.startTime).toBeCloseTo(1200, 9);
+        expect(lookup.tickToTime(6288)).toBeCloseTo(4530, 9);
+        expect(split.beatLookup.endTime).toBeCloseTo(1755, 9);
+        expect(split.duration).toBeCloseTo(555, 9);
+    });
+
+    it('tick-time-round-trip', async () => {
+        const score = await loadScore('test-data/visual-tests/effects-and-annotations/beat-tempo-change.gp');
+        const lookup = generate(score).tickLookup;
+
+        const anchors: number[] = [];
+        for (const bar of lookup.masterBars) {
+            anchors.push(bar.start);
+            for (const change of bar.tempoChanges) {
+                anchors.push(change.tick);
+            }
+        }
+        anchors.push(lookup.masterBars[lookup.masterBars.length - 1].end);
+
+        for (const tick of anchors) {
+            expect(lookup.timeToTick(lookup.tickToTime(tick))).toBe(tick);
+            expect(lookup.timeToTick(lookup.tickToTime(tick, true), true)).toBe(tick);
+        }
+        for (const tick of sampleTicks(lookup)) {
+            expect(lookup.timeToTick(lookup.tickToTime(tick))).toBeCloseTo(tick, 6);
+            expect(lookup.tickToTime(tick, true)).toBe(lookup.tickToTime(tick));
+        }
+
+        // outside the song the first and last tempo continue (120 and 121 BPM)
+        const end = lookup.masterBars[lookup.masterBars.length - 1].end;
+        expect(lookup.tickToTime(-960)).toBeCloseTo(-500, 9);
+        expect(lookup.timeToTick(-500)).toBeCloseTo(-960, 9);
+        expect(lookup.tickToTime(end + 960)).toBeCloseTo(lookup.tickToTime(end) + 60000 / 121, 9);
+        expect(lookup.timeToTick(lookup.tickToTime(end) + 60000 / 121)).toBeCloseTo(end + 960, 6);
+    });
+
+    it('repeats-first-occurrence', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\tempo 120
+            .
+            \\ro C4.4*4 | \\rc 2 C4.4 C4.4 C4.4 {tempo 60} C4.4 | C4.4*4
+        `);
+        const lookup = generate(score).tickLookup;
+
+        expect(lookup.masterBars.map(b => b.masterBar.index).join(',')).toBe('0,1,0,1,2');
+        // 2000 ms per bar at 120 BPM, the 2nd half of bar 1 and bar 2 at 60 BPM, bar 0 sets 120 BPM again
+        expect(lookup.masterBars.map(b => b.startTime).join(',')).toBe('0,2000,5000,7000,10000');
+        expect(lookup.masterBars[4].endTime).toBe(14000);
+
+        let previousEnd = -1;
+        for (const bar of lookup.masterBars) {
+            expect(bar.startTime).toBeGreaterThanOrEqual(previousEnd);
+            let slice = bar.firstBeat;
+            while (slice != null) {
+                expect(bar.startTime + slice.startTime).toBeGreaterThanOrEqual(previousEnd);
+                expect(slice.endTime).toBeGreaterThan(slice.startTime);
+                previousEnd = bar.startTime + slice.endTime;
+                slice = slice.nextBeat;
+            }
+            expect(bar.endTime).toBe(previousEnd);
+        }
+
+        expect(lookup.getMasterBarStartTime(score.masterBars[0])).toBe(0);
+        expect(lookup.getMasterBarStartTime(score.masterBars[1])).toBe(2000);
+        expect(lookup.getMasterBarStartTime(score.masterBars[1], true)).toBe(2000);
+        const beat = score.tracks[0].staves[0].bars[1].voices[0].beats[3];
+        expect(lookup.getBeatStartTime(beat)).toBe(4000);
+        expect(lookup.getBeatStartTime(beat)).toBe(
+            lookup.masterBars[1].startTime + lookup.masterBars[1].lastBeat!.startTime
+        );
+        expect(lookup.masterBars[3].lastBeat!.startTime).toBe(9000 - 7000);
+    });
+
+    it('multi-bar-rest-duration-tempo-change', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\tempo 120
+            .
+            \\track { multiBarRest }
+            C4.4*4 | r | \\tempo 60 r | r | C4.4*4
+        `);
+        const lookup = generate(score).tickLookup;
+        // the layout ends a multi-bar rest at a tempo change, a custom grouping may span it
+        const multiBarRestInfo = new Map<number, number[]>();
+        multiBarRestInfo.set(1, [2, 3]);
+        lookup.multiBarRestInfo = multiBarRestInfo;
+
+        const rest = lookup.findBeat(new Set<number>([0]), 3840)!;
+        expect(rest.masterBar.masterBar.index).toBe(1);
+        expect(rest.tickDuration).toBe(3 * 3840);
+        // one bar at 120 BPM and two at 60 BPM
+        expect(rest.duration).toBe(2000 + 2 * 4000);
+    });
+
+    function expectMediaTimes(lookup: MidiTickLookup, syncPoints: BackingTrackSyncPoint[]) {
+        const points = SynthMidiConverter.convertSyncPoints(syncPoints);
+        const expectSyncTime = (tick: number, actual: number) => {
+            const expected = SyncPointMath.synthTimeToSyncTimeMs(points, lookup.tickToTime(tick), 0, 0);
+            expect(actual, `tick ${tick}`).toBeCloseTo(expected, 6);
+        };
+        for (const bar of lookup.masterBars) {
+            expectSyncTime(bar.start, bar.startSyncTime);
+            expectSyncTime(bar.end, bar.endSyncTime);
+            let beat = bar.firstBeat;
+            while (beat != null) {
+                expectSyncTime(bar.start + beat.start, bar.startSyncTime + beat.startSyncTime);
+                expectSyncTime(bar.start + beat.start, lookup.tickToTime(bar.start + beat.start, true));
+                expectSyncTime(bar.start + beat.end, bar.startSyncTime + beat.endSyncTime);
+                beat = beat.nextBeat;
+            }
+        }
+        for (const tick of sampleTicks(lookup)) {
+            if (tick >= 0) {
+                expectSyncTime(tick, lookup.tickToTime(tick, true));
+            }
+            expect(lookup.timeToTick(lookup.tickToTime(tick, true), true)).toBeCloseTo(tick, 6);
+        }
+    }
+
+    it('media-times-sync-point-file', async () => {
+        const score = await loadScore('test-data/audio/syncpoints-testfile.gp');
+        const generator = generate(score);
+        expect(generator.syncPoints.length).toBeGreaterThan(2);
+        expectMediaTimes(generator.tickLookup, generator.syncPoints);
+    });
+
+    it('media-times-sync-points-within-bar', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\tempo 120
+            .
+            C4.4*4 | C4.8*8 | C4.4 C4.4 {tempo 90} C4.4*2 | C4.4*4
+            .
+            \\sync 0 0 500
+            \\sync 1 0 2800 0.25
+            \\sync 1 0 3400 0.75
+            \\sync 2 0 4500
+        `);
+        const generator = generate(score);
+        const lookup = generator.tickLookup;
+        expectMediaTimes(lookup, generator.syncPoints);
+
+        // the sync points within bar 1 at ticks 4800 and 6720
+        expect(lookup.tickToTime(4800, true)).toBeCloseTo(2800, 9);
+        expect(lookup.tickToTime(6720, true)).toBeCloseTo(3400, 9);
+        expect(lookup.timeToTick(3100, true)).toBeCloseTo(5760, 9);
+        // bar 1 starts at song time 2000, between media time 500 at song time 0 and 2800 at song time 2500
+        expect(lookup.masterBars[1].startSyncTime).toBeCloseTo(500 + (2000 / 2500) * 2300, 9);
+
+        // without sync points the media time is the song time
+        lookup.updateSyncPoints([]);
+        for (const tick of sampleTicks(lookup)) {
+            expect(lookup.tickToTime(tick, true)).toBe(lookup.tickToTime(tick));
+            expect(lookup.timeToTick(tick, true)).toBe(lookup.timeToTick(tick));
+        }
+        for (const bar of lookup.masterBars) {
+            expect(bar.startSyncTime).toBe(bar.startTime);
+        }
+    });
+
+    function sweepFindBeatAtTime(lookup: MidiTickLookup, respectSyncPoints: boolean) {
+        const tracks = new Set<number>([0]);
+        let tickHint: MidiTickLookupFindBeatResult | null = null;
+        let timeHint: MidiTickLookupFindBeatResult | null = null;
+        for (const bar of lookup.masterBars) {
+            let beat = bar.firstBeat;
+            while (beat != null) {
+                const start = bar.start + beat.start;
+                const ticks = [start, start + 0.001, start + beat.duration / 2, bar.start + beat.end - 0.001];
+                for (const tick of ticks) {
+                    tickHint = lookup.findBeat(tracks, tick, tickHint);
+                    timeHint = lookup.findBeat(
+                        tracks,
+                        lookup.timeToTick(lookup.tickToTime(tick, respectSyncPoints), respectSyncPoints),
+                        timeHint
+                    );
+                    expect(timeHint !== null, `tick ${tick}`).toBe(tickHint !== null);
+                    if (tickHint !== null) {
+                        expect(timeHint!.beat.id, `tick ${tick}`).toBe(tickHint.beat.id);
+                        expect(timeHint!.masterBar, `tick ${tick}`).toBe(tickHint.masterBar);
+                    }
+                }
+                beat = beat.nextBeat;
+            }
+        }
+    }
+
+    /** Every played beat is found again at its start time. */
+    function expectBeatsAtStartTime(score: Score, lookup: MidiTickLookup, respectSyncPoints: boolean) {
+        let found = 0;
+        for (const track of score.tracks) {
+            const tracks = new Set<number>([track.index]);
+            for (const staff of track.staves) {
+                for (const bar of staff.bars) {
+                    for (const voice of bar.voices) {
+                        for (const beat of voice.beats) {
+                            if (!lookup.beatLookup.has(beat.id)) {
+                                continue;
+                            }
+                            const time = lookup.getBeatStartTime(beat, respectSyncPoints);
+                            const tick = lookup.timeToTick(time, respectSyncPoints);
+                            expect(tick, `beat ${beat.id}`).toBe(lookup.getBeatStart(beat));
+                            const result = lookup.findBeat(tracks, tick);
+                            expect(result !== null, `beat ${beat.id}`).toBe(true);
+                            expect(result!.beat.id, `beat ${beat.id}`).toBe(beat.id);
+                            found++;
+                        }
+                    }
+                }
+            }
+        }
+        expect(found).toBeGreaterThan(10);
+    }
+
+    it('find-beat-at-time', async () => {
+        const score = await loadScore('test-data/audio/syncpoints-testfile.gp');
+        const lookup = generate(score).tickLookup;
+        sweepFindBeatAtTime(lookup, false);
+        sweepFindBeatAtTime(lookup, true);
+        expectBeatsAtStartTime(score, lookup, false);
+        expectBeatsAtStartTime(score, lookup, true);
+    });
+
+    it('lead-in-media-intro', () => {
+        const leadInMediaStart = (syncTex: string) => {
+            const score = ScoreLoader.loadAlphaTex(`\\tempo 120 . C4 {gr bb} C4.4*4 | C4.4*4 | C4.4*4 . ${syncTex}`);
+            const lookup = generate(score).tickLookup;
+            expect(lookup.tickShift).toBe(120);
+            return lookup.tickToTime(-120, true);
+        };
+        // the lead-in of 62.5 ms continues the first sync segment (media at the song tempo) back from 1000 ms
+        expect(leadInMediaStart('\\sync 0 0 1000 \\sync 1 0 3000')).toBeCloseTo(937.5, 9);
+        // the media plays bar 0 at half tempo
+        expect(leadInMediaStart('\\sync 0 0 1000 \\sync 1 0 5000')).toBeCloseTo(875, 9);
+        // not before the media start
+        expect(leadInMediaStart('\\sync 0 0 30 \\sync 1 0 2030')).toBe(0);
+        // a first sync point after the first bar start: the lead-in starts the media
+        expect(leadInMediaStart('\\sync 1 0 3000 \\sync 2 0 5000')).toBe(0);
+        // without sync points
+        expect(leadInMediaStart('')).toBe(0);
+    });
+
+    it('time-to-tick-non-finite', () => {
+        const score = ScoreLoader.loadAlphaTex('\\tempo 120 . C4.4*4 | C4.4*4 . \\sync 0 0 1000 \\sync 1 0 4000');
+        const lookup = generate(score).tickLookup;
+        const empty = new MidiTickLookup();
+        for (const flag of [false, true]) {
+            expect(Number.isNaN(lookup.timeToTick(Number.NaN, flag))).toBe(true);
+            expect(lookup.timeToTick(Number.POSITIVE_INFINITY, flag)).toBe(Number.POSITIVE_INFINITY);
+            expect(lookup.timeToTick(-Number.POSITIVE_INFINITY, flag)).toBe(-Number.POSITIVE_INFINITY);
+            expect(Number.isNaN(empty.timeToTick(Number.NaN, flag))).toBe(true);
+            expect(empty.timeToTick(Number.POSITIVE_INFINITY, flag)).toBe(Number.POSITIVE_INFINITY);
+        }
+    });
+
+    it('duration-without-lookup', () => {
+        // a result constructed outside the lookup, as the constructor allowed before the lookup was passed
+        const masterBar = new MasterBarTickLookup();
+        masterBar.masterBar = new MasterBar();
+        masterBar.start = 0;
+        masterBar.end = 3840;
+        masterBar.tempoChanges.push(new MasterBarTickLookupTempoChange(0, 60));
+        masterBar.tempoChanges.push(new MasterBarTickLookupTempoChange(1920, 120));
+
+        const result = new MidiTickLookupFindBeatResult(masterBar);
+        result.beatLookup = new BeatTickLookup(0, 960);
+        result.tickDuration = 960;
+        result.calculateDuration();
+        expect(result.duration).toBe(1000);
+    });
+
+    it('find-beat-at-time-lead-in', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\tempo 100
+            .
+            C4.8 {gr bb} C4.4 C4.8 C4.8 {tempo 70} C4.4 C4.8 |
+            C4.8*3 C4.16 {gr bb} C4.4 C4.8*2 |
+            C4.4 {tempo 133} C4.8 C4.8*5
+            .
+            \\sync 0 0 300
+            \\sync 1 0 3100 0.3
+            \\sync 2 0 5200
+        `);
+        const generator = generate(score);
+        const lookup = generator.tickLookup;
+        expect(lookup.tickShift).toBeGreaterThan(0);
+        sweepFindBeatAtTime(lookup, false);
+        sweepFindBeatAtTime(lookup, true);
+        expectBeatsAtStartTime(score, lookup, false);
+        expectBeatsAtStartTime(score, lookup, true);
+
+        lookup.updateSyncPoints([]);
+        expectBeatsAtStartTime(score, lookup, true);
     });
 });

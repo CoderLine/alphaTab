@@ -49,7 +49,8 @@ export const TransportBar: React.FC = () => {
   const position = useAlphaTabEventValue('playerPositionChanged', (e) => e);
   const currentTime = position?.currentTime ?? 0;
   const safeEnd = position && position.endTime > 0 ? position.endTime : 1;
-  const progress = (currentTime / safeEnd) * 100;
+  // pre-beat grace notes before the first bar play at negative times
+  const progress = (Math.max(0, currentTime) / safeEnd) * 100;
 
   return (
     <div className={styles.transport}>

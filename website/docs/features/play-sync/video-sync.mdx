@@ -118,6 +118,8 @@ api.isMediaEnabled = false;
 
 `seekTo`, `backingTrackDuration` and `updatePosition` use the time of the video in milliseconds. [`api.timePosition`](/docs/reference/api/timeposition), `endTime` and `playerPositionChanged` report the song's own time, at the score tempo and the playback speed, and [`api.tickPosition`](/docs/reference/api/tickposition) the song tick. alphaTab maps between the video time and the song through the sync points; without sync points the video time equals the song time.
 
+The tick cache converts in the same way when you pass `respectSyncPoints` as `true`, for example to place bar markers on the video's timeline: `api.tickCache.getBeatStartTime(beat, true)` is the video time at which the beat is first played, and `api.tickCache.timeToTick(videoTimeMs, true)` the tick at a video time. See [Times of bars and beats](seeking-by-tick-and-time#times-of-bars-and-beats).
+
 ## A constant offset between video and score
 
 alphaTab has no offset setting. When the video is shifted against the score as a whole, for example by an intro before the first bar, or because the player reports its time ahead of the sound you hear, shift the sync points: add the offset in milliseconds to the `millisecondOffset` of every sync point and call [`api.updateSyncPoints()`](/docs/reference/api/updatesyncpoints). A positive offset makes the score happen later in the video. Keep reporting the video's own time to `updatePosition`; the sync points carry the offset.

@@ -7,6 +7,8 @@ import {
     type IExternalMediaHandler,
     type IExternalMediaSynthOutput
 } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
+import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
+import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
@@ -22,7 +24,17 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
      */
     const tex = '\\tempo 120 . C4.4*4 | C4.4*4 | C4.4*4 . \\sync 0 0 1000 \\sync 2 0 5000';
 
-    function createApi(mode: PlayerMode, attach: boolean = true): Promise<PlayerSwitchesTestFixture> {
+    /** {@link tex} with a pre-beat grace note in bar 0: the MIDI file starts 120 ticks (62.5 ms) earlier. */
+    const leadInTex = '\\tempo 120 . C4 {gr bb} C4.4*4 | C4.4*4 | C4.4*4 . \\sync 0 0 1000 \\sync 2 0 5000';
+
+    /** A lead-in of 62.5 ms and a media intro of 1000 ms, the media plays at the song tempo. */
+    const leadInIntroTex = '\\tempo 120 . C4 {gr bb} C4.4*4 | C4.4*4 . \\sync 0 0 1000 \\sync 1 0 3000';
+
+    function createApi(
+        mode: PlayerMode,
+        attach: boolean = true,
+        scoreTex: string = tex
+    ): Promise<PlayerSwitchesTestFixture> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = mode;
@@ -32,7 +44,7 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         const api = new AlphaTabApiBase<unknown>(facade, settings);
         const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
-        api.renderScore(ScoreLoader.loadAlphaTex(tex, settings));
+        api.renderScore(ScoreLoader.loadAlphaTex(scoreTex, settings));
         return rendered.promise.then(() => {
             const fixture = new PlayerSwitchesTestFixture(api);
             if (attach) {
@@ -66,6 +78,201 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
             f.api.destroy();
         });
     });
+
+    /**
+     * The media seek time of a tick and the reported time agree with the tick cache.
+     */
+    function expectTickCacheFollowsPlayer(f: PlayerSwitchesTestFixture, useSyncPoints: boolean) {
+        const tickCache = f.api.tickCache!;
+        for (const speed of [1, 0.5]) {
+            f.api.playbackSpeed = speed;
+            for (const tick of [0, 960, 3840, 5760, 8000, 11000]) {
+                f.api.tickPosition = tick;
+                expect(f.api.tickPosition).toBe(tick);
+                const seekTime = f.handler.seekTimes[f.handler.seekTimes.length - 1];
+                const label = `${useSyncPoints} ${speed} ${tick}`;
+                expect(Math.abs(seekTime - tickCache.tickToTime(tick, true)), label).toBeLessThan(1);
+                expect(Math.abs(tickCache.tickToTime(tick) - f.api.timePosition * speed), label).toBeLessThan(1);
+                if (!useSyncPoints) {
+                    const leadIn = tickCache.tickToTime(0) - tickCache.tickToTime(-f.api.midiTickShift);
+                    expect(tickCache.tickToTime(tick, true), label).toBeCloseTo(tickCache.tickToTime(tick) + leadIn, 9);
+                }
+            }
+        }
+        f.api.playbackSpeed = 1;
+    }
+
+    function testTickCacheFollowsPlayer(scoreTex: string): Promise<void> {
+        return createApi(PlayerMode.EnabledExternalMedia, true, scoreTex).then(f => {
+            const tickCache = f.api.tickCache!;
+            const masterBar = f.api.score!.masterBars[2];
+            // the media time without sync points starts with the lead-in, like the MIDI file
+            const leadIn = tickCache.tickToTime(0) - tickCache.tickToTime(-f.api.midiTickShift);
+            expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(5000, 6);
+            expectTickCacheFollowsPlayer(f, true);
+
+            f.api.useSyncPoints = false;
+            expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(4000 + leadIn, 6);
+            expectTickCacheFollowsPlayer(f, false);
+
+            f.api.useSyncPoints = true;
+            expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(5000, 6);
+            expectTickCacheFollowsPlayer(f, true);
+
+            masterBar.syncPoints![0].syncPointValue!.millisecondOffset = 6000;
+            f.api.updateSyncPoints();
+            expect(tickCache.getMasterBarStartTime(masterBar, true)).toBeCloseTo(6000, 6);
+            expectTickCacheFollowsPlayer(f, true);
+            f.api.destroy();
+        });
+    }
+
+    it('tick-cache-follows-the-player', () => testTickCacheFollowsPlayer(tex));
+
+    it('tick-cache-follows-the-player-with-lead-in', () => testTickCacheFollowsPlayer(leadInTex));
+
+    /** Seeks every quarter (and the lead-in start) at speeds 1 and 0.5 and compares with the tick cache. */
+    function expectSeeksOnTickCache(f: PlayerSwitchesTestFixture) {
+        const tickCache = f.api.tickCache!;
+        const endTick = tickCache.masterBars[tickCache.masterBars.length - 1].end;
+        const ticks: number[] = [];
+        if (f.api.midiTickShift > 0) {
+            ticks.push(-f.api.midiTickShift);
+        }
+        for (let tick = 0; tick < endTick; tick += 960) {
+            ticks.push(tick);
+        }
+        for (const speed of [1, 0.5]) {
+            f.api.playbackSpeed = speed;
+            for (const tick of ticks) {
+                f.api.tickPosition = tick;
+                const label = `${speed} ${tick}`;
+                expect(f.api.tickPosition, label).toBe(tick);
+                const seekTime = f.handler.seekTimes[f.handler.seekTimes.length - 1];
+                expect(Math.abs(seekTime - tickCache.tickToTime(tick, true)), label).toBeLessThan(1);
+                expect(Math.abs(tickCache.tickToTime(tick) - f.api.timePosition * speed), label).toBeLessThan(1);
+            }
+        }
+        f.api.playbackSpeed = 1;
+    }
+
+    it('tick-cache-follows-the-player-with-tempo-change-after-the-last-sync-point', async () => {
+        // the media plays the whole song 1000 ms later; the song ends at 4000 + 2 * 4000 ms
+        const f = await createApi(
+            PlayerMode.EnabledExternalMedia,
+            true,
+            '\\tempo 120 . C4.4*4 | C4.4*4 | \\tempo 60 C4.4*4 | C4.4*4 . \\sync 0 0 1000'
+        );
+        // a known media length lets the player continue after the last sync point towards the media end
+        f.handler.backingTrackDuration = 20000;
+        f.handler.report(0);
+        const tickCache = f.api.tickCache!;
+        expect(tickCache.tickToTime(3840, true)).toBeCloseTo(3000, 6);
+        expect(tickCache.tickToTime(7680, true)).toBeCloseTo(5000, 6);
+        expect(tickCache.tickToTime(15360, true)).toBeCloseTo(13000, 6);
+        expectSeeksOnTickCache(f);
+        f.api.destroy();
+    });
+
+    it('tick-cache-follows-the-player-with-lead-in-and-media-intro', async () => {
+        // the grace note continues the first sync segment back from the media intro of 1000 ms
+        const f = await createApi(PlayerMode.EnabledExternalMedia, true, leadInIntroTex);
+        const tickCache = f.api.tickCache!;
+        expect(f.api.midiTickShift).toBe(120);
+        expect(tickCache.tickToTime(-120, true)).toBeCloseTo(1000 - 62.5, 6);
+        expect(tickCache.tickToTime(0, true)).toBeCloseTo(1000, 6);
+        expect(tickCache.tickToTime(3840, true)).toBeCloseTo(3000, 6);
+        expectSeeksOnTickCache(f);
+        f.api.destroy();
+    });
+
+    async function testAudioExportFollowsTickCache(scoreTex: string) {
+        const f = await createApi(PlayerMode.EnabledExternalMedia, true, scoreTex);
+        const tickCache = f.api.tickCache!;
+        const tickShift = f.api.midiTickShift;
+        const endTick = tickCache.masterBars[tickCache.masterBars.length - 1].end;
+        const endTime = tickCache.tickToTime(endTick, true);
+
+        const options = new AudioExportOptions();
+        options.sampleRate = 44100;
+        options.useSyncPoints = true;
+        const exporter = await f.api.exportAudio(options);
+        let chunks = 0;
+        let chunk = await exporter.render(500);
+        // the export starts with the media time of the first played note
+        expect(Math.abs(chunk!.currentTime - tickCache.tickToTime(-tickShift, true))).toBeLessThan(1);
+        let lastTick = 0;
+        while (chunk) {
+            // the media time at the end of the song, which sync points the export got
+            expect(Math.abs(chunk.endTime - endTime), `${chunk.currentTick}`).toBeLessThan(1);
+            expect(chunk.endTick).toBe(endTick + tickShift);
+            lastTick = chunk.currentTick;
+            chunks++;
+            chunk = await exporter.render(500);
+        }
+        expect(lastTick).toBeGreaterThanOrEqual(endTick + tickShift);
+        expect(chunks).toBeGreaterThan(5);
+        exporter.destroy();
+        f.api.destroy();
+    }
+
+    /** An export of bar 1 starts and ends at the times of the tick cache. */
+    async function testAudioExportRange(scoreTex: string, useSyncPoints: boolean) {
+        const f = await createApi(PlayerMode.EnabledExternalMedia, true, scoreTex);
+        f.api.useSyncPoints = useSyncPoints;
+        const tickCache = f.api.tickCache!;
+        const tickShift = f.api.midiTickShift;
+
+        const options = new AudioExportOptions();
+        options.sampleRate = 44100;
+        options.useSyncPoints = useSyncPoints;
+        const range = new PlaybackRange();
+        range.startTick = 3840;
+        range.endTick = 7680;
+        options.playbackRange = range;
+        const exporter = await f.api.exportAudio(options);
+
+        const label = `${useSyncPoints}`;
+        let renderedMillis = 0;
+        let firstTime = -1;
+        let lastTick = 0;
+        let chunk = await exporter.render(500);
+        while (chunk) {
+            if (firstTime < 0) {
+                firstTime = chunk.currentTime;
+            }
+            renderedMillis += (chunk.samples.length / 2 / options.sampleRate) * 1000;
+            lastTick = chunk.currentTick;
+            chunk = await exporter.render(500);
+        }
+        exporter.destroy();
+
+        const startTime = tickCache.tickToTime(range.startTick, true);
+        const endTime = tickCache.tickToTime(range.endTick, true);
+        expect(Math.abs(firstTime - startTime), label).toBeLessThan(1);
+        // the export stops with the 64-frame block that reaches the range end
+        expect(renderedMillis, label).toBeGreaterThanOrEqual(endTime - startTime - 0.01);
+        expect(renderedMillis, label).toBeLessThan(endTime - startTime + 2);
+        expect(Math.abs(lastTick - tickShift - range.endTick), label).toBeLessThan(4);
+        f.api.destroy();
+    }
+
+    it('audio-export-range', async () => {
+        await testAudioExportRange(tex, true);
+        await testAudioExportRange(tex, false);
+    });
+
+    it('audio-export-range-with-lead-in', async () => {
+        await testAudioExportRange(leadInTex, true);
+        await testAudioExportRange(leadInTex, false);
+    });
+
+    it('audio-export-follows-the-tick-cache', () => testAudioExportFollowsTickCache(tex));
+
+    it('audio-export-follows-the-tick-cache-with-lead-in', () => testAudioExportFollowsTickCache(leadInTex));
+
+    it('audio-export-follows-the-tick-cache-with-lead-in-and-media-intro', () =>
+        testAudioExportFollowsTickCache(leadInIntroTex));
 
     it('presets-of-one-media-kind-keep-the-player-position-and-state', () => {
         return createApi(PlayerMode.EnabledExternalMedia).then(f => {

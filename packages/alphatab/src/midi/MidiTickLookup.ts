@@ -4,6 +4,7 @@ import { MasterBarTickLookup } from '@coderline/alphatab/midi/MasterBarTickLooku
 import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 
 /**
@@ -83,50 +84,31 @@ export class MidiTickLookupFindBeatResult {
         return this.start + this.tickDuration;
     }
 
-    public constructor(masterBar: MasterBarTickLookup) {
+    private readonly _lookup: MidiTickLookup | null;
+
+    /**
+     * @param masterBar The played bar the beat belongs to.
+     * @param lookup The lookup the result comes from, which provides the song time for {@link calculateDuration}.
+     */
+    public constructor(masterBar: MasterBarTickLookup, lookup: MidiTickLookup | null = null) {
         this.masterBar = masterBar;
+        this._lookup = lookup;
     }
 
+    /**
+     * Updates {@link duration} to the song time between {@link start} and {@link end}.
+     * @remarks
+     * Without a {@link MidiTickLookup} given to the constructor, the first tempo of {@link masterBar} is assumed
+     * for the whole duration.
+     */
     public calculateDuration() {
-        // fast path: only a single tempo throughout the masterbar
-        if (this.masterBar.tempoChanges.length === 1) {
-            this.duration = MidiUtils.ticksToMillis(this.tickDuration, this.masterBar.tempoChanges[0].tempo);
+        const lookup = this._lookup;
+        if (lookup) {
+            this.duration = lookup.tickToTime(this.end) - lookup.tickToTime(this.start);
         } else {
-            // Performance Note: I still wonder if we cannot calculate these slices efficiently ahead-of-time.
-            // the sub-slicing in the lookup across beats makes it a bit tricky to do on-the-fly
-            // but maybe on finalizing the tick lookup?
-
-            // slow path: need to walk through the tick time-axis and calculate for each slice the milliseconds
-            // matching the tempo
-            let millis = 0;
-            let currentTick = this.start;
-            let currentTempo = this.masterBar.tempoChanges[0].tempo;
-            const endTick = this.end;
-
-            // for every change calculate the lot
-            for (const change of this.masterBar.tempoChanges) {
-                // seek to the beat
-                if (change.tick < currentTick) {
-                    currentTempo = change.tempo;
-                }
-                // next change is after beat, we can stop looking at changes
-                else if (change.tick > endTick) {
-                    break;
-                }
-                // change while beat is playing
-                else {
-                    millis += MidiUtils.ticksToMillis(change.tick - currentTick, currentTempo);
-                    currentTempo = change.tempo;
-                    currentTick = change.tick;
-                }
-            }
-
-            // last slice
-            if (endTick > currentTick) {
-                millis += MidiUtils.ticksToMillis(endTick - currentTick, currentTempo);
-            }
-
-            this.duration = millis;
+            const tempoChanges = this.masterBar.tempoChanges;
+            const tempo = tempoChanges.length > 0 ? tempoChanges[0].tempo : MidiTickLookupTimeMap.defaultTempo;
+            this.duration = MidiUtils.ticksToMillis(this.tickDuration, tempo);
         }
     }
 }
@@ -141,6 +123,203 @@ class TrackLookupBeatVisibilityChecker implements IBeatVisibilityChecker {
     }
     public isVisible(beat: Beat): boolean {
         return this._lookup.has(beat.voice.bar.staff.track.index);
+    }
+}
+
+/**
+ * The time map of a {@link MidiTickLookup}: anchors sorted by tick, between two neighbours both times are
+ * linear in ticks. Built completely before the lookup publishes it, and not changed afterwards.
+ * @internal
+ */
+class MidiTickLookupTimeMap {
+    public static readonly defaultTempo: number = 120;
+
+    public readonly ticks: Float64Array;
+    public readonly times: Float64Array;
+    public readonly syncTimes: Float64Array;
+    public count: number = 0;
+
+    public constructor(capacity: number) {
+        this.ticks = new Float64Array(capacity);
+        this.times = new Float64Array(capacity);
+        this.syncTimes = new Float64Array(capacity);
+    }
+
+    public tickToTime(tick: number, respectSyncPoints: boolean): number {
+        if (this.count < 2) {
+            return MidiUtils.ticksToMillis(tick, MidiTickLookupTimeMap.defaultTempo);
+        }
+        const index = MidiTickLookupTimeMap._findSegment(this.ticks, this.count, tick, true);
+        return this.interpolate(respectSyncPoints ? this.syncTimes : this.times, index, tick);
+    }
+
+    public timeToTick(time: number, respectSyncPoints: boolean): number {
+        if (!Number.isFinite(time)) {
+            return time;
+        }
+        if (this.count < 2) {
+            return MidiTickLookupTimeMap._roundTick(
+                (time * MidiTickLookupTimeMap.defaultTempo * MidiUtils.QuarterTime) / 60000.0
+            );
+        }
+        const times = respectSyncPoints ? this.syncTimes : this.times;
+        const index = MidiTickLookupTimeMap._findSegment(times, this.count, time, false);
+        const ticks = this.ticks;
+        const segmentStartTime = times[index];
+        const segmentDuration = times[index + 1] - segmentStartTime;
+        if (segmentDuration <= 0) {
+            return ticks[index];
+        }
+        return MidiTickLookupTimeMap._roundTick(
+            ticks[index] + ((time - segmentStartTime) / segmentDuration) * (ticks[index + 1] - ticks[index])
+        );
+    }
+
+    private static _roundTick(tick: number): number {
+        if (!Number.isFinite(tick)) {
+            return tick;
+        }
+        // only the fraction is scaled: Math.round is 32-bit on some platforms
+        const whole = Math.floor(tick);
+        return whole + Math.round((tick - whole) * 1000000) / 1000000;
+    }
+
+    /**
+     * Appends an anchor unless one exists at or after the tick.
+     * @param tick The tick of the anchor.
+     * @param tempo The tempo from the previous anchor up to this one.
+     */
+    public addAnchor(tick: number, tempo: number) {
+        const count = this.count;
+        if (count === 0) {
+            this.ticks[0] = tick;
+            this.times[0] = MidiUtils.ticksToMillis(tick, tempo);
+        } else {
+            const previousTick = this.ticks[count - 1];
+            if (tick <= previousTick) {
+                return;
+            }
+            this.ticks[count] = tick;
+            this.times[count] = this.times[count - 1] + MidiUtils.ticksToMillis(tick - previousTick, tempo);
+        }
+        this.count = count + 1;
+    }
+
+    /**
+     * Fills the media times of all anchors.
+     * @param syncPoints The sync points, every one at the tick of an anchor.
+     * @param leadInTime The song time of the lead-in before the first anchor at tick 0.
+     * @param leadInSyncTime The media time at which the lead-in starts.
+     */
+    public fillSyncTimes(syncPoints: BackingTrackSyncPoint[], leadInTime: number, leadInSyncTime: number) {
+        const ticks = this.ticks;
+        const times = this.times;
+        const syncTimes = this.syncTimes;
+        const count = this.count;
+
+        // the sync anchor before the last matched one, starting where playback starts
+        const originTime = -leadInTime;
+        let previousTime = originTime;
+        let previousSyncTime = leadInSyncTime;
+        let lastAnchor = -1;
+        let anchor = 0;
+        for (const syncPoint of syncPoints) {
+            while (anchor < count && ticks[anchor] < syncPoint.synthTick) {
+                anchor++;
+            }
+            if (anchor === count || ticks[anchor] !== syncPoint.synthTick) {
+                continue;
+            }
+
+            if (anchor !== lastAnchor) {
+                if (lastAnchor >= 0) {
+                    previousTime = times[lastAnchor];
+                    previousSyncTime = syncTimes[lastAnchor];
+                }
+                for (let i = lastAnchor + 1; i < anchor; i++) {
+                    syncTimes[i] = MidiTickLookupTimeMap._interpolateLinear(
+                        previousTime,
+                        previousSyncTime,
+                        times[anchor],
+                        syncPoint.syncTime,
+                        times[i]
+                    );
+                }
+                lastAnchor = anchor;
+            }
+            syncTimes[anchor] = syncPoint.syncTime;
+        }
+
+        if (lastAnchor === -1) {
+            for (let i = 0; i < count; i++) {
+                syncTimes[i] = times[i] - originTime;
+            }
+            return;
+        }
+
+        for (let i = lastAnchor + 1; i < count; i++) {
+            syncTimes[i] = MidiTickLookupTimeMap._interpolateLinear(
+                previousTime,
+                previousSyncTime,
+                times[lastAnchor],
+                syncTimes[lastAnchor],
+                times[i]
+            );
+        }
+    }
+
+    /**
+     * Finds the segment containing the tick, walking from a known segment.
+     * @returns The index of the segment's first anchor, the same as {@link _findSegment} gives.
+     */
+    public findSegmentFrom(index: number, tick: number): number {
+        const ticks = this.ticks;
+        const lastSegment = this.count - 2;
+        while (index < lastSegment && ticks[index + 1] <= tick) {
+            index++;
+        }
+        while (index > 0 && ticks[index] > tick) {
+            index--;
+        }
+        return index;
+    }
+
+    /**
+     * Finds the segment containing the value: the last anchor whose value is less than
+     * (or with `inclusive` equal to) the given one, limited to the first and the last segment.
+     * @returns The index of the segment's first anchor.
+     */
+    private static _findSegment(values: Float64Array, count: number, value: number, inclusive: boolean): number {
+        let low = 0;
+        let high = count - 2;
+        while (low < high) {
+            const middle = ((low + high + 1) / 2) | 0;
+            const middleValue = values[middle];
+            if (middleValue < value || (inclusive && middleValue === value)) {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        return low;
+    }
+
+    public interpolate(values: Float64Array, index: number, tick: number): number {
+        const ticks = this.ticks;
+        const segmentStartTick = ticks[index];
+        const fraction = (tick - segmentStartTick) / (ticks[index + 1] - segmentStartTick);
+        return values[index] + fraction * (values[index + 1] - values[index]);
+    }
+
+    /**
+     * The value at `x` on the line through the two points; with both at the same `x`, the line of slope 1
+     * through the second one.
+     */
+    private static _interpolateLinear(fromX: number, fromY: number, toX: number, toY: number, x: number): number {
+        if (toX <= fromX) {
+            return toY + (x - toX);
+        }
+        return fromY + ((x - fromX) / (toX - fromX)) * (toY - fromY);
     }
 }
 
@@ -213,6 +392,47 @@ export class MidiTickLookup {
      * This will mainly influence the used {@link MidiTickLookupFindBeatResultCursorMode}
      */
     public playbackRange: PlaybackRange | null = null;
+
+    /**
+     * The number of midi ticks by which the generated MIDI file starts before tick 0 to play the pre-beat
+     * grace notes of the first bar (the lead-in). The player's time axes start there.
+     * @internal
+     */
+    public tickShift: number = 0;
+
+    /**
+     * The song time in milliseconds of the lead-in, see {@link tickShift}.
+     * @internal
+     */
+    public get timeShift(): number {
+        return -this.tickToTime(-this.tickShift);
+    }
+
+    /**
+     * The media time in milliseconds at which the lead-in (see {@link tickShift}) starts.
+     * @remarks
+     * When the first sync point is at the start of the first bar, the lead-in continues the first sync segment
+     * backwards from it, but not before media time 0. Otherwise the lead-in starts at media time 0.
+     * @param syncPoints The sync points sorted by {@link BackingTrackSyncPoint.synthTick}.
+     * @param leadInTime The song time of the lead-in in milliseconds.
+     * @internal
+     */
+    public static leadInSyncTime(syncPoints: BackingTrackSyncPoint[], leadInTime: number): number {
+        if (leadInTime <= 0 || syncPoints.length < 2 || syncPoints[0].synthTick !== 0) {
+            return 0;
+        }
+        const first = syncPoints[0];
+        const second = syncPoints[1];
+        const songDuration = second.synthTime - first.synthTime;
+        const mediaDuration = second.syncTime - first.syncTime;
+        if (songDuration <= 0 || mediaDuration <= 0) {
+            return 0;
+        }
+        return Math.max(0, first.syncTime - (leadInTime * mediaDuration) / songDuration);
+    }
+
+    // replaced as a whole by updateSyncPoints, so a query reading it once sees one complete map
+    private _timeMap: MidiTickLookupTimeMap = new MidiTickLookupTimeMap(0);
 
     /**
      * Finds the currently played beat given a list of tracks and the current time.
@@ -575,7 +795,7 @@ export class MidiTickLookup {
         isNextSearch: boolean,
         checker: IBeatVisibilityChecker
     ) {
-        const result = new MidiTickLookupFindBeatResult(masterBar);
+        const result = new MidiTickLookupFindBeatResult(masterBar, this);
 
         result.beat = beat;
         result.beatLookup = beatLookup;
@@ -696,6 +916,187 @@ export class MidiTickLookup {
             return undefined;
         }
         return this.beatLookup.get(beat.id)!;
+    }
+
+    /**
+     * Gets the start time in milliseconds for a given masterbar at which the masterbar is played the first time.
+     * @param bar The masterbar to find the time for.
+     * @param respectSyncPoints `false` for the song time (score tempo at 100 % playback speed), `true` for the media time
+     * according to the sync points given to {@link updateSyncPoints}.
+     * @returns The time in milliseconds at which the masterbar is played the first time or 0 if the masterbar is not contained.
+     * Other occurrences (repeats, jumps) are available via {@link masterBars} and {@link MasterBarTickLookup.startTime}.
+     * @since 1.10.0
+     */
+    public getMasterBarStartTime(bar: MasterBar, respectSyncPoints: boolean = false): number {
+        if (!this.masterBarLookup.has(bar.index)) {
+            return 0;
+        }
+        const masterBar = this.masterBarLookup.get(bar.index)!;
+        return respectSyncPoints ? masterBar.startSyncTime : masterBar.startTime;
+    }
+
+    /**
+     * Gets the start time in milliseconds for a given beat at which the beat is played the first time.
+     * @param beat The beat to find the time for.
+     * @param respectSyncPoints `false` for the song time (score tempo at 100 % playback speed), `true` for the media time
+     * according to the sync points given to {@link updateSyncPoints}.
+     * @returns The time in milliseconds at which the beat is played the first time or 0 if the beat is not contained.
+     * Other occurrences (repeats, jumps) are available via {@link masterBars}: the bar's {@link MasterBarTickLookup.startTime}
+     * plus the slice's {@link BeatTickLookup.startTime}.
+     * @since 1.10.0
+     */
+    public getBeatStartTime(beat: Beat, respectSyncPoints: boolean = false): number {
+        if (!this.masterBarLookup.has(beat.voice.bar.index) || !this.beatLookup.has(beat.id)) {
+            return 0;
+        }
+        return this.tickToTime(this.getBeatStart(beat), respectSyncPoints);
+    }
+
+    /**
+     * Converts a midi tick position into milliseconds.
+     * @remarks
+     * Song time is 0 at the start of the first bar, pre-beat grace notes before it have negative times.
+     * Media time is the time the player seeks the backing track or external media to, as described on
+     * {@link updateSyncPoints}.
+     * Before the start and after the end of the song the times continue with the tempo of the first and last part
+     * of the song.
+     * @param tick The position in midi ticks.
+     * @param respectSyncPoints `false` for the song time (score tempo at 100 % playback speed), `true` for the media time
+     * according to the sync points given to {@link updateSyncPoints}.
+     * @returns The time in milliseconds at the given tick. Until {@link updateSyncPoints} is called, 120 BPM are assumed.
+     * @since 1.10.0
+     */
+    public tickToTime(tick: number, respectSyncPoints: boolean = false): number {
+        return this._timeMap.tickToTime(tick, respectSyncPoints);
+    }
+
+    /**
+     * Converts a time in milliseconds into a midi tick position.
+     * @remarks
+     * This is the inverse of {@link tickToTime}. The result is rounded to a millionth of a tick, so the start time
+     * of a beat converts back to exactly its start tick. This does not hold where the time stands still on the chosen
+     * axis (e.g. two sync points with the same media time): all ticks there share one time, and the first of them
+     * is returned. A time that is not a finite number is returned unchanged.
+     * To find the beat played at a time, pass the result to {@link findBeat}.
+     * @param time The time in milliseconds.
+     * @param respectSyncPoints `false` for the song time (score tempo at 100 % playback speed), `true` for the media time
+     * according to the sync points given to {@link updateSyncPoints}.
+     * @returns The position in midi ticks at the given time. Until {@link updateSyncPoints} is called, 120 BPM are assumed.
+     * @since 1.10.0
+     */
+    public timeToTick(time: number, respectSyncPoints: boolean = false): number {
+        return this._timeMap.timeToTick(time, respectSyncPoints);
+    }
+
+    /**
+     * Rebuilds the song and media times of all {@link MasterBarTickLookup}s and {@link BeatTickLookup}s
+     * and the time conversions of this lookup.
+     * @remarks
+     * Song time follows the score tempo at 100 % playback speed, as the player reports it before dividing by the
+     * playback speed. It is 0 at the start of the first bar, pre-beat grace notes before it have negative times.
+     * Media time is the position in the backing track or external media as the player maps it: the sync points map
+     * song time to it piecewise-linearly, and before the first point it interpolates from media time 0 where playback
+     * starts (the first pre-beat grace note if the song starts with one). If the first sync point is at the start of
+     * the first bar, pre-beat grace notes before it continue the first sync segment instead, not before media time 0.
+     * After the last sync point the last segment continues; within the song this is what the player does, past the
+     * end of the song the player follows the length of the media instead.
+     * Without sync points media time is song time plus the lead-in of the pre-beat grace notes.
+     *
+     * The MIDI generation calls this with its sync points once the lookup is complete, and the API calls it with
+     * the sync points it gives the player. Call it again after changing the bars, beats or tempo changes of the lookup.
+     * @param syncPoints The sync points sorted by {@link BackingTrackSyncPoint.synthTick}, empty for none.
+     * @since 1.10.0
+     */
+    public updateSyncPoints(syncPoints: BackingTrackSyncPoint[]): void {
+        const bars = this.masterBars;
+        let capacity = bars.length + syncPoints.length + 2;
+        for (const bar of bars) {
+            capacity += bar.tempoChanges.length;
+        }
+        const map = new MidiTickLookupTimeMap(capacity);
+
+        let tempo = MidiTickLookupTimeMap.defaultTempo;
+        if (bars.length > 0 && bars[0].tempoChanges.length > 0) {
+            tempo = bars[0].tempoChanges[0].tempo;
+        }
+        if (this.tickShift > 0) {
+            map.addAnchor(-this.tickShift, tempo);
+        }
+        let syncPointIndex = 0;
+        for (const bar of bars) {
+            syncPointIndex = MidiTickLookup._addSyncPointAnchors(map, syncPoints, syncPointIndex, bar.start, tempo);
+            map.addAnchor(bar.start, tempo);
+            for (const change of bar.tempoChanges) {
+                // pick-up bars place tempo changes by the duration of a full bar, possibly beyond their end
+                const tick = Math.max(bar.start, Math.min(change.tick, bar.end));
+                syncPointIndex = MidiTickLookup._addSyncPointAnchors(map, syncPoints, syncPointIndex, tick, tempo);
+                map.addAnchor(tick, tempo);
+                tempo = change.tempo;
+            }
+        }
+        if (bars.length > 0) {
+            const end = bars[bars.length - 1].end;
+            syncPointIndex = MidiTickLookup._addSyncPointAnchors(map, syncPoints, syncPointIndex, end, tempo);
+            map.addAnchor(end, tempo);
+        }
+        while (syncPointIndex < syncPoints.length) {
+            map.addAnchor(syncPoints[syncPointIndex].synthTick, tempo);
+            syncPointIndex++;
+        }
+
+        const leadInTime = this.tickShift > 0 ? -map.times[0] : 0;
+        map.fillSyncTimes(syncPoints, leadInTime, MidiTickLookup.leadInSyncTime(syncPoints, leadInTime));
+        this._timeMap = map;
+        this._fillBarAndBeatTimes(map);
+    }
+
+    private static _addSyncPointAnchors(
+        map: MidiTickLookupTimeMap,
+        syncPoints: BackingTrackSyncPoint[],
+        syncPointIndex: number,
+        maxTick: number,
+        tempo: number
+    ): number {
+        while (syncPointIndex < syncPoints.length && syncPoints[syncPointIndex].synthTick <= maxTick) {
+            map.addAnchor(syncPoints[syncPointIndex].synthTick, tempo);
+            syncPointIndex++;
+        }
+        return syncPointIndex;
+    }
+
+    private _fillBarAndBeatTimes(map: MidiTickLookupTimeMap) {
+        if (map.count < 2) {
+            return;
+        }
+        const times = map.times;
+        const syncTimes = map.syncTimes;
+        let index = 0;
+        for (const bar of this.masterBars) {
+            index = map.findSegmentFrom(index, bar.start);
+            const barStartTime = map.interpolate(times, index, bar.start);
+            const barStartSyncTime = map.interpolate(syncTimes, index, bar.start);
+            bar.startTime = barStartTime;
+            bar.startSyncTime = barStartSyncTime;
+
+            let beat = bar.firstBeat;
+            while (beat != null) {
+                const start = bar.start + beat.start;
+                index = map.findSegmentFrom(index, start);
+                beat.startTime = map.interpolate(times, index, start) - barStartTime;
+                beat.startSyncTime = map.interpolate(syncTimes, index, start) - barStartSyncTime;
+
+                const end = bar.start + beat.end;
+                const beatEndIndex = map.findSegmentFrom(index, end);
+                beat.endTime = map.interpolate(times, beatEndIndex, end) - barStartTime;
+                beat.endSyncTime = map.interpolate(syncTimes, beatEndIndex, end) - barStartSyncTime;
+
+                beat = beat.nextBeat;
+            }
+
+            const endIndex = map.findSegmentFrom(index, bar.end);
+            bar.endTime = map.interpolate(times, endIndex, bar.end);
+            bar.endSyncTime = map.interpolate(syncTimes, endIndex, bar.end);
+        }
     }
 
     /**

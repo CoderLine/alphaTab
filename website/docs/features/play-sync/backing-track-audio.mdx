@@ -103,6 +103,8 @@ api.isSynthesizerEnabled = false;
 
 [`api.timePosition`](/docs/reference/api/timeposition), `endTime` and `playerPositionChanged` report the song's own time, at the score tempo and the playback speed. The backing track plays on the time of the recording; alphaTab maps between the two through the sync points. Without sync points both are the same.
 
+The tick cache gives the time of the recording for bars and beats when you pass `respectSyncPoints` as `true`, for example to place bar markers on a waveform: `api.tickCache.getMasterBarStartTime(masterBar, true)` is the position in the backing track at which the bar is first played, and the `startSyncTime` of each entry in `api.tickCache.masterBars` covers repeated bars. See [Times of bars and beats](seeking-by-tick-and-time#times-of-bars-and-beats).
+
 ## A constant offset between audio and score
 
 alphaTab has no offset setting. When the whole recording is shifted against the score, for example because it starts with an intro the score does not contain, or because the sound reaches the listener later than the reported audio time, shift the sync points: add the offset in milliseconds to the `millisecondOffset` of every sync point, then refresh the mapping. A positive offset makes the score happen later in the audio.

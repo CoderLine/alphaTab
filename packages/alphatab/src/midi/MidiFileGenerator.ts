@@ -105,8 +105,7 @@ export class MidiFileGenerator {
     private _handler: IMidiFileHandler;
     private _programsPerChannel: Map<number, number> = new Map<number, number>();
 
-    private _currentTime: number = 0;
-    private _calculatedBeatTimers: Set<number> = new Set<number>();
+    private _timerBeats: Map<number, Beat> = new Map<number, Beat>();
     private _fadedVoices: Set<string> = new Set<string>();
 
     /**
@@ -147,9 +146,8 @@ export class MidiFileGenerator {
      */
     public generate(): void {
         this.transpositionPitches.clear();
-        this._calculatedBeatTimers.clear();
+        this._timerBeats.clear();
         this._fadedVoices.clear();
-        this._currentTime = 0;
 
         // initialize tracks
         for (const track of this._score.tracks) {
@@ -172,16 +170,12 @@ export class MidiFileGenerator {
                     currentTempo,
                     occurence
                 );
-                if (bar.index === 0 && occurence === 0) {
-                    // tickshift is added after initial track channel details
-                    this._detectTickShift();
-                }
             },
-            (index, currentTick, currentTempo, currentTime) => {
+            (index, currentTick, currentTempo) => {
                 for (const track of this._score.tracks) {
                     for (const staff of track.staves) {
                         if (index < staff.bars.length) {
-                            this._generateBar(staff.bars[index], currentTick, currentTempo, currentTime);
+                            this._generateBar(staff.bars[index], currentTick, currentTempo);
                         }
                     }
                 }
@@ -194,6 +188,11 @@ export class MidiFileGenerator {
                 }
             }
         );
+
+        this.tickLookup.updateSyncPoints(this.syncPoints);
+        for (const beat of this._timerBeats.values()) {
+            beat.timer = this.tickLookup.getBeatStartTime(beat);
+        }
 
         Logger.trace('Midi', 'Midi generation done');
     }
@@ -214,6 +213,7 @@ export class MidiFileGenerator {
         }
         tickShift = Math.abs(tickShift);
         this._handler.addTickShift(tickShift);
+        this.tickLookup.tickShift = tickShift;
     }
 
     private _generateTrack(track: Track): void {
@@ -300,7 +300,7 @@ export class MidiFileGenerator {
             (_masterBar, _previousMasterBar, _currentTick, _currentTempo, _barOccurence) => {
                 // no generation
             },
-            (_barIndex, _currentTick, _currentTempo, _currentTime) => {
+            (_barIndex, _currentTick, _currentTempo) => {
                 // no generation
             },
             _endTick => {
@@ -324,7 +324,7 @@ export class MidiFileGenerator {
             (_masterBar, _previousMasterBar, _currentTick, _currentTempo, _barOccurence) => {
                 // no generation
             },
-            (_barIndex, _currentTick, _currentTempo, _currentTime) => {
+            (_barIndex, _currentTick, _currentTempo) => {
                 // no generation
             },
             _endTick => {
@@ -346,7 +346,7 @@ export class MidiFileGenerator {
             currentTempo: number,
             barOccurence: number
         ) => void,
-        generateTracks: (barIndex: number, currentTick: number, currentTempo: number, currentTime: number) => void,
+        generateTracks: (barIndex: number, currentTick: number, currentTempo: number) => void,
         finish: (endTick: number) => void
     ) {
         const controller: MidiPlaybackController = new MidiPlaybackController(score);
@@ -374,8 +374,7 @@ export class MidiFileGenerator {
 
                 const trackTempo =
                     bar.tempoAutomations.length > 0 ? bar.tempoAutomations[0].value : playContext.currentTempo;
-                // the time position is tracked consistently on the play-through (respecting tempo changes)
-                generateTracks(index, currentTick, trackTempo, playContext.synthTime);
+                generateTracks(index, currentTick, trackTempo);
 
                 playContext.synthTick = currentTick;
                 MidiFileGenerator._processBarTime(bar, occurence, playContext);
@@ -411,10 +410,12 @@ export class MidiFileGenerator {
                     backingTrackSyncPoint.syncBpm = syncPoints[syncPoints.length - 2].syncBpm;
                 }
 
-                backingTrackSyncPoint.synthTime =
-                    lastSyncPoint.synthTime + MidiUtils.ticksToMillis(remainingTicks, lastSyncPoint.synthBpm);
+                // the remaining song time respects later tempo changes, the media keeps the speed ratio of the BPMs
+                backingTrackSyncPoint.synthTime = playContext.synthTime;
                 backingTrackSyncPoint.syncTime =
-                    lastSyncPoint.syncTime + MidiUtils.ticksToMillis(remainingTicks, backingTrackSyncPoint.syncBpm);
+                    lastSyncPoint.syncTime +
+                    ((playContext.synthTime - lastSyncPoint.synthTime) * lastSyncPoint.synthBpm) /
+                        backingTrackSyncPoint.syncBpm;
 
                 // update the previous sync point according to the new time
                 if (!playContext.createNewSyncPoints) {
@@ -595,7 +596,7 @@ export class MidiFileGenerator {
         previousMasterBar: MasterBar | null,
         currentTick: number,
         currentTempo: number,
-        _barOccurence: number
+        barOccurence: number
     ): number {
         // time signature
         if (
@@ -612,17 +613,22 @@ export class MidiFileGenerator {
 
         const masterBarDuration = masterBar.calculateDuration();
         const masterBarLookup: MasterBarTickLookup = new MasterBarTickLookup();
+        masterBarLookup.masterBar = masterBar;
 
         // tempo
-        if (masterBar.tempoAutomations.length > 0) {
-            if (masterBar.tempoAutomations[0].ratioPosition > 0) {
+        const tempoAutomations = masterBar.tempoAutomations;
+        let tempoAutomationIndex = 0;
+        if (tempoAutomations.length > 0) {
+            if (tempoAutomations[0].ratioPosition > 0) {
                 masterBarLookup.tempoChanges.push(new MasterBarTickLookupTempoChange(currentTick, currentTempo));
             }
 
-            for (const automation of masterBar.tempoAutomations) {
-                const tick = currentTick + ModelUtils.ratioPositionToTick(masterBar, automation.ratioPosition);
-                this._handler.addTempo(tick, automation.value);
-                masterBarLookup.tempoChanges.push(new MasterBarTickLookupTempoChange(tick, automation.value));
+            while (
+                tempoAutomationIndex < tempoAutomations.length &&
+                tempoAutomations[tempoAutomationIndex].ratioPosition === 0
+            ) {
+                this._addTempoAutomation(masterBarLookup, tempoAutomations[tempoAutomationIndex], currentTick);
+                tempoAutomationIndex++;
             }
         } else if (!previousMasterBar) {
             this._handler.addTempo(currentTick, masterBar.score.tempo);
@@ -631,12 +637,27 @@ export class MidiFileGenerator {
             masterBarLookup.tempoChanges.push(new MasterBarTickLookupTempoChange(currentTick, currentTempo));
         }
 
-        masterBarLookup.masterBar = masterBar;
+        // the events at the song start also cover the lead-in, all later ones are shifted
+        if (masterBar.index === 0 && barOccurence === 0) {
+            this._detectTickShift();
+        }
+
+        while (tempoAutomationIndex < tempoAutomations.length) {
+            this._addTempoAutomation(masterBarLookup, tempoAutomations[tempoAutomationIndex], currentTick);
+            tempoAutomationIndex++;
+        }
+
         masterBarLookup.start = currentTick;
         masterBarLookup.end = masterBarLookup.start + masterBarDuration;
         this.tickLookup.addMasterBar(masterBarLookup);
 
         return masterBarDuration;
+    }
+
+    private _addTempoAutomation(masterBarLookup: MasterBarTickLookup, automation: Automation, barStartTick: number) {
+        const tick = barStartTick + ModelUtils.ratioPositionToTick(masterBarLookup.masterBar, automation.ratioPosition);
+        this._handler.addTempo(tick, automation.value);
+        masterBarLookup.tempoChanges.push(new MasterBarTickLookupTempoChange(tick, automation.value));
     }
 
     private _generateMetronome(masterBar: MasterBar, currentTick: number, masterBarDuration: number) {
@@ -661,12 +682,10 @@ export class MidiFileGenerator {
         }
     }
 
-    private _generateBar(bar: Bar, barStartTick: number, tempoOnBarStart: number, barStartTime: number): void {
+    private _generateBar(bar: Bar, barStartTick: number, tempoOnBarStart: number): void {
         const playbackBar: Bar = this._getPlaybackBar(bar);
 
-        // all staves and voices start at the same time position of the bar
         for (const v of playbackBar.voices) {
-            this._currentTime = barStartTime;
             this._generateVoice(v, barStartTick, bar, tempoOnBarStart);
         }
 
@@ -748,11 +767,9 @@ export class MidiFileGenerator {
             }
         }
 
-        if (beat.showTimer && !this._calculatedBeatTimers.has(beat.id)) {
-            beat.timer = this._currentTime;
-            this._calculatedBeatTimers.add(beat.id);
+        if (beat.showTimer && !this._timerBeats.has(beat.id)) {
+            this._timerBeats.set(beat.id, beat);
         }
-        this._currentTime += MidiUtils.ticksToMillis(audioDuration, tempoOnBeatStart);
 
         // in case of normal playback register playback
         if (realBar === beat.voice.bar) {
