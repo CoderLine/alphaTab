@@ -43,6 +43,12 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # The net8.0 target of AlphaTab.csproj references the last major supporting .NET 8; dependabot
+      # cannot tell that reference from the one of the newer targets, so majors are bumped by hand.
+      - dependency-name: "System.Drawing.Common"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: "gradle"
     directory: "/packages/kotlin/src"
