@@ -5,7 +5,7 @@
  *
  * @record
  *
- * @public
+ * @internal
  */
 export interface OneShotOptions {
     /** Master volume in the 14-bit convention of `SynthPlayer.setMasterVolume` (16383 = unity gain). */

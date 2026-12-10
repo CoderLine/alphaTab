@@ -5,7 +5,7 @@ import type { ISynthClock } from '@coderline/alphasynth/player/ISynthClock';
  * thread that created it, the thread hosting the player's {@link PlaybackTimeline}. Implemented
  * per platform (web: `WebPlayerClock`; .NET and Android: the clocks of alphaTab's player factories).
  *
- * @public
+ * @internal
  */
 export interface ITickingClock extends ISynthClock {
     /**

@@ -8,14 +8,18 @@ documentation in `website/`); where both speak, the root file wins.
 A from-scratch SoundFont2/3 + GM/GS compliant software synthesizer in TypeScript, written in a
 strict OOP style so that it transpiles to C# and Kotlin with alphaTab's transpiler.
 
+The package is alphaTab's internal engine: private, never published, with **no public API**.
+alphaTab exposes playback only through its own `IAlphaSynth`/`AlphaSynth`. Every class,
+interface, enum and type alias in `src/core`, `src/player` and `src/webaudio` is tagged
+`@internal`, there are no barrel files and no umbrella entry, and every consumer imports each type
+from its defining module.
+
 ## Package structure
 
 ```
 packages/
   alphasynth/                               @coderline/alphasynth
     src/
-      alphaSynth.main.ts                    # umbrella entry (core + player + webaudio)
-      alphaSynth.core.ts                    # engine-only entry (consumed by alphaTab)
       alphaSynth.worker.ts                  # Web Worker entry (NOT transpiled)
       alphaSynth.worker.sf2.ts              # Web Worker entry without Vorbis (NOT transpiled)
       alphaSynth.worklet.ts                 # AudioWorklet entry (NOT transpiled)
@@ -52,8 +56,7 @@ with this package's tsconfig. The hand-written native hosts live in the platform
 `packages/kotlin/src/android/src/main/java/alphaTab/alphaSynth/platform/android` (`AudioTrack`,
 Android library); their tests and the `TestData` partials are under `AlphaTab.Test/AlphaSynth` and
 `packages/kotlin/src/core/src/test/java/alphaTab/alphaSynth`. The types of `src/core`
-and `src/player` are `internal` there, also those tagged `@public` (`SourceRoot.internal`), and so
-are the native hosts, except the .NET `SpscAudioSink` (consumer side only), which alphaTab's
+and `src/player` are `internal` there (`SourceRoot.internal`), and so are the native hosts, except the .NET `SpscAudioSink` (consumer side only), which alphaTab's
 public `ISynthAudioDevice` pulls from.
 
 **Non-transpiled entry points:** `src/alphaSynth.worker*.ts` (Web Worker adapter for
@@ -66,22 +69,22 @@ TypeScript paths in the root `tsconfig.base.json` are the single source of truth
 - `@coderline/alphasynth/*` → `packages/alphasynth/src/*`
 - `src/*` and `test/*` are package-local for cross-folder reach inside `packages/alphasynth/`
 
-**Hard rule for code under `packages/alphasynth/src/` and `packages/alphasynth/test/`:**
-- **No relative imports.** Always `import { Voice } from '@coderline/alphasynth/core/synthesis/Voice'`.
-- **No imports from `_barrel.ts`.** Barrels exist only as the public-namespacing layer that the
-  top-level `alphaSynth.{main,core}.ts` re-export for external consumers. Forbidden:
-  `from '@coderline/alphasynth'`, `from '@coderline/alphasynth/core'` (resolves to `core/_barrel`),
-  or any `from '.../_barrel'` path.
-
-External consumers (e.g. `packages/alphasynth-bench`) MAY import the barrel:
-`import { Synthesizer } from '@coderline/alphasynth'` is fine.
+**Hard rules, for the package's own code and for every consumer (alphaTab,
+`packages/alphasynth-bench`):**
+- **Deep imports only.** Import each type from its defining module:
+  `import { Voice } from '@coderline/alphasynth/core/synthesis/Voice'`. The package has no root,
+  `./core`, `./player` or `./webaudio` entry; besides `./*` it exports only the worker and worklet
+  scripts (`./worker`, `./worker-sf2`, `./worklet`).
+- **No barrels.** No `_barrel.ts`, `index.ts` or other re-export files in the package.
+- **No relative imports** under `packages/alphasynth/src/` and `packages/alphasynth/test/`.
 
 ## Code conventions — ALWAYS FOLLOW
 These apply to `src/core/`, `src/player/` and their tests under `test/core/` and `test/player/`.
 
 - Classes, interfaces, numeric enums only. No `any`, no `unknown`, no non-nullable union types.
-- Every class, interface, enum and type alias needs an explicit `@public` or `@internal` TSDoc tag
-  (transpiler requirement).
+- Every class, interface, enum and type alias carries an explicit `@internal` TSDoc tag (transpiler
+  requirement; the package has no public API, so `@public` is never used). The same applies to
+  `src/webaudio`.
 - Optional chaining (`?.`) and nullish coalescing (`??`) are OK.
 - Closures/lambdas are OK with explicit types. Parameter types must be named types; anonymous
   object types in lambda parameters are rejected.
@@ -124,10 +127,9 @@ These apply to `src/core/`, `src/player/` and their tests under `test/core/` and
   anonymous shape. Forbidden: `(msg as { foo: T }).foo`. Use: `if (msg.cmd === 'alphasynth.X') { msg.foo }`.
   Fields shared by all variants are not available on the union type itself, and `.filter()` by
   discriminant does not narrow the element type; narrow each element with an `if`.
-- **`@internal` annotation**: members or classes marked `@internal` are stripped from `.d.ts`
-  declarations (the declaration emit of `packages/tooling` runs with `stripInternal`) and lower to
-  `internal` visibility in C#/Kotlin. Use this when a `private` member must be reachable from tests — make it
-  `public` and tag `@internal`. Tests MUST NOT reach into `private` members via
+- **`@internal` on members**: a member tagged `@internal` lowers to `internal` visibility in
+  C#/Kotlin. Use this when a `private` member must be reachable from tests — make it `public` and
+  tag `@internal`. Tests MUST NOT reach into `private` members via
   `(obj as unknown as { _x: T })._x` or `obj['_x']`.
 - `bigint` is OK but maps to heap-allocated `BigInteger` in C# and Kotlin — use only where large
   integer arithmetic is genuinely required, never in hot paths.
@@ -199,7 +201,7 @@ grep -rn  "as unknown as {"                                  packages/alphasynth
 grep -rn  "Object.assign("                                   packages/alphasynth/src/{core,player} packages/alphasynth/test/{core,player}
 grep -rnE ": [0-9]+ \| [0-9]|: '[a-z]+' \| '"                packages/alphasynth/src/{core,player} packages/alphasynth/test/{core,player}   # literal unions
 grep -rn  "from '\.\./\|from '\./"                           packages/alphasynth/src packages/alphasynth/test                                # relative imports
-grep -rnE "from '@coderline/alphasynth(/_barrel|/core|/player|/webaudio)?'$" packages/alphasynth/src packages/alphasynth/test                  # barrel imports
+grep -rn  "@public"                                          packages/alphasynth/src                                                         # every type is @internal
 ```
 
 ## Commands
@@ -209,7 +211,7 @@ Run from the repo root.
 - Lint: `npm run lint -w packages/alphasynth`; format: `npx biome format --write packages/alphasynth`
 - Bench: `npm run bench -w packages/alphasynth-bench -- --quick`, then
   `node packages/alphasynth-bench/check-budgets.mjs <result.json>`
-- Build (web bundles): `npm run build -w packages/alphasynth`
+- Build (worker and worklet bundles): `npm run build -w packages/alphasynth`
 
 ## Testing pitfalls — ALWAYS FOLLOW
 - **The codebase is ESM/TypeScript.** You cannot `require()` package modules from Node one-liners;
@@ -235,7 +237,7 @@ Run from the repo root.
 ## Architecture doc maintenance — ALWAYS FOLLOW
 When editing `src/core/` or `src/player/`, check whether `docs/ARCHITECTURE.md` needs updating. Update
 it if the change affects any of:
-- Public API surface (`ISynthesizer`, `SynthPlayer`, new/removed methods or properties)
+- API surface alphaTab consumes (`ISynthesizer`, `SynthPlayer`, new/removed methods or properties)
 - Channel model (channel count, indexing, port layout, metronome channel)
 - Engine constants (`SynthConstants`)
 - Synthesis pipeline (rendering loop, DSP blocks, voice lifecycle)

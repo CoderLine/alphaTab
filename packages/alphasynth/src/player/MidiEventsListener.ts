@@ -9,7 +9,7 @@ import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
  * `SynthPlayer.setMidiEventsFilter`. Listener callbacks are invoked on the
  * main thread; the batch array may be retained.
  *
- * @public
+ * @internal
  */
 export interface MidiEventsListener {
     onEvents(events: Array<MidiEvent>): void;

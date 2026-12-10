@@ -23,7 +23,7 @@ interface TempoSegment {
  * This class is fully transpilable to C#/Kotlin — it uses only typed arrays
  * and simple math.
  *
- * @public
+ * @internal
  */
 export class TickSampleConverter {
     /** 1 BPM: the slowest tempo accepted (alphaTab `MidiFileSequencer._sanitizeBpm`). */

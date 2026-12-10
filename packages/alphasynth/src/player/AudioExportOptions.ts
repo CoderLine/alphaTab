@@ -13,7 +13,7 @@ import type { PlaybackRange } from '@coderline/alphasynth/player/SynthPlayer';
  *
  * @record
  *
- * @public
+ * @internal
  */
 export interface AudioExportOptions {
     /** Output sample rate in Hz (e.g. 44100). */

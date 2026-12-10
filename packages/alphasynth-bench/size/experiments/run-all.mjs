@@ -24,10 +24,10 @@ const KEEP = process.argv.includes('--keep');
 const NO_VITE = process.argv.includes('--no-vite');
 
 const SCENARIO_DIRS = [join(BENCH, 'size/scenarios'), join(HERE, 'scenarios')];
-const SKIP_SCENARIOS = new Set(['a-engine-only-deep']); // barrel-cost control from D1; identical to a-engine-only
-const ENTRIES = ['alphaSynth.main', 'alphaSynth.core', 'alphaSynth.worker', 'alphaSynth.worklet'];
+const SKIP_SCENARIOS = new Set(['a-engine-only-deep']); // control scenario from D1; identical to a-engine-only
+const ENTRIES = ['alphaSynth.worker', 'alphaSynth.worklet'];
 
-// Enums not re-exported by any _barrel.ts (internal to the engine/player).
+// Enums outside the consumer-facing types (internal to the engine/player).
 const INTERNAL_ENUMS = [
     ['core/metronome/CountInController.ts', 'CountInState'],
     ['core/synthesis/ModulatorProcessor.ts', 'ModulatorCurve'],
@@ -153,7 +153,7 @@ const TRANSFORMS = {
         }
     },
     constEnumInternal: {
-        desc: `\`const enum\` for the ${INTERNAL_ENUMS.length} enums not exported by a barrel`,
+        desc: `\`const enum\` for the ${INTERNAL_ENUMS.length} engine-internal enums`,
         apply(src) {
             for (const [file, name] of INTERNAL_ENUMS) {
                 edit(src, file, new RegExp(`^(export )?enum ${name} \\{`, 'm'), `$1const enum ${name} {`);
@@ -422,10 +422,15 @@ async function minifyComparison(base) {
     }
     const mangleOpts = { module: true, ecma: 2020, mangle: { properties: { regex: /^_/ } } };
     out.smoke = renderSmoke(
-        base.targets['alphaSynth.core'].minText,
-        (await terser.minify(base.targets['alphaSynth.core'].rawText, mangleOpts)).code
+        base.targets['scenario:a-engine-only'].minText,
+        (await terser.minify(base.targets['scenario:a-engine-only'].rawText, mangleOpts)).code
     );
-    for (const name of ['alphaSynth.worker', 'scenario:f-main-thread', 'scenario:b-full-player', 'alphaSynth.core']) {
+    for (const name of [
+        'alphaSynth.worker',
+        'scenario:f-main-thread',
+        'scenario:b-full-player',
+        'scenario:a-engine-only'
+    ]) {
         const t = base.targets[name];
         const plain = await terser.minify(t.rawText, { module: true, ecma: 2020 });
         // alphaTab tooling/src/vite.ts terserOptions: property mangling of `_`-prefixed members.
@@ -447,7 +452,7 @@ async function minifyComparison(base) {
 }
 
 /**
- * Renders the same 2 s note sequence with two builds of the core entry and compares the output bit-for-bit.
+ * Renders the same 2 s note sequence with two builds of the engine-only scenario and compares the output bit-for-bit.
  * Guards the claim that alphaTab's terser options (property mangling of `_` members) keep the engine working.
  */
 function renderSmoke(referenceText, candidateText) {
@@ -645,16 +650,16 @@ function renderMarkdown(data) {
             `- overlap ${o.a} ∩ ${o.b}: ${o.modules} modules, ${o.bytes} B min (≈${o.gzShare} B gz share of ${o.b})`
         );
     }
-    const u = data.umbrellaOnly;
+    const u = data.fullSurfaceOnly;
     L.push(
-        `- umbrella-only modules (in alphaSynth.main, not in worker ∪ f-main-thread ∪ core): ${u.list.length} modules, ${u.bytes} B min — ${u.list.join(', ')}`
+        `- full-surface-only modules (in h-full-surface, not in worker ∪ f-main-thread ∪ a-engine-only): ${u.list.length} modules, ${u.bytes} B min — ${u.list.join(', ')}`
     );
     const tt = data.testing;
     L.push(
         `- core/testing: src ${tt.srcBytes} B, dist .d.ts ${tt.distDtsBytes ?? 'n/a'} B; transpiled: ${tt.transpiled.map(r => `${r.output} ${r.testingBytes} B / ${r.testingLines} lines (${((100 * r.testingBytes) / r.totalBytes).toFixed(1)} % of src output)`).join('; ') || 'n/a (no out/transpile)'}`
     );
     L.push(
-        `- enums: ${data.enums.length} total, ${data.enums.filter(e => e.exported).length} with \`export\`, ${INTERNAL_ENUMS.length} not re-exported by a barrel, ${data.enums.reduce((a, e) => a + e.members, 0)} members`
+        `- enums: ${data.enums.length} total, ${data.enums.filter(e => e.exported).length} with \`export\`, ${INTERNAL_ENUMS.length} engine-internal, ${data.enums.reduce((a, e) => a + e.members, 0)} members`
     );
     L.push('');
     L.push(
@@ -681,7 +686,7 @@ function renderMarkdown(data) {
     if (sm) {
         L.push('');
         L.push(
-            `Render smoke (alphaSynth.core, sonivox.sf2, 4 programs + 2 drums, 2 s): ${sm.error ? `error ${sm.error}` : `${sm.differing} of ${sm.samples} samples differ between esbuild-minified and terser+mangle builds (peak ${sm.peak.toFixed(4)})`}.`
+            `Render smoke (a-engine-only, sonivox.sf2, 4 programs + 2 drums, 2 s): ${sm.error ? `error ${sm.error}` : `${sm.differing} of ${sm.samples} samples differ between esbuild-minified and terser+mangle builds (peak ${sm.peak.toFixed(4)})`}.`
         );
     }
     L.push('');
@@ -722,17 +727,19 @@ async function main() {
             return { a, b, ...o, gzShare: gzShare(T[b], o.bytes) };
         });
         const used = new Set(
-            ['alphaSynth.worker', 'scenario:f-main-thread', 'alphaSynth.core'].flatMap(n => Object.keys(T[n].modules))
+            ['alphaSynth.worker', 'scenario:f-main-thread', 'scenario:a-engine-only'].flatMap(n =>
+                Object.keys(T[n].modules)
+            )
         );
-        const umbrella = Object.entries(T['alphaSynth.main'].modules).filter(([m]) => !used.has(m));
+        const fullSurfaceOnly = Object.entries(T['scenario:h-full-surface'].modules).filter(([m]) => !used.has(m));
         const floorDb = FloorDb.analyse();
         const evalTime = {
-            'alphaSynth.core baseline': evalMs(T['alphaSynth.core'].minText, 'core-baseline'),
-            'alphaSynth.core floordb-computed': evalMs(
+            'a-engine-only baseline': evalMs(T['scenario:a-engine-only'].minText, 'core-baseline'),
+            'a-engine-only floordb-computed': evalMs(
                 (
                     await esbuildOne(
                         join(EXP_ROOT, 'floordb-computed'),
-                        join(EXP_ROOT, 'floordb-computed/node_modules/@coderline/alphasynth/src/alphaSynth.core.ts'),
+                        join(EXP_ROOT, 'floordb-computed/scenarios/a-engine-only.ts'),
                         true
                     )
                 ).text,
@@ -753,7 +760,10 @@ async function main() {
             })),
             baselineModules: Object.fromEntries(Object.entries(T).map(([k, v]) => [k, v.modules])),
             overlaps,
-            umbrellaOnly: { bytes: umbrella.reduce((a, [, b]) => a + b, 0), list: umbrella.map(([m]) => m).sort() },
+            fullSurfaceOnly: {
+                bytes: fullSurfaceOnly.reduce((a, [, b]) => a + b, 0),
+                list: fullSurfaceOnly.map(([m]) => m).sort()
+            },
             floorDb,
             evalTime,
             testing: transpiledTestingBytes(),

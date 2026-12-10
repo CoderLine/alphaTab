@@ -14,7 +14,11 @@ class QueuedChunk {
     }
 }
 
-/** Counters for diagnostics and the transport benchmark. Times are in seconds of the consumer clock. */
+/**
+ * Counters for diagnostics and the transport benchmark. Times are in seconds of the consumer clock.
+ *
+ * @internal
+ */
 export interface PortAudioConsumerStats {
     /** Messages received from the sink. */
     messagesIn: number;
@@ -67,6 +71,8 @@ export interface PortAudioConsumerStats {
  * frames are filled, also while no song audio plays. It is not counted as
  * played, not returned and not touched by flushes; a new one replaces it, the
  * replaced one fading out over the message's `fadeFrames`.
+ *
+ * @internal
  */
 export class PortAudioConsumer {
     private readonly _post: (msg: WebTransportPortMessage, transfer: Transferable[]) => void;

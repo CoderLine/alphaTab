@@ -1,14 +1,12 @@
 // Render entry of the release-end check (`release-end.mjs`), bundled once per engine build.
 
-import {
-    BankSelectMode,
-    DecodeRequestPlanner,
-    MidiParser,
-    MidiSequencer,
-    SampleDecodeRequest,
-    Synthesizer,
-    VorbisDecoder
-} from '@coderline/alphasynth';
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
+import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
+import { MidiParser } from '@coderline/alphasynth/player/MidiParser';
+import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';

@@ -5,7 +5,7 @@
  * The host repeatedly calls {@link step} with a bounded work budget until
  * {@link isDone}; bounding the budget bounds the time each call blocks its thread.
  *
- * @public
+ * @internal
  */
 export interface IOggVorbisDecodeJob {
     /** `true` once the whole stream is decoded and {@link result} is available. */

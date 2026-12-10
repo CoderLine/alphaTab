@@ -12,14 +12,16 @@ using NAudio.Wave;
 namespace AlphaTab
 {
     /// <summary>
-    /// The DirectSound device of the synthesizer player on Windows: plays the ring of the synthesis
-    /// thread through a <see cref="NAudioSynthAudioProvider"/> on a selectable DirectSound device.
+    /// The DirectSound device of the synthesizer player on Windows (NAudio): plays the ring of the
+    /// synthesis thread on a selectable DirectSound device.
     /// </summary>
     /// <remarks>
     /// The device plays from creation to disposal; pause, stop and seek are handled in the ring. Its
     /// configured latency is the ring's output latency, so reported positions follow the audible audio.
+    /// The WPF and WinForms controls play through it; <see cref="Open"/> gives it to
+    /// <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
     /// </remarks>
-    internal sealed class DirectSoundSynthDevice : ISynthAudioDevice
+    public sealed class DirectSoundSynthDevice : ISynthAudioDevice
     {
         private const int DirectSoundLatency = 40;
 
@@ -27,7 +29,23 @@ namespace AlphaTab
         private DirectSoundOut? _device;
         private ISynthOutputDevice? _selected;
 
-        public DirectSoundSynthDevice(SpscAudioSink sink, int sampleRate)
+        /// <summary>
+        /// Opens the DirectSound default playback device, pulling interleaved stereo frames from
+        /// <paramref name="sink"/> at <paramref name="sampleRate"/> (Hz).
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// var settings = new Settings();
+        /// settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
+        /// var player = AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open);
+        /// </code>
+        /// </example>
+        public static ISynthAudioDevice Open(SpscAudioSink sink, int sampleRate)
+        {
+            return new DirectSoundSynthDevice(sink, sampleRate);
+        }
+
+        internal DirectSoundSynthDevice(SpscAudioSink sink, int sampleRate)
         {
             _provider = new NAudioSynthAudioProvider(sink, sampleRate, DirectSoundLatency);
             Open(DirectSoundOut.DSDEVID_DefaultPlayback);
@@ -40,6 +58,7 @@ namespace AlphaTab
             _device.Play();
         }
 
+        /// <inheritdoc />
         public Task<IList<ISynthOutputDevice>> EnumerateOutputDevices()
         {
             return Task.FromResult(EnumerateDirectSoundOutputDevices());
@@ -72,6 +91,7 @@ namespace AlphaTab
             PreserveSig = false)]
         private static extern void GetDeviceID(ref Guid pGuidSrc, out Guid pGuidDest);
 
+        /// <inheritdoc />
         public Task SetOutputDevice(ISynthOutputDevice? device)
         {
             var guid = DeviceGuid(device);
@@ -81,11 +101,13 @@ namespace AlphaTab
             return Task.CompletedTask;
         }
 
+        /// <inheritdoc />
         public Task<ISynthOutputDevice?> GetOutputDevice()
         {
             return Task.FromResult(_selected);
         }
 
+        /// <summary>Stops playing.</summary>
         public void Dispose()
         {
             DisposeDevice();

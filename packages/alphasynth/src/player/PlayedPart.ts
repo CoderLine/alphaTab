@@ -1,7 +1,7 @@
 /**
  * The part of the playback the frames of an `alphasynth.played` report belong to.
  *
- * @public
+ * @internal
  */
 export enum PlayedPart {
     /** The song: the report's sample is a song sample. */

@@ -32,7 +32,7 @@ interface VarLenResult {
  * method then bakes the tempo map into absolute sample positions for the
  * sequencer.
  *
- * @public
+ * @internal
  */
 export class MidiParser {
     private static readonly _defaultTempo: number = 500_000;

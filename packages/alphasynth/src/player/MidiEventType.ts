@@ -74,7 +74,7 @@ export interface SerializedMidiEvent {
  * One preset + key filter to decode, serialized for cross-thread transfer.
  *
  * @record
- * @public
+ * @internal
  */
 export interface SerializedDecodeRequest {
     midiBank: number;

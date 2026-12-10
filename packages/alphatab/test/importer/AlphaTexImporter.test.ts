@@ -35,6 +35,7 @@ import { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
 import {
     BarNumberDisplay,
     BracketExtendMode,
+    FullBarCenteringMode,
     LyricsPlacement,
     TrackNameMode,
     TrackNameOrientation,
@@ -1897,6 +1898,7 @@ describe('AlphaTexImporterTest', () => {
             \\useSystemSignSeparator
             \\tuningDisplayMode staff
             \\lyricsPlacement above
+            \\fullBarCenteringMode notesAndRests
             \\singleTrackTrackNamePolicy allsystems
             \\multiTrackTrackNamePolicy Hidden
             \\firstSystemTrackNameMode fullname
@@ -1916,6 +1918,7 @@ describe('AlphaTexImporterTest', () => {
         expect(score.stylesheet.useSystemSignSeparator).toBe(true);
         expect(score.stylesheet.tuningDisplayMode).toBe(TuningDisplayMode.Staff);
         expect(score.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Above);
+        expect(score.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.NotesAndRests);
         expect(score.stylesheet.singleTrackTrackNamePolicy).toBe(TrackNamePolicy.AllSystems);
         expect(score.stylesheet.multiTrackTrackNamePolicy).toBe(TrackNamePolicy.Hidden);
         expect(score.stylesheet.firstSystemTrackNameMode).toBe(TrackNameMode.FullName);
@@ -1932,6 +1935,23 @@ describe('AlphaTexImporterTest', () => {
         const hidden = parseTex('\\lyricsPlacement hidden .');
         expect(hidden.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Hidden);
         testExportRoundtrip(hidden);
+    });
+
+    it('full-bar-centering-mode', () => {
+        const defaultMode = parseTex('.');
+        expect(defaultMode.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.Rests);
+        expect(parseTex('\\fullBarCenteringMode rests .').stylesheet.fullBarCenteringMode).toBe(
+            FullBarCenteringMode.Rests
+        );
+        expect(new AlphaTexExporter().exportToString(defaultMode)).not.toContain('fullBarCenteringMode');
+
+        const none = parseTex('\\fullBarCenteringMode none .');
+        expect(none.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.None);
+        testExportRoundtrip(none);
+
+        const notesAndRests = parseTex('\\fullBarCenteringMode notesAndRests .');
+        expect(notesAndRests.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.NotesAndRests);
+        testExportRoundtrip(notesAndRests);
     });
 
     it('bar-sizing', () => {
@@ -2579,6 +2599,7 @@ describe('AlphaTexImporterTest', () => {
 
             it('bracketextendmode', () => importErrorTest('\\bracketextendmode invalid'));
             it('lyricsplacement', () => importErrorTest('\\lyricsplacement invalid'));
+            it('fullbarcenteringmode', () => importErrorTest('\\fullbarcenteringmode invalid'));
             it('singletracktracknamepolicy', () => importErrorTest('\\singletracktracknamepolicy invalid'));
             it('multitracktracknamepolicy', () => importErrorTest('\\multitracktracknamepolicy invalid'));
             it('firstsystemtracknamemode', () => importErrorTest('\\firstsystemtracknamemode invalid'));

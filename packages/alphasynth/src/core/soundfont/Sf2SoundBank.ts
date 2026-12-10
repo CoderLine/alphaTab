@@ -29,7 +29,7 @@ import type { RawSampleHeader } from '@coderline/alphasynth/core/soundfont/Sf2St
  * Each loaded bank receives a monotonically increasing `bankId` so that
  * `SoundBankManager` can identify and remove individual banks by ID.
  *
- * @public
+ * @internal
  */
 export class Sf2SoundBank implements ISoundBank {
     private static _nextId: number = 0;

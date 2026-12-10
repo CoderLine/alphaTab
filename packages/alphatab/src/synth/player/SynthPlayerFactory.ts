@@ -1,9 +1,10 @@
 import type { ITickingClock } from '@coderline/alphasynth/player/ITickingClock';
-import { SynthPlayer } from '@coderline/alphasynth/player/SynthPlayer';
 import { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
@@ -49,12 +50,6 @@ export interface ISynthPlayerOutputFactory {
  * @internal
  */
 export class SynthPlayerFactory {
-    /**
-     * The sample rate of the silent outputs created for audio exports; the export
-     * renders at the sample rate of its options.
-     */
-    public static readonly ExportWorkerSampleRate: number = 44100;
-
     /**
      * A player rendering synthesized audio on the platform's audio device. Its position lives in
      * the calling thread ({@link TimelinePlayerOutput}) and follows the frames the device played,
@@ -106,7 +101,7 @@ export class SynthPlayerFactory {
             () => outputs.createAudioOutput(settings),
             SynthPlayerFactory.isSynthesizerEnabledByMode(settings.player.playerMode)
         );
-        const player = new SynthPlayerAdapter(host, output, settings.player.bufferTimeInMilliseconds, true);
+        const player = new SynthPlayerAdapter(host, output, settings.player.bufferTimeInMilliseconds, true, outputs);
         if (mediaEnded) {
             mediaEnded.on(() => {
                 player.onExternalMediaEnded();
@@ -119,6 +114,7 @@ export class SynthPlayerFactory {
      * An audio exporter rendering on the synthesis thread of `synth` when it is an
      * alphasynth player without media (its loaded sound fonts serve exports without own
      * ones), otherwise on a synthesis thread created for and released with the exporter.
+     * The exporter of the UI facades (`IUiFacade.createWorkerAudioExporter`).
      */
     public static createAudioExporter(
         outputs: ISynthPlayerOutputFactory,
@@ -127,10 +123,48 @@ export class SynthPlayerFactory {
         if (synth instanceof SynthPlayerAdapter && !synth.hasMedia) {
             return new SynthPlayerAudioExporter(synth.player, null);
         }
-        const output = outputs.createSilentOutput(SynthPlayerFactory.ExportWorkerSampleRate);
-        const player = new SynthPlayer();
-        player.setBankSelectMode(SynthPlayerAdapter.BankSelect);
-        player.connect(output);
-        return new SynthPlayerAudioExporter(player, output);
+        return SynthPlayerAudioExporter.createSilent(outputs);
+    }
+
+    /**
+     * The player of `settings.player.playerMode` (`AlphaSynth.createWithPlatformOutput`): a synthesizer
+     * player ({@link createPlayer}) for `EnabledSynthesizer` and `EnabledAutomatic`, the player of
+     * `createBackingTrackPlayer` for the backing-track modes and an external-media player
+     * ({@link createExternalPlayer}) for the external-media modes.
+     * @param outputs Creates the platform's outputs; called only for an enabled mode.
+     * @param createBackingTrackPlayer Creates the player of the platform's backing-track output; it returns
+     * `null` where the platform has none.
+     * @throws AlphaTabError for `PlayerMode.Disabled` and for the backing-track modes without a
+     * backing-track player.
+     */
+    public static createForPlayerMode(
+        outputs: () => ISynthPlayerOutputFactory,
+        settings: Settings,
+        createBackingTrackPlayer: (outputs: ISynthPlayerOutputFactory, settings: Settings) => IAlphaSynth | null
+    ): IAlphaSynth {
+        switch (settings.player.playerMode) {
+            case PlayerMode.EnabledSynthesizer:
+            case PlayerMode.EnabledAutomatic:
+                return SynthPlayerFactory.createPlayer(outputs(), settings);
+            case PlayerMode.EnabledBackingTrack:
+            case PlayerMode.EnabledBackingTrackWithSynthesizer: {
+                const player = createBackingTrackPlayer(outputs(), settings);
+                if (player === null) {
+                    throw new AlphaTabError(
+                        AlphaTabErrorType.General,
+                        'This platform has no backing-track output: use PlayerMode.EnabledExternalMedia with an IExternalMediaHandler'
+                    );
+                }
+                return player;
+            }
+            case PlayerMode.EnabledExternalMedia:
+            case PlayerMode.EnabledExternalMediaWithSynthesizer:
+                return SynthPlayerFactory.createExternalPlayer(outputs(), new ExternalMediaSynthOutput(), settings);
+            default:
+                throw new AlphaTabError(
+                    AlphaTabErrorType.General,
+                    'PlayerMode.Disabled has no player: set settings.player.playerMode to an enabled mode'
+                );
+        }
     }
 }

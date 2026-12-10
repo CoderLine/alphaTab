@@ -57,7 +57,8 @@ public abstract class ManagedUiFacade<TSettings> : IUiFacade<TSettings>
 
     public IAlphaSynth CreateWorkerPlayer()
     {
-        var player = SynthPlayerFactory.CreatePlayer(SynthOutputs, Api.Settings);
+        var player = AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice(Api.Settings, OpenSynthAudioDevice,
+            PostToUIThread);
         player.Ready.On(() => player.LoadSoundFont(ReadDefaultSoundFont(), false));
         return player;
     }

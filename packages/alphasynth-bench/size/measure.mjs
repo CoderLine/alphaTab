@@ -20,8 +20,6 @@ const ALPHATAB = join(REPO, 'packages/alphatab');
 const requireFromBench = createRequire(join(BENCH, 'package.json'));
 
 const ENTRIES = [
-    { name: 'alphaSynth.main', file: join(SRC, 'alphaSynth.main.ts'), kind: 'entry' },
-    { name: 'alphaSynth.core', file: join(SRC, 'alphaSynth.core.ts'), kind: 'entry' },
     { name: 'alphaSynth.worker', file: join(SRC, 'alphaSynth.worker.ts'), kind: 'entry' },
     { name: 'alphaSynth.worker.sf2', file: join(SRC, 'alphaSynth.worker.sf2.ts'), kind: 'entry' },
     { name: 'alphaSynth.worklet', file: join(SRC, 'alphaSynth.worklet.ts'), kind: 'entry' }
@@ -47,8 +45,7 @@ const FORBIDDEN = {
         /^core\//,
         /^player\//,
         /^webaudio\/(?!SynthProcessor|PortAudioConsumer|WebTransportProtocol|worklet-globals)/
-    ],
-    'alphaSynth.core': [/^player\//, /^webaudio\//]
+    ]
 };
 
 const noAlphaTab = process.argv.includes('--no-alphatab');
@@ -188,7 +185,7 @@ async function viteOne(build, target, { minify, noSideEffects = false }) {
     return { code: chunks.map(o => o.code).join('\n'), groups: sortGroups(groups) };
 }
 
-/** Rebuilds the shipped packages/alphasynth vite layout (4 entries, shared chunks) without dts, into memory. */
+/** Rebuilds the shipped packages/alphasynth vite layout (3 entries, shared chunks) into memory. */
 async function viteDistLayout(build, minify) {
     const res = await build({
         configFile: false,
@@ -327,7 +324,7 @@ function renderMarkdown(data) {
         );
     }
     L.push('');
-    L.push('## Shipped vite layout (lib mode, 4 entries + shared chunks, as packages/alphasynth/vite.config.ts)');
+    L.push('## Shipped vite layout (lib mode, 3 entries + shared chunks, as packages/alphasynth/vite.config.ts)');
     L.push('');
     L.push(
         'Lib-mode ES output keeps whitespace even with `minify` enabled (vite build.minify docs), hence the small minify gain.'

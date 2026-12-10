@@ -35,6 +35,8 @@ In both modes, the synthesizer runs in a Web Worker. The worker sends the render
 
 The default fits every modern browser. Set the ScriptProcessor mode only when a specific host forces your hand. Backing tracks and external media play through the audio element or your media handler, so the setting does not affect them.
 
+A player without an API object, created with [`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player), uses the same Web Worker, Audio Worklet and output modes, so it needs the same worker and worklet setup.
+
 ## Autoplay and the resume handshake
 
 Browsers suspend a fresh `AudioContext` until the user interacts with the page. alphaTab resumes its context whenever playback starts, so call `api.play()` or `api.playPause()` from the click or touch handler of your play button. A call that does not come from a user gesture, for example from a timer, may stay silent until the user interacts with the page. alphaTab suspends the context shortly after playback pauses or stops, and resumes it on the next play.

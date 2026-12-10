@@ -7,13 +7,10 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-    type AlphaSynthWorkerMessage,
-    type ISynthAudioSink,
-    SynthWorkerHandler,
-    type SynthWorkerOutput,
-    VorbisDecoder
-} from '@coderline/alphasynth';
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSink';
+import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
+import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
 import { loadSong, REPO_ROOT } from './scenes';
 
 const SR = 44100;

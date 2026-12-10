@@ -128,6 +128,10 @@ export class TestUiFacade implements IUiFacade<unknown> {
     public readonly synthOutputs: InProcessSynthOutputFactory = new InProcessSynthOutputFactory();
     /** The media the backing-track player follows; without it the facade creates no backing-track player. */
     public backingTrackOutput: IBackingTrackSynthOutput | null = null;
+    /** Creates the synthesizer and external-media players instead of the facade when set. */
+    public createCustomPlayer: (() => IAlphaSynth) | null = null;
+    /** The number of audio exporters created by {@link createWorkerAudioExporter}. */
+    public workerAudioExporters: number = 0;
     public readonly areWorkersSupported: boolean;
     public readonly canRender: boolean;
     public readonly resizeThrottle: number;
@@ -228,10 +232,15 @@ export class TestUiFacade implements IUiFacade<unknown> {
     }
 
     public createWorkerAudioExporter(synth: IAlphaSynth | null): IAudioExporterWorker {
+        this.workerAudioExporters++;
         return SynthPlayerFactory.createAudioExporter(this.synthOutputs, synth);
     }
 
     public createWorkerPlayer(): IAlphaSynth | null {
+        const createCustomPlayer = this.createCustomPlayer;
+        if (createCustomPlayer) {
+            return createCustomPlayer();
+        }
         return SynthPlayerFactory.createPlayer(this.synthOutputs, this._api.settings);
     }
 
@@ -347,6 +356,10 @@ export class TestUiFacade implements IUiFacade<unknown> {
     }
 
     public createExternalMediaPlayer(): IAlphaSynth | null {
+        const createCustomPlayer = this.createCustomPlayer;
+        if (createCustomPlayer) {
+            return createCustomPlayer();
+        }
         return SynthPlayerFactory.createExternalPlayer(
             this.synthOutputs,
             new ExternalMediaSynthOutput(),

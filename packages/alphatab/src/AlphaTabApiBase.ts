@@ -93,7 +93,6 @@ import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Pl
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
@@ -169,12 +168,8 @@ export class AlphaTabApiBase<TSettings> {
     private _score: Score | null = null;
     private _tracks: Track[] = [];
     private _actualPlayerMode: PlayerMode = PlayerMode.Disabled;
-    private _isSynthesizerEnabled: boolean = false;
-    /** The resolved player mode whose preset the switches started from. */
+    /** The resolved player mode whose preset the switches of {@link player} started from. */
     private _switchPresetMode: PlayerMode = PlayerMode.Disabled;
-    private _isMediaEnabled: boolean = true;
-    private _synthesizerVolume: number = 1;
-    private _mediaVolume: number = 1;
     private _useSyncPoints: boolean = true;
     private _player!: AlphaSynthWrapper;
     private _renderer: ScoreRendererWrapper;
@@ -1731,8 +1726,9 @@ export class AlphaTabApiBase<TSettings> {
      * `false` for `EnabledBackingTrack` and `EnabledExternalMedia`; `EnabledAutomatic` counts as
      * `EnabledSynthesizer` until a score with a backing track resolves it to `EnabledBackingTrack`. It reads
      * the preset also before the player exists, and a value set then is kept when the player of that mode is
-     * created. It acts on alphaTab's built-in players; a custom player of a custom UI facade keeps its own
-     * behaviour.
+     * created.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.isSynthesizerEnabled}).
      * @category Properties - Player
      * @since 1.10.0
      * @example
@@ -1757,14 +1753,19 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public get isSynthesizerEnabled(): boolean {
-        this._applySwitchPreset(this._resolvePlayerMode());
-        return this._isSynthesizerEnabled;
+        const mode = this._resolvePlayerMode();
+        return mode === this._switchPresetMode
+            ? this._player.isSynthesizerEnabled
+            : SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
     }
 
     public set isSynthesizerEnabled(value: boolean) {
-        this._applySwitchPreset(this._resolvePlayerMode());
-        this._isSynthesizerEnabled = value;
-        this._applyPlayerSwitches();
+        const mode = this._resolvePlayerMode();
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._player.isMediaEnabled = true;
+        }
+        this._player.isSynthesizerEnabled = value;
     }
 
     /**
@@ -1773,6 +1774,8 @@ export class AlphaTabApiBase<TSettings> {
      * The volume of everything the synthesizer plays (song, metronome, count-in, {@link playBeat} and
      * {@link playNote}), multiplied with {@link masterVolume}. Together with {@link mediaVolume} it sets
      * the balance between the synthesizer and the backing track or external media.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.synthesizerVolume}).
      * @category Properties - Player
      * @defaultValue `1`
      * @since 1.10.0
@@ -1798,12 +1801,11 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public get synthesizerVolume(): number {
-        return this._synthesizerVolume;
+        return this._player.synthesizerVolume;
     }
 
     public set synthesizerVolume(value: number) {
-        this._synthesizerVolume = value;
-        this._applyPlayerSwitches();
+        this._player.synthesizerVolume = value;
     }
 
     /**
@@ -1816,6 +1818,8 @@ export class AlphaTabApiBase<TSettings> {
      * the play state. Without a media (`EnabledSynthesizer`) it has no effect.
      *
      * Each change of {@link PlayerSettings.playerMode} sets it to `true`.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.isMediaEnabled}).
      * @category Properties - Player
      * @defaultValue `true`
      * @since 1.10.0
@@ -1841,14 +1845,16 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public get isMediaEnabled(): boolean {
-        this._applySwitchPreset(this._resolvePlayerMode());
-        return this._isMediaEnabled;
+        return this._resolvePlayerMode() === this._switchPresetMode ? this._player.isMediaEnabled : true;
     }
 
     public set isMediaEnabled(value: boolean) {
-        this._applySwitchPreset(this._resolvePlayerMode());
-        this._isMediaEnabled = value;
-        this._applyPlayerSwitches();
+        const mode = this._resolvePlayerMode();
+        this._player.isMediaEnabled = value;
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._player.isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
+        }
     }
 
     /**
@@ -1856,6 +1862,8 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Applied as `masterVolume` of the backing track output or the {@link IExternalMediaHandler},
      * multiplied with {@link masterVolume}.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.mediaVolume}).
      * @category Properties - Player
      * @defaultValue `1`
      * @since 1.10.0
@@ -1881,12 +1889,11 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public get mediaVolume(): number {
-        return this._mediaVolume;
+        return this._player.mediaVolume;
     }
 
     public set mediaVolume(value: number) {
-        this._mediaVolume = value;
-        this._applyPlayerSwitches();
+        this._player.mediaVolume = value;
     }
 
     /**
@@ -1937,26 +1944,15 @@ export class AlphaTabApiBase<TSettings> {
         }
     }
 
-    /** Applies the synthesizer and media switches and volumes to alphaTab's built-in player. */
-    private _applyPlayerSwitches(): void {
-        const instance = this._player.instance;
-        if (instance instanceof SynthPlayerAdapter) {
-            instance.synthesizerVolume = this._synthesizerVolume;
-            instance.mediaVolume = this._mediaVolume;
-            instance.isMediaEnabled = this._isMediaEnabled;
-            instance.isSynthesizerEnabled = this._isSynthesizerEnabled;
-        }
-    }
-
     /**
-     * Sets the switches to the preset of `mode` when it differs from the mode they started from, so
-     * a switch set before the player exists survives the creation of the player of the same mode.
+     * Sets the switches of {@link player} to the preset of `mode` when it differs from the mode they started
+     * from, so a switch set before the player exists survives the creation of the player of the same mode.
      */
     private _applySwitchPreset(mode: PlayerMode): void {
         if (mode !== this._switchPresetMode) {
             this._switchPresetMode = mode;
-            this._isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
-            this._isMediaEnabled = true;
+            this._player.isMediaEnabled = true;
+            this._player.isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
         }
     }
 
@@ -2002,20 +1998,17 @@ export class AlphaTabApiBase<TSettings> {
 
         let newPlayer: IAlphaSynth | null = null;
         if (mode !== this._actualPlayerMode) {
-            this._applySwitchPreset(mode);
             const kind = this._mediaKind(mode);
-            if (
-                kind > 0 &&
-                kind === this._mediaKind(this._actualPlayerMode) &&
-                this._player.instance instanceof SynthPlayerAdapter
-            ) {
+            if (kind > 0 && kind === this._mediaKind(this._actualPlayerMode) && this._player.instance) {
                 // the same media kind: the preset applies to the player, which keeps position and state
+                this._applySwitchPreset(mode);
                 this._actualPlayerMode = mode;
-                this._applyPlayerSwitches();
                 this._updateCursors();
                 return false;
             }
             this._destroyPlayer();
+            // kept by the wrapper and applied to the new player
+            this._applySwitchPreset(mode);
             this._updateCursors();
 
             switch (mode) {
@@ -2046,7 +2039,6 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         this._player.instance = newPlayer;
-        this._applyPlayerSwitches();
 
         return true;
     }
@@ -2550,6 +2542,8 @@ export class AlphaTabApiBase<TSettings> {
      *
      * alphaTab also releases them on its own once `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` passed after
      * the last `playBeat`/`playNote`.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.releaseOneTimeSynthesizer}).
      * @category Methods - Player
      * @since 1.10.0
      *
@@ -4808,6 +4802,8 @@ export class AlphaTabApiBase<TSettings> {
      * the sound is played.
      *
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.enumerateOutputDevices}).
      * @category Methods - Player
      * @since 1.5.0
      *
@@ -4849,7 +4845,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
-        return await this._player.output.enumerateOutputDevices();
+        return await this._player.enumerateOutputDevices();
     }
 
     /**
@@ -4863,6 +4859,8 @@ export class AlphaTabApiBase<TSettings> {
      * the device applies to the media and to the synthesizer playing with it.
      *
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.setOutputDevice}).
      * @category Methods - Player
      * @since 1.5.0
      *
@@ -4904,11 +4902,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
-        await this._player.output.setOutputDevice(device);
-        const instance = this._player.instance;
-        if (instance instanceof SynthPlayerAdapter && instance.hasMedia) {
-            await instance.setSynthesizerOutputDevice(device);
-        }
+        await this._player.setOutputDevice(device);
     }
 
     /**
@@ -4920,6 +4914,8 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Assumes {@link setOutputDevice} has been used.
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.getOutputDevice}).
      *
      * @category Methods - Player
      * @since 1.5.0
@@ -4949,7 +4945,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      */
     public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
-        return await this._player.output.getOutputDevice();
+        return await this._player.getOutputDevice();
     }
 
     /**
@@ -4959,6 +4955,9 @@ export class AlphaTabApiBase<TSettings> {
      * This method works with any PlayerMode active but changing the mode during export can lead to unexpected side effects.
      *
      * See [Audio Export](https://www.alphatab.net/docs/guides/audio-export) for further guidance how to use this feature.
+     *
+     * The exporter comes from {@link player} ({@link IAlphaSynth.createAudioExporter}), without a player from the
+     * UI facade; the song is generated from the current score.
      *
      * @param options The export options.
      * @category Methods - Player
@@ -4971,22 +4970,11 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         let exporter: IAudioExporterWorker;
-        let soundFonts = options.soundFonts;
-
-        const instance = this._player.instance;
-        const rendersOnPlayer =
-            instance instanceof SynthPlayerAdapter
-                ? !instance.hasMedia
-                : this._actualPlayerMode === PlayerMode.EnabledSynthesizer;
-        if (rendersOnPlayer) {
-            exporter = this.uiFacade.createWorkerAudioExporter(instance!);
+        if (this._player.instance) {
+            exporter = this._player.createAudioExporter();
         } else {
-            // a player with a media renders nothing itself: the export gets the sound fonts it keeps
-            if (!soundFonts) {
-                soundFonts = instance instanceof SynthPlayerAdapter ? instance.mediaSoundFonts : [];
-                if (soundFonts.length === 0) {
-                    Logger.warning('AudioExport', 'The audio export is silent: no sound font is loaded');
-                }
+            if (!options.soundFonts && this._actualPlayerMode !== PlayerMode.EnabledSynthesizer) {
+                Logger.warning('AudioExport', 'The audio export is silent: no sound font is loaded');
             }
             exporter = this.uiFacade.createWorkerAudioExporter(null);
         }
@@ -5000,7 +4988,7 @@ export class AlphaTabApiBase<TSettings> {
         generator.generate();
 
         const optionsWithChannels = new AudioExportOptions();
-        optionsWithChannels.soundFonts = soundFonts;
+        optionsWithChannels.soundFonts = options.soundFonts;
         optionsWithChannels.sampleRate = options.sampleRate;
         optionsWithChannels.useSyncPoints = options.useSyncPoints;
         optionsWithChannels.masterVolume = options.masterVolume;

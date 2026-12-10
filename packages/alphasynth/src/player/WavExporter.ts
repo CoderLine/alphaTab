@@ -13,7 +13,7 @@ import type { MidiFile } from '@coderline/alphasynth/player/MidiTypes';
  * tuning, per-channel transpose, etc. so the offline render matches the
  * live playback configuration.
  *
- * @public
+ * @internal
  */
 export interface WavExportConfigurator {
     configure(synth: ISynthesizer): void;
@@ -28,7 +28,7 @@ export interface WavExportConfigurator {
  * external signature for backward compatibility and bridges the legacy
  * `WavExportConfigurator` hook via `AudioExporterCore.synth`.
  *
- * @public
+ * @internal
  */
 export class WavExporter {
     /**

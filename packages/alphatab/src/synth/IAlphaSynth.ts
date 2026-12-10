@@ -3,7 +3,8 @@ import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { Score } from '@coderline/alphatab/model/Score';
-import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import type { AudioExportOptions, IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
 import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
@@ -155,9 +156,366 @@ export interface IAlphaSynth {
     midiEventsPlayedFilter: MidiEventType[];
 
     /**
-     * Gets the output used by alphaSynth.
+     * The output of the player.
+     * @remarks
+     * For a player following a backing track or an external media it is the media output: an
+     * `IAudioElementBackingTrackSynthOutput` (web backing track) or an `IExternalMediaSynthOutput`
+     * (external media, whose `handler` and `updatePosition` connect the media). The players of alphaTab
+     * synthesize on a worker or thread of their own: their output never receives synthesized audio. Only an
+     * {@link AlphaSynth} constructed with an own {@link ISynthOutput} pushes its samples into it.
      */
     readonly output: ISynthOutput;
+
+    /**
+     * Whether the synthesizer plays the song.
+     * @remarks
+     * When `false`, no synthesizer plays the song: playback needs no SoundFont or audio device, and the
+     * backing track or external media (if any) alone is heard. {@link playOneTimeMidiFile} still plays once a
+     * SoundFont is loaded. Changing it during playback keeps the position and the play state.
+     *
+     * A player of {@link AlphaSynth.createWithPlatformOutput} starts with the value of its
+     * {@link PlayerSettings.playerMode}: `true` for `EnabledSynthesizer`, `EnabledAutomatic`,
+     * `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`, `false` for
+     * `EnabledBackingTrack` and `EnabledExternalMedia`.
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * player.isSynthesizerEnabled = false; // only the media is heard
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * player.IsSynthesizerEnabled = false;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val player = AlphaSynth.createWithPlatformOutput(settings)
+     * player.isSynthesizerEnabled = false
+     * ```
+     */
+    isSynthesizerEnabled: boolean;
+
+    /**
+     * The volume of the synthesizer as percentage (0-1).
+     * @remarks
+     * The volume of everything the synthesizer plays (song, metronome, count-in and
+     * {@link playOneTimeMidiFile}), multiplied with {@link masterVolume}. Together with {@link mediaVolume} it
+     * sets the balance between the synthesizer and the backing track or external media.
+     * @defaultValue `1`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * player.synthesizerVolume = 0.5;
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * player.SynthesizerVolume = 0.5;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val player = AlphaSynth.createWithPlatformOutput(settings)
+     * player.synthesizerVolume = 0.5
+     * ```
+     */
+    synthesizerVolume: number;
+
+    /**
+     * Whether the backing track or external media takes part in the playback.
+     * @remarks
+     * When `false`, the player pauses the media, sends it no seeks, rates or play commands and ignores its
+     * time; an enabled synthesizer plays the song on its own along the same time axis (the sync points).
+     * When set to `true` again, the media is sought to the media time of the current position and started
+     * when playing; the position does not jump. Changing it during playback keeps the position and the play
+     * state. Without a media it has no effect.
+     * @defaultValue `true`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * player.isMediaEnabled = false; // the synthesizer plays instead of the media
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * player.IsMediaEnabled = false;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val player = AlphaSynth.createWithPlatformOutput(settings)
+     * player.isMediaEnabled = false
+     * ```
+     */
+    isMediaEnabled: boolean;
+
+    /**
+     * The volume of the backing track or external media as percentage (0-1).
+     * @remarks
+     * Applied as `masterVolume` of the backing track output or the `IExternalMediaHandler`, multiplied with
+     * {@link masterVolume}. Without a media it has no effect.
+     * @defaultValue `1`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * player.mediaVolume = 0.5;
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * player.MediaVolume = 0.5;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val player = AlphaSynth.createWithPlatformOutput(settings)
+     * player.mediaVolume = 0.5
+     * ```
+     */
+    mediaVolume: number;
+
+    /**
+     * Loads and lists the output devices the player can play on.
+     * @returns The available devices, or an empty list where the platform offers no choice or no
+     * permission was granted.
+     * @remarks
+     * Requests permissions where needed. The devices can be passed to {@link setOutputDevice}. In the web
+     * version this relies on experimental APIs that not all browsers offer
+     * (https://caniuse.com/mdn-api_audiocontext_sinkid).
+     * @since 1.10.0
+     * @async
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * const devices = await player.enumerateOutputDevices();
+     * buildDeviceSelector(devices, async selectedDevice => {
+     *   await player.setOutputDevice(selectedDevice);
+     * });
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * var devices = await player.EnumerateOutputDevices();
+     * BuildDeviceSelector(devices, async selectedDevice => {
+     *   await player.SetOutputDevice(selectedDevice);
+     * });
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * fun init() = kotlinx.coroutines.runBlocking {
+     *   val player = AlphaSynth.createWithPlatformOutput(settings)
+     *   val devices = player.enumerateOutputDevices()
+     *   buildDeviceSelector(devices) { selectedDevice ->
+     *     launch { player.setOutputDevice(selectedDevice) }
+     *   }
+     * }
+     * ```
+     */
+    enumerateOutputDevices(): Promise<ISynthOutputDevice[]>;
+
+    /**
+     * Changes the output device the player plays on.
+     * @param device A device of {@link enumerateOutputDevices}, or `null` for the default device.
+     * @remarks
+     * The device applies to everything the player plays: the backing track or external media and the
+     * synthesizer playing with it. In the web version this relies on experimental APIs that not all browsers
+     * offer (https://caniuse.com/mdn-api_audiocontext_sinkid).
+     * @since 1.10.0
+     * @async
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * const devices = await player.enumerateOutputDevices();
+     * await player.setOutputDevice(devices[0]);
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * var devices = await player.EnumerateOutputDevices();
+     * await player.SetOutputDevice(devices[0]);
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * fun init() = kotlinx.coroutines.runBlocking {
+     *   val player = AlphaSynth.createWithPlatformOutput(settings)
+     *   val devices = player.enumerateOutputDevices()
+     *   player.setOutputDevice(devices[0])
+     * }
+     * ```
+     */
+    setOutputDevice(device: ISynthOutputDevice | null): Promise<void>;
+
+    /**
+     * The output device set with {@link setOutputDevice}.
+     * @returns The device set with {@link setOutputDevice}, or `null` while the default device is used.
+     * @remarks
+     * The device the system plays on may change when devices are connected or disconnected (for example a
+     * bluetooth headset). In the web version this relies on experimental APIs that not all browsers offer
+     * (https://caniuse.com/mdn-api_audiocontext_sinkid).
+     * @since 1.10.0
+     * @async
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * updateOutputDeviceUI(await player.getOutputDevice());
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * UpdateOutputDeviceUI(await player.GetOutputDevice());
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * fun init() = kotlinx.coroutines.runBlocking {
+     *   val player = AlphaSynth.createWithPlatformOutput(settings)
+     *   updateOutputDeviceUI(player.getOutputDevice())
+     * }
+     * ```
+     */
+    getOutputDevice(): Promise<ISynthOutputDevice | null>;
+
+    /**
+     * Creates an audio exporter bound to this player.
+     * @returns A new, uninitialised exporter: pass the song to {@link IAudioExporterWorker.initialize}, then render
+     * it chunk by chunk.
+     * @remarks
+     * The caller passes the song and the export options to {@link IAudioExporterWorker.initialize}; the track
+     * volumes and transposition pitches of the options are keyed by MIDI channel there. Nothing of the player's
+     * playback applies (loaded song, volumes, mute, solo, playback speed, position), and the export never contains
+     * the backing track or external media.
+     *
+     * The player decides where the export renders. A player without media renders on its own synthesis worker or
+     * thread and uses its loaded SoundFonts unless {@link AudioExportOptions.soundFonts} is set. A player following
+     * a backing track or external media renders on a silent output created for the exporter; without
+     * {@link AudioExportOptions.soundFonts} it uses the SoundFonts it keeps for its synthesizer and one-time
+     * playback, and the export is silent (with a logged warning) when it keeps none.
+     *
+     * Each call returns a new exporter. Destroying it releases what it created and does not affect playback.
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * player.loadSoundFont(soundFontData, false);
+     *
+     * const exporter = player.createAudioExporter();
+     * try {
+     *   await exporter.initialize(new alphaTab.synth.AudioExportOptions(), midiFile, [], new Map());
+     *   while (true) {
+     *     const chunk = await exporter.render(500);
+     *     if (chunk === undefined) {
+     *       break;
+     *     }
+     *     appendSamples(chunk.samples);
+     *   }
+     * } finally {
+     *   exporter.destroy();
+     * }
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * player.LoadSoundFont(soundFontData, false);
+     *
+     * using var exporter = player.CreateAudioExporter();
+     * await exporter.Initialize(new AudioExportOptions(), midiFile, new List<BackingTrackSyncPoint>(),
+     *     new ValueTypeMap<double, double>());
+     * while (await exporter.Render(500) is { } chunk)
+     * {
+     *     AppendSamples(chunk.Samples);
+     * }
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * fun export() = kotlinx.coroutines.runBlocking {
+     *   val player = AlphaSynth.createWithPlatformOutput(settings)
+     *   player.loadSoundFont(soundFontData, false)
+     *
+     *   val exporter = player.createAudioExporter()
+     *   try {
+     *     exporter.initialize(AudioExportOptions(), midiFile, alphaTab.collections.List(), DoubleDoubleMap())
+     *     while (true) {
+     *       val chunk = exporter.render(500.0) ?: break
+     *       appendSamples(chunk.samples)
+     *     }
+     *   } finally {
+     *     exporter.destroy()
+     *   }
+     * }
+     * ```
+     */
+    createAudioExporter(): IAudioExporterWorker;
+
+    /**
+     * Releases the resources {@link playOneTimeMidiFile} keeps between calls.
+     * @remarks
+     * For a player following a backing track or an external media without the synthesizer this includes the
+     * audio output used for one-time playback; with the synthesizer only its one-time synthesizer is
+     * released, and the audio output keeps playing the song. A one-time MIDI file that is still sounding may
+     * stop. The next {@link playOneTimeMidiFile} creates them again.
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const player = alphaTab.synth.AlphaSynth.createWithPlatformOutput(settings);
+     * player.releaseOneTimeSynthesizer();
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var player = AlphaSynth.CreateWithPlatformOutput(settings);
+     * player.ReleaseOneTimeSynthesizer();
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val player = AlphaSynth.createWithPlatformOutput(settings)
+     * player.releaseOneTimeSynthesizer()
+     * ```
+     */
+    releaseOneTimeSynthesizer(): void;
 
     /**
      * Destroys the synthesizer and all related components

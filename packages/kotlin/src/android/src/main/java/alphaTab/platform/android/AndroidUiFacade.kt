@@ -22,7 +22,9 @@ import alphaTab.rendering.IScoreRenderer
 import alphaTab.rendering.RenderFinishedEventArgs
 import alphaTab.rendering.utils.Bounds
 import alphaTab.synth.ExternalMediaSynthOutput
+import alphaTab.synth.AlphaSynth
 import alphaTab.synth.IAlphaSynth
+import alphaTab.synth.createWithAudioDevice
 import alphaTab.synth.IAudioExporterWorker
 import alphaTab.synth.player.SynthPlayerFactory
 import android.annotation.SuppressLint
@@ -188,7 +190,10 @@ internal class AndroidUiFacade : IUiFacade<AlphaTabView> {
     }
 
     override fun createWorkerPlayer(): IAlphaSynth {
-        val player = SynthPlayerFactory.createPlayer(_synthOutputs, api.settings)
+        val context = _renderWrapper.context
+        val player = AlphaSynth.createWithAudioDevice(api.settings, this::postToUIThread) { sink, sampleRate ->
+            AudioTrackSynthDevice(context, sink, sampleRate)
+        }
         player.ready.on {
             player.loadSoundFont(readDefaultSoundFont(), false)
         }

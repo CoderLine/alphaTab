@@ -96,7 +96,7 @@ export abstract class BeatContainerGlyphBase extends Glyph {
 
     /**
      * Repositions this beat so its {@link onTimeX} anchor lands at `target`, used for the
-     * centered full-bar note/rest (see {@link BarLayoutingInfo.isCenteredFullBar}). The default
+     * centered full-bar note/rest (see {@link RenderStylesheet.fullBarCenteringMode}). The default
      * shifts the whole container, matching the regular (non-centered) positioning formula.
      * {@link BeatContainerGlyph} overrides this to shift only its ink, keeping `x`/`width`
      * spanning the full bar so bounds lookups and skyline emission stay correct.

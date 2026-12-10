@@ -5,10 +5,7 @@ const SRC = resolve(__dirname, '../alphasynth/src');
 
 export default {
     resolve: {
-        alias: [
-            { find: /^@coderline\/alphasynth$/, replacement: `${SRC}/alphaSynth.main.ts` },
-            { find: /^@coderline\/alphasynth\/(.*)$/, replacement: `${SRC}/$1` }
-        ]
+        alias: [{ find: /^@coderline\/alphasynth\/(.*)$/, replacement: `${SRC}/$1` }]
     },
     test: {
         root: resolve(__dirname),

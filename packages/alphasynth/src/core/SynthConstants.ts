@@ -3,7 +3,7 @@
  * Centralising these avoids magic numbers in hot-path code and makes
  * tuning (e.g. block size, pool limits) a single-site change.
  *
- * @public
+ * @internal
  */
 export class SynthConstants {
     /**

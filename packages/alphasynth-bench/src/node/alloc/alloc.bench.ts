@@ -13,8 +13,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { Session } from 'node:inspector';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AlphaSynthWorkerMessage, ISynthAudioSink, MidiFile, SynthWorkerOutput } from '@coderline/alphasynth';
-import { SampleDecodeRequest, SynthWorkerHandler, TransportAction, VorbisDecoder } from '@coderline/alphasynth';
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSink';
+import type { MidiFile } from '@coderline/alphasynth/player/MidiTypes';
+import type { SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
+import { SynthWorkerHandler } from '@coderline/alphasynth/player/SynthWorkerHandler';
+import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import { TransportAction } from '@coderline/alphasynth/player/TransportAction';
 import { LoadedBank, loadSong, PolyDriver, Prng, readArrayBuffer, SF3_PATH, SongDriver } from '../scenes';
 
 const SR = 48000;

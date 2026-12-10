@@ -235,6 +235,18 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 }
                 score.stylesheet.lyricsPlacement = lyricsPlacement!;
                 return ApplyNodeResult.Applied;
+            case 'fullbarcenteringmode':
+                const fullBarCenteringMode = AlphaTex1LanguageHandler._parseEnumValue(
+                    importer,
+                    metaData.arguments!,
+                    'full bar centering mode',
+                    AlphaTex1EnumMappings.fullBarCenteringMode
+                );
+                if (fullBarCenteringMode === undefined) {
+                    return ApplyNodeResult.NotAppliedSemanticError;
+                }
+                score.stylesheet.fullBarCenteringMode = fullBarCenteringMode!;
+                return ApplyNodeResult.Applied;
             case 'multibarrest':
                 score.stylesheet.multiTrackMultiBarRest = true;
                 return ApplyNodeResult.Applied;
@@ -2903,6 +2915,16 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 Atnf.identMeta(
                     'lyricsPlacement',
                     AlphaTex1EnumMappings.lyricsPlacementReversed.get(stylesheet.lyricsPlacement)!
+                )
+            );
+        }
+        if (
+            stylesheet.fullBarCenteringMode !== AlphaTex1LanguageHandler._defaultScore.stylesheet.fullBarCenteringMode
+        ) {
+            nodes.push(
+                Atnf.identMeta(
+                    'fullBarCenteringMode',
+                    AlphaTex1EnumMappings.fullBarCenteringModeReversed.get(stylesheet.fullBarCenteringMode)!
                 )
             );
         }

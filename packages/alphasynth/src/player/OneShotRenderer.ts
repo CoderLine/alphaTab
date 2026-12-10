@@ -25,7 +25,7 @@ import type { OneShotOptions } from '@coderline/alphasynth/player/OneShotOptions
  * a cut at a limit fades out over 20 ms. The buffer is allocated by
  * {@link start}, once per request; {@link renderSlice} allocates nothing.
  *
- * @public
+ * @internal
  */
 export class OneShotRenderer {
     /** Longest release tail after the MIDI duration, in seconds. */

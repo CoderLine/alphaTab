@@ -18,7 +18,7 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * media nor a renderer with a sound font can move it. {@link onLineChanged} reports the song's
  * line on the clock to a listener.
  *
- * @public
+ * @internal
  */
 export class WallClockInput implements ITimelineClockInput {
     /** The interval of the ticks while playing, in milliseconds. */

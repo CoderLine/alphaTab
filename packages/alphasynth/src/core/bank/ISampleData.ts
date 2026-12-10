@@ -6,7 +6,7 @@
  * return `isReady() === false` until OGG/Vorbis decoding completes.
  * Consumed by `IRegion` and read sample-by-sample in the oscillator hot path.
  *
- * @public
+ * @internal
  */
 export interface ISampleData {
     /**

@@ -4,7 +4,7 @@
  * as `Paused` paired with `stopped=true` on the `stateChanged` event; a
  * pause-at-end-of-song or pause-for-loop is `Paused` with `stopped=false`.
  *
- * @public
+ * @internal
  */
 export enum PlayerState {
     Paused = 0,

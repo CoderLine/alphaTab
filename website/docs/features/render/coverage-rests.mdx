@@ -1,6 +1,6 @@
 ---
 title: "Rests and full-bar notes"
-description: "Centered full-bar notes and rests, explicit rest positions per beat, and rest placement with several voices."
+description: "Centered bar rests and full-bar notes, explicit rest positions per beat, and rest placement with several voices."
 sidebar_custom_props:
   feature_chapter: notation-coverage
   feature_order: 75
@@ -17,7 +17,7 @@ keywords:
 
 import { AlphaTexSample } from '@site/src/components/AlphaTexSample';
 
-A rest tells the reader to stay silent, and its position on the staff tells them which voice is silent. alphaTab centers notes and rests that fill a whole bar, places rests automatically on the standard notation staff, and accepts an explicit position per rest when the automatic one does not fit the part. The alphaTex beat property `restDisplayPitch` and the model fields `Beat.restDisplayTone` and `Beat.restDisplayOctave` control the explicit position.
+A rest tells the reader to stay silent, and its position on the staff tells them which voice is silent. alphaTab centers rests that fill a whole bar, places rests automatically on the standard notation staff, and accepts an explicit position per rest when the automatic one does not fit the part. The alphaTex beat property `restDisplayPitch` and the model fields `Beat.restDisplayTone` and `Beat.restDisplayOctave` control the explicit position.
 
 <AlphaTexSample player={true}>{`
 \\track "Piano"
@@ -25,13 +25,41 @@ A rest tells the reader to stay silent, and its position on the staff tells them
 :1 C5{txt "whole note"} | r.1 | :4 r C5 r C5 | \\ts (3 4) :2 C5{d dy p} | r.2{d} | :4 C5{gr} :2 C5{d}
 `}</AlphaTexSample>
 
-## Centered full-bar notes and rests *(new in 1.9)* {#centered}
+## Centered bar rests and full-bar notes *(new in 1.9)* {#centered}
 
-When a bar holds a single beat that lasts the whole bar, alphaTab centers that beat horizontally in the bar, following Behind Bars (p. 41). Annotations attached to the beat, such as texts and dynamics, move with it. In the demo above this applies to the whole note and the whole rest in 4/4 and to the dotted half note and the dotted half rest in 3/4.
+A whole rest that is the only beat of its voice is a bar rest: it stands for a whole bar of silence in any time signature. alphaTab centers a bar rest in the free space of its bar, between the clef, key and time signature (or the start barline) and the end barline. This applies regardless of what the other staves and voices play in the bar, following Behind Bars (pp. 159–160). Annotations attached to the rest, such as texts, move with it. In the demo above this applies to the whole rest of the second bar.
 
-The rule looks at every staff and voice rendered in the bar. All of them must contribute exactly one beat of the same duration that fills the bar. A bar with a second voice that has several beats, or a bar with a grace note, keeps the regular positioning from the start of the bar, as the last bar of the demo shows.
+Notes that fill a whole bar, such as the whole note and the dotted half note in the demo above, start at the beginning of the bar like any other beat. So does a rest written with the exact duration of the bar, such as the dotted half rest in 3/4: Behind Bars (p. 160) aligns it like the note value it stands for.
+
+In this demo, the oboe rests while the flute holds whole notes, and the flute rests while the oboe plays quarters. Every whole rest is centered, the whole notes and the quarters start at the beginning of the bar:
+
+<AlphaTexSample tracks="all" player={true}>{`
+\\track "Flute"
+\\staff {score}
+C5.1 | C5.1 | r.1
+\\track "Oboe"
+\\staff {score}
+r.1 | :4 C4 r :2 r | :4 C4 D4 E4 F4
+`}</AlphaTexSample>
 
 [Multi-bar rests](./multi-bar-rests) are centered in their bar as well.
+
+### Choose what is centered *(new in 1.10)* {#centering-mode}
+
+[`score.stylesheet.fullBarCenteringMode`](/docs/reference/types/model/renderstylesheet/#fullbarcenteringmode) sets which beats alphaTab centers:
+
+- [`FullBarCenteringMode.Rests`](/docs/reference/types/model/fullbarcenteringmode) (the default) centers bar rests as described above.
+- `FullBarCenteringMode.NotesAndRests` centers bar rests, and also centers the notes and rests that fill a whole bar when every voice of every staff rendered in the bar holds a single beat of the same duration that fills the bar. This is the traditional practice described in Behind Bars (p. 41). alphaTab 1.9 centered notes and rests only in such bars. A bar with a second voice that has several beats, or a bar with a grace note, keeps these notes at the start of the bar.
+- `FullBarCenteringMode.None` centers nothing: every beat starts at the beginning of the bar.
+
+Multi-bar rests stay centered in every mode. In alphaTex, use `\fullBarCenteringMode rests|notesAndRests|none`. The demo shows the bars of the first demo with `notesAndRests`: the whole note, the dotted half note and the dotted half rest are centered as well, the last bar keeps its grace note and half note at the start.
+
+<AlphaTexSample player={true}>{`
+\\fullBarCenteringMode notesAndRests
+\\track "Piano"
+\\staff {score}
+:1 C5 | r.1 | \\ts (3 4) :2 C5{d} | r.2{d} | :4 C5{gr} :2 C5{d}
+`}</AlphaTexSample>
 
 ## Rest position per beat *(new in 1.9)* {#rest-position}
 

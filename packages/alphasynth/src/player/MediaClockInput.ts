@@ -23,7 +23,7 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * {@link PlaybackTimelineOutput.publishMediaLine}, so a renderer can play the song with the
  * media.
  *
- * @public
+ * @internal
  */
 export class MediaClockInput implements ITimelineClockInput {
     /** The interval of the ticks between media updates, in milliseconds. */

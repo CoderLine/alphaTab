@@ -11,7 +11,7 @@
  * - Absolute cents: `Hz = 8.176 × 2^(cents/1200)`.
  * - Centibels: `linear = 10^(-cB/200)`.
  *
- * @public
+ * @internal
  */
 export enum GeneratorType {
     /** Fine sample start offset in samples, added to `shdr.start`. */
@@ -168,7 +168,7 @@ export enum GeneratorType {
  * Sample loop behaviour, stored in `GeneratorType.SampleModes` (SF2 §8.1.3 gen 54).
  * Value 2 is undefined by the spec and treated as `NoLoop`.
  *
- * @public
+ * @internal
  */
 export enum LoopMode {
     /** Play from sample start to sample end once, then stop. */
@@ -203,7 +203,7 @@ export enum EnvelopePhase {
  * Sample interpolation quality used by the oscillator during pitch-shifted playback.
  * Higher modes improve alias rejection at the cost of CPU.
  *
- * @public
+ * @internal
  */
 export enum InterpolationMode {
     /** Nearest-neighbour (no interpolation). Cheapest; audible aliasing above ~4 kHz. */
@@ -218,7 +218,7 @@ export enum InterpolationMode {
  * How Bank Select MSB (CC0) and LSB (CC32) of a melodic channel combine into the bank number matched
  * against SF2 `phdr.wBank` (SF2 §7.2). Percussion channels select bank 128 in every mode.
  *
- * @public
+ * @internal
  */
 export enum BankSelectMode {
     /** Roland GS: the bank is CC0; CC32 is ignored (FluidSynth `synth.midi-bank-select = gs`). */
@@ -268,7 +268,7 @@ export enum TransformType {
  * Source format of a loaded sound bank, set by `Sf2Reader` during parsing.
  * Determines how sample data is stored and whether deferred decoding is needed.
  *
- * @public
+ * @internal
  */
 export enum SoundBankFormat {
     /** SF2: raw 16-bit PCM in the `smpl` chunk; samples are immediately playable. */

@@ -81,4 +81,93 @@ describe('SpecialNotesTests', () => {
             'test-data/visual-tests/special-notes/full-bar-notes-pickup.png'
         );
     });
+
+    describe('full-bar-centering', () => {
+        const fullBarNotesRests = `
+            C4 {slur s1} | C4 {slur s1} .1 | r.4 | r.1
+            \\ts(3 8) C4{slur S2}.4 {d} | C4 {slur S2} |
+            \\ts(4 4) C4{gr} C4.1
+        `;
+
+        it('notes-and-rests', async () => {
+            await VisualTestHelper.runVisualTestTex(
+                `\\fullBarCenteringMode notesAndRests . ${fullBarNotesRests}`,
+                'test-data/visual-tests/special-notes/full-bar-centering-notes-and-rests.png'
+            );
+        });
+
+        it('none', async () => {
+            await VisualTestHelper.runVisualTestTex(
+                `\\fullBarCenteringMode none . ${fullBarNotesRests}`,
+                'test-data/visual-tests/special-notes/full-bar-centering-none.png'
+            );
+        });
+
+        it('rests-multi-staff', async () => {
+            // bar rests are centered while the other staff plays, whole notes stay at the start
+            await VisualTestHelper.runVisualTestTex(
+                `
+                \\track "Flute"
+                    \\staff { score }
+                    C5.1 | C5.1 | r.1
+                \\track "Oboe"
+                    \\staff { score }
+                    r.1 | :4 C4 r :2 r | :4 C4 D4 E4 F4
+                `,
+                'test-data/visual-tests/special-notes/full-bar-centering-rests-multi-staff.png',
+                undefined,
+                o => {
+                    o.tracks = [0, 1];
+                }
+            );
+        });
+
+        it('rests-multi-voice', async () => {
+            await VisualTestHelper.runVisualTestTex(
+                `
+                \\track "Piano"
+                    \\staff { score }
+                    \\voice :4 C5 D5 E5 F5 | r.1
+                    \\voice r.1 | :2 C4 D4
+                `,
+                'test-data/visual-tests/special-notes/full-bar-centering-rests-multi-voice.png'
+            );
+        });
+
+        it('tailored-rest', async () => {
+            // a dotted half rest is aligned like its note value, a whole rest fills the bar in any time signature
+            await VisualTestHelper.runVisualTestTex(
+                `
+                \\track "Piano"
+                    \\staff { score }
+                    \\ts (3 4) r.2{d} | r.1 | C4.2{d} | r.1
+                `,
+                'test-data/visual-tests/special-notes/full-bar-centering-tailored-rest.png'
+            );
+        });
+
+        it('rests-mixed', async () => {
+            // every voice of every track holds a single full-bar note or rest: only the rests are centered,
+            // in the two voices of track 1 and across tracks 2 and 3
+            await VisualTestHelper.runVisualTestTex(
+                `
+                \\track "Voices"
+                    \\staff { score }
+                    \\voice C5.1 | r.1
+                    \\voice r.1 | C4.1
+                \\track "Track 2"
+                    \\staff { score }
+                    C4.1 | r.1
+                \\track "Track 3"
+                    \\staff { score }
+                    r.1 | C4.1
+                `,
+                'test-data/visual-tests/special-notes/full-bar-centering-rests-mixed.png',
+                undefined,
+                o => {
+                    o.tracks = [0, 1, 2];
+                }
+            );
+        });
+    });
 });

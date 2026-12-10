@@ -26,7 +26,7 @@ import type { TransportAction } from '@coderline/alphasynth/player/TransportActi
  *
  * @discriminated cmd alphasynth.
  *
- * @public
+ * @internal
  */
 export type AlphaSynthWorkerMessage =
     // ─── player → host (control; the host routes to timeline and renderer) ──

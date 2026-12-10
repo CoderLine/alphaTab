@@ -19,6 +19,7 @@ import {
     type IEventEmitter,
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
@@ -26,6 +27,7 @@ import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
@@ -35,6 +37,8 @@ import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
+import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
+import type { ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
 /**
@@ -158,6 +162,10 @@ export class SynthPlayerOutputView implements ISynthOutput {
  * mirrored here, on the player's synthesis thread; {@link releaseOneTimeSynthesizer}
  * releases what it keeps between calls.
  *
+ * Audio exports ({@link createAudioExporter}) render on the player's synthesis thread without a
+ * media, otherwise on a silent output of the player's output factory with the sound fonts the
+ * player keeps.
+ *
  * State, position and loaded-song info are read from the player's mirrors; the
  * adapter maps them to alphaTab's types and semantics: the end of the count-in
  * re-emits `stateChanged(Playing)`, played events are mapped back to alphaTab
@@ -194,6 +202,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
     private readonly _output: ISynthOutput;
     private readonly _backingTrackOutput: IBackingTrackSynthOutput | null;
 
+    private readonly _outputs: ISynthPlayerOutputFactory | null;
     private _midi: SynthMidiConverter | null = null;
     private _bankIds: number[] = [];
     private _destroyed = false;
@@ -252,12 +261,15 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      * {@link positionChanged} and {@link playbackRangeChanged} is called at once with
      * the current state (not a seek), position and playback range (only when a range
      * is set).
+     * @param outputs Creates the silent output an audio export of a player with a media renders on;
+     * required with `backingTrackOutput`.
      */
     public constructor(
         synthOutput: ISynthRendererOutput,
         backingTrackOutput: IBackingTrackSynthOutput | null,
         bufferTimeInMilliseconds: number,
-        replayState: boolean = false
+        replayState: boolean = false,
+        outputs: ISynthPlayerOutputFactory | null = null
     ) {
         if (!SynthLogger.log) {
             SynthLogger.log = new SynthLoggerBridge();
@@ -281,6 +293,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         }
         this._synthOutput = synthOutput;
         this._backingTrackOutput = backingTrackOutput;
+        this._outputs = outputs;
         if (backingTrackOutput) {
             this._output = backingTrackOutput;
         } else {
@@ -329,13 +342,11 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      * Whether the synthesizer plays the song (`api.isSynthesizerEnabled`). Disabled, no
      * synthesizer exists for the song; one-shots still create one on demand. Changing it keeps
      * position and play state.
-     * @internal
      */
     public get isSynthesizerEnabled(): boolean {
         return this._isSynthesizerEnabled;
     }
 
-    /** @internal */
     public set isSynthesizerEnabled(value: boolean) {
         const output = this._synthOutput;
         if (value === this._isSynthesizerEnabled || !(output instanceof TimelinePlayerOutput)) {
@@ -353,13 +364,11 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      * media is paused and gets no seeks, rates or play commands; its times are ignored. Attaching
      * sends it to the media time of the current position and plays it when the player plays.
      * Without a media it has no effect.
-     * @internal
      */
     public get isMediaEnabled(): boolean {
         return this._isMediaEnabled;
     }
 
-    /** @internal */
     public set isMediaEnabled(value: boolean) {
         const output = this._backingTrackOutput;
         if (value === this._isMediaEnabled) {
@@ -386,13 +395,11 @@ export class SynthPlayerAdapter implements IAlphaSynth {
 
     /**
      * The volume of everything the synthesizer plays, multiplied with {@link masterVolume}.
-     * @internal
      */
     public get synthesizerVolume(): number {
         return this._synthesizerVolume;
     }
 
-    /** @internal */
     public set synthesizerVolume(value: number) {
         this._synthesizerVolume = Math.max(value, SynthConstants.MinVolume);
         this._applyVolumes();
@@ -400,13 +407,11 @@ export class SynthPlayerAdapter implements IAlphaSynth {
 
     /**
      * The volume of the backing track or external media, multiplied with {@link masterVolume}.
-     * @internal
      */
     public get mediaVolume(): number {
         return this._mediaVolume;
     }
 
-    /** @internal */
     public set mediaVolume(value: number) {
         this._mediaVolume = Math.max(value, SynthConstants.MinVolume);
         this._applyVolumes();
@@ -459,7 +464,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      * copied before they are transferred. Empty for a player without media, whose exports render
      * on its own synthesis thread.
      */
-    public get mediaSoundFonts(): Uint8Array[] {
+    private _mediaSoundFonts(): Uint8Array[] {
         const soundFonts: Uint8Array[] = [];
         const output = this._synthOutput;
         if (output instanceof TimelinePlayerOutput && output.hasMedia) {
@@ -687,6 +692,41 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         await this._synthOutput.setOutputDevice(
             device ? { deviceId: device.deviceId, label: device.label, isDefault: device.isDefault } : null
         );
+    }
+
+    // ---- devices and export -------------------------------------------------
+
+    public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
+        return await this._output.enumerateOutputDevices();
+    }
+
+    /**
+     * Selects the device of {@link output}; a player with a media also plays its synthesized audio there.
+     */
+    public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
+        await this._output.setOutputDevice(device);
+        if (this._backingTrackOutput !== null) {
+            await this.setSynthesizerOutputDevice(device);
+        }
+    }
+
+    public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
+        return await this._output.getOutputDevice();
+    }
+
+    /**
+     * Without a media the export renders on this player's synthesis thread with its loaded banks; with a media
+     * on a silent output of the output factory, defaulting to the sound fonts this player keeps.
+     */
+    public createAudioExporter(): IAudioExporterWorker {
+        if (this._backingTrackOutput === null) {
+            return new SynthPlayerAudioExporter(this._player, null);
+        }
+        const outputs = this._outputs;
+        if (outputs === null) {
+            throw new AlphaTabError(AlphaTabErrorType.General, 'The player cannot create audio exporters');
+        }
+        return SynthPlayerAudioExporter.createSilent(outputs, () => this._mediaSoundFonts());
     }
 
     private _oneShotOptions(): OneShotOptions {

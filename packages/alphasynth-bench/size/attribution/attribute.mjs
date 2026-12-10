@@ -30,7 +30,7 @@ const requireFromBench = createRequire(join(BENCH, 'package.json'));
 const noTreemap = process.argv.includes('--no-treemap');
 
 const TARGETS = [
-    { name: 'main', file: join(SRC, 'alphaSynth.main.ts'), label: 'alphaSynth.main (umbrella entry)' },
+    { name: 'full-surface', file: join(D1_SCENARIOS, 'h-full-surface.ts'), label: 'scenario h: full surface' },
     { name: 'a-engine-only', file: join(D1_SCENARIOS, 'a-engine-only.ts'), label: 'scenario a: engine-only' },
     { name: 'b-full-player', file: join(D1_SCENARIOS, 'b-full-player.ts'), label: 'scenario b: full player' },
     { name: 'd-sf2-only', file: join(D1_SCENARIOS, 'd-sf2-only.ts'), label: 'scenario d: SF2-only' },
@@ -39,7 +39,7 @@ const TARGETS = [
     {
         name: 'm-main-thread-umbrella',
         file: join(HERE, 'scenarios/m-main-thread-umbrella.ts'),
-        label: 'web main thread (SynthPlayer + AudioEngine, umbrella import)'
+        label: 'web main thread (SynthPlayer + AudioEngine)'
     },
     {
         name: 'm-main-thread-deep',
@@ -47,14 +47,14 @@ const TARGETS = [
         label: 'web main thread (SynthPlayer + AudioEngine, deep imports)'
     }
 ];
-const REPORT_TARGETS = ['main', 'a-engine-only', 'b-full-player', 'd-sf2-only'];
+const REPORT_TARGETS = ['full-surface', 'a-engine-only', 'b-full-player', 'd-sf2-only'];
 const TREEMAP_TARGETS = [
-    { name: 'main', file: join(SRC, 'alphaSynth.main.ts') },
+    { name: 'full-surface', file: join(D1_SCENARIOS, 'h-full-surface.ts') },
     { name: 'a-engine-only', file: join(D1_SCENARIOS, 'a-engine-only.ts') }
 ];
 // A web deployment ships three bundles; modules present in more than one are downloaded twice.
 const DEPLOYMENTS = [
-    { name: 'web, umbrella main-thread import', bundles: ['m-main-thread-umbrella', 'worker', 'worklet'] },
+    { name: 'web, main-thread consumer', bundles: ['m-main-thread-umbrella', 'worker', 'worklet'] },
     { name: 'web, deep main-thread imports', bundles: ['m-main-thread-deep', 'worker', 'worklet'] }
 ];
 
@@ -84,7 +84,7 @@ const FOLDERS = [
     ['other', /.*/]
 ];
 
-/** Hand-written "why is it big" notes for the top modules of the main entry (verified against source, see DETAILS). */
+/** Hand-written "why is it big" notes for the top modules of the full-surface scenario (verified against source, see DETAILS). */
 const WHY = {
     'player/SynthWorkerHandler.ts':
         'long class body: 35-case `handleMessage` switch (~230 lines) plus render loop, song switch, seek, playback-mode and external-sync orchestration (~25 methods of 15–145 lines); ~1.8 KB `alphasynth.*` command strings',
@@ -407,7 +407,7 @@ async function floorDbProbe() {
         }
     }
     const rows = [];
-    for (const name of ['main', 'a-engine-only', 'd-sf2-only', 'worker']) {
+    for (const name of ['full-surface', 'a-engine-only', 'd-sf2-only', 'worker']) {
         const t = TARGETS.find(x => x.name === name);
         const base = await bundle(t, [], '.probe-base');
         const comp = await bundle(t, [floorDbComputedPlugin], '.probe-floordb');
@@ -598,15 +598,15 @@ function renderMarkdown(data) {
         }
         L.push('');
     }
-    L.push('## Top 30 modules (main entry)');
+    L.push('## Top 30 modules (full surface)');
     L.push('');
     L.push(
         '| # | Module | min B | gz share B | marginal gz B | string-literal B | numeric-array B | in a / b / d | Why big (top 10) |'
     );
     L.push('|---:|---|---:|---:|---:|---:|---:|:---:|---|');
-    const main = byName.get('main');
+    const full = byName.get('full-surface');
     const presence = (t, p) => (byName.get(t).modules.some(m => m.path === p && m.mappedBytes > 0) ? 'y' : '-');
-    main.modules
+    full.modules
         .filter(m => !m.path.startsWith('('))
         .sort((a, b) => b.metaBytes - a.metaBytes)
         .slice(0, 30)
@@ -632,11 +632,11 @@ function renderMarkdown(data) {
     L.push('');
     L.push('## Large literal tables and strings in src (≥16 array elements or ≥200-char strings)');
     L.push('');
-    L.push('| Location | Owner | Kind | Elements/chars | min B | gz B (isolated) | in main / a / d |');
+    L.push('| Location | Owner | Kind | Elements/chars | min B | gz B (isolated) | in h / a / d |');
     L.push('|---|---|---|---:|---:|---:|:---:|');
     for (const t of data.literalTables) {
         L.push(
-            `| ${t.file}:${t.line} | ${t.owner} | ${t.kind} | ${t.elements} | ${t.minBytes} | ${t.minGzip} | ${presence('main', t.file)} / ${presence('a-engine-only', t.file)} / ${presence('d-sf2-only', t.file)} |`
+            `| ${t.file}:${t.line} | ${t.owner} | ${t.kind} | ${t.elements} | ${t.minBytes} | ${t.minGzip} | ${presence('full-surface', t.file)} / ${presence('a-engine-only', t.file)} / ${presence('d-sf2-only', t.file)} |`
         );
     }
     L.push('');
@@ -678,7 +678,7 @@ function renderMarkdown(data) {
     const dp = data.mainThreadProbe.find(r => r.target === 'm-main-thread-deep');
     const extra = um.vite.moduleList.filter(m => !dp.vite.moduleList.includes(m));
     L.push('');
-    L.push(`vite modules kept only by the umbrella import: ${extra.join(', ') || 'none'}`);
+    L.push(`vite modules kept only by m-main-thread-umbrella: ${extra.join(', ') || 'none'}`);
     L.push('');
     L.push('## What-if: `VorbisLookupTables.floorDb` computed from its formula');
     L.push('');

@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Core.EcmaScript;
@@ -67,6 +68,22 @@ internal sealed class NativeSynthTestLoop
     {
         Assert.IsTrue(RunUntil(() => task.IsCompleted), "task did not complete");
         task.Wait();
+    }
+}
+
+/// <summary>The synchronization context of the test loop, as a UI thread has one.</summary>
+internal sealed class NativeSynthTestContext : SynchronizationContext
+{
+    private readonly NativeSynthTestLoop _loop;
+
+    public NativeSynthTestContext(NativeSynthTestLoop loop)
+    {
+        _loop = loop;
+    }
+
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        _loop.Post(() => d(state));
     }
 }
 
@@ -817,6 +834,91 @@ public class NativeSynthPlayerTests
         var count = positions.Count;
         loop.RunFor(200);
         Assert.AreEqual(count, positions.Count);
+    }
+
+    [TestMethod]
+    public void CreateWithAudioDeviceOpensTheDevice()
+    {
+        var loop = new NativeSynthTestLoop();
+        NativeSynthHeadlessDevice? device = null;
+        var settings = new Settings();
+        settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
+        var player = AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice(settings, (sink, sampleRate) =>
+        {
+            device = new NativeSynthHeadlessDevice(sink, sampleRate);
+            return device;
+        }, loop.Post);
+        try
+        {
+            Assert.IsNotNull(device, "device not opened");
+            Assert.IsTrue(loop.RunUntil(() => player.IsReady), "player not ready");
+            player.LoadSoundFont(NativeSynthTestRig.SoundFont(), false);
+            player.LoadMidiFile(NativeSynthTestRig.Midi(OneShortBar));
+            Assert.IsTrue(loop.RunUntil(() => player.IsReadyForPlayback), "not ready for playback");
+            Assert.IsTrue(player.Play());
+            Assert.IsTrue(loop.RunUntil(() => device!.Peak > 0.01), "the device does not play the song");
+
+            var devices = loop.Await(player.EnumerateOutputDevices());
+            Assert.AreEqual(2, devices.Count);
+            loop.Await(player.SetOutputDevice(devices[1]));
+            Assert.AreEqual("second", device!.Selected!.DeviceId);
+            Assert.AreEqual("second", loop.Await(player.GetOutputDevice())!.DeviceId);
+        }
+        finally
+        {
+            player.Destroy();
+            loop.RunFor(50);
+        }
+
+        Assert.IsTrue(device!.Disposed);
+    }
+
+    [TestMethod]
+    public void CreateWithPlatformOutputRendersSilentlyAndExports()
+    {
+        var loop = new NativeSynthTestLoop();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new NativeSynthTestContext(loop));
+        IAlphaSynth player;
+        try
+        {
+            var settings = new Settings();
+            settings.Player.PlayerMode = PlayerMode.EnabledAutomatic;
+            player = AlphaTab.Synth.AlphaSynth.CreateWithPlatformOutput(settings);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        try
+        {
+            Assert.IsTrue(loop.RunUntil(() => player.IsReady), "player not ready");
+            Assert.AreEqual(0, loop.Await(player.EnumerateOutputDevices()).Count);
+            // the export uses the loaded sound font
+            player.LoadSoundFont(NativeSynthTestRig.SoundFont(), false);
+            player.LoadMidiFile(NativeSynthTestRig.Midi(OneShortBar));
+            Assert.IsTrue(loop.RunUntil(() => player.IsReadyForPlayback), "not ready for playback");
+
+            var exporter = player.CreateAudioExporter();
+            AssertExport(loop, exporter, new AudioExportOptions());
+            exporter.Destroy();
+        }
+        finally
+        {
+            player.Destroy();
+            loop.RunFor(50);
+        }
+    }
+
+    [TestMethod]
+    public void CreateWithPlatformOutputRejectsModesWithoutOutput()
+    {
+        var settings = new Settings();
+        settings.Player.PlayerMode = PlayerMode.EnabledBackingTrack;
+        Assert.ThrowsExactly<AlphaTabError>(() => AlphaTab.Synth.AlphaSynth.CreateWithPlatformOutput(settings));
+        settings.Player.PlayerMode = PlayerMode.Disabled;
+        Assert.ThrowsExactly<AlphaTabError>(() => AlphaTab.Synth.AlphaSynth.CreateWithPlatformOutput(settings));
     }
 
     private static void AssertExport(NativeSynthTestLoop loop, IAudioExporterWorker exporter,

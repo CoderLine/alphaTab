@@ -9,7 +9,7 @@
 import { writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import { resolve } from 'node:path';
-import { Synthesizer } from '@coderline/alphasynth';
+import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import { LoadedBank, loadSong, PolyDriver, REPO_ROOT, readArrayBuffer, SongDriver } from '../node/scenes';
 
 const sr = 48000;

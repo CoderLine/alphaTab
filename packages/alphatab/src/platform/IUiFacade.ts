@@ -91,8 +91,10 @@ export interface IUiFacade<TSettings> {
 
     /**
      * Tells the UI layer to create the player of `PlayerMode.EnabledSynthesizer`, a player without media whose
-     * synthesizer plays the song (on a worker or thread where the platform has one). The API applies
-     * `isSynthesizerEnabled` to the built-in players after creation.
+     * synthesizer plays the song (on a worker or thread where the platform has one). The API applies its
+     * synthesizer and media switches and volumes to the player after creation (`IAlphaSynth.isSynthesizerEnabled`
+     * and related members). The built-in facades create it with `AlphaSynth.createWithPlatformOutput` (web) or
+     * `AlphaSynth.createWithAudioDevice` (.NET, Android).
      * @returns
      */
     createWorkerPlayer(): IAlphaSynth | null;
@@ -102,6 +104,9 @@ export interface IUiFacade<TSettings> {
      * @param synth The currently active alphaSynth that might be used for synthesizing.
      * If the provided synthesizer is already an active player worker (created via {@link createWorkerPlayer}),
      * it can reuse the already initialized state.
+     * @remarks
+     * The API calls it only when no player exists (`PlayerMode.Disabled`, or a facade returning no player); a
+     * player creates its exporters itself (`IAlphaSynth.createAudioExporter`).
      * @returns
      */
     createWorkerAudioExporter(synth: IAlphaSynth | null): IAudioExporterWorker;
@@ -109,9 +114,9 @@ export interface IUiFacade<TSettings> {
     /**
      * Tells the UI layer to create a player which can play backing tracks
      * (`PlayerMode.EnabledBackingTrack` and `PlayerMode.EnabledBackingTrackWithSynthesizer`, which are presets of
-     * the same player). The built-in facades create one player for both, whose synthesizer and backing track the
-     * API switches with `isSynthesizerEnabled` and `isMediaEnabled`, and load the synthesizer's sound font when the
-     * player is ready or the synthesizer is enabled; a custom player keeps its own behaviour.
+     * the same player). The API keeps the player when the mode changes between the two and switches its
+     * synthesizer and backing track with `IAlphaSynth.isSynthesizerEnabled` and `IAlphaSynth.isMediaEnabled`. The
+     * built-in facades load the synthesizer's sound font when the player is ready or the synthesizer is enabled.
      * @returns
      */
     createBackingTrackPlayer(): IAlphaSynth | null;
@@ -120,9 +125,9 @@ export interface IUiFacade<TSettings> {
      * Tells the UI layer to create a player which follows an external media source
      * (`PlayerMode.EnabledExternalMedia` and `PlayerMode.EnabledExternalMediaWithSynthesizer`, which are presets
      * of the same player). The media is controlled through the player's output, an `IExternalMediaSynthOutput`.
-     * The built-in facades create one player for both, whose synthesizer and media the API switches with
-     * `isSynthesizerEnabled` and `isMediaEnabled`, and load the synthesizer's sound font when the player is ready
-     * or the synthesizer is enabled; a custom player keeps its own behaviour.
+     * The API keeps the player when the mode changes between the two and switches its synthesizer and media with
+     * `IAlphaSynth.isSynthesizerEnabled` and `IAlphaSynth.isMediaEnabled`. The built-in facades load the
+     * synthesizer's sound font when the player is ready or the synthesizer is enabled.
      * @since 1.10.0
      * @returns
      */

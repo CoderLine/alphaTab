@@ -1,6 +1,9 @@
 // Dedicated-worker engine benchmark: renders 128-frame blocks of the C1 scenes and times each block.
 // Protocol: main -> {cmd:'init', bankUrl, midiUrl}; worker -> {ev:'ready', loadMs}; main -> {cmd:'scene', ...}; worker -> {ev:'result', ...}.
-import { MidiParser, MidiSequencer, type Synthesizer } from '@coderline/alphasynth';
+
+import type { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
+import { MidiParser } from '@coderline/alphasynth/player/MidiParser';
+import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import { LoadedBank, PolyDriver, SongDriver } from '../node/scenes';
 
 interface SceneMsg {

@@ -13,7 +13,7 @@ import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/Synth
  * for it (for {@link MediaClockInput} the media times, for {@link PlayedFramesClockInput} the
  * renderer's reports).
  *
- * @public
+ * @internal
  */
 export interface ITimelineClockInput {
     /**
