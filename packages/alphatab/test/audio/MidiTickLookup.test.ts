@@ -690,7 +690,8 @@ describe('MidiTickLookupTest', () => {
             lookup.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
                 score.tracks.filter(t => tracks.has(t.index)),
                 0,
-                score.masterBars.length - 1
+                score.masterBars.length - 1,
+                false
             );
         }
 

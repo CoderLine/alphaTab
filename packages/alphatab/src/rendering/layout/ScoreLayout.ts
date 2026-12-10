@@ -1,5 +1,6 @@
 import { Environment } from '@coderline/alphatab/Environment';
 import type { EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Duration } from '@coderline/alphatab/model/Duration';
@@ -259,7 +260,8 @@ export abstract class ScoreLayout {
         this.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
             this.renderer.tracks,
             this.firstBarIndex,
-            this.lastBarIndex
+            this.lastBarIndex,
+            this.renderer.settings.display.layoutMode === LayoutMode.Parchment
         );
 
         // bars laid out against another reference would be spaced inconsistently

@@ -13,6 +13,7 @@ import {
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import type { IBeatVisibilityChecker } from '@coderline/alphatab/midi/BeatTickLookup';
@@ -789,12 +790,6 @@ export class AlphaTabApiBase<TSettings> {
         } else {
             this._tracks = tracks;
 
-            const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
-            const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
-            if (this._tickCache) {
-                this._tickCache.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.tracks, startIndex, endIndex);
-            }
-
             this._trackIndexes = [];
             for (const track of tracks) {
                 this._trackIndexes.push(track.index);
@@ -1020,6 +1015,10 @@ export class AlphaTabApiBase<TSettings> {
      */
     public render(renderHints?: RenderHints): void {
         if (this.uiFacade.canRender) {
+            const score = this.score;
+            if (this._tickCache && score) {
+                this._tickCache.multiBarRestInfo = this._buildMultiBarRestInfo(score);
+            }
             // when font is finally loaded, start rendering
             this._renderer.width = this.container.width;
             this._renderer.renderScore(this.score, this._trackIndexes, renderHints);
@@ -2055,9 +2054,7 @@ export class AlphaTabApiBase<TSettings> {
         const handler: AlphaSynthMidiFileHandler = new AlphaSynthMidiFileHandler(midiFile);
         const generator: MidiFileGenerator = new MidiFileGenerator(score, this.settings, handler);
 
-        const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
-        const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
-        generator.tickLookup.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.tracks, startIndex, endIndex);
+        generator.tickLookup.multiBarRestInfo = this._buildMultiBarRestInfo(score);
 
         // we pass the transposition pitches separately to alphaSynth.
         generator.applyTranspositionPitches = false;
@@ -2074,6 +2071,20 @@ export class AlphaTabApiBase<TSettings> {
         player.loadBackingTrack(score);
         player.updateSyncPoints(this._useSyncPoints ? generator.syncPoints : []);
         player.applyTranspositionPitches(generator.transpositionPitches);
+    }
+
+    /**
+     * The multi-bar rest groups of the displayed bars as the layout of the current settings shows them.
+     */
+    private _buildMultiBarRestInfo(score: Score): Map<number, number[]> | null {
+        const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
+        const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
+        return ModelUtils.buildMultiBarRestInfo(
+            this.tracks,
+            startIndex,
+            endIndex,
+            this.settings.display.layoutMode === LayoutMode.Parchment
+        );
     }
 
     /**
