@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:at="using:AlphaTab.Avalonia"
+        xmlns:test="using:AlphaTab.Avalonia.Test"
+        x:Class="AlphaTab.Avalonia.Test.XamlWindow"
+        x:DataType="test:XamlViewModel"
+        Width="800" Height="600">
+    <at:AlphaTabView x:Name="View"
+                     Api="{Binding Engine}"
+                     Source="avares://AlphaTab.Avalonia.Test/Assets/canon.gp5"
+                     TrackSelection="0,2" />
+</Window>

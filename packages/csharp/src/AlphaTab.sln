@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlphaTab.Windows", "AlphaTa
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AlphaTab.Avalonia", "AlphaTab.Avalonia\AlphaTab.Avalonia.csproj", "{E0D778F6-9FFD-4E0C-A4EF-B8B3FA3FEEB7}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AlphaTab.Avalonia.Test", "AlphaTab.Avalonia.Test\AlphaTab.Avalonia.Test.csproj", "{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{E0D778F6-9FFD-4E0C-A4EF-B8B3FA3FEEB7}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E0D778F6-9FFD-4E0C-A4EF-B8B3FA3FEEB7}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E0D778F6-9FFD-4E0C-A4EF-B8B3FA3FEEB7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
