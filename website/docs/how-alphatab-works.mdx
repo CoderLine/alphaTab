@@ -27,10 +27,10 @@ Everything alphaTab does for one music sheet goes through one object, `AlphaTabA
 
 Every engine goes through the same life cycle:
 
-1. **Create.** You create the engine with its settings. It sets up the renderer and, if the player is enabled, the player. Its first render waits for the next turn of the UI thread, so the event handlers you attach right after creating it see every event.
-2. **Load.** You give it a song: a file, a URL, bytes, [alphaTex](glossary#alphatex) text or a `Score` built in code. Loading a new song replaces the old one.
-3. **Render.** The engine lays out and draws the song, and draws it again when the settings, the tracks or the available width change.
-4. **Destroy.** When the music sheet is no longer needed, destroying the engine stops its background threads and releases the player and the audio output. A destroyed engine cannot be used again.
+1. You create the engine with its settings. It sets up the renderer and, if the player is enabled, the player. Its first render waits for the next turn of the UI thread, so the event handlers you attach right after creating it see every event.
+2. You give it a song: a file, a URL, bytes, [alphaTex](glossary#alphatex) text or a `Score` built in code. Loading a new song replaces the old one.
+3. The engine lays out and draws the song, and draws it again when the settings, the tracks or the available width change.
+4. When the music sheet is no longer needed, destroying the engine stops its background threads and releases the player and the audio output. A destroyed engine cannot be used again.
 
 Who creates and destroys the engine depends on the platform:
 
@@ -118,7 +118,7 @@ The settings object (`Settings`) describes how the engine works: the layout and 
 
 Two methods apply changed settings:
 
-- `updateSettings()` passes the settings to the renderer and the player. It creates or removes the player when the player mode changed and raises `settingsUpdated`. It does **not** draw the music sheet again.
+- `updateSettings()` passes the settings to the renderer and the player. It creates or removes the player when the player mode changed and raises `settingsUpdated`. It does not draw the music sheet again.
 - `render()` lays out and draws the current song again with the current settings. It raises `renderStarted`, `renderFinished` and `postRenderFinished`.
 
 A change of a display or notation setting (zoom, layout, notation) needs both calls. A change of the player mode or the cursor takes effect with `updateSettings()` alone. Settings that change the generated sound, such as the [vibrato and slide fine-tuning](features/play-sync/vibrato-and-slide-fine-tuning), take effect after `loadMidiForScore()`, which generates the song for the player again and stops the playback.
@@ -257,7 +257,7 @@ Loading a song starts two chains of work: the renderer turns it into a music she
 </svg>
 </div>
 
-**Renderer.**
+The renderer chain goes through these steps:
 
 1. `load(…)` (or a source, the `tex` call, `renderScore(…)`) hands the engine a song. A URL is downloaded first; the file is parsed into a `Score`. A file alphaTab cannot read raises `error`.
 2. `scoreLoaded` delivers the `Score`. This is the place to read the title and the tracks and to fill a track list.
@@ -266,7 +266,7 @@ Loading a song starts two chains of work: the renderer turns it into a music she
 5. `renderFinished` fires when the layout is complete and every part can be drawn. It carries the total width and height of the music sheet.
 6. `postRenderFinished` fires after every `renderFinished` handler ran and the cursor was placed again. Hide a loading indicator here.
 
-**Player.** The player exists only when the player mode is not `Disabled`. In `EnabledAutomatic` it is created after `scoreLoaded`, because the song decides whether a backing track or the synthesizer plays; in the other modes it is created with the engine.
+The player chain needs a player, and the player exists only when the player mode is not `Disabled`. In `EnabledAutomatic` it is created after `scoreLoaded`, because the song decides whether a backing track or the synthesizer plays; in the other modes it is created with the engine.
 
 - The synthesizer needs a [SoundFont](glossary#soundfont). On the web it is downloaded from `player.soundFont`, with `soundFontLoad` reporting the download progress; on .NET and Android the controls load the SoundFont that ships with them. `soundFontLoaded` fires when it is ready.
 - From the loaded `Score`, alphaTab generates the song as [MIDI](glossary#midi). `midiLoad` delivers the generated `MidiFile` before the player gets it, `midiLoaded` fires when the player has it and carries the song length in milliseconds and ticks.
@@ -275,7 +275,7 @@ Loading a song starts two chains of work: the renderer turns it into a music she
 
 The two chains run side by side. The MIDI generation starts right after `scoreLoaded`, before or after the drawing, and the SoundFont often loads before the song: do not rely on an order between the renderer events and the player events. Every chain reports problems through `error`.
 
-**What fires again.** A render starts in several situations, and each one raises only part of the chain:
+A render starts again in several situations, and each one raises only part of the chain:
 
 | Change | Events |
 |---|---|
@@ -336,9 +336,9 @@ The piano track draws two rows, one per model staff. The guitar track also draws
 
 alphaTab plays a song in one of three ways, selected by the [`player.playerMode`](/docs/reference/settings/player/playermode) setting:
 
-- **Synthesizer** (`EnabledSynthesizer`). alphaTab generates MIDI from the notes and its synthesizer, alphaSynth, plays it with the instrument samples of a SoundFont. Every track, tempo change and effect of the score is heard, and the app can mute tracks, change the speed and loop without re-recording anything.
-- **Backing track** (`EnabledBackingTrack`). An audio recording inside the file (Guitar Pro 8 can embed one) plays, and alphaTab moves the cursor along the music sheet with the sync points of the file.
-- **External media** (`EnabledExternalMedia`). Your app plays audio or video itself, for example a YouTube video, and tells alphaTab the media position; alphaTab follows it.
+- Synthesizer (`EnabledSynthesizer`): alphaTab generates MIDI from the notes and its synthesizer, alphaSynth, plays it with the instrument samples of a SoundFont. Every track, tempo change and effect of the score is heard, and the app can mute tracks, change the speed and loop without re-recording anything.
+- Backing track (`EnabledBackingTrack`): an audio recording inside the file (Guitar Pro 8 can embed one) plays, and alphaTab moves the cursor along the music sheet with the sync points of the file.
+- External media (`EnabledExternalMedia`): your app plays audio or video itself, for example a YouTube video, and tells alphaTab the media position; alphaTab follows it.
 
 `EnabledAutomatic` uses the backing track when the file has one and the synthesizer otherwise. `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` play the synthesizer together with the media. `Disabled`, the default of the settings, creates no player; the .NET and Android controls start with `EnabledAutomatic`. The older `player.enablePlayer` setting is deprecated: `enablePlayer: true` without a player mode acts as `EnabledAutomatic`.
 
@@ -363,10 +363,10 @@ Laying out a long song and synthesizing audio take time, so alphaTab moves both 
 <Tabs groupId="platform">
 <TabItem value="js" label="Web">
 
-- **Threads.** The layout and drawing run in a Web Worker when `core.useWorkers` is on (the default) and the render engine supports it: the default SVG engine does, the `html5` canvas engine draws on the page. The synthesizer runs in a Web Worker too, and the audio reaches the speakers through an Audio Worklet, or a ScriptProcessor where the browser offers no worklets. Events arrive on the page's main thread.
-- **Script files.** The worker and the worklet start from their own entry files. The bundler plugins for webpack and Vite wire them up; [How alphaTab loads its code](getting-started/installation-web-projects#bundle-structure) explains the files.
-- **Music font.** alphaTab draws the music symbols with the Bravura font, loaded from `core.fontDirectory`. The first render waits until the font is loaded.
-- **SoundFont.** The player downloads the SoundFont from the URL in `player.soundFont`; the setting has no default.
+- The layout and drawing run in a Web Worker when `core.useWorkers` is on (the default) and the render engine supports it: the default SVG engine does, the `html5` canvas engine draws on the page. The synthesizer runs in a Web Worker too, and the audio reaches the speakers through an Audio Worklet, or a ScriptProcessor where the browser offers no worklets. Events arrive on the page's main thread.
+- The worker and the worklet start from their own entry files. The bundler plugins for webpack and Vite wire them up; [How alphaTab loads its code](getting-started/installation-web-projects#bundle-structure) explains the files.
+- alphaTab draws the music symbols with the Bravura font, loaded from `core.fontDirectory`. The first render waits until the font is loaded.
+- The player downloads the SoundFont from the URL in `player.soundFont`; the setting has no default.
 - Serve the page through a web server, also during development: a page opened from disk (`file://`) cannot start the module workers or load the font.
 
 [Point alphaTab to the font and the SoundFont](getting-started/installation-web-projects#assets), [Web Audio and Audio Worklet](features/play-sync/web-audio-and-audioworklet), [Worker and worklet initialization](features/extend/worker-and-worklet-initialization)
@@ -374,18 +374,18 @@ Laying out a long song and synthesizing audio take time, so alphaTab moves both 
 </TabItem>
 <TabItem value="net" label=".NET (Avalonia)">
 
-- **Threads.** The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. The engine posts its results and all events to the dispatcher of the thread that created it: create the engine on the UI thread, and your event handlers can update the UI directly.
-- **Assets.** The Bravura music font is embedded in the `AlphaTab` package, and the Avalonia control embeds the Sonivox SoundFont and loads it when the player starts. Nothing needs to be copied or configured.
-- **Audio output.** The synthesizer plays through WASAPI on Windows and ALSA on Linux. On macOS there is no built-in audio device: the player runs silently and reports an error unless the app passes one to the `AlphaTabApi` constructor.
+- The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. The engine posts its results and all events to the dispatcher of the thread that created it: create the engine on the UI thread, and your event handlers can update the UI directly.
+- The Bravura music font is embedded in the `AlphaTab` package, and the Avalonia control embeds the Sonivox SoundFont and loads it when the player starts. Nothing needs to be copied or configured.
+- The synthesizer plays through WASAPI on Windows and ALSA on Linux. On macOS there is no built-in audio device: the player runs silently and reports an error unless the app passes one to the `AlphaTabApi` constructor.
 
 [Configuration (.NET)](getting-started/configuration-net), [Avalonia control](features/extend/avalonia-control), [Selecting an output device](features/play-sync/selecting-an-output-device)
 
 </TabItem>
 <TabItem value="kotlin" label="Android (Compose)">
 
-- **Threads.** The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. alphaTab raises its events on the main thread; collect the flows of the state (or `event.asFlow()`) there.
-- **Assets.** The Android package brings the Bravura music font and the Sonivox SoundFont as assets of the app; the player loads the SoundFont when it starts. Nothing needs to be copied or configured.
-- **Audio focus.** The engine requests the audio focus when playback starts and pauses when another app takes it or the headphones are unplugged (`api.handleAudioFocus`).
+- The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. alphaTab raises its events on the main thread; collect the flows of the state (or `event.asFlow()`) there.
+- The Android package brings the Bravura music font and the Sonivox SoundFont as assets of the app; the player loads the SoundFont when it starts. Nothing needs to be copied or configured.
+- The engine requests the audio focus when playback starts and pauses when another app takes it or the headphones are unplugged (`api.handleAudioFocus`).
 
 [Compose on Android](features/extend/compose-android), [AudioTrack on Android](features/play-sync/audiotrack-android)
 

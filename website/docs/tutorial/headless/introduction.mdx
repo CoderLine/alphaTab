@@ -85,12 +85,12 @@ Wrote thumbnails/5-synth-lead.png (800x362 pixels)
 
 The steps:
 
-1. **Set up the project.** A console project with the alphaTab package, and a first program that lists the file formats alphaTab reads.
-2. **Load a file and read the score.** `ScoreLoader` turns the bytes of a file into a `Score`; the program prints the title, tempo, bars and tracks.
-3. **Render an SVG image.** The `ScoreRenderer` lays out the first track, and the program joins the chunks it receives into one SVG file.
-4. **Render a PNG image.** The same renderer draws with alphaSkia, a graphics library around Skia, and the program stitches the chunks into one PNG. You give it the fonts it draws with.
-5. **Write a thumbnail per track.** Command-line arguments, one renderer for several tracks, and a smaller music sheet for previews.
-6. **Where to go next.** Feature pages for what a real tool needs next: MIDI files, audio, other layouts and more file formats.
+1. Set up the project: a console project with the alphaTab package, and a first program that lists the file formats alphaTab reads.
+2. Load a file and read the score: `ScoreLoader` turns the bytes of a file into a `Score`; the program prints the title, tempo, bars and tracks.
+3. Render an SVG image: the `ScoreRenderer` lays out the first track, and the program joins the chunks it receives into one SVG file.
+4. Render a PNG image: the same renderer draws with alphaSkia, a graphics library around Skia, and the program stitches the chunks into one PNG. You give it the fonts it draws with.
+5. Write a thumbnail per track: command-line arguments, one renderer for several tracks, and a smaller music sheet for previews.
+6. Where to go next: feature pages for what a real tool needs next: MIDI files, audio, other layouts and more file formats.
 
 The song of the examples is Iron Waltz, the demo song of alphaTab. You download it in the first step. Any other Guitar Pro, MusicXML, Capella or TablEdit file works too, but the output then differs from the one shown on these pages.
 
@@ -119,7 +119,7 @@ SVG file, PNG file, a response of your web server …
 
 <Platform only="js">
 
-- **Node.js**, a current LTS version. The pages are tested with Node.js 24.
+- Node.js, a current LTS version. The pages are tested with Node.js 24.
 - A terminal and a code editor. The commands are written for a Unix shell; on Windows they work in PowerShell as well.
 - Basic JavaScript: modules with `import`, functions and arrays. The code uses no framework and no TypeScript.
 
@@ -127,7 +127,7 @@ SVG file, PNG file, a response of your web server …
 
 <Platform only="net">
 
-- **The .NET SDK** 8 or newer. The `AlphaTab` package has builds for .NET 8 and .NET 10; a project on .NET 9 or 11 uses the closest one.
+- The .NET SDK 8 or newer. The `AlphaTab` package has builds for .NET 8 and .NET 10; a project on .NET 9 or 11 uses the closest one.
 - A terminal and a code editor, or an IDE such as Visual Studio or Rider. The commands are written for a Unix shell; on Windows they work in PowerShell as well.
 - Basic C#: top-level statements, methods and lists.
 
@@ -135,7 +135,7 @@ SVG file, PNG file, a response of your web server …
 
 <Platform only="kotlin">
 
-- **A JDK** 17 or newer, and **Gradle** once to create the Gradle wrapper of the project. The pages are tested with Gradle 9.9 and Java 25. IntelliJ IDEA creates the same project without a separate Gradle installation.
+- A JDK 17 or newer, and Gradle once to create the Gradle wrapper of the project. The pages are tested with Gradle 9.9 and Java 25. IntelliJ IDEA creates the same project without a separate Gradle installation.
 - A terminal and a code editor. The commands are written for a Unix shell; on Windows use `gradlew.bat` instead of `./gradlew`.
 - Basic Kotlin: functions, lists and lambdas. The project uses `net.alphatab:alphaTab-core`, the JVM package of alphaTab without the Android parts.
 

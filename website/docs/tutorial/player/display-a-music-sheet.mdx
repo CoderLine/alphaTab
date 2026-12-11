@@ -33,8 +33,8 @@ You learn:
 The app has the rough structure of the final app from the start, so later steps only fill in controls:
 
 - The **viewport** takes most of the space and displays the music sheet. It scrolls when the music sheet is larger than the window.
-- A **bar of controls**, a toolbar or footer depending on the platform, holds a button to open a file. The next steps add the song information, the track list and the player controls.
-- A semi-transparent **overlay** above the viewport is the loading indicator.
+- A bar of controls, a toolbar or footer depending on the platform, holds a button to open a file. The next steps add the song information, the track list and the player controls.
+- A semi-transparent overlay above the viewport is the loading indicator.
 
 <Platform only="js">
 
@@ -454,9 +454,9 @@ The engine displays a song once you give it one. The song can come from a file t
 
 Loading is asynchronous. The call returns at once, and alphaTab then works through a pipeline in the background:
 
-1. **Read and parse.** An importer detects the format (Guitar Pro, MusicXML, Capella, alphaTex and others) and turns the file into the data model of alphaTab, a `Score` object. The next step looks into it.
-2. **Lay out.** alphaTab decides how many [bars](/docs/glossary#bar) fit into a row, how wide every note is and where every symbol goes.
-3. **Render.** alphaTab draws the music sheet in small chunks, so the first rows appear before the whole song is drawn. While the user scrolls, it draws the chunks that become visible.
+1. An importer reads and parses the file. It detects the format (Guitar Pro, MusicXML, Capella, alphaTex and others) and turns the file into the data model of alphaTab, a `Score` object. The next step looks into it.
+2. alphaTab lays out the song: it decides how many [bars](/docs/glossary#bar) fit into a row, how wide every note is and where every symbol goes.
+3. alphaTab renders the music sheet in small chunks, so the first rows appear before the whole song is drawn. While the user scrolls, it draws the chunks that become visible.
 
 In parallel, alphaTab prepares the song for the player; step 6 uses that. [Pipeline and events](/docs/how-alphatab-works#pipeline-and-events) shows the whole sequence.
 
@@ -828,33 +828,33 @@ The top bar shows the open button, the music sheet fills the space between the t
 
 <Platform only="js">
 
-- **The music sheet stays empty, the console shows a 404 or `Failed to decode downloaded font` for a font file:** `core.fontDirectory` points to the wrong folder. It must end with a slash and point to the folder with the Bravura files, which the Vite plugin copied to `public/font/`.
-- **Nothing happens after picking a file:** check the console for errors and that the change handler passes `await file.arrayBuffer()`, not the `File` object itself.
-- **The music sheet has zero height or does not scroll:** alphaTab grows its element to the height of the music sheet; the scrolling happens in the parent element. Give the viewport a fixed or flexible height and `overflow: auto`.
-- **The music sheet works with `npm run dev` but stays empty after `npm run build`, and the console reports `Failed to decode downloaded font` for `/assets/font/Bravura.woff2`:** `core.fontDirectory` is missing, so alphaTab looks for the font next to its script in `assets/`, and the server answers with the page instead. Set `core.fontDirectory` to `` `${import.meta.env.BASE_URL}font/` `` as shown above, and check the production build with `npm run build` and `npx vite preview`.
-- **The browser console shows `alphaTab is not defined`:** the import `import * as alphaTab from '@coderline/alphatab'` is missing at the top of `src/main.js`.
-- **The icons are missing:** check the import of `@fortawesome/fontawesome-free/css/all.min.css` and that the package is installed.
+- The music sheet stays empty, the console shows a 404 or `Failed to decode downloaded font` for a font file: `core.fontDirectory` points to the wrong folder. It must end with a slash and point to the folder with the Bravura files, which the Vite plugin copied to `public/font/`.
+- Nothing happens after picking a file: check the console for errors and that the change handler passes `await file.arrayBuffer()`, not the `File` object itself.
+- The music sheet has zero height or does not scroll: alphaTab grows its element to the height of the music sheet; the scrolling happens in the parent element. Give the viewport a fixed or flexible height and `overflow: auto`.
+- The music sheet works with `npm run dev` but stays empty after `npm run build`, and the console reports `Failed to decode downloaded font` for `/assets/font/Bravura.woff2`: `core.fontDirectory` is missing, so alphaTab looks for the font next to its script in `assets/`, and the server answers with the page instead. Set `core.fontDirectory` to `` `${import.meta.env.BASE_URL}font/` `` as shown above, and check the production build with `npm run build` and `npx vite preview`.
+- The browser console shows `alphaTab is not defined`: the import `import * as alphaTab from '@coderline/alphatab'` is missing at the top of `src/main.js`.
+- The icons are missing: check the import of `@fortawesome/fontawesome-free/css/all.min.css` and that the package is installed.
 
 </Platform>
 
 <Platform only="net">
 
-- **The window stays empty and no error appears:** check that the view binds `Api="{Binding Api}"` and that the window gets the view model as `DataContext`.
-- **Events never arrive or throw cross-thread exceptions:** create the engine on the UI thread; alphaTab raises its events on the thread that created it.
+- The window stays empty and no error appears: check that the view binds `Api="{Binding Api}"` and that the window gets the view model as `DataContext`.
+- Events never arrive or throw cross-thread exceptions: create the engine on the UI thread; alphaTab raises its events on the thread that created it.
 
-- **The music sheet does not appear and no error shows, the overlay stays hidden:** check that `Source="{Binding Source}"` is on the `AlphaTabView` and that `OpenFile` assigns a new `AlphaTabSource.Uri`.
-- **The file picker does not offer your file:** pick the filter "All" in the dialog. The extensions in `MusicFiles` only filter the list; alphaTab detects the format from the content of the file.
-- **The footer shows "No compatible importer found for file":** the file is no music file alphaTab reads, or it is a format alphaTab does not support, such as the older binary Capella format `.cap`. alphaTab reads Capella files only as `.capx`.
+- The music sheet does not appear and no error shows, the overlay stays hidden: check that `Source="{Binding Source}"` is on the `AlphaTabView` and that `OpenFile` assigns a new `AlphaTabSource.Uri`.
+- The file picker does not offer your file: pick the filter "All" in the dialog. The extensions in `MusicFiles` only filter the list; alphaTab detects the format from the content of the file.
+- The footer shows "No compatible importer found for file": the file is no music file alphaTab reads, or it is a format alphaTab does not support, such as the older binary Capella format `.cap`. alphaTab reads Capella files only as `.capx`.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **The app crashes on start with a missing class:** check that `alphatab-compose` is in the dependencies of the app module and that Gradle synced.
-- **Opening the same file after a restart fails:** the app needs `takePersistableUriPermission` to read the file again after Android ended it.
-- **Rendering is slow:** debug builds of Android are much slower than release builds, especially on the emulator.
+- The app crashes on start with a missing class: check that `alphatab-compose` is in the dependencies of the app module and that Gradle synced.
+- Opening the same file after a restart fails: the app needs `takePersistableUriPermission` to read the file again after Android ended it.
+- Rendering is slow: debug builds of Android are much slower than release builds, especially on the emulator.
 
-- **The document picker shows no music file:** the emulator has no files of its own. Drag the file onto the emulator window, or copy it with `adb push iron-waltz.gp /sdcard/Download/`; the picker lists it under **Downloads**.
+- The document picker shows no music file: the emulator has no files of its own. Drag the file onto the emulator window, or copy it with `adb push iron-waltz.gp /sdcard/Download/`; the picker lists it under **Downloads**.
 
 </Platform>
 

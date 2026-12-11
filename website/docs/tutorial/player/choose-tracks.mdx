@@ -37,11 +37,11 @@ On .NET and Android, the observable state of the engine already follows this eve
 
 The `Score` is the root of the data model of alphaTab, the same structure on every platform. A song is a tree:
 
-- A **`Score`** holds the song information (`title`, `subTitle`, `artist`, `album`, `words`, `music`, `copyright` and more) and the list of `tracks`.
-- A **[`Track`](/docs/glossary#track)** is one instrument or voice part of the band: "Lead guitar", "Bass", "Drums". It has a `name`, a `shortName` and an `index`, its position in `score.tracks`, starting at 0.
-- A track has one or more **[staves](/docs/glossary#staff)**. A piano has two (one for each hand), a guitar usually one, which alphaTab can display as [standard notation](/docs/glossary#standard-notation), as [tablature](/docs/glossary#tablature) or both.
-- A staff is divided into **[bars](/docs/glossary#bar)**, a bar into **[voices](/docs/glossary#voice)**, a voice into **[beats](/docs/glossary#beat)**, and a beat holds the **[notes](/docs/glossary#note)** played at the same time.
-- Next to the tracks, the score has one **[master bar](/docs/glossary#masterbar)** per bar position, with what all tracks share at that position: the [time signature](/docs/glossary#time-signature), repeats, section markers and [tempo](/docs/glossary#tempo) changes.
+- A `Score` holds the song information (`title`, `subTitle`, `artist`, `album`, `words`, `music`, `copyright` and more) and the list of `tracks`.
+- A [`Track`](/docs/glossary#track) is one instrument or voice part of the band: "Lead guitar", "Bass", "Drums". It has a `name`, a `shortName` and an `index`, its position in `score.tracks`, starting at 0.
+- A track has one or more [staves](/docs/glossary#staff). A piano has two (one for each hand), a guitar usually one, which alphaTab can display as [standard notation](/docs/glossary#standard-notation), as [tablature](/docs/glossary#tablature) or both.
+- A staff is divided into [bars](/docs/glossary#bar), a bar into [voices](/docs/glossary#voice), a voice into [beats](/docs/glossary#beat), and a beat holds the [notes](/docs/glossary#note) played at the same time.
+- Next to the tracks, the score has one [master bar](/docs/glossary#masterbar) per bar position, with what all tracks share at that position: the [time signature](/docs/glossary#time-signature), repeats, section markers and [tempo](/docs/glossary#tempo) changes.
 
 This step uses only the first two levels: the song information and the tracks. [The data model](/docs/how-alphatab-works#data-model) describes the whole tree, and [Model staff vs visual staff](/docs/how-alphatab-works#model-staff-vs-visual-staff) explains why one staff of the model can appear as two lines (notation and tablature) on screen.
 
@@ -139,9 +139,9 @@ Changing the selection renders the song again with other tracks. It does not loa
 
 The names differ per platform:
 
-- **Web:** [`api.renderTracks(tracks)`](/docs/reference/api/rendertracks) renders the given tracks of the loaded score, and [`api.tracks`](/docs/reference/api/tracks) returns the tracks alphaTab currently renders.
-- **.NET:** the `TrackSelection` property of `AlphaTabView` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(…)` with track indexes or `TrackSelection.Of(…)` with tracks of the score.
-- **Android:** the `tracks` parameter of `AlphaTab` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All` or `TrackSelection.Indexes(…)` with track indexes.
+- Web: [`api.renderTracks(tracks)`](/docs/reference/api/rendertracks) renders the given tracks of the loaded score, and [`api.tracks`](/docs/reference/api/tracks) returns the tracks alphaTab currently renders.
+- .NET: the `TrackSelection` property of `AlphaTabView` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(…)` with track indexes or `TrackSelection.Of(…)` with tracks of the score.
+- Android: the `tracks` parameter of `AlphaTab` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All` or `TrackSelection.Indexes(…)` with track indexes.
 
 On .NET and Android the selection is a value, like the source: setting an equal selection again renders nothing. A new song starts with the first track again.
 
@@ -316,7 +316,7 @@ The order matters: a `DockPanel` gives its last child the remaining space, so th
 
 The track list lives in a [modal bottom sheet](https://developer.android.com/develop/ui/compose/components/bottom-sheets), which the user opens from the bottom bar. Step 5 and step 7 add their controls to the same sheet.
 
-**The view model.** Which track the user selected is state of your app, not of alphaTab. When the device rotates, Android creates the activity and the whole composition again. The engine survives in its own `ViewModel`, and the selection survives the same way in a [view model](https://developer.android.com/topic/libraries/architecture/viewmodel) of the app. Add the file `MainViewModel.kt` next to `MainActivity.kt`. `ControlsState` holds the index of the selected track; alphaTab shows the first track of a new song, so the selection starts at `0`:
+The view model holds which track the user selected. That is state of your app, not of alphaTab. When the device rotates, Android creates the activity and the whole composition again. The engine survives in its own `ViewModel`, and the selection survives the same way in a [view model](https://developer.android.com/topic/libraries/architecture/viewmodel) of the app. Add the file `MainViewModel.kt` next to `MainActivity.kt`. `ControlsState` holds the index of the selected track; alphaTab shows the first track of a new song, so the selection starts at `0`:
 
 ```kotlin title="MainViewModel.kt"
 package net.alphatab.tutorial.android
@@ -341,7 +341,7 @@ class MainViewModel : ViewModel() {
 }
 ```
 
-**The sheet.** Add the file `ControlsSheet.kt`. It gets the state of the controls, the tracks of the song and a callback for the user action. Each track is a `ListItem` with a radio button; the whole row is `selectable`, so a tap anywhere on it selects the track. `Track` is the class of the data model in `alphaTab.model`. Its `index` is a `Double`, like every number of the model, so the sheet converts it to an `Int`:
+Add the file `ControlsSheet.kt` for the sheet. It gets the state of the controls, the tracks of the song and a callback for the user action. Each track is a `ListItem` with a radio button; the whole row is `selectable`, so a tap anywhere on it selects the track. `Track` is the class of the data model in `alphaTab.model`. Its `index` is a `Double`, like every number of the model, so the sheet converts it to an `Int`:
 
 ```kotlin title="ControlsSheet.kt"
 package net.alphatab.tutorial.android
@@ -398,7 +398,7 @@ fun ControlsSheet(
 }
 ```
 
-**The screen.** `TutorialScreen` gets the view model as a parameter: `viewModel()` returns the `MainViewModel` of the activity, the same instance after a rotation. Collect its state like the flows of alphaTab, and remember whether the sheet is open:
+`TutorialScreen` gets the view model as a parameter: `viewModel()` returns the `MainViewModel` of the activity, the same instance after a rotation. Collect its state like the flows of alphaTab, and remember whether the sheet is open:
 
 ```kotlin title="MainActivity.kt"
 fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
@@ -654,26 +654,26 @@ alphaTab renders the selected tracks together in one system, in the order of the
 
 <Platform only="js">
 
-- **The list stays empty:** check that the `scoreLoaded` handler fills the element the page shows and that the console has no error. The handler gets the score even when you register it after a song was loaded: `scoreLoaded` calls a new handler at once with the current score.
-- **The marked entry does not change:** mark the entries in `renderStarted` from `api.tracks`, not in the click handler, so the first track of a new song is marked as well.
-- **All entries look alike or the icon is missing:** the `<template>` must be outside of `.at-wrap` and contain exactly one root element, the `<button class="at-track">`; `firstElementChild` clones that element.
+- The list stays empty: check that the `scoreLoaded` handler fills the element the page shows and that the console has no error. The handler gets the score even when you register it after a song was loaded: `scoreLoaded` calls a new handler at once with the current score.
+- The marked entry does not change: mark the entries in `renderStarted` from `api.tracks`, not in the click handler, so the first track of a new song is marked as well.
+- All entries look alike or the icon is missing: the `<template>` must be outside of `.at-wrap` and contain exactly one root element, the `<button class="at-track">`; `firstElementChild` clones that element.
 
 </Platform>
 
 <Platform only="net">
 
-- **The list stays empty:** the binding needs `Api.State.Score.Tracks`, and the `DataTemplate` needs `x:DataType="model:Track"` with the namespace `model` declared on the window.
-- **The viewport disappears after adding the sidebar:** a `DockPanel` gives its last child the remaining space. Keep the viewport `Panel` as the last child.
+- The list stays empty: the binding needs `Api.State.Score.Tracks`, and the `DataTemplate` needs `x:DataType="model:Track"` with the namespace `model` declared on the window.
+- The viewport disappears after adding the sidebar: a `DockPanel` gives its last child the remaining space. Keep the viewport `Panel` as the last child.
 
-- **The list fills, but a click on a track does not change the music sheet:** check that the `AlphaTabView` binds `TrackSelection="{Binding TrackSelection}"` and that `OnSelectedTrackChanged` is `partial` with exactly this name, so the CommunityToolkit.Mvvm calls it.
-- **A build error `AVLN2000` names a property such as `Name` or `Tracks`:** Avalonia compiles the bindings against `x:DataType`. The `DataTemplate` needs `x:DataType="model:Track"`, the window `x:DataType="vm:MainViewModel"`.
+- The list fills, but a click on a track does not change the music sheet: check that the `AlphaTabView` binds `TrackSelection="{Binding TrackSelection}"` and that `OnSelectedTrackChanged` is `partial` with exactly this name, so the CommunityToolkit.Mvvm calls it.
+- A build error `AVLN2000` names a property such as `Name` or `Tracks`: Avalonia compiles the bindings against `x:DataType`. The `DataTemplate` needs `x:DataType="model:Track"`, the window `x:DataType="vm:MainViewModel"`.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **Type mismatch between `Double` and `Int`:** the data model uses `Double` for every number, also for `Track.index`. Convert with `toInt()`.
-- **The selection jumps back after a rotation:** keep the selection in the view model, not in a `remember` of the screen.
+- Type mismatch between `Double` and `Int`: the data model uses `Double` for every number, also for `Track.index`. Convert with `toInt()`.
+- The selection jumps back after a rotation: keep the selection in the view model, not in a `remember` of the screen.
 
 
 

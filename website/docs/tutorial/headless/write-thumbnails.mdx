@@ -290,19 +290,19 @@ Try other values: a width of 1600 gives the same two systems with wider bars, an
 <details>
 <summary>If it does not work</summary>
 
-- **Every image shows the first track:** the loop passes the same index each time. Pass `track.index` of the current track.
-- **The images of later tracks contain the systems of earlier ones:** the chunks are not cleared in `preRender`, so they pile up across renders.
-- **`Usage: …` although you passed arguments:** the width must be a whole number without a unit, for example `800`, not `800px`.
+- Every image shows the first track: the loop passes the same index each time. Pass `track.index` of the current track.
+- The images of later tracks contain the systems of earlier ones: the chunks are not cleared in `preRender`, so they pile up across renders.
+- `Usage: …` although you passed arguments: the width must be a whole number without a unit, for example `800`, not `800px`.
 
 <Platform only="net">
 
-- **`CS0103: The name 'Regex' does not exist`:** add `using System.Text.RegularExpressions;`. The implicit `using` directives of the SDK do not include it.
+- `CS0103: The name 'Regex' does not exist`: add `using System.Text.RegularExpressions;`. The implicit `using` directives of the SDK do not include it.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **The tool prints its usage with Gradle:** the arguments must be inside `--args="…"`, as one string.
+- The tool prints its usage with Gradle: the arguments must be inside `--args="…"`, as one string.
 
 </Platform>
 

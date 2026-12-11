@@ -32,10 +32,10 @@ You learn:
 
 alphaTab is a library, not a ready-made widget: your app creates an engine object, gives it a song and decides which controls the user sees. To do its work, the engine needs four things at runtime:
 
-- **The engine code** reads music files, computes the layout of the music sheet, draws it and generates the sound. In the API it is the object called `AlphaTabApi` on every platform; the next step creates it. [The API object](/docs/how-alphatab-works#the-api-object) explains its life cycle.
-- **A music font.** Notes, clefs, rests and accidentals are characters of a font, the same way letters are characters of a text font. alphaTab ships the font Bravura and draws the music sheet with it. Without the font, the music sheet stays empty.
-- **A SoundFont** for the player. alphaTab does not play recordings: it turns the notes into [MIDI](/docs/glossary#midi) events and a synthesizer plays them with the instrument samples of a [SoundFont](/docs/glossary#soundfont) file. alphaTab ships a free general-purpose SoundFont (Sonivox, as a compressed `.sf3` file).
-- **An audio output** that sends the synthesized samples to the speakers of the device.
+- The engine code reads music files, computes the layout of the music sheet, draws it and generates the sound. In the API it is the object called `AlphaTabApi` on every platform; the next step creates it. [The API object](/docs/how-alphatab-works#the-api-object) explains its life cycle.
+- A music font: notes, clefs, rests and accidentals are characters of a font, the same way letters are characters of a text font. alphaTab ships the font Bravura and draws the music sheet with it. Without the font, the music sheet stays empty.
+- A SoundFont for the player. alphaTab does not play recordings: it turns the notes into [MIDI](/docs/glossary#midi) events and a synthesizer plays them with the instrument samples of a [SoundFont](/docs/glossary#soundfont) file. alphaTab ships a free general-purpose SoundFont (Sonivox, as a compressed `.sf3` file).
+- An audio output that sends the synthesized samples to the speakers of the device.
 
 How these parts reach your app differs per platform; [Threads and assets](/docs/how-alphatab-works#threads-and-assets) describes it in detail. The short version:
 
@@ -319,28 +319,28 @@ The emulator shows the template screen with the text "Hello Android!" in the top
 
 <Platform only="js">
 
-- **`npm create vite` asks questions or fails:** Vite needs Node.js 20.19 or newer. Check with `node --version`.
-- **`public/font/` does not exist:** the plugin copies the files when the development server or a build starts. Check that `vite.config.js` registers `alphaTab()` in `plugins` and restart `npm run dev`.
-- **Do not open `index.html` from disk.** Browsers do not run module scripts, Web Workers and font downloads for `file://` pages. Always use the URL of the development server.
-- **`npm install` reports a peer dependency conflict for `@coderline/alphatab-vite`:** the plugin supports Vite 6, 7 and 8. If a newer `create-vite` installed a newer major version of Vite, install a supported one with `npm install --save-dev vite@8`.
+- `npm create vite` asks questions or fails: Vite needs Node.js 20.19 or newer. Check with `node --version`.
+- `public/font/` does not exist: the plugin copies the files when the development server or a build starts. Check that `vite.config.js` registers `alphaTab()` in `plugins` and restart `npm run dev`.
+- Do not open `index.html` from disk. Browsers do not run module scripts, Web Workers and font downloads for `file://` pages. Always use the URL of the development server.
+- `npm install` reports a peer dependency conflict for `@coderline/alphatab-vite`: the plugin supports Vite 6, 7 and 8. If a newer `create-vite` installed a newer major version of Vite, install a supported one with `npm install --save-dev vite@8`.
 
 </Platform>
 
 <Platform only="net">
 
-- **`dotnet new avalonia.mvvm` is unknown:** install the templates first with `dotnet new install Avalonia.Templates`.
-- **The build cannot find `AlphaTab.Avalonia`:** check that nuget.org is a package source (`dotnet nuget list source`).
+- `dotnet new avalonia.mvvm` is unknown: install the templates first with `dotnet new install Avalonia.Templates`.
+- The build cannot find `AlphaTab.Avalonia`: check that nuget.org is a package source (`dotnet nuget list source`).
 
-- **`dotnet new` creates a project for .NET 11, and the build fails with `NETSDK1045`:** the template targets .NET 11 unless you pass `-f net10.0`. Create the project again with the option, or change `<TargetFramework>` in the project file to `net10.0`.
-- **`dotnet add package` fails with `NU1202` (not compatible with net8.0 or net9.0):** `AlphaTab.Avalonia` needs .NET 10. Check `<TargetFramework>` in the project file.
-- **On Linux the player stays silent in step 6 and the footer reports "No audio device":** alphaTab plays through ALSA and needs `libasound.so.2`. Desktop distributions install it with PipeWire or PulseAudio; on a minimal system install the package `alsa-lib` (Fedora) or `libasound2` (Debian, Ubuntu; `libasound2t64` on Ubuntu 24.04 and newer).
+- `dotnet new` creates a project for .NET 11, and the build fails with `NETSDK1045`: the template targets .NET 11 unless you pass `-f net10.0`. Create the project again with the option, or change `<TargetFramework>` in the project file to `net10.0`.
+- `dotnet add package` fails with `NU1202` (not compatible with net8.0 or net9.0): `AlphaTab.Avalonia` needs .NET 10. Check `<TargetFramework>` in the project file.
+- On Linux the player stays silent in step 6 and the footer reports "No audio device": alphaTab plays through ALSA and needs `libasound.so.2`. Desktop distributions install it with PipeWire or PulseAudio; on a minimal system install the package `alsa-lib` (Fedora) or `libasound2` (Debian, Ubuntu; `libasound2t64` on Ubuntu 24.04 and newer).
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **Gradle sync fails with a `compileSdk` error:** alphaTab and the current AndroidX libraries need `compileSdk = 37` or newer. Install the SDK platform for API 37 in the SDK Manager.
-- **The dependency cannot be resolved:** alphaTab is on Maven Central. Check that `mavenCentral()` is listed in `settings.gradle.kts`.
+- Gradle sync fails with a `compileSdk` error: alphaTab and the current AndroidX libraries need `compileSdk = 37` or newer. Install the SDK platform for API 37 in the SDK Manager.
+- The dependency cannot be resolved: alphaTab is on Maven Central. Check that `mavenCentral()` is listed in `settings.gradle.kts`.
 
 
 

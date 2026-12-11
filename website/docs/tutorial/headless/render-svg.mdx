@@ -321,21 +321,21 @@ The small "♪ alphaTab.net" above the end of the first system is the [attributi
 <details>
 <summary>If it does not work</summary>
 
-- **The music symbols are boxes or letters:** the viewer did not load Bravura. The font comes from the internet, so the computer needs a connection. Image viewers and an SVG in an `<img>` tag load no external files at all; open the file in a browser, or embed the font as described under the hood.
-- **The file is empty or `Wrote …` is missing:** check the output for `Rendering failed`. Without an `error` handler, a failing layout is silent.
-- **The SVG is white with nothing on it:** `core.enableLazyLoading` is still `true`. The renderer then lays out the chunks but draws none until the program requests them.
+- The music symbols are boxes or letters: the viewer did not load Bravura. The font comes from the internet, so the computer needs a connection. Image viewers and an SVG in an `<img>` tag load no external files at all; open the file in a browser, or embed the font as described under the hood.
+- The file is empty or `Wrote …` is missing: check the output for `Rendering failed`. Without an `error` handler, a failing layout is silent.
+- The SVG is white with nothing on it: `core.enableLazyLoading` is still `true`. The renderer then lays out the chunks but draws none until the program requests them.
 
 <Platform only="net">
 
-- **The SVG does not open, and the file contains numbers with a comma:** a machine with a German or French language setting writes `1200,5` without `FormattableString.Invariant`.
-- **`DllNotFoundException` for `libalphaskia`:** the native package `AlphaSkia.Native.…` for your operating system is missing. The SVG engine needs it to measure texts.
+- The SVG does not open, and the file contains numbers with a comma: a machine with a German or French language setting writes `1200,5` without `FormattableString.Invariant`.
+- `DllNotFoundException` for `libalphaskia`: the native package `AlphaSkia.Native.…` for your operating system is missing. The SVG engine needs it to measure texts.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **The warning `Generating font lookup before alphaSkia init, SVG sizes will be wrong`:** `AlphaSkiaLinux.INSTANCE.initialize()` must run before the first render. Texts in the SVG overlap without it.
-- **`UnsatisfiedLinkError`:** the native library does not match the operating system. Use the `alphaSkia-…` dependency and the `AlphaSkia…` class of the system the program runs on.
+- The warning `Generating font lookup before alphaSkia init, SVG sizes will be wrong`: `AlphaSkiaLinux.INSTANCE.initialize()` must run before the first render. Texts in the SVG overlap without it.
+- `UnsatisfiedLinkError`: the native library does not match the operating system. Use the `alphaSkia-…` dependency and the `AlphaSkia…` class of the system the program runs on.
 
 </Platform>
 

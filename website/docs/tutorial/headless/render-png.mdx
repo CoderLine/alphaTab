@@ -39,8 +39,8 @@ The renderer, its events and the chunks stay the same. Only two things change: `
 
 alphaSkia draws with fonts it knows. It needs two kinds:
 
-- **The music font.** alphaTab draws clefs, note heads, rests and the other music symbols with the Bravura font. alphaSkia must know it before the first chunk is drawn.
-- **Text fonts.** The title, the tuning, the fret numbers of the tablature and every other text use the fonts named in the settings. By default, these are `Arial` with the fallback `sans-serif`, and `Georgia` with the fallback `serif`. alphaSkia asks the operating system for these names and uses what it gets.
+- The music font: alphaTab draws clefs, note heads, rests and the other music symbols with the Bravura font. alphaSkia must know it before the first chunk is drawn.
+- Text fonts: the title, the tuning, the fret numbers of the tablature and every other text use the fonts named in the settings. By default, these are `Arial` with the fallback `sans-serif`, and `Georgia` with the fallback `serif`. alphaSkia asks the operating system for these names and uses what it gets.
 
 Fonts from the operating system make the image depend on the machine: a Linux server draws with other fonts than a Windows laptop, a container without fonts draws no text at all, and a font that lacks a character draws a box instead. The ♭ in the tuning of Iron Waltz is such a character: common text fonts do not have it.
 
@@ -436,27 +436,27 @@ Wrote iron-waltz.png (1200x4203 pixels, 21 chunks)
 <details>
 <summary>If it does not work</summary>
 
-- **Texts are missing or boxes appear in the tuning:** the program found no font files. Check that `fonts` contains the six files and that you start the program in the project folder.
-- **The image is transparent in your viewer:** the canvas was not filled before drawing the chunks; check the `fillRect` call.
+- Texts are missing or boxes appear in the tuning: the program found no font files. Check that `fonts` contains the six files and that you start the program in the project folder.
+- The image is transparent in your viewer: the canvas was not filled before drawing the chunks; check the `fillRect` call.
 
 <Platform only="js">
 
-- **`TypeError: Cannot read properties of undefined (reading 'AlphaSkiaCanvas')`:** a renderer with the `skia` engine was created before `enableAlphaSkia` ran. The renderer creates its canvas in its constructor.
-- **An error about a missing native addon of alphaSkia:** the package for your operating system and processor is not installed. Run `npm install` again, and check on the [alphaSkia page](https://github.com/CoderLine/alphaSkia) that your platform is supported.
+- `TypeError: Cannot read properties of undefined (reading 'AlphaSkiaCanvas')`: a renderer with the `skia` engine was created before `enableAlphaSkia` ran. The renderer creates its canvas in its constructor.
+- An error about a missing native addon of alphaSkia: the package for your operating system and processor is not installed. Run `npm install` again, and check on the [alphaSkia page](https://github.com/CoderLine/alphaSkia) that your platform is supported.
 
 </Platform>
 
 <Platform only="net">
 
-- **`DllNotFoundException` for `libalphaskia`:** the native package `AlphaSkia.Native.…` for the operating system the program runs on is missing.
-- **`InvalidCastException`:** `RenderResult` holds a string, because `core.engine` is not `skia`.
+- `DllNotFoundException` for `libalphaskia`: the native package `AlphaSkia.Native.…` for the operating system the program runs on is missing.
+- `InvalidCastException`: `RenderResult` holds a string, because `core.engine` is not `skia`.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **No music symbols, or an exception from `SkiaCanvas`:** `Environment.enableAlphaSkia` must run before the first renderer with the `skia` engine exists, and `Bravura.otf` must be in the project folder.
-- **`ClassCastException`:** `renderResult` holds a string, because `core.engine` is not `skia`.
+- No music symbols, or an exception from `SkiaCanvas`: `Environment.enableAlphaSkia` must run before the first renderer with the `skia` engine exists, and `Bravura.otf` must be in the project folder.
+- `ClassCastException`: `renderResult` holds a string, because `core.engine` is not `skia`.
 
 </Platform>
 

@@ -334,25 +334,25 @@ Cannot read build.gradle.kts: No compatible importer found for file
 <details>
 <summary>If it does not work</summary>
 
-- **`Cannot read iron-waltz.gp` with a message about a missing file:** the program looks for the file in the folder you start it from. Start it in the project folder, or pass the full path.
-- **Other files show odd values:** many files leave fields such as the artist empty, and the tempo is 120 when a file sets none. Iron Waltz sets them all.
+- `Cannot read iron-waltz.gp` with a message about a missing file: the program looks for the file in the folder you start it from. Start it in the project folder, or pass the full path.
+- Other files show odd values: many files leave fields such as the artist empty, and the tempo is 120 when a file sets none. Iron Waltz sets them all.
 
 <Platform only="js">
 
-- **`ReferenceError: require is not defined`:** the file mixes CommonJS with ES modules. Keep the `import` lines of the listing.
+- `ReferenceError: require is not defined`: the file mixes CommonJS with ES modules. Keep the `import` lines of the listing.
 
 </Platform>
 
 <Platform only="net">
 
-- **`CS0246: The type or namespace name 'Score' could not be found`:** the file needs `using AlphaTab.Model;` for `Score` and `Staff`, and `using AlphaTab.Importer;` for `ScoreLoader`.
+- `CS0246: The type or namespace name 'Score' could not be found`: the file needs `using AlphaTab.Model;` for `Score` and `Staff`, and `using AlphaTab.Importer;` for `ScoreLoader`.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **The error is not caught and Gradle prints a stack trace:** the `catch` names `Exception`. alphaTab's errors extend `Throwable`; catch `Throwable`.
-- **Type mismatch between `Double` and `Int`:** the model uses `Double` for numbers and for the `length` of its lists. Convert with `toInt()`; to read an element, pass an `Int`: `score.masterBars[0]`.
+- The error is not caught and Gradle prints a stack trace: the `catch` names `Exception`. alphaTab's errors extend `Throwable`; catch `Throwable`.
+- Type mismatch between `Double` and `Int`: the model uses `Double` for numbers and for the `length` of its lists. Convert with `toInt()`; to read an element, pass an `Int`: `score.masterBars[0]`.
 
 </Platform>
 

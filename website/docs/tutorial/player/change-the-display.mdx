@@ -31,7 +31,7 @@ You learn:
 
 alphaTab has two kinds of configuration:
 
-- **Settings** describe how alphaTab lays out, draws and plays a song: the zoom level, the layout, the colours, which parts of the notation appear, the player mode. They are an object with sections (`core`, `display`, `notation`, `player` and more), which you pass when you create the engine and which the engine keeps in `api.settings`.
+- Settings describe how alphaTab lays out, draws and plays a song: the zoom level, the layout, the colours, which parts of the notation appear, the player mode. They are an object with sections (`core`, `display`, `notation`, `player` and more), which you pass when you create the engine and which the engine keeps in `api.settings`.
 - **Runtime properties** are values of the engine that take effect at once, such as the volume of the metronome or the playback speed. Step 7 uses them.
 
 The layout of a music sheet depends on its settings: a larger zoom level fits fewer bars into a row, so every row must be laid out again. That is why a changed setting takes effect only when alphaTab applies the settings and renders the song again. [Settings and updates](/docs/how-alphatab-works#settings-and-updates) describes the rule in full; the [settings reference](/docs/reference/settings) lists every setting.
@@ -258,8 +258,8 @@ ControlsSheet(
 
 The setting [`display.layoutMode`](/docs/reference/settings/display/layoutmode) decides how alphaTab arranges the bars:
 
-- **Page** (`LayoutMode.Page`, the default) fills rows from top to bottom along the available width, like a printed page that never ends. alphaTab decides how many bars fit into a row and lays out again when the width changes.
-- **Horizontal** (`LayoutMode.Horizontal`) puts all bars into one long row that scrolls sideways. It suits practice apps, where the music moves past a fixed point, and wide but short screens.
+- Page (`LayoutMode.Page`, the default) fills rows from top to bottom along the available width, like a printed page that never ends. alphaTab decides how many bars fit into a row and lays out again when the width changes.
+- Horizontal (`LayoutMode.Horizontal`) puts all bars into one long row that scrolls sideways. It suits practice apps, where the music moves past a fixed point, and wide but short screens.
 
 A third mode, `LayoutMode.Parchment`, keeps the rows exactly as the file defines them; [Parchment layout](/docs/features/render/parchment-layout) explains when to use it. The app offers Page and Horizontal.
 
@@ -454,25 +454,25 @@ The zoom button and the layout buttons sit above the track list in the sheet. In
 
 <Platform only="js">
 
-- **Nothing changes after selecting a zoom level:** `api.updateSettings()` applies the settings but does not render. Call `api.render()` after it.
-- **The horizontal layout is cut off:** the viewport scrolls only vertically. Set `overflow: auto` on the viewport, so it scrolls in both directions.
-- **Print opens no window:** a pop-up blocker or an extension blocked it. Call `api.print()` only from a click handler, and allow pop-ups for the page if the browser still blocks it.
+- Nothing changes after selecting a zoom level: `api.updateSettings()` applies the settings but does not render. Call `api.render()` after it.
+- The horizontal layout is cut off: the viewport scrolls only vertically. Set `overflow: auto` on the viewport, so it scrolls in both directions.
+- Print opens no window: a pop-up blocker or an extension blocked it. Call `api.print()` only from a click handler, and allow pop-ups for the page if the browser still blocks it.
 
 </Platform>
 
 <Platform only="net">
 
-- **The zoom changes only after the next file:** change settings through `Api.UpdateSettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
-- **The ComboBox shows the type name instead of the percentage:** the item template needs `x:DataType="sys:Int32"` with the namespace `sys` declared.
+- The zoom changes only after the next file: change settings through `Api.UpdateSettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
+- The ComboBox shows the type name instead of the percentage: the item template needs `x:DataType="sys:Int32"` with the namespace `sys` declared.
 
-- **The display controls sit next to the song title instead of at the right edge:** the right `StackPanel` must be the first child of the footer `DockPanel`. A `DockPanel` gives its last child the remaining space, whatever `DockPanel.Dock` it sets.
+- The display controls sit next to the song title instead of at the right edge: the right `StackPanel` must be the first child of the footer `DockPanel`. A `DockPanel` gives its last child the remaining space, whatever `DockPanel.Dock` it sets.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **The zoom changes only after the next file:** change settings through `alphaTab.updateSettings { … }`. Assigning `alphaTab.api.settings.display.scale` alone applies nothing.
-- **The controls show the default after a rotation:** keep the zoom level and the layout in the view model; the engine keeps its settings on its own.
+- The zoom changes only after the next file: change settings through `alphaTab.updateSettings { … }`. Assigning `alphaTab.api.settings.display.scale` alone applies nothing.
+- The controls show the default after a rotation: keep the zoom level and the layout in the view model; the engine keeps its settings on its own.
 
 
 

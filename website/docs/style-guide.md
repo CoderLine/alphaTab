@@ -30,6 +30,8 @@ If a sentence tells the reader nothing they did not already know from the surrou
 
 Bold is for genuine emphasis on a single term or a warning. It is not decoration. If a paragraph has three bolded phrases, remove all three and re-read — the paragraph usually stands without them.
 
+Two uses of bold carry meaning: a UI element the reader has to find in a tool (**File > New Project**, the template **Empty Activity**), and a new term once, where it is defined, when it is not already a link or code. Bold is never a label: no bold lead-ins on list items, paragraphs or troubleshooting entries (`**Threads.**`, `**For**`, `**The view model.**`). Structure goes into headings, lists and sentences.
+
 The same applies to `code` spans. Use them for identifiers, filenames, and literal syntax. Do not wrap ordinary nouns in backticks to make them look technical.
 
 No filler headings. Every H2 and H3 introduces content the reader needs. Do not add an *Overview* that repeats the opening paragraph. Do not add a *Conclusion* that summarises what came above.

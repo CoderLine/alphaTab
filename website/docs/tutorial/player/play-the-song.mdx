@@ -35,7 +35,7 @@ You learn:
 alphaTab does not need a recording of the song. It plays the notes of the music sheet itself:
 
 1. From the `Score`, alphaTab generates a [MIDI](/docs/glossary#midi) song: a list of timed events such as "start this note on the guitar, at this volume". Every track gets an instrument, its [program](/docs/glossary#program) in the General MIDI standard.
-2. A **synthesizer** inside alphaTab, alphaSynth, turns these events into audio samples. For every instrument it takes the recorded samples of a [SoundFont](/docs/glossary#soundfont) file, so the quality of the sound depends on the SoundFont.
+2. A synthesizer inside alphaTab, alphaSynth, turns these events into audio samples. For every instrument it takes the recorded samples of a [SoundFont](/docs/glossary#soundfont) file, so the quality of the sound depends on the SoundFont.
 3. The audio output of the platform plays the samples, while alphaTab moves a [cursor](/docs/glossary#cursor) over the beat that sounds.
 
 The player plays all tracks of the song, also the ones that are not displayed. [Playback](/docs/how-alphatab-works#playback) explains the synthesizer and its alternatives: a backing track of the file, or an external audio or video player that alphaTab follows.
@@ -405,10 +405,10 @@ The three icons come from **New > Vector Asset** like the others: the clip art "
 
 With the player enabled, alphaTab adds interactions to the music sheet without code of yours:
 
-- **The cursor** highlights the bar and the beat that sound. Where the platform supports it, the notes being played also change their colour.
-- **Automatic scrolling** keeps the cursor in view: in the page layout alphaTab scrolls to the row that plays, in the horizontal layout it scrolls sideways.
-- **Seeking:** a click on a beat (a tap on Android) moves the playback there, also while it plays.
-- **Range selection:** dragging over the music sheet (a long press followed by a drag on Android) selects a range of beats. The player then plays only this range. A single click clears it again. Step 7 uses the range for looping.
+- The cursor highlights the bar and the beat that sound. Where the platform supports it, the notes being played also change their colour.
+- Automatic scrolling keeps the cursor in view: in the page layout alphaTab scrolls to the row that plays, in the horizontal layout it scrolls sideways.
+- Seeking: a click on a beat (a tap on Android) moves the playback there, also while it plays.
+- Range selection: dragging over the music sheet (a long press followed by a drag on Android) selects a range of beats. The player then plays only this range. A single click clears it again. Step 7 uses the range for looping.
 
 The settings [`player.enableCursor`](/docs/reference/settings/player/enablecursor), [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection) turn them off, for example in an app that draws its own cursor.
 
@@ -448,28 +448,28 @@ The play/pause and stop buttons sit at the start of the bottom bar. Tap a beat t
 
 <Platform only="js">
 
-- **The buttons stay disabled:** the SoundFont did not load. Check the network tab of the browser for a 404 on `sonivox.sf3` and the `player.soundFont` URL.
-- **The cursor moves but there is no sound:** browsers start audio only after a user interaction on the page. The first click on play is such an interaction; check that nothing calls `api.play()` before it. Check the volume of the tab as well.
-- **The page scrolls instead of the viewport:** set `player.scrollElement` to the viewport element, the element with `overflow: auto` around the alphaTab element.
-- **The progress shows `Player is loading` without a percentage:** the server compresses the SoundFont and sends no file size, so `soundFontLoad` reports a `total` of 0. The player still loads; only the percentage is unknown.
-- **The sound drops out when you open the app from another device in the local network:** browsers offer the Audio Worklet only in a [secure context](https://developer.mozilla.org/docs/Web/Security/Secure_Contexts), `localhost` or HTTPS. Over plain HTTP from another host, alphaTab falls back to the older ScriptProcessor output, which plays on the main thread and stutters while the page is busy. Serve the app over HTTPS to use the worklet.
+- The buttons stay disabled: the SoundFont did not load. Check the network tab of the browser for a 404 on `sonivox.sf3` and the `player.soundFont` URL.
+- The cursor moves but there is no sound: browsers start audio only after a user interaction on the page. The first click on play is such an interaction; check that nothing calls `api.play()` before it. Check the volume of the tab as well.
+- The page scrolls instead of the viewport: set `player.scrollElement` to the viewport element, the element with `overflow: auto` around the alphaTab element.
+- The progress shows `Player is loading` without a percentage: the server compresses the SoundFont and sends no file size, so `soundFontLoad` reports a `total` of 0. The player still loads; only the percentage is unknown.
+- The sound drops out when you open the app from another device in the local network: browsers offer the Audio Worklet only in a [secure context](https://developer.mozilla.org/docs/Web/Security/Secure_Contexts), `localhost` or HTTPS. Over plain HTTP from another host, alphaTab falls back to the older ScriptProcessor output, which plays on the main thread and stutters while the page is busy. Serve the app over HTTPS to use the worklet.
 
 </Platform>
 
 <Platform only="net">
 
-- **The player runs, but there is no sound, and the footer shows "No audio device: …":** alphaTab could not open the audio output and plays silently, so the cursor still moves. On Linux, install the ALSA library (`libasound2` or `alsa-lib`); on macOS, provide an audio device as described above.
+- The player runs, but there is no sound, and the footer shows "No audio device: …": alphaTab could not open the audio output and plays silently, so the cursor still moves. On Linux, install the ALSA library (`libasound2` or `alsa-lib`); on macOS, provide an audio device as described above.
 
-- **A build error says that `PlayerConverters` is not found in `local`:** the namespace of `PlayerConverters.cs` must be `AlphaTabTutorial`, the same as `xmlns:local="using:AlphaTabTutorial"`.
-- **The play/pause button shows both icons or none:** each `PathIcon` needs its own converter, `IsNotPlaying` on the play icon and `IsPlaying` on the pause icon.
+- A build error says that `PlayerConverters` is not found in `local`: the namespace of `PlayerConverters.cs` must be `AlphaTabTutorial`, the same as `xmlns:local="using:AlphaTabTutorial"`.
+- The play/pause button shows both icons or none: each `PathIcon` needs its own converter, `IsNotPlaying` on the play icon and `IsPlaying` on the pause icon.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **No sound on the emulator:** check that the emulator has audio output enabled and the media volume is up.
-- **The playback stops when the app goes to the background:** this is the default `pauseOnStop = true` of `AlphaTab`.
-- **The sound crackles:** debug builds on the emulator are slow; try a release build or a device.
+- No sound on the emulator: check that the emulator has audio output enabled and the media volume is up.
+- The playback stops when the app goes to the background: this is the default `pauseOnStop = true` of `AlphaTab`.
+- The sound crackles: debug builds on the emulator are slow; try a release build or a device.
 
 
 

@@ -228,23 +228,23 @@ alphaTab reads: Guitar Pro 3-5, Guitar Pro 6, Guitar Pro 7-8, MusicXML, Capella,
 
 <Platform only="js">
 
-- **`SyntaxError: Cannot use import statement outside a module`:** `package.json` lacks `"type": "module"`. Run `npm pkg set type=module` in the project folder.
-- **`Cannot find package '@coderline/alphatab'`:** run `node` in the folder that contains `node_modules`, or run `npm install` again.
+- `SyntaxError: Cannot use import statement outside a module`: `package.json` lacks `"type": "module"`. Run `npm pkg set type=module` in the project folder.
+- `Cannot find package '@coderline/alphatab'`: run `node` in the folder that contains `node_modules`, or run `npm install` again.
 
 </Platform>
 
 <Platform only="net">
 
-- **`'Environment' is an ambiguous reference`:** the code uses `Environment` without the namespace while a `using AlphaTab;` is present. Write `AlphaTab.Environment`.
-- **`dotnet add package` fails with `NU1102` or `NU1103`:** NuGet does not find the version. Check the version of the native package against the `AlphaSkia` dependency of `AlphaTab`, which `dotnet list package --include-transitive` shows.
+- `'Environment' is an ambiguous reference`: the code uses `Environment` without the namespace while a `using AlphaTab;` is present. Write `AlphaTab.Environment`.
+- `dotnet add package` fails with `NU1102` or `NU1103`: NuGet does not find the version. Check the version of the native package against the `AlphaSkia` dependency of `AlphaTab`, which `dotnet list package --include-transitive` shows.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **`gradle: command not found`:** install Gradle once, or create the project in IntelliJ IDEA (New Project, Kotlin, build system Gradle) and add the dependencies and the `application` block to its `build.gradle.kts`.
-- **`Could not find net.alphatab:alphaTab-core`:** the `repositories` block needs `mavenCentral()`.
-- **`Module was compiled with an incompatible version of Kotlin`:** the Kotlin plugin in `plugins` is older than 2.5. Raise its version.
+- `gradle: command not found`: install Gradle once, or create the project in IntelliJ IDEA (New Project, Kotlin, build system Gradle) and add the dependencies and the `application` block to its `build.gradle.kts`.
+- `Could not find net.alphatab:alphaTab-core`: the `repositories` block needs `mavenCentral()`.
+- `Module was compiled with an incompatible version of Kotlin`: the Kotlin plugin in `plugins` is older than 2.5. Raise its version.
 
 </Platform>
 

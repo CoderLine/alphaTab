@@ -32,8 +32,8 @@ You learn:
 
 While the song plays, alphaTab fires [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) many times per second. The event passes the position in two units:
 
-- `currentTime` and `endTime`: the position and the length of the song in **milliseconds**, the unit to show to the user.
-- `currentTick` and `endTick`: the same in **[ticks](/docs/glossary#tick)**, the unit of musical time.
+- `currentTime` and `endTime`: the position and the length of the song in milliseconds, the unit to show to the user.
+- `currentTick` and `endTick`: the same in [ticks](/docs/glossary#tick), the unit of musical time.
 
 A tick is a fixed fraction of a note: alphaTab divides a quarter note into 960 ticks, so an eighth note lasts 480 ticks whatever the tempo. Milliseconds depend on the [tempo](/docs/glossary#tempo), which can change within the song, and on the playback speed. alphaTab uses ticks for everything that refers to a place in the music: the playback range, seeking with `tickPosition`, and the positions of beats in the data model. [Ticks and time](/docs/how-alphatab-works#ticks-and-time) explains the conversion.
 
@@ -156,7 +156,7 @@ private fun formatTime(milliseconds: Double): String {
 
 ## Runtime properties of the player
 
-The practice options of this step are **runtime properties** of the engine, not settings. You assign them directly on the engine (`api.countInVolume = 1` and so on), and they take effect at once, even while the song plays. Nothing is rendered again, and the values stay when the user opens another song.
+The practice options of this step are runtime properties of the engine, not settings. You assign them directly on the engine (`api.countInVolume = 1` and so on), and they take effect at once, even while the song plays. Nothing is rendered again, and the values stay when the user opens another song.
 
 The toggles of the app follow the same pattern on every platform: the control holds its state, and a change of the state writes the property once, when the user makes the change.
 
@@ -372,7 +372,7 @@ onMetronomeChange = { enabled ->
 
 With [`isLooping`](/docs/reference/api/islooping) set to `true`, alphaTab starts again at the beginning when the song ends, until the user stops it.
 
-Looping becomes a practice tool together with the **[playback range](/docs/glossary#playback-range)**: the part of the song the player plays. By default there is no range, and the player plays the whole song. When the user drags over the music sheet (on Android: a long press followed by a drag), alphaTab sets [`playbackRange`](/docs/reference/api/playbackrange) to the selected beats, given as `startTick` and `endTick`. The player then plays only this part, `stop()` returns to its start, and with looping enabled it repeats the part over and over. A single click on the music sheet clears the range, and so does setting `playbackRange` to `null` in code.
+Looping becomes a practice tool together with the [playback range](/docs/glossary#playback-range): the part of the song the player plays. By default there is no range, and the player plays the whole song. When the user drags over the music sheet (on Android: a long press followed by a drag), alphaTab sets [`playbackRange`](/docs/reference/api/playbackrange) to the selected beats, given as `startTick` and `endTick`. The player then plays only this part, `stop()` returns to its start, and with looping enabled it repeats the part over and over. A single click on the music sheet clears the range, and so does setting `playbackRange` to `null` in code.
 
 Every change of the range fires [`playbackRangeChanged`](/docs/reference/api/playbackrangechanged) with the new range, or `null`, which lets your app show the selected part, for example in a progress bar.
 
@@ -751,28 +751,28 @@ if (rangeText.isNotEmpty()) {
 <details>
 <summary>If it does not work</summary>
 
-- **No count-in or metronome is heard:** check that the volume is above zero and that the toggle writes the property of the engine, not only the state of the control.
-- **The loop plays the whole song:** no range is selected, or a click cleared it. Drag over the bars again.
-- **The count-in plays again after every pause:** alphaTab plays the count-in at every start of the playback, also when the playback resumes after a pause or a seek. Turn the toggle off to resume without it.
+- No count-in or metronome is heard: check that the volume is above zero and that the toggle writes the property of the engine, not only the state of the control.
+- The loop plays the whole song: no range is selected, or a click cleared it. Drag over the bars again.
+- The count-in plays again after every pause: alphaTab plays the count-in at every start of the playback, also when the playback resumes after a pause or a seek. Turn the toggle off to resume without it.
 
 <Platform only="js">
 
-- **The time text does not change:** check the throttling: the handler must store the text it showed, otherwise it either never updates or updates on every event.
+- The time text does not change: check the throttling: the handler must store the text it showed, otherwise it either never updates or updates on every event.
 
 </Platform>
 
 <Platform only="net">
 
-- **The time stays empty:** the binding needs the converter `PlayerConverters.Time`, and the converter takes `PositionChangedEventArgs?` of the namespace `AlphaTab.Synth`.
-- **The speed list shows `50` instead of `50%`:** the `ComboBox` needs the item template with `x:DataType="sys:Int32"`, the same as the zoom.
+- The time stays empty: the binding needs the converter `PlayerConverters.Time`, and the converter takes `PositionChangedEventArgs?` of the namespace `AlphaTab.Synth`.
+- The speed list shows `50` instead of `50%`: the `ComboBox` needs the item template with `x:DataType="sys:Int32"`, the same as the zoom.
 
 </Platform>
 
 <Platform only="kotlin">
 
-- **The selection does not start:** on Android a range starts with a long press, then a drag. A short tap seeks instead.
+- The selection does not start: on Android a range starts with a long press, then a drag. A short tap seeks instead.
 
-- **After returning to the app, the loop chip is off although the selected range repeats:** Android ended the app in the background, and the view model started with its defaults while the engine restored looping and speed. Take both values from the engine in the `LaunchedEffect(alphaTab)` of the looping section.
+- After returning to the app, the loop chip is off although the selected range repeats: Android ended the app in the background, and the view model started with its defaults while the engine restored looping and speed. Take both values from the engine in the `LaunchedEffect(alphaTab)` of the looping section.
 
 </Platform>
 
