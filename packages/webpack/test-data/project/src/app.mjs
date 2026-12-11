@@ -20,7 +20,7 @@ const api = new alphaTab.AlphaTabApi(element, {
   player: {
     enablePlayer: true,
     // Resolve URL as we copied the files
-    soundFont: new URL("/font/sonivox/sonivox.sf2", document.location).href
+    soundFont: new URL("/font/sonivox/sonivox.sf3", document.location).href
   },
 });
 

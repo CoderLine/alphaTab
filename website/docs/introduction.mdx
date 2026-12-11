@@ -12,7 +12,7 @@ keywords:
   - Guitar Pro
 ---
 
-alphaTab is an SDK for rendering and playing interactive music notation. Use it in JavaScript for the browser and Node.js, in .NET for desktop or server, or in Kotlin on the JVM and Android. Feed it a Guitar Pro, MusicXML, CapXML, TablEdit, or alphaTex file, wire it into your UI, and you get engraved sheet music that resizes, scrolls, and plays back.
+alphaTab is an SDK for rendering and playing interactive music notation. Use it in JavaScript for the browser and Node.js, in .NET for desktop, mobile or server, or in Kotlin on the JVM and Android. Feed it a Guitar Pro, MusicXML, CapXML, TablEdit, or alphaTex file, wire it into your UI, and you get engraved sheet music that resizes, scrolls, and plays back.
 
 ## An SDK, not a widget
 
@@ -60,10 +60,12 @@ Under the hood it uses [Web Workers](https://developer.mozilla.org/en-US/docs/We
 
 ### .NET {#dotnet}
 
-Two NuGet packages, depending on where you need it:
+Four NuGet packages, depending on where you need it:
 
-- [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) targets .NET Standard 2.0 for console, server, and headless use.
-- [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) targets .NET 8.0 and adds WPF and WinForms controls.
+- [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) targets .NET Standard 2.0, .NET 8 and .NET 10 for console, server, and headless use.
+- [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) is the [Avalonia control](/docs/features/extend/avalonia-control) for desktop apps on Windows, Linux and macOS.
+- [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) is the [.NET MAUI control](/docs/features/extend/maui-control) for Android and Windows.
+- [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) contains the [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls).
 
 The .NET build has a small number of third-party dependencies for drawing (through alphaSkia) and audio (NAudio).
 

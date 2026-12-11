@@ -1,0 +1,101 @@
+---
+title: Avalonia
+description: Install AlphaTab.Avalonia, include its theme and show a playable score with AlphaTabView in an Avalonia desktop app.
+keywords:
+  - alphaTab
+  - .NET
+  - Avalonia
+  - AlphaTabView
+  - XAML
+  - Linux
+  - macOS
+  - Windows
+---
+
+`AlphaTab.Avalonia` displays and plays scores in Avalonia desktop apps on Windows, Linux and macOS. This page builds an app that shows a score and plays it with one button.
+
+## Requirements
+
+- The .NET 10 SDK or later.
+- Avalonia 12. The [Avalonia templates](https://docs.avaloniaui.net/docs/get-started/install) create a matching project.
+- On Linux, `libasound.so.2` (ALSA) for audio. Desktops with PipeWire or PulseAudio play through their ALSA `default` device.
+- On macOS, the control renders but has no built-in audio device, see [Audio](/docs/features/extend/avalonia-control#audio).
+
+## Install
+
+```bash
+dotnet new install Avalonia.Templates
+dotnet new avalonia.app -o ScoreViewer
+cd ScoreViewer
+dotnet add package AlphaTab.Avalonia
+```
+
+The package brings the native Skia libraries for Windows, Linux and macOS and the NAudio packages for WASAPI and ALSA.
+
+## Include the theme
+
+The theme gives the control the cursor and selection colors of the light and dark theme variants. Include it in the resources of `App.axaml`:
+
+```xml
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ScoreViewer.App">
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://AlphaTab.Avalonia/Themes/AlphaTab.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
+```
+
+Without the theme, the control still shows the score with a built-in template and alphaTab's default colors.
+
+## Show a score
+
+Copy a score file to `Assets/song.gp`. The template includes everything under `Assets` as an Avalonia resource:
+
+```xml
+<ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+</ItemGroup>
+```
+
+Replace `MainWindow.axaml` with a window that shows the score and a play/pause button:
+
+```xml
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:alphaTab="using:AlphaTab.Avalonia"
+        x:Class="ScoreViewer.MainWindow"
+        Title="Score Viewer" Width="1000" Height="700">
+    <DockPanel>
+        <Button DockPanel.Dock="Top"
+                Content="Play / Pause"
+                Command="{Binding #Score.State.PlayPauseCommand}" />
+        <alphaTab:AlphaTabView x:Name="Score"
+                               Source="avares://ScoreViewer/Assets/song.gp"
+                               TrackSelection="all" />
+    </DockPanel>
+</Window>
+```
+
+```bash
+dotnet run
+```
+
+- `Source` takes an `avares:`, `file:` or `http(s):` URI. A relative path such as `Assets/song.gp` names a resource of the app. The file is read and parsed on the thread pool.
+- `TrackSelection` takes `all` or track indexes such as `0,2`; without it, the control renders the first track.
+- `State.PlayPauseCommand` can execute once the SoundFont and the song are loaded, so the button stays disabled until playback can start.
+- A click seeks to the clicked beat, a drag selects a playback range, and the score scrolls with the playback cursor.
+
+## Next steps
+
+- [Configuration (.NET)](configuration-net): engines in view models, settings, state, events and the API.
+- [Avalonia control](/docs/features/extend/avalonia-control): lifetime, audio per operating system, scrolling and theming.
+- [Tutorial (.NET)](/docs/tutorial-net/introduction): a complete player app on Avalonia.
+- [alphaTabSamplesDotNet](https://github.com/CoderLine/alphaTabSamplesDotNet): sample projects.

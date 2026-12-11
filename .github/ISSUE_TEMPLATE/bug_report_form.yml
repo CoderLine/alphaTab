@@ -117,6 +117,9 @@ body:
     - Node.js
     - .net (WPF)
     - .net (WinForms)
+    - .net (Avalonia)
+    - .net (MAUI Android)
+    - .net (MAUI Windows)
     - .net (Other)
     - Android (WebView)
     - Android (Native)

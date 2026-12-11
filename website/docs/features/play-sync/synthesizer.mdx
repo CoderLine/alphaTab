@@ -30,7 +30,7 @@ Every note you hear from alphaTab is synthesized on the fly. alphaTab converts t
 
 1. **Score to MIDI.** alphaTab generates the MIDI of the loaded score: one channel per track, with program and bank changes, volume, pan, expression, pitch bends and the metronome.
 2. **MIDI to audio.** alphaSynth looks up the program and note in the loaded SoundFonts, plays the matching samples and shapes them with the envelopes, LFOs, low-pass filter and modulators of the SoundFont, followed by reverb, chorus and delay. It runs in a Web Worker in the browser and on a thread of its own on .NET and Android, so a busy UI thread does not interrupt the audio.
-3. **Audio to the device.** The synthesizer renders a little ahead of the playback position (see [Audio buffer size](audio-buffer-size)) and hands the audio to the platform's output: an AudioWorklet in the browser ([Web Audio and AudioWorklet](web-audio-and-audioworklet)), DirectSound through NAudio in the WinForms and WPF controls ([NAudio (.NET)](naudio-net)), `AudioTrack` on Android ([AudioTrack (Android)](audiotrack-android)).
+3. **Audio to the device.** The synthesizer renders a little ahead of the playback position (see [Audio buffer size](audio-buffer-size)) and hands the audio to the platform's output: an AudioWorklet in the browser ([Web Audio and AudioWorklet](web-audio-and-audioworklet)), DirectSound, WASAPI or ALSA through NAudio in the .NET controls ([NAudio (.NET)](naudio-net)), `AudioTrack` on Android and in the MAUI control on Android ([AudioTrack (Android)](audiotrack-android)).
 
 The playback position, the cursor and [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) follow the audio that has actually been played. [`play()`](/docs/reference/api/play) works before the SoundFont has arrived: until it is loaded, the player moves silently, and the sound joins at the current position once it is loaded.
 
@@ -43,7 +43,25 @@ The same engine plays [`playBeat` and `playNote`](playing-a-beat-or-note) on top
 - Several SoundFonts can be loaded at once; for a preset that more than one of them contains, the SoundFont loaded last wins. See [Combining multiple SoundFonts](combining-multiple-soundfonts).
 - When the loaded SoundFonts lack the requested bank, the synthesizer falls back to the same program in bank 0, then to program 0. Percussion tracks play bank 128, the drum kits of the SoundFont.
 
-alphaTab ships a compact General MIDI SoundFont derived from the Sonivox set (1.4 MB as SF2, 1 MB as SF3) that covers all GM instruments and the drums. In the browser, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to its URL; the WinForms and WPF controls and the Android `AlphaTabView` load their embedded copy on their own. For better guitars, pianos or drums, load a different SoundFont, see [Custom SoundFonts](custom-soundfonts).
+alphaTab ships a compact General MIDI SoundFont derived from the Sonivox set that covers all GM instruments and the drums, as `sonivox.sf3` and `sonivox.sf3`. In the browser, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to its URL; the npm package contains both files. The .NET controls (Avalonia, MAUI, WPF and WinForms) and the Android controls embed `sonivox.sf3` and load it on their own. For better guitars, pianos or drums, load a different SoundFont, see [Custom SoundFonts](custom-soundfonts).
+
+### SF2 or SF3 {#sf2-or-sf3}
+
+Both formats hold the same instruments; SF3 stores the samples compressed. The bundled Sonivox SoundFont shows the difference:
+
+| | `sonivox.sf3` | `sonivox.sf3` |
+|---|---|---|
+| File size | 1,351,896 bytes | 977,208 bytes (−28 %) |
+| Compressed with gzip (level 9) | 711,002 bytes | 301,545 bytes |
+| Loading | The samples are used as they are. | The samples of the instruments the song uses are decoded in the background, in small steps. |
+| First note after `play()` | At once | After the instruments of the song are decoded; in our measurements about 150 ms later than with SF2 |
+| Memory while playing | The whole file | The compressed file plus the decoded samples of the instruments in use |
+
+- The wait applies once per song: `play()` right after loading waits until the instruments of the song are decoded, and later plays start at once. On a desktop (.NET on Linux, a 9-track Guitar Pro file), the first note sounded after about 205 ms with SF3 against 55 ms with SF2; on the Android emulator after about 280 ms against 105 ms.
+- Resident memory after 60 s of playback was about the same with both files on .NET.
+- SF3 compresses the samples lossily with Ogg Vorbis, so an SF3 file can sound slightly different from the SF2 file it was made from. Compare both before you switch a SoundFont of your own.
+
+SF3 suits apps that ship or download the SoundFont, SF2 apps that need the first note without delay.
 
 ## Sound {#sound}
 
@@ -79,7 +97,7 @@ const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
     // The Vite and webpack plugins copy the bundled SoundFont into the build output.
-    soundFont: '/soundfont/sonivox.sf2',
+    soundFont: '/soundfont/sonivox.sf3',
   },
 });
 
