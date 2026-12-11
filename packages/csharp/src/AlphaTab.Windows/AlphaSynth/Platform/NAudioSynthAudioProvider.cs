@@ -1,3 +1,4 @@
+using System;
 using AlphaTab.AlphaSynth.Platform;
 using NAudio.Wave;
 
@@ -18,6 +19,7 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
     internal sealed class NAudioSynthAudioProvider : ISampleProvider
     {
         private readonly SpscAudioSink _sink;
+        private float[] _scratch = System.Array.Empty<float>();
 
         /// <param name="sink">Ring of the synthesis worker.</param>
         /// <param name="sampleRate">Sample rate the worker renders at; the device is opened with it.</param>
@@ -40,14 +42,25 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
         public WaveFormat WaveFormat { get; }
 
         /// <summary>Fills <paramref name="count"/> interleaved stereo samples; never short of data (silence on underrun).</summary>
+        /// <remarks>
+        /// NAudio's players pass byte buffers reinterpreted as <c>float[]</c> (<c>WaveBuffer</c>), on which
+        /// <c>Array.Copy</c> and <c>Array.Clear</c> fail or work on bytes. The ring is therefore read into
+        /// a buffer of the provider and copied byte-wise; it grows once to the largest request.
+        /// </remarks>
         public int Read(float[] buffer, int offset, int count)
         {
-            _sink.Read(buffer, offset, count / 2);
-            if ((count & 1) != 0)
+            if (_scratch.Length < count)
             {
-                buffer[offset + count - 1] = 0;
+                _scratch = new float[count];
             }
 
+            _sink.Read(_scratch, 0, count / 2);
+            if ((count & 1) != 0)
+            {
+                _scratch[count - 1] = 0;
+            }
+
+            Buffer.BlockCopy(_scratch, 0, buffer, offset * sizeof(float), count * sizeof(float));
             return count;
         }
     }

@@ -1,0 +1,123 @@
+using System.Diagnostics;
+using System.Drawing;
+using AlphaTab.Platform.CSharp;
+
+namespace AlphaTab.WinForms
+{
+    /// <summary>
+    /// The client area of the WinForms control as the viewport of an engine: native auto-scrolling, with
+    /// the score at the padding of the control. Animated scrolls advance on the animation timer of the
+    /// control and end when the user scrolls.
+    /// </summary>
+    internal sealed class WinFormsScrollPort : IScrollPort
+    {
+        private readonly AlphaTabControl _control;
+        private readonly ScrollAnimation _x = new();
+        private readonly ScrollAnimation _y = new();
+        private bool _isApplying;
+
+        public WinFormsScrollPort(AlphaTabControl control)
+        {
+            _control = control;
+        }
+
+        // the padding scrolls with the score: the score is laid out to fit between it
+        public int ViewportWidth => System.Math.Max(0, _control.ClientSize.Width - _control.Padding.Horizontal);
+        public int ViewportHeight => System.Math.Max(0, _control.ClientSize.Height - _control.Padding.Vertical);
+
+        // AutoScrollPosition reports the offsets negated, but is set with positive ones.
+        public int ScrollX => -_control.AutoScrollPosition.X;
+        public int ScrollY => -_control.AutoScrollPosition.Y;
+
+        public int ContentLeft => _control.Padding.Left;
+        public int ContentTop => _control.Padding.Top;
+
+        public bool IsAnimating => _x.IsActive || _y.IsActive;
+
+        public void ScrollToX(int offset, int durationMs)
+        {
+            Scroll(_x, offset, durationMs, ScrollX);
+        }
+
+        public void ScrollToY(int offset, int durationMs)
+        {
+            Scroll(_y, offset, durationMs, ScrollY);
+        }
+
+        public void StopScrolling()
+        {
+            _x.Stop();
+            _y.Stop();
+        }
+
+        /// <summary>Ends the animation of the axis the user scrolled (<c>null</c>: both).</summary>
+        public void OnUserScroll(bool? horizontal)
+        {
+            if (_isApplying)
+            {
+                return;
+            }
+
+            if (horizontal != false)
+            {
+                _x.Stop();
+            }
+
+            if (horizontal != true)
+            {
+                _y.Stop();
+            }
+        }
+
+        /// <summary>Scrolls to the given offsets at once.</summary>
+        public void ScrollTo(int x, int y)
+        {
+            _isApplying = true;
+            try
+            {
+                _control.AutoScrollPosition = new Point(System.Math.Max(0, x), System.Math.Max(0, y));
+            }
+            finally
+            {
+                _isApplying = false;
+            }
+
+            _control.OnViewportChanged();
+        }
+
+        /// <summary>Advances the animations to <paramref name="timestamp"/>.</summary>
+        public void Step(long timestamp)
+        {
+            if (!IsAnimating)
+            {
+                return;
+            }
+
+            var x = _x.IsActive ? (int)System.Math.Round(_x.Step(timestamp)) : ScrollX;
+            var y = _y.IsActive ? (int)System.Math.Round(_y.Step(timestamp)) : ScrollY;
+            ScrollTo(x, y);
+        }
+
+        private void Scroll(ScrollAnimation axis, int target, int durationMs, int current)
+        {
+            if (durationMs <= 0)
+            {
+                axis.Stop();
+                if (ReferenceEquals(axis, _x))
+                {
+                    ScrollTo(target, ScrollY);
+                }
+                else
+                {
+                    ScrollTo(ScrollX, target);
+                }
+            }
+            else
+            {
+                axis.Start(current, target, durationMs);
+                Step(Stopwatch.GetTimestamp());
+                _control.StartAnimation();
+            }
+        }
+    }
+}
