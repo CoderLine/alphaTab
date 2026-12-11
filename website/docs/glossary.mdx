@@ -1,0 +1,166 @@
+---
+title: Glossary
+description: Music notation, playback and alphaTab terms explained for developers, with the alphaTab type or property behind each term.
+displayed_sidebar: tutorial
+keywords:
+  - alphaTab
+  - glossary
+  - terms
+  - music notation
+  - tablature
+  - MIDI
+  - SoundFont
+  - ticks
+---
+
+This glossary explains the terms that come up in the alphaTab documentation, for developers who do not read music and for musicians who are new to alphaTab. Each entry names the type or property alphaTab uses for it. [How alphaTab works](how-alphatab-works) puts the alphaTab terms into context.
+
+## Music notation
+
+### Score {#score}
+
+A score is a whole piece of music in written form, with all its instruments. In alphaTab, a loaded file becomes one `Score` object: the root of the [data model](how-alphatab-works#data-model), with the title, the artist, the tracks and the master bars. See [`Score`](/docs/reference/types/model/score).
+
+### Track {#track}
+
+A track is the part of one instrument or singer: "Lead guitar", "Bass", "Vocals". A `Track` has a `name`, the playback information (`playbackInfo`: [program](#program), volume, MIDI channels) and one or more staves. alphaTab displays the first track of a song unless you select others. See [`Track`](/docs/reference/types/model/track) and [Selecting and switching tracks](features/import-load/selecting-and-switching-tracks).
+
+### Staff {#staff}
+
+A staff (plural staves) is, in print, the set of horizontal lines the notes sit on. In the alphaTab model, a `Staff` is one independently written part of a track: a piano has two, one per hand, a guitar usually one. One model staff can be drawn as several rows of lines, for example as [standard notation](#standard-notation) and [tablature](#tablature); [Model staff vs visual staff](how-alphatab-works#model-staff-vs-visual-staff) explains the difference. See [`Staff`](/docs/reference/types/model/staff).
+
+### Standard notation {#standard-notation}
+
+The common way to write music: five horizontal lines, where the height of a note head shows its [pitch](#pitch) and its shape shows its [duration](#duration). alphaTab draws it for a staff with `showStandardNotation` set. See [Standard notation](features/render/standard-notation).
+
+### Tablature {#tablature}
+
+Tablature (tab) is a notation for string instruments such as guitar and bass. Each horizontal line is a string of the instrument, and a number on a line says which [fret](#fret-and-string) to press on that string. It tells the player where to put the fingers rather than which pitch to play. alphaTab draws it for a staff with `showTablature` set and a [tuning](#tuning). See [Guitar tablature](features/render/guitar-tablature).
+
+### Fret and string {#fret-and-string}
+
+On a guitar, a fret is one of the metal bars across the neck. Pressing a string behind a fret shortens it and raises its pitch by one semitone per fret; fret 0 is the open string. A fretted note is therefore a pair of string and fret, and its pitch follows from the [tuning](#tuning) of that string. In the model, `Note.fret` and `Note.string` hold the pair, with string 1 as the lowest-sounding string. [alphaTex](#alphatex) writes the pair as `fret.string` and counts the other way round, as tablature reads: string 1 is the top line, the highest string. See [`Note`](/docs/reference/types/model/note).
+
+### Tuning {#tuning}
+
+The tuning of a string instrument lists the pitch of each open string. A standard six-string guitar is tuned E4 B3 G3 D3 A2 E2 from the highest to the lowest string. alphaTab stores it on the staff as MIDI note numbers in that order, `[64, 59, 55, 50, 45, 40]` (`Staff.tuning`); the number of entries is the number of tablature lines. See [Tuning display](features/render/tuning-display).
+
+### Bar {#bar}
+
+A bar (in American English, a measure) is a segment of music between two vertical lines, with as many beats as the [time signature](#time-signature) says. In the model, each staff has one `Bar` per bar of the song, holding the [clef](#clef), the key signature and the [voices](#voice). See [`Bar`](/docs/reference/types/model/bar).
+
+### Master bar {#masterbar}
+
+A master bar holds what all tracks share at one bar position: the [time signature](#time-signature), repeats, section markers and [tempo](#tempo) changes. `score.masterBars[i]` belongs to bar `i` of every staff, so all tracks always have the same number of bars. Its `start` is the position of the bar in [ticks](#tick). See [`MasterBar`](/docs/reference/types/model/masterbar).
+
+### Time signature {#time-signature}
+
+The two stacked numbers at the start of a piece, such as 4/4 or 6/8. The top number says how many beats a bar has, the bottom number which [duration](#duration) counts as one beat: 4/4 has four quarter notes per bar, 6/8 six eighth notes. alphaTab stores it on the master bar as `timeSignatureNumerator` and `timeSignatureDenominator`.
+
+### Clef {#clef}
+
+The symbol at the start of a standard notation staff that fixes which line means which pitch. The treble clef (G clef) is used for high instruments and the right hand of a piano, the bass clef (F clef) for low ones. alphaTab stores it per bar as `Bar.clef`.
+
+### Tempo {#tempo}
+
+The speed of the music in beats per minute (BPM): at 120 BPM a quarter note lasts half a second. A song can change its tempo; alphaTab stores the changes as `MasterBar.tempoAutomations`, and `Score.tempo` returns the tempo at the start. The playback speed of the player (`api.playbackSpeed`) scales the tempo without changing the score. See [Playback speed](features/play-sync/playback-speed).
+
+### Note {#note}
+
+A note is one sound of one pitch, such as one string of a chord or one key of a piano. A `Note` has either a [fret and string](#fret-and-string) (string instruments), an octave and tone (pitched instruments) or a percussion articulation (drums), plus its effects such as bends, slides and accents. See [`Note`](/docs/reference/types/model/note).
+
+### Pitch {#pitch}
+
+How high or low a note sounds. Pitches are named with a letter and an octave number: C4 is middle C on a piano, A4 is the 440 Hz tuning tone. alphaTab gives the pitch of every note as a MIDI note number in `Note.realValue`, 60 for C4 and one more per semitone, whether the note was written as a fret or as a pitch.
+
+### Duration {#duration}
+
+How long a note lasts, written as a fraction of a whole note: half, quarter, eighth, sixteenth. A dot after a note lengthens it by half. alphaTab stores the written value on the beat as `Beat.duration` (`Duration.Quarter`, `Duration.Eighth`, …) and `Beat.dots`, and the resulting length in [ticks](#tick) as `Beat.playbackDuration`. See [`Duration`](/docs/reference/types/model/duration).
+
+### Rest {#rest}
+
+A rest is a written silence with a [duration](#duration). In alphaTab it is a beat without notes (`Beat.isRest`).
+
+### Beat {#beat}
+
+In music, a beat is the regular pulse you tap your foot to; a 4/4 bar has four. In alphaTab, a `Beat` means something else: one rhythmic event of a voice, a single note, a [chord](#chord) or a [rest](#rest), with one duration. A 4/4 bar of eighth notes has eight `Beat` objects. The beat carries the duration, [tuplets](#tuplet), lyrics and beat effects, and holds the notes. See [`Beat`](/docs/reference/types/model/beat).
+
+### Chord {#chord}
+
+Several notes played at the same time. In the model, a chord is one beat with several notes. A chord can also have a name and a chord diagram (`Beat.chord`), which shows the fingering on a fretboard.
+
+### Voice {#voice}
+
+A voice is an independent rhythmic line within one staff: a melody with long notes and an accompaniment with short ones on the same lines. Most music has one voice per staff. In the model, each bar has one or more `Voice` objects, each a sequence of beats that fills the bar. See [`Voice`](/docs/reference/types/model/voice).
+
+### Tuplet {#tuplet}
+
+A tuplet squeezes a group of notes into the time of a different number of notes of the same kind. The common case is the triplet: three eighth notes in the time of two. alphaTab stores it on the beat as `Beat.tupletNumerator` and `Beat.tupletDenominator` (3 and 2 for a triplet). See [Grace notes, tuplets and ornaments](features/render/coverage-grace-tuplets-ornaments).
+
+### Repeat {#repeat}
+
+Repeat signs mark bars to play more than once. alphaTab stores them on the master bar (`isRepeatStart`, `repeatCount`); the player follows them, so the playback order of the bars can differ from their written order. See [Repeats](features/render/coverage-repeats).
+
+## Playback
+
+### MIDI {#midi}
+
+MIDI is a standard that describes music as events, such as "note 60 starts on channel 1 with velocity 100", instead of as recorded sound. alphaTab generates MIDI from the score and its synthesizer plays these events; the `midiLoad` event delivers the generated `MidiFile`. See [MIDI event stream](features/play-sync/midi-event-stream) and [Export MIDI](features/export/export-midi).
+
+### Tick {#tick}
+
+The unit of musical time in alphaTab and in MIDI. A quarter note is 960 ticks, an eighth 480, so positions in ticks do not depend on the tempo. The model, the playback position (`currentTick`, `api.tickPosition`) and the [playback range](#playback-range) use ticks; [Ticks and time](how-alphatab-works#ticks-and-time) compares them to milliseconds.
+
+### Synthesizer {#synthesizer}
+
+The part of alphaTab that turns MIDI events into sound, called alphaSynth. It plays the notes with the instrument samples of a [SoundFont](#soundfont). See [Synthesizer](features/play-sync/synthesizer).
+
+### SoundFont {#soundfont}
+
+A SoundFont is a file of recorded instrument samples that a synthesizer plays MIDI with. alphaTab reads SoundFont 2 (`.sf2`) and the compressed SoundFont 3 (`.sf3`) and ships the general-purpose Sonivox SoundFont. On the web you set its URL in `player.soundFont`; the .NET and Android controls load it on their own. See [Custom SoundFonts](features/play-sync/custom-soundfonts).
+
+### Program {#program}
+
+A MIDI program number selects the instrument sound of a track, from 0 to 127 in the General MIDI list: 0 is the acoustic grand piano, 24 the nylon-string guitar, 25 the steel-string guitar. alphaTab stores it as `track.playbackInfo.program`. Drums are not a program; they play on their own MIDI channel. See [`PlaybackInformation`](/docs/reference/types/model/playbackinformation).
+
+### Backing track {#backing-track}
+
+An audio recording of the song that plays instead of, or together with, the synthesizer. Guitar Pro 8 files can embed one; alphaTab keeps it as `score.backingTrack` and plays it in the player mode `EnabledBackingTrack`. See [Backing track audio](features/play-sync/backing-track-audio).
+
+### Sync point {#sync-point}
+
+A sync point maps a position in the score to a time in a recording, so the cursor follows the recording even where the band speeds up or slows down. alphaTab stores them as `MasterBar.syncPoints`. See [Sync points at runtime](features/play-sync/sync-points-at-runtime).
+
+### Cursor {#cursor}
+
+During playback, alphaTab marks the position on the music sheet with two cursors: a highlight over the bar being played and a thin line at the beat. `player.enableCursor` turns them on; on the web they are the elements with the classes `at-cursor-bar` and `at-cursor-beat`. See [Cursor and element highlighting](features/interact/cursor-and-element-highlighting) and [Player cursor styling](features/render/player-cursor-styling).
+
+### Playback range {#playback-range}
+
+A section of the song the player limits itself to, given as a start and an end tick (`api.playbackRange`). The user selects one by dragging over the music sheet; with `api.isLooping` the player repeats it. See [Looping a section](features/play-sync/looping-a-section) and [Range selection](features/interact/range-selection).
+
+### Count-in {#count-in}
+
+Clicks for one bar before the song starts, so the player can pick up the tempo. alphaTab plays a count-in when `api.countInVolume` is above 0. See [Count-in and metronome](features/play-sync/count-in-and-metronome).
+
+### Metronome {#metronome}
+
+A click on every beat of the bar during playback. alphaTab plays it when `api.metronomeVolume` is above 0. See [Count-in and metronome](features/play-sync/count-in-and-metronome).
+
+## alphaTab
+
+### alphaTex {#alphatex}
+
+alphaTex is the text format of alphaTab for writing music: `\title "Song" . 3.3 5.3 :2 7.3` is a short guitar song. alphaTab parses it like any other file, through `api.tex(…)`, from the content of the HTML element with the `core.tex` setting on the web, or as a `Tex` source of the .NET and Android controls. See the [alphaTex introduction](alphatex/introduction) and the [alphaTex tutorial](tutorial/alphatex/introduction).
+
+### API object {#api-object}
+
+The `AlphaTabApi` object, also called the engine, that loads, draws and plays one music sheet. Your code calls its methods and subscribes to its events. See [The API object](how-alphatab-works#the-api-object).
+
+### Settings {#settings}
+
+The `Settings` object configures the engine: layout, zoom, notation, player and loading. Changes take effect when the engine applies them; [Settings and updates](how-alphatab-works#settings-and-updates) explains when. See the [Settings reference](/docs/reference/settings).
+
+### Layout mode {#layout-mode}
+
+How alphaTab arranges the bars: `LayoutMode.Page` wraps them into rows that fill the width, `LayoutMode.Horizontal` puts all bars into one long row, and `LayoutMode.Parchment` takes the number of bars per row from the file, so a different width stretches the rows but never moves a bar to another row. Set it with `display.layoutMode`. See [Page layout](features/render/page-layout), [Horizontal layout](features/render/horizontal-layout) and [Parchment layout](features/render/parchment-layout).
