@@ -373,6 +373,59 @@ public class WinFormsControlTests
         }
     }
 
+    /// <summary>A form using its control in the constructor, as forms of the designer do.</summary>
+    private sealed class PlayerForm : Form
+    {
+        public readonly AlphaTabControl Control = new() { Dock = DockStyle.Fill };
+        public readonly ToolStripButton PlayPause = new("Play");
+        public readonly List<string> ChangedOnUiThread = new();
+        public readonly List<string> ChangedOffUiThread = new();
+        public int ApiChanged;
+
+        public PlayerForm(int uiThread)
+        {
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(-20000, 0);
+            ClientSize = new Size(900, 600);
+            var toolStrip = new ToolStrip { Dock = DockStyle.Top };
+            toolStrip.Items.Add(PlayPause);
+            Controls.Add(Control);
+            Controls.Add(toolStrip);
+
+            Control.ApiChanged += (_, _) => ApiChanged++;
+            Control.Api.UpdateSettings(s => s.Display.Scale = 0.9);
+            Control.Source = new AlphaTabSource.Tex(TestScores.TwoTracks);
+            PlayPause.Command = Control.State.PlayPauseCommand;
+            Control.State.PropertyChanged += (_, e) =>
+                (System.Threading.Thread.CurrentThread.ManagedThreadId == uiThread
+                    ? ChangedOnUiThread
+                    : ChangedOffUiThread).Add(e.PropertyName!);
+        }
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
+    public void TheStateOfAnEngineCreatedInTheFormConstructorFollowsOnTheUiThread()
+    {
+        var form = new PlayerForm(System.Threading.Thread.CurrentThread.ManagedThreadId);
+        _forms.Add(form);
+        Assert.IsFalse(form.Control.IsHandleCreated, "the engine exists before the handle");
+        Assert.AreEqual(1, form.ApiChanged);
+        Assert.IsFalse(form.PlayPause.Enabled);
+
+        form.Show();
+        var state = form.Control.State;
+        Ui.PumpForms(() => state.Score != null && state.IsReadyForPlayback, "score and player readiness");
+        Ui.PumpForms(() => form.PlayPause.Enabled, "the command enables its button");
+
+        Assert.AreEqual("Two", state.Score!.Title);
+        CollectionAssert.Contains(form.ChangedOnUiThread, nameof(AlphaTabState.Score));
+        CollectionAssert.Contains(form.ChangedOnUiThread, nameof(AlphaTabState.IsReadyForPlayback));
+        CollectionAssert.AreEqual(new List<string>(), form.ChangedOffUiThread);
+        Assert.AreEqual(1, form.ApiChanged);
+    }
+
     [STATestMethod]
     [TestCategory(Category.Rendering)]
     public void ChangedEventsSupportDataBindingAndStateCommands()
