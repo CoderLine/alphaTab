@@ -93,9 +93,9 @@
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.10",
-        "@coderline/alphaskia": "^4.0.157",
-        "@coderline/alphaskia-linux": "^4.0.157",
-        "@coderline/alphaskia-windows": "^4.0.157",
+        "@coderline/alphaskia": "^4.1.157",
+        "@coderline/alphaskia-linux": "^4.1.157",
+        "@coderline/alphaskia-windows": "^4.1.157",
         "@types/node": "^26.6.11",
         "magic-string": "^1.4.5",
         "opentype.js": "^2.0.0",
