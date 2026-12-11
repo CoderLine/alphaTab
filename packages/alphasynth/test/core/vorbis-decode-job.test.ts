@@ -26,6 +26,26 @@ class VorbisJobHelpers {
         return new Uint8Array(raw.smplRaw.buffer, raw.smplRaw.byteOffset + s.start, s.end - s.start);
     }
 
+    /**
+     * The frequency of a sine in one channel of interleaved PCM: its rises from below -1000 to above
+     * 1000, so coding noise around zero is not counted.
+     */
+    static sineHz(pcm: Int16Array, channel: number, channels: number, sampleRate: number): number {
+        const frames = (pcm.length / channels) | 0;
+        let rises = 0;
+        let low = false;
+        for (let f = 0; f < frames; f++) {
+            const s = pcm[f * channels + channel];
+            if (s < -1000) {
+                low = true;
+            } else if (s > 1000 && low) {
+                rises++;
+                low = false;
+            }
+        }
+        return rises / (frames / sampleRate);
+    }
+
     /** Steps with `budget` until done; returns the number of step calls. */
     static run(job: IOggVorbisDecodeJob, budget: number): number {
         let calls = 0;
@@ -110,6 +130,41 @@ describe('VorbisDecodeJob', () => {
         job.step(0);
         expect(job.step(0)).toBe(1);
         expect(job.step(-3)).toBe(1);
+    });
+
+    it('decodes every channel interleaved on request', () => {
+        const data = TestData.loadBytes('test-data/core/stereo440-660.ogg');
+        const stereo = new VorbisDecodeJob(data, true);
+        VorbisJobHelpers.run(stereo, 7);
+        expect(stereo.channels).toBe(2);
+        expect(stereo.sampleRate).toBe(22050);
+        const pcm = stereo.result as Int16Array;
+        expect(pcm.length).toBe(2 * 11025);
+
+        const mono = new VorbisDecodeJob(data);
+        VorbisJobHelpers.run(mono, 7);
+        expect(mono.channels).toBe(1);
+        const left = mono.result as Int16Array;
+        expect(left.length).toBe(11025);
+        let mismatches = 0;
+        for (let i = 0; i < left.length; i++) {
+            if (pcm[i * 2] !== left[i]) {
+                mismatches++;
+            }
+        }
+        expect(mismatches).toBe(0);
+
+        // both channels are sines of amplitude 4096 (1/8 of full scale) at 440 and 660 Hz
+        expect(Math.abs(VorbisJobHelpers.sineHz(pcm, 0, 2, 22050) - 440)).toBeLessThan(10);
+        expect(Math.abs(VorbisJobHelpers.sineHz(pcm, 1, 2, 22050) - 660)).toBeLessThan(10);
+        let peakLeft = 0;
+        let peakRight = 0;
+        for (let i = 0; i < pcm.length; i += 2) {
+            peakLeft = Math.max(peakLeft, Math.abs(pcm[i]));
+            peakRight = Math.max(peakRight, Math.abs(pcm[i + 1]));
+        }
+        expect(Math.abs(peakLeft - 4096)).toBeLessThan(400);
+        expect(Math.abs(peakRight - 4096)).toBeLessThan(400);
     });
 
     it('rejects a stream without OggS capture pattern on the first step', () => {
