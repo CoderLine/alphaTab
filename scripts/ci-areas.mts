@@ -18,7 +18,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { parseArgs } from 'node:util';
 
-export const areaNames = ['core', 'webpkgs', 'csharp', 'kotlin', 'player', 'website', 'playground', 'github'] as const;
+export const areaNames = ['core', 'webpkgs', 'csharp', 'maui', 'kotlin', 'player', 'website', 'playground', 'github'] as const;
 export type Area = (typeof areaNames)[number];
 export type Areas = Record<Area, boolean>;
 
@@ -57,6 +57,18 @@ const directoryAreas: [prefix: string, area: Area][] = [
     ['.github/ISSUE_TEMPLATE/', 'github']
 ];
 
+/**
+ * Paths whose changes also need the MAUI jobs (workload installs, Windows device tests): the MAUI projects, the
+ * code they link or derive from, and the build definitions. Other C# and core changes run them only on pushes.
+ */
+const mauiPrefixes = [
+    'packages/csharp/src/AlphaTab.Maui',
+    'packages/csharp/src/Shared/',
+    'packages/csharp/src/AlphaTab/Platform/CSharp/',
+    'packages/csharp/src/Directory.Build.',
+    '.github/workflows/'
+];
+
 /** Packages whose published or source state ends up in the deployed website. */
 const websitePackages = new Set(['alphatab', 'lsp', 'monaco', 'webpack', 'react', 'ui']);
 
@@ -93,6 +105,9 @@ export function areasOf(files: readonly string[]): Areas {
         if (area) {
             areas[area] = true;
         }
+        if (mauiPrefixes.some(prefix => file.startsWith(prefix))) {
+            areas.maui = true;
+        }
     }
     return areas;
 }
@@ -108,7 +123,7 @@ export function isWebsiteRelevant(file: string): boolean {
 
 const alwaysLinted = ['packages/alphatab', 'packages/transpiler', 'packages/tooling'];
 
-const lintedWithArea: Record<Exclude<Area, 'core' | 'kotlin' | 'website' | 'github'>, string[]> = {
+const lintedWithArea: Record<Exclude<Area, 'core' | 'maui' | 'kotlin' | 'website' | 'github'>, string[]> = {
     webpkgs: [
         'packages/alphatex',
         'packages/lsp',
