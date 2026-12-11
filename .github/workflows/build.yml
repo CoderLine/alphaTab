@@ -32,7 +32,6 @@ jobs:
       core: ${{ steps.areas.outputs.core }}
       webpkgs: ${{ steps.areas.outputs.webpkgs }}
       csharp: ${{ steps.areas.outputs.csharp }}
-      maui: ${{ steps.areas.outputs.maui }}
       kotlin: ${{ steps.areas.outputs.kotlin }}
       player: ${{ steps.areas.outputs.player }}
       website: ${{ steps.areas.outputs.website }}
@@ -198,12 +197,10 @@ jobs:
           name: test-results-csharp-windows
           path: windows-test-results
 
-  # the MAUI jobs install the MAUI workloads; pull requests run them only for changes of the MAUI code, the
-  # code it links or derives from and the build definitions (`maui` in scripts/ci-areas.mts), pushes always
   test_csharp_maui_windows:
     name: Test C# MAUI (Windows)
     needs: [changes, transpile_csharp]
-    if: needs.changes.outputs.maui == 'true' || (github.event_name != 'pull_request' && (needs.changes.outputs.core == 'true' || needs.changes.outputs.csharp == 'true'))
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.csharp == 'true'
     runs-on: windows-latest
     env:
       CSHARP_SRC: packages/csharp/src
@@ -213,14 +210,15 @@ jobs:
         with:
           name: csharp-generated
           path: packages/csharp/src
+      # the runner image ships the SDK 11 with the MAUI and Android workloads of its Visual Studio; a newer SDK
+      # would need its own workload install, which brings every workload Visual Studio registered
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8
             11
-      # the device-test app runs its tests in the runner's desktop and quits; restoring the project needs the
-      # Android workload too
-      - run: dotnet workload install maui-android maui-windows
+          check-latest: false
+      # the device-test app runs its tests in the runner's desktop and quits
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests -c Release -f net11.0-windows10.0.19041.0
       - name: Test the MAUI Windows head
         id: test_maui
@@ -243,7 +241,7 @@ jobs:
   build_csharp_maui:
     name: Build C# MAUI (Android)
     needs: [changes, transpile_csharp]
-    if: needs.changes.outputs.maui == 'true' || (github.event_name != 'pull_request' && (needs.changes.outputs.core == 'true' || needs.changes.outputs.csharp == 'true'))
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.csharp == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

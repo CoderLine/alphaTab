@@ -77,22 +77,6 @@ describe('areasOf', () => {
         assert.deepEqual(areasOf(['packages/csharp/src/AlphaTab/Platform/Foo.cs']), only('csharp'));
     });
 
-    it('maui projects, the host layer and shared audio also need the maui jobs', () => {
-        for (const f of [
-            'packages/csharp/src/AlphaTab.Maui/AlphaTabView.cs',
-            'packages/csharp/src/AlphaTab.Maui.DeviceTests/Tests/Ui.cs',
-            'packages/csharp/src/Shared/Audio/BackingTrackReaders.cs',
-            'packages/csharp/src/AlphaTab/Platform/CSharp/HostedUiFacade.cs',
-            'packages/csharp/src/Directory.Build.props'
-        ]) {
-            assert.deepEqual(areasOf([f]), only('csharp', 'maui'), f);
-        }
-    });
-
-    it('other csharp changes do not need the maui jobs', () => {
-        assert.deepEqual(areasOf(['packages/csharp/src/AlphaTab.Windows/Wpf/AlphaTab.cs']), only('csharp'));
-    });
-
     it('alphaTab core change', () => {
         assert.deepEqual(areasOf(['packages/alphatab/src/model/Score.ts']), only('core'));
         assert.deepEqual(areasOf(['packages/transpiler/src/TranspilerBase.ts']), only('core'));
@@ -111,8 +95,8 @@ describe('areasOf', () => {
         assert.deepEqual(areasOf(['package-lock.json']), only('core'));
     });
 
-    it('workflow change is core and needs the maui jobs', () => {
-        assert.deepEqual(areasOf(['.github/workflows/build.yml']), only('core', 'maui'));
+    it('workflow change is core', () => {
+        assert.deepEqual(areasOf(['.github/workflows/build.yml']), only('core'));
     });
 
     it('github tooling', () => {
