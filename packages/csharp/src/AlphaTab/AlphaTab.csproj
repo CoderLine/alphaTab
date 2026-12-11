@@ -20,7 +20,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="AlphaSkia" Version="4.0.157"/>
+        <PackageReference Include="AlphaSkia" Version="4.1.157"/>
     </ItemGroup>
 
     <!-- System.Drawing.Common 11 supports .NET 10+ and .NET Standard only; the net8.0 target keeps the

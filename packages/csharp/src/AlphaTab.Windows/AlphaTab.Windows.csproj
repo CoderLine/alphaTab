@@ -28,7 +28,7 @@
 
     <ItemGroup>
       <PackageReference Include="NAudio" Version="2.4.0" />
-      <PackageReference Include="AlphaSkia.Native.Windows" Version="4.0.157" />
+      <PackageReference Include="AlphaSkia.Native.Windows" Version="4.1.157" />
     </ItemGroup>
 
 </Project>

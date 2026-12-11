@@ -14,10 +14,10 @@
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
         <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
         <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
-        <PackageReference Include="AlphaSkia" Version="4.0.157" />
-        <PackageReference Include="AlphaSkia.Native.Windows" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('Windows'))" />
-        <PackageReference Include="AlphaSkia.Native.Linux" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('Linux'))" />
-        <PackageReference Include="AlphaSkia.Native.MacOs" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('OSX'))" />
+        <PackageReference Include="AlphaSkia" Version="4.1.157" />
+        <PackageReference Include="AlphaSkia.Native.Windows" Version="4.1.157" Condition="$([MSBuild]::IsOsPlatform('Windows'))" />
+        <PackageReference Include="AlphaSkia.Native.Linux" Version="4.1.157" Condition="$([MSBuild]::IsOsPlatform('Linux'))" />
+        <PackageReference Include="AlphaSkia.Native.MacOs" Version="4.1.157" Condition="$([MSBuild]::IsOsPlatform('OSX'))" />
         <PackageReference Include="NAudio.Core" Version="2.4.0" />
     </ItemGroup>
 
