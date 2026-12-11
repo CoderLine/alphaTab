@@ -27,7 +27,7 @@ Rendered here through [`BrowserUiFacade`](https://github.com/CoderLine/alphaTab/
 The facade is the platform-specific glue between the framework-agnostic engine and the host UI. Everything else — score model, importers, layout, synthesis, event dispatch — is portable and lives above this line. The facade covers eight concerns:
 
 - **Root container and canvas.** `rootContainer` exposes the host's root element. `createCanvasElement` returns the container into which alphaTab appends partial render results.
-- **Lifecycle.** `initialize` receives the `AlphaTabApiBase` and settings when the API boots. `destroy` tears down whatever the facade wired up.
+- **Lifecycle.** `initialize` receives the `AlphaTabApiBase` and settings when the API boots. Every event of the API exists by then, the player events included, so handlers the facade subscribes there run before those of the app. `destroy` tears down whatever the facade wired up.
 - **Render output.** `beginAppendRenderResults` and `beginUpdateRenderResults` receive `RenderFinishedEventArgs` batches and translate them into host draw operations. `createWorkerRenderer` returns the `IScoreRenderer` — worker-based if `areWorkersSupported` is true, main-thread otherwise.
 - **Playback pipeline.** `createWorkerPlayer`, `createBackingTrackPlayer` and `createExternalMediaPlayer` build the players for the synthesizer, backing tracks and external media; `createWorkerAudioExporter` builds the audio exporter. See [Playback](#playback).
 - **Cursors and highlights.** `createCursors`, `destroyCursors`, `highlightElements`, and `removeHighlights` maintain the moving playback cursor and beat highlights.
