@@ -51,6 +51,7 @@ alphaTab ships a compact General MIDI SoundFont derived from the Sonivox set (1.
 - **Envelopes and LFOs.** Volume and modulation envelopes (delay, attack, hold, decay, sustain, release) are computed for every sample; the vibrato and modulation LFOs drive pitch, filter and volume.
 - **Filter.** A resonant low-pass filter per voice, with the cutoff and resonance of the SoundFont.
 - **Effects.** Reverb (GS type Hall 2), chorus (GS type Chorus 1) and a stereo delay. Every channel starts with the GS default reverb send, so songs do not sound dry; chorus and delay are heard when the SoundFont or the MIDI sends to them.
+- **Level.** A single voice at full velocity, volume and expression plays its sample at the level the SoundFont stores it. The synthesizer mixes all voices and the effects 12 dB below that. This is the reference level the default [`masterVolume`](/docs/reference/api/mastervolume) of `1` (100 %) plays at: a typical song with several tracks plays at about −23 LUFS, a normal listening level, and songs with many tracks stay within full scale. The balance between the tracks is the one of the SoundFont and the MIDI.
 - **Voices.** Up to 512 voices sound at the same time. When more are needed, the synthesizer reuses released and quiet voices first. A released note ends once it has faded by 71 dB.
 
 ## MIDI, General MIDI and GS {#midi}

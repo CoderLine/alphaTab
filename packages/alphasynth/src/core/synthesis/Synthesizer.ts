@@ -880,14 +880,15 @@ export class Synthesizer implements ISynthesizer {
                 count
             );
 
-            // Interleave scratch L/R into the output buffer, applying the master-gain ramp.
+            // Interleave scratch L/R into the output buffer, applying the output gain, the
+            // master volume and the master-gain ramp.
             let outIdx: int32 = frameOffset * 2;
-            const mv = this._sysexMasterVolume;
-            if (this._masterGain === 1.0 && this._masterGainSamplesLeft === 0 && mv === 1.0) {
-                // Fast path: unity gain, no ramp, no SysEx volume scaling.
+            const mv = this._sysexMasterVolume * SynthConstants.OutputGain;
+            if (this._masterGainSamplesLeft === 0) {
+                const g = this._masterGain * mv;
                 for (let j = 0; j < count; j++) {
-                    output[outIdx++] = this._scratchLeft[j];
-                    output[outIdx++] = this._scratchRight[j];
+                    output[outIdx++] = this._scratchLeft[j] * g;
+                    output[outIdx++] = this._scratchRight[j] * g;
                 }
             } else {
                 for (let j = 0; j < count; j++) {

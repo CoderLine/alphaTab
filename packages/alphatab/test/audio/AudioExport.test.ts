@@ -137,7 +137,7 @@ describe('AudioExportTests', () => {
         // every eighth (250ms) is attacked again
         for (let i = 0; i < 8; i++) {
             const onset = audio.peak(i * 250, i * 250 + 50);
-            expect(onset, `eighth ${i}`).toBeGreaterThan(0.1);
+            expect(onset, `eighth ${i}`).toBeGreaterThan(0.025);
             expect(onset, `eighth ${i}`).toBeLessThan(1);
             if (i > 0) {
                 expect(onset, `eighth ${i}`).toBeGreaterThan(audio.peak(i * 250 - 30, i * 250) * 1.3);
@@ -174,7 +174,7 @@ describe('AudioExportTests', () => {
         for (let i = 0; i < chunk!.samples.length; i++) {
             peak = Math.max(peak, Math.abs(chunk!.samples[i]));
         }
-        expect(peak).toBeGreaterThan(0.1);
+        expect(peak).toBeGreaterThan(0.025);
     });
 
     it('export-silent-with-metronome', async () => {
@@ -210,14 +210,14 @@ describe('AudioExportTests', () => {
             return max;
         };
         const accent = click(0, 50);
-        expect(accent).toBeGreaterThan(0.1);
+        expect(accent).toBeGreaterThan(0.025);
         for (let beat = 1; beat < 4; beat++) {
             const onset = click(beat * 500, beat * 500 + 50);
-            expect(onset, `beat ${beat}`).toBeGreaterThan(0.05);
+            expect(onset, `beat ${beat}`).toBeGreaterThan(0.0125);
             expect(onset, `beat ${beat}`).toBeLessThan(accent);
         }
         for (let beat = 0; beat < 4; beat++) {
-            expect(click(beat * 500 + 100, beat * 500 + 500), `after beat ${beat}`).toBeLessThan(0.02);
+            expect(click(beat * 500 + 100, beat * 500 + 500), `after beat ${beat}`).toBeLessThan(0.005);
         }
     });
 
@@ -232,7 +232,7 @@ describe('AudioExportTests', () => {
         });
         expectContiguousChunks(sheet, 61440, 48000);
         expectContiguousChunks(synced, 61440, 42005.44217687073);
-        expect(synced.peak(0, 42000)).toBeGreaterThan(0.05);
+        expect(synced.peak(0, 42000)).toBeGreaterThan(0.0125);
         expect(synced.rms()).toBeGreaterThan(sheet.rms() * 0.9);
     });
 
@@ -269,4 +269,44 @@ describe('AudioExportTests', () => {
             expect(audio.peak(0, 3000)).toBe(0);
         }
     });
+
+    /** The largest absolute sample of the song exported with the default SoundFont at the default master volume. */
+    async function exportPeak(file: string): Promise<number> {
+        const score = ScoreLoader.loadScoreFromBytes(await TestPlatform.loadFile(`test-data/${file}`), new Settings());
+        const midi = new MidiFile();
+        const generator = new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi));
+        generator.applyTranspositionPitches = false;
+        generator.generate();
+
+        const options = new AudioExportOptions();
+        options.metronomeVolume = 0;
+        options.sampleRate = 44100;
+        options.soundFonts = [await TestPlatform.loadFile('font/sonivox/sonivox.sf2')];
+
+        const exporter = SynthPlayerFactory.createAudioExporter(new InProcessSynthOutputFactory(), null);
+        await exporter.initialize(options, midi, generator.syncPoints, generator.transpositionPitches);
+        let peak = 0;
+        while (true) {
+            const chunk = await exporter.render(1000);
+            if (!chunk) {
+                break;
+            }
+            for (let i = 0; i < chunk.samples.length; i++) {
+                peak = Math.max(peak, Math.abs(chunk.samples[i]));
+            }
+        }
+        exporter.destroy();
+        return peak;
+    }
+
+    it('export-default-volume-within-full-scale', async () => {
+        // dense multi-track songs (9 and 10 tracks, up to 3 times full scale without the output gain)
+        const canon = await exportPeak('guitarpro5/canon.gp5');
+        expect(canon).toBeLessThanOrEqual(1);
+        expect(canon).toBeGreaterThan(0.25);
+
+        const fadeToBlack = await exportPeak('guitarpro4/fade-to-black.gp4');
+        expect(fadeToBlack).toBeLessThanOrEqual(1);
+        expect(fadeToBlack).toBeGreaterThan(0.25);
+    }, 120000);
 });

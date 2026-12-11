@@ -303,7 +303,7 @@ describe('AlphaSynthCompatTests', () => {
                 peak = Math.max(peak, Math.abs(chunk[i]));
             }
         }
-        expect(peak).toBeGreaterThan(0.1);
+        expect(peak).toBeGreaterThan(0.025);
         expect(samples / 2).toBeGreaterThan((endTime * 44100) / 1000);
     });
 
@@ -354,7 +354,7 @@ describe('AlphaSynthCompatTests', () => {
         // every eighth (250ms) is attacked again
         for (let i = 0; i < 8; i++) {
             const onset = audio.peak(i * 250, i * 250 + 50);
-            expect(onset, `eighth ${i}`).toBeGreaterThan(0.1);
+            expect(onset, `eighth ${i}`).toBeGreaterThan(0.025);
             expect(onset, `eighth ${i}`).toBeLessThan(1);
             if (i > 0) {
                 expect(onset, `eighth ${i}`).toBeGreaterThan(audio.peak(i * 250 - 30, i * 250) * 1.3);
@@ -377,7 +377,7 @@ describe('AlphaSynthCompatTests', () => {
         for (let i = 0; i < chunk!.samples.length; i++) {
             peak = Math.max(peak, Math.abs(chunk!.samples[i]));
         }
-        expect(peak).toBeGreaterThan(0.1);
+        expect(peak).toBeGreaterThan(0.025);
 
         // without loaded sound fonts the export is silent
         synth.resetSoundFonts();
@@ -411,17 +411,17 @@ describe('AlphaSynthCompatTests', () => {
             difference[i] = withMetronome.samples[i] - half.samples[i];
         }
         const accent = CompatExportedAudio.peakOf(difference, 0, 50);
-        expect(accent).toBeGreaterThan(0.1);
+        expect(accent).toBeGreaterThan(0.025);
         for (let beat = 1; beat < 4; beat++) {
             const onset = CompatExportedAudio.peakOf(difference, beat * 500, beat * 500 + 50);
-            expect(onset, `beat ${beat}`).toBeGreaterThan(0.05);
+            expect(onset, `beat ${beat}`).toBeGreaterThan(0.0125);
             expect(onset, `beat ${beat}`).toBeLessThan(accent);
         }
         for (let beat = 0; beat < 4; beat++) {
             expect(
                 CompatExportedAudio.peakOf(difference, beat * 500 + 100, beat * 500 + 500),
                 `after beat ${beat}`
-            ).toBeLessThan(0.02);
+            ).toBeLessThan(0.005);
         }
     });
 
@@ -436,7 +436,7 @@ describe('AlphaSynthCompatTests', () => {
         });
         expectContiguousChunks(sheet, 61440, 48000);
         expectContiguousChunks(synced, 61440, 42005.44217687073);
-        expect(synced.peak(0, 42000)).toBeGreaterThan(0.05);
+        expect(synced.peak(0, 42000)).toBeGreaterThan(0.0125);
         expect(synced.rms()).toBeGreaterThan(sheet.rms() * 0.9);
     });
 
@@ -517,7 +517,7 @@ describe('AlphaSynthCompatTests', () => {
 
         // at 120bpm one quarter note is 500ms
         const fadedNote = peak(0, 100);
-        expect(fadedNote).toBeGreaterThan(0.01);
+        expect(fadedNote).toBeGreaterThan(0.0025);
         // the release of the faded note stays silent during the rest, only the reverb tail remains
         expect(peak(500, 990)).toBeLessThan(fadedNote * 0.05);
         expect(peak(1000, 1500)).toBeGreaterThan(fadedNote * 0.5);
@@ -775,7 +775,7 @@ describe('AlphaSynthCompatTests', () => {
         const fullAudio = CompatExportedAudio.renderAll(full, 500);
         expectContiguousChunks(fullAudio, 3840, 2000);
         expect(fullAudio.chunks.length).toBe(4);
-        expect(fullAudio.peak(0, 2000)).toBeGreaterThan(0.1);
+        expect(fullAudio.peak(0, 2000)).toBeGreaterThan(0.025);
 
         // the second half at half volume
         const limited = new AlphaSynthAudioExporter(options);
@@ -833,7 +833,7 @@ describe('AlphaSynthCompatTests', () => {
         for (let i = 0; i < audio.samples.length; i++) {
             peak = Math.max(peak, Math.abs(audio.samples[i]));
         }
-        expect(peak).toBeGreaterThan(0.1);
+        expect(peak).toBeGreaterThan(0.025);
         synth.destroy();
     });
 });

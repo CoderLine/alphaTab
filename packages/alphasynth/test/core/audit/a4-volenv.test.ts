@@ -1,3 +1,4 @@
+import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { A4VolEnvHelpers } from 'test/core/audit/A4VolEnvHelpers';
 import { describe, expect, it } from 'vitest';
 
@@ -478,7 +479,7 @@ describe('A4 audit — volume envelope DAHDSR (SF2 2.04 §8.1.2 gens 33–40, §
             const s = A4VolEnvHelpers.synth(bank, A4Expect.Sr);
             s.noteOn(0, 60, 127);
             const before = A4VolEnvHelpers.left(s, 4000);
-            expect(Math.abs(before[3999])).toBeGreaterThan(0.1);
+            expect(Math.abs(before[3999])).toBeGreaterThan(0.1 * SynthConstants.OutputGain);
             s.noteOn(0, 62, 127);
             const after = A4VolEnvHelpers.left(s, Math.round(0.35 * A4Expect.Sr) + 64);
             // FluidSynth (release −2000 tc, fluid_voice.c:1404) and SpessaSynth (−2320 tc) are both silent by 0.35 s.
@@ -502,7 +503,7 @@ describe('A4 audit — volume envelope DAHDSR (SF2 2.04 §8.1.2 gens 33–40, §
             s.noteOn(0, 62, 127);
             const out = A4VolEnvHelpers.left(s, 4000);
             expect(s.activeVoiceCount).toBe(3);
-            expect(Math.abs(out[3999])).toBeGreaterThan(0.1);
+            expect(Math.abs(out[3999])).toBeGreaterThan(0.1 * SynthConstants.OutputGain);
             s.noteOn(1, 60, 127);
             A4VolEnvHelpers.left(s, 1000);
             // The choked voices fade over 0.315 s (−2000 tc) and then free their slots.

@@ -1,6 +1,7 @@
 import type { IModulator, IRegion } from '@coderline/alphasynth/core/bank/IRegion';
 import type { ISampleData } from '@coderline/alphasynth/core/bank/ISampleData';
 import { GeneratorType, InterpolationMode, LoopMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { Oscillator } from '@coderline/alphasynth/core/synthesis/Oscillator';
 import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import { Sf2Builder } from 'test/test-helpers/Sf2Builder';
@@ -306,7 +307,7 @@ describe('A10 audit — sample playback, loop modes and interpolation', () => {
                 const session = A10Session.hold(b.toArrayBuffer(), 30000);
                 const l = session.left();
                 const steady = A10Helpers.peak(l, 5000, 9000);
-                expect(steady).toBeGreaterThan(0.1);
+                expect(steady).toBeGreaterThan(0.1 * SynthConstants.OutputGain);
                 expect(A10Helpers.periodError(l, 5000, 20000, lengths[i]) / steady).toBeLessThan(1e-5);
                 expect(A10Helpers.periodError(l, 5000, 20000, lengths[i] - 1) / steady).toBeGreaterThan(0.1);
                 expect(session.synth.activeVoiceCount).toBe(1);
@@ -446,7 +447,7 @@ describe('A10 audit — sample playback, loop modes and interpolation', () => {
                 b.addSimplePreset('Short', 0, 0, s).gen(54, 1);
                 const l = A10Session.hold(b.toArrayBuffer(), 4000).left();
                 const steady = A10Helpers.peak(l, 1000, 3000);
-                expect(steady).toBeGreaterThan(0.01);
+                expect(steady).toBeGreaterThan(0.01 * SynthConstants.OutputGain);
                 expect(A10Helpers.periodError(l, 1000, 3000, len) / steady).toBeLessThan(1e-5);
             }
         });
@@ -460,7 +461,7 @@ describe('A10 audit — sample playback, loop modes and interpolation', () => {
             session.synth.noteOn(0, 84, 127);
             const l = session.run(4000).left();
             const steady = A10Helpers.peak(l, 1000, 3000);
-            expect(steady).toBeGreaterThan(0.01);
+            expect(steady).toBeGreaterThan(0.01 * SynthConstants.OutputGain);
             expect(A10Helpers.periodError(l, 1000, 3000, 3) / steady).toBeLessThan(1e-3);
             expect(A10Helpers.periodError(l, 1000, 3000, 1) / steady).toBeGreaterThan(0.05);
         });
@@ -569,7 +570,7 @@ describe('A10 audit — sample playback, loop modes and interpolation', () => {
                 session.run(8000);
                 const l = session.left();
                 const r = session.right();
-                expect(A10Helpers.peak(l, 0, 8000)).toBeGreaterThan(0.05);
+                expect(A10Helpers.peak(l, 0, 8000)).toBeGreaterThan(0.05 * SynthConstants.OutputGain);
                 let diff = 0;
                 for (let i = 0; i < l.length; i++) {
                     diff = Math.max(diff, Math.abs(l[i] - r[i]));

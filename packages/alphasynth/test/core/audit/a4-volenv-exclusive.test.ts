@@ -1,3 +1,4 @@
+import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { A4VolEnvHelpers } from 'test/core/audit/A4VolEnvHelpers';
 import { describe, expect, it } from 'vitest';
 
@@ -20,8 +21,8 @@ describe('A4 gaps — exclusive class termination (SF2 2.04 §8.1.2 gen 57)', ()
         const out = new Float32Array(8000);
         s.synthesize(out);
         expect(s.activeVoiceCount).toBe(2);
-        expect(Math.abs(out[7000])).toBeGreaterThan(0.1);
-        expect(Math.abs(out[7001])).toBeGreaterThan(0.1);
+        expect(Math.abs(out[7000])).toBeGreaterThan(0.1 * SynthConstants.OutputGain);
+        expect(Math.abs(out[7001])).toBeGreaterThan(0.1 * SynthConstants.OutputGain);
     });
 
     // "Rapidly terminated" — FluidSynth sets release to −2000 tc (0.315 s per 96 dB, fluid_voice.c:1404),

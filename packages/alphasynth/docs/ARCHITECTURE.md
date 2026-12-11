@@ -214,6 +214,7 @@ Defined in `packages/alphasynth/src/core/SynthConstants.ts`:
 | `MidiChannelsPerPort` | 16 | MIDI channels per port (fixed by MIDI spec) |
 | `MinPlaybackSpeed` | 0.125 | Lower clamp for `SynthPlayer.playbackSpeed` (1/8× tempo) |
 | `MaxPlaybackSpeed` | 8.0 | Upper clamp for `SynthPlayer.playbackSpeed` (8× tempo) |
+| `OutputGain` | 0.25 | Linear gain of the mix at unity master volume, the reference level (see Output Level) |
 
 ---
 
@@ -554,7 +555,7 @@ for each 64-sample block:
     voice.processBlock()        ← updateParameters (control rate), then the stages below
     if voice is done → return to pool
   sanitize send buses, effects chain processes scratch L/R
-  interleave scratch into output buffer, applying master-gain ramp sample-by-sample
+  interleave scratch into output buffer × OutputGain × master volume, applying master-gain ramp sample-by-sample
 ```
 
 #### Master-Gain Ramp
@@ -574,7 +575,7 @@ The ramp is used by `SynthWorkerHandler` in several `GenerationPhase` transition
 
 **Play**: snap to 1.0 immediately (duration 0).
 
-The fast path (gain = 1.0, no ramp in progress) has no overhead — the inner loop is unchanged.
+Without a ramp in progress the block is multiplied by one constant gain (output gain × master volume × ramp level).
 
 ### Voice DSP (`Voice.processBlock`)
 
@@ -871,6 +872,10 @@ Because `resetForSeek` wipes channel CCs back to GM defaults, any CC/program/pit
 2. `sequencer.seek(tick, synth)` — re-dispatch past CCs, program changes, pitch bend, channel pressure, tempo/timeSig changes, and global SysEx.
 
 Note events and metronome clicks are skipped during replay to avoid audible artefacts. Without this replay, pausing and resuming a MIDI file that sets CCs at tick 0 (e.g. `CC7=72` on a channel) would lose those values and play ~5.8 dB louder on resume.
+
+### Output Level
+
+Voices follow the SF2 levels: a voice at 0 cB total attenuation plays its sample at the sample's full scale (§8.1.3 gen 48), with the default modulators of §8.4 for velocity, CC7 and CC11 and the equal-power pan. A song sums many such voices plus the effect returns, so the interleave step scales the whole mix by `SynthConstants.OutputGain` = 0.25 (−12 dB) before the master volume. This gain is the reference level: a master volume of 1.0 (100 %) plays the mix at it, and the master volume scales it linearly. The value is chosen for the loudness a player is expected to have without a limiter: a typical multi-track song plays at about −23 LUFS (EBU R128), and the densest songs measured stay 2.5 dB below full scale. Measured with sonivox.sf2 at master volume 1.0 (integrated loudness, sample peak): canon.gp5 (9 tracks) −22.6 LUFS / 0.48, nightwish.gp5 −22.4 LUFS / 0.41, fade-to-black.gp4 (10 tracks) −19.5 LUFS / 0.75, full-song.gpx −29.3 LUFS / 0.22, serenade.gp −28.9 LUFS / 0.16; without the output gain these songs reach peaks of 1.93 and 2.99 on canon and fade-to-black. The per-voice path matches FluidSynth at `synth.gain` 1.0 within about 2 dB (measured per track on the same songs, 1.2–2.6 dB below it, of which 1.5 dB is FluidSynth's filter gain, see BiQuad filter), so the output is about as loud as FluidSynth at its default `synth.gain` 0.2. Thresholds on the output (the −80 dBFS tail end of one-shots, the absolute release-end gates of the bench) are output levels and apply after this gain.
 
 ### Master Volume
 

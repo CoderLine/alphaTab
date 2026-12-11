@@ -41,4 +41,12 @@ export class SynthConstants {
 
     /** Maximum playback speed multiplier. At 8.0 the song plays at 8x tempo. */
     static readonly MaxPlaybackSpeed: number = 8.0;
+
+    /**
+     * Linear gain of the mix (dry signal and effect returns) at unity master volume, the reference level a
+     * master volume of 1.0 stands for. A single voice at 0 cB attenuation plays its sample at full scale
+     * (SF2 §8.1.3 gen 48) and a song sums many voices: at 0.25 a typical multi-track song plays at about
+     * −23 LUFS and the densest songs measured peak 2.5 dB below full scale.
+     */
+    static readonly OutputGain: number = 0.25;
 }

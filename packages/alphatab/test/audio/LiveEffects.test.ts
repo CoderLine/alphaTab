@@ -110,7 +110,7 @@ class LiveEffectsAudio {
                 firstDiff = i;
             }
         }
-        expect(effects, `${label}: effects audible in the export`).toBeGreaterThan(0.01);
+        expect(effects, `${label}: effects audible in the export`).toBeGreaterThan(0.0025);
         expect(firstDiff, `${label}: first sample off by ${maxDiff}`).toBe(-1);
     }
 
