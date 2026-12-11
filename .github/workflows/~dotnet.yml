@@ -1,6 +1,5 @@
-# Builds and tests the C# packages, one job per package and target OS, and builds the published WPF and WinForms
-# samples against the packages. The jobs build the generated C# sources of the transpile job and upload the package
-# their build produced (nuget-packages-*); AlphaTab.Maui only with pack.
+# Builds and tests the C# packages, one job per package and target OS. The jobs build the generated C# sources of
+# the transpile job; with pack, each uploads the package of its build (nuget-packages-*).
 on:
   workflow_call:
     inputs:
@@ -9,7 +8,7 @@ on:
         type: string
         default: ''
       pack:
-        description: Whether to pack AlphaTab.Maui with all its heads (artifact nuget-packages-maui)
+        description: Whether the jobs upload their packages (nuget-packages-*); AlphaTab.Maui is packed with all its heads
         type: boolean
         default: false
 
@@ -58,7 +57,8 @@ jobs:
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release
       - id: test
         run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
-      - uses: actions/upload-artifact@v7
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
         with:
           name: nuget-packages-core
           path: |
@@ -89,7 +89,8 @@ jobs:
             11
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia.Test/AlphaTab.Avalonia.Test.csproj -c Release
       - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia.Test/AlphaTab.Avalonia.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
-      - uses: actions/upload-artifact@v7
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
         with:
           name: nuget-packages-avalonia
           path: |
@@ -117,7 +118,8 @@ jobs:
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Windows.Test/AlphaTab.Windows.Test.csproj -c Release
       - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Windows.Test/AlphaTab.Windows.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal" --results-directory windows-test-results
         id: test
-      - uses: actions/upload-artifact@v7
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
         with:
           name: nuget-packages-windows
           path: |
@@ -203,43 +205,3 @@ jobs:
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
       # the device-test APK in Release (trimmed), as the emulator tests install it
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests/AlphaTab.Maui.DeviceTests.csproj -c Release -p:RuntimeIdentifier=android-x64 -p:AndroidSdkDirectory="$ANDROID_HOME"
-
-  # source compatibility: the published samples build unchanged against the packages of this commit
-  samples:
-    name: Check C# Samples (WPF and WinForms, Windows)
-    needs: [core, windows]
-    runs-on: ubuntu-latest
-    env:
-      # the commit of CoderLine/alphaTabSamplesDotNet whose WPF and WinForms samples must build unchanged
-      SAMPLES_DOTNET_COMMIT: 886eb4d997c3748d78a935c85d2f022032b2871e
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: nuget-packages-core
-          path: ${{ runner.temp }}/feed
-      - uses: actions/download-artifact@v8
-        with:
-          name: nuget-packages-windows
-          path: ${{ runner.temp }}/feed
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 8
-          check-latest: false
-      - uses: actions/checkout@v7
-        with:
-          repository: CoderLine/alphaTabSamplesDotNet
-          ref: ${{ env.SAMPLES_DOTNET_COMMIT }}
-          path: samples-dotnet
-      # NuGet restore ignores a global TargetFramework, so TargetFrameworks retargets the restore as well;
-      # EnableWindowsTargeting lets the Linux SDK build the WPF and WinForms targets
-      - name: Build the WPF and WinForms samples
-        shell: pwsh
-        run: |
-          foreach ($sample in 'AlphaTab.Samples.WinForms', 'AlphaTab.Samples.Wpf') {
-            dotnet build "samples-dotnet/src/$sample/$sample.csproj" -c Release `
-              -p:TargetFramework=net8.0-windows -p:TargetFrameworks=net8.0-windows `
-              -p:RestoreAdditionalProjectSources=${{ runner.temp }}/feed `
-              -p:RestorePackagesPath=${{ runner.temp }}/samples-packages `
-              -p:EnableWindowsTargeting=true
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }

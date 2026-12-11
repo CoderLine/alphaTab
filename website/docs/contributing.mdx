@@ -77,7 +77,7 @@ CI is the `Build` workflow in [.github/workflows/build.yml](https://github.com/C
 
 - **Linting** — Biome and the type check of the affected workspaces.
 - **Web** — the web build, the type check of the packed npm packages, the test suites, and the website build.
-- **C#** — one transpile job, then one job per package and target OS: the core and Avalonia packages on Linux, WPF/WinForms and MAUI with their device tests on Windows, the MAUI Android build on Linux, and the published WPF and WinForms samples built against the new packages.
+- **C#** — one transpile job, then one job per package and target OS: the core and Avalonia packages on Linux, WPF/WinForms and MAUI with their device tests on Windows, and the MAUI Android build on Linux.
 - **Kotlin** — the core and Android build with its tests.
 
 A change to the shared core — the `alphatab`, `alphatex`, `alphasynth`, `transpiler` and `tooling` packages, the root build files, the scripts or the workflows — affects every platform. The required check is `ci_ok`; it passes once every affected job succeeded.
