@@ -6,11 +6,8 @@ import alphaTab.platform.jvm.JavaThreadAlphaTabRendererWorker
 import alphaTab.platform.worker.IAlphaTabWorkerGlobalScope
 import alphaTab.platform.worker.IAlphaTabWorkerMessage
 import alphaTab.synth.AudioExportOptions
-import kotlin.contracts.ExperimentalContracts
 
 
-@ExperimentalContracts
-@ExperimentalUnsignedTypes
 internal class EnvironmentPartials {
     companion object {
         /**

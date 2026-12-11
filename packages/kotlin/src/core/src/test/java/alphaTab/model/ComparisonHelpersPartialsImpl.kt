@@ -3,10 +3,7 @@ package alphaTab.model
 import alphaTab.collections.BooleanList
 import alphaTab.collections.DoubleList
 import alphaTab.core.assert.Companion.fail
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 class ComparisonHelpersPartials {
     companion object {
 

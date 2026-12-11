@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.platform.android
 
 import alphaTab.EventEmitter
@@ -21,10 +23,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 class AndroidBackingTrackSynthOutput(
     private val context: Context,
     private val synthInvoke: (action: (() -> Unit)) -> Unit
@@ -171,8 +170,6 @@ class AndroidBackingTrackSynthOutput(
     }
 }
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 internal class Uint8ArrayMediaDataSource(private val data: Uint8Array) : MediaDataSource() {
     override fun close() {
     }
@@ -201,7 +198,6 @@ internal class Uint8ArrayMediaDataSource(private val data: Uint8Array) : MediaDa
     }
 }
 
-@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
 internal class AndroidOutputDevice(val device: AudioDeviceInfo) : ISynthOutputDevice {
     override val deviceId: String
         get() = device.id.toString()

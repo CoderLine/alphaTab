@@ -36,11 +36,10 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab.rendering
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class Info: alphaTab.core.IRecord
 {
     public lateinit var id: String
@@ -54,8 +53,6 @@ internal class Info: alphaTab.core.IRecord
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal object InfosGlobals
 {
     /**
@@ -128,11 +125,10 @@ internal object InfosGlobals
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class Registry
 {
     public var infos: alphaTab.collections.List<alphaTab.rendering.Info> = alphaTab.collections.List<alphaTab.rendering.Info>(

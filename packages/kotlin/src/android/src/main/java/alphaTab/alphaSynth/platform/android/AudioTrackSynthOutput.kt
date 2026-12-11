@@ -27,8 +27,6 @@ import kotlin.math.min
  * @param sampleRate Sample rate the worker renders at; the track is opened with it.
  * @param quantumFrames Frames per write.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class AudioTrackSynthOutput(
     private val sink: SpscAudioSink,
     sampleRate: Int,

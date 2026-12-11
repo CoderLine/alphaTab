@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -42,8 +43,6 @@ import alphaTab.core.*
  * The default of `??` takes the family type of the value it replaces, also where the whole
  * expression is an operand.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class FamilyNullish
 {
     public var counts: alphaTab.collections.IntIntMap = alphaTab.collections.IntIntMap()

@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -46,8 +47,6 @@ import alphaTab.core.*
  *  - accessing static property from a static method via ClassName.field
  *  - accessing static property from an instance method via ClassName.field
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Counter
 {
     public fun isAtMax(): Boolean{

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.alphaSynth.platform
 
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessageSetMasterVolume
@@ -15,8 +17,6 @@ import java.util.Random
 import kotlin.math.abs
 import kotlin.math.max
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 class JavaThreadSynthHostTest {
     private companion object {
         const val SAMPLE_RATE = 44100.0

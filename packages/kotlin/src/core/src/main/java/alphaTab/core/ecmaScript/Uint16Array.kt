@@ -1,7 +1,8 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.core.ecmaScript
 
 @Suppress("NOTHING_TO_INLINE")
-@ExperimentalUnsignedTypes
 internal class Uint16Array : Iterable<UShort> {
     private val _data: UShortArray
     private val _offset: Int

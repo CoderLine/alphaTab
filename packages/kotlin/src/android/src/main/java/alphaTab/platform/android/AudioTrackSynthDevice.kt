@@ -28,8 +28,6 @@ import android.media.AudioManager
  * @param sampleRate The sample rate of the ring (Hz).
  * @since 1.10.0
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class AudioTrackSynthDevice(
     private val context: Context,
     sink: SpscAudioSink,
@@ -79,8 +77,6 @@ public class AudioTrackSynthDevice(
 }
 
 /** An output device of the [AudioManager]. */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 private class AudioTrackOutputDevice(override val deviceId: String, override val label: String) : ISynthOutputDevice {
     override val isDefault: Boolean = false
 }

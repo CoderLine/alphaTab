@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalContracts::class)
+
 package alphaTab.core
 
 import alphaTab.AlphaTabError
@@ -19,8 +21,6 @@ internal class TypeHelper {
             return RegExp(pattern, flags)
         }
 
-        @ExperimentalContracts
-        @ExperimentalUnsignedTypes
         public inline fun <reified T : Enum<T>> parseEnum(
             value: String,
             @Suppress("UNUSED_PARAMETER") type: KClass<T>
@@ -28,8 +28,6 @@ internal class TypeHelper {
             return parseEnum(value, enumValues<T>())
         }
 
-        @ExperimentalContracts
-        @ExperimentalUnsignedTypes
         public fun <T : Enum<T>> parseEnum(value: String, values: Array<T>): T {
             val valueLower = value.lowercase()
             for (e in values) {
@@ -40,7 +38,6 @@ internal class TypeHelper {
             throw AlphaTabError(AlphaTabErrorType.General, "Could not parse enum value '$value'")
         }
 
-        @ExperimentalContracts
         public fun isTruthy(s: String?): Boolean {
             contract { returns(true) implies (s != null) }
             return s != null && s.isNotEmpty()
@@ -50,18 +47,15 @@ internal class TypeHelper {
             return b != null && b
         }
 
-        @ExperimentalContracts
         public fun isTruthy(s: Any?): Boolean {
             contract { returns(true) implies (s != null) }
             return s != null
         }
 
-        @ExperimentalContracts
         public fun isTruthy(s: Double): Boolean {
             return !s.isNaN() && s != 0.0
         }
 
-        @ExperimentalUnsignedTypes
         public fun typeOf(s: Any?): String {
             return when (s) {
                 is String -> "string"

@@ -127,6 +127,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.writeLine('    "REDUNDANT_ELSE_IN_WHEN",');
         this.writeLine('    "VARIABLE_WITH_REDUNDANT_INITIALIZER"');
         this.writeLine(')');
+        this.writeLine('@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)');
         this.writeLine(`package ${sourceFile.namespace.namespace}`);
 
         for (const using of sourceFile.usings) {
@@ -246,8 +247,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this._currentType = d;
         this.writeDocumentation(d);
 
-        this.writeLine('@kotlin.contracts.ExperimentalContracts');
-        this.writeLine('@kotlin.ExperimentalUnsignedTypes');
         this.writeAttributes(d);
         this.writeVisibility(d.visibility);
         this.write('interface ');
@@ -345,8 +344,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this._currentType = d;
         this.writeDocumentation(d);
         this.writeAttributes(d);
-        this.writeLine('@kotlin.contracts.ExperimentalContracts');
-        this.writeLine('@kotlin.ExperimentalUnsignedTypes');
         this.writeVisibility(d.visibility);
 
         if (d.isStatic) {
@@ -2168,8 +2165,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     protected writeDelegateDeclaration(d: cs.DelegateDeclaration) {
         this.writeDocumentation(d);
 
-        this.writeLine('@OptIn(kotlin.contracts.ExperimentalContracts::class)');
-        this.writeLine('@kotlin.ExperimentalUnsignedTypes');
         this.writeAttributes(d);
         this.writeVisibility(d.visibility);
         this.write('typealias ');

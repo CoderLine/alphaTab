@@ -7,7 +7,6 @@ import alphaTab.collections.ObjectDoubleMap
 import org.junit.Assert
 import java.lang.reflect.Method
 import java.nio.file.Paths
-import kotlin.contracts.ExperimentalContracts
 import kotlin.reflect.KClass
 
 annotation class TestClass(val name: String)
@@ -448,8 +447,6 @@ class Expector<T>(private val actual: T, private val message: String? = null) {
     }
 
 
-    @ExperimentalUnsignedTypes
-    @ExperimentalContracts
     fun toMatchSnapshot(hint: String = "") {
         val testMethodInfo = TestPlatformPartials.findTestMethod()
         val file = testMethodInfo.getAnnotation(SnapshotFile::class.java)?.path
@@ -492,8 +489,6 @@ class Expector<T>(private val actual: T, private val message: String? = null) {
 }
 
 class TestGlobals {
-    @ExperimentalUnsignedTypes
-    @ExperimentalContracts
     companion object {
         val snapshotAssertionCounters: ObjectDoubleMap<String> = ObjectDoubleMap()
 

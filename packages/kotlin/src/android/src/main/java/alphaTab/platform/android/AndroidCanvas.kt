@@ -12,10 +12,7 @@ import alphaTab.platform.TextBaseline
 import alphaTab.platform.MeasuredText
 import android.content.Context
 import android.graphics.*
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 lateinit var MusicFont: Typeface
 const val MusicFontSize = 34
 
@@ -23,8 +20,6 @@ const val HangingAsPercentOfAscent = 80
 
 val CustomTypeFaces = HashMap<String, Typeface>()
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 internal class AndroidCanvas : ICanvas {
     companion object {
         public fun initialize(context: Context) {

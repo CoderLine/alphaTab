@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.alphaSynth.testHelpers
 
 import alphaTab.core.ecmaScript.Uint8Array
@@ -10,7 +12,6 @@ import java.nio.file.Paths
  * `packages/alphasynth` directory, taken from `ALPHASYNTH_PACKAGE_ROOT` or found by walking up
  * from the working directory.
  */
-@ExperimentalUnsignedTypes
 internal class TestDataPartials {
     companion object {
         private val packageRoot: String by lazy {

@@ -7,8 +7,6 @@ import alphaTab.platform.jvm.JavaSynthPlayerOutputFactory
 import alphaTab.synth.player.ISynthPlayerOutputFactory
 import alphaTab.synth.player.SynthPlayerFactory
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class AlphaSynthPartials {
     companion object {
         /** Synthesis threads without audio device; their replies are delivered on the synthesis threads. */
@@ -54,8 +52,6 @@ internal class AlphaSynthPartials {
  * the core package has no output.
  * @since 1.10.0
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public fun AlphaSynth.Companion.createWithAudioDevice(
     settings: Settings,
     postToMain: (() -> Unit) -> Unit,

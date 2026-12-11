@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -43,8 +44,6 @@ import alphaTab.core.*
  * map's type arguments or in the tuple slot, and a one-element literal of a nullable `int32` list
  * keeps its element.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class FamilyMapLiterals
 {
     public var names: alphaTab.collections.IntObjectMap<String> = alphaTab.collections.IntObjectMap<String>(alphaTab.collections.SimpleIterable<alphaTab.core.IIntObjectArrayTuple<String>>(

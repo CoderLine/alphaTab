@@ -37,8 +37,6 @@ import kotlin.math.min
  * @param sampleRate Sample rate of the rendered audio.
  * @param bufferTimeMilliseconds Ring size, rounded up to whole 128-frame render blocks.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class SpscAudioSink internal constructor(sampleRate: Double, bufferTimeMilliseconds: Double) : ISynthAudioSink {
     public companion object {
         /** Report slots between the audio thread and the synthesis thread. */

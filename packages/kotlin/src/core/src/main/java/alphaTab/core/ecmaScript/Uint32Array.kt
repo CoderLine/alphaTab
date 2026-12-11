@@ -1,6 +1,7 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.core.ecmaScript
 
-@ExperimentalUnsignedTypes
 internal class Uint32Array : Iterable<UInt> {
     private val _data: UIntArray
 
