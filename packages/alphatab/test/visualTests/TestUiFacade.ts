@@ -149,7 +149,15 @@ export class TestUiFacade implements IUiFacade<unknown> {
 
     public stopScrolling(_scrollElement: IContainer): void {}
 
-    public setCanvasOverflow(_canvasElement: IContainer, _overflow: number, _isVertical: boolean): void {}
+    /** The overflow of the last {@link setCanvasOverflow} call, -1 before the first call. */
+    public canvasOverflow: number = -1;
+    /** The axis of the last {@link setCanvasOverflow} call. */
+    public canvasOverflowIsVertical: boolean = false;
+
+    public setCanvasOverflow(_canvasElement: IContainer, overflow: number, isVertical: boolean): void {
+        this.canvasOverflow = overflow;
+        this.canvasOverflowIsVertical = isVertical;
+    }
 
     public initialize(api: AlphaTabApiBase<unknown>, raw: unknown): void {
         this._api = api;
