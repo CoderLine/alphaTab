@@ -17,8 +17,8 @@ namespace AlphaTab.Maui;
 /// <see cref="Api"/> (e.g. kept in a view model) is displayed and never destroyed by the view. Without
 /// one, the view creates its own engine with <see cref="Settings"/> once it gets a handler, exposes it
 /// as <see cref="Api"/>, and destroys it when the handler is removed (e.g. when MAUI disconnects the
-/// handlers of a popped page) or when another engine replaces it. Moving the view to another window
-/// swaps the handler and keeps the engine.
+/// handlers of a popped page), when its window is destroyed (closed) or when another engine replaces it.
+/// Moving the view to another window swaps the handler and keeps the engine.
 /// </para>
 /// <para>
 /// <see cref="Source"/> and <see cref="TrackSelection"/> declare what the engine shows: a new source is
@@ -95,6 +95,7 @@ public class AlphaTabView : View, IAlphaTabView
     private Action? _offScoreLoaded;
     private string? _description;
     private Window? _window;
+    private bool _isWindowDestroyed;
     private bool _isSourcePending;
 
     /// <summary>
@@ -208,7 +209,7 @@ public class AlphaTabView : View, IAlphaTabView
         base.OnHandlerChanged();
         if (Handler != null)
         {
-            if (Api == null)
+            if (Api == null && !_isWindowDestroyed)
             {
                 CreateOwnedApi();
             }
@@ -256,7 +257,7 @@ public class AlphaTabView : View, IAlphaTabView
         {
             SetValue(StatePropertyKey, null);
             UpdateDescription(null);
-            if (Handler != null)
+            if (Handler != null && !_isWindowDestroyed)
             {
                 CreateOwnedApi();
             }
@@ -343,12 +344,25 @@ public class AlphaTabView : View, IAlphaTabView
         if (_window != null)
         {
             _window.Stopped -= OnWindowStopped;
+            _window.Destroying -= OnWindowDestroying;
         }
 
         _window = window;
+        _isWindowDestroyed = false;
         if (window != null)
         {
             window.Stopped += OnWindowStopped;
+            window.Destroying += OnWindowDestroying;
+        }
+    }
+
+    /// <summary>A closed window may keep the handlers of its views: the owned engine ends with the window.</summary>
+    private void OnWindowDestroying(object? sender, EventArgs e)
+    {
+        _isWindowDestroyed = true;
+        if (_ownedApi != null)
+        {
+            SetApiFromView(null);
         }
     }
 

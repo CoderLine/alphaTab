@@ -125,6 +125,31 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
+    public void DestroyingTheWindowDestroysTheOwnedEngine()
+    {
+        var view = View();
+        var window = new Window(new ContentPage { Content = view });
+        Connect(view);
+        var owned = Track(view.Api);
+        ((IWindow)window).Destroying();
+        Assert.IsTrue(owned.IsDestroyed);
+        Assert.IsNull(view.Api, "no new engine for a view of a destroyed window");
+    }
+
+    [TestMethod]
+    public void DestroyingTheWindowKeepsAnInjectedEngine()
+    {
+        var api = Engine();
+        var view = View();
+        view.Api = api;
+        var window = new Window(new ContentPage { Content = view });
+        Connect(view);
+        ((IWindow)window).Destroying();
+        Assert.IsFalse(api.IsDestroyed);
+        Assert.AreSame(api, view.Api);
+    }
+
+    [TestMethod]
     public void InjectedEngineIsNeverDestroyed()
     {
         var api = Engine();
