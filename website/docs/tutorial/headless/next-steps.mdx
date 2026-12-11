@@ -1,0 +1,111 @@
+---
+title: Where to go next
+sidebar_position: 7
+description: Pages for what a headless alphaTab program needs after the tutorial, such as MIDI and audio export, other file formats, other layouts, changing the score in code and serving images from a web server.
+keywords:
+  - alphaTab
+  - tutorial
+  - headless
+  - MIDI export
+  - audio export
+  - Guitar Pro export
+  - alphaTex
+  - low-level APIs
+---
+
+import { Platform, PlatformSwitch } from '@site/src/components/Platform';
+
+<PlatformSwitch variant="runtime" />
+
+This page maps what your program needs next to the pages that cover it.
+
+You learn:
+
+- which alphaTab features work without a UI, and where each one is documented;
+- how the events of the tutorial behave in larger programs.
+
+## What `score-tool` uses
+
+The tutorial used three parts of alphaTab, which every headless program builds on:
+
+- `ScoreLoader` and the importers turn a file into a [`Score`](/docs/how-alphatab-works#data-model).
+- `Settings` hold every option, from the render engine to the fonts.
+- `ScoreRenderer` lays out the tracks you choose and delivers the music sheet in chunks through its events, as SVG text with the `svg` engine or as images with `skia`.
+
+## Your program needs …
+
+| Your program needs | Read |
+|---|---|
+| A MIDI file of the song | [Export MIDI](/docs/features/export/export-midi) and the [MIDI generator](/docs/guides/lowlevel-apis#generating-midi-files-via-midifilegenerator) of the low-level APIs |
+| An audio file of the song | [Export audio to WAV](/docs/features/export/export-audio-to-wav) and [Audio export](/docs/guides/lowlevel-apis#audio-export) |
+| Another file format as output | [Export to Guitar Pro 7](/docs/features/export/export-to-guitar-pro-7), [Export to alphaTex](/docs/features/export/export-to-alphatex) |
+| To store or send the score as data | [Score to JSON](/docs/features/export/score-to-json) |
+| All tracks in one image | [Multi-track rendering](/docs/features/render/multi-track-rendering) |
+| One long row instead of systems | [Horizontal layout](/docs/features/render/horizontal-layout) |
+| Tablature only, or no tablature | [Staff element display](/docs/features/render/staff-element-display) |
+| Other colors, or a dark background | [Score-wide palette](/docs/features/render/score-wide-palette), [Per-element colors](/docs/features/render/per-element-colors) |
+| To leave out the title or other texts | [Toggle elements](/docs/features/render/coverage-toggle-elements) |
+| To change notes or build a score in code | [Traversing and mutating the model](/docs/features/extend/traversing-and-mutating-the-model), [Programmatic score construction](/docs/features/extend/programmatic-score-construction) |
+| Music written as text instead of a file | [Write music in alphaTex](/docs/tutorial/alphatex/introduction); `ScoreLoader` reads alphaTex like any other format |
+| A music sheet that the user scrolls and plays | [Build a music sheet player](/docs/tutorial/player/what-you-build) |
+
+## Events in larger programs
+
+The tutorial subscribed to each event once and never unsubscribed, which suits a program that ends after its work. A service that runs for a long time and creates renderers on demand subscribes per renderer and lets the renderer go when it is done. `on` returns a function that removes the handler again; `off` with the same handler does the same.
+
+<Platform only="js">
+
+```js
+const unsubscribe = renderer.renderFinished.on(result => console.log(result.totalHeight));
+unsubscribe();
+```
+
+In a web server, render in a worker thread (`node:worker_threads`) when images take long: `renderScore` blocks the thread that calls it, and with it every other request of the event loop.
+
+</Platform>
+
+<Platform only="net">
+
+```csharp
+var unsubscribe = renderer.RenderFinished.On(result => Console.WriteLine(result.TotalHeight));
+unsubscribe();
+```
+
+In a web server, `RenderScore` blocks the thread that calls it until the images are done. Run it in a background task when the request should not wait for it.
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin
+val unsubscribe = renderer.renderFinished.on { result -> println(result.totalHeight) }
+unsubscribe()
+```
+
+In a web server, `renderScore` blocks the thread that calls it until the images are done. Run it on a worker thread or in a coroutine on `Dispatchers.Default` when the request should not wait for it.
+
+</Platform>
+
+## Reference
+
+- [Low-level APIs](/docs/guides/lowlevel-apis) shows the classes of this tutorial with MIDI, audio and JSON.
+
+<Platform only="js">
+
+- [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering) is the short version of the pipeline for Node.js.
+
+</Platform>
+
+<Platform only="net">
+
+- [Render from a console app](/docs/getting-started/installation-net#render-from-a-console-app) is the short version of the pipeline for .NET.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm) is the short version of the pipeline for the JVM.
+
+</Platform>
+
+- [`ScoreRenderer`](/docs/reference/types/rendering/scorerenderer), [`Environment`](/docs/reference/types/environment) and the [settings reference](/docs/reference/settings) list every member and option.

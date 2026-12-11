@@ -1,0 +1,695 @@
+---
+title: Write a thumbnail per track
+sidebar_position: 6
+description: Turn score-tool into a command-line tool that takes a music file, an output folder and a width, and writes one PNG thumbnail of the first bars of every track with one ScoreRenderer.
+keywords:
+  - alphaTab
+  - tutorial
+  - headless
+  - command line
+  - thumbnail
+  - ScoreRenderer
+  - preRender
+  - barCount
+  - renderScore
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch variant="runtime" />
+
+In this step `score-tool` becomes a command-line tool: it takes a music file, an output folder and an image width, and writes a PNG thumbnail of every track.
+
+You learn:
+
+- how one `ScoreRenderer` renders several tracks one after the other, and what `preRender` is for;
+- how `display.barCount` limits the music sheet to the first bars of a song, and `display.barsPerRow` fixes the bars per system;
+- how the width of the renderer and the settings shape the layout.
+
+## One renderer for many images
+
+A renderer is not tied to one song or one track. Each call of `renderScore` starts a new layout with the score and the tracks it gets, and fires the same events again. The tool creates one renderer and calls `renderScore` once per track.
+
+Every render starts with the `preRender` event, before the first chunk. It is where a program that reuses a renderer forgets the results of the previous render: here, the chunks and the size of the last track. In an app, `preRender` is where the old music sheet is cleared.
+
+`renderScore` returns after the render is complete, so the loop can stitch and write the image of a track right after the call, with the chunks and the size the events collected. When the layout fails, `renderFinished` does not fire and the `error` handler reports it; the loop then skips the track.
+
+## A smaller music sheet
+
+A thumbnail shows the beginning of a track, not the whole song. `display.barCount` limits the music sheet to a number of bars, counted from `display.startBar`, which is the first bar by default. The tool renders the first 8 bars.
+
+Without further settings, the renderer fits as many bars into a system as the width allows, and a last system can end up with a single bar. `display.barsPerRow` sets a fixed number of bars per system instead: with 4, every thumbnail has two systems of 4 bars. The width from the command line then decides how much room each bar gets, while the size of the notes stays the same; `display.scale` changes that.
+
+## Read the command-line arguments
+
+The tool takes two or three arguments: the music file, the output folder and, optionally, the width in pixels, 800 by default. Without them, or with a width that is not a positive number, it prints how to call it and ends with exit code 1. It creates the output folder if it does not exist.
+
+<Platform only="js">
+
+Replace `index.js` with the complete file at the end of this page. It keeps `enableAlphaSkia`, `useTextFonts`, `toNotoFont` and `stitchPng` of the previous step and drops the SVG and the printed details. The start of the file reads the arguments:
+
+```js title="index.js"
+const [inputFile, outputFolder, widthArgument = '800'] = process.argv.slice(2);
+const width = Number(widthArgument);
+if (!inputFile || !outputFolder || !(width > 0)) {
+    console.error('Usage: node index.js <input file> <output folder> [width]');
+    process.exit(1);
+}
+```
+
+</Platform>
+
+<Platform only="net">
+
+Replace `Program.cs` with the complete file at the end of this page. It keeps `RegisterTextFonts`, `UseTextFonts`, `ToNotoFont` and `StitchPng` of the previous step and drops the SVG and the printed details. The start of the file reads the arguments:
+
+```csharp title="Program.cs"
+var width = 800;
+if (args.Length is < 2 or > 3 || (args.Length == 3 && (!int.TryParse(args[2], out width) || width <= 0)))
+{
+    Console.Error.WriteLine("Usage: dotnet run -- <input file> <output folder> [width]");
+    return 1;
+}
+var inputFile = args[0];
+var outputFolder = args[1];
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+Replace `Main.kt` with the complete file at the end of this page. It keeps `enableAlphaSkia`, `useTextFonts`, `toNotoFont` and `stitchPng` of the previous step and drops the SVG and the printed details. The start of `main` reads the arguments:
+
+```kotlin title="src/main/kotlin/Main.kt"
+val inputFile = args.getOrNull(0)
+val outputFolder = args.getOrNull(1)
+val width = args.getOrElse(2) { "800" }.toIntOrNull()
+if (inputFile == null || outputFolder == null || width == null || width <= 0) {
+    System.err.println("Usage: ./gradlew run --args=\"<input file> <output folder> [width]\"")
+    exitProcess(1)
+}
+```
+
+</Platform>
+
+## Render every track
+
+`writeThumbnails` creates the settings and the renderer once, subscribes to the events, and renders the tracks in a loop. Each image is named after the number and the name of its track, with every character other than letters and digits replaced by a hyphen, so the name is safe as a file name on every operating system.
+
+<Platform only="js">
+
+```js title="index.js"
+function writeThumbnails(score, outputFolder, width) {
+    const settings = new alphaTab.Settings();
+    settings.core.engine = 'skia';
+    settings.core.enableLazyLoading = false;
+    settings.display.barCount = 8;
+    settings.display.barsPerRow = 4;
+    useTextFonts(settings);
+
+    const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+    renderer.width = width;
+
+    let chunks = [];
+    let finished = null;
+    renderer.preRender.on(() => {
+        chunks = [];
+        finished = null;
+    });
+    renderer.partialRenderFinished.on(chunk => chunks.push(chunk));
+    renderer.renderFinished.on(result => {
+        finished = result;
+    });
+    renderer.error.on(error => console.error(`Rendering failed: ${error.message}`));
+
+    console.log(`${score.title}: ${score.tracks.length} tracks`);
+    for (const track of score.tracks) {
+        renderer.renderScore(score, [track.index]);
+        if (!finished) {
+            continue;
+        }
+        const outputFile = path.join(outputFolder, `${track.index + 1}-${toFileName(track.name)}.png`);
+        fs.writeFileSync(outputFile, stitchPng(chunks, finished.totalWidth, finished.totalHeight));
+        console.log(`Wrote ${outputFile} (${finished.totalWidth}x${finished.totalHeight} pixels)`);
+    }
+}
+
+function toFileName(text) {
+    return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'track';
+}
+```
+
+</Platform>
+
+<Platform only="net">
+
+```csharp title="Program.cs"
+static void WriteThumbnails(Score score, string outputFolder, int width)
+{
+    var settings = new Settings();
+    settings.Core.Engine = "skia";
+    settings.Core.EnableLazyLoading = false;
+    settings.Display.BarCount = 8;
+    settings.Display.BarsPerRow = 4;
+    UseTextFonts(settings);
+
+    var renderer = new ScoreRenderer(settings)
+    {
+        Width = width
+    };
+
+    var chunks = new List<RenderFinishedEventArgs>();
+    RenderFinishedEventArgs? finished = null;
+    renderer.PreRender.On(_ =>
+    {
+        chunks.Clear();
+        finished = null;
+    });
+    renderer.PartialRenderFinished.On(chunk => chunks.Add(chunk));
+    renderer.RenderFinished.On(result => finished = result);
+    renderer.Error.On(error => Console.Error.WriteLine($"Rendering failed: {error.Message}"));
+
+    Console.WriteLine($"{score.Title}: {score.Tracks.Count} tracks");
+    foreach (var track in score.Tracks)
+    {
+        renderer.RenderScore(score, new List<double> { track.Index });
+        if (finished == null)
+        {
+            continue;
+        }
+        var outputFile = Path.Combine(outputFolder, $"{track.Index + 1}-{ToFileName(track.Name)}.png");
+        File.WriteAllBytes(outputFile, StitchPng(chunks, finished.TotalWidth, finished.TotalHeight));
+        Console.WriteLine($"Wrote {outputFile} ({finished.TotalWidth}x{finished.TotalHeight} pixels)");
+    }
+}
+
+static string ToFileName(string text)
+{
+    var name = Regex.Replace(text.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+    return name.Length > 0 ? name : "track";
+}
+```
+
+The handler of `PreRender` takes a `bool`, which tells whether the render is a resize. The tool ignores it with `_`.
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin title="src/main/kotlin/Main.kt"
+fun writeThumbnails(score: Score, outputFolder: File, width: Int) {
+    val settings = Settings()
+    settings.core.engine = "skia"
+    settings.core.enableLazyLoading = false
+    settings.display.barCount = 8.0
+    settings.display.barsPerRow = 4.0
+    useTextFonts(settings)
+
+    val renderer = ScoreRenderer(settings)
+    renderer.width = width.toDouble()
+
+    val chunks = mutableListOf<RenderFinishedEventArgs>()
+    var finished: RenderFinishedEventArgs? = null
+    renderer.preRender.on {
+        chunks.clear()
+        finished = null
+    }
+    renderer.partialRenderFinished.on { chunk -> chunks.add(chunk) }
+    renderer.renderFinished.on { result -> finished = result }
+    renderer.error.on { error -> System.err.println("Rendering failed: ${error.message}") }
+
+    println("${score.title}: ${score.tracks.length.toInt()} tracks")
+    for (track in score.tracks) {
+        renderer.renderScore(score, DoubleList(track.index), null)
+        val result = finished ?: continue
+        val outputFile = File(outputFolder, "${track.index.toInt() + 1}-${toFileName(track.name)}.png")
+        outputFile.writeBytes(stitchPng(chunks, result.totalWidth, result.totalHeight))
+        println("Wrote ${outputFile.path} (${result.totalWidth.toInt()}x${result.totalHeight.toInt()} pixels)")
+    }
+}
+
+fun toFileName(text: String): String =
+    text.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "track" }
+```
+
+`finished` is changed by an event handler, so Kotlin does not narrow its type after a null check. `val result = finished ?: continue` copies it into a value that is not null, or skips the track.
+
+</Platform>
+
+## Run it
+
+<Platform only="js">
+
+```bash
+node index.js iron-waltz.gp thumbnails 800
+```
+
+</Platform>
+
+<Platform only="net">
+
+```bash
+dotnet run -- iron-waltz.gp thumbnails 800
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+```bash
+./gradlew -q run --args="iron-waltz.gp thumbnails 800"
+```
+
+`run` starts the program in the project folder, so `thumbnails` is created there.
+
+</Platform>
+
+The tool writes one image per track:
+
+```text
+Iron Waltz: 5 tracks
+Wrote thumbnails/1-lead-guitar.png (800x668 pixels)
+Wrote thumbnails/2-rhythm-guitar.png (800x608 pixels)
+Wrote thumbnails/3-bass.png (800x548 pixels)
+Wrote thumbnails/4-drums.png (800x397 pixels)
+Wrote thumbnails/5-synth-lead.png (800x362 pixels)
+```
+
+The images differ in height: the guitars show standard notation and tablature, the drums and the synth lead one notation each, and the lead guitar has the tuning of its strings above the music. The thumbnail of the lead guitar:
+
+<PlatformImage
+  variant="runtime"
+  src="/img/tutorial/headless/thumbnail.png"
+  alt="The thumbnail of the lead guitar of Iron Waltz: title, tuning and the first 8 bars in two systems of standard notation and tablature"
+/>
+
+Try other values: a width of 1600 gives the same two systems with wider bars, and another song shows its own tracks. Without arguments, the tool prints its usage.
+
+<details>
+<summary>If it does not work</summary>
+
+- **Every image shows the first track:** the loop passes the same index each time. Pass `track.index` of the current track.
+- **The images of later tracks contain the systems of earlier ones:** the chunks are not cleared in `preRender`, so they pile up across renders.
+- **`Usage: …` although you passed arguments:** the width must be a whole number without a unit, for example `800`, not `800px`.
+
+<Platform only="net">
+
+- **`CS0103: The name 'Regex' does not exist`:** add `using System.Text.RegularExpressions;`. The implicit `using` directives of the SDK do not include it.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- **The tool prints its usage with Gradle:** the arguments must be inside `--args="…"`, as one string.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- A renderer keeps the layout of its last render. After changing `width`, `resizeRender()` lays out the same tracks again without a new `renderScore`, which an app uses when its window changes size. `preRender` then gets `true`.
+- `renderScore` with several indexes renders the tracks together, aligned bar by bar, as one music sheet, like a conductor's score.
+- The settings belong to the renderer. To change them between renders, change the object the renderer was created with, then render again; a changed engine or layout mode takes effect at the next render.
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+```js title="index.js"
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as alphaSkia from '@coderline/alphaskia';
+import * as alphaTab from '@coderline/alphatab';
+
+const [inputFile, outputFolder, widthArgument = '800'] = process.argv.slice(2);
+const width = Number(widthArgument);
+if (!inputFile || !outputFolder || !(width > 0)) {
+    console.error('Usage: node index.js <input file> <output folder> [width]');
+    process.exit(1);
+}
+
+enableAlphaSkia();
+
+let score;
+try {
+    score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(fs.readFileSync(inputFile)));
+} catch (error) {
+    console.error(`Cannot read ${inputFile}: ${error.message}`);
+    process.exit(1);
+}
+
+fs.mkdirSync(outputFolder, { recursive: true });
+writeThumbnails(score, outputFolder, width);
+
+function enableAlphaSkia() {
+    const bravura = fs.readFileSync(new URL(import.meta.resolve('@coderline/alphatab/font/Bravura.otf')));
+    alphaTab.Environment.enableAlphaSkia(new Uint8Array(bravura).buffer, alphaSkia);
+    for (const file of fs.readdirSync('fonts')) {
+        alphaTab.Environment.registerAlphaSkiaCustomFont(new Uint8Array(fs.readFileSync(path.join('fonts', file))));
+    }
+}
+
+function writeThumbnails(score, outputFolder, width) {
+    const settings = new alphaTab.Settings();
+    settings.core.engine = 'skia';
+    settings.core.enableLazyLoading = false;
+    settings.display.barCount = 8;
+    settings.display.barsPerRow = 4;
+    useTextFonts(settings);
+
+    const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+    renderer.width = width;
+
+    let chunks = [];
+    let finished = null;
+    renderer.preRender.on(() => {
+        chunks = [];
+        finished = null;
+    });
+    renderer.partialRenderFinished.on(chunk => chunks.push(chunk));
+    renderer.renderFinished.on(result => {
+        finished = result;
+    });
+    renderer.error.on(error => console.error(`Rendering failed: ${error.message}`));
+
+    console.log(`${score.title}: ${score.tracks.length} tracks`);
+    for (const track of score.tracks) {
+        renderer.renderScore(score, [track.index]);
+        if (!finished) {
+            continue;
+        }
+        const outputFile = path.join(outputFolder, `${track.index + 1}-${toFileName(track.name)}.png`);
+        fs.writeFileSync(outputFile, stitchPng(chunks, finished.totalWidth, finished.totalHeight));
+        console.log(`Wrote ${outputFile} (${finished.totalWidth}x${finished.totalHeight} pixels)`);
+    }
+}
+
+function toFileName(text) {
+    return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'track';
+}
+
+function useTextFonts(settings) {
+    const resources = settings.display.resources;
+    for (const [element, font] of [...resources.elementFonts]) {
+        resources.elementFonts.set(element, toNotoFont(font));
+    }
+    resources.tablatureFont = toNotoFont(resources.tablatureFont);
+    resources.graceFont = toNotoFont(resources.graceFont);
+    resources.numberedNotationFont = toNotoFont(resources.numberedNotationFont);
+    resources.numberedNotationGraceFont = toNotoFont(resources.numberedNotationGraceFont);
+}
+
+function toNotoFont(font) {
+    const family = font.families.includes('serif') ? 'Noto Serif' : 'Noto Sans';
+    return alphaTab.model.Font.withFamilyList([family, 'Noto Music'], font.size, font.style, font.weight);
+}
+
+function stitchPng(chunks, width, height) {
+    const canvas = new alphaSkia.AlphaSkiaCanvas();
+    canvas.beginRender(width, height);
+    canvas.color = alphaSkia.AlphaSkiaCanvas.rgbaToColor(255, 255, 255, 255);
+    canvas.fillRect(0, 0, width, height);
+    for (const chunk of chunks) {
+        canvas.drawImage(chunk.renderResult, chunk.x, chunk.y, chunk.width, chunk.height);
+        chunk.renderResult[Symbol.dispose]();
+    }
+    const image = canvas.endRender();
+    const png = new Uint8Array(image.toPng());
+    image[Symbol.dispose]();
+    canvas[Symbol.dispose]();
+    return png;
+}
+```
+
+`package.json` is unchanged since [Set up the project](set-up-the-project). The folder `fonts` holds the six Noto files.
+
+</Platform>
+
+<Platform only="net">
+
+```csharp title="Program.cs"
+using System.Text.RegularExpressions;
+using AlphaSkia;
+using AlphaTab;
+using AlphaTab.Importer;
+using AlphaTab.Model;
+using AlphaTab.Rendering;
+using AlphaTabSkiaImage = AlphaTab.Platform.Skia.AlphaSkiaBridge.AlphaSkiaImage;
+
+var width = 800;
+if (args.Length is < 2 or > 3 || (args.Length == 3 && (!int.TryParse(args[2], out width) || width <= 0)))
+{
+    Console.Error.WriteLine("Usage: dotnet run -- <input file> <output folder> [width]");
+    return 1;
+}
+var inputFile = args[0];
+var outputFolder = args[1];
+
+RegisterTextFonts();
+
+Score score;
+try
+{
+    score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes(inputFile));
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine($"Cannot read {inputFile}: {e.Message}");
+    return 1;
+}
+
+Directory.CreateDirectory(outputFolder);
+WriteThumbnails(score, outputFolder, width);
+return 0;
+
+static void RegisterTextFonts()
+{
+    foreach (var file in Directory.GetFiles("fonts"))
+    {
+        AlphaTab.Environment.RegisterAlphaSkiaCustomFont(File.ReadAllBytes(file));
+    }
+}
+
+static void WriteThumbnails(Score score, string outputFolder, int width)
+{
+    var settings = new Settings();
+    settings.Core.Engine = "skia";
+    settings.Core.EnableLazyLoading = false;
+    settings.Display.BarCount = 8;
+    settings.Display.BarsPerRow = 4;
+    UseTextFonts(settings);
+
+    var renderer = new ScoreRenderer(settings)
+    {
+        Width = width
+    };
+
+    var chunks = new List<RenderFinishedEventArgs>();
+    RenderFinishedEventArgs? finished = null;
+    renderer.PreRender.On(_ =>
+    {
+        chunks.Clear();
+        finished = null;
+    });
+    renderer.PartialRenderFinished.On(chunk => chunks.Add(chunk));
+    renderer.RenderFinished.On(result => finished = result);
+    renderer.Error.On(error => Console.Error.WriteLine($"Rendering failed: {error.Message}"));
+
+    Console.WriteLine($"{score.Title}: {score.Tracks.Count} tracks");
+    foreach (var track in score.Tracks)
+    {
+        renderer.RenderScore(score, new List<double> { track.Index });
+        if (finished == null)
+        {
+            continue;
+        }
+        var outputFile = Path.Combine(outputFolder, $"{track.Index + 1}-{ToFileName(track.Name)}.png");
+        File.WriteAllBytes(outputFile, StitchPng(chunks, finished.TotalWidth, finished.TotalHeight));
+        Console.WriteLine($"Wrote {outputFile} ({finished.TotalWidth}x{finished.TotalHeight} pixels)");
+    }
+}
+
+static string ToFileName(string text)
+{
+    var name = Regex.Replace(text.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+    return name.Length > 0 ? name : "track";
+}
+
+static void UseTextFonts(Settings settings)
+{
+    var resources = settings.Display.Resources;
+    foreach (var element in resources.ElementFonts.Keys().ToList())
+    {
+        resources.ElementFonts.Set(element, ToNotoFont(resources.ElementFonts.Get(element)!));
+    }
+    resources.TablatureFont = ToNotoFont(resources.TablatureFont);
+    resources.GraceFont = ToNotoFont(resources.GraceFont);
+    resources.NumberedNotationFont = ToNotoFont(resources.NumberedNotationFont);
+    resources.NumberedNotationGraceFont = ToNotoFont(resources.NumberedNotationGraceFont);
+}
+
+static Font ToNotoFont(Font font)
+{
+    var family = font.Families.Contains("serif") ? "Noto Serif" : "Noto Sans";
+    return Font.WithFamilyList(new List<string> { family, "Noto Music" }, font.Size, font.Style, font.Weight);
+}
+
+static byte[] StitchPng(List<RenderFinishedEventArgs> chunks, double width, double height)
+{
+    using var canvas = new AlphaSkiaCanvas();
+    canvas.BeginRender((int)width, (int)height);
+    canvas.Color = AlphaSkiaCanvas.RgbaToColor(255, 255, 255, 255);
+    canvas.FillRect(0, 0, (float)width, (float)height);
+    foreach (var chunk in chunks)
+    {
+        using var image = (AlphaTabSkiaImage)chunk.RenderResult!;
+        canvas.DrawImage(image.Image, (float)chunk.X, (float)chunk.Y, (float)chunk.Width, (float)chunk.Height);
+    }
+    using var fullImage = canvas.EndRender()!;
+    return fullImage.ToPng()!;
+}
+```
+
+`ScoreTool.csproj` is unchanged since [Set up the project](set-up-the-project). The folder `fonts` holds the six Noto files.
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.Environment
+import alphaTab.Settings
+import alphaTab.alphaSkia.AlphaSkiaCanvas
+import alphaTab.alphaSkia.AlphaSkiaImage
+import alphaTab.alphaSkia.AlphaSkiaLinux
+import alphaTab.collections.DoubleList
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.importer.ScoreLoader
+import alphaTab.model.Font
+import alphaTab.model.Score
+import alphaTab.rendering.RenderFinishedEventArgs
+import alphaTab.rendering.ScoreRenderer
+import java.io.File
+import kotlin.system.exitProcess
+import alphaTab.platform.skia.AlphaSkiaImage as AlphaTabSkiaImage
+
+fun main(args: Array<String>) {
+    val inputFile = args.getOrNull(0)
+    val outputFolder = args.getOrNull(1)
+    val width = args.getOrElse(2) { "800" }.toIntOrNull()
+    if (inputFile == null || outputFolder == null || width == null || width <= 0) {
+        System.err.println("Usage: ./gradlew run --args=\"<input file> <output folder> [width]\"")
+        exitProcess(1)
+    }
+
+    enableAlphaSkia()
+
+    val score = try {
+        ScoreLoader.loadScoreFromBytes(Uint8Array(File(inputFile).readBytes()), null)
+    } catch (e: Throwable) {
+        System.err.println("Cannot read $inputFile: ${e.message}")
+        exitProcess(1)
+    }
+
+    val folder = File(outputFolder)
+    folder.mkdirs()
+    writeThumbnails(score, folder, width)
+}
+
+@OptIn(ExperimentalUnsignedTypes::class)
+fun enableAlphaSkia() {
+    AlphaSkiaLinux.INSTANCE.initialize()
+    Environment.enableAlphaSkia(File("Bravura.otf").readBytes().asUByteArray(), null)
+    for (file in File("fonts").listFiles()!!) {
+        Environment.registerAlphaSkiaCustomFont(Uint8Array(file.readBytes()))
+    }
+}
+
+fun writeThumbnails(score: Score, outputFolder: File, width: Int) {
+    val settings = Settings()
+    settings.core.engine = "skia"
+    settings.core.enableLazyLoading = false
+    settings.display.barCount = 8.0
+    settings.display.barsPerRow = 4.0
+    useTextFonts(settings)
+
+    val renderer = ScoreRenderer(settings)
+    renderer.width = width.toDouble()
+
+    val chunks = mutableListOf<RenderFinishedEventArgs>()
+    var finished: RenderFinishedEventArgs? = null
+    renderer.preRender.on {
+        chunks.clear()
+        finished = null
+    }
+    renderer.partialRenderFinished.on { chunk -> chunks.add(chunk) }
+    renderer.renderFinished.on { result -> finished = result }
+    renderer.error.on { error -> System.err.println("Rendering failed: ${error.message}") }
+
+    println("${score.title}: ${score.tracks.length.toInt()} tracks")
+    for (track in score.tracks) {
+        renderer.renderScore(score, DoubleList(track.index), null)
+        val result = finished ?: continue
+        val outputFile = File(outputFolder, "${track.index.toInt() + 1}-${toFileName(track.name)}.png")
+        outputFile.writeBytes(stitchPng(chunks, result.totalWidth, result.totalHeight))
+        println("Wrote ${outputFile.path} (${result.totalWidth.toInt()}x${result.totalHeight.toInt()} pixels)")
+    }
+}
+
+fun toFileName(text: String): String =
+    text.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "track" }
+
+fun useTextFonts(settings: Settings) {
+    val resources = settings.display.resources
+    for (element in resources.elementFonts.keys().toList()) {
+        resources.elementFonts.set(element, toNotoFont(resources.elementFonts.get(element)!!))
+    }
+    resources.tablatureFont = toNotoFont(resources.tablatureFont)
+    resources.graceFont = toNotoFont(resources.graceFont)
+    resources.numberedNotationFont = toNotoFont(resources.numberedNotationFont)
+    resources.numberedNotationGraceFont = toNotoFont(resources.numberedNotationGraceFont)
+}
+
+fun toNotoFont(font: Font): Font {
+    val family = if (font.families.includes("serif")) "Noto Serif" else "Noto Sans"
+    return Font.withFamilyList(alphaTab.collections.List(family, "Noto Music"), font.size, font.style, font.weight)
+}
+
+@OptIn(ExperimentalUnsignedTypes::class)
+fun stitchPng(chunks: List<RenderFinishedEventArgs>, width: Double, height: Double): ByteArray {
+    AlphaSkiaCanvas().use { canvas ->
+        canvas.beginRender(width.toInt(), height.toInt())
+        canvas.color = AlphaSkiaCanvas.rgbaToColor(255.toByte(), 255.toByte(), 255.toByte(), 255.toByte())
+        canvas.fillRect(0f, 0f, width.toFloat(), height.toFloat())
+        for (chunk in chunks) {
+            (chunk.renderResult as AlphaTabSkiaImage).use { image ->
+                val pixels = image.readPixels()!!.asByteArray()
+                AlphaSkiaImage.fromPixels(image.width.toInt(), image.height.toInt(), pixels)!!.use { copy ->
+                    canvas.drawImage(copy, chunk.x.toFloat(), chunk.y.toFloat(), chunk.width.toFloat(), chunk.height.toFloat())
+                }
+            }
+        }
+        canvas.endRender().use { fullImage -> return fullImage.toPng() }
+    }
+}
+```
+
+`settings.gradle.kts` and `build.gradle.kts` are unchanged since [Set up the project](set-up-the-project). The folder `fonts` holds the six Noto files, the project folder `Bravura.otf`.
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [Bar range](/docs/features/render/bar-range) explains `display.startBar` and `display.barCount`.
+- [Multi-track rendering](/docs/features/render/multi-track-rendering) renders several tracks into one music sheet.
+- [Responsive resize](/docs/features/render/responsive-resize) uses `resizeRender` for another width.
+- [`display.barCount`](/docs/reference/settings/display/barcount), [`display.barsPerRow`](/docs/reference/settings/display/barsperrow) and [`display.scale`](/docs/reference/settings/display/scale) in the settings reference.

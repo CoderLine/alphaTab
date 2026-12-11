@@ -1,0 +1,675 @@
+---
+title: Render an SVG image
+sidebar_position: 4
+description: Render the first track of a score with ScoreRenderer and the SVG engine, collect the chunks of partialRenderFinished, and join them in renderFinished into one SVG file with the music font.
+keywords:
+  - alphaTab
+  - tutorial
+  - headless
+  - ScoreRenderer
+  - SVG
+  - partialRenderFinished
+  - renderFinished
+  - enableLazyLoading
+  - Bravura
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch variant="runtime" />
+
+In this step `score-tool` renders the first track of the song as a music sheet and writes it to an SVG file.
+
+You learn:
+
+- what the `ScoreRenderer` does with a score, and which settings it needs;
+- why the renderer delivers the music sheet in chunks, and how `partialRenderFinished` and `renderFinished` tell you about them;
+- how the renderer reports errors;
+- what the SVG engine produces, and what an SVG file needs to show the music symbols.
+
+## Layout and chunks
+
+The `ScoreRenderer` turns a score into a music sheet in two phases. The layout decides where everything goes: how many bars fit into a row, how wide each bar is, where each note, beam and text sits. Drawing then paints the result with a render engine.
+
+The renderer does not paint the music sheet as one picture. A long song in a narrow window is many rows, a **system** each: the row of staves that are read together, from the left edge to the right. The renderer delivers the sheet in **chunks**, usually one per system plus one for the song information at the top. In an app, this lets alphaTab show the first rows while it lays out the rest, and draw only the rows that scroll into view, which is called lazy loading.
+
+Three events of the renderer follow this work:
+
+- `partialLayoutFinished` fires when the layout of a chunk is done. It tells you the position and size of the chunk.
+- `partialRenderFinished` fires when a chunk is drawn. Its `renderResult` is the drawing: SVG text or an image, depending on the engine. `x`, `y`, `width` and `height` say where it goes on the sheet.
+- `renderFinished` fires when the layout of the whole song is done. Its `totalWidth` and `totalHeight` are the size of the full sheet.
+
+With lazy loading, a chunk is drawn only when your code asks for it with `renderResult(id)`. A program without a screen wants every chunk, so it turns lazy loading off with `core.enableLazyLoading = false`. Then the renderer draws each chunk right after its layout, and by the time `renderFinished` fires, `partialRenderFinished` has delivered every chunk. The [pipeline and events](/docs/how-alphatab-works#pipeline-and-events) section shows how the same events drive the music sheet of an app.
+
+`renderScore` runs in the thread that calls it. It returns after all events have fired. If the layout fails, the renderer does not throw: it fires its `error` event, so the program subscribes to it.
+
+## The settings of the renderer
+
+The renderer reads its options from a `Settings` object, the same one the API object of an app uses. This step sets two of them and one property of the renderer:
+
+- `core.engine` selects the render engine. `svg` produces each chunk as a string with an SVG document; the next step uses `skia` for images.
+- `core.enableLazyLoading` is `false`, as explained above.
+- `width` on the renderer is the width of the music sheet in pixels. The layout fits as many bars into a system as this width allows, so the width also decides how many systems the song has.
+
+`renderScore` takes the score and the indexes of the tracks to render. `[0]` renders the first track; several indexes render the tracks together, aligned bar by bar.
+
+## Render and write the SVG
+
+<Platform only="js">
+
+Add the import of `node:path` and the two functions below to `index.js`, and call `renderSvg` after `printScore`:
+
+```js title="index.js"
+import * as path from 'node:path';
+
+// after printScore(score);
+renderSvg(score, `${path.parse(inputFile).name}.svg`);
+```
+
+`renderSvg` creates the settings and the renderer, collects the chunks of `partialRenderFinished` in an array and writes the file in `renderFinished`, when the array holds every chunk:
+
+```js title="index.js"
+function renderSvg(score, outputFile) {
+    const settings = new alphaTab.Settings();
+    settings.core.engine = 'svg';
+    settings.core.enableLazyLoading = false;
+
+    const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+    renderer.width = 1200;
+
+    const chunks = [];
+    renderer.partialRenderFinished.on(chunk => chunks.push(chunk));
+    renderer.renderFinished.on(result => {
+        const musicFontSize = settings.display.resources.engravingSettings.musicFontSize;
+        fs.writeFileSync(outputFile, stitchSvg(chunks, result.totalWidth, result.totalHeight, musicFontSize));
+        console.log(`Wrote ${outputFile} (${result.totalWidth}x${result.totalHeight} pixels, ${chunks.length} chunks)`);
+    });
+    renderer.error.on(error => console.error(`Rendering failed: ${error.message}`));
+
+    renderer.renderScore(score, [0]);
+}
+```
+
+</Platform>
+
+<Platform only="net">
+
+Add the `using` directive, the call and two methods below to `Program.cs`. The call goes after `PrintScore(score);`, before `return 0;`:
+
+```csharp title="Program.cs"
+using AlphaTab;
+using AlphaTab.Rendering;
+
+// after PrintScore(score);
+RenderSvg(score, Path.ChangeExtension(Path.GetFileName(inputFile), ".svg"));
+```
+
+`RenderSvg` creates the settings and the renderer, collects the chunks of `PartialRenderFinished` in a list and writes the file in `RenderFinished`, when the list holds every chunk. On .NET, `RenderResult` has the type `object`; the SVG engine puts a `string` into it.
+
+```csharp title="Program.cs"
+static void RenderSvg(Score score, string outputFile)
+{
+    var settings = new Settings();
+    settings.Core.Engine = "svg";
+    settings.Core.EnableLazyLoading = false;
+
+    var renderer = new ScoreRenderer(settings)
+    {
+        Width = 1200
+    };
+
+    var chunks = new List<RenderFinishedEventArgs>();
+    renderer.PartialRenderFinished.On(chunk => chunks.Add(chunk));
+    renderer.RenderFinished.On(result =>
+    {
+        var musicFontSize = settings.Display.Resources.EngravingSettings.MusicFontSize;
+        File.WriteAllText(outputFile, StitchSvg(chunks, result.TotalWidth, result.TotalHeight, musicFontSize));
+        Console.WriteLine($"Wrote {outputFile} ({result.TotalWidth}x{result.TotalHeight} pixels, {chunks.Count} chunks)");
+    });
+    renderer.Error.On(error => Console.Error.WriteLine($"Rendering failed: {error.Message}"));
+
+    renderer.RenderScore(score, new List<double> { 0 });
+}
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+Add the imports, the call and two functions below to `Main.kt`. alphaTab measures the texts of an SVG through alphaSkia on the JVM, so `main` first loads the native library of alphaSkia with `AlphaSkiaLinux.INSTANCE.initialize()`. On Windows or macOS, import and call `AlphaSkiaWindows` or `AlphaSkiaMacOs`, matching the dependency in `build.gradle.kts`.
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.Settings
+import alphaTab.alphaSkia.AlphaSkiaLinux
+import alphaTab.collections.DoubleList
+import alphaTab.rendering.RenderFinishedEventArgs
+import alphaTab.rendering.ScoreRenderer
+
+// first line of main()
+AlphaSkiaLinux.INSTANCE.initialize()
+
+// after printScore(score)
+renderSvg(score, "${File(inputFile).nameWithoutExtension}.svg")
+```
+
+`renderSvg` creates the settings and the renderer, collects the chunks of `partialRenderFinished` in a list and writes the file in `renderFinished`, when the list holds every chunk. On the JVM, `renderResult` has the type `Any?`; the SVG engine puts a `String` into it. The track indexes are a `DoubleList`, the list of numbers of alphaTab; the last argument of `renderScore` takes hints for a partial re-render, which a full render does not need.
+
+```kotlin title="src/main/kotlin/Main.kt"
+fun renderSvg(score: Score, outputFile: String) {
+    val settings = Settings()
+    settings.core.engine = "svg"
+    settings.core.enableLazyLoading = false
+
+    val renderer = ScoreRenderer(settings)
+    renderer.width = 1200.0
+
+    val chunks = mutableListOf<RenderFinishedEventArgs>()
+    renderer.partialRenderFinished.on { chunk -> chunks.add(chunk) }
+    renderer.renderFinished.on { result ->
+        val musicFontSize = settings.display.resources.engravingSettings.musicFontSize
+        File(outputFile).writeText(stitchSvg(chunks, result.totalWidth, result.totalHeight, musicFontSize))
+        println("Wrote $outputFile (${result.totalWidth.toInt()}x${result.totalHeight.toInt()} pixels, ${chunks.size} chunks)")
+    }
+    renderer.error.on { error -> System.err.println("Rendering failed: ${error.message}") }
+
+    renderer.renderScore(score, DoubleList(0.0), null)
+}
+```
+
+</Platform>
+
+## Join the chunks
+
+Each chunk is a complete SVG document of its own, sized to its system. The program joins them into one document of the full size: each chunk goes into a group that moves it to its `x` and `y` on the sheet.
+
+The SVG engine draws texts such as the title with fonts by name, and the music symbols, such as clefs and note heads, as characters of the music font [Bravura](/docs/features/render/bravura-default). It marks them with the CSS class `at` and leaves the font to a style sheet; on a web page, alphaTab adds that style sheet itself. A standalone file needs its own, so the program writes a `<style>` element into the SVG:
+
+- `@font-face` loads Bravura from the CDN of alphaTab's npm package.
+- `.at` uses the font at `musicFontSize`, the size the layout measured the symbols with. The settings hold it in `display.resources.engravingSettings`.
+- `text` aligns texts on their baseline and keeps their spaces, as alphaTab does on a web page.
+- A white rectangle gives the sheet a background; without it, the music sheet is transparent.
+
+<Platform only="js">
+
+```js title="index.js"
+function stitchSvg(chunks, width, height, musicFontSize) {
+    const musicFontUrl = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2';
+    const parts = chunks.map(chunk => `<g transform="translate(${chunk.x} ${chunk.y})">${chunk.renderResult}</g>`);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<style>
+@font-face { font-family: 'alphaTab'; src: url('${musicFontUrl}') format('woff2'); }
+.at { font-family: 'alphaTab'; font-size: ${musicFontSize}px; }
+text { dominant-baseline: alphabetic; white-space: pre; }
+</style>
+<rect width="100%" height="100%" fill="white" />
+${parts.join('\n')}
+</svg>`;
+}
+```
+
+</Platform>
+
+<Platform only="net">
+
+`FormattableString.Invariant` writes the numbers with a dot as decimal separator, whatever the language settings of the machine are; SVG needs the dot. The raw string starts with `$$`, so the braces of the CSS stay literal and `{{…}}` inserts values.
+
+```csharp title="Program.cs"
+static string StitchSvg(List<RenderFinishedEventArgs> chunks, double width, double height, double musicFontSize)
+{
+    const string musicFontUrl = "https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2";
+    var parts = chunks.Select(chunk =>
+        FormattableString.Invariant($"<g transform=\"translate({chunk.X} {chunk.Y})\">{chunk.RenderResult}</g>"));
+    return FormattableString.Invariant($$"""
+        <svg xmlns="http://www.w3.org/2000/svg" width="{{width}}" height="{{height}}">
+        <style>
+        @font-face { font-family: 'alphaTab'; src: url('{{musicFontUrl}}') format('woff2'); }
+        .at { font-family: 'alphaTab'; font-size: {{musicFontSize}}px; }
+        text { dominant-baseline: alphabetic; white-space: pre; }
+        </style>
+        <rect width="100%" height="100%" fill="white" />
+        {{string.Join("\n", parts)}}
+        </svg>
+        """);
+}
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin title="src/main/kotlin/Main.kt"
+const val MUSIC_FONT_URL = "https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2"
+
+fun stitchSvg(chunks: List<RenderFinishedEventArgs>, width: Double, height: Double, musicFontSize: Double): String {
+    val parts = chunks.joinToString("\n") { chunk ->
+        "<g transform=\"translate(${chunk.x} ${chunk.y})\">${chunk.renderResult}</g>"
+    }
+    return """
+        |<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height">
+        |<style>
+        |@font-face { font-family: 'alphaTab'; src: url('$MUSIC_FONT_URL') format('woff2'); }
+        |.at { font-family: 'alphaTab'; font-size: ${musicFontSize}px; }
+        |text { dominant-baseline: alphabetic; white-space: pre; }
+        |</style>
+        |<rect width="100%" height="100%" fill="white" />
+        |$parts
+        |</svg>
+        """.trimMargin()
+}
+```
+
+</Platform>
+
+## Run it
+
+<Platform only="js">
+
+```bash
+node index.js
+```
+
+After the details of the song, the program prints:
+
+```text
+Wrote iron-waltz.svg (1200x4494 pixels, 22 chunks)
+```
+
+</Platform>
+
+<Platform only="net">
+
+```bash
+dotnet run
+```
+
+After the details of the song, the program prints:
+
+```text
+Wrote iron-waltz.svg (1200x4184 pixels, 21 chunks)
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+```bash
+./gradlew -q run
+```
+
+After the details of the song, the program prints:
+
+```text
+Wrote iron-waltz.svg (1200x4184 pixels, 21 chunks)
+```
+
+</Platform>
+
+Open `iron-waltz.svg` in a browser. It shows the lead guitar of Iron Waltz with standard notation and tablature, the song information at the top and the systems below it:
+
+<PlatformImage
+  variant="runtime"
+  js="/img/tutorial/headless/svg-js.png"
+  net="/img/tutorial/headless/svg-net.png"
+  kotlin="/img/tutorial/headless/svg-net.png"
+  alt="The top of iron-waltz.svg in a browser: title, artist, tuning and the first two systems of the lead guitar"
+/>
+
+The small "♪ alphaTab.net" above the end of the first system is the [attribution](/docs/attribution) of alphaTab. It is part of every rendered music sheet with more than 10 bars; keep it visible in the images your program produces.
+
+<details>
+<summary>If it does not work</summary>
+
+- **The music symbols are boxes or letters:** the viewer did not load Bravura. The font comes from the internet, so the computer needs a connection. Image viewers and an SVG in an `<img>` tag load no external files at all; open the file in a browser, or embed the font as described under the hood.
+- **The file is empty or `Wrote …` is missing:** check the output for `Rendering failed`. Without an `error` handler, a failing layout is silent.
+- **The SVG is white with nothing on it:** `core.enableLazyLoading` is still `true`. The renderer then lays out the chunks but draws none until the program requests them.
+
+<Platform only="net">
+
+- **The SVG does not open, and the file contains numbers with a comma:** a machine with a German or French language setting writes `1200,5` without `FormattableString.Invariant`.
+- **`DllNotFoundException` for `libalphaskia`:** the native package `AlphaSkia.Native.…` for your operating system is missing. The SVG engine needs it to measure texts.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- **The warning `Generating font lookup before alphaSkia init, SVG sizes will be wrong`:** `AlphaSkiaLinux.INSTANCE.initialize()` must run before the first render. Texts in the SVG overlap without it.
+- **`UnsatisfiedLinkError`:** the native library does not match the operating system. Use the `alphaSkia-…` dependency and the `AlphaSkia…` class of the system the program runs on.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- The layout needs the width of every text, for example to center the title or to make room for a long chord name. The SVG engine does not draw texts itself, so it measures them before the viewer draws them.
+
+<Platform only="js">
+
+- In Node.js, there is no way to measure text without a browser, so the SVG engine estimates every character with the same width. A browser then draws the text with a real font: the widths differ slightly, and texts can sit a little off. That is why the Node.js sheet is taller than the one from .NET or the JVM. The PNG of the next step measures and draws with the same font and is exact.
+
+</Platform>
+
+<Platform only="net kotlin">
+
+- On .NET and the JVM, the SVG engine measures texts through alphaSkia with the fonts installed on the machine. A viewer with the same fonts draws them as measured.
+
+</Platform>
+
+- To make the file independent of the internet, embed the font as a `data:` URL: read `Bravura.woff2`, encode it as Base64 and write `url('data:font/woff2;base64,…')` into the `@font-face` rule. The file grows by about 420 KB and shows the symbols without a connection, also in an `<img>` tag.
+- The renderer stays usable after `renderScore`. Change `width` and call `resizeRender()` to lay out the same tracks at another width, or call `renderScore` again with other tracks; the next steps do this.
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+```js title="index.js"
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as alphaTab from '@coderline/alphatab';
+
+const inputFile = process.argv[2] ?? 'iron-waltz.gp';
+
+let score;
+try {
+    score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(fs.readFileSync(inputFile)));
+} catch (error) {
+    console.error(`Cannot read ${inputFile}: ${error.message}`);
+    process.exit(1);
+}
+
+printScore(score);
+renderSvg(score, `${path.parse(inputFile).name}.svg`);
+
+function printScore(score) {
+    const firstBar = score.masterBars[0];
+    console.log(`Title:  ${score.title}`);
+    console.log(`Artist: ${score.artist}`);
+    console.log(`Tempo:  ${score.tempo} BPM`);
+    console.log(
+        `Bars:   ${score.masterBars.length}, starting in ${firstBar.timeSignatureNumerator}/${firstBar.timeSignatureDenominator}`
+    );
+    console.log(`Tracks: ${score.tracks.length}`);
+    for (const track of score.tracks) {
+        const instrument = track.isPercussion ? 'percussion' : `MIDI program ${track.playbackInfo.program}`;
+        console.log(`  ${track.index + 1}. ${track.name} (${instrument})`);
+        for (const staff of track.staves) {
+            console.log(`     staff ${staff.index + 1}: ${describeStaff(staff)}`);
+        }
+    }
+}
+
+function describeStaff(staff) {
+    const notations = [];
+    if (staff.showStandardNotation) {
+        notations.push(staff.isPercussion ? 'drum notation' : 'standard notation');
+    }
+    if (staff.showTablature && staff.isStringed) {
+        notations.push(`tablature with ${staff.tuning.length} strings`);
+    }
+    return notations.join(' and ');
+}
+
+function renderSvg(score, outputFile) {
+    const settings = new alphaTab.Settings();
+    settings.core.engine = 'svg';
+    settings.core.enableLazyLoading = false;
+
+    const renderer = new alphaTab.rendering.ScoreRenderer(settings);
+    renderer.width = 1200;
+
+    const chunks = [];
+    renderer.partialRenderFinished.on(chunk => chunks.push(chunk));
+    renderer.renderFinished.on(result => {
+        const musicFontSize = settings.display.resources.engravingSettings.musicFontSize;
+        fs.writeFileSync(outputFile, stitchSvg(chunks, result.totalWidth, result.totalHeight, musicFontSize));
+        console.log(`Wrote ${outputFile} (${result.totalWidth}x${result.totalHeight} pixels, ${chunks.length} chunks)`);
+    });
+    renderer.error.on(error => console.error(`Rendering failed: ${error.message}`));
+
+    renderer.renderScore(score, [0]);
+}
+
+function stitchSvg(chunks, width, height, musicFontSize) {
+    const musicFontUrl = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2';
+    const parts = chunks.map(chunk => `<g transform="translate(${chunk.x} ${chunk.y})">${chunk.renderResult}</g>`);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<style>
+@font-face { font-family: 'alphaTab'; src: url('${musicFontUrl}') format('woff2'); }
+.at { font-family: 'alphaTab'; font-size: ${musicFontSize}px; }
+text { dominant-baseline: alphabetic; white-space: pre; }
+</style>
+<rect width="100%" height="100%" fill="white" />
+${parts.join('\n')}
+</svg>`;
+}
+```
+
+`package.json` is unchanged since [Set up the project](set-up-the-project).
+
+</Platform>
+
+<Platform only="net">
+
+```csharp title="Program.cs"
+using AlphaTab;
+using AlphaTab.Importer;
+using AlphaTab.Model;
+using AlphaTab.Rendering;
+
+var inputFile = args.Length > 0 ? args[0] : "iron-waltz.gp";
+
+Score score;
+try
+{
+    score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes(inputFile));
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine($"Cannot read {inputFile}: {e.Message}");
+    return 1;
+}
+
+PrintScore(score);
+RenderSvg(score, Path.ChangeExtension(Path.GetFileName(inputFile), ".svg"));
+return 0;
+
+static void PrintScore(Score score)
+{
+    var firstBar = score.MasterBars[0];
+    Console.WriteLine($"Title:  {score.Title}");
+    Console.WriteLine($"Artist: {score.Artist}");
+    Console.WriteLine($"Tempo:  {score.Tempo} BPM");
+    Console.WriteLine(
+        $"Bars:   {score.MasterBars.Count}, starting in {firstBar.TimeSignatureNumerator}/{firstBar.TimeSignatureDenominator}");
+    Console.WriteLine($"Tracks: {score.Tracks.Count}");
+    foreach (var track in score.Tracks)
+    {
+        var instrument = track.IsPercussion ? "percussion" : $"MIDI program {track.PlaybackInfo.Program}";
+        Console.WriteLine($"  {track.Index + 1}. {track.Name} ({instrument})");
+        foreach (var staff in track.Staves)
+        {
+            Console.WriteLine($"     staff {staff.Index + 1}: {DescribeStaff(staff)}");
+        }
+    }
+}
+
+static string DescribeStaff(Staff staff)
+{
+    var notations = new List<string>();
+    if (staff.ShowStandardNotation)
+    {
+        notations.Add(staff.IsPercussion ? "drum notation" : "standard notation");
+    }
+    if (staff.ShowTablature && staff.IsStringed)
+    {
+        notations.Add($"tablature with {staff.Tuning.Count} strings");
+    }
+    return string.Join(" and ", notations);
+}
+
+static void RenderSvg(Score score, string outputFile)
+{
+    var settings = new Settings();
+    settings.Core.Engine = "svg";
+    settings.Core.EnableLazyLoading = false;
+
+    var renderer = new ScoreRenderer(settings)
+    {
+        Width = 1200
+    };
+
+    var chunks = new List<RenderFinishedEventArgs>();
+    renderer.PartialRenderFinished.On(chunk => chunks.Add(chunk));
+    renderer.RenderFinished.On(result =>
+    {
+        var musicFontSize = settings.Display.Resources.EngravingSettings.MusicFontSize;
+        File.WriteAllText(outputFile, StitchSvg(chunks, result.TotalWidth, result.TotalHeight, musicFontSize));
+        Console.WriteLine($"Wrote {outputFile} ({result.TotalWidth}x{result.TotalHeight} pixels, {chunks.Count} chunks)");
+    });
+    renderer.Error.On(error => Console.Error.WriteLine($"Rendering failed: {error.Message}"));
+
+    renderer.RenderScore(score, new List<double> { 0 });
+}
+
+static string StitchSvg(List<RenderFinishedEventArgs> chunks, double width, double height, double musicFontSize)
+{
+    const string musicFontUrl = "https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2";
+    var parts = chunks.Select(chunk =>
+        FormattableString.Invariant($"<g transform=\"translate({chunk.X} {chunk.Y})\">{chunk.RenderResult}</g>"));
+    return FormattableString.Invariant($$"""
+        <svg xmlns="http://www.w3.org/2000/svg" width="{{width}}" height="{{height}}">
+        <style>
+        @font-face { font-family: 'alphaTab'; src: url('{{musicFontUrl}}') format('woff2'); }
+        .at { font-family: 'alphaTab'; font-size: {{musicFontSize}}px; }
+        text { dominant-baseline: alphabetic; white-space: pre; }
+        </style>
+        <rect width="100%" height="100%" fill="white" />
+        {{string.Join("\n", parts)}}
+        </svg>
+        """);
+}
+```
+
+`ScoreTool.csproj` is unchanged since [Set up the project](set-up-the-project).
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.Settings
+import alphaTab.alphaSkia.AlphaSkiaLinux
+import alphaTab.collections.DoubleList
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.importer.ScoreLoader
+import alphaTab.model.Score
+import alphaTab.model.Staff
+import alphaTab.rendering.RenderFinishedEventArgs
+import alphaTab.rendering.ScoreRenderer
+import java.io.File
+import kotlin.system.exitProcess
+
+fun main(args: Array<String>) {
+    AlphaSkiaLinux.INSTANCE.initialize()
+
+    val inputFile = args.getOrElse(0) { "iron-waltz.gp" }
+
+    val score = try {
+        ScoreLoader.loadScoreFromBytes(Uint8Array(File(inputFile).readBytes()), null)
+    } catch (e: Throwable) {
+        System.err.println("Cannot read $inputFile: ${e.message}")
+        exitProcess(1)
+    }
+
+    printScore(score)
+    renderSvg(score, "${File(inputFile).nameWithoutExtension}.svg")
+}
+
+fun printScore(score: Score) {
+    val firstBar = score.masterBars[0]
+    println("Title:  ${score.title}")
+    println("Artist: ${score.artist}")
+    println("Tempo:  ${score.tempo.toInt()} BPM")
+    println(
+        "Bars:   ${score.masterBars.length.toInt()}, " +
+            "starting in ${firstBar.timeSignatureNumerator.toInt()}/${firstBar.timeSignatureDenominator.toInt()}"
+    )
+    println("Tracks: ${score.tracks.length.toInt()}")
+    for (track in score.tracks) {
+        val instrument = if (track.isPercussion) "percussion" else "MIDI program ${track.playbackInfo.program.toInt()}"
+        println("  ${track.index.toInt() + 1}. ${track.name} ($instrument)")
+        for (staff in track.staves) {
+            println("     staff ${staff.index.toInt() + 1}: ${describeStaff(staff)}")
+        }
+    }
+}
+
+fun describeStaff(staff: Staff): String {
+    val notations = mutableListOf<String>()
+    if (staff.showStandardNotation) {
+        notations.add(if (staff.isPercussion) "drum notation" else "standard notation")
+    }
+    if (staff.showTablature && staff.isStringed) {
+        notations.add("tablature with ${staff.tuning.length.toInt()} strings")
+    }
+    return notations.joinToString(" and ")
+}
+
+fun renderSvg(score: Score, outputFile: String) {
+    val settings = Settings()
+    settings.core.engine = "svg"
+    settings.core.enableLazyLoading = false
+
+    val renderer = ScoreRenderer(settings)
+    renderer.width = 1200.0
+
+    val chunks = mutableListOf<RenderFinishedEventArgs>()
+    renderer.partialRenderFinished.on { chunk -> chunks.add(chunk) }
+    renderer.renderFinished.on { result ->
+        val musicFontSize = settings.display.resources.engravingSettings.musicFontSize
+        File(outputFile).writeText(stitchSvg(chunks, result.totalWidth, result.totalHeight, musicFontSize))
+        println("Wrote $outputFile (${result.totalWidth.toInt()}x${result.totalHeight.toInt()} pixels, ${chunks.size} chunks)")
+    }
+    renderer.error.on { error -> System.err.println("Rendering failed: ${error.message}") }
+
+    renderer.renderScore(score, DoubleList(0.0), null)
+}
+
+const val MUSIC_FONT_URL = "https://cdn.jsdelivr.net/npm/@coderline/alphatab@latest/dist/font/Bravura.woff2"
+
+fun stitchSvg(chunks: List<RenderFinishedEventArgs>, width: Double, height: Double, musicFontSize: Double): String {
+    val parts = chunks.joinToString("\n") { chunk ->
+        "<g transform=\"translate(${chunk.x} ${chunk.y})\">${chunk.renderResult}</g>"
+    }
+    return """
+        |<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height">
+        |<style>
+        |@font-face { font-family: 'alphaTab'; src: url('$MUSIC_FONT_URL') format('woff2'); }
+        |.at { font-family: 'alphaTab'; font-size: ${musicFontSize}px; }
+        |text { dominant-baseline: alphabetic; white-space: pre; }
+        |</style>
+        |<rect width="100%" height="100%" fill="white" />
+        |$parts
+        |</svg>
+        """.trimMargin()
+}
+```
+
+`settings.gradle.kts` and `build.gradle.kts` are unchanged since [Set up the project](set-up-the-project).
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [SVG output](/docs/features/render/svg-output) and [Choosing a backend](/docs/features/render/choosing-a-backend) compare the render engines.
+- [Lazy loading](/docs/features/interact/lazy-loading) explains how an app draws only the visible chunks.
+- [Page layout](/docs/features/render/page-layout) and [Horizontal layout](/docs/features/render/horizontal-layout) change how the systems are arranged.
+- [`ScoreRenderer`](/docs/reference/types/rendering/scorerenderer), [`core.engine`](/docs/reference/settings/core/engine) and [`core.enableLazyLoading`](/docs/reference/settings/core/enablelazyloading) in the reference.
