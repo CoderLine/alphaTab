@@ -17,7 +17,7 @@ internal sealed partial class MauiUiFacade
 
     private AudioFocusHandler? _audioFocus;
 
-    internal AudioFocusHandler AudioFocus =>
+    private AudioFocusHandler AudioFocus =>
         _audioFocus ??= new AudioFocusHandler(Application.Context, () => Api.Pause(), () => Api.Play())
         {
             IsEnabled = _handleAudioFocus

@@ -30,6 +30,9 @@ public sealed class AlphaTabWinUIView : UserControl
 {
     private const double KeyboardLineStep = 48;
 
+    /// <summary>The selecting pointer of a hold gesture, whose events carry no pointer id.</summary>
+    private const uint HoldingPointer = uint.MaxValue;
+
     private readonly ScrollView _scroll;
     private readonly Canvas _content;
     private readonly Canvas _cursorLayer;
@@ -516,7 +519,7 @@ public sealed class AlphaTabWinUIView : UserControl
         StopScrolling();
         var p = e.GetPosition(_content);
         surface.PointerDown(p.X * _scale, p.Y * _scale);
-        _selectingPointer = uint.MaxValue;
+        _selectingPointer = HoldingPointer;
         e.Handled = true;
     }
 
@@ -524,7 +527,7 @@ public sealed class AlphaTabWinUIView : UserControl
     protected override void OnPointerMoved(PointerRoutedEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_isHolding && _selectingPointer == uint.MaxValue && _surface != null)
+        if (_isHolding && _selectingPointer == HoldingPointer && _surface != null)
         {
             var (x, y) = ContentPosition(e);
             _surface.PointerMove(x, y);
@@ -535,7 +538,7 @@ public sealed class AlphaTabWinUIView : UserControl
     protected override void OnPointerReleased(PointerRoutedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_isHolding && _selectingPointer == uint.MaxValue)
+        if (_isHolding && _selectingPointer == HoldingPointer)
         {
             var (x, y) = ContentPosition(e);
             EndSelection(x, y);

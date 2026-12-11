@@ -334,12 +334,6 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         return true;
     }
 
-    /// <inheritdoc />
-    public override bool PerformClick()
-    {
-        return base.PerformClick();
-    }
-
     private void Tap(MotionEvent e)
     {
         var surface = _unsubscribe.Count > 0 ? _surface : null;

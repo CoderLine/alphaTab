@@ -45,9 +45,6 @@ public partial class AlphaTabViewHandler : ViewHandler<IAlphaTabView, PlatformVi
     {
     }
 
-    /// <summary>The engine shown by the platform view, <c>null</c> while there is none.</summary>
-    internal AlphaTabApi? DisplayedApi => _api;
-
     /// <summary>Shows the engine of the view.</summary>
     public static void MapApi(AlphaTabViewHandler handler, IAlphaTabView view)
     {
