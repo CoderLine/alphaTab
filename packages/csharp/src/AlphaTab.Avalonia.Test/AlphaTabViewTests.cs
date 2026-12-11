@@ -67,6 +67,28 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
+    public void TheScoreIsLaidOutBetweenThePadding()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var view = new AlphaTabView
+            {
+                Settings = SilentSettings(), Padding = new Thickness(10), Source = new AlphaTabSource.Tex(LongTex)
+            };
+            var window = ShowWindow(view, 800, 400);
+            HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
+            WaitForPartials(view.Api!);
+            HeadlessSession.PumpFor(200);
+
+            var scrollViewer = view.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.AreEqual(scrollViewer.Viewport.Width - 20, view.Api!.Renderer.Width, 1);
+            Assert.IsTrue(scrollViewer.Extent.Width <= scrollViewer.Viewport.Width + 0.5,
+                $"no horizontal scrolling: extent {scrollViewer.Extent}, viewport {scrollViewer.Viewport}");
+            window.Close();
+        });
+    }
+
+    [TestMethod]
     public void ClosingTheWindowDestroysTheOwnedEngine()
     {
         HeadlessSession.Run(() =>

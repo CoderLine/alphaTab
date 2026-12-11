@@ -284,6 +284,21 @@ public class WpfControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
+    public void ScoreIsLaidOutBetweenThePadding()
+    {
+        var control = CreateControl(TestScores.Tex);
+        control.Padding = new Thickness(10);
+        Show(control, 700, 300);
+        WaitForPartials(control);
+        Ui.PumpWpfFor(200);
+        var scrollViewer = (ScrollViewer)control.Template.FindName("PART_ScrollViewer", control);
+        Assert.IsLessThanOrEqualTo(scrollViewer.ViewportWidth + 0.5, scrollViewer.ExtentWidth,
+            $"no horizontal scrolling: extent {scrollViewer.ExtentWidth}, viewport {scrollViewer.ViewportWidth}");
+        Assert.AreEqual(scrollViewer.ViewportWidth, control.Api!.Renderer.Width, 1, "the viewport excludes the padding");
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
     public void RecreatedControlsOfAnEngineLoadItsSourceOnce()
     {
         var api = WpfControl.CreateApi(ControlDefaults.CreateSettings());

@@ -509,8 +509,9 @@ public class AlphaTabView : TemplatedControl
             _view = view;
         }
 
-        public int ViewportWidth => (int)Math.Round(_viewport.Width * Scale);
-        public int ViewportHeight => (int)Math.Round(_viewport.Height * Scale);
+        // the padding scrolls with the score: the score is laid out to fit between it
+        public int ViewportWidth => Math.Max(0, (int)Math.Round((_viewport.Width - Padding.Left - Padding.Right) * Scale));
+        public int ViewportHeight => Math.Max(0, (int)Math.Round((_viewport.Height - Padding.Top - Padding.Bottom) * Scale));
         public int ScrollX => (int)Math.Round(_offset.X * Scale);
         public int ScrollY => (int)Math.Round(_offset.Y * Scale);
         public int ContentLeft => (int)Math.Round((_offset.X - _viewport.X) * Scale);
@@ -518,6 +519,9 @@ public class AlphaTabView : TemplatedControl
 
         /// <summary>Device pixels per device independent pixel.</summary>
         public double Scale { get; set; } = 1;
+
+        /// <summary>The space between the scrollable area and the score: the margin of the presenter.</summary>
+        private Thickness Padding => _view._presenter?.Margin ?? default;
 
         public void Update(Rect viewport, Vector offset)
         {
