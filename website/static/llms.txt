@@ -7,6 +7,8 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 ## Introduction
 
 - [Introduction](https://alphatab.net/docs/introduction): overview of alphaTab, its four internal modules, and the three supported platforms.
+- [How alphaTab works](https://alphatab.net/docs/how-alphatab-works): The mental model behind alphaTab — the API object, settings, the render and player pipeline with its events, the data model, playback, ticks and threads.
+- [Glossary](https://alphatab.net/docs/glossary): Music notation, playback and alphaTab terms explained for developers, with the alphaTab type or property behind each term.
 - [Platforms and packages](https://alphatab.net/docs/platforms): the alphaTab packages for Web, .NET and Kotlin, what each one contains, and where it runs.
 - [Documentation style guide](https://alphatab.net/docs/style-guide): voice, structure, and code-sample rules every doc page follows.
 - [Contributing](https://alphatab.net/docs/contributing): how to contribute code, docs, and bug reports.
@@ -190,10 +192,18 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 
 ## Tutorials
 
-- [Tutorials overview](https://alphatab.net/docs/tutorials): guided walkthroughs for building a full alphaTab UI on each platform.
+- [Start here](https://alphatab.net/docs/tutorials): Learning paths through alphaTab by goal — a music sheet player, rendering without a UI, writing alphaTex and building scores in code — with what to know first and how long each takes.
 - [Tutorial (Web)](https://alphatab.net/docs/tutorial-web/introduction): step-by-step web app tutorial from setup to playback.
 - [Tutorial (.NET)](https://alphatab.net/docs/tutorial-net/introduction): step-by-step cross-platform .NET tutorial with Avalonia, from setup to playback.
 - [Tutorial (Android)](https://alphatab.net/docs/tutorial-android/introduction): step-by-step Android app tutorial from setup to playback.
+- [Write music in alphaTex](https://alphatab.net/docs/tutorial/alphatex/introduction): what alphaTex is, when to write music as text instead of loading a file, and the short song you write in this tutorial.
+- [alphaTex: Write your first notes](https://alphatab.net/docs/tutorial/alphatex/first-notes): write a bar of notes in alphaTex, either as pitches such as C4 for any instrument or as fret.string for guitar tablature.
+- [alphaTex: Add rhythm](https://alphatab.net/docs/tutorial/alphatex/rhythm): give alphaTex notes their length with durations, dots, rests and ties, and use the current duration that carries over from note to note.
+- [alphaTex: Bars, time signature and tempo](https://alphatab.net/docs/tutorial/alphatex/bars-and-time-signatures): split alphaTex music into bars with the pipe, set the time signature and the tempo, and find mistakes with the diagnostics alphaTab reports.
+- [alphaTex: Chords and voices](https://alphatab.net/docs/tutorial/alphatex/chords-and-voices): play several notes at once with chords in parentheses, and write two independent rhythms on one staff with voices.
+- [alphaTex: Song information and tracks](https://alphatab.net/docs/tutorial/alphatex/song-information-and-tracks): give an alphaTex song a title and artist, and add a second track with its own instrument and a tablature staff.
+- [alphaTex: Effects and dynamics](https://alphatab.net/docs/tutorial/alphatex/effects-and-dynamics): add dynamics, staccato and accents, and hammer-ons, slides, bends and vibrato to guitar notes, with properties in curly braces.
+- [alphaTex: Use alphaTex in your app](https://alphatab.net/docs/tutorial/alphatex/use-it-in-your-app): load alphaTex into alphaTab on the web, in .NET and on Android, render every track, and find the reference and editor tooling.
 
 ## Formats
 

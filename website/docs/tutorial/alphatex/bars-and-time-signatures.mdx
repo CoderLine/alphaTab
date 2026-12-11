@@ -1,0 +1,87 @@
+---
+title: Bars, time signature and tempo
+sidebar_position: 4
+description: Split alphaTex music into bars with the pipe, set the time signature and the tempo, and find mistakes with the diagnostics alphaTab reports.
+keywords:
+  - alphaTab
+  - alphaTex
+  - tutorial
+  - bar
+  - time signature
+  - tempo
+  - diagnostics
+---
+
+import { AlphaTexLivePreview } from '@site/src/components/AlphaTexLivePreview';
+
+In this step you write a short waltz of four bars in 3/4 time at a slower tempo.
+
+You learn:
+
+- how `|` separates bars;
+- how the metadata tags `\ts` and `\tempo` set the time signature and the tempo;
+- what happens when a bar has too many or too few counts, and how alphaTab reports mistakes.
+
+## Bars
+
+A [bar](/docs/glossary#bar) (or measure) is a group of counts; the music sheet draws a vertical line after each one. In alphaTex a `|` ends a bar. Line breaks have no meaning, so put one bar per line or several on a line, whichever reads better to you.
+
+## Time signature and tempo
+
+The [time signature](/docs/glossary#time-signature) says how many counts a bar has and which note gets one count. 4/4 has four quarter notes per bar and is what alphaTab uses when you do not set one. A waltz has three quarters per bar: 3/4.
+
+A [tempo](/docs/glossary#tempo) is the speed in counts (beats per minute). alphaTab plays at 120 when you do not set one.
+
+Both are set with a metadata tag: a backslash, a name and its arguments. `\ts (3 4)` sets 3/4 time, `\tempo 90` sets 90 beats per minute. Write them at the start of the bar where they take effect; they stay in effect for the following bars until you change them.
+
+<AlphaTexLivePreview showCode={false} initialTex={`\\tempo 90
+\\ts (3 4)
+:4 C4 E4 G4 |
+C5.2 G4.4 |
+E4 C4 E4 |
+C4.2 {d}`} />
+
+The last bar is a dotted half note, which lasts the three counts of a 3/4 bar.
+
+To change the time signature later in the song, write the tag at the start of that bar, for example `| \ts (4 4) :4 C4 D4 E4 F4`. A metadata tag always starts a new bar, so write tags before the notes of their bar, never after them.
+
+## Bars that do not add up
+
+alphaTex does not check that the notes of a bar fill it. A bar with too many counts is drawn with all its notes, and the player still gives the bar only the length of its time signature, so the extra notes sound together with the start of the next bar. A bar with too few counts is drawn shorter and plays silence for the missing counts.
+
+Count the durations of every bar against its time signature. When the music sheet looks wider or narrower than you expect, a bar usually does not add up.
+
+## Mistakes in the text
+
+When alphaTab cannot read the text, it stops and reports diagnostics: each has a code such as `AT205`, the line and column, and a message. The editors on these pages list them under the text box. In an app, the [`error`](/docs/reference/api/error) event carries them.
+
+Add `C4 {xyz}` at the end of the text in the waltz editor: alphaTab reports `AT205` (unrecognized property `xyz`). The [troubleshooting page](/docs/alphatex/troubleshooting) explains every code and shows a fix for the most common ones.
+
+## Try it
+
+The second bar below has one count too many for 3/4 time. Fix it so the half note G4 and one quarter fill the bar.
+
+<AlphaTexLivePreview showCode={false} initialTex={`\\ts (3 4)
+:4 C4 E4 G4 |
+:2 G4 :4 E4 F4 |
+C4.2 {d}`} />
+
+<details>
+<summary>Solution</summary>
+
+Remove one of the two quarters in bar 2. alphaTab reported nothing for the extra count; only the wider bar and the overlap you hear in playback show it.
+
+```plain title="Solution"
+\ts (3 4)
+:4 C4 E4 G4 |
+:2 G4 :4 E4 |
+C4.2 {d}
+```
+
+</details>
+
+## Go further
+
+- [`\ts`](/docs/alphatex/bar-metadata#ts) and [`\tempo`](/docs/alphatex/bar-metadata#tempo): all arguments, including a tempo label and a tempo change in the middle of a bar.
+- [Bar metadata](/docs/alphatex/bar-metadata): repeats, key signatures, clefs and the other tags of a bar.
+- [Troubleshooting](/docs/alphatex/troubleshooting): every diagnostic code.

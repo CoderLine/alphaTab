@@ -1,0 +1,172 @@
+---
+title: Use alphaTex in your app
+sidebar_position: 8
+description: Load the alphaTex you wrote into alphaTab on the web, in .NET and on Android, render every track, and find the reference and editor tooling for alphaTex.
+keywords:
+  - alphaTab
+  - alphaTex
+  - tutorial
+  - api.tex
+  - AlphaTabSource
+  - language server
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+In this step you load the song of this tutorial into an app instead of the editor on these pages.
+
+You learn:
+
+- how to pass alphaTex text to alphaTab on each platform;
+- how to render all tracks instead of the first one;
+- where to look things up when you write more alphaTex.
+
+## Load alphaTex text
+
+alphaTab reads alphaTex from a string, the same text you typed into the editors. Each platform has one call or property for it. The examples below assume an app that already shows a music sheet; the [player tutorial](/docs/tutorial/player/what-you-build) builds one from scratch.
+
+Without a track choice alphaTab renders only the first track of a song, so the examples ask for both tracks.
+
+<Tabs groupId="platform">
+<TabItem value="js" label="Web">
+
+`api.tex(text, tracks)` parses the text and renders it. The second argument lists the indexes of the tracks to render.
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const tex = `
+\\title "First Steps"
+\\artist "alphaTab tutorial"
+\\tempo 100
+\\track "Piano" { instrument acousticgrandpiano }
+:4 C4 {dy mf} E4 G4 E4 |
+F4 A4 :2 G4 |
+:8 E4 {st} F4 {st} :4 G4 C5 {ac} G4 |
+(C4 E4 G4).1 {dy f}
+\\track "Bass" { instrument electricbassfinger }
+\\staff {tabs}
+:2 3.3 3.3 |
+1.4 3.4 |
+3.4 :4 3.4 {sl} 5.4 |
+:1 3.3
+`;
+
+const element = document.getElementById('alphaTab');
+const api = new alphaTab.AlphaTabApi(element, {});
+api.tex(tex, [0, 1]);
+```
+
+In a JavaScript string, a backslash starts an escape sequence, so every `\` of alphaTex is written as `\\`. Text that comes from a file, a text field or a server needs no escaping.
+
+To keep the alphaTex in the HTML instead, put it inside the element and enable the setting [`core.tex`](/docs/reference/settings/core/tex); alphaTab then reads the element's text. [Load alphaTex inline](/docs/features/import-load/load-alphatex-inline) shows both ways.
+
+</TabItem>
+<TabItem value="net" label=".NET (Avalonia)">
+
+`AlphaTabSource.Tex(text)` is a source for the `Source` property of the control, like a file URI. `TrackSelection.All` renders every track.
+
+```xml title="MainWindow.axaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:alphaTab="using:AlphaTab.Avalonia"
+        x:Class="ScoreViewer.MainWindow"
+        Title="First Steps" Width="1000" Height="700">
+    <alphaTab:AlphaTabView x:Name="Score" />
+</Window>
+```
+
+```csharp title="MainWindow.axaml.cs"
+using AlphaTab;
+using Avalonia.Controls;
+
+namespace ScoreViewer;
+
+public partial class MainWindow : Window
+{
+    private const string Tex = """
+        \title "First Steps"
+        \artist "alphaTab tutorial"
+        \tempo 100
+        \track "Piano" { instrument acousticgrandpiano }
+        :4 C4 {dy mf} E4 G4 E4 |
+        F4 A4 :2 G4 |
+        :8 E4 {st} F4 {st} :4 G4 C5 {ac} G4 |
+        (C4 E4 G4).1 {dy f}
+        \track "Bass" { instrument electricbassfinger }
+        \staff {tabs}
+        :2 3.3 3.3 |
+        1.4 3.4 |
+        3.4 :4 3.4 {sl} 5.4 |
+        :1 3.3
+        """;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Score.Source = new AlphaTabSource.Tex(Tex);
+        Score.TrackSelection = TrackSelection.All;
+    }
+}
+```
+
+A raw string literal (`"""`) keeps the backslashes of alphaTex as they are. The engine behind the control also has `Tex(text, tracks)`, for code that talks to the engine directly; see [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks).
+
+</TabItem>
+<TabItem value="kotlin" label="Android (Compose)">
+
+`AlphaTabSource.Tex(text)` is a source for the `AlphaTab` composable, like an asset. `TrackSelection.All` renders every track.
+
+```kotlin title="SongScreen.kt"
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.TrackSelection
+import alphaTab.compose.rememberAlphaTabState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+private val TEX = """
+    \title "First Steps"
+    \artist "alphaTab tutorial"
+    \tempo 100
+    \track "Piano" { instrument acousticgrandpiano }
+    :4 C4 {dy mf} E4 G4 E4 |
+    F4 A4 :2 G4 |
+    :8 E4 {st} F4 {st} :4 G4 C5 {ac} G4 |
+    (C4 E4 G4).1 {dy f}
+    \track "Bass" { instrument electricbassfinger }
+    \staff {tabs}
+    :2 3.3 3.3 |
+    1.4 3.4 |
+    3.4 :4 3.4 {sl} 5.4 |
+    :1 3.3
+""".trimIndent()
+
+@Composable
+fun SongScreen() {
+    val state = rememberAlphaTabState()
+    AlphaTab(
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        source = AlphaTabSource.Tex(TEX),
+        tracks = TrackSelection.All,
+    )
+}
+```
+
+A raw string (`"""`) keeps the backslashes of alphaTex as they are. A new `AlphaTabSource.Tex` with other text loads it, so a text field bound to the source gives you a live preview like the editors on these pages.
+
+</TabItem>
+</Tabs>
+
+alphaTex that has errors does not load. alphaTab reports the diagnostics of the [mistakes in the text](./bars-and-time-signatures#mistakes-in-the-text) through the [`error`](/docs/reference/api/error) event, so subscribe to it while you write. For tests or a server without any UI, [`ScoreLoader.loadAlphaTex`](/docs/features/import-load/direct-importer-use) returns the song as a `Score` object, and the [alphaTex importer](/docs/alphatex/importer) gives you every diagnostic with its position.
+
+## Where to continue
+
+- [Language syntax](/docs/alphatex/syntax): the vocabulary of alphaTex, such as metadata tag, property and argument, and the rules for comments and strings.
+- [Document structure](/docs/alphatex/document-structure): how bars, beats, notes, tracks, staves and voices fit together.
+- The reference of every [metadata tag](/docs/alphatex/score-metadata) and [property](/docs/alphatex/note-properties), with a live example for each.
+- [Language server](/docs/alphatex/lsp) and [Monaco editor](/docs/alphatex/monaco): code completion, hover help and error markers for alphaTex in any editor that speaks the Language Server Protocol and in a Monaco editor on your web page.
+- [Export to alphaTex](/docs/features/export/export-to-alphatex): turn any song alphaTab loads into alphaTex text.
