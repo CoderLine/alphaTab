@@ -14,16 +14,6 @@ concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # web-dist artifact and cache content; the artifact root is packages/
-  WEB_DIST_PATHS: |
-    packages/alphatab/dist
-    packages/lsp/dist
-    packages/monaco/dist
-    packages/webpack/dist
-    packages/vite/dist
-    packages/react/dist
-
 jobs:
   changes:
     name: Detect changes
@@ -35,9 +25,7 @@ jobs:
       lint_workspaces: ${{ steps.changes.outputs.lint_workspaces }}
       web: ${{ steps.changes.outputs.web }}
       website: ${{ steps.changes.outputs.website }}
-      test_web_source: ${{ steps.changes.outputs.test_web_source }}
       web_source_tests: ${{ steps.changes.outputs.web_source_tests }}
-      test_web_dist: ${{ steps.changes.outputs.test_web_dist }}
       web_dist_tests: ${{ steps.changes.outputs.web_dist_tests }}
       dotnet: ${{ steps.changes.outputs.dotnet }}
       kotlin: ${{ steps.changes.outputs.kotlin }}
@@ -60,19 +48,15 @@ jobs:
       WORKSPACES: ${{ needs.changes.outputs.lint_workspaces }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - id: prepare
+        uses: ./.github/actions/prepare
         with:
-          node-version: 'lts/*'
-          cache: ${{ needs.changes.outputs.lint_workspaces != '' && 'npm' || '' }}
-      - run: npm ci $WORKSPACES --include-workspace-root
-        if: env.WORKSPACES != ''
-      - id: generate
-        run: npm run generate-typescript
-        if: env.WORKSPACES != ''
+          workspaces: ${{ needs.changes.outputs.lint_workspaces }}
+          generate: ${{ needs.changes.outputs.lint_workspaces != '' }}
       - run: npm run lint $WORKSPACES --if-present -- --reporter=github
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && env.WORKSPACES != '' }}
       - run: npm run typecheck $WORKSPACES --if-present
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && env.WORKSPACES != '' }}
       - run: node --test 'scripts/*.test.mts'
         if: ${{ !cancelled() && needs.changes.outputs.core == 'true' }}
       - run: node --test '.github/scripts/*.test.mjs'
@@ -109,288 +93,26 @@ jobs:
             packages/alphatab/test-data/**/*.new.png
             packages/alphatab/test-data/**/*.diff.png
 
-  build_kotlin:
-    name: Build and Test Kotlin
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/~web.yml
+    with:
+      source_tests: ${{ needs.changes.outputs.web_source_tests }}
+      dist_tests: ${{ needs.changes.outputs.web_dist_tests }}
+      website: ${{ needs.changes.outputs.website == 'true' }}
+
+  kotlin:
     needs: changes
     if: needs.changes.outputs.kotlin == 'true'
-    runs-on: ubuntu-latest
+    uses: ./.github/workflows/~kotlin.yml
     permissions:
       contents: read
       checks: write
-    env:
-      KOTLIN_AOT_CACHE: ${{ github.workspace }}/packages/kotlin/src/.gradle/kotlin-daemon.aot
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-      - uses: actions/setup-java@v6.3.0
-        id: java
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-      # writes the Gradle caches only on the default branch; pull requests restore those
-      - uses: gradle/actions/setup-gradle@v6
-      # the cache only fits the exact JDK build and compiler class path; a mismatch is ignored with a warning
-      - id: kotlin-aot
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ env.KOTLIN_AOT_CACHE }}
-          key: kotlin-aot-${{ runner.os }}-${{ steps.java.outputs.version }}-${{ hashFiles('packages/kotlin/src/gradle/libs.versions.toml') }}
-      # JDK AOT cache (JEP 483/515) of the Kotlin compiler JVM. It does not cover classes loaded by Gradle's class
-      # loaders, so on CI the compiler runs in its own Kotlin daemon; the project's gradle.properties keeps in-process.
-      # Pull requests use a restored cache; other events record a missing one.
-      # the daemon fails to start on an empty argument, e.g. from a trailing space in the jvmargs
-      - run: |
-          printf '%s\n' 'kotlin.compiler.execution.strategy=daemon' "kotlin.daemon.jvmargs=$JVM_ARGS" \
-            >> "$GRADLE_USER_HOME/gradle.properties"
-        env:
-          JVM_ARGS: >-
-            ${{ steps.kotlin-aot.outputs.cache-hit == 'true' && format('-Xmx2048M -XX:AOTCache={0}', env.KOTLIN_AOT_CACHE)
-            || github.event_name != 'pull_request' && format('-Xmx2048M -XX:AOTCacheOutput={0}', env.KOTLIN_AOT_CACHE)
-            || '-Xmx2048M' }}
-      - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/kotlin --include-workspace-root
-      - run: npm run build-kotlin
-      - run: npm run test-kotlin
-        id: test
-      # writes the recorded cache synchronously while the Kotlin daemon still runs (it ends with the Gradle daemon)
-      - run: jcmd org.jetbrains.kotlin.daemon.KotlinCompileDaemon AOT.end_recording
-        if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
-      - uses: actions/cache/save@v6
-        if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
-        with:
-          path: ${{ env.KOTLIN_AOT_CACHE }}
-          key: ${{ steps.kotlin-aot.outputs.cache-primary-key }}
-      - uses: dorny/test-reporter@v3
-        if: ${{ !cancelled() }}
-        with:
-          name: Kotlin Tests
-          path: 'packages/kotlin/**/build/test-results/**/*.xml'
-          reporter: java-junit
-      - uses: actions/upload-artifact@v7
-        if: ${{ failure() && steps.test.conclusion == 'failure' }}
-        with:
-          name: test-results-kotlin
-          path: |
-            packages/alphatab/test-data/**/*.new.png
-            packages/alphatab/test-data/**/*.diff.png
-      - run: ./packages/kotlin/src/gradlew --stop
-
-  build_web:
-    name: Build Web
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    outputs:
-      dist_cache_hit: ${{ steps.dist-cache.outputs.cache-hit }}
-      dist_cache_key: ${{ steps.dist-cache.outputs.cache-primary-key }}
-    steps:
-      - uses: actions/checkout@v7
-      # keyed on the checked-out sources, before anything is generated or installed; a cached dist
-      # passed the published types check of the script version in its key (check_published_types saves it)
-      - id: dist-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ env.WEB_DIST_PATHS }}
-          # one indentation level throughout, so the folded scalar joins the lines with spaces
-          key: >-
-            web-dist-${{ runner.os }}-${{ hashFiles(
-            'packages/alphatab/src/**', 'packages/lsp/src/**', 'packages/monaco/src/**',
-            'packages/webpack/src/**', 'packages/vite/src/**', 'packages/react/src/**',
-            'packages/alphatex/src/**', 'packages/tooling/src/**', 'packages/transpiler/src/**',
-            'scripts/check-published-types.mts',
-            'packages/alphatab/font/**', 'packages/alphatab/bundler/**', 'packages/alphatab/scripts/**',
-            'packages/*/vite.config.ts', 'packages/*/package.json', 'packages/*/tsconfig.json',
-            'tsconfig.base.json', 'package.json', 'package-lock.json',
-            '!**/node_modules/**', '!**/test-data/**', '!**/test/**'
-            ) }}
-      - uses: actions/setup-node@v7
-        if: steps.dist-cache.outputs.cache-hit != 'true'
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-      - if: steps.dist-cache.outputs.cache-hit != 'true'
-        run: >
-          npm ci --include-workspace-root
-          -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
-          -w packages/lsp -w packages/monaco -w packages/webpack -w packages/vite -w packages/react
-      - if: steps.dist-cache.outputs.cache-hit != 'true'
-        run: npm run build-web
-      - if: steps.dist-cache.outputs.cache-hit != 'true'
-        run: npm run build-language-server
-      - if: steps.dist-cache.outputs.cache-hit != 'true'
-        run: npm run build-monaco
-      - if: steps.dist-cache.outputs.cache-hit != 'true'
-        run: npm run build -w packages/react
-      - uses: actions/upload-artifact@v7
-        with:
-          name: web-dist
-          path: ${{ env.WEB_DIST_PATHS }}
-          if-no-files-found: error
-          retention-days: 1
-
-  # a separate job, so the jobs consuming web-dist do not wait for this check
-  check_published_types:
-    name: Check Published Types
-    needs: [changes, build_web]
-    if: needs.changes.outputs.web == 'true' && needs.build_web.outputs.dist_cache_hit != 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-      # packing runs the prepack scripts of the workspaces
-      - run: >
-          npm ci --include-workspace-root
-          -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
-          -w packages/lsp -w packages/monaco -w packages/webpack -w packages/vite -w packages/react
-      - uses: actions/download-artifact@v8
-        with:
-          name: web-dist
-          path: packages
-      - run: node scripts/check-published-types.mts
-      - uses: actions/cache/save@v6
-        if: github.event_name != 'pull_request'
-        with:
-          path: ${{ env.WEB_DIST_PATHS }}
-          key: ${{ needs.build_web.outputs.dist_cache_key }}
-
-  # the legs, the areas selecting them and whether they need web-dist are webTestLegs in scripts/ci-areas.mts
-  test_web_source:
-    name: Test Web (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.test_web_source == 'true'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.web_source_tests) }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-      - run: npm ci $WORKSPACES --include-workspace-root
-        env:
-          WORKSPACES: ${{ matrix.install }}
-      - run: npm run generate-typescript
-      - run: npm run build $WORKSPACES
-        if: matrix.build != ''
-        env:
-          WORKSPACES: ${{ matrix.build }}
-      - id: test
-        run: npm run test-web $WORKSPACES
-        env:
-          WORKSPACES: ${{ matrix.test }}
-      - uses: actions/upload-artifact@v7
-        if: ${{ failure() && steps.test.conclusion == 'failure' }}
-        with:
-          name: test-results-web-${{ matrix.id }}
-          path: |
-            packages/alphatab/test-data/**/*.new.png
-            packages/alphatab/test-data/**/*.diff.png
-
-  test_web_dist:
-    name: Test Web (${{ matrix.name }})
-    needs: [changes, build_web]
-    if: needs.changes.outputs.test_web_dist == 'true'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.web_dist_tests) }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-      - run: npm ci $WORKSPACES --include-workspace-root
-        env:
-          WORKSPACES: ${{ matrix.install }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: web-dist
-          path: packages
-      - run: npm run generate-typescript
-      - id: test
-        run: npm run test-web $WORKSPACES
-        env:
-          WORKSPACES: ${{ matrix.test }}
-      - uses: actions/upload-artifact@v7
-        if: ${{ failure() && steps.test.conclusion == 'failure' }}
-        with:
-          name: test-results-web-${{ matrix.id }}
-          path: |
-            packages/alphatab/test-data/**/*.new.png
-            packages/alphatab/test-data/**/*.diff.png
-
-  website:
-    name: Build Website
-    needs: [changes, build_web]
-    if: needs.changes.outputs.website == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-      # own key: the core jobs' npm cache holds no Docusaurus packages
-      - id: npm-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.npm
-          key: npm-website-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: npm-website-${{ runner.os }}-
-      - run: npm ci --include-workspace-root -w website -w packages/ui
-      - uses: actions/download-artifact@v8
-        with:
-          name: web-dist
-          path: packages
-      # npm ci recreates node_modules, so the build caches are restored after it
-      - id: docusaurus-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            website/.docusaurus
-            website/node_modules/.cache
-          key: docusaurus-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: docusaurus-${{ runner.os }}-
-      - id: generate
-        run: npm run generate-alphatabdoc -w website
-      - run: npm run lint -w website
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
-      - run: npm run typecheck -w website
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
-      # the reference docs are generated above; --ignore-scripts skips the prebuild generation
-      - id: build
-        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
-        run: npm run build -w website --ignore-scripts
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && steps.npm-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' }}
-        with:
-          path: ~/.npm
-          key: ${{ steps.npm-cache.outputs.cache-primary-key }}
-      - uses: actions/cache/save@v6
-        if: ${{ steps.build.outcome == 'success' && steps.docusaurus-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' }}
-        with:
-          path: |
-            website/.docusaurus
-            website/node_modules/.cache
-          key: ${{ steps.docusaurus-cache.outputs.cache-primary-key }}
-      - uses: actions/upload-artifact@v7
-        if: steps.build.outcome == 'success'
-        with:
-          name: website
-          path: website/build
-          if-no-files-found: error
-          retention-days: 3
 
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, build_csharp, build_kotlin, build_web, check_published_types, test_web_source, test_web_dist, website]
+    needs: [changes, lint, build_csharp, web, kotlin]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:

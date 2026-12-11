@@ -1,0 +1,69 @@
+# Builds and tests the Kotlin packages (the JVM core and the Android library).
+on:
+  workflow_call:
+
+jobs:
+  kotlin:
+    name: Build and Test Kotlin
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # the test report of dorny/test-reporter
+      checks: write
+    env:
+      KOTLIN_AOT_CACHE: ${{ github.workspace }}/packages/kotlin/src/.gradle/kotlin-daemon.aot
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          workspaces: -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/kotlin
+      - uses: actions/setup-java@v6.3.0
+        id: java
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      # writes the Gradle caches only on the default branch; pull requests restore those
+      - uses: gradle/actions/setup-gradle@v6
+      # the cache only fits the exact JDK build and compiler class path; a mismatch is ignored with a warning
+      - id: kotlin-aot
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.KOTLIN_AOT_CACHE }}
+          key: kotlin-aot-${{ runner.os }}-${{ steps.java.outputs.version }}-${{ hashFiles('packages/kotlin/src/gradle/libs.versions.toml') }}
+      # JDK AOT cache (JEP 483/515) of the Kotlin compiler JVM. It does not cover classes loaded by Gradle's class
+      # loaders, so on CI the compiler runs in its own Kotlin daemon; the project's gradle.properties keeps in-process.
+      # Pull requests use a restored cache; other events record a missing one.
+      # the daemon fails to start on an empty argument, e.g. from a trailing space in the jvmargs
+      - run: |
+          printf '%s\n' 'kotlin.compiler.execution.strategy=daemon' "kotlin.daemon.jvmargs=$JVM_ARGS" \
+            >> "$GRADLE_USER_HOME/gradle.properties"
+        env:
+          JVM_ARGS: >-
+            ${{ steps.kotlin-aot.outputs.cache-hit == 'true' && format('-Xmx2048M -XX:AOTCache={0}', env.KOTLIN_AOT_CACHE)
+            || github.event_name != 'pull_request' && format('-Xmx2048M -XX:AOTCacheOutput={0}', env.KOTLIN_AOT_CACHE)
+            || '-Xmx2048M' }}
+      - run: npm run build-kotlin
+      - run: npm run test-kotlin
+        id: test
+      # writes the recorded cache synchronously while the Kotlin daemon still runs (it ends with the Gradle daemon)
+      - run: jcmd org.jetbrains.kotlin.daemon.KotlinCompileDaemon AOT.end_recording
+        if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      - uses: actions/cache/save@v6
+        if: steps.kotlin-aot.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ env.KOTLIN_AOT_CACHE }}
+          key: ${{ steps.kotlin-aot.outputs.cache-primary-key }}
+      - uses: dorny/test-reporter@v3
+        if: ${{ !cancelled() }}
+        with:
+          name: Kotlin Tests
+          path: 'packages/kotlin/**/build/test-results/**/*.xml'
+          reporter: java-junit
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-kotlin
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+      - run: ./packages/kotlin/src/gradlew --stop
