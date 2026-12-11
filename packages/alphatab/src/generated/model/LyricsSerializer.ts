@@ -3,15 +3,15 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Lyrics } from "@coderline/alphatab/model/Lyrics";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class LyricsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["startbar", "voice", "text"]);
+    private static readonly _fields: RecordFields = new RecordFields(['startbar', 'voice', 'text']);
     public static read(obj: Lyrics, reader: IObjectReader): void {
         reader.readRecord(LyricsSerializer._fields, (id, k, r) => {
             switch (id) {

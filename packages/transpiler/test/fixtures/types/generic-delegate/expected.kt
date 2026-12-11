@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -43,12 +44,8 @@ import alphaTab.core.*
  * Exercises that type arguments are threaded through to the emitted
  * delegate reference (e.g. Predicate<T> -> Predicate<T>, not Predicate).
  */
-@OptIn(kotlin.contracts.ExperimentalContracts::class)
-@kotlin.ExperimentalUnsignedTypes
 public typealias Predicate = (value: T) -> Boolean
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class GenericDelegate
 {
     /**

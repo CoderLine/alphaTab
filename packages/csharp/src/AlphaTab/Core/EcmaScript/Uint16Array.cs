@@ -12,6 +12,8 @@ internal class Uint16Array : IEnumerable<ushort>
 
     public double Length => _data.Count;
 
+    internal int IntLength => _data.Count;
+
     public Uint16Array(double size)
     {
         _data = new ArraySegment<ushort>(new ushort[(int)size]);
@@ -19,7 +21,7 @@ internal class Uint16Array : IEnumerable<ushort>
 
     public Uint16Array(IEnumerable<double> list)
     {
-        _data = new ArraySegment<ushort>(list.Select(i => (ushort)i).ToArray());
+        _data = new ArraySegment<ushort>(list.Select(i => unchecked((ushort)(long)i)).ToArray());
     }
 
     private Uint16Array(ArraySegment<ushort> data)
@@ -32,7 +34,32 @@ internal class Uint16Array : IEnumerable<ushort>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _data.Array![_data.Offset + (int)index];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => _data.Array![_data.Offset + (int)index] = (ushort)value;
+        set => _data.Array![_data.Offset + (int)index] = unchecked((ushort)(long)value);
+    }
+
+    internal double this[int index]
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _data.Array![_data.Offset + index];
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        set => _data.Array![_data.Offset + index] = unchecked((ushort)(long)value);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ushort GetAt(int index)
+    {
+        return _data.Array![_data.Offset + index];
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetAt(int index, ushort value)
+    {
+        _data.Array![_data.Offset + index] = value;
+    }
+
+    internal Span<ushort> AsSpan()
+    {
+        return _data.AsSpan();
     }
 
     public void Fill(double value)
@@ -43,7 +70,7 @@ internal class Uint16Array : IEnumerable<ushort>
         }
         else
         {
-            var v = (ushort)value;
+            var v = unchecked((ushort)(long)value);
             for (var i = 0; i < _data.Count; i++)
             {
                 _data.Array![_data.Offset + i] = v;

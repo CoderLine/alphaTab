@@ -1,10 +1,10 @@
-import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
-import { findTag, JsDocTag } from '../jsDocTags';
+import { findTag, getTagComment, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef } from '../TransformerHelpers';
 import { AlphaTabCore, TsBuiltin } from '../typeRegistry';
+import * as ts from '../typescript';
 import { makeParameter } from './Members';
 
 export let _recordCreation = 0;
@@ -14,18 +14,34 @@ export function visitObjectLiteralExpression(
     parent: cs.Node,
     expression: ts.ObjectLiteralExpression
 ) {
-    let type = state.context.typeChecker.getContextualType(expression);
-    let isRecord = type?.symbol?.declarations?.some(d => state.context.isRecord(d)) || _recordCreation > 0;
+    let type = state.context.types.getContextualType(expression);
+    if (type) {
+        // `cond ? { a: 1 } : null` targets `R | null`; the literal creates an R
+        const nonNullable = state.context.types.getNonNullableType(type);
+        if (nonNullable !== type && !state.context.types.isUnionType(nonNullable)) {
+            type = nonNullable;
+        }
+    }
+    let isRecord =
+        state.context.types
+            .getDeclarations(state.context.types.getSymbolOfType(type))
+            ?.some(d => state.context.isRecord(d)) || _recordCreation > 0;
     const isDiscriminatedUnion =
-        type?.symbol?.declarations?.some(d => state.context.isDiscriminatedUnion(d)) ||
-        type?.aliasSymbol?.declarations?.some(d => state.context.isDiscriminatedUnion(d));
+        state.context.types
+            .getDeclarations(state.context.types.getSymbolOfType(type))
+            ?.some(d => state.context.isDiscriminatedUnion(d)) ||
+        state.context.types
+            .getDeclarations(state.context.types.getAliasSymbol(type))
+            ?.some(d => state.context.isDiscriminatedUnion(d));
 
     if (isDiscriminatedUnion) {
         return visitDiscriminatedUnionCreate(state, parent, expression);
     }
 
     const isBuiltinRecord = (t: ts.Type | undefined | null) =>
-        t?.aliasSymbol?.name === TsBuiltin.Record || t?.getNonNullableType()?.aliasSymbol?.name === TsBuiltin.Record;
+        state.context.types.getAliasSymbol(t ?? undefined)?.name === TsBuiltin.Record ||
+        (!!t &&
+            state.context.types.getAliasSymbol(state.context.types.getNonNullableType(t))?.name === TsBuiltin.Record);
 
     if (isBuiltinRecord(type)) {
         return visitBuiltinRecordLiteralExpression(state, parent, expression, type!);
@@ -38,21 +54,31 @@ export function visitObjectLiteralExpression(
             ts.isBinaryExpression(expression.parent) &&
             expression.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
         ) {
-            const propertyType = state.context.typeChecker.getNonNullableType(
-                state.context.typeChecker.getTypeAtLocation(expression.parent.left)
+            const propertyType = state.context.types.getNonNullableType(
+                state.context.types.getTypeAtLocation(expression.parent.left)
             );
-            if (!propertyType.isUnion() && propertyType.symbol?.declarations?.some(d => state.context.isRecord(d))) {
+            if (
+                !state.context.types.isUnionType(propertyType) &&
+                state.context.types
+                    .getDeclarations(state.context.types.getSymbolOfType(propertyType))
+                    ?.some(d => state.context.isRecord(d))
+            ) {
                 isRecord = true;
                 type = propertyType;
             }
         } else {
             const returnStatement = ts.findAncestor(expression, t => t.kind === ts.SyntaxKind.ReturnStatement);
             if (returnStatement) {
-                const returnType = state.context.typeChecker.getNonNullableType(
-                    state.context.typeChecker.getContextualType((returnStatement as ts.ReturnStatement).expression!) ??
-                        state.context.typeChecker.getTypeAtLocation((returnStatement as ts.ReturnStatement).expression!)
+                const returnType = state.context.types.getNonNullableType(
+                    state.context.types.getContextualType((returnStatement as ts.ReturnStatement).expression!) ??
+                        state.context.types.getTypeAtLocation((returnStatement as ts.ReturnStatement).expression!)
                 );
-                if (!returnType.isUnion() && returnType.symbol?.declarations?.some(d => state.context.isRecord(d))) {
+                if (
+                    !state.context.types.isUnionType(returnType) &&
+                    state.context.types
+                        .getDeclarations(state.context.types.getSymbolOfType(returnType))
+                        ?.some(d => state.context.isRecord(d))
+                ) {
                     isRecord = true;
                     type = returnType;
                 }
@@ -104,8 +130,10 @@ export function visitObjectLiteralExpression(
         }
 
         if (
-            type?.aliasSymbol?.name === TsBuiltin.Record ||
-            type?.getNonNullableType()?.aliasSymbol?.name === TsBuiltin.Record
+            state.context.types.getAliasSymbol(type)?.name === TsBuiltin.Record ||
+            (!!type &&
+                state.context.types.getAliasSymbol(state.context.types.getNonNullableType(type))?.name ===
+                    TsBuiltin.Record)
         ) {
             const exprs = newObject.arguments;
             newObject.arguments = [];
@@ -129,10 +157,18 @@ export function visitObjectLiteralExpression(
                     type: cs.PrimitiveType.String
                 } as cs.PrimitiveTypeNode);
 
-                const typeArgs = type!.aliasTypeArguments ?? type?.getNonNullableType()?.aliasTypeArguments;
+                const typeArgs =
+                    state.context.types.getAliasTypeArguments(type!) ??
+                    state.context.types.getAliasTypeArguments(state.context.types.getNonNullableType(type!));
 
                 csTupleType.types.push(
-                    createLazyTypeRef(state.context, csTupleType, expression, typeArgs![1], typeArgs![1]!.symbol)
+                    createLazyTypeRef(
+                        state.context,
+                        csTupleType,
+                        expression,
+                        typeArgs![1],
+                        state.context.types.getSymbolOfType(typeArgs![1]!)
+                    )
                 );
 
                 newTupleExpr.arguments.push({
@@ -204,7 +240,7 @@ export function visitObjectLiteralExpression(
                 returnType: {} as cs.TypeNode
             } as cs.LambdaExpression;
 
-            const signature = state.context.typeChecker.getSignatureFromDeclaration(p);
+            const signature = state.context.types.getSignatureFromDeclaration(p);
             if (!signature) {
                 state.context.addNodeDiagnostics(
                     lambda,
@@ -213,7 +249,7 @@ export function visitObjectLiteralExpression(
                 );
                 lambda.returnType = csf.primitiveType(lambda, cs.PrimitiveType.Void);
             } else {
-                const returnType = signature.getReturnType();
+                const returnType = state.context.types.getReturnTypeOfSignature(signature);
                 lambda.returnType = createLazyTypeRef(state.context, lambda, p.type ?? p, returnType);
             }
 
@@ -249,8 +285,11 @@ export function visitBuiltinRecordLiteralExpression(
     expression: ts.ObjectLiteralExpression,
     type: ts.Type
 ): cs.Expression {
-    const effectiveType = type.aliasSymbol?.name === TsBuiltin.Record ? type : type.getNonNullableType();
-    const typeArgs = (effectiveType as ts.TypeReference).aliasTypeArguments;
+    const effectiveType =
+        state.context.types.getAliasSymbol(type)?.name === TsBuiltin.Record
+            ? type
+            : state.context.types.getNonNullableType(type);
+    const typeArgs = state.context.types.getAliasTypeArguments(effectiveType as ts.TypeReference);
 
     const dummy = { parent, tsNode: expression, nodeType: cs.SyntaxKind.NewExpression } as cs.Node;
     const keyTypeNode = typeArgs?.[0]
@@ -315,12 +354,15 @@ export function visitDiscriminatedUnionCreate(
     parent: cs.Node,
     expression: ts.ObjectLiteralExpression
 ) {
-    const unionType = state.context.typeChecker.getContextualType(expression)! as ts.UnionType;
+    const unionType = state.context.types.getContextualType(expression)! as ts.UnionType;
 
     // find concrete type within unionType with which the expression matches
 
-    const tag = findTag(unionType.aliasSymbol!.declarations![0], JsDocTag.discriminated)!;
-    const values = (tag.comment as string).split(' ');
+    const tag = findTag(
+        state.context.types.getDeclarations(state.context.types.getAliasSymbol(unionType)!)![0],
+        JsDocTag.discriminated
+    )!;
+    const values = getTagComment(tag)!.split(' ');
     const discriminatorField = values[0];
 
     const discriminatorProp = expression.properties.find(
@@ -331,15 +373,15 @@ export function visitDiscriminatedUnionCreate(
         ? discriminatorProp.initializer.text
         : undefined;
 
-    const matching = unionType.types.find(memberType => {
-        const prop = memberType.getProperty(discriminatorField);
+    const matching = state.context.types.getConstituentTypes(unionType).find(memberType => {
+        const prop = state.context.types.getPropertyOfType(memberType, discriminatorField);
         if (!prop) {
             return false;
         }
-        const propType = state.context.typeChecker.getTypeOfSymbolAtLocation(prop, expression);
+        const propType = state.context.types.getTypeOfSymbolAtLocation(prop, expression);
         return (
             propType.flags & ts.TypeFlags.StringLiteral &&
-            (propType as ts.StringLiteralType).value === discriminatorValue
+            state.context.types.getLiteralValue(propType as ts.StringLiteralType) === discriminatorValue
         );
     });
 

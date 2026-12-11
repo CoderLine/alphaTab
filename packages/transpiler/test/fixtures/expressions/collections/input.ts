@@ -25,3 +25,17 @@ export class Collections {
         return m.get(key) ?? 0;
     }
 }
+
+/**
+ * `new Array(n)` creates n elements.
+ * @public
+ */
+export class SizedArrays {
+    public filled(n: number): number[] {
+        return new Array<number>(n).fill(1);
+    }
+
+    public literalSize(): number[] {
+        return new Array<number>(31).fill(40);
+    }
+}

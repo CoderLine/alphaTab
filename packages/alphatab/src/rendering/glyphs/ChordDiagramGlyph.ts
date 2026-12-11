@@ -97,7 +97,7 @@ export class ChordDiagramGlyph extends EffectGlyph {
 
         canvas.font = res.elementFonts.get(NotationElement.ChordDiagramFretboardNumbers)!;
         canvas.textBaseline = TextBaseline.Middle;
-        for (let i: number = 0; i < this._chord.strings.length; i++) {
+        for (let i = 0; i < this._chord.strings.length; i++) {
             const x: number = cx + i * stringSpacing;
             const y: number = cy + this._fretRow / 2;
             let fret: number = this._chord.strings[this._chord.strings.length - i - 1];
@@ -112,7 +112,7 @@ export class ChordDiagramGlyph extends EffectGlyph {
         }
 
         cy += this._fretRow;
-        for (let i: number = 0; i < this._chord.strings.length; i++) {
+        for (let i = 0; i < this._chord.strings.length; i++) {
             const x: number = cx + i * stringSpacing;
             canvas.fillRect(x, cy, lineWidth, fretSpacing * ChordDiagramGlyph._frets + 1);
         }
@@ -130,7 +130,7 @@ export class ChordDiagramGlyph extends EffectGlyph {
             );
         }
 
-        for (let i: number = 0; i <= ChordDiagramGlyph._frets; i++) {
+        for (let i = 0; i <= ChordDiagramGlyph._frets; i++) {
             const y: number = cy + i * fretSpacing;
             canvas.fillRect(cx, y, w, this.renderer.smuflMetrics.chordDiagramFretHeight);
         }
@@ -141,7 +141,7 @@ export class ChordDiagramGlyph extends EffectGlyph {
             barreLookup.set(barreFret - this._chord.firstFret, strings);
         }
 
-        for (let guitarString: number = 0; guitarString < this._chord.strings.length; guitarString++) {
+        for (let guitarString = 0; guitarString < this._chord.strings.length; guitarString++) {
             let fret: number = this._chord.strings[guitarString];
             if (fret > 0) {
                 fret -= this._chord.firstFret;

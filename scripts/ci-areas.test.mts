@@ -23,6 +23,8 @@ function only(...areas: Area[]) {
 }
 
 const existing = [
+    'packages/alphasynth',
+    'packages/alphasynth-bench',
     'packages/alphatab',
     'packages/alphatex',
     'packages/csharp',
@@ -78,6 +80,11 @@ describe('areasOf', () => {
     it('alphaTab core change', () => {
         assert.deepEqual(areasOf(['packages/alphatab/src/model/Score.ts']), only('core'));
         assert.deepEqual(areasOf(['packages/transpiler/src/TranspilerBase.ts']), only('core'));
+    });
+
+    it('alphaSynth change is core', () => {
+        assert.deepEqual(areasOf(['packages/alphasynth/src/core/synthesis/Voice.ts']), only('core'));
+        assert.deepEqual(areasOf(['packages/alphasynth-bench/budgets.json']), only('core'));
     });
 
     it('root markdown changes nothing', () => {
@@ -192,22 +199,29 @@ describe('webJobs', () => {
 
     function jobsOf(files: string[]) {
         const jobs = webJobs(areasOf(files), withPlayer);
-        return { buildWeb: jobs.buildWeb, buildWebsite: jobs.buildWebsite, tests: jobs.tests.map(t => t.id) };
+        return {
+            buildWeb: jobs.buildWeb,
+            buildWebsite: jobs.buildWebsite,
+            sourceTests: jobs.sourceTests.map(t => t.id),
+            distTests: jobs.distTests.map(t => t.id)
+        };
     }
 
     it('core runs every leg and the website', () => {
         assert.deepEqual(jobsOf(['packages/alphatab/src/model/Score.ts']), {
             buildWeb: true,
             buildWebsite: true,
-            tests: ['alphatab', 'bundlers', 'editor']
+            sourceTests: ['alphatab', 'alphasynth', 'editor'],
+            distTests: ['bundlers']
         });
     });
 
-    it('web packages run every leg and the website', () => {
+    it('web packages run every leg but alphaSynth and the website', () => {
         assert.deepEqual(jobsOf(['packages/vite/src/a.ts']), {
             buildWeb: true,
             buildWebsite: true,
-            tests: ['alphatab', 'bundlers', 'editor']
+            sourceTests: ['alphatab', 'editor'],
+            distTests: ['bundlers']
         });
     });
 
@@ -215,7 +229,8 @@ describe('webJobs', () => {
         assert.deepEqual(jobsOf(['packages/ui/src/a.tsx']), {
             buildWeb: true,
             buildWebsite: true,
-            tests: ['editor']
+            sourceTests: ['editor'],
+            distTests: []
         });
     });
 
@@ -223,7 +238,8 @@ describe('webJobs', () => {
         assert.deepEqual(jobsOf(['packages/react/src/a.tsx']), {
             buildWeb: true,
             buildWebsite: true,
-            tests: ['editor']
+            sourceTests: ['editor'],
+            distTests: []
         });
     });
 
@@ -231,7 +247,8 @@ describe('webJobs', () => {
         assert.deepEqual(jobsOf(['packages/playground/src/a.ts']), {
             buildWeb: false,
             buildWebsite: false,
-            tests: []
+            sourceTests: [],
+            distTests: []
         });
     });
 
@@ -239,7 +256,8 @@ describe('webJobs', () => {
         assert.deepEqual(jobsOf(['packages/ui/src/a.tsx', 'packages/alphatab/src/a.ts']), {
             buildWeb: true,
             buildWebsite: true,
-            tests: ['alphatab', 'bundlers', 'editor']
+            sourceTests: ['alphatab', 'alphasynth', 'editor'],
+            distTests: ['bundlers']
         });
     });
 
@@ -247,7 +265,8 @@ describe('webJobs', () => {
         assert.deepEqual(jobsOf(['packages/playground/src/a.ts', 'website/docs/a.mdx']), {
             buildWeb: true,
             buildWebsite: true,
-            tests: []
+            sourceTests: [],
+            distTests: []
         });
     });
 
@@ -255,19 +274,41 @@ describe('webJobs', () => {
         assert.deepEqual(jobsOf(['packages/csharp/a.cs', 'packages/kotlin/a.kt', '.github/scripts/a.mjs']), {
             buildWeb: false,
             buildWebsite: false,
-            tests: []
+            sourceTests: [],
+            distTests: []
         });
     });
 
+    it('the alphaSynth leg runs the alphaSynth tests', () => {
+        const leg = webJobs(only('core'), existing).sourceTests.find(t => t.id === 'alphasynth')!;
+        assert.equal(leg.install, '-w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/alphasynth');
+        assert.equal(leg.test, '-w packages/alphasynth');
+    });
+
     it('legs carry workspace arguments for existing packages only', () => {
-        const editor = webJobs(only('player'), existing).tests[0];
+        const editor = webJobs(only('player'), existing).sourceTests[0];
         assert.equal(editor.name, 'Editor and Player');
         assert.equal(
             editor.install,
             '-w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling ' +
                 '-w packages/lsp -w packages/monaco'
         );
+        assert.equal(editor.build, '');
         assert.equal(editor.test, '-w packages/lsp -w packages/monaco');
+    });
+
+    it('the alphaTab leg builds the bundler plugins it imports by package name', () => {
+        const alphaTab = webJobs(only('core'), existing).sourceTests.find(t => t.id === 'alphatab')!;
+        assert.equal(alphaTab.build, '-w packages/vite -w packages/webpack');
+        for (const ws of ['packages/vite', 'packages/webpack']) {
+            assert.ok(alphaTab.install.includes(`-w ${ws}`), ws);
+        }
+    });
+
+    it('legs waiting for web-dist build nothing themselves', () => {
+        for (const leg of webJobs(allAreas(), withPlayer).distTests) {
+            assert.equal(leg.build, '', leg.id);
+        }
     });
 });
 

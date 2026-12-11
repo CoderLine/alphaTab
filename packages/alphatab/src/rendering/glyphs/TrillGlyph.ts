@@ -33,7 +33,7 @@ export class TrillGlyph extends GroupedEffectGlyph {
         const loops: number = Math.ceil((endX - lineStart) / step);
 
         const symbols: MusicFontSymbol[] = [MusicFontSymbol.OrnamentTrill];
-        for (let i: number = 0; i < loops; i++) {
+        for (let i = 0; i < loops; i++) {
             symbols.push(MusicFontSymbol.WiggleTrill);
         }
 

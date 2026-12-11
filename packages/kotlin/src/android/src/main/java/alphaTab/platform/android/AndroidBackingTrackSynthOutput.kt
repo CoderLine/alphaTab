@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.platform.android
 
 import alphaTab.EventEmitter
@@ -12,6 +14,7 @@ import alphaTab.synth.IBackingTrackSynthOutput
 import alphaTab.synth.ISynthOutputDevice
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaDataSource
 import android.media.MediaPlayer
@@ -20,10 +23,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 class AndroidBackingTrackSynthOutput(
     private val context: Context,
     private val synthInvoke: (action: (() -> Unit)) -> Unit
@@ -53,6 +53,20 @@ class AndroidBackingTrackSynthOutput(
 
     override val sampleRate: Double
         get() = PREFERRED_SAMPLE_RATE.toDouble()
+
+    /**
+     * Fired on the UI thread when the media played to its end, which the media time alone does
+     * not tell apart from a pause.
+     */
+    internal val mediaEnded: IEventEmitter = EventEmitter()
+
+    init {
+        _player.setOnCompletionListener {
+            synthInvoke {
+                (mediaEnded as EventEmitter).trigger()
+            }
+        }
+    }
 
     override val backingTrackDuration: Double
         get() = _player.duration.toDouble()
@@ -156,8 +170,6 @@ class AndroidBackingTrackSynthOutput(
     }
 }
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 internal class Uint8ArrayMediaDataSource(private val data: Uint8Array) : MediaDataSource() {
     override fun close() {
     }
@@ -184,4 +196,13 @@ internal class Uint8ArrayMediaDataSource(private val data: Uint8Array) : MediaDa
     override fun getSize(): Long {
         return data.length.toLong()
     }
+}
+
+internal class AndroidOutputDevice(val device: AudioDeviceInfo) : ISynthOutputDevice {
+    override val deviceId: String
+        get() = device.id.toString()
+    override val label: String
+        get() = device.productName.toString()
+    override val isDefault: Boolean
+        get() = false
 }

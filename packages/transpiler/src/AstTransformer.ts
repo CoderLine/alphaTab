@@ -1,15 +1,16 @@
 import path from 'node:path';
-import ts from 'typescript';
+import { fileNameToWrapperClassName } from './casing';
 import type EmitterContextBase from './EmitterContextBase';
 import { HandlerRegistry } from './HandlerRegistry';
 import * as cs from './ir/Ir';
-import { findAllTags, JsDocTag } from './jsDocTags';
+import { findAllTags, getTagComment, JsDocTag } from './jsDocTags';
+import { NumericConversion } from './numeric/NumericConversion';
 import { SmartCastLowering } from './passes/SmartCastLoweringPass';
 import { createLazyTypeRef } from './TransformerHelpers';
 import { removeExtension } from './transforms/ExprHelpers';
 import { visitTopLevelVariableStatement } from './transforms/Members';
 import { AlphaTabCore } from './typeRegistry';
-import { fileNameToWrapperClassName } from './casing';
+import * as ts from './typescript';
 
 export interface AttributeNames {
     testClassAttribute: string;
@@ -59,10 +60,7 @@ export default class AstTransformer {
         );
 
         const fileName = descriptor.buildFileName(
-            path.relative(
-                path.dirname(context.compilerOptions.configFilePath as string),
-                path.resolve(typeScript.fileName)
-            ),
+            context.layout.relativePath(typeScript.fileName),
             context,
             typeScript.fileName.includes('/test/')
         );
@@ -105,7 +103,11 @@ export default class AstTransformer {
         if (!visited?.tsNode) {
             return visited;
         }
-        return this.smartCastLowering.wrapToSmartCast(parent, visited, expression);
+        return NumericConversion.convertToSlot(
+            this,
+            this.smartCastLowering.wrapToSmartCast(parent, visited, expression),
+            expression
+        );
     }
 
     visitStatement(parent: cs.Node, s: ts.Statement): cs.Statement | null {
@@ -134,6 +136,8 @@ export default class AstTransformer {
         if (this.typeScriptFile.statements.length === 0) {
             return;
         }
+
+        this.context.types.prepareFile(this.typeScriptFile);
 
         switch (this.typeScriptFile.statements[0].kind) {
             case ts.SyntaxKind.ClassDeclaration:
@@ -182,8 +186,7 @@ export default class AstTransformer {
                     additionalNonExportDeclarations.push(s);
                 }
             } else if (ts.isVariableStatement(s) || ts.isFunctionDeclaration(s)) {
-                const isExport =
-                    'modifiers' in s && s.modifiers && !!s.modifiers.find(m => m.kind === ts.SyntaxKind.ExportKeyword);
+                const isExport = !!s.getModifiers()?.some(m => m.kind === ts.SyntaxKind.ExportKeyword);
                 if (isExport) {
                     additionalNestedExportDeclarations.push(s as ts.Declaration);
                 } else {
@@ -216,21 +219,7 @@ export default class AstTransformer {
                     }
                 }
             }
-            const folders: string[] = path
-                .dirname(
-                    path.relative(
-                        path.dirname(this.context.compilerOptions.configFilePath as string),
-                        path.resolve(this.typeScriptFile.fileName)
-                    )
-                )
-                .split(path.sep);
-            if (folders.length > 0 && (folders[0] === 'src' || folders[0] === 'test')) {
-                folders.shift();
-            }
-            const namespaceFolders = folders.filter(f => f !== '' && f !== '.');
-            this.csharpFile.namespace.namespace =
-                this.context.toNamespaceNameCase('alphaTab') +
-                namespaceFolders.map(f => `.${this.context.toNamespaceNameCase(f)}`).join('');
+            this.csharpFile.namespace.namespace = this.context.deriveNamespaceForFile(this.typeScriptFile.fileName);
 
             const ns = this.csharpFile.namespace as cs.Node;
             if (defaultExport) {
@@ -246,10 +235,7 @@ export default class AstTransformer {
             for (const d of additionalNonExportDeclarations) {
                 this._visitTopLevelDeclaration(d);
             }
-            this._visitGlobalsWrapper(
-                additionalNestedExportDeclarations,
-                additionalNestedNonExportsDeclarations
-            );
+            this._visitGlobalsWrapper(additionalNestedExportDeclarations, additionalNestedNonExportsDeclarations);
             for (const d of testClasses) {
                 this.visit(ns, d);
             }
@@ -290,18 +276,13 @@ export default class AstTransformer {
      * wrapper class is internal by default and promoted to public if any
      * member is `@public`.
      */
-    private _visitGlobalsWrapper(
-        exportDeclarations: ts.Declaration[],
-        nonExportDeclarations: ts.Declaration[]
-    ): void {
+    private _visitGlobalsWrapper(exportDeclarations: ts.Declaration[], nonExportDeclarations: ts.Declaration[]): void {
         if (exportDeclarations.length === 0 && nonExportDeclarations.length === 0) {
             return;
         }
 
         const targetTag = this.context.targetTag;
-        const allDecls = [...exportDeclarations, ...nonExportDeclarations].filter(
-            d => !shouldSkip(d, true, targetTag)
-        );
+        const allDecls = [...exportDeclarations, ...nonExportDeclarations].filter(d => !shouldSkip(d, true, targetTag));
         if (allDecls.length === 0) {
             return;
         }
@@ -370,11 +351,7 @@ export default class AstTransformer {
 }
 
 function _isDefaultExport(s: ts.NamedDeclaration, typeScriptFile: ts.SourceFile): boolean {
-    if (
-        'modifiers' in s &&
-        s.modifiers &&
-        (s.modifiers as ts.NodeArray<ts.Modifier>).find(m => m.kind === ts.SyntaxKind.DefaultKeyword)
-    ) {
+    if (s.getModifiers()?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword)) {
         return true;
     }
     const fileName = removeExtension(path.basename(typeScriptFile.fileName));
@@ -391,7 +368,7 @@ export function shouldSkip(node: ts.Node, checkComments: boolean, targetTag: str
     }
     const tags = findAllTags(node, JsDocTag.target);
     if (tags.length > 0) {
-        return !tags.find(t => t.comment === targetTag);
+        return !tags.find(t => getTagComment(t) === targetTag);
     }
     return false;
 }
@@ -402,7 +379,7 @@ function _validateCoreEntryExports(
     globalStatements: ts.Statement[]
 ): void {
     for (const x of globalExports) {
-        if (!x.name && x.exportClause) {
+        if (x.exportClause) {
             if (ts.isNamespaceExport(x.exportClause)) {
                 if (!x.moduleSpecifier) {
                     transformer.context.addTsNodeDiagnostics(
@@ -411,7 +388,7 @@ function _validateCoreEntryExports(
                         ts.DiagnosticCategory.Error
                     );
                 } else {
-                    const module = transformer.context.typeChecker.getSymbolAtLocation(x.moduleSpecifier);
+                    const module = transformer.context.types.getSymbolAtLocation(x.moduleSpecifier);
                     if (!module) {
                         transformer.context.addTsNodeDiagnostics(
                             x.exportClause,
@@ -423,8 +400,9 @@ function _validateCoreEntryExports(
             } else {
                 for (const e of x.exportClause.elements) {
                     const symbol =
-                        transformer.context.typeChecker.getTypeAtLocation(e.name)?.symbol ??
-                        transformer.context.typeChecker.getSymbolAtLocation(e.name);
+                        transformer.context.types.getSymbolOfType(
+                            transformer.context.types.getTypeAtLocation(e.name)
+                        ) ?? transformer.context.types.getSymbolAtLocation(e.name);
                     if (!symbol) {
                         transformer.context.addTsNodeDiagnostics(
                             e,
@@ -444,7 +422,9 @@ function _validateCoreEntryExports(
                 if (d.initializer && ts.isObjectLiteralExpression(d.initializer)) {
                     for (const p of d.initializer.properties) {
                         if (ts.isShorthandPropertyAssignment(p)) {
-                            const symbol = transformer.context.typeChecker.getTypeAtLocation(p.name)?.symbol;
+                            const symbol = transformer.context.types.getSymbolOfType(
+                                transformer.context.types.getTypeAtLocation(p.name)
+                            );
                             if (!symbol) {
                                 transformer.context.addTsNodeDiagnostics(
                                     p,

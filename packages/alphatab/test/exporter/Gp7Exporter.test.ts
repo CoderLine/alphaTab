@@ -80,12 +80,13 @@ describe('Gp7ExporterTest', () => {
 
     it('preserves independent note playback through Guitar Pro and alphaTex round trips', () => {
         const original = ScoreLoader.loadAlphaTex(
-            ':4 0.6 (1.6{velocity 80 velocitygain -6 playbackstartoffset 24 playbackendoffset 24 playbackduration 0.75} 0.5{velocity 0}) ' +
-                '3.6{velocity 80 velocitygain 2.75 playbackstartoffset -24 playbackendoffset -24 playbackduration 1.5} r'
+            ':4 0.6 (1.6{playbackVelocity 80 playbackVelocityGain -6 playbackStartOffset 24 playbackEndOffset 24 durationPercent 0.75} 0.5{playbackVelocity 67}) ' +
+                '3.6{playbackVelocity 80 playbackVelocityGain 2.75 playbackStartOffset -24 playbackEndOffset -24 durationPercent 1.5} r'
         );
-        const expected = [
+        const expected: number[][] = [
             [40, 0, 960, 95],
             [41, 984, 720, 56],
+            [45, 960, 960, 67],
             [43, 1896, 1440, 93]
         ];
         const imported = prepareImporterWithBytes(exportGp7(original)).readScore();
@@ -93,9 +94,12 @@ describe('Gp7ExporterTest', () => {
         const roundTripped = ScoreLoader.loadAlphaTex(new AlphaTexExporter().exportToString(fromGuitarPro));
         const handler = new FlatMidiEventGenerator();
         new MidiFileGenerator(roundTripped, null, handler).generate();
-        const actual = handler.midiEvents
-            .filter(e => e instanceof FlatNoteEvent)
-            .map(e => [e.key, e.tick, e.length, e.velocity]);
+        const actual: number[][] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                actual.push([event.key, event.tick, event.length, event.velocity]);
+            }
+        }
         expect(actual).toEqual(expected);
         expect(roundTripped.tracks[0].staves[0].bars[0].voices[0].beats[2].notes[0].playbackVelocityGain).toBe(2.75);
     });
@@ -971,9 +975,7 @@ describe('Gp7ExporterTest', () => {
         for (let i = 0; i < expected.tracks.length; i++) {
             const expectedTuning = expected.tracks[i].staves[0].stringTuning;
             const actualTuning = actual.tracks[i].staves[0].stringTuning;
-            expect(actualTuning.pitches.map(p => p.toString())).toEqual(
-                expectedTuning.pitches.map(p => p.toString())
-            );
+            expect(actualTuning.pitches.map(p => p.toString())).toEqual(expectedTuning.pitches.map(p => p.toString()));
         }
     });
 

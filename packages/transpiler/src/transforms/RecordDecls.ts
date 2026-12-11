@@ -1,18 +1,18 @@
-import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
-import { findTag, hasTag, JsDocTag } from '../jsDocTags';
+import { findTag, getTagComment, hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, getVisibility, shouldSkip, visitDocumentationAttributes } from '../TransformerHelpers';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
 import { visitDocumentation, visitTypeParameterDeclaration } from './Declarations';
 import { applyPropertyOverride } from './Members';
 
 export function visitRecordDeclaration(state: AstTransformer, node: ts.InterfaceDeclaration | ts.TypeAliasDeclaration) {
     let members: ts.TypeElement[] = [];
 
-    let baseClass: ts.ExpressionWithTypeArguments | undefined;
-    const interfaces: ts.ExpressionWithTypeArguments[] = [];
+    let baseClass: ts.HeritageClauseElement | undefined;
+    const interfaces: ts.HeritageClauseElement[] = [];
 
     if (ts.isInterfaceDeclaration(node)) {
         const named = new Map<string, ts.TypeElement>();
@@ -23,12 +23,11 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
             for (const c of node.heritageClauses) {
                 if (c.token === ts.SyntaxKind.ExtendsKeyword) {
                     for (const t of c.types) {
-                        const type = state.context.typeChecker.getTypeAtLocation(t);
-                        if (
-                            type.symbol.declarations &&
-                            type.symbol.declarations.length > 0 &&
-                            state.context.isRecord(type.symbol.declarations[0])
-                        ) {
+                        const type = state.context.types.getTypeAtLocation(t);
+                        const declarations = state.context.types.getDeclarations(
+                            state.context.types.getSymbolOfType(type)
+                        );
+                        if (declarations && declarations.length > 0 && state.context.isRecord(declarations[0])) {
                             baseClass = t;
                         } else {
                             interfaces.push(t);
@@ -99,18 +98,21 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
     csClass.interfaces.push(csf.typeReference(csClass, state.context.makeTypeName(AlphaTabCore.recordInterface)));
 
     if (!csClass.skipEmit) {
-        const allRecordMembers: ts.PropertySignature[] = [];
-        const ownRecordMembers: ts.PropertySignature[] = [];
-        const parentRecordMembers: ts.PropertySignature[] = [];
-        const interfaceSymbols = new Set(interfaces.map(i => state.context.typeChecker.getTypeAtLocation(i).symbol));
+        const allRecordMembers: ts.PropertySignatureDeclaration[] = [];
+        const ownRecordMembers: ts.PropertySignatureDeclaration[] = [];
+        const parentRecordMembers: ts.PropertySignatureDeclaration[] = [];
+        const interfaceSymbols = new Set(
+            interfaces.map(i => state.context.types.getSymbolOfType(state.context.types.getTypeAtLocation(i)))
+        );
         for (const m of members) {
-            if (ts.isPropertySignature(m)) {
-                const type = state.context.typeChecker.getTypeAtLocation(m);
-                const containedSymbol = state.context.typeChecker.getSymbolAtLocation(
-                    (m.parent as any).name ?? m.parent
-                )!;
+            if (ts.isPropertySignatureDeclaration(m)) {
+                const type = state.context.types.getTypeAtLocation(m);
+                const containedSymbol = state.context.types.getSymbolAtLocation((m.parent as any).name ?? m.parent)!;
                 allRecordMembers.push(m);
-                if (m.parent === node || (!state.context.isRecord(m.parent) && interfaceSymbols.has(containedSymbol))) {
+                if (
+                    m.parent === node ||
+                    (!state.context.isRecord(m.parent as ts.Declaration) && interfaceSymbols.has(containedSymbol))
+                ) {
                     const csProperty: cs.PropertyDeclaration = {
                         parent: csClass,
                         nodeType: cs.SyntaxKind.PropertyDeclaration,
@@ -168,7 +170,7 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
         };
 
         for (const p of allRecordMembers) {
-            const type = state.context.typeChecker.getTypeAtLocation(p);
+            const type = state.context.types.getTypeAtLocation(p);
             const csParameter: cs.ParameterDeclaration = {
                 nodeType: cs.SyntaxKind.ParameterDeclaration,
                 name: (p.name as ts.Identifier).text,
@@ -178,7 +180,7 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
                 params: false,
                 isOptional: false
             };
-            if (p.questionToken !== undefined) {
+            if (p.postfixToken?.kind === ts.SyntaxKind.QuestionToken) {
                 csParameter.isOptional = true;
                 csParameter.initializer = {
                     parent: csParameter,
@@ -232,12 +234,12 @@ export function visitRecordDeclaration(state: AstTransformer, node: ts.Interface
 
 export function visitDiscriminatedUnion(state: AstTransformer, node: ts.TypeAliasDeclaration) {
     const tag = findTag(node, JsDocTag.discriminated)!;
-    const values = (tag.comment as string).split(' ');
+    const values = getTagComment(tag)!.split(' ');
     const discriminatorField = values[0];
     const discriminatorValuePrefix = values[1];
 
-    const unionType = state.context.typeChecker.getTypeAtLocation(node.type);
-    if (!unionType.isUnion()) {
+    const unionType = state.context.types.getTypeAtLocation(node.type);
+    if (!state.context.types.isUnionType(unionType)) {
         state.context.addTsNodeDiagnostics(
             node,
             `Discriminated union must be a union type`,
@@ -247,26 +249,26 @@ export function visitDiscriminatedUnion(state: AstTransformer, node: ts.TypeAlia
     }
 
     // Create base interface
-    const baseInterface = createDiscriminatedUnionBaseInterface(state, node, discriminatorField);
+    const baseInterface = createDiscriminatedUnionBaseInterface(state, node, discriminatorField, unionType);
     state.csharpFile.namespace.declarations.push(baseInterface);
     state.context.symbols.register(baseInterface);
 
     const typeNamePrefix = baseInterface.name.startsWith('I') ? baseInterface.name.substring(1) : baseInterface.name;
 
     // Create classes for each union member
-    for (const memberType of unionType.types) {
-        const properties = state.context.typeChecker.getPropertiesOfType(memberType);
+    for (const memberType of state.context.types.getConstituentTypes(unionType)) {
+        const properties = state.context.types.getPropertiesOfType(memberType);
         const discriminatorProp = properties.find(p => p.name === discriminatorField);
         if (!discriminatorProp) {
             continue;
         }
 
-        const discriminatorType = state.context.typeChecker.getTypeOfSymbolAtLocation(discriminatorProp, node);
-        if (!discriminatorType.isStringLiteral()) {
+        const discriminatorType = state.context.types.getTypeOfSymbolAtLocation(discriminatorProp, node);
+        if (!state.context.types.isStringLiteralType(discriminatorType)) {
             continue;
         }
 
-        const discriminatorValue = discriminatorType.value;
+        const discriminatorValue = state.context.types.getLiteralValue(discriminatorType);
 
         // Compute class name
         const suffix = discriminatorValue.startsWith(discriminatorValuePrefix)
@@ -312,11 +314,11 @@ export function createDiscriminatedUnionClass(
             members: [],
             skipEmit: shouldSkip(node, false, state.context.targetTag),
             partial: false,
-            tsSymbol: memberType.symbol,
+            tsSymbol: state.context.types.getSymbolOfType(memberType),
             hasVirtualMembersOrSubClasses: false,
             isRecord: true
         },
-        memberType.symbol.declarations![0]
+        state.context.types.getDeclarations(state.context.types.getSymbolOfType(memberType))![0]
     );
 
     // Add interface implementation
@@ -332,7 +334,7 @@ export function createDiscriminatedUnionClass(
         isOverride: false,
         isAbstract: false,
         isStatic: false,
-        type: createLazyTypeRef(state.context, null, node.type, state.context.typeChecker.getStringType()),
+        type: createLazyTypeRef(state.context, null, node.type, state.context.types.getStringType()),
         initializer: csf.stringLiteral(null!, discriminatorValue),
         getAccessor: {
             keyword: 'get'
@@ -348,10 +350,10 @@ export function createDiscriminatedUnionClass(
     csClass.members.push(discProp);
 
     // Add other properties
-    const properties = state.context.typeChecker.getPropertiesOfType(memberType);
+    const properties = state.context.types.getPropertiesOfType(memberType);
     const otherProperties = properties.filter(p => p.name !== discriminatorField);
     for (const prop of otherProperties) {
-        const propType = state.context.typeChecker.getTypeOfSymbolAtLocation(prop, node);
+        const propType = state.context.types.getTypeOfSymbolAtLocation(prop, node);
 
         // Create property
         const csProperty: cs.PropertyDeclaration = {
@@ -364,7 +366,7 @@ export function createDiscriminatedUnionClass(
             isAbstract: false,
             isStatic: false,
             type: createLazyTypeRef(state.context, null, node.type, propType),
-            tsNode: prop.valueDeclaration ?? prop.declarations![0],
+            tsNode: state.context.types.getValueDeclaration(prop) ?? state.context.types.getDeclarations(prop)![0],
             getAccessor: {
                 keyword: 'get'
             } as cs.PropertyAccessorDeclaration,
@@ -382,7 +384,8 @@ export function createDiscriminatedUnionClass(
 export function createDiscriminatedUnionBaseInterface(
     state: AstTransformer,
     node: ts.TypeAliasDeclaration,
-    discriminatorField: string
+    discriminatorField: string,
+    unionType: ts.UnionType
 ) {
     const baseInterface: cs.InterfaceDeclaration = {
         visibility: getVisibility(state.context, node),
@@ -413,7 +416,7 @@ export function createDiscriminatedUnionBaseInterface(
         isOverride: false,
         isAbstract: false,
         isStatic: false,
-        type: createLazyTypeRef(state.context, null, node.type, state.context.typeChecker.getStringType()),
+        type: createLazyTypeRef(state.context, null, node.type, state.context.types.getStringType()),
         tsNode: node,
         getAccessor: {
             keyword: 'get'
@@ -425,7 +428,65 @@ export function createDiscriminatedUnionBaseInterface(
     };
 
     baseInterface.members.push(discriminatorProperty);
+
+    // Fields every variant declares with the same type are accessible on the union in TS,
+    // so they become members of the base interface too.
+    for (const prop of _commonUnionProperties(state, node, unionType, discriminatorField)) {
+        baseInterface.members.push({
+            visibility: cs.Visibility.Public,
+            name: state.context.toPropertyNameCase(prop.name),
+            nodeType: cs.SyntaxKind.PropertyDeclaration,
+            parent: baseInterface,
+            isVirtual: false,
+            isOverride: false,
+            isAbstract: false,
+            isStatic: false,
+            type: createLazyTypeRef(
+                state.context,
+                null,
+                node.type,
+                state.context.types.getTypeOfSymbolAtLocation(prop, node)
+            ),
+            tsNode: state.context.types.getValueDeclaration(prop) ?? state.context.types.getDeclarations(prop)![0],
+            getAccessor: {
+                keyword: 'get'
+            } as cs.PropertyAccessorDeclaration,
+            setAccessor: {
+                keyword: 'set'
+            } as cs.PropertyAccessorDeclaration,
+            skipEmit: false
+        } as cs.PropertyDeclaration);
+    }
+
     return baseInterface;
+}
+
+function _commonUnionProperties(
+    state: AstTransformer,
+    node: ts.TypeAliasDeclaration,
+    unionType: ts.UnionType,
+    discriminatorField: string
+): ts.Symbol[] {
+    const types = state.context.types;
+    const [first, ...others] = types.getConstituentTypes(unionType);
+    if (!first) {
+        return [];
+    }
+    const isOptional = (p: ts.Symbol) => (p.flags & ts.SymbolFlags.Optional) !== 0;
+    return types.getPropertiesOfType(first).filter(prop => {
+        if (prop.name === discriminatorField) {
+            return false;
+        }
+        const propType = types.getTypeOfSymbolAtLocation(prop, node);
+        return others.every(other => {
+            const otherProp = types.getPropertyOfType(other, prop.name);
+            return (
+                !!otherProp &&
+                isOptional(otherProp) === isOptional(prop) &&
+                types.getTypeOfSymbolAtLocation(otherProp, node) === propType
+            );
+        });
+    });
 }
 
 export function _collectMembers(
@@ -436,7 +497,9 @@ export function _collectMembers(
     const extendsClause = type.heritageClauses?.find(c => c.token === ts.SyntaxKind.ExtendsKeyword);
     if (extendsClause) {
         for (const t of extendsClause.types) {
-            const parentInterface = state.context.getType(t).symbol.declarations![0];
+            const parentInterface = state.context.types.getDeclarations(
+                state.context.types.getSymbolOfType(state.context.getType(t))
+            )![0];
             if (ts.isInterfaceDeclaration(parentInterface)) {
                 _collectMembers(state, members, parentInterface);
             }
@@ -444,8 +507,9 @@ export function _collectMembers(
     }
 
     for (const m of type.members) {
-        if (!members.has(m.name!.getText())) {
-            members.set(m.name!.getText(), m);
+        const name = (m as ts.NamedDeclaration).name!.getText();
+        if (!members.has(name)) {
+            members.set(name, m);
         }
     }
 }

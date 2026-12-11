@@ -15,13 +15,13 @@ namespace AlphaTab
         public double Baseline(System.Collections.Generic.IList<double> items)
         {
             double sum = 0;
-            for (double i = 0;i < items.Count;i++)
+            for (int i = 0;i < items.Count;i++)
             {
-                if (items[(int)(i)] < 0)
+                if (items[i] < 0)
                 {
                     continue;
                 }
-                sum += items[(int)(i)];
+                sum += items[i];
             }
             return sum;
         }
@@ -30,7 +30,7 @@ namespace AlphaTab
         public double NestedForOf(System.Collections.Generic.IList<double> outer, System.Collections.Generic.IList<double> inner)
         {
             double sum = 0;
-            for (double i = 0;i < outer.Count;i++)
+            for (int i = 0;i < outer.Count;i++)
             {
                 foreach (double v in inner)
                 {
@@ -38,7 +38,7 @@ namespace AlphaTab
                     {
                         continue;
                     }
-                    sum += outer[(int)(i)] + v;
+                    sum += outer[i] + v;
                 }
             }
             return sum;
@@ -48,7 +48,7 @@ namespace AlphaTab
         public double NestedWhile(System.Collections.Generic.IList<double> outer, double target)
         {
             double sum = 0;
-            for (double i = 0;i < outer.Count;i++)
+            for (int i = 0;i < outer.Count;i++)
             {
                 double j = 0;
                 while (j < outer.Count)
@@ -68,7 +68,7 @@ namespace AlphaTab
         public double NestedDoWhile(System.Collections.Generic.IList<double> outer)
         {
             double sum = 0;
-            for (double i = 0;i < outer.Count;i++)
+            for (int i = 0;i < outer.Count;i++)
             {
                 double j = 0;
                 do
@@ -89,15 +89,15 @@ namespace AlphaTab
         public double NestedCStyle(System.Collections.Generic.IList<double> outer, System.Collections.Generic.IList<double> inner)
         {
             double sum = 0;
-            for (double i = 0;i < outer.Count;i++)
+            for (int i = 0;i < outer.Count;i++)
             {
-                for (double j = 0;j < inner.Count;j++)
+                for (int j = 0;j < inner.Count;j++)
                 {
-                    if (inner[(int)(j)] < 0)
+                    if (inner[j] < 0)
                     {
                         continue;
                     }
-                    sum += outer[(int)(i)] + inner[(int)(j)];
+                    sum += outer[i] + inner[j];
                 }
             }
             return sum;
@@ -107,14 +107,14 @@ namespace AlphaTab
         public double ContinueInSwitch(System.Collections.Generic.IList<double> items)
         {
             double sum = 0;
-            for (double i = 0;i < items.Count;i++)
+            for (int i = 0;i < items.Count;i++)
             {
-                switch (items[(int)(i)])
+                switch (items[i])
                 {
                     case 0:
                         continue;
                     default:
-                        sum += items[(int)(i)];
+                        sum += items[i];
                         break;
                 }
             }
@@ -124,7 +124,7 @@ namespace AlphaTab
         
         public double BreakInNested(System.Collections.Generic.IList<double> outer, double target)
         {
-            for (double i = 0;i < outer.Count;i++)
+            for (int i = 0;i < outer.Count;i++)
             {
                 foreach (double v in outer)
                 {

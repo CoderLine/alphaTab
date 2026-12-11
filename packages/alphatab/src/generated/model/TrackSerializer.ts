@@ -3,23 +3,35 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Track } from "@coderline/alphatab/model/Track";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { Staff } from "@coderline/alphatab/model/Staff";
-import { StaffSerializer } from "@coderline/alphatab/generated/model/StaffSerializer";
-import { PlaybackInformationSerializer } from "@coderline/alphatab/generated/model/PlaybackInformationSerializer";
-import { Color } from "@coderline/alphatab/model/Color";
-import { InstrumentArticulation } from "@coderline/alphatab/model/InstrumentArticulation";
-import { InstrumentArticulationSerializer } from "@coderline/alphatab/generated/model/InstrumentArticulationSerializer";
-import { TrackStyle } from "@coderline/alphatab/model/Track";
-import { TrackStyleSerializer } from "@coderline/alphatab/generated/model/TrackStyleSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Track } from '@coderline/alphatab/model/Track';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { Staff } from '@coderline/alphatab/model/Staff';
+import { StaffSerializer } from '@coderline/alphatab/generated/model/StaffSerializer';
+import { PlaybackInformationSerializer } from '@coderline/alphatab/generated/model/PlaybackInformationSerializer';
+import { Color } from '@coderline/alphatab/model/Color';
+import { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
+import { InstrumentArticulationSerializer } from '@coderline/alphatab/generated/model/InstrumentArticulationSerializer';
+import { TrackStyle } from '@coderline/alphatab/model/Track';
+import { TrackStyleSerializer } from '@coderline/alphatab/generated/model/TrackStyleSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class TrackSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["staves", "playbackinfo", "color", "name", "isvisibleonmultitrack", "shortname", "defaultsystemslayout", "systemslayout", "linebreaks", "percussionarticulations", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'staves',
+        'playbackinfo',
+        'color',
+        'name',
+        'isvisibleonmultitrack',
+        'shortname',
+        'defaultsystemslayout',
+        'systemslayout',
+        'linebreaks',
+        'percussionarticulations',
+        'style'
+    ]);
     public static read(obj: Track, reader: IObjectReader): void {
         reader.readRecord(TrackSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -48,7 +60,7 @@ export class TrackSerializer {
                     obj.systemsLayout = r.readValue()! as number[];
                     return true;
                 case 8:
-                    for (const i of (r.readValue() as number[])) {
+                    for (const i of r.readValue() as number[]) {
                         obj.addLineBreaks(i);
                     }
                     return true;
@@ -58,8 +70,7 @@ export class TrackSerializer {
                 case 10:
                     if (r.isNullish()) {
                         obj.style = undefined;
-                    }
-                    else {
+                    } else {
                         obj.style = new TrackStyle();
                         TrackStyleSerializer.read(obj.style, r);
                     }

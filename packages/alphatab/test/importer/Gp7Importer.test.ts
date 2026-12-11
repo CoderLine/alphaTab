@@ -786,7 +786,7 @@ describe('Gp7ImporterTest', () => {
             (MidiUtils.QuarterTime * (3 / 1)) | 0
         ];
         const types: FermataType[] = [FermataType.Short, FermataType.Medium, FermataType.Long];
-        for (let i: number = 0; i < 3; i++) {
+        for (let i = 0; i < 3; i++) {
             const masterBar: MasterBar = score.masterBars[i];
             expect(masterBar.fermata!.size).toBe(5);
             for (const offset of offsets) {

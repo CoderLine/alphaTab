@@ -58,6 +58,129 @@ internal static class TestGlobals
     }
 }
 
+/// <summary>
+/// JS value semantics for expectations: every numeric type and enum is a number (double), and
+/// `toEqual` compares sequences and object properties recursively.
+/// </summary>
+internal static class ExpectValues
+{
+    public static bool TryNumber(object? value, out double number)
+    {
+        switch (value)
+        {
+            case double d:
+                number = d;
+                return true;
+            case Enum e:
+                number = Convert.ToDouble(e, System.Globalization.CultureInfo.InvariantCulture);
+                return true;
+            case byte or sbyte or short or ushort or int or uint or long or ulong or float or decimal:
+                number = Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
+                return true;
+            default:
+                number = 0;
+                return false;
+        }
+    }
+
+    public static object? Normalize(object? value)
+    {
+        return TryNumber(value, out var d) ? d : value;
+    }
+
+    public static bool Compare(object? actual, double expected, out int result)
+    {
+        if (TryNumber(actual, out var d))
+        {
+            result = d.CompareTo(expected);
+            return true;
+        }
+
+        result = 0;
+        return false;
+    }
+
+    public static void AssertDeepEqual(object? expected, object? actual, string? message, string path)
+    {
+        expected = Normalize(expected);
+        actual = Normalize(actual);
+        if (expected is null && actual is null)
+        {
+            return;
+        }
+
+        if (expected is null || actual is null)
+        {
+            Assert.Fail(message ?? $"{path}: expected {expected ?? "null"}, got {actual ?? "null"}");
+            return;
+        }
+
+        if (expected is string || actual is string || expected is double || actual is double)
+        {
+            Assert.AreEqual(expected, actual, message ?? path);
+            return;
+        }
+
+        if (expected is IEnumerable expectedSeq && actual is IEnumerable actualSeq)
+        {
+            var e = expectedSeq.GetEnumerator();
+            var a = actualSeq.GetEnumerator();
+            var i = 0;
+            while (true)
+            {
+                var eNext = e.MoveNext();
+                var aNext = a.MoveNext();
+                if (!eNext && !aNext)
+                {
+                    return;
+                }
+
+                if (eNext != aNext)
+                {
+                    Assert.Fail(message ?? $"{path}: sequence length mismatch at index {i}");
+                    return;
+                }
+
+                AssertDeepEqual(e.Current, a.Current, message, $"{path}[{i}]");
+                i++;
+            }
+        }
+
+        var expectedType = expected.GetType();
+        var actualType = actual.GetType();
+        if (expectedType == actualType)
+        {
+            Assert.AreEqual(expected, actual, message ?? path);
+            return;
+        }
+
+        // Structural comparison: walk expected's properties (e.g. an anonymous object from a
+        // TS object-literal `expect(x).toEqual({...})`) and match against the actual instance's
+        // properties case-insensitively (TS source uses camelCase, C# properties are PascalCase).
+        var expectedProps = expectedType.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        if (expectedProps.Length == 0)
+        {
+            Assert.AreEqual(expected, actual, message ?? path);
+            return;
+        }
+
+        foreach (var prop in expectedProps)
+        {
+            var actualProp = actualType.GetProperty(
+                prop.Name,
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase
+            );
+            if (actualProp is null)
+            {
+                Assert.Fail(message ?? $"{path}: property '{prop.Name}' not found on {actualType.Name}");
+                return;
+            }
+
+            AssertDeepEqual(prop.GetValue(expected), actualProp.GetValue(actual), message, $"{path}.{prop.Name}");
+        }
+    }
+}
+
 internal class NotExpector<T>
 {
     private readonly T? _actual;
@@ -71,17 +194,7 @@ internal class NotExpector<T>
 
     public void Equal(object? expected, string? message = null)
     {
-        if (expected is int i && _actual is double)
-        {
-            expected = (double)i;
-        }
-
-        if (expected is double d && _actual is int)
-        {
-            expected = (int)d;
-        }
-
-        Assert.AreNotEqual(expected, _actual, message ?? _message);
+        Assert.AreNotEqual(ExpectValues.Normalize(expected), ExpectValues.Normalize(_actual), message ?? _message);
     }
 
     public void Ok()
@@ -104,6 +217,18 @@ internal class NotExpector<T>
     public void ToEqual(object? expected, string? message = null)
     {
         Equal(expected, message);
+    }
+
+    public void ToBeCloseTo(double expected, int decimals = 2)
+    {
+        if (!ExpectValues.TryNumber(_actual, out var d))
+        {
+            Assert.Fail("ToBeCloseTo can only be used with numeric operands");
+            return;
+        }
+
+        var delta = System.Math.Pow(10, -decimals) / 2;
+        Assert.IsFalse(System.Math.Abs(d - expected) < delta, _message ?? $"Expected {d} not to be close to {expected}");
     }
 
     public void ToBeTruthy()
@@ -165,33 +290,33 @@ internal class NotExpector<T>
 
     public void ToBeGreaterThan(double expected)
     {
-        if (_actual is IComparable d)
+        if (ExpectValues.Compare(_actual, expected, out var c))
         {
-            Assert.IsFalse(d.CompareTo(expected) > 0, _message);
+            Assert.IsFalse(c > 0, _message);
         }
     }
 
     public void ToBeLessThan(double expected)
     {
-        if (_actual is IComparable d)
+        if (ExpectValues.Compare(_actual, expected, out var c))
         {
-            Assert.IsFalse(d.CompareTo(expected) < 0, _message);
+            Assert.IsFalse(c < 0, _message);
         }
     }
 
     public void ToBeGreaterThanOrEqual(double expected)
     {
-        if (_actual is IComparable d)
+        if (ExpectValues.Compare(_actual, expected, out var c))
         {
-            Assert.IsFalse(d.CompareTo(expected) >= 0, _message);
+            Assert.IsFalse(c >= 0, _message);
         }
     }
 
     public void ToBeLessThanOrEqual(double expected)
     {
-        if (_actual is IComparable d)
+        if (ExpectValues.Compare(_actual, expected, out var c))
         {
-            Assert.IsFalse(d.CompareTo(expected) <= 0, _message);
+            Assert.IsFalse(c <= 0, _message);
         }
     }
 
@@ -208,6 +333,29 @@ internal class NotExpector<T>
     public void ToBeInstanceOf(Type expected)
     {
         Assert.IsNotInstanceOfType(_actual, expected, _message);
+    }
+
+    public void ToThrow()
+    {
+        ToThrow(typeof(Exception));
+    }
+
+    public void ToThrow(Type unexpected)
+    {
+        if (_actual is not Action d)
+        {
+            Assert.Fail("ToThrow can only be used with an action");
+            return;
+        }
+
+        try
+        {
+            d();
+        }
+        catch (Exception e) when (unexpected.IsInstanceOfType(e))
+        {
+            Assert.Fail(_message ?? $"Expected no {unexpected.Name}, but got: {e.Message}");
+        }
     }
 }
 
@@ -229,41 +377,24 @@ internal class Expector<T>
 
     public void Equal(object? expected, string? message = null)
     {
-        if (expected is int i && _actual is double)
-        {
-            expected = (double)i;
-        }
-
-        if (expected is double d && _actual is int)
-        {
-            expected = (int)d;
-        }
-
-        Assert.AreEqual(expected, _actual, message ?? _message);
+        Assert.AreEqual(ExpectValues.Normalize(expected), ExpectValues.Normalize(_actual), message ?? _message);
     }
 
     public void LessThan(double expected)
     {
-        if (_actual is IComparable d)
+        if (ExpectValues.Compare(_actual, expected, out var c))
         {
-            Assert.IsTrue(d.CompareTo(expected) < 0, _message ?? $"Expected Expected[{d}] < Actual[{_actual}]");
+            Assert.IsTrue(c < 0, _message ?? $"Expected {_actual} < {expected}");
         }
     }
 
     public void GreaterThan(double expected, string? message = null)
     {
-        if (_actual is int i)
+        if (ExpectValues.Compare(_actual, expected, out var c))
         {
-            Assert.IsTrue(i > expected,
+            Assert.IsTrue(c > 0,
                 _message ?? message ??
-                $"Expected {expected} to be greater than {_actual}");
-        }
-
-        if (_actual is double d)
-        {
-            Assert.IsTrue(d.CompareTo(expected) > 0,
-                _message ?? message ??
-                $"Expected {expected} to be greater than {_actual}");
+                $"Expected {_actual} to be greater than {expected}");
         }
     }
 
@@ -282,17 +413,7 @@ internal class Expector<T>
 
     public void ToBe(object expected)
     {
-        if (expected is int i && _actual is double)
-        {
-            expected = (double)i;
-        }
-
-        if (expected is double d && _actual is int)
-        {
-            expected = (int)d;
-        }
-
-        Assert.AreEqual(expected, _actual, _message);
+        Assert.AreEqual(ExpectValues.Normalize(expected), ExpectValues.Normalize(_actual), _message);
     }
 
     public void ToBeTruthy()
@@ -345,25 +466,29 @@ internal class Expector<T>
         GreaterThan(expected, message);
     }
 
-    public void ToBeLessThan(double expected)
+    public void ToBeLessThan(double expected, string? message = null)
     {
-        LessThan(expected);
+        if (ExpectValues.Compare(_actual, expected, out var c))
+        {
+            Assert.IsTrue(c < 0,
+                _message ?? message ?? $"Expected {_actual} to be less than {expected}");
+        }
     }
 
     public void ToBeGreaterThanOrEqual(double expected, string? message = null)
     {
-        if (_actual is IComparable d)
+        if (ExpectValues.Compare(_actual, expected, out var c))
         {
-            Assert.IsTrue(d.CompareTo(expected) >= 0,
+            Assert.IsTrue(c >= 0,
                 _message ?? message ?? $"Expected {_actual} to be greater than or equal to {expected}");
         }
     }
 
     public void ToBeLessThanOrEqual(double expected, string? message = null)
     {
-        if (_actual is IComparable d)
+        if (ExpectValues.Compare(_actual, expected, out var c))
         {
-            Assert.IsTrue(d.CompareTo(expected) <= 0,
+            Assert.IsTrue(c <= 0,
                 _message ?? message ?? $"Expected {_actual} to be less than or equal to {expected}");
         }
     }
@@ -390,99 +515,7 @@ internal class Expector<T>
 
     public void ToEqual(object? expected, string? message = null)
     {
-        if (expected is null && _actual is null)
-        {
-            return;
-        }
-        if (expected is null || _actual is null)
-        {
-            Assert.Fail(message ?? _message ?? $"Expected {(expected is null ? "null" : expected.ToString())}, got {((object?)_actual is null ? "null" : _actual!.ToString())}");
-            return;
-        }
-
-        var expectedType = expected.GetType();
-        var actualType = _actual.GetType();
-
-        // Sequences compare element-wise, ignoring capacity and other implementation details.
-        if (expected is System.Collections.IEnumerable expectedSeq && _actual is System.Collections.IEnumerable actualSeq)
-        {
-            var e = expectedSeq.GetEnumerator();
-            var a = actualSeq.GetEnumerator();
-            var i = 0;
-            while (true)
-            {
-                var eNext = e.MoveNext();
-                var aNext = a.MoveNext();
-                if (!eNext && !aNext)
-                {
-                    return;
-                }
-                if (eNext != aNext)
-                {
-                    Assert.Fail(message ?? _message ?? $"Sequence length mismatch at index {i}");
-                    return;
-                }
-                var elementMessage = message ?? _message ?? $"Element {i}";
-                if (e.Current is System.Collections.IEnumerable and not string)
-                {
-                    new Expector<object>(a.Current, elementMessage).ToEqual(e.Current);
-                }
-                else if (IsNumber(e.Current) && IsNumber(a.Current))
-                {
-                    Assert.AreEqual(ToNumber(e.Current), ToNumber(a.Current), elementMessage);
-                }
-                else
-                {
-                    Assert.AreEqual(e.Current, a.Current, elementMessage);
-                }
-                i++;
-            }
-        }
-
-        if (expectedType == actualType)
-        {
-            Assert.AreEqual(expected, _actual, message ?? _message);
-            return;
-        }
-
-        if (IsNumber(expected) && IsNumber(_actual))
-        {
-            Assert.AreEqual(ToNumber(expected), ToNumber(_actual), message ?? _message);
-            return;
-        }
-
-        // Structural comparison: walk expected's properties (e.g. an anonymous object from a
-        // TS object-literal `expect(x).toEqual({...})`) and match against the actual instance's
-        // properties case-insensitively (TS source uses camelCase, C# properties are PascalCase).
-        var expectedProps = expectedType.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        foreach (var prop in expectedProps)
-        {
-            var actualProp = actualType.GetProperty(
-                prop.Name,
-                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase
-            );
-            if (actualProp is null)
-            {
-                Assert.Fail(message ?? _message ?? $"Property '{prop.Name}' not found on {actualType.Name}");
-                return;
-            }
-            var expectedValue = prop.GetValue(expected);
-            var actualValue = actualProp.GetValue(_actual);
-            Assert.AreEqual(expectedValue, actualValue, $"Property '{prop.Name}'");
-        }
-    }
-
-    /// <summary>
-    /// Numbers and enum values, which are all plain numbers in JavaScript.
-    /// </summary>
-    private static bool IsNumber(object? value)
-    {
-        return value is double or int or long or float or Enum;
-    }
-
-    private static double ToNumber(object value)
-    {
-        return Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
+        ExpectValues.AssertDeepEqual(expected, _actual, message ?? _message, "value");
     }
 
     public void ToThrow(Type expected)
@@ -493,6 +526,30 @@ internal class Expector<T>
     public void ToThrow()
     {
         Throw(typeof(Exception));
+    }
+
+    /// <summary>
+    /// Expects the action to throw an exception whose message contains <paramref name="expectedMessage"/>.
+    /// </summary>
+    public void ToThrow(string expectedMessage)
+    {
+        if (_actual is not Action d)
+        {
+            Assert.Fail("ToThrow can only be used with an action");
+            return;
+        }
+
+        try
+        {
+            d();
+        }
+        catch (Exception e)
+        {
+            Assert.Contains(expectedMessage, e.Message, _message);
+            return;
+        }
+
+        Assert.Fail(_message ?? $"Did not throw an error containing '{expectedMessage}'");
     }
 
     public void Ok()
@@ -537,7 +594,6 @@ internal class Expector<T>
             try
             {
                 d();
-                Assert.Fail(_message ?? "Did not throw error");
             }
             catch (Exception e)
             {
@@ -545,9 +601,12 @@ internal class Expector<T>
                 {
                     return;
                 }
+
+                Assert.Fail(_message ?? $"Exception type didn't match: expected {expected.Name}, got {e.GetType().Name}");
+                return;
             }
 
-            Assert.Fail(_message ?? "Exception type didn't match");
+            Assert.Fail(_message ?? "Did not throw error");
         }
         else
         {

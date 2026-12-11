@@ -1,3 +1,4 @@
+import * as alphaTab from '@coderline/alphatab';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryPreferences, PlaybackPreferencesStore } from '../src/state/playback/preferences';
 import { PlayerStore } from '../src/state/store';
@@ -129,5 +130,24 @@ describe('PlayerStore', () => {
         const ok = store.loadTex('3.3.4 3.3.4 3.3.4 3.3.4', { reuseViewport: true });
         expect(ok.rendered).toBe(true);
         expect(api.renderScore).toHaveBeenCalledWith(expect.anything(), undefined, { reuseViewport: true });
+    });
+
+    it('maps every layout mode to the display settings and back', () => {
+        const { LayoutMode } = alphaTab;
+        const modes = [
+            ['page', LayoutMode.Page],
+            ['parchment', LayoutMode.Parchment],
+            ['scroll', LayoutMode.Horizontal]
+        ] as const;
+        for (const [key, mode] of modes) {
+            store.setLayoutMode(key);
+            expect(api.settings.display.layoutMode).toBe(mode);
+            expect(store.getSnapshot().view.layoutMode).toBe(key);
+        }
+        for (const [key, mode] of modes) {
+            api.settings.display.layoutMode = mode;
+            api.settingsUpdated.trigger();
+            expect(store.getSnapshot().view.layoutMode).toBe(key);
+        }
     });
 });

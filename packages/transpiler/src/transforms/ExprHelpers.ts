@@ -1,8 +1,8 @@
-import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
-import * as cs from '../ir/Ir';
+import type * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { createLazyTypeRef } from '../TransformerHelpers';
+import * as ts from '../typescript';
 
 export const _bitwiseAssignmentOperators = new Map<ts.SyntaxKind, string>([
     [ts.SyntaxKind.BarBarEqualsToken, '||'],
@@ -10,12 +10,13 @@ export const _bitwiseAssignmentOperators = new Map<ts.SyntaxKind, string>([
     [ts.SyntaxKind.CaretEqualsToken, '^'],
     [ts.SyntaxKind.LessThanLessThanEqualsToken, '<<'],
     [ts.SyntaxKind.GreaterThanGreaterThanEqualsToken, '>>'],
+    [ts.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken, '>>>'],
     [ts.SyntaxKind.AmpersandEqualsToken, '&'],
     [ts.SyntaxKind.AmpersandAmpersandEqualsToken, '&&']
 ]);
 
 export function wrapIntoCastToTargetType(state: AstTransformer, expression: cs.Expression): cs.Expression {
-    const actualType = state.context.typeChecker.getTypeAtLocation(expression.tsNode!);
+    const actualType = state.context.types.getTypeAtLocation(expression.tsNode!);
     const cast = csf.castExpression(
         expression.parent!,
         createLazyTypeRef(state.context, null, expression.tsNode!, actualType),
@@ -26,64 +27,6 @@ export function wrapIntoCastToTargetType(state: AstTransformer, expression: cs.E
     cast.expression.parent = cast;
     cast.type.parent = cast;
     return cast;
-}
-
-export function makeDouble(state: AstTransformer, expression: cs.Expression): cs.Expression {
-    // (double)(expr)
-
-    let targetType = cs.PrimitiveType.Double;
-    if (expression.tsNode) {
-        const nodeType = state.context.getType(expression.tsNode);
-
-        // no casting on bools
-        if ((nodeType.flags & ts.TypeFlags.Boolean) !== 0 || (nodeType.flags & ts.TypeFlags.BooleanLike) !== 0) {
-            return expression;
-        }
-
-        // do not cast to doubles if we're working with bigints
-        if ((nodeType.flags & ts.TypeFlags.BigInt) !== 0 || (nodeType.flags & ts.TypeFlags.BigIntLiteral) !== 0) {
-            targetType = cs.PrimitiveType.Long;
-        }
-    }
-
-    return csf.castToPrimitive(expression.parent, targetType, expression);
-}
-
-export function makeInt(state: AstTransformer, expression: cs.Expression, bigIntToLong: boolean): cs.Expression {
-    switch (expression.nodeType) {
-        case cs.SyntaxKind.NumericLiteral:
-            const value = (expression as cs.NumericLiteral).value;
-            if (value.indexOf('.') === -1) {
-                if (value.includes('L') && !bigIntToLong) {
-                    (expression as cs.NumericLiteral).value = value.substring(0, value.length - 1);
-                }
-                return expression;
-            }
-            break;
-    }
-    // (int)(expr)
-
-    // use longs when required
-    let targetType = cs.PrimitiveType.Int;
-    if (expression.tsNode) {
-        const nodeType = state.context.getType(expression.tsNode);
-        if (bigIntToLong) {
-            // no casting on bools
-            if ((nodeType.flags & ts.TypeFlags.Boolean) !== 0 || (nodeType.flags & ts.TypeFlags.BooleanLike) !== 0) {
-                return expression;
-            }
-
-            if ((nodeType.flags & ts.TypeFlags.BigInt) !== 0 || (nodeType.flags & ts.TypeFlags.BigIntLiteral) !== 0) {
-                targetType = cs.PrimitiveType.Long;
-            }
-        } else {
-            if ((nodeType.flags & ts.TypeFlags.BigInt) !== 0 || (nodeType.flags & ts.TypeFlags.BigIntLiteral) !== 0) {
-                targetType = cs.PrimitiveType.Int;
-            }
-        }
-    }
-
-    return csf.castToPrimitive(expression.parent, targetType, expression);
 }
 
 export function makeTruthy(state: AstTransformer, expression: cs.Node, force: boolean = false): cs.Expression {
@@ -167,8 +110,9 @@ export function mapOperator(operator: ts.SyntaxKind): string {
         case ts.SyntaxKind.LessThanLessThanToken:
             return '<<';
         case ts.SyntaxKind.GreaterThanGreaterThanToken:
-        case ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken:
             return '>>';
+        case ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken:
+            return '>>>';
 
         case ts.SyntaxKind.LessThanToken:
             return '<';
@@ -237,8 +181,11 @@ export function getDeclarationOrAssignmentType(state: AstTransformer): ts.Type |
 }
 
 export function isEnumFromOrToString(state: AstTransformer, expression: ts.ElementAccessExpression): boolean {
-    const enumType = state.context.typeChecker.getTypeAtLocation(expression.expression);
-    return !!(enumType?.symbol && enumType.symbol.flags & ts.SymbolFlags.RegularEnum);
+    const enumType = state.context.types.getTypeAtLocation(expression.expression);
+    return !!(
+        state.context.types.getSymbolOfType(enumType) &&
+        state.context.types.getSymbolOfType(enumType).flags & ts.SymbolFlags.RegularEnum
+    );
 }
 
 export function isBind(_state: AstTransformer, expression: ts.CallExpression) {

@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -49,37 +50,35 @@ import alphaTab.core.*
  *  - `in` keyword -> TypeHelper.In
  *  - `instanceof` -> IsExpression
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Binary
 {
     /**
      */
     public fun bits(a: Double, b: Double): Double{
-        return (((a).toInt() and 255) or ((b).toInt() shl 8)).toDouble()
+        return (((a).toLong().toInt() and 255) or ((b).toLong().toInt() shl 8)).toDouble()
     }
     
     /**
      */
     public fun shift(a: Double): Double{
-        return ((a).toInt() shr 2).toDouble()
+        return ((a).toLong().toInt() shr 2).toDouble()
     }
     
     /**
      */
     public fun unsignedShift(a: Double): Double{
-        return ((a).toInt() shr 1).toDouble()
+        return (((a).toLong()).toInt() ushr 1).toUInt().toDouble()
     }
     
     /**
      */
     public fun mask(a: Double, m: Double): Double{
         var x: Double = a
-        x = ((x.toInt()) and ((m).toInt())).toDouble()
-        x = ((x.toInt()) or (16)).toDouble()
-        x = ((x.toInt()) xor (255)).toDouble()
-        x = ((x.toInt()) shl (2)).toDouble()
-        x = ((x.toInt()) shr (1)).toDouble()
+        x = (((x).toLong().toInt()) and ((m).toLong().toInt())).toDouble()
+        x = (((x).toLong().toInt()) or (16)).toDouble()
+        x = (((x).toLong().toInt()) xor (255)).toDouble()
+        x = (((x).toLong().toInt()) shl (2)).toDouble()
+        x = (((x).toLong().toInt()) shr (1)).toDouble()
         return x
     }
     

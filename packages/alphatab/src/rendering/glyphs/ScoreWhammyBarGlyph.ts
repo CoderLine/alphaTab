@@ -163,7 +163,7 @@ export class ScoreWhammyBarGlyph extends ScoreHelperNotesBaseGlyph {
         const textalign: TextAlign = canvas.textAlign;
         const noteHeadHeight = this.renderer.smuflMetrics.glyphHeights.get(MusicFontSymbol.NoteheadBlack)!;
 
-        for (let i: number = 0; i < beat.notes.length; i++) {
+        for (let i = 0; i < beat.notes.length; i++) {
             const note: Note = beat.notes[i];
             using _noteStyle = ElementStyleHelper.note(canvas, NoteSubElement.StandardNotationEffects, note);
 

@@ -235,6 +235,18 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 }
                 score.stylesheet.lyricsPlacement = lyricsPlacement!;
                 return ApplyNodeResult.Applied;
+            case 'fullbarcenteringmode':
+                const fullBarCenteringMode = AlphaTex1LanguageHandler._parseEnumValue(
+                    importer,
+                    metaData.arguments!,
+                    'full bar centering mode',
+                    AlphaTex1EnumMappings.fullBarCenteringMode
+                );
+                if (fullBarCenteringMode === undefined) {
+                    return ApplyNodeResult.NotAppliedSemanticError;
+                }
+                score.stylesheet.fullBarCenteringMode = fullBarCenteringMode!;
+                return ApplyNodeResult.Applied;
             case 'multibarrest':
                 score.stylesheet.multiTrackMultiBarRest = true;
                 return ApplyNodeResult.Applied;
@@ -2402,17 +2414,17 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         switch (tag) {
-            case 'velocity':
-            case 'velocitygain':
+            case 'playbackvelocity':
+            case 'playbackvelocitygain':
             case 'playbackstartoffset':
-            case 'playbackduration':
+            case 'durationpercent':
             case 'playbackendoffset': {
                 const argument = p.arguments!.arguments[0] as AlphaTexNumberLiteral;
                 const value = argument.value;
                 if (
                     !Number.isFinite(value) ||
-                    (tag === 'velocity' && (value < 0 || value > 127 || value !== Math.floor(value))) ||
-                    (tag === 'playbackduration' && value <= 0)
+                    (tag === 'playbackvelocity' && (value < 1 || value > 127 || value !== Math.floor(value))) ||
+                    (tag === 'durationpercent' && value <= 0)
                 ) {
                     importer.addSemanticDiagnostic({
                         code: AlphaTexDiagnosticCode.AT211,
@@ -2425,17 +2437,17 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 }
 
                 switch (tag) {
-                    case 'velocity':
+                    case 'playbackvelocity':
                         note.playbackVelocity = value;
                         break;
-                    case 'velocitygain':
+                    case 'playbackvelocitygain':
                         note.playbackVelocityGain = value;
                         break;
                     case 'playbackstartoffset':
                         note.playbackStartOffset = value;
                         break;
-                    case 'playbackduration':
-                        note.playbackDurationRatio = value;
+                    case 'durationpercent':
+                        note.durationPercent = value;
                         break;
                     case 'playbackendoffset':
                         note.playbackEndOffset = value;
@@ -2944,6 +2956,16 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 Atnf.identMeta(
                     'lyricsPlacement',
                     AlphaTex1EnumMappings.lyricsPlacementReversed.get(stylesheet.lyricsPlacement)!
+                )
+            );
+        }
+        if (
+            stylesheet.fullBarCenteringMode !== AlphaTex1LanguageHandler._defaultScore.stylesheet.fullBarCenteringMode
+        ) {
+            nodes.push(
+                Atnf.identMeta(
+                    'fullBarCenteringMode',
+                    AlphaTex1EnumMappings.fullBarCenteringModeReversed.get(stylesheet.fullBarCenteringMode)!
                 )
             );
         }
@@ -3688,20 +3710,21 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
     public buildNoteEffects(note: Note): AlphaTexPropertyNode[] {
         const properties: AlphaTexPropertyNode[] = [];
 
-        if (note.playbackVelocity !== null) {
-            Atnf.prop(properties, 'velocity', Atnf.numberValue(note.playbackVelocity));
+        const velocity = note.playbackVelocity;
+        if (velocity !== null) {
+            Atnf.prop(properties, 'playbackVelocity', Atnf.numberValue(velocity));
         }
         if (note.playbackVelocityGain !== 0) {
-            Atnf.prop(properties, 'velocitygain', Atnf.numberValue(note.playbackVelocityGain));
+            Atnf.prop(properties, 'playbackVelocityGain', Atnf.numberValue(note.playbackVelocityGain));
         }
         if (note.playbackStartOffset !== 0) {
-            Atnf.prop(properties, 'playbackstartoffset', Atnf.numberValue(note.playbackStartOffset));
+            Atnf.prop(properties, 'playbackStartOffset', Atnf.numberValue(note.playbackStartOffset));
         }
-        if (note.playbackDurationRatio !== 1) {
-            Atnf.prop(properties, 'playbackduration', Atnf.numberValue(note.playbackDurationRatio));
+        if (note.durationPercent !== 1) {
+            Atnf.prop(properties, 'durationPercent', Atnf.numberValue(note.durationPercent));
         }
         if (note.playbackEndOffset !== 0) {
-            Atnf.prop(properties, 'playbackendoffset', Atnf.numberValue(note.playbackEndOffset));
+            Atnf.prop(properties, 'playbackEndOffset', Atnf.numberValue(note.playbackEndOffset));
         }
 
         if (note.hasBend) {

@@ -1115,7 +1115,7 @@ export class GpifParser {
         const stringCount: number = GpifParser._parseIntSafe(diagram.getAttribute('stringCount'), 6);
         const baseFret: number = GpifParser._parseIntSafe(diagram.getAttribute('baseFret'), 0);
         chord.firstFret = baseFret + 1;
-        for (let i: number = 0; i < stringCount; i++) {
+        for (let i = 0; i < stringCount; i++) {
             chord.strings.push(-1);
         }
         for (const c of diagram.childElements()) {
@@ -1201,7 +1201,7 @@ export class GpifParser {
                 case 'Pitches':
                     const tuningParts: string[] = GpifParser._splitSafe(c.innerText);
                     values = new Array<number>(tuningParts.length);
-                    for (let i: number = 0; i < values.length; i++) {
+                    for (let i = 0; i < values.length; i++) {
                         values[values.length - 1 - i] = GpifParser._parseIntSafe(tuningParts[i], 0);
                     }
                     break;
@@ -1437,7 +1437,7 @@ export class GpifParser {
                 case 'AlternateEndings':
                     const alternateEndings: string[] = GpifParser._splitSafe(c.innerText);
                     let i: number = 0;
-                    for (let k: number = 0; k < alternateEndings.length; k++) {
+                    for (let k = 0; k < alternateEndings.length; k++) {
                         i = i | (1 << (-1 + GpifParser._parseIntSafe(alternateEndings[k], 0)));
                     }
                     masterBar.alternateEndings = i;
@@ -2303,7 +2303,7 @@ export class GpifParser {
                     break;
                 case 'Velocity': {
                     const velocity = GpifParser._parseIntSafe(c.innerText, -1);
-                    if (velocity >= 0 && velocity <= 127) {
+                    if (velocity >= 1 && velocity <= 127) {
                         note.playbackVelocity = velocity;
                     }
                     break;
@@ -2325,7 +2325,7 @@ export class GpifParser {
                 case 'Duration': {
                     const ratio = GpifParser._parseFloatSafe(c.innerText, 1);
                     if (Number.isFinite(ratio) && ratio > 0) {
-                        note.playbackDurationRatio = ratio;
+                        note.durationPercent = ratio;
                     }
                     break;
                 }
@@ -2918,7 +2918,7 @@ export class GpifParser {
 
     private _buildModel(): void {
         // build score
-        for (let i: number = 0, j: number = this._masterBars.length; i < j; i++) {
+        for (let i = 0, j = this._masterBars.length; i < j; i++) {
             const masterBar: MasterBar = this._masterBars[i];
             this.score.addMasterBar(masterBar);
         }
@@ -3075,7 +3075,7 @@ export class GpifParser {
                 continue;
             }
             const masterBar: MasterBar = this.score.masterBars[barNumber];
-            for (let i: number = 0, j: number = automations.length; i < j; i++) {
+            for (let i = 0, j = automations.length; i < j; i++) {
                 const automation: Automation = automations[i];
                 switch (automation.type) {
                     case AutomationType.Tempo:

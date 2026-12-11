@@ -1,6 +1,5 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { MidiTickLookupFindBeatResultCursorMode } from '@coderline/alphatab/midi/MidiTickLookup';
-import { MidiUtils } from '@coderline/alphatab/midi/MidiUtils';
 import { ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import type { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
@@ -246,22 +245,8 @@ export class VerticalSmoothScrollHandler<TSettings> implements IScrollHandler {
 
         const masterBars = this._api.score!.masterBars;
         for (const bar of systemBars) {
-            const mb = masterBars[bar.index];
-
-            const mbInfo = tickCache.getMasterBar(mb);
-            const tempoChanges = tickCache.getMasterBar(mb).tempoChanges;
-
-            let tempo = tempoChanges[0].tempo;
-            let tick = tempoChanges[0].tick;
-            for (let i = 1; i < tempoChanges.length; i++) {
-                const diff = tempoChanges[i].tick - tick;
-                duration += MidiUtils.ticksToMillis(diff, tempo);
-                tempo = tempoChanges[i].tempo;
-                tick = tempoChanges[i].tick;
-            }
-
-            const toEnd = mbInfo.end - tick;
-            duration += MidiUtils.ticksToMillis(toEnd, tempo);
+            const mbInfo = tickCache.getMasterBar(masterBars[bar.index]);
+            duration += mbInfo.endTime - mbInfo.startTime;
         }
 
         return duration;

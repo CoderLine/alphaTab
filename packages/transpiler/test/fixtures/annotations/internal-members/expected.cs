@@ -22,12 +22,7 @@ namespace AlphaTab
         }
          = 0;
         
-        internal double InternalField
-        {
-            get;
-            set;
-        }
-         = 0;
+        internal double InternalField = 0;
         
         public double PublicMethod()
         {

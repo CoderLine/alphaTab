@@ -4,7 +4,6 @@ import alphaTab.AlphaTabError
 import alphaTab.AlphaTabErrorType
 import alphaTab.collections.Map
 import alphaTab.core.toIntOrNaN
-import kotlin.contracts.ExperimentalContracts
 import kotlin.jvm.JvmName
 import kotlin.reflect.KClass
 
@@ -71,8 +70,6 @@ internal open class JsonHelperPartials {
             return null
         }
 
-        @ExperimentalUnsignedTypes
-        @ExperimentalContracts
         public inline fun <reified T : Enum<T>> parseEnumExact(
             value: String,
             @Suppress("UNUSED_PARAMETER") type: KClass<T>
@@ -86,8 +83,6 @@ internal open class JsonHelperPartials {
             return null
         }
 
-        @ExperimentalUnsignedTypes
-        @ExperimentalContracts
         public inline fun <reified T : Enum<T>> parseEnum(
             value: Any?,
             @Suppress("UNUSED_PARAMETER") type: KClass<T>

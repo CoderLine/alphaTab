@@ -3,19 +3,19 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { NoteStyle } from "@coderline/alphatab/model/Note";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { MusicFontSymbol } from "@coderline/alphatab/model/MusicFontSymbol";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { NoteSubElement } from "@coderline/alphatab/model/Note";
-import { Color } from "@coderline/alphatab/model/Color";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { NoteStyle } from '@coderline/alphatab/model/Note';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { NoteSubElement } from '@coderline/alphatab/model/Note';
+import { Color } from '@coderline/alphatab/model/Color';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class NoteStyleSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["notehead", "noteheadcenteronstem", "colors"]);
+    private static readonly _fields: RecordFields = new RecordFields(['notehead', 'noteheadcenteronstem', 'colors']);
     public static read(obj: NoteStyle, reader: IObjectReader): void {
         reader.readRecord(NoteStyleSerializer._fields, (id, k, r) => {
             switch (id) {

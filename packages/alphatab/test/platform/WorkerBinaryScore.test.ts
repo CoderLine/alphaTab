@@ -2,9 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { ScoreSerializer } from '@coderline/alphatab/generated/model/ScoreSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { MessagePackObjectWriter } from '@coderline/alphatab/io/MessagePackObjectWriter';
+import { Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -16,7 +18,6 @@ import type {
 } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
 import { WorkerScoreEncoding } from '@coderline/alphatab/platform/worker/WorkerScoreEncoding';
-import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
 import { ScoreCorpus } from '../ScoreCorpus';
@@ -58,9 +59,15 @@ describe('WorkerBinaryScoreTests', () => {
             },
             removeEventListener: () => {}
         };
-        new AlphaTabWebWorker(scope);
-        for (const p of messages) {
-            handler!({ data: structuredClone(p.message) } as MessageEvent<IAlphaTabWorkerMessage>);
+        // the worker applies the settings' log level to the global logger, which this process shares
+        const previousLogLevel = Logger.logLevel;
+        try {
+            new AlphaTabWebWorker(scope);
+            for (const p of messages) {
+                handler!({ data: structuredClone(p.message) } as MessageEvent<IAlphaTabWorkerMessage>);
+            }
+        } finally {
+            Logger.logLevel = previousLogLevel;
         }
         return received;
     }

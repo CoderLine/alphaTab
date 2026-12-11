@@ -7,6 +7,23 @@ internal class Math {
     companion object {
         public const val PI: Double = kotlin.math.PI
         public const val SQRT2: Double = 1.4142135623730951;
+        public const val SQRT1_2: Double = 0.7071067811865476;
+        public const val LN2: Double = 0.6931471805599453
+        public const val LN10: Double = 2.302585092994046
+        /** 32-bit integer multiplication with ToInt32 operands and a wrapped result. */
+        public fun imul(a: Double, b: Double): Double {
+            return (a.toLong().toInt() * b.toLong().toInt()).toDouble()
+        }
+
+        public fun trunc(x: Double): Double {
+            return kotlin.math.truncate(x)
+        }
+
+        /** Rounds to the nearest single-precision value. */
+        public fun fround(x: Double): Double {
+            return x.toFloat().toDouble()
+        }
+
         public fun log10(x: Double): Double {
             return kotlin.math.log10(x)
         }

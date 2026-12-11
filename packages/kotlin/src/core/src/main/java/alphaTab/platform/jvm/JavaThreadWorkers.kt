@@ -1,10 +1,7 @@
 package alphaTab.platform.jvm
 
 import alphaTab.core.ecmaScript.MessageEvent
-import alphaTab.platform.worker.AlphaSynthWebWorker
 import alphaTab.platform.worker.AlphaTabWebWorker
-import alphaTab.platform.worker.IAlphaSynthWorker
-import alphaTab.platform.worker.IAlphaSynthWorkerMessage
 import alphaTab.platform.worker.IAlphaTabRenderingWorker
 import alphaTab.platform.worker.IAlphaTabWorker
 import alphaTab.platform.worker.IAlphaTabWorkerGlobalScope
@@ -12,9 +9,7 @@ import alphaTab.platform.worker.IAlphaTabWorkerMessage
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.Semaphore
-import kotlin.contracts.ExperimentalContracts
 
-@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
 internal abstract class JavaThreadWorkerBase<T> : IAlphaTabWorker<T>, Runnable {
     private val _postToMain: (action: () -> Unit) -> Unit
     protected val workerThread: Thread
@@ -111,7 +106,6 @@ internal abstract class JavaThreadWorkerBase<T> : IAlphaTabWorker<T>, Runnable {
     }
 }
 
-@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
 internal class JavaThreadAlphaTabRendererWorker(postToMain: (action: () -> Unit) -> Unit) :
     JavaThreadWorkerBase<IAlphaTabWorkerMessage>(postToMain),
     IAlphaTabRenderingWorker,
@@ -125,36 +119,9 @@ internal class JavaThreadAlphaTabRendererWorker(postToMain: (action: () -> Unit)
             }
     }
 
-    @OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
     override fun onStartInsideWorker() {
         workerLookup[Thread.currentThread().id] = this;
         AlphaTabWebWorker.init();
-    }
-
-    override fun terminate() {
-        super.terminate()
-        workerLookup.remove(workerThread.id)
-    }
-}
-
-@OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
-internal class JavaThreadAlphaSynthWorker(postToMain: (action: () -> Unit) -> Unit) :
-    JavaThreadWorkerBase<IAlphaSynthWorkerMessage>(postToMain),
-    IAlphaSynthWorker,
-    IAlphaTabWorkerGlobalScope<IAlphaSynthWorkerMessage> {
-    companion object {
-        private val workerLookup = ConcurrentHashMap<Long, JavaThreadAlphaSynthWorker>()
-
-        val currentThreadWorker: JavaThreadAlphaSynthWorker?
-            get() {
-                return workerLookup.getOrDefault(Thread.currentThread().id, null)
-            }
-    }
-
-    @OptIn(ExperimentalContracts::class, ExperimentalUnsignedTypes::class)
-    override fun onStartInsideWorker() {
-        workerLookup[Thread.currentThread().id] = this;
-        AlphaSynthWebWorker.init();
     }
 
     override fun terminate() {

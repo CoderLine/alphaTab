@@ -12,12 +12,16 @@ internal class Number {
         const val MAX_SAFE_INTEGER: Double = 9007199254740991.0
         const val MIN_SAFE_INTEGER: Double = -9007199254740991.0
         const val NaN: Double = Double.NaN
+        const val MAX_VALUE: Double = Double.MAX_VALUE
+        const val MIN_VALUE: Double = java.lang.Double.MIN_VALUE
 
         inline fun isNaN(s: Double): Boolean {
             return s.isNaN()
         }
 
-        inline fun isFinite(v: Double): Boolean = v.isFinite()
+        inline fun isFinite(s: Double): Boolean {
+            return s.isFinite()
+        }
 
         inline fun isInteger(v: Double): Boolean {
             return v.isFinite() && kotlin.math.floor(v) == v

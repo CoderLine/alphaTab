@@ -22,12 +22,18 @@ For non-UI backgrounds — services, background workers, or custom controls — 
 
 ## Settings
 
-The `AlphaTabView` exposes a `settings` property. Mutating it does not trigger a re-render automatically — call `api.updateSettings()` to apply the changes:
+Change settings through `api.updateSettings { … }`: it applies the changes and re-renders once.
 
 ```kotlin
-alphaTabView.settings.display.layoutMode = LayoutMode.Page
-alphaTabView.api.updateSettings()
+import alphaTab.updateSettings
+
+alphaTabView.api.updateSettings {
+    display.layoutMode = LayoutMode.Page
+    display.scale = 1.2
+}
 ```
+
+The common settings can also be set as XML attributes of the view (`alphaTab:layoutMode`, `alphaTab:scale`, `alphaTab:playerMode`, see [AlphaTabView on Android](/docs/features/extend/alphatabview-android#add-the-view-to-a-layout)).
 
 The view also exposes a `tracks` property. Assign it to change which tracks are rendered.
 
@@ -35,15 +41,27 @@ The [Settings reference](/docs/reference/settings) documents every option.
 
 ## Events
 
-Subscribe with `.on(handler)` and unsubscribe with `.off(handler)`:
+Subscribe with `.on(handler)`; it returns a function that unsubscribes again:
 
 ```kotlin
-alphaTabView.api.playedBeatChanged.on { beat ->
+val off = alphaTabView.api.playedBeatChanged.on { beat ->
     updateFretboard(beat)
 }
+// later
+off()
+```
 
-alphaTabView.api.scoreLoaded.on { score ->
-    Log.i("alphaTab", "Loaded: ${score.title}")
+Or collect an event as a Kotlin `Flow`, bound to a lifecycle:
+
+```kotlin
+import alphaTab.asFlow
+
+lifecycleScope.launch {
+    repeatOnLifecycle(Lifecycle.State.STARTED) {
+        alphaTabView.api.scoreLoaded.asFlow().collect { score ->
+            Log.i("alphaTab", "Loaded: ${score.title}")
+        }
+    }
 }
 ```
 
@@ -54,8 +72,11 @@ The [API reference](/docs/reference/api) lists every event alphaTab exposes.
 The high-level API is available on `alphaTabView.api`. Use it to load scores, drive playback, and query state:
 
 ```kotlin
+alphaTabView.api.load(uri) // a content: Uri from a file picker, or "file:///android_asset/song.gp"
 alphaTabView.api.tex("\\title \"Hello alphaTab\" . 3.3*4")
 alphaTabView.api.playPause()
 ```
+
+The engine behind `api` survives rotations; see [Lifetime](/docs/features/extend/alphatabview-android#lifetime).
 
 See the [full API reference](/docs/reference/api) for every method.

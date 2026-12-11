@@ -559,6 +559,12 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                                         render={[FeatureStatus.Supported]}
                                         audio={[FeatureStatus.Supported]}
                                         tex={[FeatureStatus.Supported]} />
+        <FileFormatFeatureRow feature="Audio Note Settings"
+                                        model={[FeatureStatus.Supported]}
+                                        reading={[FeatureStatus.Supported, "1.10.0", "Reads duration, offset, relative gain and explicit velocity. These settings also survive Guitar Pro export."]}
+                                        render={[FeatureStatus.Ignored]}
+                                        audio={[FeatureStatus.Supported, "1.10.0", "MIDI export applies relative gain by adjusting the note velocity."]}
+                                        tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="Rests" 
                                         model={[FeatureStatus.Supported]}
                                         reading={[FeatureStatus.Supported]}

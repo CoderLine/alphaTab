@@ -35,15 +35,43 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class AsyncTag
 {
     public fun load(): kotlinx.coroutines.Deferred<Double>{
         return alphaTab.core.ecmaScript.Promise.resolve(42.0)
+    }
+    
+    public constructor()
+}
+
+public interface AsyncTagSource
+{
+    suspend fun load(): Double
+    
+}
+
+public class AsyncTagCaller
+{
+    /**
+     */
+    public suspend fun fromClass(tag: alphaTab.AsyncTag): Double{
+        return (tag.load().await()) + 1.0
+    }
+    
+    /**
+     */
+    public suspend fun fromInterface(source: alphaTab.AsyncTagSource): Double{
+        return (source.load()) + 1.0
+    }
+    
+    /**
+     */
+    public fun pending(tag: alphaTab.AsyncTag): kotlinx.coroutines.Deferred<Double>{
+        return tag.load()
     }
     
     public constructor()

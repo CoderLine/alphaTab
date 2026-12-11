@@ -1,14 +1,19 @@
-import type ts from 'typescript';
+import type { API } from 'typescript/sync';
 import AstTransformer from '../AstTransformer';
 import { transpileFilter } from '../BuilderHelpers';
+import type { TranspilerDiagnostic } from '../Diagnostics';
+import type { ProjectLayout } from '../ProjectLayout';
 import { AsyncRewritePass } from '../passes/AsyncRewritePass';
 import { DoubleSuffixPass } from '../passes/DoubleSuffixPass';
 import { type IrPass, PassPipeline } from '../passes/IrPass';
+import { NumericApiPass } from '../passes/NumericApiPass';
+import { NumericInvariantPass } from '../passes/NumericInvariantPass';
 import { PartialsPass } from '../passes/PartialsPass';
 import { RecordPostProcessPass } from '../passes/RecordPostProcessPass';
 import { ResolveTypesPass } from '../passes/ResolveTypesPass';
 import { RewriteVisibilitiesPass } from '../passes/RewriteVisibilitiesPass';
 import { SmartCastLoweringPass } from '../passes/SmartCastLoweringPass';
+import type * as ts from '../typescript';
 import KotlinAstPrinter from './KotlinAstPrinter';
 import KotlinEmitterContext from './KotlinEmitterContext';
 import { KotlinLanguage } from './KotlinLanguage';
@@ -22,12 +27,21 @@ const KOTLIN_PASSES: readonly IrPass[] = [
     new AsyncRewritePass(),
     new PartialsPass(),
     new DoubleSuffixPass(),
-    new RewriteVisibilitiesPass()
+    new RewriteVisibilitiesPass(),
+    new NumericApiPass(),
+    new NumericInvariantPass()
 ];
 
 export default function createEmit(srcOutDir: string, testOutDir: string) {
-    return (program: ts.Program, diagnostics: ts.Diagnostic[]) => {
-        const context = new KotlinEmitterContext(program, srcOutDir, testOutDir, ctx => new KotlinTargetStrategy(ctx));
+    return (program: ts.Program, diagnostics: TranspilerDiagnostic[], layout: ProjectLayout | undefined, api: API) => {
+        const context = new KotlinEmitterContext(
+            api,
+            program,
+            srcOutDir,
+            testOutDir,
+            ctx => new KotlinTargetStrategy(ctx),
+            layout
+        );
 
         console.log('[Kotlin] Transforming to Kotlin AST');
         for (const file of program.getRootFileNames().filter(transpileFilter)) {

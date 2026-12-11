@@ -16,8 +16,11 @@ description: The open file format format for exchanging music notation.
 MusicXML is a very complex format allowing the same thing to be specified in multiple different ways. The format itself is very mature and supports a vast amount of 
 notation elements to be described. This also makes it quite complex to handle as applications might have to deal with elements which are not supported by the application itself.
 
-Unfortunately MusicXML implies a lot of details on the visual arrangements of elements and expect applications like alphaTab to adhere to their layouting principles.  
-With alphaTab not having a strict print-page display (yet) respecting those arrangement aspects is not possible. 
+MusicXML also describes the visual arrangement of the music: page sizes and margins, system and page breaks, measure widths and the positions of individual elements.
+alphaTab has no print-page display, so it does not reproduce pages or element positions.
+From the system breaks, the page and system margins and the measure widths, the importer derives a fixed systems layout with the relative widths of the bars, which the [Parchment layout](/docs/features/render/parchment-layout#musicxml) shows.
+Each value comes from the file, else is derived from the file, else stays the default of the data model; nothing is estimated from the music.
+The page and horizontal layouts arrange the bars automatically.
 
 Additionally MusicXML differenciates between "displayed" music notation and the "sound" of elements which can be potentially inconsistent.
 
@@ -72,8 +75,8 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="score-partwise">
         <FileFormatFeatureRow feature="@version" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Ignored]}
-                        render={[FeatureStatus.Ignored]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Before MusicXML 2.0 (also without the attribute) the system breaks of the file are complete: the measures between two breaks are one system."]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
         <FileFormatFeatureRow feature="work" 
@@ -102,7 +105,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="defaults" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.NotSupported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "The page width and page margins (of both or odd pages, else the first ones) of page-layout and the system margins of system-layout give the width available for the systems. Everything else is ignored."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -129,8 +132,8 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="score-timewise">
         <FileFormatFeatureRow feature="@version" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Ignored]}
-                        render={[FeatureStatus.Ignored]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Before MusicXML 2.0 (also without the attribute) the system breaks of the file are complete: the measures between two breaks are one system."]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
         <FileFormatFeatureRow feature="work" 
@@ -159,7 +162,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="defaults" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.NotSupported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "The page width and page margins (of both or odd pages, else the first ones) of page-layout and the system margins of system-layout give the width available for the systems. Everything else is ignored."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -306,8 +309,8 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="supports" 
                         model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Ignored]}
-                        render={[FeatureStatus.Ignored]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "element=print attribute=new-system type=yes declares the system breaks as complete: the measures between two breaks are one system, and a file without breaks is one system unless page and measure widths split it. type=no declares that the file writes no system breaks: page and measure widths are not used, and the measures between written breaks are split into systems of defaultSystemsLayout bars. Everything else is ignored."]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.Ignored]} />
     </FileFormatFeatureGroup>
@@ -746,11 +749,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@width" 
-                        model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.Partial]}
+                        model={[FeatureStatus.Partial, "1.10.0", "Stored as relative bar scale (displayScale), not as absolute width"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Where the file does not declare its system breaks as complete and every measure between two breaks (or of the score) has a width and the page width is known, the measures fill systems in order by their widths (the first part writing a width wins). Within a system whose measures all have a width, the widths without the space before the first note become relative bar widths; the last system keeps its share of the width the other systems take. Otherwise the bars of the system keep the scale 1."]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "As relative bar scale (\\scale)"]} />
 
     </FileFormatFeatureGroup>
 
@@ -786,11 +789,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@width" 
-                        model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.Partial]}
+                        model={[FeatureStatus.Partial, "1.10.0", "Stored as relative bar scale (displayScale), not as absolute width"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Where the file does not declare its system breaks as complete and every measure between two breaks (or of the score) has a width and the page width is known, the measures fill systems in order by their widths (the first part writing a width wins). Within a system whose measures all have a width, the widths without the space before the first note become relative bar widths; the last system keeps its share of the width the other systems take. Otherwise the bars of the system keep the scale 1."]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "As relative bar scale (\\scale)"]} />
     </FileFormatFeatureGroup>
 
     <FileFormatFeatureGroup title="part (timewise)">
@@ -877,7 +880,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="note">
         <FileFormatFeatureRow feature="@dynamics"
                 model={[FeatureStatus.Supported]}
-                reading={[FeatureStatus.Supported, "1.10.0", "Converts the percentage of forte to MIDI note-on velocity. Use 0 for a silent note."]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Converts the percentage of forte to MIDI note-on velocity. A value of 0 maps to MIDI velocity 1."]}
                 render={[FeatureStatus.Ignored]}
                 audio={[FeatureStatus.Supported, "1.10.0"]}
                 tex={[FeatureStatus.Supported, "1.10.0"]} />
@@ -3624,7 +3627,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="measure-style">
         <FileFormatFeatureRow feature="multiple-rest" 
                         model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.NotSupported, "", "multibar rests are a global setting whether to automatically apply them"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "multibar rests are a global setting whether to automatically apply them. The measures covered after the first one add no width when measures are split into systems by their widths."]}
                         render={[FeatureStatus.Partial]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
@@ -3707,10 +3710,10 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="system-layout" 
-                        model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
-                        render={[FeatureStatus.NotSupported]}
-                        audio={[FeatureStatus.NotSupported]}
+                        model={[FeatureStatus.Partial, "1.10.0", "The values only serve the systems layout"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "system-margins give the width available for the system starting at the measure, instead of the ones of defaults. system-distance, top-system-distance and system-dividers are ignored."]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
+                        audio={[FeatureStatus.Ignored]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="staff-layout"
                         model={[FeatureStatus.NotSupported]}
@@ -3749,17 +3752,17 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@new-page"
-                        model={[FeatureStatus.Partial]}
-                        reading={[FeatureStatus.Partial, "", "Forces line break"]}
-                        render={[FeatureStatus.Partial]}
+                        model={[FeatureStatus.Partial, "", "alphaTab has no pages, a new page starts a new system"]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Starts a new system in all parts"]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.Partial]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "Kept through systemsLayout"]} />
         <FileFormatFeatureRow feature="@new-system"
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported, "", "Forces line break"]}
-                        render={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "yes starts a new system in all parts, also when only one part has the break. no is ignored."]}
+                        render={[FeatureStatus.Partial, "1.10.0", "Parchment layout only"]}
                         audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.NotSupported]} />
+                        tex={[FeatureStatus.Partial, "1.10.0", "Kept through systemsLayout"]} />
         <FileFormatFeatureRow feature="@page-number"
                         model={[FeatureStatus.NotSupported]}
                         reading={[FeatureStatus.NotSupported]}
@@ -4035,7 +4038,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.NotSupported]} />
         <FileFormatFeatureRow feature="@default-x" 
                         model={[FeatureStatus.NotSupported]}
-                        reading={[FeatureStatus.NotSupported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "On notes except whole-measure rests, the smallest position of a measure over all parts marks the space of the system header and signature changes inside its width. Elements are not placed at these positions."]}
                         render={[FeatureStatus.NotSupported]}
                         audio={[FeatureStatus.NotSupported]}
                         tex={[FeatureStatus.NotSupported]} />

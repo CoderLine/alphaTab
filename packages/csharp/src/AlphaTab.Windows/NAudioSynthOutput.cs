@@ -1,32 +1,38 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using AlphaTab.Core;
-using AlphaTab.Synth;
-using AlphaTab.Synth.Ds;
 using AlphaTab.Core.EcmaScript;
+using AlphaTab.Synth;
 using NAudio.Wave;
 
 namespace AlphaTab
 {
     /// <summary>
     /// A <see cref="ISynthOutput"/> implementation that uses NAudio to play the
-    /// sound via Directout.
+    /// sound via DirectSound.
     /// </summary>
+    /// <remarks>
+    /// The output requests samples through <see cref="SampleRequest"/> and plays what it receives through
+    /// <see cref="AddSamples"/>, as a constructed <see cref="AlphaTab.Synth.AlphaSynth"/> expects:
+    /// <c>new AlphaSynth(new NAudioSynthOutput(), 500)</c>. DirectSound reads on its own thread, which
+    /// raises <see cref="SampleRequest"/> and <see cref="SamplesPlayed"/> there.
+    /// </remarks>
+    [Obsolete("Use AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open), which synthesizes on a thread of its own and plays through DirectSound.")]
     public class NAudioSynthOutput : WaveProvider32, ISynthOutput, IDisposable
     {
         private const int BufferSize = 4096;
         private const int PreferredSampleRate = 44100;
         private const int DirectSoundLatency = 40;
 
+        private readonly object _lock = new object();
         private DirectSoundOut? _context;
-        private CircularSampleBuffer _circularBuffer;
+        private float[] _ring = new float[0];
+        private int _readPosition;
+        private int _writePosition;
+        private int _count;
         private int _bufferCount;
         private int _requestedBufferCount;
         private ISynthOutputDevice? _device;
-        private Float32Array? _readWrapper;
 
         /// <inheritdoc />
         public double SampleRate => PreferredSampleRate;
@@ -35,9 +41,8 @@ namespace AlphaTab
         /// Initializes a new instance of the <see cref="NAudioSynthOutput"/> class.
         /// </summary>
         public NAudioSynthOutput()
-            : base(PreferredSampleRate, (int)SynthConstants.AudioChannels)
+            : base(PreferredSampleRate, 2)
         {
-            _circularBuffer = null!;
         }
 
         /// <inheritdoc />
@@ -45,22 +50,23 @@ namespace AlphaTab
         {
         }
 
-
         /// <inheritdoc />
         public void Open(double bufferTimeInMilliseconds)
         {
             _context = new DirectSoundOut(DirectSoundLatency);
             _context.Init(this);
 
-            // NAudio introduces another level of buffering and latency
-            // we've seen that this can cause our buffers to deplete
-            // as a mitigation we buffer a lot more
+            // NAudio buffers on its own as well; keeping more samples avoids running dry
             _bufferCount = (int)(
                 (bufferTimeInMilliseconds * PreferredSampleRate) /
                 1000 /
                 BufferSize
             ) * 4;
-            _circularBuffer = new CircularSampleBuffer(BufferSize * _bufferCount);
+            lock (_lock)
+            {
+                _ring = new float[BufferSize * _bufferCount];
+                ClearRing();
+            }
 
             ((EventEmitter)Ready).Trigger();
         }
@@ -82,57 +88,98 @@ namespace AlphaTab
         /// </summary>
         public void Close()
         {
-            _context!.Stop();
-            _circularBuffer.Clear();
-            _context.Dispose();
+            var context = _context;
+            _context = null;
+            if (context != null)
+            {
+                context.Stop();
+                context.Dispose();
+            }
+
+            lock (_lock)
+            {
+                ClearRing();
+            }
         }
 
         /// <inheritdoc />
         public void Play()
         {
             RequestBuffers();
-            _context!.Play();
+            _context?.Play();
         }
 
         /// <inheritdoc />
         public void Pause()
         {
-            if (_context!.PlaybackState == PlaybackState.Playing)
+            var context = _context;
+            if (context != null && context.PlaybackState == PlaybackState.Playing)
             {
-                _context!.Pause();
+                context.Pause();
             }
         }
 
         /// <inheritdoc />
         public void AddSamples(Float32Array f)
         {
-            _circularBuffer.Write(f, 0, f.Length);
-            _requestedBufferCount--;
+            lock (_lock)
+            {
+                var length = (int)f.Length;
+                var free = _ring.Length - _count;
+                if (length > free)
+                {
+                    length = free;
+                }
+
+                for (var i = 0; i < length; i++)
+                {
+                    _ring[_writePosition] = (float)f[i];
+                    _writePosition = (_writePosition + 1) % _ring.Length;
+                }
+
+                _count += length;
+                _requestedBufferCount--;
+            }
         }
 
         /// <inheritdoc />
         public void ResetSamples()
         {
-            _circularBuffer.Clear();
+            lock (_lock)
+            {
+                ClearRing();
+            }
+        }
+
+        private void ClearRing()
+        {
+            _readPosition = 0;
+            _writePosition = 0;
+            _count = 0;
+            System.Array.Clear(_ring, 0, _ring.Length);
         }
 
         private void RequestBuffers()
         {
-            // if we fall under the half of buffers
-            // we request one half
+            // when less than half of the buffers are filled or requested, request another half
             var halfBufferCount = _bufferCount / 2;
             var halfSamples = halfBufferCount * BufferSize;
-            // Issue #631: it can happen that requestBuffers is called multiple times
-            // before we already get samples via addSamples, therefore we need to
-            // remember how many buffers have been requested, and consider them as available.
-            var bufferedSamples = _circularBuffer.Count + _requestedBufferCount * BufferSize;
+            int bufferedSamples;
+            lock (_lock)
+            {
+                bufferedSamples = _count + _requestedBufferCount * BufferSize;
+            }
 
             if (bufferedSamples < halfSamples)
             {
                 for (var i = 0; i < halfBufferCount; i++)
                 {
+                    lock (_lock)
+                    {
+                        _requestedBufferCount++;
+                    }
+
                     ((EventEmitter)SampleRequest).Trigger();
-                    _requestedBufferCount++;
                 }
             }
         }
@@ -140,24 +187,24 @@ namespace AlphaTab
         /// <inheritdoc />
         public override int Read(float[] buffer, int offset, int count)
         {
-            // NAudio reuses the same provider buffer across reads, so cache the
-            // Float32Array wrapper to avoid a per-call allocation that otherwise
-            // builds up GC pressure during steady-state playback.
-            var wrapper = _readWrapper;
-            if (wrapper == null || wrapper.Data.Array != buffer)
+            int samplesFromBuffer;
+            lock (_lock)
             {
-                wrapper = new Float32Array(buffer);
-                _readWrapper = wrapper;
+                samplesFromBuffer = System.Math.Min(count, _count);
+                for (var i = 0; i < samplesFromBuffer; i++)
+                {
+                    buffer[offset + i] = _ring[_readPosition];
+                    _readPosition = (_readPosition + 1) % _ring.Length;
+                }
+
+                _count -= samplesFromBuffer;
             }
 
-            var samplesFromBuffer = (int)_circularBuffer.Read(wrapper, offset,
-                System.Math.Min(count, _circularBuffer.Count));
+            System.Array.Clear(buffer, offset + samplesFromBuffer, count - samplesFromBuffer);
 
-            ((EventEmitterOfT<double>)SamplesPlayed).Trigger(samplesFromBuffer /
-                                                             SynthConstants.AudioChannels);
+            ((EventEmitterOfT<double>)SamplesPlayed).Trigger(samplesFromBuffer / 2);
 
             RequestBuffers();
-
 
             return count;
         }
@@ -174,27 +221,8 @@ namespace AlphaTab
         /// <inheritdoc />
         public Task<IList<ISynthOutputDevice>> EnumerateOutputDevices()
         {
-            return Task.FromResult(EnumerateDirectSoundOutputDevices());
+            return Task.FromResult(DirectSoundSynthDevice.EnumerateDirectSoundOutputDevices());
         }
-
-        internal static IList<ISynthOutputDevice> EnumerateDirectSoundOutputDevices()
-        {
-            var defaultPlayback = DirectSoundOut.DSDEVID_DefaultPlayback;
-            GetDeviceID(ref defaultPlayback, out Guid realDefault);
-
-            return
-                DirectSoundOut.Devices
-                    .Where(d => d.Guid != Guid.Empty)
-                    .Map(d => (ISynthOutputDevice)new NAudioOutputDevice(d,
-                        realDefault))
-            ;
-        }
-
-        [DllImport("dsound.dll", CharSet = CharSet.Unicode,
-            CallingConvention = CallingConvention.StdCall, SetLastError = true,
-            PreserveSig = false)]
-        private static extern void GetDeviceID(ref Guid pGuidSrc, out Guid pGuidDest);
-
 
         /// <inheritdoc />
         public Task SetOutputDevice(ISynthOutputDevice? device)
@@ -202,15 +230,15 @@ namespace AlphaTab
             if (_context != null)
             {
                 _context.Stop();
-                _circularBuffer.Clear();
+                lock (_lock)
+                {
+                    ClearRing();
+                }
+
                 _context.Dispose();
             }
 
-            _context = new DirectSoundOut(
-                device == null
-                    ? DirectSoundOut.DSDEVID_DefaultPlayback
-                    : ((NAudioOutputDevice)device).Device.Guid,
-                DirectSoundLatency);
+            _context = new DirectSoundOut(DirectSoundSynthDevice.DeviceGuid(device), DirectSoundLatency);
             _device = device;
             _context.Init(this);
 
@@ -222,20 +250,5 @@ namespace AlphaTab
         {
             return Task.FromResult(_device);
         }
-    }
-
-    internal class NAudioOutputDevice : ISynthOutputDevice
-    {
-        public DirectSoundDeviceInfo Device { get; }
-
-        public NAudioOutputDevice(DirectSoundDeviceInfo device, Guid defaultDevice)
-        {
-            Device = device;
-            IsDefault = device.Guid == defaultDevice;
-        }
-
-        public string DeviceId => Device.Guid.ToString("N");
-        public string Label => Device.Description;
-        public bool IsDefault { get; }
     }
 }

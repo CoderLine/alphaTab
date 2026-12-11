@@ -67,6 +67,17 @@ dependencies {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // Test classes share static state, so parallelism is only by process: each fork runs its
+    // classes sequentially. Locally a single fork keeps memory use low.
+    if (providers.environmentVariable("CI").orNull == "true") {
+        maxParallelForks = 3
+        // The tests are short-lived: C2 compilation of every fork costs more CPU than it saves,
+        // which starves the parallel forks on a 4-core runner.
+        jvmArgs("-XX:TieredStopAtLevel=1")
+    }
+}
+
 animalsniffer {
     sourceSets = listOf(project.sourceSets.main.get())
 }

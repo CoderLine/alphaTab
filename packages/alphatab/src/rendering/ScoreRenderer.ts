@@ -184,7 +184,7 @@ export class ScoreRenderer implements IScoreRenderer {
             Logger.trace('Rendering', 'Clearing finished');
         } else {
             Logger.debug('Rendering', `Rendering ${this.tracks.length} tracks`);
-            for (let i: number = 0; i < this.tracks.length; i++) {
+            for (let i = 0; i < this.tracks.length; i++) {
                 const track: Track = this.tracks[i];
                 Logger.trace('Rendering', `Track ${i}: ${track.name}`);
             }

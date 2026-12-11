@@ -1,0 +1,41 @@
+<Project>
+  <!-- The inline task below compiles against netstandard only; these packages provide the metadata reader's
+       reference assemblies. They are downloaded, not referenced, so they never become package dependencies,
+       and at run time the task binds to the copies MSBuild itself has loaded. -->
+  <PropertyGroup>
+    <FilterDocumentationMetadataVersion>8.0.0</FilterDocumentationMetadataVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GenerateDocumentationFile)' == 'true'">
+    <PackageDownload Include="System.Reflection.Metadata" Version="[$(FilterDocumentationMetadataVersion)]" />
+    <PackageDownload Include="System.Collections.Immutable" Version="[$(FilterDocumentationMetadataVersion)]" />
+  </ItemGroup>
+
+  <UsingTask TaskName="FilterDocumentationToPublicApi"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <AssemblyFile ParameterType="System.String" Required="true" />
+      <DocumentationFile ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Reference Include="$(NuGetPackageRoot)system.reflection.metadata/$(FilterDocumentationMetadataVersion)/lib/netstandard2.0/System.Reflection.Metadata.dll" />
+      <Reference Include="$(NuGetPackageRoot)system.collections.immutable/$(FilterDocumentationMetadataVersion)/lib/netstandard2.0/System.Collections.Immutable.dll" />
+      <Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)Build\FilterDocumentationToPublicApi.cs" />
+    </Task>
+  </UsingTask>
+
+  <!-- The XML documentation copied to the output and packed into the NuGet package documents only the API
+       package users can see; the compiler also writes entries for internal types and members. -->
+  <Target Name="FilterDocumentationToPublicApi"
+          AfterTargets="CoreCompile"
+          Condition="'$(GenerateDocumentationFile)' == 'true' and '@(DocFileItem)' != ''"
+          Inputs="@(IntermediateAssembly)"
+          Outputs="$(IntermediateOutputPath)$(TargetName).publicdoc.stamp">
+    <FilterDocumentationToPublicApi AssemblyFile="@(IntermediateAssembly->'%(FullPath)')"
+                                    DocumentationFile="@(DocFileItem->'%(FullPath)')" />
+    <Touch Files="$(IntermediateOutputPath)$(TargetName).publicdoc.stamp" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)$(TargetName).publicdoc.stamp" />
+    </ItemGroup>
+  </Target>
+</Project>

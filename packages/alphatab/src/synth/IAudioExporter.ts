@@ -3,14 +3,16 @@ import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynt
 import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 
 /**
- * The options controlling how to export the audio.
+ * The options controlling how {@link AlphaTabApiBase.exportAudio} exports the audio of a song.
  * @public
  */
 export class AudioExportOptions {
     /**
      * The soundfonts to load and use for generating the audio.
-     * If not provided, the already loaded soundfonts of the synthesizer will be used.
-     * If no existing synthesizer is initialized, the generated audio might not contain any hearable audio.
+     * If not provided, the soundfonts loaded into the player are used: those of the synthesizer
+     * (`EnabledSynthesizer`), or those loaded for the synthesizer or one-time playback of a backing
+     * track or external media player. Without any soundfont the export is silent; outside
+     * `EnabledSynthesizer` a warning is logged then.
      */
     public soundFonts?: Uint8Array[];
 
@@ -22,7 +24,7 @@ export class AudioExportOptions {
 
     /**
      * Whether to respect sync point information during export.
-     * @default `true`
+     * @default `false`
      * @remarks
      * If the song contains sync point information for synchronization with an external media,
      * this option allows controlling whether the synthesized audio is aligned with these points.
@@ -57,7 +59,8 @@ export class AudioExportOptions {
      * If no custom value is set, 100% is used.
      * No values from the currently active synthesizer are applied.
      *
-     * The meaning of the key changes when used with AlphaSynth directly, in this case the key is the midi channel .
+     * The key is the MIDI channel instead of the track index when the options are passed to
+     * {@link IAudioExporterWorker.initialize} directly, for example by a custom UI facade.
      */
     public trackVolume: Map<number, number> = new Map<number, number>();
 
@@ -67,7 +70,8 @@ export class AudioExportOptions {
      * The key is the track index, and the value is the number of semitones to apply.
      * No values from the currently active synthesizer are applied.
      *
-     * The meaning of the key changes when used with AlphaSynth directly, in this case the key is the midi channel .
+     * The key is the MIDI channel instead of the track index when the options are passed to
+     * {@link IAudioExporterWorker.initialize} directly, for example by a custom UI facade.
      */
     public trackTranspositionPitches: Map<number, number> = new Map<number, number>();
 }

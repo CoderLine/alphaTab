@@ -35,11 +35,10 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class BreakContinue
 {
     /**
@@ -75,12 +74,12 @@ public class BreakContinue
     public fun findFirst(items: alphaTab.collections.DoubleList, target: Double): Double{
         var idx: Double = -1.0
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < items.length){
-                if (items[(i).toInt()] == target)
+                if (items[i] == target)
                 {
-                    idx = i
+                    idx = i.toDouble()
                     break
                 }
                 i++

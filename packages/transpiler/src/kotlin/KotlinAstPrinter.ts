@@ -1,8 +1,9 @@
-import * as ts from 'typescript';
 import AstPrinterBase from '../AstPrinterBase';
 import type EmitterContextBase from '../EmitterContextBase';
 import * as cs from '../ir/Ir';
 import { AlphaTabCore } from '../typeRegistry';
+import * as ts from '../typescript';
+import { KotlinCollectionNames } from './KotlinCollectionNames';
 
 export default class KotlinAstPrinter extends AstPrinterBase {
     private _forceInteger: boolean = false;
@@ -126,6 +127,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.writeLine('    "REDUNDANT_ELSE_IN_WHEN",');
         this.writeLine('    "VARIABLE_WITH_REDUNDANT_INITIALIZER"');
         this.writeLine(')');
+        this.writeLine('@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)');
         this.writeLine(`package ${sourceFile.namespace.namespace}`);
 
         for (const using of sourceFile.usings) {
@@ -210,7 +212,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 if (cs.isTypeReference(p.type)) {
                     type = p.type.reference as cs.TypeNode;
                 }
-                if (cs.isPrimitiveTypeNode(type)) {
+                if (cs.isPrimitiveTypeNode(type) && !p.type.isNullable && !type.isNullable) {
                     switch ((type as cs.PrimitiveTypeNode).type) {
                         case cs.PrimitiveType.Bool:
                             this.write(' = false');
@@ -245,8 +247,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this._currentType = d;
         this.writeDocumentation(d);
 
-        this.writeLine('@kotlin.contracts.ExperimentalContracts');
-        this.writeLine('@kotlin.ExperimentalUnsignedTypes');
         this.writeAttributes(d);
         this.writeVisibility(d.visibility);
         this.write('interface ');
@@ -344,8 +344,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this._currentType = d;
         this.writeDocumentation(d);
         this.writeAttributes(d);
-        this.writeLine('@kotlin.contracts.ExperimentalContracts');
-        this.writeLine('@kotlin.ExperimentalUnsignedTypes');
         this.writeVisibility(d.visibility);
 
         if (d.isStatic) {
@@ -675,7 +673,11 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             d.parent!.nodeType !== cs.SyntaxKind.InterfaceDeclaration;
 
         let initializerWritten = false;
-        if (d.initializer && !isLateInit) {
+        if (this._hasNullBangInitializer(d) && !isLateInit) {
+            this.write(' = alphaTab.core.ecmaScript.ArrayBuffer(0)');
+            initializerWritten = true;
+            this.writeLine();
+        } else if (d.initializer && !isLateInit) {
             this.write(' = ');
             this.writeExpression(d.initializer);
             initializerWritten = true;
@@ -724,7 +726,24 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     }
 
     protected isLateInit(d: cs.PropertyDeclaration) {
-        return d.initializer && cs.isNonNullExpression(d.initializer) && cs.isNullLiteral(d.initializer.expression);
+        return this._hasNullBangInitializer(d) && !this._isValueClassType(d.type);
+    }
+
+    private _hasNullBangInitializer(d: cs.PropertyDeclaration): boolean {
+        return !!d.initializer && cs.isNonNullExpression(d.initializer) && cs.isNullLiteral(d.initializer.expression);
+    }
+
+    /**
+     * `ArrayBuffer` maps to `UByteArray`, an inline value class: `lateinit` is not allowed on it,
+     * so an uninitialized property starts as an empty buffer instead.
+     */
+    private _isValueClassType(type: cs.TypeNode): boolean {
+        return (
+            !type.isNullable &&
+            cs.isTypeReference(type) &&
+            typeof type.reference === 'string' &&
+            type.reference === 'alphaTab.core.ecmaScript.ArrayBuffer'
+        );
     }
 
     protected isAutoProperty(d: cs.PropertyDeclaration) {
@@ -752,7 +771,17 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         } else {
             this.write('()');
         }
-        this.writeBody(accessor.body);
+        if (accessor.valueParameterName && accessor.body && cs.isBlock(accessor.body)) {
+            // a mutable local keeps reassignments of the TS setter parameter legal
+            this.beginBlock();
+            this.writeLine(`var ${this.escapeIdentifier(accessor.valueParameterName)} = value`);
+            for (const s of accessor.body.statements) {
+                this.writeStatement(s);
+            }
+            this.endBlock();
+        } else {
+            this.writeBody(accessor.body);
+        }
     }
 
     protected writeFieldDeclarat1on(d: cs.FieldDeclaration) {
@@ -827,6 +856,24 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                             break;
                         case cs.PrimitiveType.Long:
                             this.write('Long');
+                            break;
+                        case cs.PrimitiveType.SByte:
+                            this.write('Byte');
+                            break;
+                        case cs.PrimitiveType.Byte:
+                            this.write('UByte');
+                            break;
+                        case cs.PrimitiveType.Short:
+                            this.write('Short');
+                            break;
+                        case cs.PrimitiveType.UShort:
+                            this.write('UShort');
+                            break;
+                        case cs.PrimitiveType.UInt:
+                            this.write('UInt');
+                            break;
+                        case cs.PrimitiveType.Float:
+                            this.write('Float');
                             break;
                     }
                 }
@@ -911,20 +958,12 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                             arrayTupleName += 'Object';
                             newTypeArgs.push(arg);
                         } else if (cs.isPrimitiveTypeNode(itemType)) {
-                            switch (itemType.type) {
-                                case cs.PrimitiveType.Bool:
-                                    arrayTupleName += 'Boolean';
-                                    break;
-                                case cs.PrimitiveType.Int:
-                                    arrayTupleName += 'Int';
-                                    break;
-                                case cs.PrimitiveType.Double:
-                                    arrayTupleName += 'Double';
-                                    break;
-                                default:
-                                    arrayTupleName += 'Object';
-                                    newTypeArgs.push(arg);
-                                    break;
+                            const tupleTypeName = KotlinCollectionNames.tupleTypeNames.get(itemType.type);
+                            if (tupleTypeName) {
+                                arrayTupleName += tupleTypeName;
+                            } else {
+                                arrayTupleName += 'Object';
+                                newTypeArgs.push(arg);
                             }
                         } else {
                             arrayTupleName += 'Object';
@@ -993,7 +1032,8 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                     this.write('>');
                 } else if (typeReference.tsSymbol) {
                     // we have to resolve the number of potential type parameters of the type
-                    const expectedParameters = typeReference.tsSymbol.declarations
+                    const expectedParameters = this._context.types
+                        .getDeclarations(typeReference.tsSymbol)
                         ?.map(d => {
                             if (ts.isInterfaceDeclaration(d) || ts.isClassDeclaration(d)) {
                                 return d.typeParameters;
@@ -1047,15 +1087,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 if (type.isNullable) {
                     return null;
                 }
-                switch ((type as cs.PrimitiveTypeNode).type) {
-                    case cs.PrimitiveType.Bool:
-                        return 'Boolean';
-                    case cs.PrimitiveType.Int:
-                        return 'Int';
-                    case cs.PrimitiveType.Double:
-                        return 'Double';
-                }
-                break;
+                return KotlinCollectionNames.containerTypeNames.get((type as cs.PrimitiveTypeNode).type) ?? null;
         }
         return null;
     }
@@ -1077,15 +1109,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 this.write('(');
                 this.writeExpression(expr.operand);
                 this.write(').toInt().inv()');
-
-                let parent = expr.parent!;
-                while (cs.isParenthesizedExpression(parent)) {
-                    parent = parent.parent!;
-                }
-
-                if (!this.isIntResultExpression(parent)) {
-                    this.write('.toDouble()');
-                }
                 break;
             default:
                 this.write(expr.operator);
@@ -1132,6 +1155,9 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             case '>>':
                 this.write('shr');
                 break;
+            case '>>>':
+                this.write('ushr');
+                break;
             default:
                 this.write(expr.operator);
                 break;
@@ -1171,7 +1197,9 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 this.writeBlock(expr.body);
             } else {
                 this.beginBlock();
-                this.write('return ');
+                if (!cs.isPrimitiveTypeNode(expr.returnType) || expr.returnType.type !== cs.PrimitiveType.Void) {
+                    this.write('return ');
+                }
                 this.writeExpression(expr.body);
                 this.writeLine();
                 this.endBlock();
@@ -1180,39 +1208,22 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this._returnRunTest.pop();
     }
 
-    /**
-     * Whether `expr` evaluates to an integer-valued result. Used by
-     * `writePrefixUnaryExpression` to decide whether a bitwise-NOT
-     * result needs a `.toDouble()` coercion based on its consumer.
-     * The numeric-literal double-suffix decision moved to
-     * `DoubleSuffixPass`; this remains because the unary-NOT cast
-     * decision is keyed on the *parent* expression's kind, not on the
-     * literal being written.
-     */
-    protected isIntResultExpression(expr: cs.Expression): boolean {
-        if (cs.isInvocationExpression(expr)) {
-            return this.isIntResultExpression(expr.expression);
-        }
-
-        if (cs.isBinaryExpression(expr)) {
-            switch (expr.operator) {
-                case '<<':
-                case '>>':
-                case '&':
-                case '|':
-                case '^':
-                    return true;
-            }
-            return false;
-        }
-        if (cs.isParenthesizedExpression(expr)) {
-            return this.isIntResultExpression(expr.expression);
-        }
-        return false;
-    }
-
     protected writeNumericLiteral(expr: cs.NumericLiteral) {
         this.write(expr.value);
+        switch (expr.literalType) {
+            case cs.PrimitiveType.Byte:
+            case cs.PrimitiveType.UShort:
+            case cs.PrimitiveType.UInt:
+                this.write('u');
+                return;
+            case cs.PrimitiveType.Float:
+                this.write('f');
+                return;
+            case undefined:
+                break;
+            default:
+                return;
+        }
 
         // `DoubleSuffixPass` precomputes the Double-suffix decision and
         // stores it on the literal. The `_forceInteger` printer flag
@@ -1220,7 +1231,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         // suffix even when the pass marked it; the pass already skips
         // EnumDeclaration subtrees, so this is a defence-in-depth check
         // for any future enum-adjacent contexts that flip the flag.
-        if (!this._forceInteger && !expr.value.endsWith('L') && expr.forceDoubleSuffix) {
+        if (!this._forceInteger && !expr.value.endsWith('L') && !/[.eE]/.test(expr.value) && expr.forceDoubleSuffix) {
             this.write('.0');
         }
     }
@@ -1244,32 +1255,20 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         if (expr.type) {
             if (expr.values) {
                 this.writeType(expr.type, true);
-                // let elementType: cs.TypeNode | null = null;
-                // if (cs.isArrayTypeNode(expr.type)) {
-                //     elementType = expr.type.elementType;
-                // } else if (
-                //     cs.isTypeReference(expr.type) &&
-                //     typeof expr.type.reference !== 'string' &&
-                //     cs.isArrayTypeNode(expr.type.reference)
-                // ) {
-                //     elementType = expr.type.reference.elementType;
-                // }
-
-                // const type = elementType ? this._getContainerTypeName(elementType) : null;
-                // this.write('alphaTab.collections.');
-                // if (type) {
-                //     this.write(type);
-                //     this.write('List');
-                // } else {
-                //     this.write('List');
-                //     if (expr.type && cs.isArrayTypeNode(expr.type)) {
-                //         this.write('<');
-                //         this.writeType(expr.type.elementType);
-                //         this.write('>');
-                //     } else {
-                //         debugger;
-                //     }
-                // }
+                const singleElementArrayOf = this._getSingleIntegerElementArrayOf(expr);
+                if (singleElementArrayOf) {
+                    // `IntList(5)` or `List<Int?>(5)` would select the size constructor; the spread selects the vararg one
+                    this.write(`(*${singleElementArrayOf.name}`);
+                    if (singleElementArrayOf.elementType) {
+                        this.write('<');
+                        this.writeType(singleElementArrayOf.elementType);
+                        this.write('>');
+                    }
+                    this.write('(');
+                    this.writeExpression(expr.values[0]);
+                    this.write('))');
+                    return;
+                }
                 this.writeLine('(');
                 this._indent++;
                 this.writeCommaSeparated(expr.values, v => {
@@ -1299,6 +1298,44 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         } else {
             this._context.addNodeDiagnostics(expr, 'Unknown array type', ts.DiagnosticCategory.Error);
         }
+    }
+
+    /**
+     * The `intArrayOf`-style function for a one-element literal of an `IntList`, `ShortList` or
+     * `ByteList`, and `arrayOf<T>` for one of a `List<Int?>`, `List<Short?>` or `List<Byte?>`, whose
+     * single integer argument would otherwise select the size constructor.
+     */
+    private _getSingleIntegerElementArrayOf(
+        expr: cs.ArrayCreationExpression
+    ): { name: string; elementType?: cs.TypeNode } | null {
+        if (expr.values?.length !== 1) {
+            return null;
+        }
+        let arrayType: cs.TypeReferenceType | undefined = expr.type;
+        while (arrayType && typeof arrayType !== 'string' && cs.isTypeReference(arrayType)) {
+            arrayType = arrayType.reference;
+        }
+        if (!arrayType || typeof arrayType === 'string' || !cs.isArrayTypeNode(arrayType)) {
+            return null;
+        }
+        const elementType = arrayType.elementType;
+        switch (this._getContainerTypeName(elementType)) {
+            case 'Int':
+                return { name: 'intArrayOf' };
+            case 'Short':
+                return { name: 'shortArrayOf' };
+            case 'Byte':
+                return { name: 'byteArrayOf' };
+        }
+        if (cs.isPrimitiveTypeNode(elementType) && elementType.isNullable) {
+            switch (elementType.type) {
+                case cs.PrimitiveType.Int:
+                case cs.PrimitiveType.Short:
+                case cs.PrimitiveType.SByte:
+                    return { name: 'arrayOf', elementType };
+            }
+        }
+        return null;
     }
 
     protected writeMemberAccessExpression(expr: cs.MemberAccessExpression) {
@@ -1350,29 +1387,31 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             return false;
         }
 
-        const symbol = this._context.typeChecker.getSymbolAtLocation(tsNode);
+        const symbol = this._context.types.getSymbolAtLocation(tsNode);
+        const valueDeclaration = this._context.types.getValueDeclaration(symbol);
         let type: ts.Type;
-        if (symbol && symbol.valueDeclaration) {
+        if (symbol && valueDeclaration) {
             if (
                 (symbol.flags & ts.SymbolFlags.BlockScopedVariable) !== 0 ||
                 (symbol.flags & ts.SymbolFlags.FunctionScopedVariable) !== 0 ||
                 (symbol.flags & ts.SymbolFlags.BlockScoped) !== 0
             ) {
-                type = this._context.typeChecker.getTypeAtLocation(tsNode);
+                type = this._context.types.getTypeAtLocation(tsNode);
             } else {
-                type = this._context.typeChecker.getTypeOfSymbolAtLocation(symbol, symbol.valueDeclaration);
+                type = this._context.types.getTypeOfSymbolAtLocation(symbol, valueDeclaration);
             }
         } else {
-            type = this._context.typeChecker.getTypeAtLocation(tsNode);
+            type = this._context.types.getTypeAtLocation(tsNode);
         }
 
         return this._context.isNullableType(type);
     }
 
     protected isMethodAsDelegate(expr: cs.MemberAccessExpression) {
+        const valueDeclaration = this._context.types.getValueDeclaration(expr.tsSymbol);
         if (
-            expr.tsSymbol?.valueDeclaration &&
-            ts.isMethodDeclaration(expr.tsSymbol.valueDeclaration) &&
+            valueDeclaration &&
+            ts.isMethodDeclaration(valueDeclaration) &&
             (!ts.isCallExpression(expr.tsNode!.parent) ||
                 (expr.tsNode!.parent as ts.CallExpression).expression !== expr.tsNode)
         ) {
@@ -1440,6 +1479,10 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                     if (this._isNullable(expr.expression)) {
                         this.write('!!');
                     }
+                    if (this._isUnsignedShift(expr.expression)) {
+                        // `ushr 0` keeps bit 31; JS yields the unsigned value
+                        this.write('.toUInt()');
+                    }
                     this.write('.toDouble()');
                     return;
                 case cs.PrimitiveType.Int:
@@ -1456,6 +1499,18 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                     }
                     this.write('.toLong()');
                     return;
+                case cs.PrimitiveType.SByte:
+                case cs.PrimitiveType.Byte:
+                case cs.PrimitiveType.Short:
+                case cs.PrimitiveType.UShort:
+                case cs.PrimitiveType.UInt:
+                case cs.PrimitiveType.Float:
+                    this.writeExpression(expr.expression);
+                    if (this._isNullable(expr.expression)) {
+                        this.write('!!');
+                    }
+                    this.write(KotlinAstPrinter._familyConversions.get(expr.type.type)!);
+                    return;
             }
         }
 
@@ -1464,6 +1519,22 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.write(' as ');
         this.writeType(expr.type);
         this.write(')');
+    }
+
+    private static readonly _familyConversions: ReadonlyMap<cs.PrimitiveType, string> = new Map([
+        [cs.PrimitiveType.SByte, '.toByte()'],
+        [cs.PrimitiveType.Byte, '.toUByte()'],
+        [cs.PrimitiveType.Short, '.toShort()'],
+        [cs.PrimitiveType.UShort, '.toUShort()'],
+        [cs.PrimitiveType.UInt, '.toUInt()'],
+        [cs.PrimitiveType.Float, '.toFloat()']
+    ]);
+
+    private _isUnsignedShift(expr: cs.Expression): boolean {
+        while (cs.isParenthesizedExpression(expr)) {
+            expr = expr.expression;
+        }
+        return cs.isBinaryExpression(expr) && expr.operator === '>>>';
     }
 
     protected writeNonNullExpression(expr: cs.NonNullExpression) {
@@ -1659,6 +1730,8 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.write('while(');
         if (s.condition) {
             this.writeExpression(s.condition);
+        } else {
+            this.write('true');
         }
         this.write(')');
         this.beginBlock();
@@ -2021,7 +2094,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     protected override writeSpreadExpression(expr: cs.SpreadExpression) {
         this.write('*');
         this.writeExpression(expr.expression);
-        const valueDeclaration = expr.expression.tsSymbol?.valueDeclaration;
+        const valueDeclaration = this._context.types.getValueDeclaration(expr.expression.tsSymbol);
         if (
             valueDeclaration?.kind !== ts.SyntaxKind.Parameter ||
             (valueDeclaration as ts.ParameterDeclaration).dotDotDotToken === undefined
@@ -2031,11 +2104,13 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     }
 
     protected writeLocalFunction(expr: cs.LocalFunctionDeclaration) {
+        this._returnRunTest.push(false);
         this.write(`fun ${expr.name}`);
         this.writeParameters(expr.parameters);
         this.write(': ');
         this.writeType(expr.returnType);
         this.writeBlock(expr.body);
+        this._returnRunTest.pop();
     }
 
     protected writeYieldExpression(expr: cs.YieldExpression) {
@@ -2090,8 +2165,6 @@ export default class KotlinAstPrinter extends AstPrinterBase {
     protected writeDelegateDeclaration(d: cs.DelegateDeclaration) {
         this.writeDocumentation(d);
 
-        this.writeLine('@OptIn(kotlin.contracts.ExperimentalContracts::class)');
-        this.writeLine('@kotlin.ExperimentalUnsignedTypes');
         this.writeAttributes(d);
         this.writeVisibility(d.visibility);
         this.write('typealias ');

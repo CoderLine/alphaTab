@@ -80,7 +80,7 @@ public class DoubleObjectMap<TValue> :
     @Suppress("UNCHECKED_CAST")
     private fun insert(key: Double, value: TValue) {
         insertInternal(
-            key, value as Any,
+            key, value as Any?,
             { entry, k -> entry.key = k },
             { entry, v -> entry.value = v as TValue },
             { entry, k -> sameValueZero(entry.key, k) }

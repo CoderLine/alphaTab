@@ -1,13 +1,13 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
 import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
-import type { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
+import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 
 /**
@@ -90,7 +90,11 @@ export interface IUiFacade<TSettings> {
     createWorkerRenderer(): IScoreRenderer;
 
     /**
-     * Tells the UI layer to create a player worker for the synthesizer.
+     * Tells the UI layer to create the player of `PlayerMode.EnabledSynthesizer`, a player without media whose
+     * synthesizer plays the song (on a worker or thread where the platform has one). The API applies its
+     * synthesizer and media switches and volumes to the player after creation (`IAlphaSynth.isSynthesizerEnabled`
+     * and related members). The built-in facades create it with `AlphaSynth.createWithPlatformOutput` (web) or
+     * `AlphaSynth.createWithAudioDevice` (.NET, Android).
      * @returns
      */
     createWorkerPlayer(): IAlphaSynth | null;
@@ -100,15 +104,34 @@ export interface IUiFacade<TSettings> {
      * @param synth The currently active alphaSynth that might be used for synthesizing.
      * If the provided synthesizer is already an active player worker (created via {@link createWorkerPlayer}),
      * it can reuse the already initialized state.
+     * @remarks
+     * The API calls it only when no player exists (`PlayerMode.Disabled`, or a facade returning no player); a
+     * player creates its exporters itself (`IAlphaSynth.createAudioExporter`).
      * @returns
      */
     createWorkerAudioExporter(synth: IAlphaSynth | null): IAudioExporterWorker;
 
     /**
-     * Tells the UI layer to create a player which can play backing tracks.
+     * Tells the UI layer to create a player which can play backing tracks
+     * (`PlayerMode.EnabledBackingTrack` and `PlayerMode.EnabledBackingTrackWithSynthesizer`, which are presets of
+     * the same player). The API keeps the player when the mode changes between the two and switches its
+     * synthesizer and backing track with `IAlphaSynth.isSynthesizerEnabled` and `IAlphaSynth.isMediaEnabled`. The
+     * built-in facades load the synthesizer's sound font when the player is ready or the synthesizer is enabled.
      * @returns
      */
     createBackingTrackPlayer(): IAlphaSynth | null;
+
+    /**
+     * Tells the UI layer to create a player which follows an external media source
+     * (`PlayerMode.EnabledExternalMedia` and `PlayerMode.EnabledExternalMediaWithSynthesizer`, which are presets
+     * of the same player). The media is controlled through the player's output, an `IExternalMediaSynthOutput`.
+     * The API keeps the player when the mode changes between the two and switches its synthesizer and media with
+     * `IAlphaSynth.isSynthesizerEnabled` and `IAlphaSynth.isMediaEnabled`. The built-in facades load the
+     * synthesizer's sound font when the player is ready or the synthesizer is enabled.
+     * @since 1.10.0
+     * @returns
+     */
+    createExternalMediaPlayer(): IAlphaSynth | null;
 
     /**
      * Creates the cursor objects that are used to highlight the currently played beats and bars.

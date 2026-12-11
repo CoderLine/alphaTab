@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
+using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Synth;
 using AlphaTab.Platform;
 using AlphaTab.Platform.CSharp;
@@ -71,8 +72,8 @@ namespace AlphaTab.WinForms
 
         protected override Stream? OpenDefaultSoundFont()
         {
-            return typeof(NAudioSynthOutput).Assembly.GetManifestResourceStream(
-                typeof(NAudioSynthOutput), "default.sf2");
+            return typeof(DirectSoundSynthDevice).Assembly.GetManifestResourceStream(
+                typeof(DirectSoundSynthDevice), "default.sf2");
         }
 
         public override void Initialize(AlphaTabApiBase<AlphaTabControl> api,
@@ -96,17 +97,14 @@ namespace AlphaTab.WinForms
             SettingsContainer.RenderTracks();
         }
 
-        protected override ISynthOutput CreateSynthOutput()
+        protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
         {
-            return new NAudioSynthOutput();
+            return new DirectSoundSynthDevice(sink, sampleRate);
         }
 
         public override IAlphaSynth CreateBackingTrackPlayer()
         {
-            return new BackingTrackPlayer(
-                new NAudioBackingTrackOutput(BeginInvoke),
-                Api.Settings.Player.BufferTimeInMilliseconds
-            );
+            return CreateBackingTrackPlayer(new NAudioBackingTrackOutput(BeginInvoke));
         }
 
         public override void Destroy()

@@ -9,12 +9,9 @@ import alphaTab.alphaSkia.AlphaSkiaTextStyle
 import alphaTab.collections.DoubleList
 import alphaTab.core.ecmaScript.Float32Array
 import alphaTab.core.ecmaScript.Uint8Array
-import kotlin.contracts.ExperimentalContracts
 
 internal class FontSizesPartials {
     companion object {
-        @ExperimentalUnsignedTypes
-        @ExperimentalContracts
         public fun generateFontLookup(family: String) {
             if (FontSizes.fontSizeLookupTables.has(family)) {
                 return

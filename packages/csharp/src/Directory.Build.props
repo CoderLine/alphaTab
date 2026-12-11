@@ -20,4 +20,14 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
+  <!-- The overflow-checked test build (`npm run test`) compiles into its own folders: the property is no
+       compiler input, so sharing bin/obj would test the unchecked build or overwrite the release output. -->
+  <PropertyGroup>
+    <!-- Neither build may glob the other build's generated sources (AssemblyInfo, …). -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**;bin-checked/**;obj-checked/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CheckForOverflowUnderflow)' == 'true'">
+    <BaseIntermediateOutputPath>obj-checked\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin-checked\</BaseOutputPath>
+  </PropertyGroup>
 </Project>

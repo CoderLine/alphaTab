@@ -45,6 +45,7 @@ import { tab } from '@coderline/alphatab-alphatex//metadata/score/tab';
 import { title } from '@coderline/alphatab-alphatex//metadata/score/title';
 import { tuningDisplayMode } from '@coderline/alphatab-alphatex//metadata/score/tuningdisplaymode';
 import { lyricsPlacement } from '@coderline/alphatab-alphatex/metadata/score/lyricsplacement';
+import { fullBarCenteringMode } from '@coderline/alphatab-alphatex/metadata/score/fullbarcenteringmode';
 import { useSystemSignSeparator } from '@coderline/alphatab-alphatex//metadata/score/usesystemsignseparator';
 import { words } from '@coderline/alphatab-alphatex//metadata/score/words';
 import { wordsAndMusic } from '@coderline/alphatab-alphatex//metadata/score/wordsandmusic';
@@ -124,13 +125,11 @@ import { lmordent } from '@coderline/alphatab-alphatex//properties/note/lmordent
 import { lr } from '@coderline/alphatab-alphatex//properties/note/lr';
 import { nh } from '@coderline/alphatab-alphatex//properties/note/nh';
 import { ph } from '@coderline/alphatab-alphatex//properties/note/ph';
-import {
-    playbackDuration,
-    playbackEndOffset,
-    playbackStartOffset,
-    playbackVelocity,
-    playbackVelocityGain
-} from '@coderline/alphatab-alphatex/properties/note/playback';
+import { durationPercent } from '@coderline/alphatab-alphatex/properties/note/durationPercent';
+import { playbackEndOffset } from '@coderline/alphatab-alphatex/properties/note/playbackEndOffset';
+import { playbackStartOffset } from '@coderline/alphatab-alphatex/properties/note/playbackStartOffset';
+import { playbackVelocity } from '@coderline/alphatab-alphatex/properties/note/playbackVelocity';
+import { playbackVelocityGain } from '@coderline/alphatab-alphatex/properties/note/playbackVelocityGain';
 import { pm } from '@coderline/alphatab-alphatex//properties/note/pm';
 import { psd } from '@coderline/alphatab-alphatex//properties/note/psd';
 import { psu } from '@coderline/alphatab-alphatex//properties/note/psu';
@@ -195,6 +194,7 @@ export const scoreMetaData = metadata(
     useSystemSignSeparator,
     tuningDisplayMode,
     lyricsPlacement,
+    fullBarCenteringMode,
     multiBarRest,
     bracketExtendMode,
     singleTrackTrackNamePolicy,
@@ -364,7 +364,7 @@ export const noteProperties = properties(
     playbackVelocity,
     playbackVelocityGain,
     playbackStartOffset,
-    playbackDuration,
+    durationPercent,
     playbackEndOffset
 );
 

@@ -1,5 +1,10 @@
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { CoreSettings } from '@coderline/alphatab/CoreSettings';
+import {
+    type ICursorHandler,
+    NonAnimatingCursorHandler,
+    ToNextBeatAnimatingCursorHandler
+} from '@coderline/alphatab/CursorHandler';
 import { Environment } from '@coderline/alphatab/Environment';
 import {
     EventEmitter,
@@ -8,6 +13,7 @@ import {
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import type { IBeatVisibilityChecker } from '@coderline/alphatab/midi/BeatTickLookup';
@@ -41,21 +47,17 @@ import {
     type MidiTickLookupFindBeatResult,
     MidiTickLookupFindBeatResultCursorMode
 } from '@coderline/alphatab/midi/MidiTickLookup';
-
-import {
-    type ICursorHandler,
-    NonAnimatingCursorHandler,
-    ToNextBeatAnimatingCursorHandler
-} from '@coderline/alphatab/CursorHandler';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
+import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
 import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
 import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
-import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { ResizeEventArgs } from '@coderline/alphatab/ResizeEventArgs';
 import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
@@ -66,7 +68,6 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import type { MasterBarBounds } from '@coderline/alphatab/rendering/utils/MasterBarBounds';
 import type { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSystemBounds';
-import { ResizeEventArgs } from '@coderline/alphatab/ResizeEventArgs';
 import {
     HorizontalContinuousScrollHandler,
     HorizontalOffScreenScrollHandler,
@@ -79,8 +80,7 @@ import {
 import type { Settings } from '@coderline/alphatab/Settings';
 import { ActiveBeatsChangedEventArgs } from '@coderline/alphatab/synth/ActiveBeatsChangedEventArgs';
 import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
-import { ExternalMediaPlayer } from '@coderline/alphatab/synth/ExternalMediaPlayer';
-import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import {
     AudioExportOptions,
     type IAudioExporter,
@@ -93,7 +93,7 @@ import type { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/Pl
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { Cursors } from '@coderline/alphatab/platform/Cursors';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
  * @internal
@@ -168,6 +168,9 @@ export class AlphaTabApiBase<TSettings> {
     private _score: Score | null = null;
     private _tracks: Track[] = [];
     private _actualPlayerMode: PlayerMode = PlayerMode.Disabled;
+    /** The resolved player mode whose preset the switches of {@link player} started from. */
+    private _switchPresetMode: PlayerMode = PlayerMode.Disabled;
+    private _useSyncPoints: boolean = true;
     private _player!: AlphaSynthWrapper;
     private _renderer: ScoreRendererWrapper;
 
@@ -178,7 +181,8 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * An indicator by how many midi-ticks the song contents are shifted.
      * Grace beats at start might require a shift for the first beat to start at 0.
-     * This information can be used to translate back the player time axis to the music notation.
+     * The ticks and times the API and its events report are already translated to the music notation; the shift
+     * applies to the generated MIDI file itself and to the positions of audio export chunks.
      */
     public get midiTickShift() {
         return this._player.midiTickShift;
@@ -782,12 +786,6 @@ export class AlphaTabApiBase<TSettings> {
         } else {
             this._tracks = tracks;
 
-            const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
-            const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
-            if (this._tickCache) {
-                this._tickCache.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.tracks, startIndex, endIndex);
-            }
-
             this._trackIndexes = [];
             for (const track of tracks) {
                 this._trackIndexes.push(track.index);
@@ -895,6 +893,9 @@ export class AlphaTabApiBase<TSettings> {
      * Triggers a load of the soundfont from the given data.
      * @remarks
      * AlphaTab only supports SoundFont2 and SoundFont3 {@since 1.4.0} encoded soundfonts for loading. To load a soundfont the player must be enabled in advance.
+     *
+     * Loading a soundfont while one is loaded pauses a playing player. The first soundfont does not pause it: a playback that
+     * started without one continues, and the sound joins at the current position.
      *
      * @param data The data object to decode. The supported data types is depending on the platform.
      *
@@ -1010,6 +1011,10 @@ export class AlphaTabApiBase<TSettings> {
      */
     public render(renderHints?: RenderHints): void {
         if (this.uiFacade.canRender) {
+            const score = this.score;
+            if (this._tickCache && score) {
+                this._tickCache.multiBarRestInfo = this._buildMultiBarRestInfo(score);
+            }
             // when font is finally loaded, start rendering
             this._renderer.width = this.container.width;
             this._renderer.renderScore(this.score, this._trackIndexes, renderHints);
@@ -1147,6 +1152,8 @@ export class AlphaTabApiBase<TSettings> {
      * exact midi ticks when beats are played.
      *
      * The {@link MidiTickLookup.findBeat} method allows a lookup of the beat related to a given input midi tick.
+     * The tick cache also provides the times of bars and beats in milliseconds and converts between ticks and milliseconds,
+     * on the score's time axis or the one of the sync points the player uses (see {@link MidiTickLookup.tickToTime}).
      *
      * @category Properties - Player
      * @since 1.2.3
@@ -1155,7 +1162,10 @@ export class AlphaTabApiBase<TSettings> {
      * ```js
      * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
      * const lookupResult = api.tickCache.findBeat(new Set([0, 1]), 100);
-     * const currentBeat = lookupResult?.currentBeat;
+     * const currentBeat = lookupResult?.beat;
+     * if (currentBeat) {
+     *     const beatStartMillis = api.tickCache.getBeatStartTime(currentBeat);
+     * }
      * ```
      *
      * @example
@@ -1163,7 +1173,11 @@ export class AlphaTabApiBase<TSettings> {
      * ```cs
      * var api = new AlphaTabApi<MyControl>(...);
      * var lookupResult = api.TickCache.FindBeat(new AlphaTab.Core.EcmaScript.Set(0, 1), 100);
-     * var currentBeat = lookupResult?.CurrentBeat;
+     * var currentBeat = lookupResult?.Beat;
+     * if (currentBeat != null)
+     * {
+     *     var beatStartMillis = api.TickCache.GetBeatStartTime(currentBeat);
+     * }
      * ```
      *
      * @example
@@ -1171,7 +1185,10 @@ export class AlphaTabApiBase<TSettings> {
      * ```kotlin
      * val api = AlphaTabApi<MyControl>(...)
      * val lookupResult = api.tickCache.findBeat(alphaTab.core.ecmaScript.Set(0, 1), 100);
-     * val currentBeat = lookupResult?.CurrentBeat;
+     * val currentBeat = lookupResult?.beat
+     * if (currentBeat != null) {
+     *     val beatStartMillis = api.tickCache.getBeatStartTime(currentBeat)
+     * }
      * ```
      */
     public get tickCache(): MidiTickLookup | null {
@@ -1249,6 +1266,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Gets whether the synthesizer is ready for playback. The player is ready for playback when
      * all background workers are started, the audio output is initialized, a soundfont is loaded, and a song was loaded into the player as midi file.
+     *
+     * {@link play} works before: with the song loaded and no soundfont yet, the synthesizer plays silently, the cursor,
+     * {@link playerPositionChanged} and {@link midiEventsPlayed} move in time, and the sound joins when the soundfont is loaded.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1480,6 +1500,9 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * The position within the song in midi ticks.
+     * @remarks
+     * Setting it seeks: a backing track or external media is sent the media time the sync points map the
+     * tick to, and the synthesizer continues at the tick.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1513,6 +1536,11 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * The position within the song in milliseconds
+     * @remarks
+     * The song's own time at the score tempo (and playback speed), in every player mode: with sync points
+     * it is not the time of the backing track or external media. Setting it seeks to the tick of that
+     * time; the media is sent the media time the sync points map the tick to.
+     * The time is 0 at the start of the first bar; pre-beat grace notes before it play at negative times.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1555,6 +1583,8 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * The total length of the song in milliseconds.
+     * @remarks
+     * Measured like {@link timePosition}, from the start of the first bar.
      * @category Properties - Player
      * @since 1.6.2
      */
@@ -1684,27 +1714,301 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * Whether the synthesizer plays the song.
+     * @remarks
+     * When `false`, no synthesizer is created for the song: playback needs no SoundFont, worker or audio
+     * device, and the backing track or external media (if any) alone is heard. {@link playBeat} and
+     * {@link playNote} still work once a SoundFont is loaded. Changing it during playback keeps the
+     * position and the play state.
+     *
+     * Each change of {@link PlayerSettings.playerMode} sets it to the mode's value: `true` for
+     * `EnabledSynthesizer`, `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`,
+     * `false` for `EnabledBackingTrack` and `EnabledExternalMedia`; `EnabledAutomatic` counts as
+     * `EnabledSynthesizer` until a score with a backing track resolves it to `EnabledBackingTrack`. It reads
+     * the preset also before the player exists, and a value set then is kept when the player of that mode is
+     * created.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.isSynthesizerEnabled}).
+     * @category Properties - Player
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.isSynthesizerEnabled = false; // only the original audio is heard
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.IsSynthesizerEnabled = false;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.isSynthesizerEnabled = false
+     * ```
+     */
+    public get isSynthesizerEnabled(): boolean {
+        const mode = this._resolvePlayerMode();
+        return mode === this._switchPresetMode
+            ? this._player.isSynthesizerEnabled
+            : SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
+    }
+
+    public set isSynthesizerEnabled(value: boolean) {
+        const mode = this._resolvePlayerMode();
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._player.isMediaEnabled = true;
+        }
+        this._player.isSynthesizerEnabled = value;
+    }
+
+    /**
+     * The volume of the synthesizer as percentage (0-1).
+     * @remarks
+     * The volume of everything the synthesizer plays (song, metronome, count-in, {@link playBeat} and
+     * {@link playNote}), multiplied with {@link masterVolume}. Together with {@link mediaVolume} it sets
+     * the balance between the synthesizer and the backing track or external media.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.synthesizerVolume}).
+     * @category Properties - Player
+     * @defaultValue `1`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.synthesizerVolume = 0.5;
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.SynthesizerVolume = 0.5;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.synthesizerVolume = 0.5
+     * ```
+     */
+    public get synthesizerVolume(): number {
+        return this._player.synthesizerVolume;
+    }
+
+    public set synthesizerVolume(value: number) {
+        this._player.synthesizerVolume = value;
+    }
+
+    /**
+     * Whether the backing track or external media takes part in the playback.
+     * @remarks
+     * When `false`, alphaTab pauses the media, sends it no seeks, rates or play commands and ignores its
+     * time; an enabled synthesizer plays the song on its own along the same time axis (the sync points).
+     * When set to `true` again, the media is sought to the media time of the current position and
+     * started when playing; the position does not jump. Changing it during playback keeps the position and
+     * the play state. Without a media (`EnabledSynthesizer`) it has no effect.
+     *
+     * Each change of {@link PlayerSettings.playerMode} sets it to `true`.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.isMediaEnabled}).
+     * @category Properties - Player
+     * @defaultValue `true`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.isMediaEnabled = false; // the synthesizer plays instead of the original audio
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.IsMediaEnabled = false;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.isMediaEnabled = false
+     * ```
+     */
+    public get isMediaEnabled(): boolean {
+        return this._resolvePlayerMode() === this._switchPresetMode ? this._player.isMediaEnabled : true;
+    }
+
+    public set isMediaEnabled(value: boolean) {
+        const mode = this._resolvePlayerMode();
+        this._player.isMediaEnabled = value;
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._player.isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
+        }
+    }
+
+    /**
+     * The volume of the backing track or external media as percentage (0-1).
+     * @remarks
+     * Applied as `masterVolume` of the backing track output or the {@link IExternalMediaHandler},
+     * multiplied with {@link masterVolume}.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.mediaVolume}).
+     * @category Properties - Player
+     * @defaultValue `1`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.mediaVolume = 0.5;
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.MediaVolume = 0.5;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.mediaVolume = 0.5
+     * ```
+     */
+    public get mediaVolume(): number {
+        return this._player.mediaVolume;
+    }
+
+    public set mediaVolume(value: number) {
+        this._player.mediaVolume = value;
+    }
+
+    /**
+     * Whether the player gets the score's sync points.
+     * @remarks
+     * When `true`, the score's sync points are given to the player whenever the MIDI is generated and on
+     * {@link updateSyncPoints}, in every player mode: they define the time axis the media's times are read
+     * on and the synthesizer plays along. When `false`, the player gets an empty list now and on every later
+     * MIDI generation, and plays at the score tempo (the timing of `EnabledSynthesizer` in 1.9). Changing
+     * it applies at once.
+     * @category Properties - Player
+     * @defaultValue `true`
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.useSyncPoints = false;
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.UseSyncPoints = false;
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.useSyncPoints = false
+     * ```
+     */
+    public get useSyncPoints(): boolean {
+        return this._useSyncPoints;
+    }
+
+    public set useSyncPoints(value: boolean) {
+        if (value === this._useSyncPoints) {
+            return;
+        }
+        this._useSyncPoints = value;
+        if (value) {
+            this.updateSyncPoints();
+        } else if (this.score) {
+            this._applySyncPoints([]);
+        }
+    }
+
+    /**
+     * Sets the switches of {@link player} to the preset of `mode` when it differs from the mode they started
+     * from, so a switch set before the player exists survives the creation of the player of the same mode.
+     */
+    private _applySwitchPreset(mode: PlayerMode): void {
+        if (mode !== this._switchPresetMode) {
+            this._switchPresetMode = mode;
+            this._player.isMediaEnabled = true;
+            this._player.isSynthesizerEnabled = SynthPlayerFactory.isSynthesizerEnabledByMode(mode);
+        }
+    }
+
+    /**
+     * The player mode the settings resolve to; `EnabledAutomatic` resolves by the backing track of the
+     * score and to `EnabledSynthesizer` while no score is loaded.
+     */
+    private _resolvePlayerMode(): PlayerMode {
+        const mode = this.settings.player.playerMode;
+        if (mode !== PlayerMode.EnabledAutomatic) {
+            return mode;
+        }
+        return this.score?.backingTrack?.rawAudioFile ? PlayerMode.EnabledBackingTrack : PlayerMode.EnabledSynthesizer;
+    }
+
+    /**
+     * The media kind of a resolved player mode: 0 none, 1 backing track, 2 external media, -1 no player.
+     */
+    private _mediaKind(mode: PlayerMode): number {
+        switch (mode) {
+            case PlayerMode.EnabledSynthesizer:
+                return 0;
+            case PlayerMode.EnabledBackingTrack:
+            case PlayerMode.EnabledBackingTrackWithSynthesizer:
+                return 1;
+            case PlayerMode.EnabledExternalMedia:
+            case PlayerMode.EnabledExternalMediaWithSynthesizer:
+                return 2;
+            default:
+                return -1;
+        }
+    }
+
+    /**
      *
      * @returns true if a new player was created, false if no player was created (includes destroy & reuse of the current one)
      */
     private _setupOrDestroyPlayer(): boolean {
-        let mode = this.settings.player.playerMode;
-        if (mode === PlayerMode.EnabledAutomatic) {
-            const score = this.score;
-            if (!score) {
-                return false;
-            }
-
-            if (score?.backingTrack?.rawAudioFile) {
-                mode = PlayerMode.EnabledBackingTrack;
-            } else {
-                mode = PlayerMode.EnabledSynthesizer;
-            }
+        if (this.settings.player.playerMode === PlayerMode.EnabledAutomatic && !this.score) {
+            return false;
         }
+        const mode = this._resolvePlayerMode();
 
         let newPlayer: IAlphaSynth | null = null;
         if (mode !== this._actualPlayerMode) {
+            const kind = this._mediaKind(mode);
+            if (kind > 0 && kind === this._mediaKind(this._actualPlayerMode) && this._player.instance) {
+                // the same media kind: the preset applies to the player, which keeps position and state
+                this._applySwitchPreset(mode);
+                this._actualPlayerMode = mode;
+                this._updateCursors();
+                return false;
+            }
             this._destroyPlayer();
+            // kept by the wrapper and applied to the new player
+            this._applySwitchPreset(mode);
             this._updateCursors();
 
             switch (mode) {
@@ -1715,10 +2019,12 @@ export class AlphaTabApiBase<TSettings> {
                     newPlayer = this.uiFacade.createWorkerPlayer();
                     break;
                 case PlayerMode.EnabledBackingTrack:
+                case PlayerMode.EnabledBackingTrackWithSynthesizer:
                     newPlayer = this.uiFacade.createBackingTrackPlayer();
                     break;
                 case PlayerMode.EnabledExternalMedia:
-                    newPlayer = new ExternalMediaPlayer(this.settings.player.bufferTimeInMilliseconds);
+                case PlayerMode.EnabledExternalMediaWithSynthesizer:
+                    newPlayer = this.uiFacade.createExternalMediaPlayer();
                     break;
             }
         } else {
@@ -1756,40 +2062,67 @@ export class AlphaTabApiBase<TSettings> {
         const handler: AlphaSynthMidiFileHandler = new AlphaSynthMidiFileHandler(midiFile);
         const generator: MidiFileGenerator = new MidiFileGenerator(score, this.settings, handler);
 
-        const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
-        const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
-        generator.tickLookup.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(this.tracks, startIndex, endIndex);
+        generator.tickLookup.multiBarRestInfo = this._buildMultiBarRestInfo(score);
 
         // we pass the transposition pitches separately to alphaSynth.
         generator.applyTranspositionPitches = false;
 
         generator.generate();
-        this._tickCache = generator.tickLookup;
-        this._tickCache.playbackRange = this.playbackRange;
+        const tickCache = generator.tickLookup;
+        tickCache.playbackRange = this.playbackRange;
+        // the generation filled the times with its sync points
+        const syncPoints: BackingTrackSyncPoint[] = this._useSyncPoints ? generator.syncPoints : [];
+        if (!this._useSyncPoints) {
+            tickCache.updateSyncPoints(syncPoints);
+        }
+        this._tickCache = tickCache;
 
         this._onMidiLoad(midiFile);
 
         const player = this._player;
         player.midiTickShift = handler.tickShift;
+        player.midiTimeShift = tickCache.timeShift;
         player.loadMidiFile(midiFile);
         player.loadBackingTrack(score);
-        player.updateSyncPoints(generator.syncPoints);
+        player.updateSyncPoints(syncPoints);
         player.applyTranspositionPitches(generator.transpositionPitches);
     }
 
     /**
+     * Gives the player and the tick cache the same sync points.
+     */
+    private _applySyncPoints(syncPoints: BackingTrackSyncPoint[]) {
+        this._player.updateSyncPoints(syncPoints);
+        this._tickCache?.updateSyncPoints(syncPoints);
+    }
+
+    /**
+     * The multi-bar rest groups of the displayed bars as the layout of the current settings shows them.
+     */
+    private _buildMultiBarRestInfo(score: Score): Map<number, number[]> | null {
+        const startIndex = ModelUtils.computeFirstDisplayedBarIndex(score, this.settings);
+        const endIndex = ModelUtils.computeLastDisplayedBarIndex(score, this.settings, startIndex);
+        return ModelUtils.buildMultiBarRestInfo(
+            this.tracks,
+            startIndex,
+            endIndex,
+            this.settings.display.layoutMode === LayoutMode.Parchment
+        );
+    }
+
+    /**
      * Triggers an update of the sync points for the current score after modification within the data model
+     * @remarks
+     * The player gets the sync points in every player mode; with {@link useSyncPoints} set to `false` it gets none.
      * @category Methods - Player
      * @since 1.6.0
      */
     public updateSyncPoints() {
-        if (!this.score) {
+        if (!this.score || !this._useSyncPoints) {
             return;
         }
 
-        const score = this.score!;
-        const player = this._player;
-        player.updateSyncPoints(MidiFileGenerator.generateSyncPoints(score));
+        this._applySyncPoints(MidiFileGenerator.generateSyncPoints(this.score!));
     }
 
     /**
@@ -1956,6 +2289,10 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * Starts the playback of the current song.
+     * @remarks
+     * The song must be loaded into the player. In synthesizer mode a SoundFont is not needed to start: until one is loaded
+     * the playback is silent while the cursor, {@link playerPositionChanged} and {@link midiEventsPlayed} move in time, also
+     * when the browser keeps the audio context suspended. The sound joins at the current position when the SoundFont is loaded.
      * @returns true if the playback was started, otherwise false. Reasons for not starting can be that the player is not ready or already playing.
      * @category Methods - Player
      * @since 0.9.4
@@ -2083,11 +2420,19 @@ export class AlphaTabApiBase<TSettings> {
      * Triggers the play of the given beat.
      * @param beat the single beat to play
      * @remarks
-     * This will stop the any other current ongoing playback.
      * This method can be used in applications when individual beats need to be played for lesson or editor style purposes.
-     * The player will not report any change in state or playback position during the playback of the requested beat.
-     * It is a playback of audio separate to the main song playback.
-     * @returns true if the playback was started, otherwise false. Reasons for not starting can be that the player is not ready or already playing.
+     * The beat plays once, mixed on top of any ongoing playback, which keeps playing: the player state, the playback
+     * position, the cursor and the played MIDI events of the song do not change. Call `pause()` first to silence the
+     * song while the beat plays.
+     *
+     * The beat sounds as in the song: with the master volume, the track volume, the track transposition and the
+     * playback speed. Track mute and solo, the metronome and the count-in do not apply. A new `playBeat`/`playNote`
+     * replaces a beat that is still sounding. The beat plays in every player mode once a sound font is loaded; in
+     * backing-track and external-media mode load one with `loadSoundFont`. Without a sound font nothing plays and a
+     * warning is logged.
+     *
+     * alphaTab keeps the resources for these sounds between calls and releases them
+     * `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` after the last call, or on `releaseOneTimeSynthesizer()`.
      * @category Methods - Player
      * @since 1.1.0
      *
@@ -2121,19 +2466,30 @@ export class AlphaTabApiBase<TSettings> {
             this.settings,
             handler
         );
+        // the player applies the transposition pitches like for the song
+        generator.applyTranspositionPitches = false;
         generator.generateSingleBeat(beat);
 
-        this._player.playOneTimeMidiFile(midiFile);
+        this._playOneTime(midiFile);
     }
 
     /**
      * Triggers the play of the given note.
      * @param note the single note to play
      * @remarks
-     * This will stop the any other current ongoing playback.
      * This method can be used in applications when individual notes need to be played for lesson or editor style purposes.
-     * The player will not report any change in state or playback position during the playback of the requested note.
-     * It is a playback of audio separate to the main song playback.
+     * The note plays once, mixed on top of any ongoing playback, which keeps playing: the player state, the playback
+     * position, the cursor and the played MIDI events of the song do not change. Call `pause()` first to silence the
+     * song while the note plays.
+     *
+     * The note sounds as in the song: with the master volume, the track volume, the track transposition and the
+     * playback speed. Track mute and solo, the metronome and the count-in do not apply. A new `playBeat`/`playNote`
+     * replaces a note that is still sounding. The note plays in every player mode once a sound font is loaded; in
+     * backing-track and external-media mode load one with `loadSoundFont`. Without a sound font nothing plays and a
+     * warning is logged.
+     *
+     * alphaTab keeps the resources for these sounds between calls and releases them
+     * `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` after the last call, or on `releaseOneTimeSynthesizer()`.
      * @category Methods - Player
      * @since 1.1.0
      *
@@ -2167,9 +2523,77 @@ export class AlphaTabApiBase<TSettings> {
             this.settings,
             handler
         );
+        // the player applies the transposition pitches like for the song
+        generator.applyTranspositionPitches = false;
         generator.generateSingleNote(note);
 
+        this._playOneTime(midiFile);
+    }
+
+    /**
+     * Releases the resources `playBeat` and `playNote` keep between calls.
+     * @remarks
+     * Releases the resources `playBeat` and `playNote` keep between calls. In `EnabledBackingTrack` and
+     * `EnabledExternalMedia` this includes the audio output used for these previews; in
+     * `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` only their synthesizer is
+     * released, and the audio output keeps playing the song. A beat that is still sounding may stop. The next
+     * `playBeat`/`playNote` creates them again and needs a few hundred milliseconds longer in backing-track and
+     * external-media mode.
+     *
+     * alphaTab also releases them on its own once `player.oneTimeSynthesizerIdleTimeoutInMilliseconds` passed after
+     * the last `playBeat`/`playNote`.
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.releaseOneTimeSynthesizer}).
+     * @category Methods - Player
+     * @since 1.10.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.releaseOneTimeSynthesizer();
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ReleaseOneTimeSynthesizer();
+     * ```
+     *
+     * @example
+     * Android
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.releaseOneTimeSynthesizer()
+     * ```
+     */
+    public releaseOneTimeSynthesizer(): void {
+        this._player.releaseOneTimeSynthesizer();
+    }
+
+    private _oneTimeRelease: (() => void) | null = null;
+    private _oneTimeReleaseDelay: number = 0;
+
+    private _playOneTime(midiFile: MidiFile): void {
         this._player.playOneTimeMidiFile(midiFile);
+        const timeout = this.settings.player.oneTimeSynthesizerIdleTimeoutInMilliseconds;
+        if (timeout < 0) {
+            this._oneTimeReleaseDelay = -1;
+            return;
+        }
+        // a release never cuts a sounding one-shot (at most 10 s long)
+        const delay = Math.max(timeout, 10000);
+        if (!this._oneTimeRelease || this._oneTimeReleaseDelay !== delay) {
+            this._oneTimeReleaseDelay = delay;
+            this._oneTimeRelease = this.uiFacade.throttle(() => {
+                // a throttle armed before a setting change does not release
+                if (!this._isDestroyed && this._oneTimeReleaseDelay === delay) {
+                    this.releaseOneTimeSynthesizer();
+                }
+            }, delay);
+        }
+        this._oneTimeRelease();
     }
 
     private _cursorWrapper: IContainer | null = null;
@@ -2516,8 +2940,6 @@ export class AlphaTabApiBase<TSettings> {
             shouldScroll = !stop;
             shouldNotifyBeatChange = true;
         }
-
-
 
         const handler = this.customScrollHandler ?? this._defaultScrollHandler;
         if (shouldScroll && !this._isBeatMouseDown && handler) {
@@ -3406,7 +3828,7 @@ export class AlphaTabApiBase<TSettings> {
             selectionWrapper.appendChild(startSelection);
             const staffStartIndex: number = startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index + 1;
             const staffEndIndex: number = endBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index;
-            for (let staffIndex: number = staffStartIndex; staffIndex < staffEndIndex; staffIndex++) {
+            for (let staffIndex = staffStartIndex; staffIndex < staffEndIndex; staffIndex++) {
                 const staffBounds: StaffSystemBounds = cache.staffSystems[staffIndex];
                 const middleSelection: IContainer = this.uiFacade.createSelectionElement()!;
                 const middleSelectionBounds = new Bounds(
@@ -3806,6 +4228,9 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * This event is fired when all required data for playback is loaded and ready. The player is ready for playback when
      * all background workers are started, the audio output is initialized, a soundfont is loaded, and a song was loaded into the player as midi file.
+     *
+     * {@link play} works before this event: without a soundfont the playback is silent, and the sound joins when the soundfont
+     * is loaded. If playback is already running then, it keeps running and this event fires with the sound joining.
      *
      * @eventProperty
      * @category Events - Player
@@ -4377,6 +4802,8 @@ export class AlphaTabApiBase<TSettings> {
      * the sound is played.
      *
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.enumerateOutputDevices}).
      * @category Methods - Player
      * @since 1.5.0
      *
@@ -4418,7 +4845,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
-        return await this._player.output.enumerateOutputDevices();
+        return await this._player.enumerateOutputDevices();
     }
 
     /**
@@ -4428,7 +4855,12 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Use {@link enumerateOutputDevices} to load the list of available devices.
      *
+     * With {@link PlayerMode.EnabledBackingTrackWithSynthesizer} and {@link PlayerMode.EnabledExternalMediaWithSynthesizer}
+     * the device applies to the media and to the synthesizer playing with it.
+     *
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.setOutputDevice}).
      * @category Methods - Player
      * @since 1.5.0
      *
@@ -4470,7 +4902,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
-        await this._player.output.setOutputDevice(device);
+        await this._player.setOutputDevice(device);
     }
 
     /**
@@ -4482,6 +4914,8 @@ export class AlphaTabApiBase<TSettings> {
      * @remarks
      * Assumes {@link setOutputDevice} has been used.
      * In the web version this functionality relies on experimental APIs and might not yet be available in all browsers. https://caniuse.com/mdn-api_audiocontext_sinkid
+     *
+     * Delegates to {@link player} ({@link IAlphaSynth.getOutputDevice}).
      *
      * @category Methods - Player
      * @since 1.5.0
@@ -4511,7 +4945,7 @@ export class AlphaTabApiBase<TSettings> {
      *
      */
     public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
-        return await this._player.output.getOutputDevice();
+        return await this._player.getOutputDevice();
     }
 
     /**
@@ -4521,6 +4955,9 @@ export class AlphaTabApiBase<TSettings> {
      * This method works with any PlayerMode active but changing the mode during export can lead to unexpected side effects.
      *
      * See [Audio Export](https://www.alphatab.net/docs/guides/audio-export) for further guidance how to use this feature.
+     *
+     * The exporter comes from {@link player} ({@link IAlphaSynth.createAudioExporter}), without a player from the
+     * UI facade; the song is generated from the current score.
      *
      * @param options The export options.
      * @category Methods - Player
@@ -4533,14 +4970,13 @@ export class AlphaTabApiBase<TSettings> {
         }
 
         let exporter: IAudioExporterWorker;
-
-        switch (this._actualPlayerMode) {
-            case PlayerMode.EnabledSynthesizer:
-                exporter = this.uiFacade.createWorkerAudioExporter(this._player.instance!);
-                break;
-            default:
-                exporter = this.uiFacade.createWorkerAudioExporter(null);
-                break;
+        if (this._player.instance) {
+            exporter = this._player.createAudioExporter();
+        } else {
+            if (!options.soundFonts && this._actualPlayerMode !== PlayerMode.EnabledSynthesizer) {
+                Logger.warning('AudioExport', 'The audio export is silent: no sound font is loaded');
+            }
+            exporter = this.uiFacade.createWorkerAudioExporter(null);
         }
 
         const score = this.score!;
@@ -4557,7 +4993,12 @@ export class AlphaTabApiBase<TSettings> {
         optionsWithChannels.useSyncPoints = options.useSyncPoints;
         optionsWithChannels.masterVolume = options.masterVolume;
         optionsWithChannels.metronomeVolume = options.metronomeVolume;
-        optionsWithChannels.playbackRange = options.playbackRange;
+        if (options.playbackRange) {
+            optionsWithChannels.playbackRange = AlphaSynthWrapper.shiftPlaybackRangeToPlayer(
+                options.playbackRange,
+                handler.tickShift
+            )!;
+        }
 
         for (const [trackIndex, volume] of options.trackVolume) {
             if (trackIndex < this.score.tracks.length) {
@@ -4575,7 +5016,12 @@ export class AlphaTabApiBase<TSettings> {
             }
         }
 
-        await exporter.initialize(optionsWithChannels, midiFile, generator.syncPoints, generator.transpositionPitches);
+        const syncPoints = AlphaSynthWrapper.shiftSyncPointsToPlayer(
+            generator.syncPoints,
+            handler.tickShift,
+            generator.tickLookup.timeShift
+        );
+        await exporter.initialize(optionsWithChannels, midiFile, syncPoints, generator.transpositionPitches);
 
         return exporter;
     }

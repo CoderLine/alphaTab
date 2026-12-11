@@ -274,7 +274,7 @@ export class ScoreBendGlyph extends ScoreHelperNotesBaseGlyph {
             this._notes.length === 1 ? this.getTieDirection(directionBeat, startNoteRenderer) : BeamDirection.Up;
         const noteHeadHeight = this.renderer.smuflMetrics.glyphHeights.get(MusicFontSymbol.NoteheadBlack)!;
         canvas.font = this.renderer.resources.elementFonts.get(NotationElement.ScoreBendSlur)!;
-        for (let i: number = 0; i < this._notes.length; i++) {
+        for (let i = 0; i < this._notes.length; i++) {
             const note: Note = this._notes[i];
             using _ = ElementStyleHelper.note(canvas, NoteSubElement.StandardNotationEffects, note);
             if (i > 0 && i >= ((this._notes.length / 2) | 0)) {

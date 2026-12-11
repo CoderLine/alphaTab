@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab
 
 import alphaTab.collections.BooleanList
@@ -36,11 +38,8 @@ import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.lang.reflect.Method
 import java.nio.file.Paths
-import kotlin.contracts.ExperimentalContracts
 import kotlin.reflect.KClass
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 class TestPlatformPartials {
     companion object {
         fun deleteFile(path: String) {

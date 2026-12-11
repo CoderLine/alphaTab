@@ -12,7 +12,7 @@ import { SinceBadge } from '@site/src/components/SinceBadge';
 alphaTab can be synchronized with an external audio or video backing track. You can either use Guitar Pro 8 files with an audio track or synchronize alphaTab with an external media using the 
 [Media Sync Editor in the Playground](/playground).
 
-At this point alphaTab cannot mix the synthesized audio and a backing track together, therefore only either audio will be heard. Using the synchronization information embedded in the data model,
+In backing-track and external-media mode only the media is heard. Since 1.10, `PlayerMode.EnabledBackingTrackWithSynthesizer` and `PlayerMode.EnabledExternalMediaWithSynthesizer` let the synthesizer play the score together with the media, see [Backing-track audio](/docs/features/play-sync/backing-track-audio#with-the-synthesizer). Using the synchronization information embedded in the data model,
 alphaTab can then place the cursor correctly as an external media is taking over the audio.
 
 ### Audio Backing Track 
@@ -21,7 +21,7 @@ alphaTab has built-in support for audio backing tracks. To play alphaTab with an
 
 1. The data model ships the backing track audio file.
 2. The data model ships sync points which aligns the external audio track with the music notation.
-3. You enabled the backing track via either `PlayerMode.EnabledAutomatic` or `PlayerMode.EnabledBackingTrack`.
+3. You enabled the backing track via `PlayerMode.EnabledAutomatic`, `PlayerMode.EnabledBackingTrack` or `PlayerMode.EnabledBackingTrackWithSynthesizer`.
 4. Your platform (browser, operating system,...) has to support the embedded audio file. OGG Vorbis and MP3s are quite widely supported, and if used, there shouldn't be major problems.
 
 To tackle 1. and 2. you can use the Media Sync Editor we provide on our [Playground](/playground). Learn more about the editor [here](./media-sync-editor.mdx)
@@ -31,14 +31,14 @@ To tackle 1. and 2. you can use the Media Sync Editor we provide on our [Playgro
 Since Version 8 Guitar Pro provides built-in audio tracks with the possibility to synchronize the backing track with the music sheet. If the audio file is embedded into the GP file, alphaTab can load and use 
 both the audio file and the sync point information. 
 
-As mentioned above, alphaTab can only play **either** the external audio file **or** the synthesized audio. Also we do not support changes in the audio (like adjusting the pitch).
+In `PlayerMode.EnabledBackingTrack` alphaTab plays only the audio file; `PlayerMode.EnabledBackingTrackWithSynthesizer` plays the synthesized audio together with it. Changes to the audio itself (like adjusting the pitch) are not supported.
 
 Beside that you can load Guitar Pro 8 files and directly benefit from the enhanced sound experience.
 
 ### Custom External Media Player
 
 alphaTab can be integrated with any external media system but it requires some implementation on the integrator side. To properly synchronize alphaTab and an external media source (audio or video) the `alphaTab.synth.IExternalMediaHandler` interface has to be implemented and provided to alphaTab.
-Beside that, alphaTab has to be informed about the time updates on the external media (e.g. during playback and seeking). This update should happen at a rate smaller than two subsequent notes. 50ms updates have shown to work well on even fast songs, but to save power and battery you might want to handle this dynamically.
+Beside that, alphaTab has to be informed about the time updates on the external media (e.g. during playback and seeking). Between two updates alphaTab moves the position by itself, so any update rate works; more frequent updates notice seeks and stalls of the media sooner, less frequent ones save power and battery.
 
 The following example illustrates a full integration with a HTML Media Element like `<audio />` or `<video />`. This should be a good reference on how to implement the related sync with your media player. 
 Most things should be quite obvious like syncing volume, playback speed and providing the time and duration.

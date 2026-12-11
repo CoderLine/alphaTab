@@ -4,12 +4,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using AlphaTab.Core.EcmaScript;
 using AlphaTab.Model;
+using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 using NAudio.Wave;
 
 namespace AlphaTab
 {
-    internal class NAudioBackingTrackOutput : IBackingTrackSynthOutput, IDisposable
+    internal class NAudioBackingTrackOutput : IBackingTrackSynthOutput, IBackingTrackMediaEnd, IDisposable
     {
         private readonly Action<Action> _invokeUi;
         private const int PreferredSampleRate = 44100;
@@ -49,7 +50,7 @@ namespace AlphaTab
         public void LoadBackingTrack(BackingTrack backingTrack)
         {
             _audioFileReader?.Dispose();
-            _context?.Dispose();
+            DisposeContext();
 
             _audioFileReader = new StreamMediaFoundationReader(new System.IO.MemoryStream(
                 backingTrack.RawAudioFile!.Buffer.Raw,
@@ -57,8 +58,36 @@ namespace AlphaTab
                 (int)backingTrack.RawAudioFile.Length
             ));
 
-            _context = new DirectSoundOut(DirectSoundLatency);
-            _context.Init(_audioFileReader);
+            OpenContext(new DirectSoundOut(DirectSoundLatency));
+        }
+
+        private void OpenContext(DirectSoundOut context)
+        {
+            _context = context;
+            context.PlaybackStopped += OnPlaybackStopped;
+            context.Init(_audioFileReader);
+        }
+
+        private void DisposeContext()
+        {
+            var context = _context;
+            if (context != null)
+            {
+                // stops requested here are no media end
+                context.PlaybackStopped -= OnPlaybackStopped;
+                context.Stop();
+                context.Dispose();
+                _context = null;
+            }
+        }
+
+        private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
+        {
+            // DirectSoundOut stops on its own only when the reader is exhausted (or on a device error)
+            if (sender == _context && e.Exception == null)
+            {
+                _invokeUi(() => { ((EventEmitter)MediaEnded).Trigger(); });
+            }
         }
 
         public void Open(double bufferTimeInMilliseconds)
@@ -87,13 +116,7 @@ namespace AlphaTab
                 cancel.Dispose();
             }
 
-            var context = _context;
-            if (context != null)
-            {
-                context.Stop();
-                context.Dispose();
-            }
-
+            DisposeContext();
             _audioFileReader?.Dispose();
         }
 
@@ -127,8 +150,13 @@ namespace AlphaTab
 
         public void Pause()
         {
-            _context!.Pause();
-            _timeUpdateTaskCancellation!.Cancel();
+            // a device stopped at the media end stays stopped, so Play restarts its playback thread
+            if (_context != null && _context.PlaybackState == PlaybackState.Playing)
+            {
+                _context.Pause();
+            }
+
+            _timeUpdateTaskCancellation?.Cancel();
         }
 
         public void AddSamples(Float32Array samples)
@@ -153,12 +181,15 @@ namespace AlphaTab
         public IEventEmitterOfT<double> TimeUpdate { get; } = new EventEmitterOfT<double>();
 
         /// <inheritdoc />
+        public IEventEmitter MediaEnded { get; } = new EventEmitter();
+
+        /// <inheritdoc />
         public IEventEmitter SampleRequest { get; } = new EventEmitter();
 
         /// <inheritdoc />
         public Task<IList<ISynthOutputDevice>> EnumerateOutputDevices()
         {
-            return Task.FromResult(NAudioSynthOutput.EnumerateDirectSoundOutputDevices());
+            return Task.FromResult(DirectSoundSynthDevice.EnumerateDirectSoundOutputDevices());
         }
 
         /// <inheritdoc />
@@ -167,15 +198,10 @@ namespace AlphaTab
             var wasPlaying = _timeUpdateTaskCancellation != null;
             Pause();
             _timeUpdateTask?.Wait();
-            _context?.Dispose();
+            DisposeContext();
 
-            _context = new DirectSoundOut(
-                device == null
-                    ? DirectSoundOut.DSDEVID_DefaultPlayback
-                    : ((NAudioOutputDevice)device).Device.Guid,
-                DirectSoundLatency);
+            OpenContext(new DirectSoundOut(DirectSoundSynthDevice.DeviceGuid(device), DirectSoundLatency));
             _device = device;
-            _context.Init(_audioFileReader);
             if (wasPlaying)
             {
                 Play();

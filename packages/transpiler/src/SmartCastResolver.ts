@@ -1,5 +1,6 @@
-import ts from 'typescript';
 import type EmitterContextBase from './EmitterContextBase';
+import type TypeQueries from './TypeQueries';
+import * as ts from './typescript';
 
 /**
  * Encapsulates the family of "smart cast" predicates that the transformer
@@ -38,8 +39,8 @@ export default class SmartCastResolver {
         this._ctx = ctx;
     }
 
-    private get _typeChecker(): ts.TypeChecker {
-        return this._ctx.typeChecker;
+    private get _types(): TypeQueries {
+        return this._ctx.types;
     }
 
     public isUnknown(expression: ts.Expression): boolean {
@@ -114,7 +115,7 @@ export default class SmartCastResolver {
         // circuits when it is boolean, so the dead branch produced no output
         // drift in practice; removing it tightens the predicate to match the
         // documented intent.)
-        const type = this._typeChecker.getTypeAtLocation(tsNode);
+        const type = this._types.getTypeAtLocation(tsNode);
         if (!type) {
             return true;
         }
@@ -149,32 +150,32 @@ export default class SmartCastResolver {
             return undefined;
         }
 
-        let symbol = this._typeChecker.getSymbolAtLocation(expression);
+        let symbol = this._types.getSymbolAtLocation(expression);
         if (!symbol) {
             return undefined;
         }
-        const declarations = symbol.declarations;
+        const declarations = this._types.getDeclarations(symbol);
         if (!declarations || declarations.length === 0) {
             return undefined;
         }
 
         if (symbol.flags & ts.SymbolFlags.Alias) {
-            symbol = this._typeChecker.getAliasedSymbol(symbol);
+            symbol = this._types.getAliasedSymbol(symbol);
         }
         if (symbol.flags & ts.SymbolFlags.Interface || symbol.flags & ts.SymbolFlags.Class) {
             return undefined;
         }
 
         // declared type must be nullable
-        const declaredType = this._typeChecker.getTypeAtLocation(declarations[0]);
+        const declaredType = this._types.getTypeAtLocation(declarations[0]);
         if (!this._ctx.isNullableType(declaredType)) {
             return undefined;
         }
 
         // actual type at location must be non nullable
-        const declaredTypeNonNull = this._typeChecker.getNonNullableType(declaredType);
+        const declaredTypeNonNull = this._types.getNonNullableType(declaredType);
 
-        const contextualType = this._typeChecker.getTypeOfSymbolAtLocation(symbol, expression);
+        const contextualType = this._types.getTypeOfSymbolAtLocation(symbol, expression);
         if (!contextualType || this._ctx.isNullableType(contextualType)) {
             return undefined;
         }
@@ -183,7 +184,7 @@ export default class SmartCastResolver {
         // (e.g. enum members the variable was narrowed to by assignments)
         if (
             declaredTypeNonNull === contextualType ||
-            this._typeChecker.isTypeAssignableTo(contextualType, declaredTypeNonNull)
+            this._types.isTypeAssignableTo(contextualType, declaredTypeNonNull)
         ) {
             return this._ctx.isValueType(declaredTypeNonNull);
         }
@@ -201,36 +202,35 @@ export default class SmartCastResolver {
             return false;
         }
 
-        const contextualType = this._typeChecker.getTypeAtLocation(expression);
+        const contextualType = this._types.getTypeAtLocation(expression);
         if (!contextualType) {
             return false;
         }
 
-        let symbol = this._typeChecker.getSymbolAtLocation(expression);
+        let symbol = this._types.getSymbolAtLocation(expression);
         if (!symbol) {
             return false;
         }
-        const declarations = symbol.declarations;
+        const declarations = this._types.getDeclarations(symbol);
         if (!declarations || declarations.length === 0) {
             return false;
         }
 
         if (symbol.flags & ts.SymbolFlags.Alias) {
-            symbol = this._typeChecker.getAliasedSymbol(symbol);
+            symbol = this._types.getAliasedSymbol(symbol);
         }
 
         if (symbol.flags & ts.SymbolFlags.Interface || symbol.flags & ts.SymbolFlags.Class) {
             return false;
         }
 
-        const declaredType = this._typeChecker.getTypeAtLocation(declarations[0]);
+        const declaredType = this._types.getTypeAtLocation(declarations[0]);
         if (!this._ctx.isNullableType(declaredType)) {
             return false;
         }
 
         return (
-            this._typeChecker.getNonNullableType(declaredType) ===
-                this._typeChecker.getNonNullableType(contextualType) &&
+            this._types.getNonNullableType(declaredType) === this._types.getNonNullableType(contextualType) &&
             this._ctx.isNullableType(declaredType) &&
             !this._ctx.isNullableType(contextualType)
         );
@@ -263,10 +263,10 @@ export default class SmartCastResolver {
             return null;
         }
 
-        let symbol = this._typeChecker.getSymbolAtLocation(expression);
+        let symbol = this._types.getSymbolAtLocation(expression);
         if (!symbol) {
             // smartcast to unknown?
-            const contextualType = this._typeChecker.getContextualType(expression);
+            const contextualType = this._types.getContextualType(expression);
             if (
                 contextualType &&
                 ((contextualType.flags & ts.TypeFlags.Any) !== 0 || (contextualType.flags & ts.TypeFlags.Unknown) !== 0)
@@ -275,32 +275,32 @@ export default class SmartCastResolver {
             }
             return null;
         }
-        const declarations = symbol.declarations;
+        const declarations = this._types.getDeclarations(symbol);
         if (!declarations || declarations.length === 0) {
             return null;
         }
 
         if (symbol.flags & ts.SymbolFlags.Alias) {
-            symbol = this._typeChecker.getAliasedSymbol(symbol);
+            symbol = this._types.getAliasedSymbol(symbol);
         }
 
         if (symbol.flags & ts.SymbolFlags.Interface || symbol.flags & ts.SymbolFlags.Class) {
             return null;
         }
 
-        let contextualType = this._typeChecker.getContextualType(expression);
+        let contextualType = this._types.getContextualType(expression);
         if (!contextualType) {
-            contextualType = this._typeChecker.getTypeOfSymbolAtLocation(symbol, expression);
+            contextualType = this._types.getTypeOfSymbolAtLocation(symbol, expression);
             if (!contextualType) {
                 return null;
             }
         }
 
-        let declaredType = this._typeChecker.getTypeAtLocation(declarations[0]);
+        let declaredType = this._types.getTypeAtLocation(declarations[0]);
 
         const contextualTypeNullable = contextualType;
-        contextualType = this._typeChecker.getNonNullableType(contextualType);
-        declaredType = this._typeChecker.getNonNullableType(declaredType);
+        contextualType = this._types.getNonNullableType(contextualType);
+        declaredType = this._types.getNonNullableType(declaredType);
 
         if (this.shouldSkip(contextualType)) {
             return null;
@@ -317,7 +317,7 @@ export default class SmartCastResolver {
                     case ts.SyntaxKind.PlusToken:
                     case ts.SyntaxKind.MinusEqualsToken:
                     case ts.SyntaxKind.SlashToken:
-                        return this._typeChecker.getNumberType();
+                        return this._types.getNumberType();
                     case ts.SyntaxKind.EqualsEqualsToken:
                     case ts.SyntaxKind.EqualsEqualsEqualsToken:
                     case ts.SyntaxKind.ExclamationEqualsToken:
@@ -328,9 +328,12 @@ export default class SmartCastResolver {
                     case ts.SyntaxKind.LessThanToken:
                         const otherExpr =
                             expression.parent.left === expression ? expression.parent.right : expression.parent.left;
-                        const otherExprType = this._typeChecker.getTypeAtLocation(otherExpr);
-                        if (otherExprType && otherExprType.flags & ts.TypeFlags.Number) {
-                            return this._typeChecker.getNumberType();
+                        const otherExprType = this._types.getTypeAtLocation(otherExpr);
+                        if (
+                            (otherExprType && otherExprType.flags & ts.TypeFlags.Number) ||
+                            this._ctx.isDeclaredAsNumber(otherExpr)
+                        ) {
+                            return this._types.getNumberType();
                         }
                         break;
                 }
@@ -338,14 +341,24 @@ export default class SmartCastResolver {
                 ts.isElementAccessExpression(expression.parent) &&
                 expression.parent.argumentExpression === expression
             ) {
-                return this._typeChecker.getNumberType();
+                return this._types.getNumberType();
             }
         }
 
         // enum literal to same enum type
         if (
             contextualType.flags & ts.TypeFlags.EnumLiteral &&
-            (declaredType.symbol as any)?.parent === contextualType.symbol
+            this._types.getParentOfSymbol(this._types.getSymbolOfType(declaredType)) ===
+                this._types.getSymbolOfType(contextualType)
+        ) {
+            return null;
+        }
+
+        // `const n = 512` is emitted with the widened type, which is already the target type
+        if (
+            declaredType.flags & ts.TypeFlags.Literal &&
+            !(declaredType.flags & ts.TypeFlags.EnumLiteral) &&
+            this._types.getBaseTypeOfLiteralType(declaredType) === contextualType
         ) {
             return null;
         }
@@ -358,7 +371,10 @@ export default class SmartCastResolver {
 
     public shouldSkip(contextualType: ts.Type): boolean {
         // unions that are no enums
-        if (contextualType.isUnion() && (contextualType.flags & (ts.TypeFlags.Enum | ts.TypeFlags.EnumLiteral)) === 0) {
+        if (
+            this._types.isUnionType(contextualType) &&
+            (contextualType.flags & (ts.TypeFlags.Enum | ts.TypeFlags.EnumLiteral)) === 0
+        ) {
             return true;
         }
 
@@ -368,11 +384,7 @@ export default class SmartCastResolver {
         }
 
         // no casts to "object"
-        if (
-            'objectFlags' in contextualType &&
-            'intrinsicName' in contextualType &&
-            contextualType.intrinsicName === 'object'
-        ) {
+        if (this._types.getIntrinsicName(contextualType) === 'object') {
             return true;
         }
 
@@ -396,8 +408,8 @@ export default class SmartCastResolver {
         // detection mirrors `isTestFunction` at
         // `CSharpEmitterContext.ts:275` — same axis (declaration source
         // file), broader file-name net.
-        if (contextualType.symbol) {
-            const decls = contextualType.symbol.declarations;
+        if (this._types.getSymbolOfType(contextualType)) {
+            const decls = this._types.getDeclarations(this._types.getSymbolOfType(contextualType));
             if (decls && decls.length > 0) {
                 const fileName = decls[0].getSourceFile().fileName;
                 if (
@@ -412,7 +424,7 @@ export default class SmartCastResolver {
             // empty object type {} (basically object)
             if (
                 contextualType.flags & ts.TypeFlags.Object &&
-                (contextualType as ts.ObjectType).getProperties().length === 0
+                this._types.getPropertiesOfType(contextualType as ts.ObjectType).length === 0
             ) {
                 return true;
             }

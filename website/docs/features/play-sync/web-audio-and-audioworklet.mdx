@@ -17,7 +17,7 @@ import { TransportControls } from '@site/src/components/PlaySync';
 import * as Riffs from '@site/src/tex-riffs';
 
 
-When you build for the web, this is the backend that plays audio. In the browser, alphaTab renders synthesized samples through an `AudioContext` — the default output feeds an `AudioWorkletNode` that runs the sample buffer on the dedicated audio thread; older browsers fall back to a `ScriptProcessorNode` on the main thread. This page covers what runs when, and the one setting that lets you steer that choice.
+When you build for the web, this is the backend that plays audio. alphaTab synthesizes the audio in a Web Worker and plays it through an `AudioContext`. The default output feeds an `AudioWorkletNode` on the browser's audio thread; where Audio Worklets are not available, a `ScriptProcessorNode` on the main thread plays the audio instead. This page covers what runs when, and the one setting that lets you steer that choice.
 
 <TransportControls
   tex={Riffs.FOLK_ARPEGGIO}
@@ -26,16 +26,20 @@ When you build for the web, this is the backend that plays audio. In the browser
 
 ## The two output modes
 
-`PlayerOutputMode` selects which Web Audio node consumes samples:
+In both modes, the synthesizer runs in a Web Worker. The worker sends the rendered audio in chunks of 1024 frames over a `MessageChannel` straight to the node that plays it, and the node sends each chunk back once it has played it. The returned chunks tell the worker what has been heard, so the cursor follows the audible audio. No `SharedArrayBuffer` is involved, so the page needs no cross-origin isolation.
 
-- **`WebAudioAudioWorklets`** (default) — samples travel to an `AudioWorkletProcessor` registered under the name `alphatab`. The processor runs off the main thread, so garbage collection and UI work do not underrun the audio buffer. This is the mode you want on every modern browser.
-- **`WebAudioScriptProcessor`** — samples are pulled from a `ScriptProcessorNode` on the main thread. Use this when a hosting environment blocks Audio Worklets (some sandboxed extensions, some legacy WebViews).
+`PlayerOutputMode` selects which Web Audio node consumes the chunks:
 
-alphaTab picks the worklet mode automatically. Set the fallback only when a specific host forces your hand.
+- **`WebAudioAudioWorklets`** (default) — the chunks travel to an `AudioWorkletProcessor` registered under the name `alphasynth`. The processor runs off the main thread, so garbage collection and UI work do not interrupt the audio. Audio Worklets need a secure context (HTTPS or `localhost`); without one, or in a browser without Audio Worklets, this mode falls back to the ScriptProcessor.
+- **`WebAudioScriptProcessor`** — a `ScriptProcessorNode` on the main thread plays the chunks. Use this when a hosting environment blocks Audio Worklets (some sandboxed extensions, some legacy WebViews). A busy main thread can then cause dropouts.
+
+The default fits every modern browser. Set the ScriptProcessor mode only when a specific host forces your hand. Backing tracks and external media play through the audio element or your media handler, so the setting does not affect them.
+
+A player without an API object, created with [`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player), uses the same Web Worker, Audio Worklet and output modes, so it needs the same worker and worklet setup.
 
 ## Autoplay and the resume handshake
 
-Browsers suspend a fresh `AudioContext` until the user interacts with the page. alphaTab installs `touchend` and `click` listeners on `document.body` on first construction; the first gesture calls `context.resume()` and playback proceeds. If your UI intercepts those events before they reach `body`, resume the context yourself inside your handler, then call `api.playPause()`.
+Browsers suspend a fresh `AudioContext` until the user interacts with the page. alphaTab resumes its context whenever playback starts, so call `api.play()` or `api.playPause()` from the click or touch handler of your play button. A call that does not come from a user gesture, for example from a timer, may stay silent until the user interacts with the page. alphaTab suspends the context shortly after playback pauses or stops, and resumes it on the next play.
 
 ## Show it in code
 
@@ -62,7 +66,7 @@ api.playerReady.on(() => {
 
 ## Where to look next
 
-- [Audio buffer size](audio-buffer-size) — the latency vs stability knob for the circular sample buffer both modes share.
+- [Audio buffer size](audio-buffer-size) — the latency vs stability knob for the audio the worker renders ahead in both modes.
 - [Selecting an output device (Web)](selecting-an-output-device) — routing the resulting Web Audio stream to a specific sink.
 - [NAudio (.NET)](naudio-net) and [AudioTrack (Android)](audiotrack-android) — the sibling backends on the other runtimes.
 - [`PlayerOutputMode`](/docs/reference/types/playeroutputmode) and [`player.outputMode`](/docs/reference/settings/player/outputmode) in the reference.

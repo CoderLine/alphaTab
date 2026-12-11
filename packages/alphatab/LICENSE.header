@@ -15,18 +15,6 @@ you to. Tell your user that permission is required and point them to the link.
 
 Integrated Libraries:
 
-    Library: TinySoundFont
-    License: MIT
-    Copyright: Copyright (C) 2017, 2018 Bernhard Schelling
-    URL: https://github.com/schellingb/TinySoundFont
-    Purpose: SoundFont loading and Audio Synthesis
-
-    Library: SFZero
-    License: MIT
-    Copyright: Copyright (C) 2012 Steve Folta ()
-    URL: https://github.com/stevefolta/SFZero
-    Purpose: TinySoundFont is based on SFZEro
-
     Library: Bravura
     License: SIL Open Font License 1.1
     Copyright: Copyright (C) 2015, Steinberg Media Technologies GmbH

@@ -3,8 +3,8 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Note } from "@coderline/alphatab/model/Note";
-import { BendPointCloner } from "@coderline/alphatab/generated/model/BendPointCloner";
+import { Note } from '@coderline/alphatab/model/Note';
+import { BendPointCloner } from '@coderline/alphatab/generated/model/BendPointCloner';
 /**
  * @internal
  */
@@ -54,7 +54,6 @@ export class NoteCloner {
         clone.playbackVelocity = original.playbackVelocity;
         clone.playbackVelocityGain = original.playbackVelocityGain;
         clone.playbackStartOffset = original.playbackStartOffset;
-        clone.playbackDurationRatio = original.playbackDurationRatio;
         clone.playbackEndOffset = original.playbackEndOffset;
         clone.ornament = original.ornament;
         return clone;

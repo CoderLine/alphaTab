@@ -39,13 +39,61 @@ export class BeatTickLookup {
 
     /**
      * Gets or sets the start time in midi ticks at which the given beat is played.
+     * @remarks
+     * Like all positions of a slice, the tick is relative to the start of the parent {@link MasterBarTickLookup}.
+     * The absolute tick is `masterBar.start + beatLookup.start`.
      */
     public start: number;
 
     /**
      * Gets or sets the end time in midi ticks at which the given beat is played.
+     * @remarks
+     * Like all positions of a slice, the tick is relative to the start of the parent {@link MasterBarTickLookup}.
+     * The absolute tick is `masterBar.start + beatLookup.end`.
      */
     public end: number;
+
+    /**
+     * The song time in milliseconds at which this slice starts playing, relative to the start of the parent
+     * {@link MasterBarTickLookup} occurrence, like all positions of a slice.
+     * @remarks
+     * The absolute song time is `masterBar.startTime + beatLookup.startTime`.
+     * Song time follows the score tempo at 100 % playback speed. It is filled by {@link MidiTickLookup.updateSyncPoints}.
+     * @since 1.10.0
+     */
+    public startTime: number = 0;
+
+    /**
+     * The song time in milliseconds at which this slice ends playing, relative to the start of the parent
+     * {@link MasterBarTickLookup} occurrence, like all positions of a slice.
+     * @remarks
+     * The absolute song time is `masterBar.startTime + beatLookup.endTime`.
+     * Song time follows the score tempo at 100 % playback speed. It is filled by {@link MidiTickLookup.updateSyncPoints}.
+     * @since 1.10.0
+     */
+    public endTime: number = 0;
+
+    /**
+     * The media time in milliseconds at which this slice starts playing, relative to the start of the parent
+     * {@link MasterBarTickLookup} occurrence, like all positions of a slice.
+     * @remarks
+     * The absolute media time is `masterBar.startSyncTime + beatLookup.startSyncTime`.
+     * Media time is the position in the backing track or external media according to the sync points given to
+     * {@link MidiTickLookup.updateSyncPoints}, as the player maps it (see {@link MidiTickLookup.tickToTime}).
+     * @since 1.10.0
+     */
+    public startSyncTime: number = 0;
+
+    /**
+     * The media time in milliseconds at which this slice ends playing, relative to the start of the parent
+     * {@link MasterBarTickLookup} occurrence, like all positions of a slice.
+     * @remarks
+     * The absolute media time is `masterBar.startSyncTime + beatLookup.endSyncTime`.
+     * Media time is the position in the backing track or external media according to the sync points given to
+     * {@link MidiTickLookup.updateSyncPoints}, as the player maps it (see {@link MidiTickLookup.tickToTime}).
+     * @since 1.10.0
+     */
+    public endSyncTime: number = 0;
 
     /**
      * Gets or sets a list of all beats that should be highlighted when

@@ -4,13 +4,16 @@ import {
     type IEventEmitter,
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { LogLevel } from '@coderline/alphatab/LogLevel';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import { MidiTickLookup } from '@coderline/alphatab/midi/MidiTickLookup';
 import type { Score } from '@coderline/alphatab/model/Score';
-import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
-import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import { BackingTrackSyncPoint, type IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
+import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
+import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import type { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';
@@ -39,11 +42,20 @@ export class AlphaSynthWrapper implements IAlphaSynth {
     private _playbackSpeed: number = 1;
     private _isLooping: boolean = false;
     private _midiEventsPlayedFilter: MidiEventType[] = [];
+    private _isSynthesizerEnabled: boolean = false;
+    private _synthesizerVolume: number = 1;
+    private _isMediaEnabled: boolean = true;
+    private _mediaVolume: number = 1;
 
     private _instance?: IAlphaSynth;
     private _instanceEventUnregister?: (() => void)[];
 
     public midiTickShift = 0;
+
+    /**
+     * The song time in milliseconds of {@link midiTickShift} at 100 % playback speed.
+     */
+    public midiTimeShift = 0;
 
     public constructor() {
         this.ready = new EventEmitter(() => this.isReady);
@@ -138,6 +150,11 @@ export class AlphaSynthWrapper implements IAlphaSynth {
             if (!readyForwarded && value.isReady) {
                 this._onInstanceReady(value);
             }
+
+            value.synthesizerVolume = this._synthesizerVolume;
+            value.mediaVolume = this._mediaVolume;
+            value.isMediaEnabled = this._isMediaEnabled;
+            value.isSynthesizerEnabled = this._isSynthesizerEnabled;
         } else {
             this._instanceEventUnregister = undefined;
         }
@@ -235,12 +252,12 @@ export class AlphaSynthWrapper implements IAlphaSynth {
     }
 
     public get timePosition(): number {
-        return this._instance ? this._instance!.timePosition : 0;
+        return this._instance ? this._shiftTimeToApi(this._instance!.timePosition) : 0;
     }
 
     public set timePosition(value: number) {
         if (this._instance) {
-            this._instance.timePosition = value;
+            this._instance.timePosition = this._shiftTimeToPlayer(value);
         }
     }
 
@@ -263,6 +280,97 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         if (this._instance) {
             this._instance!.isLooping = value;
         }
+    }
+
+    /**
+     * Kept across instances: applied to each instance when it is set.
+     */
+    public get isSynthesizerEnabled(): boolean {
+        return this._isSynthesizerEnabled;
+    }
+
+    public set isSynthesizerEnabled(value: boolean) {
+        this._isSynthesizerEnabled = value;
+        if (this._instance) {
+            this._instance.isSynthesizerEnabled = value;
+        }
+    }
+
+    /**
+     * Kept across instances: applied to each instance when it is set.
+     */
+    public get synthesizerVolume(): number {
+        return this._synthesizerVolume;
+    }
+
+    public set synthesizerVolume(value: number) {
+        this._synthesizerVolume = value;
+        if (this._instance) {
+            this._instance.synthesizerVolume = value;
+        }
+    }
+
+    /**
+     * Kept across instances: applied to each instance when it is set.
+     */
+    public get isMediaEnabled(): boolean {
+        return this._isMediaEnabled;
+    }
+
+    public set isMediaEnabled(value: boolean) {
+        this._isMediaEnabled = value;
+        if (this._instance) {
+            this._instance.isMediaEnabled = value;
+        }
+    }
+
+    /**
+     * Kept across instances: applied to each instance when it is set.
+     */
+    public get mediaVolume(): number {
+        return this._mediaVolume;
+    }
+
+    public set mediaVolume(value: number) {
+        this._mediaVolume = value;
+        if (this._instance) {
+            this._instance.mediaVolume = value;
+        }
+    }
+
+    /** Empty without an instance. */
+    public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
+        if (this._instance) {
+            return await this._instance.enumerateOutputDevices();
+        }
+        const none: ISynthOutputDevice[] = [];
+        return none;
+    }
+
+    /** No effect without an instance. */
+    public async setOutputDevice(device: ISynthOutputDevice | null): Promise<void> {
+        if (this._instance) {
+            await this._instance.setOutputDevice(device);
+        }
+    }
+
+    /** `null` without an instance. */
+    public async getOutputDevice(): Promise<ISynthOutputDevice | null> {
+        if (this._instance) {
+            return await this._instance.getOutputDevice();
+        }
+        return null;
+    }
+
+    /**
+     * The exporter of the instance.
+     * @throws AlphaTabError without an instance.
+     */
+    public createAudioExporter(): IAudioExporterWorker {
+        if (!this._instance) {
+            throw new AlphaTabError(AlphaTabErrorType.General, 'No player is active');
+        }
+        return this._instance.createAudioExporter();
     }
 
     public get countInVolume(): number {
@@ -322,6 +430,12 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         }
     }
 
+    public releaseOneTimeSynthesizer(): void {
+        if (this._instance) {
+            this._instance.releaseOneTimeSynthesizer();
+        }
+    }
+
     public loadSoundFont(data: Uint8Array, append: boolean): void {
         if (this._instance) {
             this._instance!.loadSoundFont(data, append);
@@ -348,7 +462,9 @@ export class AlphaSynthWrapper implements IAlphaSynth {
 
     public updateSyncPoints(syncPoints: BackingTrackSyncPoint[]): void {
         if (this._instance) {
-            this._instance!.updateSyncPoints(syncPoints);
+            this._instance!.updateSyncPoints(
+                AlphaSynthWrapper.shiftSyncPointsToPlayer(syncPoints, this.midiTickShift, this.midiTimeShift)
+            );
         }
     }
 
@@ -431,11 +547,20 @@ export class AlphaSynthWrapper implements IAlphaSynth {
     }
 
     private _shiftPlaybackRangeToPlayer(e: PlaybackRange | null): PlaybackRange | null {
+        return AlphaSynthWrapper.shiftPlaybackRangeToPlayer(e, this.midiTickShift);
+    }
+
+    /**
+     * Moves a playback range from the score's ticks to the ones of a MIDI file shifted for a lead-in.
+     * @param e The playback range in the score's ticks, left unchanged.
+     * @param tickShift The tick shift of the MIDI file.
+     * @returns The playback range in the ticks of the MIDI file.
+     */
+    public static shiftPlaybackRangeToPlayer(e: PlaybackRange | null, tickShift: number): PlaybackRange | null {
         if (e == null) {
             return e;
         }
 
-        const tickShift = this.midiTickShift;
         if (tickShift > 0) {
             const range = new PlaybackRange();
             range.startTick = e.startTick + tickShift;
@@ -456,8 +581,8 @@ export class AlphaSynthWrapper implements IAlphaSynth {
         const tickShift = this.midiTickShift;
         return tickShift > 0
             ? new PositionChangedEventArgs(
-                  e.currentTime,
-                  e.endTime,
+                  this._shiftTimeToApi(e.currentTime),
+                  this._shiftTimeToApi(e.endTime),
                   e.currentTick - tickShift,
                   e.endTick - tickShift,
                   e.isSeek,
@@ -473,5 +598,58 @@ export class AlphaSynthWrapper implements IAlphaSynth {
 
     private _shiftTickToPlayer(tickPosition: number): number {
         return tickPosition + this.midiTickShift;
+    }
+
+    /**
+     * Moves sync points from the score's time axes to the ones of a MIDI file shifted for a lead-in.
+     * @remarks
+     * Where the lead-in does not start at media time 0 (see {@link MidiTickLookup.leadInSyncTime}), a sync point at
+     * the start of the MIDI file places it.
+     * @param syncPoints The sync points of the score, left unchanged.
+     * @param tickShift The tick shift of the MIDI file.
+     * @param timeShift The song time in milliseconds of the tick shift.
+     * @returns The sync points on the time axes of the MIDI file.
+     */
+    public static shiftSyncPointsToPlayer(
+        syncPoints: BackingTrackSyncPoint[],
+        tickShift: number,
+        timeShift: number
+    ): BackingTrackSyncPoint[] {
+        if (tickShift <= 0) {
+            return syncPoints;
+        }
+
+        const shifted: BackingTrackSyncPoint[] = [];
+        const leadInSyncTime = MidiTickLookup.leadInSyncTime(syncPoints, timeShift);
+        if (leadInSyncTime > 0) {
+            const first = syncPoints[0];
+            const start = new BackingTrackSyncPoint();
+            start.masterBarIndex = first.masterBarIndex;
+            start.masterBarOccurence = first.masterBarOccurence;
+            start.synthBpm = first.synthBpm;
+            start.syncTime = leadInSyncTime;
+            start.updateSyncBpm(first.synthTime + timeShift, first.syncTime);
+            shifted.push(start);
+        }
+        for (const p of syncPoints) {
+            const point = new BackingTrackSyncPoint();
+            point.masterBarIndex = p.masterBarIndex;
+            point.masterBarOccurence = p.masterBarOccurence;
+            point.synthBpm = p.synthBpm;
+            point.synthTime = p.synthTime + timeShift;
+            point.synthTick = p.synthTick + tickShift;
+            point.syncTime = p.syncTime;
+            point.syncBpm = p.syncBpm;
+            shifted.push(point);
+        }
+        return shifted;
+    }
+
+    private _shiftTimeToApi(timePosition: number): number {
+        return timePosition - this.midiTimeShift / this._playbackSpeed;
+    }
+
+    private _shiftTimeToPlayer(timePosition: number): number {
+        return timePosition + this.midiTimeShift / this._playbackSpeed;
     }
 }

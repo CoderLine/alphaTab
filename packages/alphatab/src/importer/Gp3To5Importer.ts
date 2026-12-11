@@ -303,7 +303,7 @@ export class Gp3To5Importer extends ScoreImporter {
         const noticeLines: number = IOHelper.readInt32LE(this.data);
         this._ensureLoopBoundary(noticeLines, Gp3To5Importer._maxNoticeLines, 'notice line count');
         let notice: string = '';
-        for (let i: number = 0; i < noticeLines; i++) {
+        for (let i = 0; i < noticeLines; i++) {
             if (i > 0) {
                 notice += '\r\n';
             }
@@ -346,7 +346,7 @@ export class Gp3To5Importer extends ScoreImporter {
     public readLyrics(): void {
         this._lyrics = [];
         this._lyricsTrack = IOHelper.readInt32LE(this.data) - 1;
-        for (let i: number = 0; i < 5; i++) {
+        for (let i = 0; i < 5; i++) {
             const lyrics: Lyrics = new Lyrics();
             lyrics.startBar = IOHelper.readInt32LE(this.data) - 1;
             lyrics.text = GuitarProLyrics.toLyricSyntax(
@@ -483,7 +483,7 @@ export class Gp3To5Importer extends ScoreImporter {
     }
 
     public readMasterBars(): void {
-        for (let i: number = 0; i < this._barCount; i++) {
+        for (let i = 0; i < this._barCount; i++) {
             this.readMasterBar();
         }
     }
@@ -535,7 +535,7 @@ export class Gp3To5Importer extends ScoreImporter {
             // now calculate the alternative for this bar
             let repeatAlternative: number = 0;
             const repeatMask: number = this.data.readByte();
-            for (let i: number = 0; i < 8; i++) {
+            for (let i = 0; i < 8; i++) {
                 // only add the repeating if it is not existing
                 const repeating: number = 1 << i;
                 if (repeatMask > i && (existentAlternatives & repeating) === 0) {
@@ -603,7 +603,7 @@ export class Gp3To5Importer extends ScoreImporter {
     }
 
     public readTracks(): void {
-        for (let i: number = 0; i < this._trackCount; i++) {
+        for (let i = 0; i < this._trackCount; i++) {
             this.readTrack();
         }
     }
@@ -648,7 +648,7 @@ export class Gp3To5Importer extends ScoreImporter {
         //
         const stringCount: number = IOHelper.readInt32LE(this.data);
         const tuning: number[] = [];
-        for (let i: number = 0; i < 7; i++) {
+        for (let i = 0; i < 7; i++) {
             const stringTuning: number = IOHelper.readInt32LE(this.data);
             if (stringCount > i) {
                 tuning.push(stringTuning);
@@ -785,8 +785,8 @@ export class Gp3To5Importer extends ScoreImporter {
     }
 
     public readBars(): void {
-        for (let i: number = 0; i < this._barCount; i++) {
-            for (let t: number = 0; t < this._trackCount; t++) {
+        for (let i = 0; i < this._barCount; i++) {
+            for (let t = 0; t < this._trackCount; t++) {
                 this.readBar(this._score.tracks[t]);
             }
         }
@@ -820,7 +820,7 @@ export class Gp3To5Importer extends ScoreImporter {
             this.data.readByte();
             voiceCount = 2;
         }
-        for (let v: number = 0; v < voiceCount; v++) {
+        for (let v = 0; v < voiceCount; v++) {
             this.readVoice(track, newBar);
         }
     }
@@ -861,7 +861,7 @@ export class Gp3To5Importer extends ScoreImporter {
         bar.addVoice(newVoice);
 
         this._ensureLoopBoundary(beatCount, Gp3To5Importer._maxBeatCount, 'beat count');
-        for (let i: number = 0; i < beatCount; i++) {
+        for (let i = 0; i < beatCount; i++) {
             this.readBeat(track, bar, newVoice);
         }
 
@@ -1018,7 +1018,7 @@ export class Gp3To5Importer extends ScoreImporter {
             this.readMixTableChange(newBeat);
         }
         const stringFlags: number = this.data.readByte();
-        for (let i: number = 6; i >= 0; i--) {
+        for (let i = 6; i >= 0; i--) {
             if ((stringFlags & (1 << i)) !== 0 && 6 - i < bar.staff.tuning.length) {
                 const note = this.readNote(track, bar, voice, newBeat, 6 - i);
                 if (note !== null && allNoteHarmonicType !== HarmonicType.None) {
@@ -1118,7 +1118,7 @@ export class Gp3To5Importer extends ScoreImporter {
             chord.name = GpBinaryHelpers.gpReadStringByteLength(this.data, 21, this._stringEncoding);
             this.data.skip(4);
             chord.firstFret = IOHelper.readInt32LE(this.data);
-            for (let i: number = 0; i < 7; i++) {
+            for (let i = 0; i < 7; i++) {
                 const fret: number = IOHelper.readInt32LE(this.data);
                 if (i < beat.voice.bar.staff.tuning.length) {
                     chord.strings.push(fret);
@@ -1127,7 +1127,7 @@ export class Gp3To5Importer extends ScoreImporter {
             const numberOfBarres: number = this.data.readByte();
             const barreFrets: Uint8Array = new Uint8Array(5);
             this.data.read(barreFrets, 0, barreFrets.length);
-            for (let i: number = 0; i < numberOfBarres; i++) {
+            for (let i = 0; i < numberOfBarres; i++) {
                 chord.barreFrets.push(barreFrets[i]);
             }
             this.data.skip(26);
@@ -1151,7 +1151,7 @@ export class Gp3To5Importer extends ScoreImporter {
                     // Eleventh (1)
                     this.data.skip(4);
                     chord.firstFret = IOHelper.readInt32LE(this.data);
-                    for (let i: number = 0; i < 7; i++) {
+                    for (let i = 0; i < 7; i++) {
                         const fret: number = IOHelper.readInt32LE(this.data);
                         if (i < beat.voice.bar.staff.tuning.length) {
                             chord.strings.push(fret);
@@ -1160,7 +1160,7 @@ export class Gp3To5Importer extends ScoreImporter {
                     const numberOfBarres: number = this.data.readByte();
                     const barreFrets: Uint8Array = new Uint8Array(5);
                     this.data.read(barreFrets, 0, barreFrets.length);
-                    for (let i: number = 0; i < numberOfBarres; i++) {
+                    for (let i = 0; i < numberOfBarres; i++) {
                         chord.barreFrets.push(barreFrets[i]);
                     }
                     // Barree end (5)
@@ -1175,7 +1175,7 @@ export class Gp3To5Importer extends ScoreImporter {
                     this.data.skip(25);
                     chord.name = GpBinaryHelpers.gpReadStringByteLength(this.data, 34, this._stringEncoding);
                     chord.firstFret = IOHelper.readInt32LE(this.data);
-                    for (let i: number = 0; i < 6; i++) {
+                    for (let i = 0; i < 6; i++) {
                         const fret: number = IOHelper.readInt32LE(this.data);
                         if (i < beat.voice.bar.staff.tuning.length) {
                             chord.strings.push(fret);
@@ -1193,7 +1193,7 @@ export class Gp3To5Importer extends ScoreImporter {
                 );
                 chord.firstFret = IOHelper.readInt32LE(this.data);
                 if (chord.firstFret > 0) {
-                    for (let i: number = 0; i < strings; i++) {
+                    for (let i = 0; i < strings; i++) {
                         const fret: number = IOHelper.readInt32LE(this.data);
                         if (i < beat.voice.bar.staff.tuning.length) {
                             chord.strings.push(fret);
@@ -1306,7 +1306,7 @@ export class Gp3To5Importer extends ScoreImporter {
         const pointCount: number = IOHelper.readInt32LE(this.data);
         this._ensureLoopBoundary(pointCount, Gp3To5Importer._maxBendPointCount, 'tremolo bar point count');
         if (pointCount > 0) {
-            for (let i: number = 0; i < pointCount; i++) {
+            for (let i = 0; i < pointCount; i++) {
                 const point: BendPoint = new BendPoint(0, 0);
                 point.offset = IOHelper.readInt32LE(this.data); // 0...60
 
@@ -1643,7 +1643,7 @@ export class Gp3To5Importer extends ScoreImporter {
 
         this._ensureLoopBoundary(pointCount, Gp3To5Importer._maxBendPointCount, 'note bend point count');
         if (pointCount > 0) {
-            for (let i: number = 0; i < pointCount; i++) {
+            for (let i = 0; i < pointCount; i++) {
                 const point: BendPoint = new BendPoint(0, 0);
                 point.offset = IOHelper.readInt32LE(this.data); // 0...60
 

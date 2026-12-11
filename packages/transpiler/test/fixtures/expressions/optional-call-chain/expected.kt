@@ -35,14 +35,13 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
 /**
  * Tiny helper class used by the optional chaining fixture.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Handler
 {
     public fun run(): Double{
@@ -56,8 +55,6 @@ public class Handler
  * Covers optional call chaining (`obj?.method()`) and optional element
  * access (`arr?.[i]`), combined with the `??` fallback.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class OptionalCallChain
 {
     /**

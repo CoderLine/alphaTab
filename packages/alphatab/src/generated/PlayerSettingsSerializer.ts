@@ -3,23 +3,51 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { PlayerSettings } from "@coderline/alphatab/PlayerSettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { PlayerOutputMode } from "@coderline/alphatab/PlayerSettings";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { PlayerMode } from "@coderline/alphatab/PlayerSettings";
-import { ScrollMode } from "@coderline/alphatab/PlayerSettings";
-import { VibratoPlaybackSettingsSerializer } from "@coderline/alphatab/generated/VibratoPlaybackSettingsSerializer";
-import { SlidePlaybackSettingsSerializer } from "@coderline/alphatab/generated/SlidePlaybackSettingsSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { PlayerSettings } from '@coderline/alphatab/PlayerSettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { PlayerOutputMode } from '@coderline/alphatab/PlayerSettings';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
+import { ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { VibratoPlaybackSettingsSerializer } from '@coderline/alphatab/generated/VibratoPlaybackSettingsSerializer';
+import { SlidePlaybackSettingsSerializer } from '@coderline/alphatab/generated/SlidePlaybackSettingsSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class PlayerSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["soundfont", "scrollelement", "outputmode", "enableplayer", "playermode", "enablecursor", "enableanimatedbeatcursor", "enableelementhighlighting", "enableuserinteraction", "enableseektoclick", "enableplaybackrangeselection", "resetplaybackrangeonclick", "scrolloffsetx", "scrolloffsety", "scrollmode", "scrollspeed", "nativebrowsersmoothscroll", "songbookbendduration", "songbookdipduration", "vibrato", "slide", "playtripletfeel", "buffertimeinmilliseconds", "positionupdateintervalinmilliseconds"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'soundfont',
+        'scrollelement',
+        'outputmode',
+        'enableplayer',
+        'playermode',
+        'enablecursor',
+        'enableanimatedbeatcursor',
+        'enableelementhighlighting',
+        'enableuserinteraction',
+        'enableseektoclick',
+        'enableplaybackrangeselection',
+        'resetplaybackrangeonclick',
+        'scrolloffsetx',
+        'scrolloffsety',
+        'scrollmode',
+        'scrollspeed',
+        'nativebrowsersmoothscroll',
+        'songbookbendduration',
+        'songbookdipduration',
+        'vibrato',
+        'slide',
+        'playtripletfeel',
+        'buffertimeinmilliseconds',
+        'positionupdateintervalinmilliseconds',
+        'onetimesynthesizeridletimeoutinmilliseconds'
+    ]);
     public static read(obj: PlayerSettings, reader: IObjectReader): void {
-        reader.readRecord(PlayerSettingsSerializer._fields, (id, k, rr) => PlayerSettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(PlayerSettingsSerializer._fields, (id, k, rr) =>
+            PlayerSettingsSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: PlayerSettings, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = PlayerSettingsSerializer._fields.idOf(property);
@@ -103,32 +131,44 @@ export class PlayerSettingsSerializer {
             case 23:
                 obj.positionUpdateIntervalInMilliseconds = r.readNumber();
                 return true;
+            case 24:
+                obj.oneTimeSynthesizerIdleTimeoutInMilliseconds = r.readNumber();
+                return true;
         }
         return false;
     }
     public static readFlexible(obj: PlayerSettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? PlayerSettingsSerializer._readField(obj, id, rr, false) : PlayerSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? PlayerSettingsSerializer._readField(obj, id, rr, false)
+                : PlayerSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: PlayerSettings, property: string, r: IObjectReader): boolean {
-        if (["vibrato", "slide"].indexOf(property) < 0 && PlayerSettingsSerializer.readProperty(obj, property, r, true)) {
+        if (
+            ['vibrato', 'slide'].indexOf(property) < 0 &&
+            PlayerSettingsSerializer.readProperty(obj, property, r, true)
+        ) {
             return true;
         }
-        if (["vibrato"].indexOf(property) >= 0) {
+        if (['vibrato'].indexOf(property) >= 0) {
             VibratoPlaybackSettingsSerializer.readFlexible(obj.vibrato, r);
             return true;
         }
-        for (const c of ["vibrato"]) {
+        for (const c of ['vibrato']) {
             if (property.indexOf(c) === 0) {
-                if (VibratoPlaybackSettingsSerializer.readFlexibleProperty(obj.vibrato, property.substring(c.length), r)) {
+                if (
+                    VibratoPlaybackSettingsSerializer.readFlexibleProperty(obj.vibrato, property.substring(c.length), r)
+                ) {
                     return true;
                 }
             }
         }
-        if (["slide"].indexOf(property) >= 0) {
+        if (['slide'].indexOf(property) >= 0) {
             SlidePlaybackSettingsSerializer.readFlexible(obj.slide, r);
             return true;
         }
-        for (const c of ["slide"]) {
+        for (const c of ['slide']) {
             if (property.indexOf(c) === 0) {
                 if (SlidePlaybackSettingsSerializer.readFlexibleProperty(obj.slide, property.substring(c.length), r)) {
                     return true;
@@ -176,6 +216,7 @@ export class PlayerSettingsSerializer {
         w.booleanField(21, obj.playTripletFeel);
         w.numberField(22, obj.bufferTimeInMilliseconds);
         w.numberField(23, obj.positionUpdateIntervalInMilliseconds);
+        w.numberField(24, obj.oneTimeSynthesizerIdleTimeoutInMilliseconds);
         w.endObject();
     }
 }

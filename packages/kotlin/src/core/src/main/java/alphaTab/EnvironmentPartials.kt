@@ -2,17 +2,12 @@ package alphaTab
 
 import alphaTab.collections.DoubleList
 import alphaTab.platform.Json
-import alphaTab.platform.jvm.JavaThreadAlphaSynthWorker
 import alphaTab.platform.jvm.JavaThreadAlphaTabRendererWorker
-import alphaTab.platform.worker.IAlphaSynthWorkerMessage
 import alphaTab.platform.worker.IAlphaTabWorkerGlobalScope
 import alphaTab.platform.worker.IAlphaTabWorkerMessage
 import alphaTab.synth.AudioExportOptions
-import kotlin.contracts.ExperimentalContracts
 
 
-@ExperimentalContracts
-@ExperimentalUnsignedTypes
 internal class EnvironmentPartials {
     companion object {
         /**
@@ -42,7 +37,6 @@ internal class EnvironmentPartials {
         internal inline fun <reified T> getGlobalWorkerScope(): IAlphaTabWorkerGlobalScope<T> {
             @Suppress("UNCHECKED_CAST")
             return when (T::class) {
-                IAlphaSynthWorkerMessage::class -> JavaThreadAlphaSynthWorker.currentThreadWorker as IAlphaTabWorkerGlobalScope<T>
                 IAlphaTabWorkerMessage::class -> JavaThreadAlphaTabRendererWorker.currentThreadWorker as IAlphaTabWorkerGlobalScope<T>
                 else -> throw UnsupportedOperationException("Unsupported worker scope kind ${T::class::qualifiedName}")
             }

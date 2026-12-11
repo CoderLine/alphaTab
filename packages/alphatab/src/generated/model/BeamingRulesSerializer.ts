@@ -3,17 +3,17 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { BeamingRules } from "@coderline/alphatab/model/MasterBar";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { Duration } from "@coderline/alphatab/model/Duration";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { BeamingRules } from '@coderline/alphatab/model/MasterBar';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { Duration } from '@coderline/alphatab/model/Duration';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class BeamingRulesSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["groups"]);
+    private static readonly _fields: RecordFields = new RecordFields(['groups']);
     public static read(obj: BeamingRules, reader: IObjectReader): void {
         reader.readRecord(BeamingRulesSerializer._fields, (id, k, r) => {
             switch (id) {

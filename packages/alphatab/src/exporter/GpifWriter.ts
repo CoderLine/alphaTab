@@ -227,7 +227,7 @@ export class GpifWriter {
 
         // GPIF shifts both ends together. Fold the remaining release adjustment into
         // the duration ratio, using the nominal playback length of the beat.
-        let duration = note.playbackDurationRatio;
+        let duration = note.durationPercent;
         const endAdjustment = note.playbackEndOffset - (offset * MidiUtils.QuarterTime) / 480;
         if (endAdjustment !== 0 && note.beat.playbackDuration > 0) {
             duration += endAdjustment / note.beat.playbackDuration;

@@ -9,12 +9,12 @@
         "transpile": "tsx scripts/transpile.ts",
         "typecheck": "tsc --noEmit",
         "build": "npm run transpile && cd src && dotnet build -c Release",
-        "test": "cd src && dotnet test -c Release",
-        "test-ci": "cd src && dotnet test -c Release --logger GitHubActions --logger \"console;verbosity=normal\""
+        "test": "cd src && dotnet test -c Release -p:CheckForOverflowUnderflow=true",
+        "test-ci": "cd src && dotnet test -c Release -p:CheckForOverflowUnderflow=true --logger GitHubActions --logger \"console;verbosity=normal\""
     },
     "devDependencies": {
         "@coderline/alphatab-transpiler": "*",
         "rimraf": "^6.1.4",
-        "typescript": "^6.0.3"
+        "typescript": "7.1.1-rc"
     }
 }

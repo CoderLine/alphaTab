@@ -1,5 +1,6 @@
 import { Environment } from '@coderline/alphatab/Environment';
 import type { EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Duration } from '@coderline/alphatab/model/Duration';
@@ -259,7 +260,8 @@ export abstract class ScoreLayout {
         this.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
             this.renderer.tracks,
             this.firstBarIndex,
-            this.lastBarIndex
+            this.lastBarIndex,
+            this.renderer.settings.display.layoutMode === LayoutMode.Parchment
         );
 
         // bars laid out against another reference would be spaced inconsistently
@@ -589,10 +591,10 @@ export abstract class ScoreLayout {
         // every staff system has the same staves
         const staffEffectInfos = this._staffEffectInfos;
         const reuseEffectInfos = staffEffectInfos.length > 0;
-        for (let trackIndex: number = 0; trackIndex < this.renderer.tracks!.length; trackIndex++) {
+        for (let trackIndex = 0; trackIndex < this.renderer.tracks!.length; trackIndex++) {
             const track: Track = this.renderer.tracks![trackIndex];
 
-            for (let staffIndex: number = 0; staffIndex < track.staves.length; staffIndex++) {
+            for (let staffIndex = 0; staffIndex < track.staves.length; staffIndex++) {
                 const staff = track.staves[staffIndex];
 
                 let sharedTopEffects: EffectBandInfo[] = [];

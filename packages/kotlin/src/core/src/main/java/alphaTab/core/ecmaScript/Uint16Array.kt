@@ -1,7 +1,8 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.core.ecmaScript
 
 @Suppress("NOTHING_TO_INLINE")
-@ExperimentalUnsignedTypes
 internal class Uint16Array : Iterable<UShort> {
     private val _data: UShortArray
     private val _offset: Int
@@ -17,7 +18,7 @@ internal class Uint16Array : Iterable<UShort> {
         val list = values.toList()
         _data = UShortArray(list.size)
         for (i in list.indices) {
-            _data[i] = list[i].toInt().toUShort()
+            _data[i] = list[i].toLong().toUShort()
         }
         _offset = 0
         length = list.size.toDouble()
@@ -42,11 +43,25 @@ internal class Uint16Array : Iterable<UShort> {
     }
 
     public inline operator fun set(index: Int, value: Double) {
-        _data[_offset + index] = value.toInt().toUShort()
+        _data[_offset + index] = value.toLong().toUShort()
+    }
+
+    /** The length as an `Int`, read by transpiled code that indexes with `Int` values. */
+    internal val intLength: Int
+        get() = length.toInt()
+
+    /** The element at `idx` in its own type; used by transpiled code with an `Int` index. */
+    internal fun getAt(idx: Int): UShort {
+        return _data[_offset + idx]
+    }
+
+    /** Stores `value` at `idx`; used by transpiled code, which converts the value as JavaScript does on store. */
+    internal fun setAt(idx: Int, value: UShort) {
+        _data[_offset + idx] = value
     }
 
     public fun fill(value: Double) {
-        _data.fill(value.toInt().toUShort(), _offset, _offset + length.toInt())
+        _data.fill(value.toLong().toUShort(), _offset, _offset + length.toInt())
     }
 
     public fun subarray(start: Double, end: Double): Uint16Array {

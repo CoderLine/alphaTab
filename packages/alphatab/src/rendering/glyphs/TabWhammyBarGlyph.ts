@@ -220,7 +220,7 @@ export class TabWhammyBarGlyph extends EffectGlyph {
 
             const zeroY: number = cy + this.topOffset;
             let slurText: string = this._beat.whammyStyle === BendStyle.Gradual ? 'grad.' : '';
-            for (let i: number = 0, j: number = this._renderPoints.length - 1; i < j; i++) {
+            for (let i = 0, j = this._renderPoints.length - 1; i < j; i++) {
                 const firstPt: BendPoint = this._renderPoints[i];
                 const secondPt: BendPoint = this._renderPoints[i + 1];
                 let isFirst: boolean = i === 0;

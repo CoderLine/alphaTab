@@ -147,11 +147,65 @@ public class List<T> : Iterable<T> {
         return mapped
     }
 
-    @kotlin.jvm.JvmName("mapIntToDouble")
-    public fun map(transform: (v: T) -> Int): DoubleList {
-        val mapped = DoubleList(_data.size)
+    @kotlin.jvm.JvmName("mapToInt")
+    public fun map(transform: (v: T) -> Int): IntList {
+        val mapped = IntList(_data.size)
         _data.forEachIndexed { index, item ->
-            mapped[index] = transform(item).toDouble()
+            mapped[index] = transform(item)
+        }
+        return mapped
+    }
+
+    @kotlin.jvm.JvmName("mapToShort")
+    public fun map(transform: (v: T) -> Short): ShortList {
+        val mapped = ShortList(_data.size)
+        _data.forEachIndexed { index, item ->
+            mapped[index] = transform(item)
+        }
+        return mapped
+    }
+
+    @kotlin.jvm.JvmName("mapToByte")
+    public fun map(transform: (v: T) -> Byte): ByteList {
+        val mapped = ByteList(_data.size)
+        _data.forEachIndexed { index, item ->
+            mapped[index] = transform(item)
+        }
+        return mapped
+    }
+
+    @kotlin.jvm.JvmName("mapToUByte")
+    public fun map(transform: (v: T) -> UByte): UByteList {
+        val mapped = UByteList(_data.size)
+        _data.forEachIndexed { index, item ->
+            mapped[index] = transform(item)
+        }
+        return mapped
+    }
+
+    @kotlin.jvm.JvmName("mapToUShort")
+    public fun map(transform: (v: T) -> UShort): UShortList {
+        val mapped = UShortList(_data.size)
+        _data.forEachIndexed { index, item ->
+            mapped[index] = transform(item)
+        }
+        return mapped
+    }
+
+    @kotlin.jvm.JvmName("mapToUInt")
+    public fun map(transform: (v: T) -> UInt): UIntList {
+        val mapped = UIntList(_data.size)
+        _data.forEachIndexed { index, item ->
+            mapped[index] = transform(item)
+        }
+        return mapped
+    }
+
+    @kotlin.jvm.JvmName("mapToFloat")
+    public fun map(transform: (v: T) -> Float): FloatList {
+        val mapped = FloatList(_data.size)
+        _data.forEachIndexed { index, item ->
+            mapped[index] = transform(item)
         }
         return mapped
     }
@@ -186,7 +240,10 @@ public class List<T> : Iterable<T> {
     }
 
     public fun slice(start: Double, end: Double): List<T> {
-        return List(ArrayListWithRemoveRange(_data.subList(start.toInt(), minOf(end.toInt(), _data.size))))
+        val size = _data.size
+        val s = if (start < 0) maxOf(size + start.toInt(), 0) else minOf(start.toInt(), size)
+        val e = if (end < 0) maxOf(size + end.toInt(), 0) else minOf(end.toInt(), size)
+        return List(ArrayListWithRemoveRange(_data.subList(s, maxOf(s, e))))
     }
 
     public fun shift(): T {

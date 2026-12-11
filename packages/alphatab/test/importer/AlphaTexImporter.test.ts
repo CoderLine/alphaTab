@@ -35,6 +35,7 @@ import { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
 import {
     BarNumberDisplay,
     BracketExtendMode,
+    FullBarCenteringMode,
     LyricsPlacement,
     TrackNameMode,
     TrackNameOrientation,
@@ -103,6 +104,34 @@ describe('AlphaTexImporterTest', () => {
             throw e;
         }
     }
+
+    it('parses and exports the per-note playback properties', () => {
+        const score = parseTex(
+            ':4 0.6{durationPercent 0.75 playbackStartOffset -24 playbackEndOffset 24 playbackVelocity 72 playbackVelocityGain -2.5}'
+        );
+        const note = score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+        expect(note.durationPercent).toBe(0.75);
+        expect(note.playbackStartOffset).toBe(-24);
+        expect(note.playbackEndOffset).toBe(24);
+        expect(note.playbackVelocity).toBe(72);
+        expect(note.playbackVelocityGain).toBe(-2.5);
+        testExportRoundtrip(score);
+    });
+
+    it('reports invalid playback velocity and duration values', () => {
+        const examples: string[] = [
+            '0.6{playbackVelocity 0}',
+            '0.6{playbackVelocity 128}',
+            '0.6{durationPercent 0}',
+            '0.6{durationPercent -1}'
+        ];
+        for (const input of examples) {
+            const importer = new AlphaTexImporter();
+            importer.initFromString(input, new Settings());
+            expect(() => importer.readScore()).toThrow();
+            expect(importer.semanticDiagnostics.errors[0].code).toBe(AlphaTexDiagnosticCode.AT211);
+        }
+    });
 
     // as we often add tests here for new alphaTex features, this helper
     // directly allows testing the exporter via a roundtrip comparison
@@ -1423,6 +1452,30 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('beat-tempo-change-without-initial-tempo', () => {
+        const score = parseTex(`
+            . 1.1.4 1.1 1.1{tempo 60} 1.1 | 1.1.4*4
+        `);
+        expect(score.tempo).toBe(120);
+        expect(score.masterBars[0].tempoAutomations.length).toBe(2);
+        expect(score.masterBars[0].tempoAutomations[0].value).toBe(120);
+        expect(score.masterBars[0].tempoAutomations[0].ratioPosition).toBe(0);
+        expect(score.masterBars[0].tempoAutomations[0].isVisible).toBe(false);
+        expect(score.masterBars[0].tempoAutomations[1].value).toBe(60);
+        expect(score.masterBars[0].tempoAutomations[1].ratioPosition).toBe(0.5);
+        testExportRoundtrip(score);
+    });
+
+    it('beat-tempo-change-on-first-beat', () => {
+        const score = parseTex(`
+            . 1.1.4{tempo 60} 1.1 1.1 1.1
+        `);
+        expect(score.tempo).toBe(60);
+        expect(score.masterBars[0].tempoAutomations.length).toBe(1);
+        expect(score.masterBars[0].tempoAutomations[0].ratioPosition).toBe(0);
+        testExportRoundtrip(score);
+    });
+
     it('note-accidentals', () => {
         let tex = '. \n';
         const expectedAccidentalModes: NoteAccidentalMode[] = [];
@@ -1873,6 +1926,7 @@ describe('AlphaTexImporterTest', () => {
             \\useSystemSignSeparator
             \\tuningDisplayMode staff
             \\lyricsPlacement above
+            \\fullBarCenteringMode notesAndRests
             \\singleTrackTrackNamePolicy allsystems
             \\multiTrackTrackNamePolicy Hidden
             \\firstSystemTrackNameMode fullname
@@ -1892,6 +1946,7 @@ describe('AlphaTexImporterTest', () => {
         expect(score.stylesheet.useSystemSignSeparator).toBe(true);
         expect(score.stylesheet.tuningDisplayMode).toBe(TuningDisplayMode.Staff);
         expect(score.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Above);
+        expect(score.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.NotesAndRests);
         expect(score.stylesheet.singleTrackTrackNamePolicy).toBe(TrackNamePolicy.AllSystems);
         expect(score.stylesheet.multiTrackTrackNamePolicy).toBe(TrackNamePolicy.Hidden);
         expect(score.stylesheet.firstSystemTrackNameMode).toBe(TrackNameMode.FullName);
@@ -1908,6 +1963,23 @@ describe('AlphaTexImporterTest', () => {
         const hidden = parseTex('\\lyricsPlacement hidden .');
         expect(hidden.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Hidden);
         testExportRoundtrip(hidden);
+    });
+
+    it('full-bar-centering-mode', () => {
+        const defaultMode = parseTex('.');
+        expect(defaultMode.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.Rests);
+        expect(parseTex('\\fullBarCenteringMode rests .').stylesheet.fullBarCenteringMode).toBe(
+            FullBarCenteringMode.Rests
+        );
+        expect(new AlphaTexExporter().exportToString(defaultMode)).not.toContain('fullBarCenteringMode');
+
+        const none = parseTex('\\fullBarCenteringMode none .');
+        expect(none.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.None);
+        testExportRoundtrip(none);
+
+        const notesAndRests = parseTex('\\fullBarCenteringMode notesAndRests .');
+        expect(notesAndRests.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.NotesAndRests);
+        testExportRoundtrip(notesAndRests);
     });
 
     it('bar-sizing', () => {
@@ -2555,6 +2627,7 @@ describe('AlphaTexImporterTest', () => {
 
             it('bracketextendmode', () => importErrorTest('\\bracketextendmode invalid'));
             it('lyricsplacement', () => importErrorTest('\\lyricsplacement invalid'));
+            it('fullbarcenteringmode', () => importErrorTest('\\fullbarcenteringmode invalid'));
             it('singletracktracknamepolicy', () => importErrorTest('\\singletracktracknamepolicy invalid'));
             it('multitracktracknamepolicy', () => importErrorTest('\\multitracktracknamepolicy invalid'));
             it('firstsystemtracknamemode', () => importErrorTest('\\firstsystemtracknamemode invalid'));

@@ -3,22 +3,114 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { EngravingSettings } from "@coderline/alphatab/EngravingSettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { MusicFontSymbol } from "@coderline/alphatab/model/MusicFontSymbol";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { EngravingStemInfo } from "@coderline/alphatab/EngravingSettings";
-import { EngravingStemInfoSerializer } from "@coderline/alphatab/generated/EngravingStemInfoSerializer";
-import { Duration } from "@coderline/alphatab/model/Duration";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { EngravingStemInfo } from '@coderline/alphatab/EngravingSettings';
+import { EngravingStemInfoSerializer } from '@coderline/alphatab/generated/EngravingStemInfoSerializer';
+import { Duration } from '@coderline/alphatab/model/Duration';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class EngravingSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["musicfontsize", "onestaffspace", "tablinespacing", "arrowshaftthickness", "barlineseparation", "beamspacing", "beamthickness", "bracketthickness", "dashedbarlinedashlength", "dashedbarlinegaplength", "dashedbarlinethickness", "hairpinthickness", "legerlinethickness", "legerlineextension", "lyriclinethickness", "octavelinethickness", "pedallinethickness", "repeatbarlinedotseparation", "repeatendinglinethickness", "slurmidpointthickness", "stafflinethickness", "stemthickness", "thickbarlinethickness", "thinbarlinethickness", "thinthickbarlineseparation", "tiemidpointthickness", "tupletbracketthickness", "stemup", "stemdown", "repeatoffsetx", "standardstemlength", "stemflagoffsets", "glyphtop", "glyphbottom", "glyphwidths", "glyphheights", "numberedbarrendererbarsize", "numberedbarrendererbarspacing", "numbereddashglyphpadding", "numbereddashglyphwidth", "linerangedglyphdashgap", "linerangedglyphdashsize", "prenoteeffectpadding", "postnoteeffectpadding", "onnoteeffectpadding", "stringnumbercirclepadding", "rowcontainerpadding", "rowcontainergap", "alternateendingspadding", "sustainpedallinepadding", "tieheight", "beattimerpadding", "bendnoteheadelementpadding", "ghostparenthesiswidth", "ghostparenthesispadding", "brokenbeamwidth", "tabwhammytextpadding", "tabwhammyperhalfheight", "tabwhammydashsize", "songbookwhammydipheight", "deadslappedlinewidth", "lefthandtabtiewidth", "tabbenddashsize", "tabbendstaffpadding", "tabbendpervalueheight", "tabbendlabelpadding", "simpleslidewidth", "simpleslideheight", "chorddiagrampaddingx", "chorddiagrampaddingy", "chorddiagramstringspacing", "chorddiagramfretspacing", "chorddiagramnutheight", "chorddiagramfretheight", "chorddiagramlinewidth", "tripletfeelbracketpadding", "accidentalpadding", "prebeatglyphspacing", "temponotescale", "tuningglyphcirclenumberscale", "tuningglyphstringcolumnscale", "tuningglyphstringrowpadding", "directionsscale", "multivoicedisplacednoteheadspacing", "staffcontentpadding", "beatcontentpadding", "barlinecontentpadding", "stemflagheight", "numberedchordnotegap"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'musicfontsize',
+        'onestaffspace',
+        'tablinespacing',
+        'arrowshaftthickness',
+        'barlineseparation',
+        'beamspacing',
+        'beamthickness',
+        'bracketthickness',
+        'dashedbarlinedashlength',
+        'dashedbarlinegaplength',
+        'dashedbarlinethickness',
+        'hairpinthickness',
+        'legerlinethickness',
+        'legerlineextension',
+        'lyriclinethickness',
+        'octavelinethickness',
+        'pedallinethickness',
+        'repeatbarlinedotseparation',
+        'repeatendinglinethickness',
+        'slurmidpointthickness',
+        'stafflinethickness',
+        'stemthickness',
+        'thickbarlinethickness',
+        'thinbarlinethickness',
+        'thinthickbarlineseparation',
+        'tiemidpointthickness',
+        'tupletbracketthickness',
+        'stemup',
+        'stemdown',
+        'repeatoffsetx',
+        'standardstemlength',
+        'stemflagoffsets',
+        'glyphtop',
+        'glyphbottom',
+        'glyphwidths',
+        'glyphheights',
+        'numberedbarrendererbarsize',
+        'numberedbarrendererbarspacing',
+        'numbereddashglyphpadding',
+        'numbereddashglyphwidth',
+        'linerangedglyphdashgap',
+        'linerangedglyphdashsize',
+        'prenoteeffectpadding',
+        'postnoteeffectpadding',
+        'onnoteeffectpadding',
+        'stringnumbercirclepadding',
+        'rowcontainerpadding',
+        'rowcontainergap',
+        'alternateendingspadding',
+        'sustainpedallinepadding',
+        'tieheight',
+        'beattimerpadding',
+        'bendnoteheadelementpadding',
+        'ghostparenthesiswidth',
+        'ghostparenthesispadding',
+        'brokenbeamwidth',
+        'tabwhammytextpadding',
+        'tabwhammyperhalfheight',
+        'tabwhammydashsize',
+        'songbookwhammydipheight',
+        'deadslappedlinewidth',
+        'lefthandtabtiewidth',
+        'tabbenddashsize',
+        'tabbendstaffpadding',
+        'tabbendpervalueheight',
+        'tabbendlabelpadding',
+        'simpleslidewidth',
+        'simpleslideheight',
+        'chorddiagrampaddingx',
+        'chorddiagrampaddingy',
+        'chorddiagramstringspacing',
+        'chorddiagramfretspacing',
+        'chorddiagramnutheight',
+        'chorddiagramfretheight',
+        'chorddiagramlinewidth',
+        'tripletfeelbracketpadding',
+        'accidentalpadding',
+        'prebeatglyphspacing',
+        'temponotescale',
+        'tuningglyphcirclenumberscale',
+        'tuningglyphstringcolumnscale',
+        'tuningglyphstringrowpadding',
+        'directionsscale',
+        'multivoicedisplacednoteheadspacing',
+        'staffcontentpadding',
+        'beatcontentpadding',
+        'barlinecontentpadding',
+        'stemflagheight',
+        'numberedchordnotegap'
+    ]);
     public static read(obj: EngravingSettings, reader: IObjectReader): void {
-        reader.readRecord(EngravingSettingsSerializer._fields, (id, k, rr) => EngravingSettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(EngravingSettingsSerializer._fields, (id, k, rr) =>
+            EngravingSettingsSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: EngravingSettings, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = EngravingSettingsSerializer._fields.idOf(property);
@@ -302,8 +394,7 @@ export class EngravingSettingsSerializer {
             const i = new EngravingStemInfo();
             if (flexible) {
                 EngravingStemInfoSerializer.readFlexible(i, rr);
-            }
-            else {
+            } else {
                 EngravingStemInfoSerializer.read(i, rr);
             }
             obj.stemUp.set(JsonHelper.parseEnum<MusicFontSymbol>(k, MusicFontSymbol)!, i);
@@ -316,8 +407,7 @@ export class EngravingSettingsSerializer {
             const i = new EngravingStemInfo();
             if (flexible) {
                 EngravingStemInfoSerializer.readFlexible(i, rr);
-            }
-            else {
+            } else {
                 EngravingStemInfoSerializer.read(i, rr);
             }
             obj.stemDown.set(JsonHelper.parseEnum<MusicFontSymbol>(k, MusicFontSymbol)!, i);
@@ -374,7 +464,11 @@ export class EngravingSettingsSerializer {
         });
     }
     public static readFlexible(obj: EngravingSettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? EngravingSettingsSerializer._readField(obj, id, rr, false) : EngravingSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? EngravingSettingsSerializer._readField(obj, id, rr, false)
+                : EngravingSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: EngravingSettings, property: string, r: IObjectReader): boolean {
         if (EngravingSettingsSerializer.readProperty(obj, property, r, true)) {

@@ -34,9 +34,11 @@ For performance, alphaTab only fires events that match `midiEventsPlayedFilter`.
 - **`TempoChange`** — tempo automation, useful for converting ticks to wall-clock time.
 - **`TimeSignature`**, **`ProgramChange`**, **`ControlChange`**, **`PitchBend`** — for timing UIs and DAW-style integrations.
 
-## Latency and buffering
+## Timing
 
-Events fire once the audio buffer has actually played them, not when they enter the synth. Expect a delay proportional to `player.bufferTimeInMilliseconds` — around 50 to 100 ms in a typical browser setup. If your UI needs frame-accurate feedback, keep the buffer small; if it needs stability, keep the buffer large and compensate with a lookahead.
+Events fire when you hear them, not when the synth renders them, so they follow the audio you hear whatever [`player.bufferTimeInMilliseconds`](/docs/reference/settings/player/buffertimeinmilliseconds) is set to; on the web, alphaTab also waits for the output latency the browser reports for the audio context. Every event is reported once and in order; in synthesizer mode an event can arrive with the next notification, at most 128 frames (under 3 ms) of audio later. A change of `midiEventsPlayedFilter` applies from the position you hear on.
+
+The event fires in every player mode, from the playback timeline, also while the synthesizer is off or plays silently because the SoundFont has not arrived yet. With sync points, the events follow them, in the timing of the recording; with [`api.useSyncPoints`](/docs/reference/api/usesyncpoints) set to `false`, they follow the score's tempo.
 
 ## Show it in code
 
@@ -76,7 +78,7 @@ api.midiEventsPlayed.on((e) => {
 ## Where to look next
 
 - [Count-in and metronome](count-in-and-metronome) — the built-in metronome that produces the `AlphaTabMetronome` events.
-- [Audio buffer size](audio-buffer-size) — the latency trade-off that governs event timing.
+- [Audio buffer size](audio-buffer-size) — how far the synth renders ahead of the audio you hear.
 - [Seeking by tick and time](seeking-by-tick-and-time) — the tick coordinate every event carries.
 - [`midiEventsPlayed`](/docs/reference/api/midieventsplayed), [`midiEventsPlayedFilter`](/docs/reference/api/midieventsplayedfilter), and [`downloadMidi`](/docs/reference/api/downloadmidi) in the API reference.
 - [`MidiEventType`](/docs/reference/types/midi/midieventtype), [`MidiEvent`](/docs/reference/types/midi/midievent), [`AlphaTabMetronomeEvent`](/docs/reference/types/midi/alphatabmetronomeevent), and [`AlphaTabRestEvent`](/docs/reference/types/midi/alphatabrestevent) in the model reference.

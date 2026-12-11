@@ -1,8 +1,49 @@
 import EmitterContextBase from '../EmitterContextBase';
+import * as cs from '../ir/Ir';
+import * as ts from '../typescript';
 
 /**
- * C#-specific emitter context. Currently empty — future C#-only
- * state and overrides land here without re-introducing a refactor.
- * Kept as a real subclass per Backlog-14 OOP-separation principle.
+ * C#-specific emitter context: holds whole-program facts only the C#
+ * printer needs.
  */
-export default class CSharpEmitterContext extends EmitterContextBase {}
+export default class CSharpEmitterContext extends EmitterContextBase {
+    private _interfacePropertyImplementations: Set<ts.Declaration> | undefined;
+
+    /**
+     * Whether `declaration` is the class member that implements a property of an
+     * interface, including members a base class contributes to an interface its
+     * subclass implements. C# only accepts properties as implementations of
+     * interface properties.
+     */
+    public isInterfacePropertyImplementation(declaration: ts.Node): boolean {
+        this._interfacePropertyImplementations ??= this._collectInterfacePropertyImplementations();
+        return this._interfacePropertyImplementations.has(declaration as ts.Declaration);
+    }
+
+    private _collectInterfacePropertyImplementations(): Set<ts.Declaration> {
+        const implementations = new Set<ts.Declaration>();
+        for (const type of this.symbols.iterateRegisteredTypes()) {
+            const classNode = type.tsNode;
+            if (!cs.isClassDeclaration(type) || !classNode || !ts.isClassDeclaration(classNode)) {
+                continue;
+            }
+
+            const classType = this.types.getTypeAtLocation(classNode);
+            for (const clause of classNode.heritageClauses ?? []) {
+                if (clause.token !== ts.SyntaxKind.ImplementsKeyword) {
+                    continue;
+                }
+                for (const interfaceNode of clause.types) {
+                    const interfaceType = this.types.getTypeAtLocation(interfaceNode);
+                    for (const interfaceProperty of this.types.getPropertiesOfType(interfaceType)) {
+                        const member = this.types.getPropertyOfType(classType, interfaceProperty.name);
+                        for (const d of this.types.getDeclarations(member) ?? []) {
+                            implementations.add(d);
+                        }
+                    }
+                }
+            }
+        }
+        return implementations;
+    }
+}

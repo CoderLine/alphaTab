@@ -88,7 +88,7 @@ export class FontSizes {
             const widths: number[] = [];
             const ascents: number[] = [];
             const descents: number[] = [];
-            for (let i: number = FontSizes.ControlChars; i < 255; i++) {
+            for (let i = FontSizes.ControlChars; i < 255; i++) {
                 const s: string = String.fromCharCode(i);
                 const metrics = measureContext.measureText(s);
                 widths.push(metrics.width);
@@ -151,7 +151,7 @@ export class FontSizes {
         let stringSize: number = 0;
         let ascent: number = 0;
         let descent: number = 0;
-        for (let i: number = 0; i < s.length; i++) {
+        for (let i = 0; i < s.length; i++) {
             const code: number = s.charCodeAt(i) - FontSizes.ControlChars;
             if (code >= 0) {
                 stringSize += (data.characterWidths[Math.min(data.characterWidths.length - 1, code)] * size) / dataSize;

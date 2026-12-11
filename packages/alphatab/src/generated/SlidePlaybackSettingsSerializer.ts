@@ -3,19 +3,30 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { SlidePlaybackSettings } from "@coderline/alphatab/PlayerSettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { SlidePlaybackSettings } from '@coderline/alphatab/PlayerSettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class SlidePlaybackSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["simpleslidepitchoffset", "simpleslidedurationratio", "shiftslidedurationratio"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'simpleslidepitchoffset',
+        'simpleslidedurationratio',
+        'shiftslidedurationratio'
+    ]);
     public static read(obj: SlidePlaybackSettings, reader: IObjectReader): void {
-        reader.readRecord(SlidePlaybackSettingsSerializer._fields, (id, k, rr) => SlidePlaybackSettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(SlidePlaybackSettingsSerializer._fields, (id, k, rr) =>
+            SlidePlaybackSettingsSerializer._readField(obj, id, rr, false)
+        );
     }
-    public static readProperty(obj: SlidePlaybackSettings, property: string, r: IObjectReader, flexible: boolean): boolean {
+    public static readProperty(
+        obj: SlidePlaybackSettings,
+        property: string,
+        r: IObjectReader,
+        flexible: boolean
+    ): boolean {
         const id = SlidePlaybackSettingsSerializer._fields.idOf(property);
         return id >= 0 ? SlidePlaybackSettingsSerializer._readField(obj, id, r, flexible) : false;
     }
@@ -34,7 +45,11 @@ export class SlidePlaybackSettingsSerializer {
         return false;
     }
     public static readFlexible(obj: SlidePlaybackSettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? SlidePlaybackSettingsSerializer._readField(obj, id, rr, false) : SlidePlaybackSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? SlidePlaybackSettingsSerializer._readField(obj, id, rr, false)
+                : SlidePlaybackSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: SlidePlaybackSettings, property: string, r: IObjectReader): boolean {
         if (SlidePlaybackSettingsSerializer.readProperty(obj, property, r, true)) {

@@ -86,13 +86,13 @@ export class LayoutConfiguration {
 
         const scoreViewCount: number = partConfiguration.scoreViews.length;
 
-        for (let i: number = 0; i < scoreViewCount; i++) {
+        for (let i = 0; i < scoreViewCount; i++) {
             const scoreView = new LayoutConfigurationScoreView();
             this.scoreViews.push(scoreView);
 
             const partScoreView = partConfiguration.scoreViews[i];
 
-            for (let j: number = 0; j < partScoreView.trackViewGroups.length; j++) {
+            for (let j = 0; j < partScoreView.trackViewGroups.length; j++) {
                 const trackViewGroup = new LayoutConfigurationTrackViewGroup();
                 trackViewGroup.isVisible = readable.readByte() !== 0;
 

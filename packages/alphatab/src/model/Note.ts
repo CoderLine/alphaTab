@@ -589,7 +589,7 @@ export class Note {
     public isTrillStart: boolean = false;
 
     /**
-     * Gets or sets the percentual duration of the note relative to the overall beat duration.
+     * Multiplies the sounding duration of this note. A value of 1 leaves the duration unchanged.
      */
     public durationPercent: number = 1;
 
@@ -612,7 +612,8 @@ export class Note {
 
     /**
      * The MIDI note-on velocity before applying {@link playbackVelocityGain}.
-     * Use 1 to 127 for an explicit velocity, 0 to silence the attack, or null to derive it from the notation.
+     * Use 1 to 127 for an explicit base velocity, or null to derive it from the dynamics.
+     * Articulation and gain adjustments apply to either value.
      * @since 1.10.0
      */
     public playbackVelocity: number | null = null;
@@ -630,13 +631,7 @@ export class Note {
     public playbackStartOffset: number = 0;
 
     /**
-     * Multiplies the sounding duration of this note. A value of 1 leaves the duration unchanged.
-     * @since 1.10.0
-     */
-    public playbackDurationRatio: number = 1;
-
-    /**
-     * Shifts the playback end, in playback ticks, after applying {@link playbackDurationRatio}.
+     * Shifts the playback end, in playback ticks, after applying {@link durationPercent}.
      * This offset is independent of {@link playbackStartOffset}.
      * @since 1.10.0
      */

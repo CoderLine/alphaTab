@@ -1,0 +1,105 @@
+import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.jetbrains.kotlin.compose)
+    alias(libs.plugins.dokka)
+    alias(libs.plugins.mavenPublish)
+}
+
+val javaVersion = JavaVersion.VERSION_17
+var jvmTargetVersion = JvmTarget.JVM_17
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(jvmTargetVersion)
+        moduleName.set("alphaTab-compose")
+        freeCompilerArgs.addAll(
+            listOf(
+                "-Xno-call-assertions",
+                "-Xno-receiver-assertions",
+                "-Xno-param-assertions"
+            )
+        )
+    }
+}
+
+android {
+    namespace = "${project.group}.compose"
+    compileSdk = 37
+
+    defaultConfig {
+        minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        aarMetadata {
+            minCompileSdk = 37
+        }
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+    compileOptions {
+        sourceCompatibility = javaVersion
+        targetCompatibility = javaVersion
+    }
+}
+
+evaluationDependsOn(":android")
+val androidControl = project(":android")
+
+dependencies {
+    api(androidControl)
+    constraints {
+        // published under the artifact id set in the mavenPublishing block of :android
+        api("${androidControl.group}:alphaTab") {
+            version {
+                strictly(androidControl.version.toString())
+            }
+        }
+    }
+
+    val composeBom = platform(libs.androidx.compose.bom)
+    api(composeBom)
+    api(libs.androidx.compose.foundation)
+    api(libs.androidx.compose.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.kotlinx.coroutines.core)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+
+    androidTestImplementation(composeBom)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.activity.compose)
+    debugImplementation(composeBom)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+mavenPublishing {
+    coordinates(group.toString(), "alphaTab-compose", version.toString())
+    configure(
+        AndroidSingleVariantLibrary(
+            variant = "release",
+            sourcesJar = true,
+            publishJavadocJar = true
+        )
+    )
+    pom {
+        name = "alphaTab-compose"
+    }
+}

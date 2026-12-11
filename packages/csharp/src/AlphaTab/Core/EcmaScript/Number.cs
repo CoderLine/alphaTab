@@ -9,11 +9,8 @@ internal static class Number
     public const double MIN_SAFE_INTEGER = -9007199254740991.0;
     public const double MAX_SAFE_INTEGER = 9007199254740991.0;
     public const double NaN = double.NaN;
-
-    public static bool IsFinite(double v)
-    {
-        return !double.IsNaN(v) && !double.IsInfinity(v);
-    }
+    public const double MAX_VALUE = double.MaxValue;
+    public const double MIN_VALUE = double.Epsilon;
 
     public static bool IsInteger(double v)
     {
@@ -68,5 +65,10 @@ internal static class Number
     public static bool IsNaN(double d)
     {
         return double.IsNaN(d);
+    }
+
+    public static bool IsFinite(double d)
+    {
+        return !double.IsNaN(d) && !double.IsInfinity(d);
     }
 }

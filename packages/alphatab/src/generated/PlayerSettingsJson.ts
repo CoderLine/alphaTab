@@ -3,11 +3,11 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { PlayerOutputMode } from "@coderline/alphatab/PlayerSettings";
-import { PlayerMode } from "@coderline/alphatab/PlayerSettings";
-import { ScrollMode } from "@coderline/alphatab/PlayerSettings";
-import { VibratoPlaybackSettingsJson } from "@coderline/alphatab/generated/VibratoPlaybackSettingsJson";
-import { SlidePlaybackSettingsJson } from "@coderline/alphatab/generated/SlidePlaybackSettingsJson";
+import { PlayerOutputMode } from '@coderline/alphatab/PlayerSettings';
+import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
+import { ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { VibratoPlaybackSettingsJson } from '@coderline/alphatab/generated/VibratoPlaybackSettingsJson';
+import { SlidePlaybackSettingsJson } from '@coderline/alphatab/generated/SlidePlaybackSettingsJson';
 /**
  * The player settings control how the audio playback and UI is behaving.
  * @json
@@ -41,13 +41,22 @@ export interface PlayerSettingsJson {
      */
     scrollElement?: string | HTMLElement;
     /**
-     * The mode used for playing audio samples
+     * The mode used for playing audio samples.
      * @target web
      * @since 1.3.0
      * @defaultValue `PlayerOutputMode.WebAudioAudioWorklets`
      * @category Player - JavaScript Specific
      * @remarks
-     * Controls how alphaTab will play the audio samples in the browser.
+     * Controls how alphaTab will play the audio samples in the browser. In both modes the synthesizer renders
+     * the audio in a web worker.
+     *
+     * * `PlayerOutputMode.WebAudioAudioWorklets` plays through an audio worklet when the browser offers audio
+     *   worklets (they need a secure context) and falls back to a ScriptProcessor otherwise.
+     * * `PlayerOutputMode.WebAudioScriptProcessor` always plays through a ScriptProcessor on the UI thread.
+     *
+     * In backing-track and external-media mode the setting applies to the audio output of `playBeat`/`playNote`
+     * and, in `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer`, of the song; the
+     * media itself plays through the audio element or the external media handler.
      */
     outputMode?: PlayerOutputMode | keyof typeof PlayerOutputMode | Lowercase<keyof typeof PlayerOutputMode>;
     /**
@@ -59,7 +68,7 @@ export interface PlayerSettingsJson {
      * @remarks
      * This setting configures whether the player feature is enabled or not. Depending on the platform enabling the player needs some additional actions of the developer.
      * For the JavaScript version the [player.soundFont](/docs/reference/settings/player/soundfont) property must be set to the URL of the sound font that should be used or it must be loaded manually via API.
-     * For .net manually the soundfont must be loaded.
+     * On .NET and Android the player loads the embedded default sound font.
      *
      * AlphaTab does not ship a default UI for the player. The API must be hooked up to some UI controls to allow the user to interact with the player.
      */
@@ -77,7 +86,7 @@ export interface PlayerSettingsJson {
      * If the synthesizer is used (via {@link PlayerMode.EnabledAutomatic} or {@link PlayerMode.EnabledSynthesizer}) a sound font is needed so that the midi synthesizer can produce the audio samples.
      *
      * For the JavaScript version the [player.soundFont](/docs/reference/settings/player/soundfont) property must be set to the URL of the sound font that should be used or it must be loaded manually via API.
-     * For .net manually the soundfont must be loaded.
+     * On .NET and Android the player loads the embedded default sound font.
      *
      * **Backing Track**
      *
@@ -89,6 +98,13 @@ export interface PlayerSettingsJson {
      * For synchronizing alphaTab with an external media no data needs to be loaded into alphaTab. The configured sync points on the MasterBars are used
      * as reference to synchronize the external media with the internal time axis. Then the related APIs on the AlphaTabApi object need to be used
      * to update the playback state and exterrnal audio position during playback.
+     *
+     * **Synthesizer together with a backing track or external media**
+     *
+     * With {@link PlayerMode.EnabledBackingTrackWithSynthesizer} and {@link PlayerMode.EnabledExternalMediaWithSynthesizer}
+     * the backing track or external media defines the time axis as above, and the synthesizer plays the song with it.
+     * The built-in players load the sound font for it when the player is ready (on the web the
+     * [player.soundFont](/docs/reference/settings/player/soundfont)); until a sound font is loaded only the media is heard.
      *
      * **User Interface**
      *
@@ -299,7 +315,8 @@ export interface PlayerSettingsJson {
      * * Larger buffers cause a delay from when audio settings like volumes will be applied.
      * * Smaller buffers can cause audio crackling due to constant buffering that is happening.
      *
-     * This buffer size can be changed whenever needed.
+     * alphaTab reads this setting when it creates the player. Changing it later and calling `updateSettings()`
+     * does not resize the buffer of a running player.
      */
     bufferTimeInMilliseconds?: number;
     /**
@@ -307,14 +324,28 @@ export interface PlayerSettingsJson {
      * @since 1.9.0
      * @defaultValue `10`
      * @category Player
+     * @deprecated The synthesizer reports the played position itself; this setting has no effect. The first
+     * report follows the first played audio after play or a seek. Later reports come with the next audio chunk
+     * the output plays once 50 milliseconds have passed since the previous report, which with the Audio Worklet is
+     * about every 64 milliseconds at 48 kHz (about 70 milliseconds at 44.1 kHz); the ScriptProcessor output reports
+     * once per buffer of 4096 frames, about every 85 milliseconds (93 milliseconds at 44.1 kHz).
      * @remarks
-     * The played audio advances the player position and with it the cursor, `playerPositionChanged`
-     * and `midiEventsPlayed`. With `0` every audio render quantum (128 frames, about 3 milliseconds)
-     * is reported. Larger values reduce the number of position updates (and the messages between the audio thread,
-     * the synthesizer worker and the UI thread), but the position, the cursor and the beat changes can lag behind
-     * the audio by up to this interval.
-     *
-     * Only the Web Audio output with audio worklets uses this setting. It applies from the next start of the playback.
+     * No player or audio output reads this setting. It is kept so that existing settings objects and JSON
+     * configurations stay valid. In backing-track and external-media mode the position follows every media
+     * time update and, between updates, moves every 50 milliseconds. A synthesizer player without a loaded SoundFont
+     * moves every 50 milliseconds as well.
      */
     positionUpdateIntervalInMilliseconds?: number;
+    /**
+     * The time after the last `playBeat`/`playNote` after which alphaTab releases the resources kept for them.
+     * @since 1.10.0
+     * @defaultValue `60000`
+     * @category Player
+     * @remarks
+     * The time after the last `playBeat`/`playNote` after which alphaTab releases the resources kept for them
+     * (see `releaseOneTimeSynthesizer`). A negative value keeps them until `releaseOneTimeSynthesizer` is called or the player
+     * is destroyed. Values below 10000 are treated as 10000, so a sounding beat is never cut. Changes apply to the
+     * next `playBeat`/`playNote`.
+     */
+    oneTimeSynthesizerIdleTimeoutInMilliseconds?: number;
 }
