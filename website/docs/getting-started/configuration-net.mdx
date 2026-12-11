@@ -256,6 +256,8 @@ api.UpdateSettings(s =>
 });
 ```
 
+The parameterless `api.UpdateSettings()` only applies values already changed on `api.Settings` and does not render; call `api.Render()` after it to see the change.
+
 The settings an engine starts with come from `ControlDefaults.CreateSettings()` or the settings passed to the engine. A control that creates its own engine uses its `Settings` property; assigning a new `Settings` object later applies it and renders again.
 
 ```csharp

@@ -1,0 +1,673 @@
+---
+title: Set up the project
+description: Create the project of the player tutorial on the web, in .NET with Avalonia or on Android with Jetpack Compose, and install the alphaTab packages it needs.
+keywords:
+  - alphaTab
+  - tutorial
+  - setup
+  - install
+  - Vite
+  - npm
+  - NuGet
+  - Gradle
+  - Avalonia
+  - Jetpack Compose
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch />
+
+In this step you create an empty app and install alphaTab, so that the next step can display a music sheet.
+
+You learn:
+
+- which parts alphaTab consists of: the engine, the music font, the SoundFont and the audio output;
+- which package brings which part on your platform;
+- where alphaTab loads its assets from, and why the app needs to run from a development server or a proper app build.
+
+## What alphaTab needs at runtime
+
+alphaTab is a library, not a ready-made widget: your app creates an engine object, gives it a song and decides which controls the user sees. To do its work, the engine needs four things at runtime:
+
+- The engine code reads music files, computes the layout of the music sheet, draws it and generates the sound. In the API it is the object called `AlphaTabApi` on every platform; the next step creates it. [The API object](/docs/how-alphatab-works#the-api-object) explains its life cycle.
+- A music font: notes, clefs, rests and accidentals are characters of a font, the same way letters are characters of a text font. alphaTab ships the font Bravura and draws the music sheet with it. Without the font, the music sheet stays empty.
+- A SoundFont for the player. alphaTab does not play recordings: it turns the notes into [MIDI](/docs/glossary#midi) events and a synthesizer plays them with the instrument samples of a [SoundFont](/docs/glossary#soundfont) file. alphaTab ships a free general-purpose SoundFont (Sonivox, as a compressed `.sf3` file).
+- An audio output that sends the synthesized samples to the speakers of the device.
+
+How these parts reach your app differs per platform; [Threads and assets](/docs/how-alphatab-works#threads-and-assets) describes it in detail. The short version:
+
+<Platform only="js">
+
+In the browser, the engine is the npm package `@coderline/alphatab`. It renders and synthesizes in background threads, a Web Worker and an Audio Worklet, so the page stays responsive while a large song is laid out or played. The font and the SoundFont are files alphaTab downloads at runtime, so they must be served by your web server next to your scripts. The audio output is the Web Audio API of the browser.
+
+A bundler has to know about the worker and the worklet scripts and about the asset files. For Vite, the plugin `@coderline/alphatab-vite` does this: it bundles the worker and the worklet, and copies the font and the SoundFonts into the `public/` folder of the project, from where the development server and the production build serve them.
+
+</Platform>
+
+<Platform only="net">
+
+On .NET, the package `AlphaTab.Avalonia` contains the Avalonia control, its theme and the default SoundFont. Everything else comes as dependencies: the engine (the package `AlphaTab`) with the music font and the audio output for Windows (WASAPI) and Linux (ALSA), the NAudio libraries this audio output is built on, and the native Skia builds alphaTab draws with for Windows, Linux and macOS. The font and the SoundFont are embedded in the assemblies, so there is no file to copy or serve.
+
+</Platform>
+
+<Platform only="kotlin">
+
+On Android, the package `net.alphatab:alphaTab-compose` contains the Compose control. It brings in the Android library `net.alphatab:alphaTab` and the engine `net.alphatab:alphaTab-core` in the same version. The music font and the default SoundFont are assets of these libraries, and the audio output is the `AudioTrack` of Android, so there is no file to copy.
+
+</Platform>
+
+## Create the project
+
+<Platform only="js">
+
+Create a Vite project with the template for plain JavaScript and install its dependencies:
+
+```bash
+npm create vite@latest alphatab-tutorial -- --template vanilla
+cd alphatab-tutorial
+npm install
+```
+
+The template creates a small demo page:
+
+- `index.html` is the page. It loads `src/main.js` as a JavaScript module.
+- `src/main.js` fills the page with the demo content, `src/counter.js` adds a counter button and `src/assets/` holds the demo images.
+- `src/style.css` styles the demo page.
+- `public/` holds files the server delivers as they are, such as `favicon.svg`.
+
+The next step replaces `index.html`, `src/main.js` and `src/style.css` with the layout of the app and deletes `src/counter.js` and `src/assets/`. Leave them as they are for now, so you can check that the project runs.
+
+</Platform>
+
+<Platform only="net">
+
+Create the project with the .NET CLI:
+
+```bash
+dotnet new install Avalonia.Templates
+dotnet new avalonia.mvvm -n AlphaTabTutorial -f net10.0
+cd AlphaTabTutorial
+dotnet run
+```
+
+`dotnet new install Avalonia.Templates` installs the project templates of Avalonia. The template `avalonia.mvvm` creates a desktop app that follows the MVVM pattern with the CommunityToolkit.Mvvm:
+
+- `Views/MainWindow.axaml` and its code-behind `Views/MainWindow.axaml.cs`: the window of the app;
+- `ViewModels/MainViewModel.cs`: the view model of the window, with a `Greeting` property the window displays;
+- `ViewModels/ViewModelBase.cs`: the base class of the view models, an `ObservableObject` of the CommunityToolkit.Mvvm;
+- `ViewLocator.cs`: finds the view for a view model; this tutorial does not use it;
+- `App.axaml` and `App.axaml.cs`: the application with its theme, which creates the window.
+
+The template targets .NET 11 by default; `-f net10.0` selects .NET 10, the long-term support release. `dotnet run` builds the app and opens a window with the text "Welcome to Avalonia!".
+
+</Platform>
+
+<Platform only="kotlin">
+
+Launch Android Studio and create a project with **File > New > New Project**:
+
+1. In the category **Phone and Tablet**, choose the template **Empty Activity**. It creates an app with Jetpack Compose. (The template **Empty Views Activity** is the one for XML layouts, which this tutorial does not use.)
+2. On the next page, fill in the project details:
+   - **Name**: `AlphaTabTutorial`
+   - **Package name**: `net.alphatab.tutorial.android`
+   - **Minimum SDK**: `API 26 ("Oreo"; Android 8.0)`. alphaTab needs at least API 26.
+   - **Build configuration language**: Kotlin DSL
+3. Select **Finish**. Android Studio creates the project and synchronizes it with Gradle.
+
+The template creates an app with one screen:
+
+- `app/src/main/java/net/alphatab/tutorial/android/MainActivity.kt` is the activity. Its `setContent` block shows a `Greeting` composable with the text "Hello Android!".
+- `ui/theme/` next to it holds the Material 3 theme of the app, named after the project: `AlphaTabTutorialTheme`.
+- `gradle/libs.versions.toml` is the version catalog with the versions and libraries of the project, and `app/build.gradle.kts` the build file of the app module.
+
+</Platform>
+
+## Install alphaTab
+
+<Platform only="js">
+
+Install alphaTab and, as a development dependency, its Vite plugin:
+
+```bash
+npm install @coderline/alphatab
+npm install --save-dev @coderline/alphatab-vite
+```
+
+The template has no Vite configuration yet. Create `vite.config.js` in the project folder and register the plugin:
+
+```js title="vite.config.js"
+import { defineConfig } from 'vite';
+import { alphaTab } from '@coderline/alphatab-vite';
+
+export default defineConfig({
+    plugins: [alphaTab()],
+    build: {
+        chunkSizeWarningLimit: 1500
+    }
+});
+```
+
+`chunkSizeWarningLimit` silences a warning of `npm run build`: the alphaTab core is one script of about 1.4 MB (about 300 kB compressed), above the 500 kB Vite warns about. [Chunk size warning](/docs/getting-started/installation-vite#chunk-size) explains it.
+
+The plugin copies the font to `public/font/` and the SoundFonts to `public/soundfont/` each time the development server or a build starts. The files are generated, so keep them out of version control and add the two folders to the `.gitignore` of the template:
+
+```text title=".gitignore"
+public/font/
+public/soundfont/
+```
+
+The next steps tell alphaTab where these files are, with two URLs relative to the base URL of the app:
+
+- `` `${import.meta.env.BASE_URL}font/` `` for the setting `core.fontDirectory`, the folder with the music font;
+- `` `${import.meta.env.BASE_URL}soundfont/sonivox.sf3` `` for the setting `player.soundFont`, the SoundFont file.
+
+`import.meta.env.BASE_URL` is the [base path](https://vite.dev/config/shared-options.html#base) of the app, `/` by default, so the URLs keep working when you deploy the app into a sub-folder. Without `core.fontDirectory`, alphaTab looks for the font next to its own script. The development server serves alphaTab from `node_modules`, where a `font/` folder exists, but the production build puts the scripts into `assets/`, and the music sheet stays empty. [Font and SoundFont locations](/docs/getting-started/installation-vite#assets) has the details.
+
+The buttons of the app use icons of [Font Awesome Free](https://fontawesome.com/), installed from npm so the app needs no external server:
+
+```bash
+npm install @fortawesome/fontawesome-free
+```
+
+The next step imports its stylesheet in `src/main.js`, and Vite bundles the icon font with the app. Font Awesome Free is free for commercial projects: the icons are licensed under CC BY 4.0, the font files under the SIL OFL 1.1 and the code under the MIT license, see the [Font Awesome Free License](https://fontawesome.com/license/free). Any other icon set works as well; the icons appear only in `index.html` and in the lines of `src/main.js` that switch between the play and the pause icon.
+
+</Platform>
+
+<Platform only="net">
+
+Install the Avalonia control of alphaTab in the project folder:
+
+```bash
+dotnet add package AlphaTab.Avalonia
+```
+
+The package targets .NET 10 and brings the engine, the native Skia builds, the SoundFont and the audio output described above.
+
+The control `AlphaTabView` works on its own, but its theme adds the colours of the cursors and the selection for the light and the dark theme variant. Include it in the resources of the application: in `App.axaml`, insert the following block between `<Application.DataTemplates>` and `<Application.Styles>`:
+
+```xml
+<Application.Resources>
+    <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceInclude Source="avares://AlphaTab.Avalonia/Themes/AlphaTab.axaml" />
+            <ResourceInclude Source="/Icons.axaml" />
+        </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+</Application.Resources>
+```
+
+The second `ResourceInclude` loads the icons of the app. The buttons of the next steps show icons from the [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) of Microsoft, which are available under the MIT license; keep the license note when you copy them. A `PathIcon` displays such a geometry in the colour of the text:
+
+```xml
+<PathIcon Data="{StaticResource PlayIcon}" />
+```
+
+Create the file `Icons.axaml` next to `App.axaml` with all icons of the tutorial, from the open button of step 3 to the playback speed of step 7:
+
+```xml title="Icons.axaml"
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Fluent UI System Icons, MIT License, Copyright (c) 2020 Microsoft Corporation
+         https://github.com/microsoft/fluentui-system-icons -->
+    <StreamGeometry x:Key="FolderOpenIcon">M3.50014 6.25C3.50014 5.2835 4.28364 4.5 5.25014 4.5H8.12882C8.32773 4.5 8.5185 4.57902 8.65915 4.71967L10.7198 6.78033C10.8605 6.92098 11.0512 7 11.2501 7H16.7501C17.7166 7 18.5001 7.7835 18.5001 8.75C18.5001 8.83602 18.5146 8.91866 18.5413 8.99561L8.71867 8.99561C7.37893 8.99561 6.14095 9.71035 5.47108 10.8706L3.50014 14.2844V6.25ZM2.00036 17.7883C2.02089 19.5656 3.468 21 5.25014 21H11.0001C11.0292 21 11.058 20.9983 11.0862 20.9951H16.2812C17.6209 20.9951 18.8589 20.2804 19.5288 19.1201L22.5596 13.8706C23.7748 11.7657 22.3337 9.14964 19.9567 9.00214C19.9848 8.92334 20.0001 8.83846 20.0001 8.75C20.0001 6.95507 18.5451 5.5 16.7501 5.5H11.5608L9.71981 3.65901C9.29786 3.23705 8.72556 3 8.12882 3H5.25014C3.45522 3 2.00014 4.45507 2.00014 6.25V17.71C1.9999 17.7362 1.99997 17.7623 2.00036 17.7883ZM8.71867 10.4956L19.745 10.4956C21.0921 10.4956 21.9341 11.9539 21.2605 13.1206L18.2297 18.3701C17.8278 19.0663 17.085 19.4951 16.2812 19.4951H5.25485C3.9077 19.4951 3.06573 18.0368 3.7393 16.8701L6.77011 11.6206C7.17204 10.9245 7.91482 10.4956 8.71867 10.4956Z</StreamGeometry>
+    <StreamGeometry x:Key="PlayIcon">M7.60846 4.61489C7.1087 4.34296 6.5 4.70472 6.5 5.27368V18.726C6.5 19.2949 7.1087 19.6567 7.60846 19.3848L19.97 12.6586C20.4921 12.3746 20.4921 11.6251 19.97 11.341L7.60846 4.61489ZM5 5.27368C5 3.56682 6.82609 2.48151 8.32538 3.2973L20.687 10.0235C22.2531 10.8756 22.2531 13.124 20.687 13.9762L8.32538 20.7024C6.82609 21.5181 5 20.4328 5 18.726V5.27368Z</StreamGeometry>
+    <StreamGeometry x:Key="PauseIcon">M6.25 3C5.00736 3 4 4.00736 4 5.25V18.75C4 19.9926 5.00736 21 6.25 21H8.75C9.99264 21 11 19.9926 11 18.75V5.25C11 4.00736 9.99264 3 8.75 3H6.25ZM5.5 5.25C5.5 4.83579 5.83579 4.5 6.25 4.5H8.75C9.16421 4.5 9.5 4.83579 9.5 5.25V18.75C9.5 19.1642 9.16421 19.5 8.75 19.5H6.25C5.83579 19.5 5.5 19.1642 5.5 18.75V5.25ZM15.25 3C14.0074 3 13 4.00736 13 5.25V18.75C13 19.9926 14.0074 21 15.25 21H17.75C18.9926 21 20 19.9926 20 18.75V5.25C20 4.00736 18.9926 3 17.75 3H15.25ZM14.5 5.25C14.5 4.83579 14.8358 4.5 15.25 4.5H17.75C18.1642 4.5 18.5 4.83579 18.5 5.25V18.75C18.5 19.1642 18.1642 19.5 17.75 19.5H15.25C14.8358 19.5 14.5 19.1642 14.5 18.75V5.25Z</StreamGeometry>
+    <StreamGeometry x:Key="StopIcon">M19.25 4.5C19.3881 4.5 19.5 4.61193 19.5 4.75V19.25C19.5 19.3881 19.3881 19.5 19.25 19.5H4.75C4.61193 19.5 4.5 19.3881 4.5 19.25V4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H19.25ZM4.75 3C3.7835 3 3 3.7835 3 4.75V19.25C3 20.2165 3.7835 21 4.75 21H19.25C20.2165 21 21 20.2165 21 19.25V4.75C21 3.7835 20.2165 3 19.25 3H4.75Z</StreamGeometry>
+    <StreamGeometry x:Key="GuitarIcon">M11.6339 14.0849C11.1457 14.5731 10.3543 14.5731 9.86612 14.0849C9.37796 13.5967 9.37796 12.8053 9.86612 12.3171C10.3543 11.829 11.1457 11.829 11.6339 12.3171C12.122 12.8053 12.122 13.5967 11.6339 14.0849ZM18.1461 2.71569C18.8295 2.03227 19.9375 2.03227 20.621 2.71569L21.3281 3.4228C22.0115 4.10621 22.0115 5.21425 21.3281 5.89767L16.2274 10.9984C17.1364 12.3369 16.6939 14.2379 15.1764 14.9966L14.3436 15.413C14.0982 15.5357 13.9653 15.8074 14.0191 16.0764L14.0336 16.1487C14.3892 17.9265 13.6923 19.7505 12.2419 20.8383C9.8424 22.6379 6.48474 22.3993 4.36385 20.2784L3.76536 19.6799C1.64447 17.559 1.40585 14.2013 3.20548 11.8018C4.29327 10.3515 6.11725 9.65458 7.89502 10.0101L7.96737 10.0246C8.23636 10.0784 8.50807 9.94551 8.63075 9.70016L9.04714 8.86736C9.80587 7.34989 11.7068 6.90736 13.0454 7.81639L18.1461 2.71569ZM19.5603 3.77635C19.4627 3.67872 19.3044 3.67872 19.2067 3.77635L18.022 4.96105L19.0827 6.02171L20.2674 4.83701C20.365 4.73938 20.365 4.58109 20.2674 4.48346L19.5603 3.77635ZM18.022 7.08237L16.9614 6.02171L13.6106 9.37252C13.3177 9.66541 12.8428 9.66541 12.5499 9.37252L12.3907 9.2133C11.7874 8.61001 10.7703 8.77506 10.3888 9.53818L9.97239 10.371C9.54721 11.2213 8.60547 11.6819 7.6732 11.4955L7.60085 11.481C6.38951 11.2387 5.14668 11.7136 4.40548 12.7018C3.05374 14.5042 3.23297 17.0262 4.82602 18.6192L5.42451 19.2177C7.01756 20.8108 9.53958 20.99 11.3419 19.6383C12.3302 18.8971 12.805 17.6542 12.5627 16.4429L12.5483 16.3706C12.3618 15.4383 12.8224 14.4965 13.6728 14.0714L14.5056 13.655C15.2687 13.2734 15.4337 12.2563 14.8304 11.653L14.6712 11.4938C14.3783 11.2009 14.3783 10.7261 14.6712 10.4332L18.022 7.08237Z</StreamGeometry>
+    <StreamGeometry x:Key="HourglassIcon">M4 4.75C4 3.23122 5.23122 2 6.75 2H17.25C18.7688 2 20 3.23122 20 4.75V5.16905C20 7.18881 18.9403 9.06047 17.2084 10.0996L15.3979 11.1859C14.9283 11.4676 14.9092 12.1413 15.362 12.4492L17.4833 13.8917C19.0576 14.9622 20 16.7426 20 18.6465V19.25C20 20.7688 18.7688 22 17.25 22H6.75C5.23122 22 4 20.7688 4 19.25V18.6465C4 16.7426 4.94237 14.9622 6.51672 13.8917L8.63796 12.4492C9.09078 12.1413 9.07166 11.4676 8.6021 11.1859L6.79165 10.0996C5.05972 9.06047 4 7.18881 4 5.16905V4.75ZM6.75 3.5C6.05964 3.5 5.5 4.05964 5.5 4.75V5.16905C5.5 6.66192 6.28327 8.04532 7.56339 8.81339L9.37384 9.89966C10.7825 10.7449 10.8399 12.7658 9.48142 13.6896L7.36018 15.132C6.19654 15.9233 5.5 17.2393 5.5 18.6465V19.25C5.5 19.9404 6.05964 20.5 6.75 20.5H17.25C17.9404 20.5 18.5 19.9404 18.5 19.25V18.6465C18.5 17.2393 17.8035 15.9233 16.6398 15.132L14.5186 13.6896C13.1601 12.7658 13.2175 10.7449 14.6262 9.89966L16.4366 8.81339C17.7167 8.04532 18.5 6.66192 18.5 5.16905V4.75C18.5 4.05964 17.9404 3.5 17.25 3.5H6.75Z</StreamGeometry>
+    <StreamGeometry x:Key="TimerIcon">M12 5C16.6944 5 20.5 8.80558 20.5 13.5C20.5 18.1944 16.6944 22 12 22C7.30558 22 3.5 18.1944 3.5 13.5C3.5 8.80558 7.30558 5 12 5ZM12 6.5C8.13401 6.5 5 9.63401 5 13.5C5 17.366 8.13401 20.5 12 20.5C15.866 20.5 19 17.366 19 13.5C19 9.63401 15.866 6.5 12 6.5ZM12 8C12.3797 8 12.6935 8.28215 12.7432 8.64823L12.75 8.75V13.25C12.75 13.6642 12.4142 14 12 14C11.6203 14 11.3065 13.7178 11.2568 13.3518L11.25 13.25V8.75C11.25 8.33579 11.5858 8 12 8ZM19.1472 5.11371L19.2298 5.17355L20.3882 6.13773C20.7066 6.40272 20.7498 6.87562 20.4849 7.19398C20.2419 7.48581 19.8243 7.54649 19.5112 7.35047L19.4286 7.29063L18.2702 6.32645C17.9518 6.06146 17.9086 5.58856 18.1735 5.2702C18.4165 4.97837 18.8341 4.91769 19.1472 5.11371ZM14.25 2.5C14.6642 2.5 15 2.83579 15 3.25C15 3.6297 14.7178 3.94349 14.3518 3.99315L14.25 4H9.75C9.33579 4 9 3.66421 9 3.25C9 2.8703 9.28215 2.55651 9.64823 2.50685L9.75 2.5H14.25Z</StreamGeometry>
+    <StreamGeometry x:Key="RepeatIcon">M14.6102 2.47047L14.5334 2.4031C14.2394 2.17855 13.818 2.20101 13.5495 2.47047L13.4824 2.54755C13.2587 2.84259 13.281 3.26552 13.5495 3.53498L15.521 5.5118H8.5L8.26687 5.51592C4.785 5.63911 2 8.51085 2 12.0354C2 13.7259 2.6407 15.2663 3.6917 16.4252L3.76407 16.4947C3.89496 16.6065 4.06463 16.674 4.25 16.674C4.66421 16.674 5 16.337 5 15.9213C5 15.7481 4.9417 15.5885 4.84373 15.4613L4.64439 15.2306C3.92953 14.3627 3.5 13.2494 3.5 12.0354C3.5 9.26396 5.73858 7.01725 8.5 7.01725H15.381L13.5495 8.85754L13.4824 8.93463C13.2587 9.22967 13.281 9.6526 13.5495 9.92206C13.8424 10.216 14.3173 10.216 14.6102 9.92206L17.7922 6.72852L17.8593 6.65144C18.083 6.3564 18.0606 5.93347 17.7922 5.66401L14.6102 2.47047ZM20.23 7.57108C20.0999 7.46224 19.9326 7.39677 19.75 7.39677C19.3358 7.39677 19 7.73378 19 8.14949C19 8.33618 19.0677 8.507 19.1791 8.63722C19.9992 9.53109 20.5 10.7246 20.5 12.0354C20.5 14.8069 18.2614 17.0536 15.5 17.0536H8.558L10.4634 15.1425L10.5365 15.0573C10.7339 14.7897 10.7319 14.4206 10.5305 14.155L10.4634 14.0779L10.3785 14.0045C10.1119 13.8065 9.74409 13.8085 9.47951 14.0106L9.40271 14.0779L6.22073 17.2715L6.14756 17.3566C5.95023 17.6242 5.95224 17.9934 6.15361 18.2589L6.22073 18.336L9.40271 21.5295L9.48683 21.6024C9.78044 21.8211 10.1971 21.7968 10.4634 21.5295C10.7319 21.2601 10.7542 20.8371 10.5305 20.5421L10.4634 20.465L8.564 18.559H15.5L15.7331 18.5549C19.215 18.4317 22 15.56 22 12.0354C22 10.342 21.3571 8.79923 20.3029 7.63965L20.23 7.57108Z</StreamGeometry>
+    <StreamGeometry x:Key="ZoomInIcon">M10 6.5C10.4142 6.5 10.75 6.83579 10.75 7.25V9.25H12.75C13.1642 9.25 13.5 9.58579 13.5 10C13.5 10.4142 13.1642 10.75 12.75 10.75H10.75V12.75C10.75 13.1642 10.4142 13.5 10 13.5C9.58579 13.5 9.25 13.1642 9.25 12.75V10.75H7.25C6.83579 10.75 6.5 10.4142 6.5 10C6.5 9.58579 6.83579 9.25 7.25 9.25H9.25V7.25C9.25 6.83579 9.58579 6.5 10 6.5ZM10 2C14.4183 2 18 5.58172 18 10C18 11.9391 17.3098 13.7168 16.1621 15.1016L20.7803 19.7197C21.0731 20.0126 21.0731 20.4874 20.7803 20.7803C20.4874 21.0732 20.0126 21.0732 19.7197 20.7803L15.1016 16.1621C13.7168 17.3098 11.9391 18 10 18C5.58172 18 2 14.4183 2 10C2 5.58172 5.58172 2 10 2ZM10 3.5C6.41015 3.5 3.5 6.41015 3.5 10C3.5 13.5899 6.41015 16.5 10 16.5C13.5899 16.5 16.5 13.5899 16.5 10C16.5 6.41015 13.5899 3.5 10 3.5Z</StreamGeometry>
+    <StreamGeometry x:Key="SpeedIcon">M6.54322 5.48256C7.84003 4.39564 9.46603 3.6886 11.25 3.53263V5.25C11.25 5.66421 11.5858 6 12 6C12.4142 6 12.75 5.66421 12.75 5.25V3.53263C16.929 3.89798 20.2412 7.28742 20.4855 11.5H18.75C18.3358 11.5 18 11.8358 18 12.25C18 12.6642 18.3358 13 18.75 13H20.4444C20.1837 15.3116 19.0211 17.2483 17.2765 18.6683C16.9553 18.9298 16.9068 19.4022 17.1683 19.7235C17.4298 20.0447 17.9022 20.0932 18.2235 19.8317C20.45 18.0194 21.8936 15.4382 21.9944 12.3473C21.9985 12.3154 22.0006 12.283 22.0006 12.25C22.0006 12.2301 21.9998 12.2103 21.9983 12.1907C21.9994 12.1274 22 12.0638 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 15.2522 3.52303 17.9538 5.76986 19.8262C6.08807 20.0913 6.56099 20.0483 6.82617 19.7301C7.09134 19.4119 7.04835 18.939 6.73014 18.6738C5.01891 17.2478 3.82673 15.3069 3.55764 13H5.24963C5.66385 13 5.99963 12.6642 5.99963 12.25C5.99963 11.8358 5.66385 11.5 5.24963 11.5H3.51446C3.62363 9.61804 4.34508 7.90037 5.48256 6.54322L6.71967 7.78033C7.01256 8.07322 7.48744 8.07322 7.78033 7.78033C8.07322 7.48744 8.07322 7.01256 7.78033 6.71967L6.54322 5.48256ZM16.7589 6.63409C16.5207 6.44971 16.1824 6.45611 15.9516 6.64937L15.7344 6.83167C15.596 6.9479 15.3979 7.1145 15.1588 7.31609C14.6808 7.71919 14.0386 8.26249 13.3826 8.82286C12.727 9.38283 12.0555 9.96154 11.5197 10.4349C11.2521 10.6713 11.0157 10.8838 10.831 11.0556C10.6593 11.2154 10.4986 11.3707 10.4112 11.4787C9.75823 12.2863 9.89798 13.4588 10.7234 14.0977C11.5488 14.7365 12.7472 14.5998 13.4002 13.7923C13.4876 13.6842 13.6051 13.4955 13.7245 13.2953C13.8529 13.0799 14.0099 12.8059 14.1835 12.4967C14.5311 11.8777 14.9523 11.1053 15.3585 10.3522C15.7649 9.59869 16.1576 8.86226 16.4486 8.31438C16.5941 8.04039 16.7142 7.81345 16.798 7.65496L16.9294 7.40617C17.0685 7.14203 16.9971 6.81847 16.7589 6.63409Z</StreamGeometry>
+</ResourceDictionary>
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+alphaTab for Compose is the package `net.alphatab:alphaTab-compose` on Maven Central. Besides alphaTab, the app needs two AndroidX libraries:
+
+- `lifecycle-runtime-compose` provides `collectAsStateWithLifecycle()`. alphaTab reports what happens (the loaded song, errors, the player state) as Kotlin `StateFlow`s, and this function turns them into Compose state the screen reads.
+- `lifecycle-viewmodel-compose` provides `viewModel()`, which gives a composable its `ViewModel`. From step 4 on, a view model holds the state of the controls.
+
+The template manages its dependencies in the version catalog. Add a version and three libraries to `gradle/libs.versions.toml`. The two lifecycle libraries use the version of `lifecycle-runtime-ktx`, which the template already contains:
+
+```toml title="gradle/libs.versions.toml"
+[versions]
+# ...
+alphaTab = "{{alphaTabVersion}}"
+
+[libraries]
+# ...
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
+alphatab-compose = { group = "net.alphatab", name = "alphaTab-compose", version.ref = "alphaTab" }
+```
+
+In `app/build.gradle.kts`, add the libraries to the dependencies. alphaTab and the current AndroidX libraries are compiled against API 37, so check that `compileSdk` is 37 or newer:
+
+```kotlin title="app/build.gradle.kts"
+android {
+    // ...
+    compileSdk = 37
+    // ...
+}
+
+dependencies {
+    // ...
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.alphatab.compose)
+}
+```
+
+Synchronize the project with **File > Sync Project with Gradle Files**. Gradle downloads alphaTab with the Android library `net.alphatab:alphaTab` and the engine `net.alphatab:alphaTab-core`. The default SoundFont comes with them as an asset: `sonivox.sf3`, a compressed SoundFont (SF3) that alphaTab loads when the player starts.
+
+</Platform>
+
+## Run it
+
+<Platform only="js">
+
+Start the development server with `npm run dev` and open the URL it prints, usually `http://localhost:5173`. The page still shows the Vite template; the next step replaces it. After the first start, the folders `public/font/` and `public/soundfont/` exist: the plugin copied the font and the SoundFonts there.
+
+</Platform>
+
+<Platform only="net">
+
+Start the app with `dotnet run`. The window still shows the text of the template; the next step replaces it. The first build downloads the packages, which takes a moment.
+
+</Platform>
+
+<Platform only="kotlin">
+
+Launch the app on an emulator or a device with **Run > Run 'app'**. It still shows "Hello Android!" of the template; the next step replaces it.
+
+</Platform>
+
+<PlatformImage
+  js="/img/tutorial/player/setup-js.png"
+  net="/img/tutorial/player/setup-net.png"
+  kotlin="/img/tutorial/player/setup-kotlin.png"
+  alt="The app of the project template, before alphaTab displays anything"
+/>
+
+<Platform only="js">
+
+
+
+</Platform>
+
+<Platform only="net">
+
+The window shows the text box of the template with "Welcome to Avalonia!".
+
+</Platform>
+
+<Platform only="kotlin">
+
+The emulator shows the template screen with the text "Hello Android!" in the top left corner.
+
+</Platform>
+
+<details>
+<summary>If it does not work</summary>
+
+<Platform only="js">
+
+- `npm create vite` asks questions or fails: Vite needs Node.js 20.19 or newer. Check with `node --version`.
+- `public/font/` does not exist: the plugin copies the files when the development server or a build starts. Check that `vite.config.js` registers `alphaTab()` in `plugins` and restart `npm run dev`.
+- Do not open `index.html` from disk. Browsers do not run module scripts, Web Workers and font downloads for `file://` pages. Always use the URL of the development server.
+- `npm install` reports a peer dependency conflict for `@coderline/alphatab-vite`: the plugin supports Vite 6, 7 and 8. If a newer `create-vite` installed a newer major version of Vite, install a supported one with `npm install --save-dev vite@8`.
+
+</Platform>
+
+<Platform only="net">
+
+- `dotnet new avalonia.mvvm` is unknown: install the templates first with `dotnet new install Avalonia.Templates`.
+- The build cannot find `AlphaTab.Avalonia`: check that nuget.org is a package source (`dotnet nuget list source`).
+
+- `dotnet new` creates a project for .NET 11, and the build fails with `NETSDK1045`: the template targets .NET 11 unless you pass `-f net10.0`. Create the project again with the option, or change `<TargetFramework>` in the project file to `net10.0`.
+- `dotnet add package` fails with `NU1202` (not compatible with net8.0 or net9.0): `AlphaTab.Avalonia` needs .NET 10. Check `<TargetFramework>` in the project file.
+- On Linux the player stays silent in step 6 and the footer reports "No audio device": alphaTab plays through ALSA and needs `libasound.so.2`. Desktop distributions install it with PipeWire or PulseAudio; on a minimal system install the package `alsa-lib` (Fedora) or `libasound2` (Debian, Ubuntu; `libasound2t64` on Ubuntu 24.04 and newer).
+
+</Platform>
+
+<Platform only="kotlin">
+
+- Gradle sync fails with a `compileSdk` error: alphaTab and the current AndroidX libraries need `compileSdk = 37` or newer. Install the SDK platform for API 37 in the SDK Manager.
+- The dependency cannot be resolved: alphaTab is on Maven Central. Check that `mavenCentral()` is listed in `settings.gradle.kts`.
+
+
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+<Platform only="js">
+
+`@coderline/alphatab` is published as ES modules: `alphaTab.mjs` is the entry point and imports `alphaTab.core.mjs`, the library itself. The worker script `alphaTab.worker.mjs` and the worklet script `alphaTab.worklet.mjs` import the same core module, so the page, the worker and the worklet share one copy of the code. The plugin keeps this structure in the bundle. [How alphaTab loads its code](/docs/getting-started/installation-web-projects#bundle-structure) shows it as a diagram, and [Installation (Vite)](/docs/getting-started/installation-vite) lists the options of the plugin.
+
+</Platform>
+
+<Platform only="net">
+
+`AlphaTab.Avalonia` targets .NET 10. The engine is the same C# code for every .NET control; only the control and its UI facade differ between Avalonia, WPF, WinForms and .NET MAUI. alphaTab draws with Skia through [alphaSkia](/docs/features/render/skia-backend), which is why the package brings native libraries per operating system.
+
+</Platform>
+
+<Platform only="kotlin">
+
+The engine `net.alphatab:alphaTab-core` is the same code as the web and .NET versions, translated to Kotlin. That is why the data model uses `Double` for every number, which the next steps convert where Kotlin needs an `Int`. The Android library adds the Skia drawing through [alphaSkia](/docs/features/render/skia-backend) and the `AudioTrack` output.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+The versions of Vite and Font Awesome in your `package.json` can be newer.
+
+<Tabs>
+<TabItem value="package" label="package.json">
+
+```json title="package.json"
+{
+  "name": "alphatab-tutorial",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@coderline/alphatab-vite": "^{{alphaTabVersion}}",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "@coderline/alphatab": "^{{alphaTabVersion}}",
+    "@fortawesome/fontawesome-free": "^7.3.1"
+  }
+}
+```
+
+</TabItem>
+<TabItem value="vite-config" label="vite.config.js">
+
+```js title="vite.config.js"
+import { defineConfig } from 'vite';
+import { alphaTab } from '@coderline/alphatab-vite';
+
+export default defineConfig({
+    plugins: [alphaTab()],
+    build: {
+        chunkSizeWarningLimit: 1500
+    }
+});
+```
+
+</TabItem>
+<TabItem value="gitignore" label=".gitignore">
+
+```text title=".gitignore"
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+public/font/
+public/soundfont/
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="net">
+
+Your versions of Avalonia and the CommunityToolkit.Mvvm can be newer than the ones below. `Program.cs`, `ViewLocator.cs` and the files in `ViewModels/` and `Views/` are unchanged from the template.
+
+<Tabs>
+<TabItem value="csproj" label="AlphaTabTutorial.csproj">
+
+```xml title="AlphaTabTutorial.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Models\" />
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AlphaTab.Avalonia" Version="{{alphaTabVersion}}" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+</Project>
+```
+
+</TabItem>
+<TabItem value="app-axaml" label="App.axaml">
+
+```xml title="App.axaml"
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AlphaTabTutorial.App"
+             xmlns:local="using:AlphaTabTutorial"
+             RequestedThemeVariant="Default">
+             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+
+    <Application.DataTemplates>
+        <local:ViewLocator />
+    </Application.DataTemplates>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://AlphaTab.Avalonia/Themes/AlphaTab.axaml" />
+                <ResourceInclude Source="/Icons.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <Fluent2Theme />
+    </Application.Styles>
+</Application>
+```
+
+</TabItem>
+<TabItem value="icons-axaml" label="Icons.axaml">
+
+```xml title="Icons.axaml"
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Fluent UI System Icons, MIT License, Copyright (c) 2020 Microsoft Corporation
+         https://github.com/microsoft/fluentui-system-icons -->
+    <StreamGeometry x:Key="FolderOpenIcon">M3.50014 6.25C3.50014 5.2835 4.28364 4.5 5.25014 4.5H8.12882C8.32773 4.5 8.5185 4.57902 8.65915 4.71967L10.7198 6.78033C10.8605 6.92098 11.0512 7 11.2501 7H16.7501C17.7166 7 18.5001 7.7835 18.5001 8.75C18.5001 8.83602 18.5146 8.91866 18.5413 8.99561L8.71867 8.99561C7.37893 8.99561 6.14095 9.71035 5.47108 10.8706L3.50014 14.2844V6.25ZM2.00036 17.7883C2.02089 19.5656 3.468 21 5.25014 21H11.0001C11.0292 21 11.058 20.9983 11.0862 20.9951H16.2812C17.6209 20.9951 18.8589 20.2804 19.5288 19.1201L22.5596 13.8706C23.7748 11.7657 22.3337 9.14964 19.9567 9.00214C19.9848 8.92334 20.0001 8.83846 20.0001 8.75C20.0001 6.95507 18.5451 5.5 16.7501 5.5H11.5608L9.71981 3.65901C9.29786 3.23705 8.72556 3 8.12882 3H5.25014C3.45522 3 2.00014 4.45507 2.00014 6.25V17.71C1.9999 17.7362 1.99997 17.7623 2.00036 17.7883ZM8.71867 10.4956L19.745 10.4956C21.0921 10.4956 21.9341 11.9539 21.2605 13.1206L18.2297 18.3701C17.8278 19.0663 17.085 19.4951 16.2812 19.4951H5.25485C3.9077 19.4951 3.06573 18.0368 3.7393 16.8701L6.77011 11.6206C7.17204 10.9245 7.91482 10.4956 8.71867 10.4956Z</StreamGeometry>
+    <StreamGeometry x:Key="PlayIcon">M7.60846 4.61489C7.1087 4.34296 6.5 4.70472 6.5 5.27368V18.726C6.5 19.2949 7.1087 19.6567 7.60846 19.3848L19.97 12.6586C20.4921 12.3746 20.4921 11.6251 19.97 11.341L7.60846 4.61489ZM5 5.27368C5 3.56682 6.82609 2.48151 8.32538 3.2973L20.687 10.0235C22.2531 10.8756 22.2531 13.124 20.687 13.9762L8.32538 20.7024C6.82609 21.5181 5 20.4328 5 18.726V5.27368Z</StreamGeometry>
+    <StreamGeometry x:Key="PauseIcon">M6.25 3C5.00736 3 4 4.00736 4 5.25V18.75C4 19.9926 5.00736 21 6.25 21H8.75C9.99264 21 11 19.9926 11 18.75V5.25C11 4.00736 9.99264 3 8.75 3H6.25ZM5.5 5.25C5.5 4.83579 5.83579 4.5 6.25 4.5H8.75C9.16421 4.5 9.5 4.83579 9.5 5.25V18.75C9.5 19.1642 9.16421 19.5 8.75 19.5H6.25C5.83579 19.5 5.5 19.1642 5.5 18.75V5.25ZM15.25 3C14.0074 3 13 4.00736 13 5.25V18.75C13 19.9926 14.0074 21 15.25 21H17.75C18.9926 21 20 19.9926 20 18.75V5.25C20 4.00736 18.9926 3 17.75 3H15.25ZM14.5 5.25C14.5 4.83579 14.8358 4.5 15.25 4.5H17.75C18.1642 4.5 18.5 4.83579 18.5 5.25V18.75C18.5 19.1642 18.1642 19.5 17.75 19.5H15.25C14.8358 19.5 14.5 19.1642 14.5 18.75V5.25Z</StreamGeometry>
+    <StreamGeometry x:Key="StopIcon">M19.25 4.5C19.3881 4.5 19.5 4.61193 19.5 4.75V19.25C19.5 19.3881 19.3881 19.5 19.25 19.5H4.75C4.61193 19.5 4.5 19.3881 4.5 19.25V4.75C4.5 4.61193 4.61193 4.5 4.75 4.5H19.25ZM4.75 3C3.7835 3 3 3.7835 3 4.75V19.25C3 20.2165 3.7835 21 4.75 21H19.25C20.2165 21 21 20.2165 21 19.25V4.75C21 3.7835 20.2165 3 19.25 3H4.75Z</StreamGeometry>
+    <StreamGeometry x:Key="GuitarIcon">M11.6339 14.0849C11.1457 14.5731 10.3543 14.5731 9.86612 14.0849C9.37796 13.5967 9.37796 12.8053 9.86612 12.3171C10.3543 11.829 11.1457 11.829 11.6339 12.3171C12.122 12.8053 12.122 13.5967 11.6339 14.0849ZM18.1461 2.71569C18.8295 2.03227 19.9375 2.03227 20.621 2.71569L21.3281 3.4228C22.0115 4.10621 22.0115 5.21425 21.3281 5.89767L16.2274 10.9984C17.1364 12.3369 16.6939 14.2379 15.1764 14.9966L14.3436 15.413C14.0982 15.5357 13.9653 15.8074 14.0191 16.0764L14.0336 16.1487C14.3892 17.9265 13.6923 19.7505 12.2419 20.8383C9.8424 22.6379 6.48474 22.3993 4.36385 20.2784L3.76536 19.6799C1.64447 17.559 1.40585 14.2013 3.20548 11.8018C4.29327 10.3515 6.11725 9.65458 7.89502 10.0101L7.96737 10.0246C8.23636 10.0784 8.50807 9.94551 8.63075 9.70016L9.04714 8.86736C9.80587 7.34989 11.7068 6.90736 13.0454 7.81639L18.1461 2.71569ZM19.5603 3.77635C19.4627 3.67872 19.3044 3.67872 19.2067 3.77635L18.022 4.96105L19.0827 6.02171L20.2674 4.83701C20.365 4.73938 20.365 4.58109 20.2674 4.48346L19.5603 3.77635ZM18.022 7.08237L16.9614 6.02171L13.6106 9.37252C13.3177 9.66541 12.8428 9.66541 12.5499 9.37252L12.3907 9.2133C11.7874 8.61001 10.7703 8.77506 10.3888 9.53818L9.97239 10.371C9.54721 11.2213 8.60547 11.6819 7.6732 11.4955L7.60085 11.481C6.38951 11.2387 5.14668 11.7136 4.40548 12.7018C3.05374 14.5042 3.23297 17.0262 4.82602 18.6192L5.42451 19.2177C7.01756 20.8108 9.53958 20.99 11.3419 19.6383C12.3302 18.8971 12.805 17.6542 12.5627 16.4429L12.5483 16.3706C12.3618 15.4383 12.8224 14.4965 13.6728 14.0714L14.5056 13.655C15.2687 13.2734 15.4337 12.2563 14.8304 11.653L14.6712 11.4938C14.3783 11.2009 14.3783 10.7261 14.6712 10.4332L18.022 7.08237Z</StreamGeometry>
+    <StreamGeometry x:Key="HourglassIcon">M4 4.75C4 3.23122 5.23122 2 6.75 2H17.25C18.7688 2 20 3.23122 20 4.75V5.16905C20 7.18881 18.9403 9.06047 17.2084 10.0996L15.3979 11.1859C14.9283 11.4676 14.9092 12.1413 15.362 12.4492L17.4833 13.8917C19.0576 14.9622 20 16.7426 20 18.6465V19.25C20 20.7688 18.7688 22 17.25 22H6.75C5.23122 22 4 20.7688 4 19.25V18.6465C4 16.7426 4.94237 14.9622 6.51672 13.8917L8.63796 12.4492C9.09078 12.1413 9.07166 11.4676 8.6021 11.1859L6.79165 10.0996C5.05972 9.06047 4 7.18881 4 5.16905V4.75ZM6.75 3.5C6.05964 3.5 5.5 4.05964 5.5 4.75V5.16905C5.5 6.66192 6.28327 8.04532 7.56339 8.81339L9.37384 9.89966C10.7825 10.7449 10.8399 12.7658 9.48142 13.6896L7.36018 15.132C6.19654 15.9233 5.5 17.2393 5.5 18.6465V19.25C5.5 19.9404 6.05964 20.5 6.75 20.5H17.25C17.9404 20.5 18.5 19.9404 18.5 19.25V18.6465C18.5 17.2393 17.8035 15.9233 16.6398 15.132L14.5186 13.6896C13.1601 12.7658 13.2175 10.7449 14.6262 9.89966L16.4366 8.81339C17.7167 8.04532 18.5 6.66192 18.5 5.16905V4.75C18.5 4.05964 17.9404 3.5 17.25 3.5H6.75Z</StreamGeometry>
+    <StreamGeometry x:Key="TimerIcon">M12 5C16.6944 5 20.5 8.80558 20.5 13.5C20.5 18.1944 16.6944 22 12 22C7.30558 22 3.5 18.1944 3.5 13.5C3.5 8.80558 7.30558 5 12 5ZM12 6.5C8.13401 6.5 5 9.63401 5 13.5C5 17.366 8.13401 20.5 12 20.5C15.866 20.5 19 17.366 19 13.5C19 9.63401 15.866 6.5 12 6.5ZM12 8C12.3797 8 12.6935 8.28215 12.7432 8.64823L12.75 8.75V13.25C12.75 13.6642 12.4142 14 12 14C11.6203 14 11.3065 13.7178 11.2568 13.3518L11.25 13.25V8.75C11.25 8.33579 11.5858 8 12 8ZM19.1472 5.11371L19.2298 5.17355L20.3882 6.13773C20.7066 6.40272 20.7498 6.87562 20.4849 7.19398C20.2419 7.48581 19.8243 7.54649 19.5112 7.35047L19.4286 7.29063L18.2702 6.32645C17.9518 6.06146 17.9086 5.58856 18.1735 5.2702C18.4165 4.97837 18.8341 4.91769 19.1472 5.11371ZM14.25 2.5C14.6642 2.5 15 2.83579 15 3.25C15 3.6297 14.7178 3.94349 14.3518 3.99315L14.25 4H9.75C9.33579 4 9 3.66421 9 3.25C9 2.8703 9.28215 2.55651 9.64823 2.50685L9.75 2.5H14.25Z</StreamGeometry>
+    <StreamGeometry x:Key="RepeatIcon">M14.6102 2.47047L14.5334 2.4031C14.2394 2.17855 13.818 2.20101 13.5495 2.47047L13.4824 2.54755C13.2587 2.84259 13.281 3.26552 13.5495 3.53498L15.521 5.5118H8.5L8.26687 5.51592C4.785 5.63911 2 8.51085 2 12.0354C2 13.7259 2.6407 15.2663 3.6917 16.4252L3.76407 16.4947C3.89496 16.6065 4.06463 16.674 4.25 16.674C4.66421 16.674 5 16.337 5 15.9213C5 15.7481 4.9417 15.5885 4.84373 15.4613L4.64439 15.2306C3.92953 14.3627 3.5 13.2494 3.5 12.0354C3.5 9.26396 5.73858 7.01725 8.5 7.01725H15.381L13.5495 8.85754L13.4824 8.93463C13.2587 9.22967 13.281 9.6526 13.5495 9.92206C13.8424 10.216 14.3173 10.216 14.6102 9.92206L17.7922 6.72852L17.8593 6.65144C18.083 6.3564 18.0606 5.93347 17.7922 5.66401L14.6102 2.47047ZM20.23 7.57108C20.0999 7.46224 19.9326 7.39677 19.75 7.39677C19.3358 7.39677 19 7.73378 19 8.14949C19 8.33618 19.0677 8.507 19.1791 8.63722C19.9992 9.53109 20.5 10.7246 20.5 12.0354C20.5 14.8069 18.2614 17.0536 15.5 17.0536H8.558L10.4634 15.1425L10.5365 15.0573C10.7339 14.7897 10.7319 14.4206 10.5305 14.155L10.4634 14.0779L10.3785 14.0045C10.1119 13.8065 9.74409 13.8085 9.47951 14.0106L9.40271 14.0779L6.22073 17.2715L6.14756 17.3566C5.95023 17.6242 5.95224 17.9934 6.15361 18.2589L6.22073 18.336L9.40271 21.5295L9.48683 21.6024C9.78044 21.8211 10.1971 21.7968 10.4634 21.5295C10.7319 21.2601 10.7542 20.8371 10.5305 20.5421L10.4634 20.465L8.564 18.559H15.5L15.7331 18.5549C19.215 18.4317 22 15.56 22 12.0354C22 10.342 21.3571 8.79923 20.3029 7.63965L20.23 7.57108Z</StreamGeometry>
+    <StreamGeometry x:Key="ZoomInIcon">M10 6.5C10.4142 6.5 10.75 6.83579 10.75 7.25V9.25H12.75C13.1642 9.25 13.5 9.58579 13.5 10C13.5 10.4142 13.1642 10.75 12.75 10.75H10.75V12.75C10.75 13.1642 10.4142 13.5 10 13.5C9.58579 13.5 9.25 13.1642 9.25 12.75V10.75H7.25C6.83579 10.75 6.5 10.4142 6.5 10C6.5 9.58579 6.83579 9.25 7.25 9.25H9.25V7.25C9.25 6.83579 9.58579 6.5 10 6.5ZM10 2C14.4183 2 18 5.58172 18 10C18 11.9391 17.3098 13.7168 16.1621 15.1016L20.7803 19.7197C21.0731 20.0126 21.0731 20.4874 20.7803 20.7803C20.4874 21.0732 20.0126 21.0732 19.7197 20.7803L15.1016 16.1621C13.7168 17.3098 11.9391 18 10 18C5.58172 18 2 14.4183 2 10C2 5.58172 5.58172 2 10 2ZM10 3.5C6.41015 3.5 3.5 6.41015 3.5 10C3.5 13.5899 6.41015 16.5 10 16.5C13.5899 16.5 16.5 13.5899 16.5 10C16.5 6.41015 13.5899 3.5 10 3.5Z</StreamGeometry>
+    <StreamGeometry x:Key="SpeedIcon">M6.54322 5.48256C7.84003 4.39564 9.46603 3.6886 11.25 3.53263V5.25C11.25 5.66421 11.5858 6 12 6C12.4142 6 12.75 5.66421 12.75 5.25V3.53263C16.929 3.89798 20.2412 7.28742 20.4855 11.5H18.75C18.3358 11.5 18 11.8358 18 12.25C18 12.6642 18.3358 13 18.75 13H20.4444C20.1837 15.3116 19.0211 17.2483 17.2765 18.6683C16.9553 18.9298 16.9068 19.4022 17.1683 19.7235C17.4298 20.0447 17.9022 20.0932 18.2235 19.8317C20.45 18.0194 21.8936 15.4382 21.9944 12.3473C21.9985 12.3154 22.0006 12.283 22.0006 12.25C22.0006 12.2301 21.9998 12.2103 21.9983 12.1907C21.9994 12.1274 22 12.0638 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 15.2522 3.52303 17.9538 5.76986 19.8262C6.08807 20.0913 6.56099 20.0483 6.82617 19.7301C7.09134 19.4119 7.04835 18.939 6.73014 18.6738C5.01891 17.2478 3.82673 15.3069 3.55764 13H5.24963C5.66385 13 5.99963 12.6642 5.99963 12.25C5.99963 11.8358 5.66385 11.5 5.24963 11.5H3.51446C3.62363 9.61804 4.34508 7.90037 5.48256 6.54322L6.71967 7.78033C7.01256 8.07322 7.48744 8.07322 7.78033 7.78033C8.07322 7.48744 8.07322 7.01256 7.78033 6.71967L6.54322 5.48256ZM16.7589 6.63409C16.5207 6.44971 16.1824 6.45611 15.9516 6.64937L15.7344 6.83167C15.596 6.9479 15.3979 7.1145 15.1588 7.31609C14.6808 7.71919 14.0386 8.26249 13.3826 8.82286C12.727 9.38283 12.0555 9.96154 11.5197 10.4349C11.2521 10.6713 11.0157 10.8838 10.831 11.0556C10.6593 11.2154 10.4986 11.3707 10.4112 11.4787C9.75823 12.2863 9.89798 13.4588 10.7234 14.0977C11.5488 14.7365 12.7472 14.5998 13.4002 13.7923C13.4876 13.6842 13.6051 13.4955 13.7245 13.2953C13.8529 13.0799 14.0099 12.8059 14.1835 12.4967C14.5311 11.8777 14.9523 11.1053 15.3585 10.3522C15.7649 9.59869 16.1576 8.86226 16.4486 8.31438C16.5941 8.04039 16.7142 7.81345 16.798 7.65496L16.9294 7.40617C17.0685 7.14203 16.9971 6.81847 16.7589 6.63409Z</StreamGeometry>
+</ResourceDictionary>
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="kotlin">
+
+The versions of the Android Gradle plugin, Kotlin and the AndroidX libraries in your project depend on your Android Studio version and can differ from the ones below. `MainActivity.kt` and the files in `ui/theme/` are unchanged from the template.
+
+<Tabs>
+<TabItem value="build" label="app/build.gradle.kts">
+
+```kotlin title="app/build.gradle.kts"
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "net.alphatab.tutorial.android"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "net.alphatab.tutorial.android"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.alphatab.compose)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}
+```
+
+</TabItem>
+<TabItem value="toml" label="gradle/libs.versions.toml">
+
+```toml title="gradle/libs.versions.toml"
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+coreKtx = "1.19.1"
+lifecycleRuntimeKtx = "2.10.0"
+activityCompose = "1.13.0"
+composeBom = "2026.09.00"
+alphaTab = "{{alphaTabVersion}}"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
+alphatab-compose = { group = "net.alphatab", name = "alphaTab-compose", version.ref = "alphaTab" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+</details>
+
+## Go further
+
+<Platform only="js">
+
+- [Installation (Vite)](/docs/getting-started/installation-vite): the options of the plugin and the asset paths.
+- [Installation (web)](/docs/getting-started/installation-web): other bundlers, frameworks and the CDN build.
+- [Worker and worklet initialization](/docs/features/extend/worker-and-worklet-initialization): how alphaTab starts its background threads.
+
+</Platform>
+
+<Platform only="net">
+
+- [Installation (Avalonia)](/docs/getting-started/installation-net-avalonia): the control, its theme and its options.
+- [Installation (.NET)](/docs/getting-started/installation-net): all .NET packages and what they contain.
+- [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts): replace the default SoundFont.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- [Installation (Kotlin)](/docs/getting-started/installation-kotlin): all Android and JVM packages and what they contain.
+- [Jetpack Compose on Android](/docs/features/extend/compose-android): everything the Compose control offers.
+- [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts): replace the default SoundFont.
+
+</Platform>

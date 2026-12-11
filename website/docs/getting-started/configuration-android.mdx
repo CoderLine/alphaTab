@@ -33,6 +33,8 @@ alphaTabView.api.updateSettings {
 }
 ```
 
+The parameterless `api.updateSettings()` only applies values already changed on `api.settings` and does not render; call `api.render()` after it to see the change.
+
 The common settings can also be set as XML attributes of the view (`alphaTab:layoutMode`, `alphaTab:scale`, `alphaTab:playerMode`, see [AlphaTabView on Android](/docs/features/extend/alphatabview-android#add-the-view-to-a-layout)).
 
 The view also exposes a `tracks` property. Assign it to change which tracks are rendered.

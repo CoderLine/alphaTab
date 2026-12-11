@@ -1,0 +1,2206 @@
+---
+title: Practice options
+description: Show the playback time and add the practice features of alphaTab, count-in, metronome, looping of a selected range and playback speed, through the runtime properties of the engine.
+keywords:
+  - alphaTab
+  - tutorial
+  - playerPositionChanged
+  - ticks
+  - count-in
+  - metronome
+  - looping
+  - playbackRange
+  - playbackSpeed
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch />
+
+In this step the app shows the current time of the playback and gets the features a musician uses to practise: a count-in, a metronome, looping of a selected range and a slower playback speed.
+
+You learn:
+
+- how alphaTab reports the playback position with `playerPositionChanged`, in milliseconds and in ticks;
+- why alphaTab counts musical time in ticks, and how ticks relate to milliseconds;
+- how the runtime properties `countInVolume`, `metronomeVolume`, `isLooping` and `playbackSpeed` change the playback at once, without a new rendering;
+- how the playback range limits the playback to a part of the song.
+
+## Show the playback time
+
+While the song plays, alphaTab fires [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) many times per second. The event passes the position in two units:
+
+- `currentTime` and `endTime`: the position and the length of the song in milliseconds, the unit to show to the user.
+- `currentTick` and `endTick`: the same in [ticks](/docs/glossary#tick), the unit of musical time.
+
+A tick is a fixed fraction of a note: alphaTab divides a quarter note into 960 ticks, so an eighth note lasts 480 ticks whatever the tempo. Milliseconds depend on the [tempo](/docs/glossary#tempo), which can change within the song, and on the playback speed. alphaTab uses ticks for everything that refers to a place in the music: the playback range, seeking with `tickPosition`, and the positions of beats in the data model. [Ticks and time](/docs/how-alphatab-works#ticks-and-time) explains the conversion.
+
+The app formats `currentTime` and `endTime` as minutes and seconds, for example `01:23 / 03:45`.
+
+<Platform only="js">
+
+The event fires every few dozen milliseconds. Updating the page that often is wasted work when the text shows full seconds, so the handler remembers the text it showed last and updates the page only when the text changes. Comparing the text, not only the current second, also catches a new length after a change of the playback speed.
+
+Add the time text to the left group of the toolbar, after the song information:
+
+```html title="index.html"
+<span class="at-song-position">00:00 / 00:00</span>
+```
+
+```css title="src/style.css"
+.at-song-position {
+  margin: 0 8px;
+}
+```
+
+Format and show the position in `src/main.js`:
+
+```js title="src/main.js"
+// time display
+const songPosition = wrapper.querySelector('.at-song-position');
+let shownPosition = '';
+
+function formatDuration(milliseconds) {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function showPosition(e) {
+  const position = `${formatDuration(e.currentTime)} / ${formatDuration(e.endTime)}`;
+  if (position === shownPosition) {
+    return;
+  }
+  shownPosition = position;
+  songPosition.textContent = position;
+}
+
+api.playerPositionChanged.on(showPosition);
+api.midiLoaded.on(showPosition);
+```
+
+`showPosition` remembers the text it showed in `shownPosition` and touches the page only when the text changes: once per second while the song plays, and when the length changes, for example after a change of the playback speed. [`midiLoaded`](/docs/reference/api/midiloaded) passes the same kind of position as `playerPositionChanged`; handling it shows the length of a new song before the user presses play.
+
+</Platform>
+
+<Platform only="net">
+
+`Api.State.Position` holds the latest position, so the view binds it with a converter that formats the time.
+
+`Position` is the latest `PlayerPositionChanged` event, `null` before the player reported one. A third converter formats it. Add it to `PlayerConverters`, together with `using System;` at the top of the file for `TimeSpan`; `PositionChangedEventArgs` is in `AlphaTab.Synth` as well:
+
+```csharp
+public static readonly IValueConverter Time =
+    new FuncValueConverter<PositionChangedEventArgs?, string>(position =>
+        position == null ? "" : $"{FormatTime(position.CurrentTime)} / {FormatTime(position.EndTime)}");
+
+private static string FormatTime(double milliseconds)
+{
+    var time = TimeSpan.FromMilliseconds(milliseconds);
+    return $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
+}
+```
+
+The text follows the artist in the footer, before the error message:
+
+```xml
+<TextBlock VerticalAlignment="Center"
+           Text="{Binding Api.State.Position, Converter={x:Static local:PlayerConverters.Time}}" />
+```
+
+The player reports a position as soon as the song is loaded, so the text shows `00:00` and the length of the song before the user presses play. `Position` also carries `CurrentTick` and `EndTick`, the ticks explained above, for example for a progress bar.
+
+</Platform>
+
+<Platform only="kotlin">
+
+The flow `position` of the state holds the latest position. Collect it in the part of the screen that shows it, so only that part recomposes many times per second, not the whole screen.
+
+The bottom bar collects `position` at the start of its content, and the second line of its `Column` shows the time once the player is ready:
+
+```kotlin title="MainActivity.kt"
+BottomAppBar {
+    val position by alphaTab.position.collectAsStateWithLifecycle()
+    // play/pause and stop buttons
+    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+        val trackName = score?.tracks?.firstOrNull { it.index.toInt() == controls.selectedTrack }?.name
+        Text(trackName ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (score != null && !isReady) {
+            Text("Player is loading", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(
+                position?.let { "${formatTime(it.currentTime)} / ${formatTime(it.endTime)}" } ?: "",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+    // controls button
+}
+```
+
+Add the formatting function at the end of `MainActivity.kt`, outside of `TutorialScreen`:
+
+```kotlin title="MainActivity.kt"
+private fun formatTime(milliseconds: Double): String {
+    val seconds = (milliseconds / 1000).toInt()
+    return "%02d:%02d".format(seconds / 60, seconds % 60)
+}
+```
+
+`position` is `null` until the player reported a position. Only the content of the bottom bar reads it, so only the bottom bar recomposes on the frequent changes, not the whole screen.
+
+</Platform>
+
+## Runtime properties of the player
+
+The practice options of this step are runtime properties of the engine, not settings. You assign them directly on the engine (`api.countInVolume = 1` and so on), and they take effect at once, even while the song plays. Nothing is rendered again, and the values stay when the user opens another song.
+
+The toggles of the app follow the same pattern on every platform: the control holds its state, and a change of the state writes the property once, when the user makes the change.
+
+<Platform only="net">
+
+On .NET, each toggle is an observable property of the view model whose generated `On…Changed` method writes the property of `Api`; the `ToggleButton` in the footer binds the property.
+
+</Platform>
+
+<Platform only="kotlin">
+
+On Android, each toggle is a field of `ControlsState` in the view model, and the callback of the controls sheet updates the view model and writes the property of `alphaTab.api`. The properties are `Double` values in Kotlin: `1.0` and `0.0`.
+
+</Platform>
+
+## Count-in
+
+A [count-in](/docs/glossary#count-in) plays one bar of metronome clicks before the song starts, so the musician hears the tempo before the first note. alphaTab plays it when [`countInVolume`](/docs/reference/api/countinvolume) is above zero; the value is the volume of the clicks from 0 to 1. The default is 0, no count-in. The app sets 1 when the toggle is on and 0 when it is off.
+
+<Platform only="js">
+
+Add the three toggle buttons of this step to the right group of the toolbar, in front of the print button. `aria-pressed` holds the state of each toggle, which screen readers announce and the style uses:
+
+```html title="index.html"
+<button class="btn at-count-in" title="Count-in" aria-pressed="false">
+  <i class="fa-solid fa-hourglass-half"></i>
+</button>
+<button class="btn at-metronome" title="Metronome" aria-pressed="false">
+  <i class="fa-solid fa-stopwatch"></i>
+</button>
+<button class="btn at-loop" title="Loop" aria-pressed="false">
+  <i class="fa-solid fa-repeat"></i>
+</button>
+```
+
+```css title="src/style.css"
+.at-controls .btn[aria-pressed='true'] {
+  background: #5588c7;
+}
+```
+
+A small helper turns a button into a toggle: a click flips `aria-pressed` and passes the new state to a function. The count-in is the first toggle:
+
+```js title="src/main.js"
+// practice toggles
+function setupToggle(selector, apply) {
+  const button = wrapper.querySelector(selector);
+  button.addEventListener('click', () => {
+    const active = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(active));
+    apply(active);
+  });
+}
+
+setupToggle('.at-count-in', (active) => {
+  api.countInVolume = active ? 1 : 0;
+});
+```
+
+</Platform>
+
+<Platform only="net">
+
+```csharp
+[ObservableProperty]
+public partial bool IsCountInEnabled { get; set; }
+
+partial void OnIsCountInEnabledChanged(bool value)
+{
+    Api.CountInVolume = value ? 1 : 0;
+}
+```
+
+A `ToggleButton` shows the state. The toggles of this step go into the right `StackPanel` of the footer, before the zoom icon:
+
+```xml
+<ToggleButton IsChecked="{Binding IsCountInEnabled}" ToolTip.Tip="Count-in">
+    <PathIcon Data="{StaticResource HourglassIcon}" />
+</ToggleButton>
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+Add the toggle to the view model:
+
+```kotlin title="MainViewModel.kt"
+data class ControlsState(
+    // ...
+    val layout: LayoutMode = LayoutMode.Page,
+    val countIn: Boolean = false
+)
+
+class MainViewModel : ViewModel() {
+    // ...
+    fun setCountIn(enabled: Boolean) {
+        _controls.update { it.copy(countIn = enabled) }
+    }
+}
+```
+
+A [filter chip](https://developer.android.com/develop/ui/compose/components/chip) shows the state of a toggle. The sheet gets a row for the chips of this step below the row with the zoom and the layout (import `androidx.compose.material3.FilterChip`):
+
+```kotlin title="ControlsSheet.kt"
+fun ControlsSheet(
+    // ...
+    onLayoutChange: (LayoutMode) -> Unit,
+    onCountInChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            // zoom and layout
+        ) {
+            // ...
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = controls.countIn,
+                onClick = { onCountInChange(!controls.countIn) },
+                label = { Text("Count-in") }
+            )
+        }
+        Text(
+            "Tracks",
+            // ...
+```
+
+`TutorialScreen` sets the volume on the engine:
+
+```kotlin title="MainActivity.kt"
+onCountInChange = { enabled ->
+    viewModel.setCountIn(enabled)
+    alphaTab.api.countInVolume = if (enabled) 1.0 else 0.0
+},
+```
+
+</Platform>
+
+## Metronome
+
+The [metronome](/docs/glossary#metronome) clicks on every beat of the [time signature](/docs/glossary#time-signature) while the song plays, a steady reference for the musician. alphaTab plays it when [`metronomeVolume`](/docs/reference/api/metronomevolume) is above zero, from 0 to 1; the default is 0.
+
+<Platform only="js">
+
+```js title="src/main.js"
+setupToggle('.at-metronome', (active) => {
+  api.metronomeVolume = active ? 1 : 0;
+});
+```
+
+</Platform>
+
+<Platform only="net">
+
+```csharp
+[ObservableProperty]
+public partial bool IsMetronomeEnabled { get; set; }
+
+partial void OnIsMetronomeEnabledChanged(bool value)
+{
+    Api.MetronomeVolume = value ? 1 : 0;
+}
+```
+
+```xml
+<ToggleButton IsChecked="{Binding IsMetronomeEnabled}" ToolTip.Tip="Metronome">
+    <PathIcon Data="{StaticResource TimerIcon}" />
+</ToggleButton>
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin title="MainViewModel.kt"
+data class ControlsState(
+    // ...
+    val metronome: Boolean = false
+)
+
+// in MainViewModel
+fun setMetronome(enabled: Boolean) {
+    _controls.update { it.copy(metronome = enabled) }
+}
+```
+
+The chip follows the count-in chip in the same row, and the sheet gets the callback `onMetronomeChange: (Boolean) -> Unit`:
+
+```kotlin title="ControlsSheet.kt"
+FilterChip(
+    selected = controls.metronome,
+    onClick = { onMetronomeChange(!controls.metronome) },
+    label = { Text("Metronome") }
+)
+```
+
+```kotlin title="MainActivity.kt"
+onMetronomeChange = { enabled ->
+    viewModel.setMetronome(enabled)
+    alphaTab.api.metronomeVolume = if (enabled) 1.0 else 0.0
+},
+```
+
+</Platform>
+
+## Looping and the playback range
+
+With [`isLooping`](/docs/reference/api/islooping) set to `true`, alphaTab starts again at the beginning when the song ends, until the user stops it.
+
+Looping becomes a practice tool together with the [playback range](/docs/glossary#playback-range): the part of the song the player plays. By default there is no range, and the player plays the whole song. When the user drags over the music sheet (on Android: a long press followed by a drag), alphaTab sets [`playbackRange`](/docs/reference/api/playbackrange) to the selected beats, given as `startTick` and `endTick`. The player then plays only this part, `stop()` returns to its start, and with looping enabled it repeats the part over and over. A single click on the music sheet clears the range, and so does setting `playbackRange` to `null` in code.
+
+Every change of the range fires [`playbackRangeChanged`](/docs/reference/api/playbackrangechanged) with the new range, or `null`, which lets your app show the selected part, for example in a progress bar.
+
+<Platform only="js">
+
+```js title="src/main.js"
+setupToggle('.at-loop', (active) => {
+  api.isLooping = active;
+});
+```
+
+The range needs no code: dragging over the music sheet selects it, as in step 6.
+
+</Platform>
+
+<Platform only="net">
+
+The engine keeps the range itself: the view model only switches the looping.
+
+```csharp
+[ObservableProperty]
+public partial bool IsLooping { get; set; }
+
+partial void OnIsLoopingChanged(bool value)
+{
+    Api.IsLooping = value;
+}
+```
+
+```xml
+<ToggleButton IsChecked="{Binding IsLooping}" ToolTip.Tip="Loop">
+    <PathIcon Data="{StaticResource RepeatIcon}" />
+</ToggleButton>
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+The loop toggle is the third chip of the row. The engine keeps the range itself, so the app only switches the looping:
+
+```kotlin title="MainViewModel.kt"
+data class ControlsState(
+    // ...
+    val looping: Boolean = false
+)
+
+// in MainViewModel
+fun setLooping(enabled: Boolean) {
+    _controls.update { it.copy(looping = enabled) }
+}
+```
+
+```kotlin title="ControlsSheet.kt"
+FilterChip(
+    selected = controls.looping,
+    onClick = { onLoopingChange(!controls.looping) },
+    label = { Text("Loop") }
+)
+```
+
+```kotlin title="MainActivity.kt"
+onLoopingChange = { enabled ->
+    viewModel.setLooping(enabled)
+    alphaTab.api.isLooping = enabled
+},
+```
+
+Looping and the playback speed of the next section differ from the other controls in one point. When Android ends the app in the background and the user returns, `rememberAlphaTabState` creates a new engine and restores part of the old one from the saved state: the scroll position, the playback position and range, `isLooping` and `playbackSpeed`. The view model is new as well and starts with its defaults, so the loop chip would show "off" while the engine loops. The count-in, the metronome, the zoom and the layout start with their defaults on both sides and agree.
+
+Instead of saving the two values a second time, the screen takes them from the engine when it starts:
+
+```kotlin title="MainActivity.kt"
+LaunchedEffect(alphaTab) {
+    viewModel.setLooping(alphaTab.api.isLooping)
+    viewModel.setSpeed(alphaTab.api.playbackSpeed)
+}
+```
+
+The effect runs after the first composition, when `rememberAlphaTabState` has applied the restored values. After a rotation, it reads the values the view model already holds. `setSpeed` follows in the next section.
+
+</Platform>
+
+## Playback speed
+
+[`playbackSpeed`](/docs/reference/api/playbackspeed) plays the song slower or faster as a factor: `1` is the tempo of the file, `0.5` half the tempo, `1.25` a quarter faster. Musicians slow down a hard passage, loop it, and raise the speed step by step. The synthesizer plays the notes at the new tempo without changing their pitch. alphaTab accepts factors from 0.125 to 8; the app offers 50 %, 75 %, 90 %, 100 %, 110 % and 125 %.
+
+The time display follows the speed: at 50 %, `endTime` is twice as long, while the ticks stay the same, because the music itself did not change.
+
+<Platform only="js">
+
+Add the speed selection after the toggle buttons:
+
+```html title="index.html"
+<label class="at-speed" title="Playback speed">
+  <i class="fa-solid fa-gauge-high"></i>
+  <select>
+    <option value="0.5">50%</option>
+    <option value="0.75">75%</option>
+    <option value="0.9">90%</option>
+    <option value="1" selected>100%</option>
+    <option value="1.1">110%</option>
+    <option value="1.25">125%</option>
+  </select>
+</label>
+```
+
+```js title="src/main.js"
+// playback speed
+const speed = wrapper.querySelector('.at-speed select');
+speed.addEventListener('change', () => {
+  api.playbackSpeed = parseFloat(speed.value);
+});
+```
+
+alphaTab fires `playerPositionChanged` after a change of the speed, also while the playback is paused, so the time display shows the new length at once.
+
+</Platform>
+
+<Platform only="net">
+
+Like the zoom, the speed is a percentage in the view model, which `OnSpeedChanged` turns into the factor of `Api.PlaybackSpeed`:
+
+```csharp
+public int[] Speeds { get; } = [50, 75, 90, 100, 110, 125];
+
+[ObservableProperty]
+public partial int Speed { get; set; } = 100;
+
+partial void OnSpeedChanged(int value)
+{
+    Api.PlaybackSpeed = value / 100.0;
+}
+```
+
+A `ComboBox` with the speed icon of step 2 follows the loop toggle, with the same percentage template as the zoom:
+
+```xml
+<PathIcon Margin="8,0,0,0" Data="{StaticResource SpeedIcon}" />
+<ComboBox ItemsSource="{Binding Speeds}"
+          SelectedItem="{Binding Speed}"
+          ToolTip.Tip="Playback speed">
+    <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="sys:Int32">
+            <TextBlock Text="{Binding StringFormat={}{0}%}" />
+        </DataTemplate>
+    </ComboBox.ItemTemplate>
+</ComboBox>
+```
+
+alphaTab reports a new position when the speed changes, also while the song is paused, so the time display shows the new length at once.
+
+</Platform>
+
+<Platform only="kotlin">
+
+The speed is a factor like the zoom level and gets a dropdown menu like the zoom, in its own row below the chips:
+
+```kotlin title="MainViewModel.kt"
+data class ControlsState(
+    // ...
+    val speed: Double = 1.0
+)
+
+// in MainViewModel
+fun setSpeed(speed: Double) {
+    _controls.update { it.copy(speed = speed) }
+}
+```
+
+```kotlin title="ControlsSheet.kt"
+private val speeds = listOf(0.5, 0.75, 0.9, 1.0, 1.1, 1.25)
+
+// ...
+fun ControlsSheet(
+    // ...
+    onLoopingChange: (Boolean) -> Unit,
+    onSpeedChange: (Double) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // ...
+        Row(
+            // count-in, metronome and loop chips
+        ) {
+            // ...
+        }
+        Box(Modifier.padding(16.dp)) {
+            var expanded by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { expanded = true }) {
+                Text("Speed ${(controls.speed * 100).toInt()}%")
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                speeds.forEach { speed ->
+                    DropdownMenuItem(
+                        text = { Text("${(speed * 100).toInt()}%") },
+                        onClick = {
+                            expanded = false
+                            onSpeedChange(speed)
+                        }
+                    )
+                }
+            }
+        }
+        Text(
+            "Tracks",
+            // ...
+```
+
+```kotlin title="MainActivity.kt"
+onSpeedChange = { speed ->
+    viewModel.setSpeed(speed)
+    alphaTab.api.playbackSpeed = speed
+},
+```
+
+</Platform>
+
+## Run it
+
+Start the app, open a song and try the options:
+
+1. Turn on the count-in and press play: one bar of clicks plays before the song starts.
+2. Turn on the metronome: a click sounds on every beat.
+3. Drag over two bars, turn on looping and press play: the player repeats the two bars.
+4. Set the speed to 50 %: the passage plays at half the tempo, and the length of the song in the time display doubles.
+
+<PlatformImage
+  js="/img/tutorial/player/practice-options-js.png"
+  net="/img/tutorial/player/practice-options-net.png"
+  kotlin="/img/tutorial/player/practice-options-kotlin.png"
+  alt="Two selected bars looping at 75 percent speed, with count-in, metronome and loop enabled and the playback time shown"
+/>
+
+<Platform only="js">
+
+
+
+</Platform>
+
+<Platform only="kotlin">
+
+The sheet holds the practice options below the zoom and the layout. On the main screen, the bottom bar shows the time; it follows the speed, also while the song is paused. With two selected bars, the loop and the time look like this:
+
+<PlatformImage kotlin="/img/tutorial/player/practice-options-range-kotlin.png" alt="Bars 2 and 3 selected and looping, with the playback time 00:01 / 02:09 at 75 percent speed in the bottom bar" />
+
+</Platform>
+
+## Exercise: show the selected range
+
+Show the selected range in the toolbar as bar numbers, for example "Bars 5–8", and hide the text when no range is selected. Subscribe to `playbackRangeChanged`. To turn ticks into bar numbers, compare them with the tick at which every bar starts in the playback, which the tick cache of the engine returns (`tickCache.getMasterBarStart`).
+
+<details>
+<summary>Solution</summary>
+
+<Platform only="js">
+
+Add an element for the text to the left group of the toolbar, for example after the time text:
+
+```html title="index.html"
+<span class="at-range"></span>
+```
+
+Find the bar that contains a tick, and show the first and the last bar of the range:
+
+```js title="src/main.js"
+// selected range
+const rangeText = wrapper.querySelector('.at-range');
+
+function barNumberAt(tick) {
+  const masterBars = api.score.masterBars;
+  let index = 0;
+  while (index + 1 < masterBars.length && api.tickCache.getMasterBarStart(masterBars[index + 1]) <= tick) {
+    index++;
+  }
+  return index + 1;
+}
+
+api.playbackRangeChanged.on((e) => {
+  const range = e.playbackRange;
+  rangeText.textContent = range ? `Bars ${barNumberAt(range.startTick)}–${barNumberAt(range.endTick)}` : '';
+});
+```
+
+`masterBars[i].start` is the tick of a bar in the song as written. The ticks of the playback count every repeated bar again, so in a song with repeats, they grow beyond `start` after the first repeat. [`api.tickCache`](/docs/reference/api/tickcache), the time axis alphaTab built for the player, converts with `getMasterBarStart(masterBar)`: the tick at which the bar plays first, the same ticks the range uses. In a song without repeats, such as Iron Waltz, both are equal.
+
+</Platform>
+
+<Platform only="net">
+
+The view model keeps the text in an observable property and fills it in a handler of `PlaybackRangeChanged`. Add the property and the lookup to `MainViewModel`:
+
+```csharp
+[ObservableProperty]
+public partial string RangeText { get; set; } = "";
+
+private int BarNumberAt(double tick)
+{
+    var masterBars = Api.Score!.MasterBars;
+    var tickCache = Api.TickCache!;
+    var index = 0;
+    while (index + 1 < masterBars.Count && tickCache.GetMasterBarStart(masterBars[index + 1]) <= tick)
+    {
+        index++;
+    }
+    return index + 1;
+}
+```
+
+Subscribe in the constructor:
+
+```csharp
+Api.PlaybackRangeChanged.On(e =>
+{
+    var range = e.PlaybackRange;
+    RangeText = range == null ? "" : $"Bars {BarNumberAt(range.StartTick)}–{BarNumberAt(range.EndTick)}";
+});
+```
+
+The footer shows the text after the time:
+
+```xml
+<TextBlock VerticalAlignment="Center"
+           Text="{Binding RangeText}" />
+```
+
+`MasterBars[i].Start` is the tick of a bar in the song as written. The ticks of the playback count every repeated bar again, so in a song with repeats they grow beyond `Start` after the first repeat. `Api.TickCache`, the time axis alphaTab built for the player, converts with `GetMasterBarStart(masterBar)`: the tick at which the bar plays first, the same ticks the range uses. In a song without repeats, such as Iron Waltz, both are equal.
+
+</Platform>
+
+<Platform only="kotlin">
+
+Keep the text in a state of the screen and fill it from the event. `asFlow()` turns `playbackRangeChanged` into a flow like the render events of step 3:
+
+```kotlin title="MainActivity.kt"
+var rangeText by remember { mutableStateOf("") }
+LaunchedEffect(alphaTab) {
+    alphaTab.api.playbackRangeChanged.asFlow().collect { e ->
+        val range = e.playbackRange
+        rangeText = if (range == null) {
+            ""
+        } else {
+            "Bars ${barNumberAt(alphaTab.api, range.startTick)}–${barNumberAt(alphaTab.api, range.endTick)}"
+        }
+    }
+}
+```
+
+Find the bar that contains a tick, outside of `TutorialScreen` (import `alphaTab.AlphaTabApi`):
+
+```kotlin title="MainActivity.kt"
+private fun barNumberAt(api: AlphaTabApi, tick: Double): Int {
+    val masterBars = api.score!!.masterBars
+    val tickCache = api.tickCache!!
+    var index = 0
+    while (index + 1 < masterBars.length && tickCache.getMasterBarStart(masterBars[index + 1]) <= tick) {
+        index++
+    }
+    return index + 1
+}
+```
+
+Show the text in the `Column` of the bottom bar, after the time:
+
+```kotlin title="MainActivity.kt"
+if (rangeText.isNotEmpty()) {
+    Text(rangeText, style = MaterialTheme.typography.bodySmall)
+}
+```
+
+`masterBars.length` is a `Double` like every number of the model; Kotlin compares it with the `Int` index directly. `masterBars[i].start` is the tick of a bar in the song as written. The ticks of the playback count every repeated bar again, so in a song with repeats they grow beyond `start` after the first repeat. `api.tickCache`, the time axis alphaTab built for the player, converts with `getMasterBarStart(masterBar)`: the tick at which the bar plays first, the same ticks the range uses. In a song without repeats, such as Iron Waltz, both are equal.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>If it does not work</summary>
+
+- No count-in or metronome is heard: check that the volume is above zero and that the toggle writes the property of the engine, not only the state of the control.
+- The loop plays the whole song: no range is selected, or a click cleared it. Drag over the bars again.
+- The count-in plays again after every pause: alphaTab plays the count-in at every start of the playback, also when the playback resumes after a pause or a seek. Turn the toggle off to resume without it.
+
+<Platform only="js">
+
+- The time text does not change: check the throttling: the handler must store the text it showed, otherwise it either never updates or updates on every event.
+
+</Platform>
+
+<Platform only="net">
+
+- The time stays empty: the binding needs the converter `PlayerConverters.Time`, and the converter takes `PositionChangedEventArgs?` of the namespace `AlphaTab.Synth`.
+- The speed list shows `50` instead of `50%`: the `ComboBox` needs the item template with `x:DataType="sys:Int32"`, the same as the zoom.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- The selection does not start: on Android a range starts with a long press, then a drag. A short tap seeks instead.
+
+- After returning to the app, the loop chip is off although the selected range repeats: Android ended the app in the background, and the view model started with its defaults while the engine restored looping and speed. Take both values from the engine in the `LaunchedEffect(alphaTab)` of the looping section.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- `currentTime` is the time of the song at its own tempo and the playback speed. With a backing track or an external media player, it is still the song's own time, not the time of the recording; [Ticks and time](/docs/how-alphatab-works#ticks-and-time) and [Seeking by tick and time](/docs/features/play-sync/seeking-by-tick-and-time) cover the details.
+- Setting [`tickPosition`](/docs/reference/api/tickposition) or [`timePosition`](/docs/reference/api/timeposition) seeks, which is how a progress bar that the user drags moves the playback.
+- The range selection is a highlight and a playback range at the same time. The page [Range selection](/docs/features/interact/range-selection) shows how to set both in code, for example to select a section by its name.
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+These are the files of the finished app.
+
+<Tabs>
+<TabItem value="index" label="index.html">
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>alphaTab tutorial</title>
+  </head>
+  <body>
+    <div class="at-wrap">
+      <div class="at-content">
+        <div class="at-sidebar">
+          <div class="at-track-list"></div>
+        </div>
+        <div class="at-viewport">
+          <div class="at-main"></div>
+        </div>
+        <div class="at-overlay">
+          <div class="at-overlay-content">Music sheet is loading</div>
+        </div>
+      </div>
+      <div class="at-controls">
+        <div class="at-controls-left">
+          <label class="btn" title="Open a file">
+            <i class="fa-solid fa-folder-open"></i>
+            <input
+              class="at-open"
+              type="file"
+              accept=".gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.xml,.capx,.tef,.atex"
+              hidden
+            />
+          </label>
+          <button class="btn at-player-stop" title="Stop" disabled>
+            <i class="fa-solid fa-stop"></i>
+          </button>
+          <button class="btn at-player-play-pause" title="Play/pause" disabled>
+            <i class="fa-solid fa-play"></i>
+          </button>
+          <span class="at-player-progress"></span>
+          <div class="at-song-info">
+            <span class="at-song-title">No file opened</span>
+            <span class="at-song-artist"></span>
+          </div>
+          <span class="at-song-position">00:00 / 00:00</span>
+          <span class="at-error"></span>
+        </div>
+        <div class="at-controls-right">
+          <button class="btn at-count-in" title="Count-in" aria-pressed="false">
+            <i class="fa-solid fa-hourglass-half"></i>
+          </button>
+          <button class="btn at-metronome" title="Metronome" aria-pressed="false">
+            <i class="fa-solid fa-stopwatch"></i>
+          </button>
+          <button class="btn at-loop" title="Loop" aria-pressed="false">
+            <i class="fa-solid fa-repeat"></i>
+          </button>
+          <label class="at-speed" title="Playback speed">
+            <i class="fa-solid fa-gauge-high"></i>
+            <select>
+              <option value="0.5">50%</option>
+              <option value="0.75">75%</option>
+              <option value="0.9">90%</option>
+              <option value="1" selected>100%</option>
+              <option value="1.1">110%</option>
+              <option value="1.25">125%</option>
+            </select>
+          </label>
+          <button class="btn at-print" title="Print">
+            <i class="fa-solid fa-print"></i>
+          </button>
+          <label class="at-zoom" title="Zoom">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <select>
+              <option value="25">25%</option>
+              <option value="50">50%</option>
+              <option value="75">75%</option>
+              <option value="90">90%</option>
+              <option value="100" selected>100%</option>
+              <option value="110">110%</option>
+              <option value="125">125%</option>
+              <option value="150">150%</option>
+              <option value="200">200%</option>
+            </select>
+          </label>
+          <label class="at-layout" title="Layout">
+            <select>
+              <option value="page" selected>Page</option>
+              <option value="horizontal">Horizontal</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <template id="at-track-template">
+      <button class="at-track" type="button">
+        <i class="at-track-icon fa-solid fa-guitar"></i>
+        <span class="at-track-name"></span>
+      </button>
+    </template>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+```
+
+</TabItem>
+<TabItem value="style" label="src/style.css">
+
+```css title="src/style.css"
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.at-wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-content {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.at-sidebar {
+  flex: 0 0 220px;
+  overflow-y: auto;
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+  background: #f7f7f7;
+}
+
+.at-viewport {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.at-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1002;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.at-overlay-content {
+  margin-top: 20px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: 0 5px 10px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Toolbar */
+.at-controls {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+  background: #436d9d;
+  color: #fff;
+}
+
+.at-controls-left,
+.at-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.at-controls .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-controls .btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.at-controls .btn[aria-pressed='true'] {
+  background: #5588c7;
+}
+
+.at-controls .btn:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+.at-controls label:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.at-controls select {
+  height: 40px;
+  border: none;
+  background: #436d9d;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-error:not(:empty) {
+  padding: 4px 8px;
+  background: #b3261e;
+}
+
+.at-song-info {
+  margin: 0 8px;
+}
+
+.at-song-title {
+  font-weight: bold;
+}
+
+.at-song-position {
+  margin: 0 8px;
+}
+
+/* Track list */
+.at-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.at-track:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.at-track-icon {
+  font-size: 24px;
+  opacity: 0.5;
+}
+
+.at-track.active {
+  background: rgba(0, 0, 0, 0.05);
+  font-weight: bold;
+}
+
+.at-track.active .at-track-icon {
+  color: #4972a1;
+  opacity: 1;
+}
+
+/* Player cursor */
+.at-cursor-bar {
+  background: rgba(255, 242, 0, 0.25);
+}
+
+.at-selection div {
+  background: rgba(64, 64, 255, 0.1);
+}
+
+.at-cursor-beat {
+  background: rgba(64, 64, 255, 0.75);
+  width: 3px;
+}
+
+.at-highlight * {
+  fill: #0078ff;
+  stroke: #0078ff;
+}
+```
+
+</TabItem>
+<TabItem value="main" label="src/main.js">
+
+```js title="src/main.js"
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import './style.css';
+import * as alphaTab from '@coderline/alphatab';
+
+const wrapper = document.querySelector('.at-wrap');
+const main = wrapper.querySelector('.at-main');
+const viewport = wrapper.querySelector('.at-viewport');
+
+const api = new alphaTab.AlphaTabApi(main, {
+  core: {
+    fontDirectory: `${import.meta.env.BASE_URL}font/`
+  },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf3`,
+    scrollElement: viewport
+  }
+});
+
+// open a file
+const openInput = wrapper.querySelector('.at-open');
+openInput.addEventListener('change', async () => {
+  const file = openInput.files[0];
+  if (!file) {
+    return;
+  }
+  const data = await file.arrayBuffer();
+  openInput.value = '';
+  api.load(data);
+});
+
+// loading indicator
+const overlay = wrapper.querySelector('.at-overlay');
+api.renderStarted.on(() => {
+  overlay.style.display = 'flex';
+});
+api.renderFinished.on(() => {
+  overlay.style.display = 'none';
+});
+
+// errors
+const errorText = wrapper.querySelector('.at-error');
+api.error.on((error) => {
+  errorText.textContent = error.message;
+  overlay.style.display = 'none';
+});
+api.scoreLoaded.on(() => {
+  errorText.textContent = '';
+});
+
+// song information
+const songTitle = wrapper.querySelector('.at-song-title');
+const songArtist = wrapper.querySelector('.at-song-artist');
+api.scoreLoaded.on((score) => {
+  songTitle.textContent = score.title || 'Untitled';
+  songArtist.textContent = score.artist;
+});
+
+// track list
+const trackList = wrapper.querySelector('.at-track-list');
+const trackTemplate = document.querySelector('#at-track-template');
+
+function createTrackItem(track) {
+  const item = trackTemplate.content.firstElementChild.cloneNode(true);
+  item.querySelector('.at-track-name').textContent = track.name;
+  item.dataset.trackIndex = track.index;
+  item.addEventListener('click', () => {
+    api.renderTracks([track]);
+  });
+  return item;
+}
+
+api.scoreLoaded.on((score) => {
+  trackList.replaceChildren(...score.tracks.map(createTrackItem));
+});
+
+api.renderStarted.on(() => {
+  const renderedIndexes = new Set(api.tracks.map((track) => track.index));
+  for (const item of trackList.children) {
+    item.classList.toggle('active', renderedIndexes.has(Number(item.dataset.trackIndex)));
+  }
+});
+
+// zoom
+const zoom = wrapper.querySelector('.at-zoom select');
+zoom.addEventListener('change', () => {
+  api.settings.display.scale = parseInt(zoom.value, 10) / 100;
+  api.updateSettings();
+  api.render();
+});
+
+// layout
+const layout = wrapper.querySelector('.at-layout select');
+layout.addEventListener('change', () => {
+  api.settings.display.layoutMode =
+    layout.value === 'horizontal' ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page;
+  api.updateSettings();
+  api.render();
+});
+
+// print
+wrapper.querySelector('.at-print').addEventListener('click', () => {
+  api.print();
+});
+
+// player loading
+const playerProgress = wrapper.querySelector('.at-player-progress');
+const playPause = wrapper.querySelector('.at-player-play-pause');
+const stop = wrapper.querySelector('.at-player-stop');
+api.midiLoad.on(() => {
+  playerProgress.textContent = 'Player is loading';
+  playPause.disabled = true;
+  stop.disabled = true;
+});
+api.soundFontLoad.on((e) => {
+  const percent = e.total > 0 ? ` ${Math.floor((e.loaded / e.total) * 100)}%` : '';
+  playerProgress.textContent = `Player is loading${percent}`;
+});
+api.playerReady.on(() => {
+  playerProgress.textContent = '';
+  playPause.disabled = false;
+  stop.disabled = false;
+});
+
+// play, pause, stop
+playPause.addEventListener('click', () => {
+  api.playPause();
+});
+stop.addEventListener('click', () => {
+  api.stop();
+});
+api.playerStateChanged.on((e) => {
+  const isPlaying = e.state === alphaTab.synth.PlayerState.Playing;
+  const icon = playPause.querySelector('i');
+  icon.classList.toggle('fa-play', !isPlaying);
+  icon.classList.toggle('fa-pause', isPlaying);
+});
+
+// time display
+const songPosition = wrapper.querySelector('.at-song-position');
+let shownPosition = '';
+
+function formatDuration(milliseconds) {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function showPosition(e) {
+  const position = `${formatDuration(e.currentTime)} / ${formatDuration(e.endTime)}`;
+  if (position === shownPosition) {
+    return;
+  }
+  shownPosition = position;
+  songPosition.textContent = position;
+}
+
+api.playerPositionChanged.on(showPosition);
+api.midiLoaded.on(showPosition);
+
+// practice toggles
+function setupToggle(selector, apply) {
+  const button = wrapper.querySelector(selector);
+  button.addEventListener('click', () => {
+    const active = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(active));
+    apply(active);
+  });
+}
+
+setupToggle('.at-count-in', (active) => {
+  api.countInVolume = active ? 1 : 0;
+});
+setupToggle('.at-metronome', (active) => {
+  api.metronomeVolume = active ? 1 : 0;
+});
+setupToggle('.at-loop', (active) => {
+  api.isLooping = active;
+});
+
+// playback speed
+const speed = wrapper.querySelector('.at-speed select');
+speed.addEventListener('change', () => {
+  api.playbackSpeed = parseFloat(speed.value);
+});
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="net">
+
+This is the finished app. `App.axaml` and `Icons.axaml` are listed in step 2, `Views/MainWindow.axaml.cs` and `App.axaml.cs` in step 3; they are unchanged.
+
+<Tabs>
+<TabItem value="viewmodel" label="MainViewModel.cs">
+
+```csharp title="ViewModels/MainViewModel.cs"
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+using AlphaTab.Model;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace AlphaTabTutorial.ViewModels;
+
+public partial class MainViewModel : ViewModelBase, IDisposable
+{
+    public MainViewModel()
+    {
+        Api = new AlphaTabApi(ControlDefaults.CreateSettings());
+        Api.RenderStarted.On(_ => IsLoading = true);
+        Api.RenderFinished.On(_ => IsLoading = false);
+        Api.ScoreLoaded.On(score => SelectedTrack = score.Tracks[0]);
+    }
+
+    public AlphaTabApi Api { get; }
+
+    [ObservableProperty]
+    public partial AlphaTabSource? Source { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial Track? SelectedTrack { get; set; }
+
+    [ObservableProperty]
+    public partial TrackSelection TrackSelection { get; set; } = TrackSelection.First;
+
+    partial void OnSelectedTrackChanged(Track? value)
+    {
+        if (value != null)
+        {
+            TrackSelection = TrackSelection.Of(value);
+        }
+    }
+
+    [ObservableProperty]
+    public partial bool IsCountInEnabled { get; set; }
+
+    partial void OnIsCountInEnabledChanged(bool value)
+    {
+        Api.CountInVolume = value ? 1 : 0;
+    }
+
+    [ObservableProperty]
+    public partial bool IsMetronomeEnabled { get; set; }
+
+    partial void OnIsMetronomeEnabledChanged(bool value)
+    {
+        Api.MetronomeVolume = value ? 1 : 0;
+    }
+
+    [ObservableProperty]
+    public partial bool IsLooping { get; set; }
+
+    partial void OnIsLoopingChanged(bool value)
+    {
+        Api.IsLooping = value;
+    }
+
+    public int[] Speeds { get; } = [50, 75, 90, 100, 110, 125];
+
+    [ObservableProperty]
+    public partial int Speed { get; set; } = 100;
+
+    partial void OnSpeedChanged(int value)
+    {
+        Api.PlaybackSpeed = value / 100.0;
+    }
+
+    public int[] ZoomLevels { get; } = [25, 50, 75, 90, 100, 110, 125, 150, 200];
+
+    [ObservableProperty]
+    public partial int Zoom { get; set; } = 100;
+
+    partial void OnZoomChanged(int value)
+    {
+        Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
+    }
+
+    public LayoutMode[] LayoutModes { get; } = [LayoutMode.Page, LayoutMode.Horizontal];
+
+    [ObservableProperty]
+    public partial LayoutMode Layout { get; set; } = LayoutMode.Page;
+
+    partial void OnLayoutChanged(LayoutMode value)
+    {
+        Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
+    }
+
+    public void OpenFile(Uri file)
+    {
+        TrackSelection = TrackSelection.Indexes(0);
+        Source = new AlphaTabSource.Uri(file);
+    }
+
+    public void Dispose()
+    {
+        Api.Destroy();
+    }
+}
+```
+
+</TabItem>
+<TabItem value="window" label="MainWindow.axaml">
+
+```xml title="Views/MainWindow.axaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AlphaTabTutorial.ViewModels"
+        xmlns:at="using:AlphaTab.Avalonia"
+        xmlns:model="using:AlphaTab.Model"
+        xmlns:sys="using:System"
+        xmlns:local="using:AlphaTabTutorial"
+        x:Class="AlphaTabTutorial.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="alphaTab Tutorial"
+        Width="1100" Height="750">
+
+    <DockPanel>
+        <!-- Footer: open and player buttons, song information, error message, practice and display controls -->
+        <Border DockPanel.Dock="Bottom"
+                Padding="8"
+                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                    <ToggleButton IsChecked="{Binding IsCountInEnabled}" ToolTip.Tip="Count-in">
+                        <PathIcon Data="{StaticResource HourglassIcon}" />
+                    </ToggleButton>
+                    <ToggleButton IsChecked="{Binding IsMetronomeEnabled}" ToolTip.Tip="Metronome">
+                        <PathIcon Data="{StaticResource TimerIcon}" />
+                    </ToggleButton>
+                    <ToggleButton IsChecked="{Binding IsLooping}" ToolTip.Tip="Loop">
+                        <PathIcon Data="{StaticResource RepeatIcon}" />
+                    </ToggleButton>
+                    <PathIcon Margin="8,0,0,0" Data="{StaticResource SpeedIcon}" />
+                    <ComboBox ItemsSource="{Binding Speeds}"
+                              SelectedItem="{Binding Speed}"
+                              ToolTip.Tip="Playback speed">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="sys:Int32">
+                                <TextBlock Text="{Binding StringFormat={}{0}%}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <PathIcon Margin="8,0,0,0" Data="{StaticResource ZoomInIcon}" />
+                    <ComboBox ItemsSource="{Binding ZoomLevels}"
+                              SelectedItem="{Binding Zoom}"
+                              ToolTip.Tip="Zoom">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="sys:Int32">
+                                <TextBlock Text="{Binding StringFormat={}{0}%}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox ItemsSource="{Binding LayoutModes}"
+                              SelectedItem="{Binding Layout}"
+                              ToolTip.Tip="Layout" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Click="OnOpenFileClick" ToolTip.Tip="Open file">
+                        <PathIcon Data="{StaticResource FolderOpenIcon}" />
+                    </Button>
+                    <Button Command="{Binding Api.State.StopCommand}" ToolTip.Tip="Stop">
+                        <PathIcon Data="{StaticResource StopIcon}" />
+                    </Button>
+                    <Button Command="{Binding Api.State.PlayPauseCommand}" ToolTip.Tip="Play/Pause">
+                        <Panel>
+                            <PathIcon Data="{StaticResource PlayIcon}"
+                                      IsVisible="{Binding Api.State.PlayerState, Converter={x:Static local:PlayerConverters.IsNotPlaying}}" />
+                            <PathIcon Data="{StaticResource PauseIcon}"
+                                      IsVisible="{Binding Api.State.PlayerState, Converter={x:Static local:PlayerConverters.IsPlaying}}" />
+                        </Panel>
+                    </Button>
+                    <TextBlock VerticalAlignment="Center"
+                               FontStyle="Italic"
+                               Text="Player is loading">
+                        <TextBlock.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="Api.State.Score" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                                <Binding Path="!Api.State.IsReadyForPlayback" />
+                            </MultiBinding>
+                        </TextBlock.IsVisible>
+                    </TextBlock>
+                    <TextBlock VerticalAlignment="Center"
+                               FontWeight="Bold"
+                               Text="{Binding Api.State.Score.Title, FallbackValue='No file opened'}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Text="{Binding Api.State.Score.Artist, FallbackValue=''}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Text="{Binding Api.State.Position, Converter={x:Static local:PlayerConverters.Time}}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                               Text="{Binding Api.State.Error.Message, FallbackValue=''}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Sidebar: the tracks of the song -->
+        <Border DockPanel.Dock="Left"
+                Width="200"
+                Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,1,0">
+            <ListBox ItemsSource="{Binding Api.State.Score.Tracks}"
+                     SelectedItem="{Binding SelectedTrack}"
+                     Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="model:Track">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource GuitarIcon}" />
+                            <TextBlock VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{Binding Name}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <!-- Viewport: the music sheet with the loading indicator above it -->
+        <Panel>
+            <at:AlphaTabView Api="{Binding Api}"
+                             Source="{Binding Source}"
+                             TrackSelection="{Binding TrackSelection}" />
+            <Border IsVisible="{Binding IsLoading}"
+                    Background="{DynamicResource SmokeFillColorDefaultBrush}">
+                <Border HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Margin="0,20,0,0"
+                        Padding="16,10"
+                        CornerRadius="4"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <TextBlock Text="Music sheet is loading" />
+                </Border>
+            </Border>
+        </Panel>
+    </DockPanel>
+</Window>
+```
+
+</TabItem>
+<TabItem value="converters" label="PlayerConverters.cs">
+
+```csharp title="PlayerConverters.cs"
+using System;
+using Avalonia.Data.Converters;
+using AlphaTab.Synth;
+
+namespace AlphaTabTutorial;
+
+public static class PlayerConverters
+{
+    public static readonly IValueConverter IsPlaying =
+        new FuncValueConverter<PlayerState, bool>(state => state == PlayerState.Playing);
+
+    public static readonly IValueConverter IsNotPlaying =
+        new FuncValueConverter<PlayerState, bool>(state => state != PlayerState.Playing);
+
+    public static readonly IValueConverter Time =
+        new FuncValueConverter<PositionChangedEventArgs?, string>(position =>
+            position == null ? "" : $"{FormatTime(position.CurrentTime)} / {FormatTime(position.EndTime)}");
+
+    private static string FormatTime(double milliseconds)
+    {
+        var time = TimeSpan.FromMilliseconds(milliseconds);
+        return $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="kotlin">
+
+The finished app. The files in `ui/theme/` are unchanged from the template.
+
+<Tabs>
+<TabItem value="MainActivity" label="MainActivity.kt">
+
+```kotlin title="MainActivity.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.asFlow
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.TrackSelection
+import alphaTab.compose.rememberAlphaTabState
+import alphaTab.synth.PlayerState
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import net.alphatab.tutorial.android.ui.theme.AlphaTabTutorialTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AlphaTabTutorialTheme {
+                TutorialScreen()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
+    val alphaTab = rememberAlphaTabState()
+    val score by alphaTab.score.collectAsStateWithLifecycle()
+    val isReady by alphaTab.isReadyForPlayback.collectAsStateWithLifecycle()
+    val playerState by alphaTab.playerState.collectAsStateWithLifecycle()
+    val controls by viewModel.controls.collectAsStateWithLifecycle()
+    var showControls by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(alphaTab) {
+        viewModel.setLooping(alphaTab.api.isLooping)
+        viewModel.setSpeed(alphaTab.api.playbackSpeed)
+    }
+
+    var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
+        mutableStateOf<AlphaTabSource?>(null)
+    }
+    val context = LocalContext.current
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            source = AlphaTabSource.Uri(uri)
+            viewModel.selectTrack(0)
+        }
+    }
+
+    var isLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(alphaTab) {
+        merge(
+            alphaTab.api.renderStarted.asFlow().map { true },
+            alphaTab.api.renderFinished.asFlow().map { false }
+        ).collect { isLoading = it }
+    }
+
+    val error by alphaTab.error.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(error) {
+        error?.let {
+            isLoading = false
+            snackbarHostState.showSnackbar("Failed to load file: ${it.message}")
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(score?.title ?: "No file opened")
+                        Text(score?.artist ?: "", style = MaterialTheme.typography.bodyMedium)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { openFile.launch(arrayOf("*/*")) }) {
+                        Icon(painterResource(R.drawable.ic_folder_open), contentDescription = "Open file")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            BottomAppBar {
+                val position by alphaTab.position.collectAsStateWithLifecycle()
+                IconButton(enabled = isReady, onClick = alphaTab::playPause) {
+                    if (playerState == PlayerState.Playing) {
+                        Icon(painterResource(R.drawable.ic_pause), contentDescription = "Pause")
+                    } else {
+                        Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = "Play")
+                    }
+                }
+                IconButton(enabled = isReady, onClick = alphaTab::stop) {
+                    Icon(painterResource(R.drawable.ic_stop), contentDescription = "Stop")
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    val trackName = score?.tracks?.firstOrNull { it.index.toInt() == controls.selectedTrack }?.name
+                    Text(trackName ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (score != null && !isReady) {
+                        Text("Player is loading", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text(
+                            position?.let { "${formatTime(it.currentTime)} / ${formatTime(it.endTime)}" } ?: "",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                IconButton(onClick = { showControls = true }) {
+                    Icon(painterResource(R.drawable.ic_tune), contentDescription = "Controls")
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+            AlphaTab(
+                state = alphaTab,
+                modifier = Modifier.fillMaxSize(),
+                source = source,
+                tracks = TrackSelection.Indexes(controls.selectedTrack)
+            )
+            if (isLoading) {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Card(Modifier.padding(top = 24.dp)) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Music sheet is loading")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showControls) {
+        ControlsSheet(
+            controls = controls,
+            tracks = score?.tracks?.toList().orEmpty(),
+            onSelectTrack = viewModel::selectTrack,
+            onCountInChange = { enabled ->
+                viewModel.setCountIn(enabled)
+                alphaTab.api.countInVolume = if (enabled) 1.0 else 0.0
+            },
+            onMetronomeChange = { enabled ->
+                viewModel.setMetronome(enabled)
+                alphaTab.api.metronomeVolume = if (enabled) 1.0 else 0.0
+            },
+            onLoopingChange = { enabled ->
+                viewModel.setLooping(enabled)
+                alphaTab.api.isLooping = enabled
+            },
+            onSpeedChange = { speed ->
+                viewModel.setSpeed(speed)
+                alphaTab.api.playbackSpeed = speed
+            },
+            onZoomChange = { zoom ->
+                viewModel.setZoom(zoom)
+                alphaTab.updateSettings { display.scale = zoom }
+            },
+            onLayoutChange = { layout ->
+                viewModel.setLayout(layout)
+                alphaTab.updateSettings { display.layoutMode = layout }
+            },
+            onDismiss = { showControls = false }
+        )
+    }
+}
+
+private fun formatTime(milliseconds: Double): String {
+    val seconds = (milliseconds / 1000).toInt()
+    return "%02d:%02d".format(seconds / 60, seconds % 60)
+}
+```
+
+</TabItem>
+<TabItem value="MainViewModel" label="MainViewModel.kt">
+
+```kotlin title="MainViewModel.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.LayoutMode
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class ControlsState(
+    val selectedTrack: Int = 0,
+    val zoom: Double = 1.0,
+    val layout: LayoutMode = LayoutMode.Page,
+    val countIn: Boolean = false,
+    val metronome: Boolean = false,
+    val looping: Boolean = false,
+    val speed: Double = 1.0
+)
+
+class MainViewModel : ViewModel() {
+    private val _controls = MutableStateFlow(ControlsState())
+    val controls: StateFlow<ControlsState> = _controls.asStateFlow()
+
+    fun selectTrack(index: Int) {
+        _controls.update { it.copy(selectedTrack = index) }
+    }
+
+    fun setZoom(zoom: Double) {
+        _controls.update { it.copy(zoom = zoom) }
+    }
+
+    fun setLayout(layout: LayoutMode) {
+        _controls.update { it.copy(layout = layout) }
+    }
+
+    fun setCountIn(enabled: Boolean) {
+        _controls.update { it.copy(countIn = enabled) }
+    }
+
+    fun setMetronome(enabled: Boolean) {
+        _controls.update { it.copy(metronome = enabled) }
+    }
+
+    fun setLooping(enabled: Boolean) {
+        _controls.update { it.copy(looping = enabled) }
+    }
+
+    fun setSpeed(speed: Double) {
+        _controls.update { it.copy(speed = speed) }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="ControlsSheet" label="ControlsSheet.kt">
+
+```kotlin title="ControlsSheet.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.LayoutMode
+import alphaTab.model.Track
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+private val zoomLevels = listOf(0.25, 0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0)
+private val layouts = listOf(LayoutMode.Page to "Page", LayoutMode.Horizontal to "Horizontal")
+private val speeds = listOf(0.5, 0.75, 0.9, 1.0, 1.1, 1.25)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ControlsSheet(
+    controls: ControlsState,
+    tracks: List<Track>,
+    onSelectTrack: (Int) -> Unit,
+    onZoomChange: (Double) -> Unit,
+    onLayoutChange: (LayoutMode) -> Unit,
+    onCountInChange: (Boolean) -> Unit,
+    onMetronomeChange: (Boolean) -> Unit,
+    onLoopingChange: (Boolean) -> Unit,
+    onSpeedChange: (Double) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box {
+                var expanded by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { expanded = true }) {
+                    Text("Zoom ${(controls.zoom * 100).toInt()}%")
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    zoomLevels.forEach { zoom ->
+                        DropdownMenuItem(
+                            text = { Text("${(zoom * 100).toInt()}%") },
+                            onClick = {
+                                expanded = false
+                                onZoomChange(zoom)
+                            }
+                        )
+                    }
+                }
+            }
+            SingleChoiceSegmentedButtonRow {
+                layouts.forEachIndexed { i, (layout, label) ->
+                    SegmentedButton(
+                        selected = controls.layout == layout,
+                        onClick = { onLayoutChange(layout) },
+                        shape = SegmentedButtonDefaults.itemShape(i, layouts.size),
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = controls.countIn,
+                onClick = { onCountInChange(!controls.countIn) },
+                label = { Text("Count-in") }
+            )
+            FilterChip(
+                selected = controls.metronome,
+                onClick = { onMetronomeChange(!controls.metronome) },
+                label = { Text("Metronome") }
+            )
+            FilterChip(
+                selected = controls.looping,
+                onClick = { onLoopingChange(!controls.looping) },
+                label = { Text("Loop") }
+            )
+        }
+        Box(Modifier.padding(16.dp)) {
+            var expanded by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { expanded = true }) {
+                Text("Speed ${(controls.speed * 100).toInt()}%")
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                speeds.forEach { speed ->
+                    DropdownMenuItem(
+                        text = { Text("${(speed * 100).toInt()}%") },
+                        onClick = {
+                            expanded = false
+                            onSpeedChange(speed)
+                        }
+                    )
+                }
+            }
+        }
+        Text(
+            "Tracks",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        LazyColumn {
+            items(tracks) { track ->
+                val index = track.index.toInt()
+                val selected = index == controls.selectedTrack
+                ListItem(
+                    headlineContent = { Text(track.name) },
+                    leadingContent = { RadioButton(selected = selected, onClick = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onSelectTrack(index) }
+                    )
+                )
+            }
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="build" label="app/build.gradle.kts">
+
+```kotlin title="app/build.gradle.kts"
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "net.alphatab.tutorial.android"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "net.alphatab.tutorial.android"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.alphatab.compose)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}
+```
+
+</TabItem>
+<TabItem value="toml" label="gradle/libs.versions.toml">
+
+```toml title="gradle/libs.versions.toml"
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+coreKtx = "1.19.1"
+lifecycleRuntimeKtx = "2.10.0"
+activityCompose = "1.13.0"
+composeBom = "2026.09.00"
+alphaTab = "{{alphaTabVersion}}"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
+alphatab-compose = { group = "net.alphatab", name = "alphaTab-compose", version.ref = "alphaTab" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+```
+
+</TabItem>
+<TabItem value="ic_folder_open" label="res/drawable/ic_folder_open.xml">
+
+```xml title="res/drawable/ic_folder_open.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M20,6h-8l-2,-2L4,4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2L22,8c0,-1.1 -0.9,-2 -2,-2zM20,18L4,18L4,8h16v10z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="ic_tune" label="res/drawable/ic_tune.xml">
+
+```xml title="res/drawable/ic_tune.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L17,5h-4L15,3h-2v6z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="ic_play_arrow" label="res/drawable/ic_play_arrow.xml">
+
+```xml title="res/drawable/ic_play_arrow.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M8,5v14l11,-7z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="ic_pause" label="res/drawable/ic_pause.xml">
+
+```xml title="res/drawable/ic_pause.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="ic_stop" label="res/drawable/ic_stop.xml">
+
+```xml title="res/drawable/ic_stop.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,6h12v12H6z" />
+</vector>
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [Count-in and metronome](/docs/features/play-sync/count-in-and-metronome): volumes and timing of the clicks.
+- [Looping a section](/docs/features/play-sync/looping-a-section) and [Range selection](/docs/features/interact/range-selection): ranges in code and by the user.
+- [Playback speed](/docs/features/play-sync/playback-speed): speed trainers and their limits.
+- [Seeking by tick and time](/docs/features/play-sync/seeking-by-tick-and-time): move the playback in code.
+- [Selection change events](/docs/features/interact/selection-change-events): react while the user drags a selection.

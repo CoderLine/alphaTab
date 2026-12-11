@@ -1,0 +1,393 @@
+---
+title: How alphaTab works
+description: The mental model behind alphaTab — the API object, settings, the render and player pipeline with its events, the data model, playback, ticks and threads.
+displayed_sidebar: tutorial
+keywords:
+  - alphaTab
+  - concepts
+  - architecture
+  - events
+  - lifecycle
+  - settings
+  - data model
+  - playback
+  - ticks
+  - threads
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import { AlphaTab } from '@site/src/components/AlphaTab';
+
+This page explains the ideas every alphaTab app is built on: one API object per music sheet, its settings, the order in which it loads, draws and plays a song, and the data model it hands to your code. It is written for developers who know their platform and are new to alphaTab. The [glossary](glossary) explains the musical terms.
+
+## The API object {#the-api-object}
+
+Everything alphaTab does for one music sheet goes through one object, `AlphaTabApi`, often called the engine. It owns the loaded song, the settings, the renderer that draws the music sheet and the player that plays it. Your code tells it what to do (load this file, play, show these tracks) and listens to its events (the song is loaded, the drawing is done, the playback position changed).
+
+Every engine goes through the same life cycle:
+
+1. You create the engine with its settings. It sets up the renderer and, if the player is enabled, the player. Its first render waits for the next turn of the UI thread, so the event handlers you attach right after creating it see every event.
+2. You give it a song: a file, a URL, bytes, [alphaTex](glossary#alphatex) text or a `Score` built in code. Loading a new song replaces the old one.
+3. The engine lays out and draws the song, and draws it again when the settings, the tracks or the available width change.
+4. When the music sheet is no longer needed, destroying the engine stops its background threads and releases the player and the audio output. A destroyed engine cannot be used again.
+
+Who creates and destroys the engine depends on the platform:
+
+<Tabs groupId="platform">
+<TabItem value="js" label="Web">
+
+You create the engine for an HTML element and own it. Destroy it when the element leaves the page, for example when the component that holds it unmounts. A component framework that re-creates the element needs a new engine for it.
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const element = document.getElementById('alphaTab');
+const api = new alphaTab.AlphaTabApi(element, {
+    core: { file: '/files/song.gp' }
+});
+
+api.scoreLoaded.on(score => {
+    console.log('Loaded', score.title);
+});
+
+// when the element leaves the page:
+// api.destroy();
+```
+
+</TabItem>
+<TabItem value="net" label=".NET (Avalonia)">
+
+The engine is an `AlphaTabApi` that has no view of its own: an `AlphaTabView` displays it. Keep the engine where state survives navigation, typically a view model, and bind it to the view. Views attach and detach as they come and go; while no view is attached, the engine keeps the song and the layout and keeps playing, and the next view shows it without loading it again. You call `Destroy()` when the app no longer needs the engine. `ControlDefaults.CreateSettings()` returns the settings the controls use by default, with the player, the cursor and click-to-seek enabled.
+
+```csharp
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+
+public sealed class SongViewModel : IDisposable
+{
+    public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
+
+    public void Dispose() => Engine.Destroy();
+}
+```
+
+```xml
+<alphaTab:AlphaTabView Api="{Binding Engine}" />
+```
+
+An `AlphaTabView` without a bound engine creates its own when it is first shown and destroys it when its window closes. [Engine ownership](getting-started/configuration-net#engine-ownership) covers the WPF, WinForms and MAUI controls, which follow the same model.
+
+</TabItem>
+<TabItem value="kotlin" label="Android (Compose)">
+
+`rememberAlphaTabState()` creates the engine and keeps it in a `ViewModel` of the activity, fragment or navigation destination. A rotation or another configuration change re-creates the UI, not the engine: the song, the layout, the scroll position and the playback survive. The engine is destroyed when that `ViewModel` is cleared; you do not call `destroy()` yourself. `state.api` is the full `AlphaTabApi`.
+
+```kotlin
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.rememberAlphaTabState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+@Composable
+fun ScoreScreen() {
+    val state = rememberAlphaTabState()
+    AlphaTab(
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        source = AlphaTabSource.Asset("scores/song.gp")
+    )
+}
+```
+
+The engine starts with the player, the cursor and seek by tap enabled. The `configureSettings` lambda of `rememberAlphaTabState` changes the settings of a new engine; it does not run again after a rotation.
+
+</TabItem>
+</Tabs>
+
+Events with a current value replay it to late subscribers: a handler attached to `scoreLoaded` after the song loaded is called at once with that song. The same holds for `midiLoaded` and `playerReady`.
+
+[Configuration (Web)](getting-started/configuration-web), [Configuration (.NET)](getting-started/configuration-net), [Compose on Android](features/extend/compose-android)
+
+## Settings and updates {#settings-and-updates}
+
+The settings object (`Settings`) describes how the engine works: the layout and zoom (`display`), what notation to show (`notation`), the player mode, cursor and scrolling (`player`), and loading, fonts and threads (`core`). The engine reads its settings at certain moments, not continuously: changing a property of `api.settings` changes nothing on screen by itself.
+
+Two methods apply changed settings:
+
+- `updateSettings()` passes the settings to the renderer and the player. It creates or removes the player when the player mode changed and raises `settingsUpdated`. It does not draw the music sheet again.
+- `render()` lays out and draws the current song again with the current settings. It raises `renderStarted`, `renderFinished` and `postRenderFinished`.
+
+A change of a display or notation setting (zoom, layout, notation) needs both calls. A change of the player mode or the cursor takes effect with `updateSettings()` alone. Settings that change the generated sound, such as the [vibrato and slide fine-tuning](features/play-sync/vibrato-and-slide-fine-tuning), take effect after `loadMidiForScore()`, which generates the song for the player again and stops the playback.
+
+<Tabs groupId="platform">
+<TabItem value="js" label="Web">
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const element = document.getElementById('alphaTab');
+const api = new alphaTab.AlphaTabApi(element, {
+    core: { file: '/files/song.gp' }
+});
+
+function showLarger() {
+    api.settings.display.scale = 1.5;
+    api.settings.display.layoutMode = alphaTab.LayoutMode.Horizontal;
+    api.updateSettings();
+    api.render();
+}
+```
+
+</TabItem>
+<TabItem value="net" label=".NET (Avalonia)">
+
+`UpdateSettings` with a lambda runs the change on the settings of the engine, then calls `UpdateSettings()` and `Render()` once. The parameterless `UpdateSettings()` behaves as on the web and does not render.
+
+```csharp
+using AlphaTab;
+using AlphaTab.Avalonia;
+
+public sealed class SongViewModel
+{
+    public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
+
+    public void ShowLarger()
+    {
+        Engine.UpdateSettings(s =>
+        {
+            s.Display.Scale = 1.5;
+            s.Display.LayoutMode = LayoutMode.Horizontal;
+        });
+    }
+}
+```
+
+</TabItem>
+<TabItem value="kotlin" label="Android (Compose)">
+
+`updateSettings { … }` runs the block on the settings of the engine, then calls `updateSettings()` and `render()` once. The parameterless `api.updateSettings()` behaves as on the web and does not render.
+
+```kotlin
+import alphaTab.LayoutMode
+import alphaTab.compose.AlphaTabState
+
+fun showLarger(state: AlphaTabState) {
+    state.updateSettings {
+        display.scale = 1.5
+        display.layoutMode = LayoutMode.Horizontal
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+Settings are not the only way to control the engine. Its runtime properties take effect at once, without a render: the playback speed (`playbackSpeed`), looping (`isLooping`), the [playback range](glossary#playback-range), the volumes of the [metronome](glossary#metronome) and the [count-in](glossary#count-in), the playback position (`tickPosition`, `timePosition`). As a rule, settings describe how the music sheet looks and how the engine is set up; runtime properties describe what happens now.
+
+One exception to "nothing happens until you call it": the `resize` event. Its handler receives the settings, and changes made there apply to the render that follows the resize.
+
+[Settings reference](/docs/reference/settings), [`updateSettings`](/docs/reference/api/updatesettings), [`render`](/docs/reference/api/render), [Zoom and scale](features/render/zoom-and-scale), [Responsive resize](features/render/responsive-resize)
+
+## Pipeline and events {#pipeline-and-events}
+
+Loading a song starts two chains of work: the renderer turns it into a music sheet, the player turns it into sound. The events tell your code where each chain is.
+
+<div className="text--center">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 730 510" role="img" aria-labelledby="alphatab-pipeline-title" style={{ maxWidth: '100%', height: 'auto' }}>
+<title id="alphatab-pipeline-title">Rendering chain: load, parse into a Score, scoreLoaded, renderStarted, lay out and draw parts, renderFinished, postRenderFinished. Player chain: create the player, soundFontLoad on the web, soundFontLoaded; after scoreLoaded the song is generated as MIDI, midiLoad, midiLoaded; when the SoundFont and the MIDI are loaded, playerReady; during playback playerStateChanged and playerPositionChanged.</title>
+<style>{`
+.atpl-event rect { fill: var(--ifm-color-primary, #426d9d); fill-opacity: 0.12; stroke: var(--ifm-color-primary, #426d9d); stroke-width: 1.5; }
+.atpl-step rect { fill: none; stroke: currentColor; stroke-opacity: 0.6; stroke-width: 1.2; stroke-dasharray: 5 4; }
+.atpl-event text { fill: currentColor; font-family: var(--ifm-font-family-monospace, monospace); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+.atpl-step text, .atpl-head, .atpl-legend { fill: currentColor; font-family: var(--ifm-font-family-base, sans-serif); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+.atpl-head { font-weight: bold; font-size: 14px; }
+.atpl-legend { text-anchor: start; }
+.atpl-edge { fill: none; stroke: currentColor; stroke-opacity: 0.7; stroke-width: 1.5; marker-end: url(#alphatab-pipeline-arrow); }
+.atpl-label rect { fill: var(--ifm-background-surface-color, #fff); }
+.atpl-label text { fill: currentColor; font-family: var(--ifm-font-family-base, sans-serif); font-size: 12px; text-anchor: middle; dominant-baseline: central; }
+`}</style>
+<defs>
+<marker id="alphatab-pipeline-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+<path d="M0,0 L10,5 L0,10 z" fill="currentColor" fillOpacity="0.7" />
+</marker>
+</defs>
+<text className="atpl-head" x="170" y="14">Renderer</text>
+<text className="atpl-head" x="540" y="14">Player</text>
+<path className="atpl-edge" d="M170,72 L170,96" />
+<path className="atpl-edge" d="M170,136 L170,160" />
+<path className="atpl-edge" d="M170,200 L170,224" />
+<path className="atpl-edge" d="M170,264 L170,288" />
+<path className="atpl-edge" d="M170,328 L170,352" />
+<path className="atpl-edge" d="M170,392 L170,416" />
+<path className="atpl-edge" d="M627,72 L627,96" />
+<path className="atpl-edge" d="M627,136 L627,160" />
+<path className="atpl-edge" d="M452,72 L452,224" />
+<path className="atpl-edge" d="M300,180 C340,180 335,244 370,244" />
+<path className="atpl-edge" d="M452,264 L452,288" />
+<path className="atpl-edge" d="M452,328 L452,352" />
+<path className="atpl-edge" d="M627,200 L627,352" />
+<path className="atpl-edge" d="M452,392 L452,416" />
+<path className="atpl-edge" d="M627,392 L627,416" />
+<g className="atpl-step"><rect x="40" y="32" width="260" height="40" rx="8" /><text x="170" y="52">load a song</text></g>
+<g className="atpl-step"><rect x="40" y="96" width="260" height="40" rx="8" /><text x="170" y="116">parse it into a Score</text></g>
+<g className="atpl-event"><rect x="40" y="160" width="260" height="40" rx="8" /><text x="170" y="180">scoreLoaded</text></g>
+<g className="atpl-event"><rect x="40" y="224" width="260" height="40" rx="8" /><text x="170" y="244">renderStarted</text></g>
+<g className="atpl-step"><rect x="40" y="288" width="260" height="40" rx="8" /><text x="170" y="308">lay out, draw parts</text></g>
+<g className="atpl-event"><rect x="40" y="352" width="260" height="40" rx="8" /><text x="170" y="372">renderFinished</text></g>
+<g className="atpl-event"><rect x="40" y="416" width="260" height="40" rx="8" /><text x="170" y="436">postRenderFinished</text></g>
+<g className="atpl-step"><rect x="370" y="32" width="340" height="40" rx="8" /><text x="540" y="52">create the player</text></g>
+<g className="atpl-event"><rect x="545" y="96" width="165" height="40" rx="8" /><text x="627" y="116">soundFontLoad</text></g>
+<g className="atpl-event"><rect x="545" y="160" width="165" height="40" rx="8" /><text x="627" y="180">soundFontLoaded</text></g>
+<g className="atpl-event"><rect x="370" y="224" width="165" height="40" rx="8" /><text x="452" y="244">midiLoad</text></g>
+<g className="atpl-event"><rect x="370" y="288" width="165" height="40" rx="8" /><text x="452" y="308">midiLoaded</text></g>
+<g className="atpl-event"><rect x="370" y="352" width="340" height="40" rx="8" /><text x="540" y="372">playerReady</text></g>
+<g className="atpl-event"><rect x="370" y="416" width="165" height="40" rx="8" /><text x="452" y="436">playerStateChanged</text></g>
+<g className="atpl-event"><rect x="545" y="416" width="165" height="40" rx="8" /><text x="627" y="436">playerPositionChanged</text></g>
+<g className="atpl-label"><rect x="313" y="202" width="44" height="20" rx="4" /><text x="335" y="212">MIDI</text></g>
+<g className="atpl-label"><rect x="590" y="76" width="74" height="16" rx="4" /><text x="627" y="84">web only</text></g>
+<g className="atpl-label"><rect x="511" y="396" width="58" height="20" rx="4" /><text x="540" y="406">play()</text></g>
+<g className="atpl-event"><rect x="40" y="478" width="28" height="18" rx="4" /></g>
+<text className="atpl-legend" x="76" y="487">event your code subscribes to</text>
+<g className="atpl-step"><rect x="330" y="478" width="28" height="18" rx="4" /></g>
+<text className="atpl-legend" x="366" y="487">work alphaTab does</text>
+</svg>
+</div>
+
+The renderer chain goes through these steps:
+
+1. `load(…)` (or a source, the `tex` call, `renderScore(…)`) hands the engine a song. A URL is downloaded first; the file is parsed into a `Score`. A file alphaTab cannot read raises `error`.
+2. `scoreLoaded` delivers the `Score`. This is the place to read the title and the tracks and to fill a track list.
+3. `renderStarted` fires when the layout begins. Its argument is `true` when only a resize causes it.
+4. The renderer lays out the whole song and draws it in parts. With lazy loading (`core.enableLazyLoading`, on by default) it draws only the parts in or near the visible area and draws the others when they scroll into view.
+5. `renderFinished` fires when the layout is complete and every part can be drawn. It carries the total width and height of the music sheet.
+6. `postRenderFinished` fires after every `renderFinished` handler ran and the cursor was placed again. Hide a loading indicator here.
+
+The player chain needs a player, and the player exists only when the player mode is not `Disabled`. In `EnabledAutomatic` it is created after `scoreLoaded`, because the song decides whether a backing track or the synthesizer plays; in the other modes it is created with the engine.
+
+- The synthesizer needs a [SoundFont](glossary#soundfont). On the web it is downloaded from `player.soundFont`, with `soundFontLoad` reporting the download progress; on .NET and Android the controls load the SoundFont that ships with them. `soundFontLoaded` fires when it is ready.
+- From the loaded `Score`, alphaTab generates the song as [MIDI](glossary#midi). `midiLoad` delivers the generated `MidiFile` before the player gets it, `midiLoaded` fires when the player has it and carries the song length in milliseconds and ticks.
+- `playerReady` fires once the SoundFont and the song are both loaded: from then on `play()` plays with sound.
+- `playerStateChanged` reports play and pause; `playerPositionChanged` reports the position many times per second while playing; `playerFinished` fires at the end of the song.
+
+The two chains run side by side. The MIDI generation starts right after `scoreLoaded`, before or after the drawing, and the SoundFont often loads before the song: do not rely on an order between the renderer events and the player events. Every chain reports problems through `error`.
+
+A render starts again in several situations, and each one raises only part of the chain:
+
+| Change | Events |
+|---|---|
+| A new song (`load`, `tex`, a new source, `renderScore` with another `Score`) | the whole chain: `scoreLoaded`, the render events, `midiLoad`, `midiLoaded`, `playerReady` |
+| Other tracks of the same song (`renderTracks`, the track selection of a control) | `renderStarted`, `renderFinished`, `postRenderFinished` |
+| Changed settings, applied with `updateSettings()` and `render()` | `settingsUpdated`, then the render events |
+| A new width of the container | `resize`, then `renderStarted` with `true`, `renderFinished`, `postRenderFinished`. The horizontal layout does not depend on the width and draws nothing again. |
+| Another SoundFont (`loadSoundFont`) | `soundFontLoaded`, `playerReady` |
+
+The music sheet of other tracks or other settings needs no new MIDI: the generated song always contains all tracks.
+
+[Reacting to the loaded score](features/import-load/reacting-to-loaded-score), [Handling load errors](features/import-load/handling-load-errors), [Lazy loading](features/interact/lazy-loading), [API reference](/docs/reference/api)
+
+## The data model {#data-model}
+
+A loaded song is a `Score`: a tree of plain objects your code can read, change and build. Each level links to its parent, so from a note you reach its beat, voice, bar, staff, track and score.
+
+```text
+Score              title, artist, tempo …
+├─ masterBars[]    one per bar position: time signature, key, repeats, tempo changes
+└─ tracks[]        one per instrument: name, playbackInfo (MIDI program, channels)
+   └─ staves[]     one per independently written part, e.g. the two hands of a piano
+      └─ bars[]    one per master bar: clef, voices
+         └─ voices[]   independent rhythmic lines within the bar
+            └─ beats[]     one per rhythmic event: duration, dots, tuplet, rest
+               └─ notes[]  the notes sounding together: fret and string, or octave and tone
+```
+
+- A [`MasterBar`](glossary#masterbar) holds what all tracks share at one bar position. `score.masterBars[3]` and `track.staves[0].bars[3]` describe the same moment of the song.
+- A [`Beat`](glossary#beat) in alphaTab is not the musical pulse: it is one rhythmic event of a voice, a chord, a single note or a rest.
+- Durations and positions inside the model are [ticks](#ticks-and-time).
+
+[Data model reference](/docs/reference/score), [Traversing and mutating the model](features/extend/traversing-and-mutating-the-model), [Programmatic score construction](features/extend/programmatic-score-construction)
+
+### Model staff vs visual staff {#model-staff-vs-visual-staff}
+
+A staff in the model is not a row of lines on screen. A `Staff` is one part of the instrument with its own notes: a piano has two, one per hand; a guitar usually has one. Each staff then chooses how its notes are drawn, through `showStandardNotation`, `showTablature`, `showSlash` and `showNumbered`. A guitar staff with both standard notation and tablature appears as two rows of lines that show the same notes.
+
+The example below has a piano track with two model staves and a guitar track with one model staff shown as standard notation and tablature:
+
+<AlphaTab tex={true} tracks="all">{`
+\\track "Piano"
+  \\staff {score}
+    C5 E5 G5 C6 | :1 C6
+  \\staff {score}
+    \\clef F4
+    :2 C3 G3 | :1 C3
+\\track "Guitar"
+  \\staff {score tabs}
+    3.5 2.4 0.3 1.2 | :1 (3.5 2.4 0.3 1.2)
+`}</AlphaTab>
+
+The piano track draws two rows, one per model staff. The guitar track also draws two rows, but from one model staff: its notes exist once, with a fret and a string, and alphaTab derives the notation from them. The [`display.staveProfile`](/docs/reference/settings/display/staveprofile) setting overrides these flags for all staves, for example to show tablature only.
+
+[Standard notation](features/render/standard-notation), [Guitar tablature](features/render/guitar-tablature), [Staff reference](/docs/reference/types/model/staff)
+
+## Playback {#playback}
+
+alphaTab plays a song in one of three ways, selected by the [`player.playerMode`](/docs/reference/settings/player/playermode) setting:
+
+- Synthesizer (`EnabledSynthesizer`): alphaTab generates MIDI from the notes and its synthesizer, alphaSynth, plays it with the instrument samples of a SoundFont. Every track, tempo change and effect of the score is heard, and the app can mute tracks, change the speed and loop without re-recording anything.
+- Backing track (`EnabledBackingTrack`): an audio recording inside the file (Guitar Pro 8 can embed one) plays, and alphaTab moves the cursor along the music sheet with the sync points of the file.
+- External media (`EnabledExternalMedia`): your app plays audio or video itself, for example a YouTube video, and tells alphaTab the media position; alphaTab follows it.
+
+`EnabledAutomatic` uses the backing track when the file has one and the synthesizer otherwise. `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` play the synthesizer together with the media. `Disabled`, the default of the settings, creates no player; the .NET and Android controls start with `EnabledAutomatic`. The older `player.enablePlayer` setting is deprecated: `enablePlayer: true` without a player mode acts as `EnabledAutomatic`.
+
+The player draws a **cursor** on the music sheet: a bar cursor on the bar being played and a beat cursor on the beat (`player.enableCursor`). A click or tap on a beat moves the playback there (`player.enableSeekToClick`), and dragging across beats (a long press on Android) selects a [playback range](glossary#playback-range) (`player.enablePlaybackRangeSelection`). While playing, alphaTab scrolls the music sheet to keep the cursor visible (`player.scrollMode`).
+
+[Synthesizer](features/play-sync/synthesizer), [Backing track audio](features/play-sync/backing-track-audio), [Video sync](features/play-sync/video-sync), [Play, pause and stop](features/play-sync/play-pause-stop), [Cursor and element highlighting](features/interact/cursor-and-element-highlighting), [Custom SoundFonts](features/play-sync/custom-soundfonts)
+
+## Ticks and time {#ticks-and-time}
+
+alphaTab measures musical time in MIDI **ticks**: a quarter note is 960 ticks, an eighth note 480, a whole note 3840. A bar of 4/4 is 3840 ticks long, whatever the tempo. The model uses ticks for every position and duration: `masterBar.start`, `beat.playbackStart`, `beat.playbackDuration`.
+
+Milliseconds measure time as the listener hears it, and depend on the [tempo](glossary#tempo): at 120 beats per minute a quarter note lasts 500 ms, at 60 beats per minute 1000 ms. A song with tempo changes has no fixed factor between the two.
+
+That is why the player reports both. `playerPositionChanged` and `midiLoaded` carry `currentTime` and `endTime` in milliseconds for a clock display ("1:23 / 3:45"), and `currentTick` and `endTick` for everything tied to the music sheet: finding the beat at the position, comparing it to `masterBar.start`, a progress bar that matches the bars. The engine accepts both too: `tickPosition` and `timePosition` read and set the position, and a [playback range](glossary#playback-range) is given in ticks.
+
+[Seeking by tick and time](features/play-sync/seeking-by-tick-and-time), [Playback speed](features/play-sync/playback-speed)
+
+## Threads and assets {#threads-and-assets}
+
+Laying out a long song and synthesizing audio take time, so alphaTab moves both off the UI thread where the platform allows it, and loads a few files at runtime.
+
+<Tabs groupId="platform">
+<TabItem value="js" label="Web">
+
+- The layout and drawing run in a Web Worker when `core.useWorkers` is on (the default) and the render engine supports it: the default SVG engine does, the `html5` canvas engine draws on the page. The synthesizer runs in a Web Worker too, and the audio reaches the speakers through an Audio Worklet, or a ScriptProcessor where the browser offers no worklets. Events arrive on the page's main thread.
+- The worker and the worklet start from their own entry files. The bundler plugins for webpack and Vite wire them up; [How alphaTab loads its code](getting-started/installation-web-projects#bundle-structure) explains the files.
+- alphaTab draws the music symbols with the Bravura font, loaded from `core.fontDirectory`. The first render waits until the font is loaded.
+- The player downloads the SoundFont from the URL in `player.soundFont`; the setting has no default.
+- Serve the page through a web server, also during development: a page opened from disk (`file://`) cannot start the module workers or load the font.
+
+[Point alphaTab to the font and the SoundFont](getting-started/installation-web-projects#assets), [Web Audio and Audio Worklet](features/play-sync/web-audio-and-audioworklet), [Worker and worklet initialization](features/extend/worker-and-worklet-initialization)
+
+</TabItem>
+<TabItem value="net" label=".NET (Avalonia)">
+
+- The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. The engine posts its results and all events to the dispatcher of the thread that created it: create the engine on the UI thread, and your event handlers can update the UI directly.
+- The Bravura music font is embedded in the `AlphaTab` package, and the Avalonia control embeds the Sonivox SoundFont and loads it when the player starts. Nothing needs to be copied or configured.
+- The synthesizer plays through WASAPI on Windows and ALSA on Linux. On macOS there is no built-in audio device: the player runs silently and reports an error unless the app passes one to the `AlphaTabApi` constructor.
+
+[Configuration (.NET)](getting-started/configuration-net), [Avalonia control](features/extend/avalonia-control), [Selecting an output device](features/play-sync/selecting-an-output-device)
+
+</TabItem>
+<TabItem value="kotlin" label="Android (Compose)">
+
+- The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. alphaTab raises its events on the main thread; collect the flows of the state (or `event.asFlow()`) there.
+- The Android package brings the Bravura music font and the Sonivox SoundFont as assets of the app; the player loads the SoundFont when it starts. Nothing needs to be copied or configured.
+- The engine requests the audio focus when playback starts and pauses when another app takes it or the headphones are unplugged (`api.handleAudioFocus`).
+
+[Compose on Android](features/extend/compose-android), [AudioTrack on Android](features/play-sync/audiotrack-android)
+
+</TabItem>
+</Tabs>

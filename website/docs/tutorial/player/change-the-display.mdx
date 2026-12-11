@@ -1,0 +1,1380 @@
+---
+title: Change the display
+description: Change the zoom level and the layout of the music sheet at runtime with updateSettings, and learn which events fire when alphaTab renders again.
+keywords:
+  - alphaTab
+  - tutorial
+  - settings
+  - updateSettings
+  - zoom
+  - scale
+  - layout
+  - layoutMode
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch />
+
+In this step the toolbar gets a zoom selection and a layout selection, which change how alphaTab draws the music sheet.
+
+You learn:
+
+- the difference between settings and the runtime properties of the engine;
+- how to change settings while the app runs with `updateSettings`, and why a change needs a new rendering;
+- what the settings `display.scale` and `display.layoutMode` do;
+- which events fire again when alphaTab renders again.
+
+## Settings and runtime properties
+
+alphaTab has two kinds of configuration:
+
+- Settings describe how alphaTab lays out, draws and plays a song: the zoom level, the layout, the colours, which parts of the notation appear, the player mode. They are an object with sections (`core`, `display`, `notation`, `player` and more), which you pass when you create the engine and which the engine keeps in `api.settings`.
+- **Runtime properties** are values of the engine that take effect at once, such as the volume of the metronome or the playback speed. Step 7 uses them.
+
+The layout of a music sheet depends on its settings: a larger zoom level fits fewer bars into a row, so every row must be laid out again. That is why a changed setting takes effect only when alphaTab applies the settings and renders the song again. [Settings and updates](/docs/how-alphatab-works#settings-and-updates) describes the rule in full; the [settings reference](/docs/reference/settings) lists every setting.
+
+## Apply changed settings
+
+Changing a setting at runtime takes three things: change the value in the settings of the engine, apply the settings, and render the song again.
+
+<Platform only="js">
+
+On the web, these are three separate steps: change the value in `api.settings`, call [`api.updateSettings()`](/docs/reference/api/updatesettings) to hand the settings to the renderer and the player, then call [`api.render()`](/docs/reference/api/render) to lay out and draw the song with them. `updateSettings()` alone renders nothing. Change all values first and call both methods once, so alphaTab renders once for several changes.
+
+</Platform>
+
+<Platform only="net">
+
+On .NET, `Api.UpdateSettings(settings => …)` runs your change on the settings of the engine, applies them and renders the song again, once. The view model calls it from the change handlers of its properties, so every change reaches alphaTab exactly once, when the user makes it.
+
+</Platform>
+
+<Platform only="kotlin">
+
+On Android, `alphaTab.updateSettings { … }` runs the block on the settings of the engine, applies them and renders the song again, once. The engine keeps its settings across rotations, so apply a change once, when the user makes it, and keep what the controls show in the view model.
+
+</Platform>
+
+## Zoom
+
+The setting [`display.scale`](/docs/reference/settings/display/scale) is the zoom level of the music sheet as a factor: `1` is the normal size, `0.5` half and `2` double. A smaller scale fits more bars into a row; a larger one makes the notes easier to read on a large screen. The app offers the levels 25 % to 200 %.
+
+<Platform only="js">
+
+Add the zoom selection to the right group of the toolbar in `index.html`. The values are percentages:
+
+```html title="index.html"
+<label class="at-zoom" title="Zoom">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <select>
+    <option value="25">25%</option>
+    <option value="50">50%</option>
+    <option value="75">75%</option>
+    <option value="90">90%</option>
+    <option value="100" selected>100%</option>
+    <option value="110">110%</option>
+    <option value="125">125%</option>
+    <option value="150">150%</option>
+    <option value="200">200%</option>
+  </select>
+</label>
+```
+
+Style the selections of the toolbar in `src/style.css`:
+
+```css title="src/style.css"
+.at-controls label:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.at-controls select {
+  height: 40px;
+  border: none;
+  background: #436d9d;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+```
+
+On a change, convert the percentage to the factor of `display.scale` and apply it with the two calls:
+
+```js title="src/main.js"
+// zoom
+const zoom = wrapper.querySelector('.at-zoom select');
+zoom.addEventListener('change', () => {
+  api.settings.display.scale = parseInt(zoom.value, 10) / 100;
+  api.updateSettings();
+  api.render();
+});
+```
+
+</Platform>
+
+<Platform only="net">
+
+Every control of this and the next steps follows the same principle:
+
+1. The view model gets an observable property for the control.
+2. Its `On…Changed` method, which the CommunityToolkit.Mvvm generates as a partial method, tells alphaTab about the change.
+3. The control in the footer binds the property.
+
+The view model holds what the controls show, and alphaTab learns about every change at the moment the user makes it.
+
+The footer becomes a `DockPanel`: the controls dock to the right, the existing buttons and texts fill the rest. In `Views/MainWindow.axaml`, wrap the `StackPanel` of the footer in a `DockPanel` and put a second `StackPanel` for the controls before it:
+
+```xml
+<DockPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+        <!-- the controls of this step -->
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+        <!-- the open button, the song information and the error message -->
+    </StackPanel>
+</DockPanel>
+```
+
+The zoom level is a percentage in the view model, which `OnZoomChanged` turns into the factor of `Display.Scale`. Add to `MainViewModel`:
+
+```csharp
+public int[] ZoomLevels { get; } = [25, 50, 75, 90, 100, 110, 125, 150, 200];
+
+[ObservableProperty]
+public partial int Zoom { get; set; } = 100;
+
+partial void OnZoomChanged(int value)
+{
+    Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
+}
+```
+
+A `ComboBox` in the right `StackPanel` offers the zoom levels, with an icon in front of it. Its item template formats them as percentages. The namespace `sys` is the .NET namespace `System`: declare it on the `Window` element with `xmlns:sys="using:System"`.
+
+```xml
+<PathIcon Margin="8,0,0,0" Data="{StaticResource ZoomInIcon}" />
+<ComboBox ItemsSource="{Binding ZoomLevels}"
+          SelectedItem="{Binding Zoom}"
+          ToolTip.Tip="Zoom">
+    <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="sys:Int32">
+            <TextBlock Text="{Binding StringFormat={}{0}%}" />
+        </DataTemplate>
+    </ComboBox.ItemTemplate>
+</ComboBox>
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+The zoom level is the first control of the sheet from step 4. This step and step 7 add every control the same way:
+
+1. Add a property to `ControlsState` and a function that changes it to `MainViewModel`.
+2. Add the control to `ControlsSheet`, with a callback for the user action.
+3. In `TutorialScreen`, the callback updates the view model and tells alphaTab about the change.
+
+Add the zoom level to the view model. The zoom levels are factors like the setting, `1.0` is the normal size:
+
+```kotlin title="MainViewModel.kt"
+data class ControlsState(
+    val selectedTrack: Int = 0,
+    val zoom: Double = 1.0
+)
+
+class MainViewModel : ViewModel() {
+    // ...
+    fun setZoom(zoom: Double) {
+        _controls.update { it.copy(zoom = zoom) }
+    }
+}
+```
+
+The sheet gets a row above the track list with a button that shows the current zoom level and opens a [dropdown menu](https://developer.android.com/develop/ui/compose/components/menu) with the levels:
+
+```kotlin title="ControlsSheet.kt"
+private val zoomLevels = listOf(0.25, 0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ControlsSheet(
+    controls: ControlsState,
+    tracks: List<Track>,
+    onSelectTrack: (Int) -> Unit,
+    onZoomChange: (Double) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box {
+                var expanded by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { expanded = true }) {
+                    Text("Zoom ${(controls.zoom * 100).toInt()}%")
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    zoomLevels.forEach { zoom ->
+                        DropdownMenuItem(
+                            text = { Text("${(zoom * 100).toInt()}%") },
+                            onClick = {
+                                expanded = false
+                                onZoomChange(zoom)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            "Tracks",
+            // ...
+```
+
+The complete file at the end of the page lists the new imports. In `TutorialScreen`, the callback stores the level and changes the setting:
+
+```kotlin title="MainActivity.kt"
+ControlsSheet(
+    controls = controls,
+    tracks = score?.tracks?.toList().orEmpty(),
+    onSelectTrack = viewModel::selectTrack,
+    onZoomChange = { zoom ->
+        viewModel.setZoom(zoom)
+        alphaTab.updateSettings { display.scale = zoom }
+    },
+    onDismiss = { showControls = false }
+)
+```
+
+</Platform>
+
+## Layout
+
+The setting [`display.layoutMode`](/docs/reference/settings/display/layoutmode) decides how alphaTab arranges the bars:
+
+- Page (`LayoutMode.Page`, the default) fills rows from top to bottom along the available width, like a printed page that never ends. alphaTab decides how many bars fit into a row and lays out again when the width changes.
+- Horizontal (`LayoutMode.Horizontal`) puts all bars into one long row that scrolls sideways. It suits practice apps, where the music moves past a fixed point, and wide but short screens.
+
+A third mode, `LayoutMode.Parchment`, keeps the rows exactly as the file defines them; [Parchment layout](/docs/features/render/parchment-layout) explains when to use it. The app offers Page and Horizontal.
+
+<Platform only="js">
+
+Add the layout selection after the zoom selection:
+
+```html title="index.html"
+<label class="at-layout" title="Layout">
+  <select>
+    <option value="page" selected>Page</option>
+    <option value="horizontal">Horizontal</option>
+  </select>
+</label>
+```
+
+Map the value of the selection to the enum `alphaTab.LayoutMode` and apply it the same way:
+
+```js title="src/main.js"
+// layout
+const layout = wrapper.querySelector('.at-layout select');
+layout.addEventListener('change', () => {
+  api.settings.display.layoutMode =
+    layout.value === 'horizontal' ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page;
+  api.updateSettings();
+  api.render();
+});
+```
+
+In the horizontal layout, `.at-main` becomes as wide as the whole row of bars. The viewport has `overflow: auto` since step 3, so it scrolls sideways as well as down.
+
+</Platform>
+
+<Platform only="net">
+
+`LayoutMode` is in the namespace `AlphaTab`, which the view model already uses. Add to `MainViewModel`:
+
+```csharp
+public LayoutMode[] LayoutModes { get; } = [LayoutMode.Page, LayoutMode.Horizontal];
+
+[ObservableProperty]
+public partial LayoutMode Layout { get; set; } = LayoutMode.Page;
+
+partial void OnLayoutChanged(LayoutMode value)
+{
+    Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
+}
+```
+
+A second `ComboBox` after the zoom offers the two modes. Without an item template, it shows the names of the enum values:
+
+```xml
+<ComboBox ItemsSource="{Binding LayoutModes}"
+          SelectedItem="{Binding Layout}"
+          ToolTip.Tip="Layout" />
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+The layout selection is a row of [segmented buttons](https://developer.android.com/develop/ui/compose/components/segmented-button) next to the zoom button. `LayoutMode` is the enum of alphaTab in the package `alphaTab`:
+
+```kotlin title="MainViewModel.kt"
+import alphaTab.LayoutMode
+
+data class ControlsState(
+    val selectedTrack: Int = 0,
+    val zoom: Double = 1.0,
+    val layout: LayoutMode = LayoutMode.Page
+)
+
+class MainViewModel : ViewModel() {
+    // ...
+    fun setLayout(layout: LayoutMode) {
+        _controls.update { it.copy(layout = layout) }
+    }
+}
+```
+
+```kotlin title="ControlsSheet.kt"
+private val layouts = listOf(LayoutMode.Page to "Page", LayoutMode.Horizontal to "Horizontal")
+
+// ...
+fun ControlsSheet(
+    // ...
+    onZoomChange: (Double) -> Unit,
+    onLayoutChange: (LayoutMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // ...
+            Box {
+                // zoom button and menu
+            }
+            SingleChoiceSegmentedButtonRow {
+                layouts.forEachIndexed { i, (layout, label) ->
+                    SegmentedButton(
+                        selected = controls.layout == layout,
+                        onClick = { onLayoutChange(layout) },
+                        shape = SegmentedButtonDefaults.itemShape(i, layouts.size),
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+```
+
+```kotlin title="MainActivity.kt"
+onLayoutChange = { layout ->
+    viewModel.setLayout(layout)
+    alphaTab.updateSettings { display.layoutMode = layout }
+},
+```
+
+The `AlphaTab` composable scrolls in both directions, so the horizontal layout needs no change of the viewport.
+
+</Platform>
+
+## Print the music sheet
+
+<Platform only="js">
+
+On the web, the browser's own print command does not produce a useful result: alphaTab inserts only the visible parts of the music sheet into the page, so the printout has gaps. [`api.print()`](/docs/reference/api/print) opens a new window, renders the whole song there with settings suited for paper and opens the print dialog of the browser, from which the user can also save a PDF.
+
+Add a print button in front of the zoom selection:
+
+```html title="index.html"
+<button class="btn at-print" title="Print">
+  <i class="fa-solid fa-print"></i>
+</button>
+```
+
+```js title="src/main.js"
+// print
+wrapper.querySelector('.at-print').addEventListener('click', () => {
+  api.print();
+});
+```
+
+Browsers block windows that a page opens on its own. `api.print()` runs in the click handler of a button, so the browser counts the new window as opened by the user and allows it.
+
+</Platform>
+
+<Platform only="net kotlin">
+
+Printing is a feature of the web version (`api.print()`). Desktop and mobile apps export the music sheet in other ways, for example as images with the low-level renderer; the [headless tutorial](/docs/tutorial/headless/introduction) shows how.
+
+</Platform>
+
+## Which events fire again
+
+Every new rendering runs the second half of the pipeline from step 3 again. Changing the zoom level or the layout fires:
+
+1. `renderStarted`: the loading indicator appears.
+2. `renderFinished`: the loading indicator disappears.
+3. `postRenderFinished`: alphaTab moved the cursor and the selection to the new positions of their notes.
+
+`scoreLoaded` does not fire: the song itself did not change, only its display. A running playback continues while alphaTab renders again. The same events fire for a new track selection (step 4) and for a resize of the viewport in the page layout, where `renderStarted` passes `true` to say that a resize triggered it.
+
+## Run it
+
+Start the app, open a song and change the zoom level and the layout. The loading indicator appears for a moment after each change, then the music sheet shows the new display. In the horizontal layout, the viewport scrolls sideways.
+
+<PlatformImage
+  js="/img/tutorial/player/change-the-display-js.png"
+  net="/img/tutorial/player/change-the-display-net.png"
+  kotlin="/img/tutorial/player/change-the-display-kotlin.png"
+  alt="The music sheet at a zoom level of 75 percent in the page layout"
+/>
+
+<PlatformImage
+  js="/img/tutorial/player/change-the-display-horizontal-js.png"
+  net="/img/tutorial/player/change-the-display-horizontal-net.png"
+  kotlin="/img/tutorial/player/change-the-display-horizontal-kotlin.png"
+  alt="The music sheet in the horizontal layout, one long row of bars"
+/>
+
+<Platform only="js">
+
+
+
+</Platform>
+
+<Platform only="kotlin">
+
+The zoom button and the layout buttons sit above the track list in the sheet. In the horizontal layout, swipe sideways to scroll through the song.
+
+</Platform>
+
+<details>
+<summary>If it does not work</summary>
+
+<Platform only="js">
+
+- Nothing changes after selecting a zoom level: `api.updateSettings()` applies the settings but does not render. Call `api.render()` after it.
+- The horizontal layout is cut off: the viewport scrolls only vertically. Set `overflow: auto` on the viewport, so it scrolls in both directions.
+- Print opens no window: a pop-up blocker or an extension blocked it. Call `api.print()` only from a click handler, and allow pop-ups for the page if the browser still blocks it.
+
+</Platform>
+
+<Platform only="net">
+
+- The zoom changes only after the next file: change settings through `Api.UpdateSettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
+- The ComboBox shows the type name instead of the percentage: the item template needs `x:DataType="sys:Int32"` with the namespace `sys` declared.
+
+- The display controls sit next to the song title instead of at the right edge: the right `StackPanel` must be the first child of the footer `DockPanel`. A `DockPanel` gives its last child the remaining space, whatever `DockPanel.Dock` it sets.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- The zoom changes only after the next file: change settings through `alphaTab.updateSettings { … }`. Assigning `alphaTab.api.settings.display.scale` alone applies nothing.
+- The controls show the default after a rotation: keep the zoom level and the layout in the view model; the engine keeps its settings on its own.
+
+
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- `updateSettings` does more than the renderer update: it also creates or destroys the player when the player mode changed, and switches between the background renderer and the renderer on the main thread when `core.useWorkers` changed.
+- The [`resize`](/docs/reference/api/resize) event fires before alphaTab renders again for a new width, and lets you change settings for the new size, for example a smaller scale on narrow screens. [Responsive resize](/docs/features/render/responsive-resize) shows it.
+- `display.scale` scales the whole music sheet, including the text. To make the notes denser without making them smaller, change [`display.stretchForce`](/docs/reference/settings/display/stretchforce) instead; [Density and spacing](/docs/features/render/density-and-spacing) compares both.
+
+<Platform only="net kotlin">
+
+`UpdateSettings(change)` is a convenience of the .NET and Kotlin packages. It is the same as changing `Api.Settings`, then calling `Api.UpdateSettings()` and `Api.Render()`, which is what the web version does in three lines.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+<Tabs>
+<TabItem value="index" label="index.html">
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>alphaTab tutorial</title>
+  </head>
+  <body>
+    <div class="at-wrap">
+      <div class="at-content">
+        <div class="at-sidebar">
+          <div class="at-track-list"></div>
+        </div>
+        <div class="at-viewport">
+          <div class="at-main"></div>
+        </div>
+        <div class="at-overlay">
+          <div class="at-overlay-content">Music sheet is loading</div>
+        </div>
+      </div>
+      <div class="at-controls">
+        <div class="at-controls-left">
+          <label class="btn" title="Open a file">
+            <i class="fa-solid fa-folder-open"></i>
+            <input
+              class="at-open"
+              type="file"
+              accept=".gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.xml,.capx,.tef,.atex"
+              hidden
+            />
+          </label>
+          <div class="at-song-info">
+            <span class="at-song-title">No file opened</span>
+            <span class="at-song-artist"></span>
+          </div>
+          <span class="at-error"></span>
+        </div>
+        <div class="at-controls-right">
+          <button class="btn at-print" title="Print">
+            <i class="fa-solid fa-print"></i>
+          </button>
+          <label class="at-zoom" title="Zoom">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <select>
+              <option value="25">25%</option>
+              <option value="50">50%</option>
+              <option value="75">75%</option>
+              <option value="90">90%</option>
+              <option value="100" selected>100%</option>
+              <option value="110">110%</option>
+              <option value="125">125%</option>
+              <option value="150">150%</option>
+              <option value="200">200%</option>
+            </select>
+          </label>
+          <label class="at-layout" title="Layout">
+            <select>
+              <option value="page" selected>Page</option>
+              <option value="horizontal">Horizontal</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <template id="at-track-template">
+      <button class="at-track" type="button">
+        <i class="at-track-icon fa-solid fa-guitar"></i>
+        <span class="at-track-name"></span>
+      </button>
+    </template>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+```
+
+</TabItem>
+<TabItem value="style" label="src/style.css">
+
+```css title="src/style.css"
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.at-wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-content {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.at-sidebar {
+  flex: 0 0 220px;
+  overflow-y: auto;
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+  background: #f7f7f7;
+}
+
+.at-viewport {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.at-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1002;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.at-overlay-content {
+  margin-top: 20px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: 0 5px 10px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Toolbar */
+.at-controls {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+  background: #436d9d;
+  color: #fff;
+}
+
+.at-controls-left,
+.at-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.at-controls .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-controls .btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.at-controls label:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.at-controls select {
+  height: 40px;
+  border: none;
+  background: #436d9d;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-error:not(:empty) {
+  padding: 4px 8px;
+  background: #b3261e;
+}
+
+.at-song-info {
+  margin: 0 8px;
+}
+
+.at-song-title {
+  font-weight: bold;
+}
+
+/* Track list */
+.at-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.at-track:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.at-track-icon {
+  font-size: 24px;
+  opacity: 0.5;
+}
+
+.at-track.active {
+  background: rgba(0, 0, 0, 0.05);
+  font-weight: bold;
+}
+
+.at-track.active .at-track-icon {
+  color: #4972a1;
+  opacity: 1;
+}
+```
+
+</TabItem>
+<TabItem value="main" label="src/main.js">
+
+```js title="src/main.js"
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import './style.css';
+import * as alphaTab from '@coderline/alphatab';
+
+const wrapper = document.querySelector('.at-wrap');
+const main = wrapper.querySelector('.at-main');
+
+const api = new alphaTab.AlphaTabApi(main, {
+  core: {
+    fontDirectory: `${import.meta.env.BASE_URL}font/`
+  }
+});
+
+// open a file
+const openInput = wrapper.querySelector('.at-open');
+openInput.addEventListener('change', async () => {
+  const file = openInput.files[0];
+  if (!file) {
+    return;
+  }
+  const data = await file.arrayBuffer();
+  openInput.value = '';
+  api.load(data);
+});
+
+// loading indicator
+const overlay = wrapper.querySelector('.at-overlay');
+api.renderStarted.on(() => {
+  overlay.style.display = 'flex';
+});
+api.renderFinished.on(() => {
+  overlay.style.display = 'none';
+});
+
+// errors
+const errorText = wrapper.querySelector('.at-error');
+api.error.on((error) => {
+  errorText.textContent = error.message;
+  overlay.style.display = 'none';
+});
+api.scoreLoaded.on(() => {
+  errorText.textContent = '';
+});
+
+// song information
+const songTitle = wrapper.querySelector('.at-song-title');
+const songArtist = wrapper.querySelector('.at-song-artist');
+api.scoreLoaded.on((score) => {
+  songTitle.textContent = score.title || 'Untitled';
+  songArtist.textContent = score.artist;
+});
+
+// track list
+const trackList = wrapper.querySelector('.at-track-list');
+const trackTemplate = document.querySelector('#at-track-template');
+
+function createTrackItem(track) {
+  const item = trackTemplate.content.firstElementChild.cloneNode(true);
+  item.querySelector('.at-track-name').textContent = track.name;
+  item.dataset.trackIndex = track.index;
+  item.addEventListener('click', () => {
+    api.renderTracks([track]);
+  });
+  return item;
+}
+
+api.scoreLoaded.on((score) => {
+  trackList.replaceChildren(...score.tracks.map(createTrackItem));
+});
+
+api.renderStarted.on(() => {
+  const renderedIndexes = new Set(api.tracks.map((track) => track.index));
+  for (const item of trackList.children) {
+    item.classList.toggle('active', renderedIndexes.has(Number(item.dataset.trackIndex)));
+  }
+});
+
+// zoom
+const zoom = wrapper.querySelector('.at-zoom select');
+zoom.addEventListener('change', () => {
+  api.settings.display.scale = parseInt(zoom.value, 10) / 100;
+  api.updateSettings();
+  api.render();
+});
+
+// layout
+const layout = wrapper.querySelector('.at-layout select');
+layout.addEventListener('change', () => {
+  api.settings.display.layoutMode =
+    layout.value === 'horizontal' ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page;
+  api.updateSettings();
+  api.render();
+});
+
+// print
+wrapper.querySelector('.at-print').addEventListener('click', () => {
+  api.print();
+});
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="net">
+
+`Views/MainWindow.axaml.cs`, `App.axaml.cs`, `App.axaml` and `Icons.axaml` are unchanged.
+
+<Tabs>
+<TabItem value="viewmodel" label="MainViewModel.cs">
+
+```csharp title="ViewModels/MainViewModel.cs"
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+using AlphaTab.Model;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace AlphaTabTutorial.ViewModels;
+
+public partial class MainViewModel : ViewModelBase, IDisposable
+{
+    public MainViewModel()
+    {
+        Api = new AlphaTabApi(ControlDefaults.CreateSettings());
+        Api.RenderStarted.On(_ => IsLoading = true);
+        Api.RenderFinished.On(_ => IsLoading = false);
+        Api.ScoreLoaded.On(score => SelectedTrack = score.Tracks[0]);
+    }
+
+    public AlphaTabApi Api { get; }
+
+    [ObservableProperty]
+    public partial AlphaTabSource? Source { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial Track? SelectedTrack { get; set; }
+
+    [ObservableProperty]
+    public partial TrackSelection TrackSelection { get; set; } = TrackSelection.First;
+
+    partial void OnSelectedTrackChanged(Track? value)
+    {
+        if (value != null)
+        {
+            TrackSelection = TrackSelection.Of(value);
+        }
+    }
+
+    public int[] ZoomLevels { get; } = [25, 50, 75, 90, 100, 110, 125, 150, 200];
+
+    [ObservableProperty]
+    public partial int Zoom { get; set; } = 100;
+
+    partial void OnZoomChanged(int value)
+    {
+        Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
+    }
+
+    public LayoutMode[] LayoutModes { get; } = [LayoutMode.Page, LayoutMode.Horizontal];
+
+    [ObservableProperty]
+    public partial LayoutMode Layout { get; set; } = LayoutMode.Page;
+
+    partial void OnLayoutChanged(LayoutMode value)
+    {
+        Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
+    }
+
+    public void OpenFile(Uri file)
+    {
+        TrackSelection = TrackSelection.Indexes(0);
+        Source = new AlphaTabSource.Uri(file);
+    }
+
+    public void Dispose()
+    {
+        Api.Destroy();
+    }
+}
+```
+
+</TabItem>
+<TabItem value="window" label="MainWindow.axaml">
+
+```xml title="Views/MainWindow.axaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AlphaTabTutorial.ViewModels"
+        xmlns:at="using:AlphaTab.Avalonia"
+        xmlns:model="using:AlphaTab.Model"
+        xmlns:sys="using:System"
+        x:Class="AlphaTabTutorial.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="alphaTab Tutorial"
+        Width="1100" Height="750">
+
+    <DockPanel>
+        <!-- Footer: open button, song information, error message and display controls -->
+        <Border DockPanel.Dock="Bottom"
+                Padding="8"
+                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                    <PathIcon Margin="8,0,0,0" Data="{StaticResource ZoomInIcon}" />
+                    <ComboBox ItemsSource="{Binding ZoomLevels}"
+                              SelectedItem="{Binding Zoom}"
+                              ToolTip.Tip="Zoom">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="sys:Int32">
+                                <TextBlock Text="{Binding StringFormat={}{0}%}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox ItemsSource="{Binding LayoutModes}"
+                              SelectedItem="{Binding Layout}"
+                              ToolTip.Tip="Layout" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Click="OnOpenFileClick" ToolTip.Tip="Open file">
+                        <PathIcon Data="{StaticResource FolderOpenIcon}" />
+                    </Button>
+                    <TextBlock VerticalAlignment="Center"
+                               FontWeight="Bold"
+                               Text="{Binding Api.State.Score.Title, FallbackValue='No file opened'}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Text="{Binding Api.State.Score.Artist, FallbackValue=''}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                               Text="{Binding Api.State.Error.Message, FallbackValue=''}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Sidebar: the tracks of the song -->
+        <Border DockPanel.Dock="Left"
+                Width="200"
+                Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,1,0">
+            <ListBox ItemsSource="{Binding Api.State.Score.Tracks}"
+                     SelectedItem="{Binding SelectedTrack}"
+                     Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="model:Track">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource GuitarIcon}" />
+                            <TextBlock VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{Binding Name}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <!-- Viewport: the music sheet with the loading indicator above it -->
+        <Panel>
+            <at:AlphaTabView Api="{Binding Api}"
+                             Source="{Binding Source}"
+                             TrackSelection="{Binding TrackSelection}" />
+            <Border IsVisible="{Binding IsLoading}"
+                    Background="{DynamicResource SmokeFillColorDefaultBrush}">
+                <Border HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Margin="0,20,0,0"
+                        Padding="16,10"
+                        CornerRadius="4"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <TextBlock Text="Music sheet is loading" />
+                </Border>
+            </Border>
+        </Panel>
+    </DockPanel>
+</Window>
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="kotlin">
+
+`res/drawable/` is unchanged from the previous step.
+
+<Tabs>
+<TabItem value="MainActivity" label="MainActivity.kt">
+
+```kotlin title="MainActivity.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.asFlow
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.TrackSelection
+import alphaTab.compose.rememberAlphaTabState
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import net.alphatab.tutorial.android.ui.theme.AlphaTabTutorialTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AlphaTabTutorialTheme {
+                TutorialScreen()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
+    val alphaTab = rememberAlphaTabState()
+    val score by alphaTab.score.collectAsStateWithLifecycle()
+    val controls by viewModel.controls.collectAsStateWithLifecycle()
+    var showControls by rememberSaveable { mutableStateOf(false) }
+
+    var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
+        mutableStateOf<AlphaTabSource?>(null)
+    }
+    val context = LocalContext.current
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            source = AlphaTabSource.Uri(uri)
+            viewModel.selectTrack(0)
+        }
+    }
+
+    var isLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(alphaTab) {
+        merge(
+            alphaTab.api.renderStarted.asFlow().map { true },
+            alphaTab.api.renderFinished.asFlow().map { false }
+        ).collect { isLoading = it }
+    }
+
+    val error by alphaTab.error.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(error) {
+        error?.let {
+            isLoading = false
+            snackbarHostState.showSnackbar("Failed to load file: ${it.message}")
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(score?.title ?: "No file opened")
+                        Text(score?.artist ?: "", style = MaterialTheme.typography.bodyMedium)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { openFile.launch(arrayOf("*/*")) }) {
+                        Icon(painterResource(R.drawable.ic_folder_open), contentDescription = "Open file")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            BottomAppBar {
+                val trackName = score?.tracks?.firstOrNull { it.index.toInt() == controls.selectedTrack }?.name
+                Text(
+                    trackName ?: "",
+                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = { showControls = true }) {
+                    Icon(painterResource(R.drawable.ic_tune), contentDescription = "Controls")
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+            AlphaTab(
+                state = alphaTab,
+                modifier = Modifier.fillMaxSize(),
+                source = source,
+                tracks = TrackSelection.Indexes(controls.selectedTrack)
+            )
+            if (isLoading) {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Card(Modifier.padding(top = 24.dp)) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Music sheet is loading")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showControls) {
+        ControlsSheet(
+            controls = controls,
+            tracks = score?.tracks?.toList().orEmpty(),
+            onSelectTrack = viewModel::selectTrack,
+            onZoomChange = { zoom ->
+                viewModel.setZoom(zoom)
+                alphaTab.updateSettings { display.scale = zoom }
+            },
+            onLayoutChange = { layout ->
+                viewModel.setLayout(layout)
+                alphaTab.updateSettings { display.layoutMode = layout }
+            },
+            onDismiss = { showControls = false }
+        )
+    }
+}
+```
+
+</TabItem>
+<TabItem value="MainViewModel" label="MainViewModel.kt">
+
+```kotlin title="MainViewModel.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.LayoutMode
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class ControlsState(
+    val selectedTrack: Int = 0,
+    val zoom: Double = 1.0,
+    val layout: LayoutMode = LayoutMode.Page
+)
+
+class MainViewModel : ViewModel() {
+    private val _controls = MutableStateFlow(ControlsState())
+    val controls: StateFlow<ControlsState> = _controls.asStateFlow()
+
+    fun selectTrack(index: Int) {
+        _controls.update { it.copy(selectedTrack = index) }
+    }
+
+    fun setZoom(zoom: Double) {
+        _controls.update { it.copy(zoom = zoom) }
+    }
+
+    fun setLayout(layout: LayoutMode) {
+        _controls.update { it.copy(layout = layout) }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="ControlsSheet" label="ControlsSheet.kt">
+
+```kotlin title="ControlsSheet.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.LayoutMode
+import alphaTab.model.Track
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+private val zoomLevels = listOf(0.25, 0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0)
+private val layouts = listOf(LayoutMode.Page to "Page", LayoutMode.Horizontal to "Horizontal")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ControlsSheet(
+    controls: ControlsState,
+    tracks: List<Track>,
+    onSelectTrack: (Int) -> Unit,
+    onZoomChange: (Double) -> Unit,
+    onLayoutChange: (LayoutMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box {
+                var expanded by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { expanded = true }) {
+                    Text("Zoom ${(controls.zoom * 100).toInt()}%")
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    zoomLevels.forEach { zoom ->
+                        DropdownMenuItem(
+                            text = { Text("${(zoom * 100).toInt()}%") },
+                            onClick = {
+                                expanded = false
+                                onZoomChange(zoom)
+                            }
+                        )
+                    }
+                }
+            }
+            SingleChoiceSegmentedButtonRow {
+                layouts.forEachIndexed { i, (layout, label) ->
+                    SegmentedButton(
+                        selected = controls.layout == layout,
+                        onClick = { onLayoutChange(layout) },
+                        shape = SegmentedButtonDefaults.itemShape(i, layouts.size),
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+        Text(
+            "Tracks",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        LazyColumn {
+            items(tracks) { track ->
+                val index = track.index.toInt()
+                val selected = index == controls.selectedTrack
+                ListItem(
+                    headlineContent = { Text(track.name) },
+                    leadingContent = { RadioButton(selected = selected, onClick = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onSelectTrack(index) }
+                    )
+                )
+            }
+        }
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [Zoom and scale](/docs/features/render/zoom-and-scale): the scale setting and its effects.
+- [Page layout](/docs/features/render/page-layout), [Horizontal layout](/docs/features/render/horizontal-layout) and [Parchment layout](/docs/features/render/parchment-layout): the layout modes in detail.
+- [Responsive resize](/docs/features/render/responsive-resize): adapt the settings to the size of the viewport.
+- [Settings reference](/docs/reference/settings): every setting with its default.

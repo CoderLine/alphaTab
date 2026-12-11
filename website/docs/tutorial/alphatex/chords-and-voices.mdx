@@ -1,0 +1,64 @@
+---
+title: Chords and voices
+sidebar_position: 5
+description: Play several notes at once in alphaTex with chords in parentheses, and write two independent rhythms on one staff with voices.
+keywords:
+  - alphaTab
+  - alphaTex
+  - tutorial
+  - chord
+  - voice
+---
+
+import { AlphaTexLivePreview } from '@site/src/components/AlphaTexLivePreview';
+
+In this step you play several notes at the same time, first as chords and then as two melodies with their own rhythm.
+
+You learn:
+
+- how parentheses group notes into a chord;
+- how `\voice` starts a second, independent part on the same staff.
+
+## Chords
+
+A chord is several notes that start together. In alphaTex, notes that sound at the same time form one [beat](/docs/glossary#beat), and you group them in parentheses. The duration goes after the closing parenthesis and applies to every note of the chord.
+
+<AlphaTexLivePreview showCode={false} initialTex={`(C4 E4 G4) (C4 F4 A4) (B3 D4 G4).2`} />
+
+On a guitar a chord lists one `fret.string` per string you play. This is a C major chord, strummed for a whole bar:
+
+<AlphaTexLivePreview showCode={false} initialTex={`(0.1 1.2 0.3 2.4 3.5).1`} />
+
+## Voices
+
+A chord holds notes that start and end together. When two parts move with different rhythms, for example a melody over held notes, write them as two [voices](/docs/glossary#voice) on the same staff.
+
+`\voice` starts a voice. Write all bars of the first voice, then `\voice` and all bars of the second voice, which starts again at bar 1:
+
+<AlphaTexLivePreview showCode={false} initialTex={`\\voice
+:4 E4 F4 G4 A4 |
+:1 G4
+\\voice
+:2 C4 C4 |
+:1 C4`} />
+
+alphaTab draws the stems of the first voice up and those of the second voice down, so both rhythms stay readable. Count the durations of each voice on their own: every voice fills the whole bar.
+
+## Try it
+
+Write a G major chord on the guitar for a whole bar. From the lowest string (6) to the highest (1), press fret 3, fret 2, play strings 4, 3 and 2 open, and press fret 3 on string 1.
+
+<details>
+<summary>Solution</summary>
+
+```plain title="Solution"
+(3.6 2.5 0.4 0.3 0.2 3.1).1
+```
+
+</details>
+
+## Go further
+
+- [Beat content](/docs/alphatex/document-structure#beat-content-required): single notes, chords and rests.
+- [`\voice`](/docs/alphatex/structural-metadata#voice): how alphaTab lines up voices with a different number of bars.
+- [`\chord`](/docs/alphatex/staff-metadata#chord): chord names and chord diagrams above the music sheet.

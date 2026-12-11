@@ -26,7 +26,7 @@ Create a container `<div>` where the score should render. When alphaTab uses the
 import * as alphaTab from '@coderline/alphatab';
 
 const element = document.getElementById('alphaTab');
-const api = new alphaTab.AlphaTabApi(element);
+const api = new alphaTab.AlphaTabApi(element, {});
 ```
 
 All alphaTab types live under the top-level `alphaTab` namespace. Data model classes are under `alphaTab.model`, MIDI under `alphaTab.midi`, and so on. The [API reference](/docs/reference/api) documents the full surface.
@@ -49,7 +49,27 @@ const api = new alphaTab.AlphaTabApi(element, {
 });
 ```
 
-To change settings at runtime, mutate the settings object and call `api.updateSettings()` — alphaTab does not observe the object automatically. See the [Settings reference](/docs/reference/settings) for every option.
+alphaTab does not observe the settings object. To change settings at runtime, change `api.settings`, then call `api.updateSettings()` to pass the new values to the renderer and the player, and `api.render()` to draw the music sheet again. `updateSettings()` alone does not re-render, so a new zoom level or layout stays invisible until `render()` runs:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const element = document.getElementById('alphaTab');
+const api = new alphaTab.AlphaTabApi(element, {
+    core: {
+        file: '/scores/song.gp'
+    }
+});
+
+function showLarger() {
+    api.settings.display.scale = 1.5;
+    api.settings.display.layoutMode = alphaTab.LayoutMode.Horizontal;
+    api.updateSettings();
+    api.render();
+}
+```
+
+Player settings such as the player mode or the cursor take effect with `updateSettings()` alone. [Settings and updates](/docs/how-alphatab-works#settings-and-updates) explains which change needs which call. See the [Settings reference](/docs/reference/settings) for every option.
 
 ## Events
 
@@ -59,7 +79,7 @@ Subscribe with `.on(handler)` and unsubscribe with `.off(handler)`:
 import * as alphaTab from '@coderline/alphatab';
 
 const element = document.getElementById('alphaTab');
-const api = new alphaTab.AlphaTabApi(element);
+const api = new alphaTab.AlphaTabApi(element, {});
 
 api.scoreLoaded.on(score => {
     console.log('Score loaded:', score.title);
@@ -80,7 +100,7 @@ Call methods on the API object to drive alphaTab — load a score, jump to a bar
 import * as alphaTab from '@coderline/alphatab';
 
 const element = document.getElementById('alphaTab');
-const api = new alphaTab.AlphaTabApi(element);
+const api = new alphaTab.AlphaTabApi(element, {});
 
 api.tex('\\title "Hello alphaTab" . 1.1*4');
 api.playPause();

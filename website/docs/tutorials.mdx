@@ -1,25 +1,57 @@
 ---
-title: Introduction
-description: Step-by-step tutorials that build a music sheet viewer and player with alphaTab on the web, in .NET and on Android.
+title: Start here
+description: Learning paths through alphaTab by goal — a music sheet player, rendering without a UI, writing alphaTex and building scores in code — with what to know first and how long each takes.
+keywords:
+  - alphaTab
+  - tutorial
+  - learning path
+  - getting started
+  - player
+  - headless
+  - alphaTex
 ---
 
-The tutorials build a small application which displays and plays music sheets, one for each platform.
-A similar version of the result can be seen on the [homepage of alphaTab](/).
+Pick the path that matches what you want to build. Each path names what to know first and roughly how long it takes. None of them needs prior knowledge of alphaTab or of reading music.
 
-* [Web](/docs/tutorial-web/introduction): a player component for a web page.
-* [.NET](/docs/tutorial-net/introduction): a cross-platform desktop app with Avalonia, which runs on Windows, Linux and macOS.
-  The concepts apply to the WPF, WinForms and .NET MAUI controls as well.
-* [Android](/docs/tutorial-android/introduction): an app with Jetpack Compose.
+## Show and play music sheets in an app {#player}
 
-Each tutorial starts with a basic viewer that loads a file and extends it step by step with:
+[Build a music sheet player](tutorial/player/what-you-build): an app that opens a music file, displays it, lets the user choose tracks, zoom and change the layout, and plays the song with a cursor, a count-in, a metronome and looping. It is one tutorial with a platform switch at the top of every page: Web, .NET with Avalonia, or Android with Jetpack Compose.
 
-- a track selector,
-- controls for the display and the playback,
-- the player.
+This path is for developers who integrate alphaTab into a web page, a desktop app or an Android app. Know the basics of your platform first:
 
-The tutorials need no prior knowledge of alphaTab, but of the platform you develop for.
-alphaTab is an SDK: it is up to you to design how your application looks and behaves.
-The tutorials teach the steps to configure alphaTab and to interact with it.
+- Web: HTML, CSS, JavaScript modules and npm. [MDN Learn web development](https://developer.mozilla.org/docs/Learn_web_development) covers them.
+- .NET: C#, XAML and data binding. [Microsoft Learn](https://learn.microsoft.com/dotnet/csharp/) and the [Avalonia documentation](https://docs.avaloniaui.net/) cover them.
+- Android: Kotlin and Jetpack Compose (composable functions, state, `Scaffold`). The [Compose tutorial](https://developer.android.com/develop/ui/compose/tutorial) covers them.
 
-<img src="/img/tutorial-net/result.png" className="thumbnail" />
-<img src="/img/tutorial-web/result.png" className="thumbnail" />
+The eight steps take about two to three hours.
+
+## Render images and files on a server or the command line {#headless}
+
+[Render scores without a UI](tutorial/headless/introduction): a console program that loads a music file, prints its details, renders it as SVG and PNG, and writes one image per track. The platform switch offers Node.js, a .NET console app and the JVM.
+
+This path is for developers who generate previews, thumbnails or printable files in a backend, a build step or a command-line tool. Know first how to build and run a console program on your platform:
+
+- Node.js: JavaScript modules and npm. The [Node.js learning pages](https://nodejs.org/en/learn) cover them.
+- .NET: C# and the `dotnet` command line. [Microsoft Learn](https://learn.microsoft.com/dotnet/csharp/) covers them.
+- JVM: Kotlin and Gradle. The [Kotlin documentation](https://kotlinlang.org/docs/getting-started.html) covers them.
+
+The tutorial takes about one hour.
+
+## Write music as text {#alphatex}
+
+[Write music in alphaTex](tutorial/alphatex/introduction): alphaTex, the text format of alphaTab, from the first notes to rhythms, bars, chords, a second track with tablature, and effects. Every example runs on the page, so you edit the text and see and hear the result at once.
+
+This path is for anyone who writes music sheets by hand, generates them as text from code, or builds an editor on top of alphaTab. You need to know nothing beyond using a browser. The tutorial explains the music it uses; the [glossary](glossary) covers the rest. The tutorial takes about one hour.
+
+## Generate or change scores in code {#model}
+
+Two feature pages teach the data model in code. [Programmatic score construction](features/extend/programmatic-score-construction) builds a score from the model classes without a file. [Traversing and mutating the model](features/extend/traversing-and-mutating-the-model) walks through a loaded score and changes it before alphaTab draws it.
+
+This path is for developers who convert another format into alphaTab, generate exercises, or analyse and edit loaded songs. Know the [data model](how-alphatab-works#data-model) and the difference between a [model staff and a visual staff](how-alphatab-works#model-staff-vs-visual-staff) first. The player tutorial up to its step [Choose tracks](tutorial/player/choose-tracks) shows the model in a running app.
+
+Both pages take about 30 minutes.
+
+## Before you start {#before-you-start}
+
+- [How alphaTab works](how-alphatab-works) explains the ideas every path builds on: the API object, settings, the order of events, the data model and playback. Read it first, or keep it open next to a tutorial; the tutorials link to its sections.
+- The [glossary](glossary) explains music terms such as bar, beat, tablature and SoundFont for developers who do not read music, and names the alphaTab type behind each one.
