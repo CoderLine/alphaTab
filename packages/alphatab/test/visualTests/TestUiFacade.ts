@@ -273,13 +273,14 @@ export class TestUiFacade implements IUiFacade<unknown> {
     public getOffset(scrollContainer: IContainer | null, container: IContainer): Bounds {
         const element = container as TestUiContainer;
 
+        // the positions of these containers stay the same while scrolling: the offset within the
+        // scrolled content is the distance to the scroll container
         let top: number = element.top;
         let left: number = element.left;
         if (scrollContainer) {
-            const scrollElement = scrollContainer as TestUiContainer;
             const scrollElementOffset = this.getOffset(null, scrollContainer);
-            top = top + scrollElement.scrollTop - scrollElementOffset.y;
-            left = left + scrollElement.scrollLeft - scrollElementOffset.x;
+            top = top - scrollElementOffset.y;
+            left = left - scrollElementOffset.x;
         }
 
         const b = new Bounds();

@@ -1,0 +1,189 @@
+import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
+import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
+import { Settings } from '@coderline/alphatab/Settings';
+import type {
+    ExternalMediaSynthOutput,
+    IExternalMediaHandler,
+    IExternalMediaSynthOutput
+} from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
+import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import { TestUiFacade } from 'test/visualTests/TestUiFacade';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Which updates move the scroll container of the API: renders keep the scroll position unless
+ * the song plays.
+ */
+describe('AlphaTabApiScrollTests', () => {
+    /** Four bars at 120 BPM (2000 ms per bar) below a title. */
+    const tex = '\\title "Song Title" \\tempo 120 . C4.4*4 | D4.4*4 | E4.4*4 | F4.4*4';
+
+    async function createApi(configure: (settings: Settings) => void): Promise<AlphaTabApiBase<unknown>> {
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = PlayerMode.EnabledExternalMedia;
+        settings.player.enableCursor = true;
+        settings.display.barsPerRow = 1;
+        configure(settings);
+
+        const facade = new TestUiFacade();
+        facade.rootContainer.width = 800;
+        facade.rootContainer.height = 300;
+        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const rendered = Promise.withResolvers<boolean>();
+        api.postRenderFinished.on(() => rendered.resolve(true));
+        api.error.on(e => rendered.reject(e));
+        api.renderScore(ScoreLoader.loadAlphaTex(tex, settings), [0]);
+        await rendered.promise;
+        await cursorUpdated(api);
+        return api;
+    }
+
+    /** Waits for the cursor updates the API queued in the UI thread. */
+    async function cursorUpdated(api: AlphaTabApiBase<unknown>): Promise<void> {
+        for (let i = 0; i < 3; i++) {
+            const invoked = Promise.withResolvers<boolean>();
+            api.uiFacade.beginInvoke(() => invoked.resolve(true));
+            await invoked.promise;
+        }
+    }
+
+    async function rerender(api: AlphaTabApiBase<unknown>): Promise<void> {
+        const rendered = Promise.withResolvers<boolean>();
+        const unsubscribeRender = api.postRenderFinished.on(() => rendered.resolve(true));
+        const unsubscribeError = api.error.on(e => rendered.reject(e));
+        try {
+            api.render();
+            await rendered.promise;
+        } finally {
+            unsubscribeRender();
+            unsubscribeError();
+        }
+        await cursorUpdated(api);
+    }
+
+    function attachMedia(api: AlphaTabApiBase<unknown>): ScrollTestMediaHandler {
+        const output = api.player!.output as ExternalMediaSynthOutput;
+        const handler = new ScrollTestMediaHandler(output);
+        output.handler = handler;
+        return handler;
+    }
+
+    function systemY(api: AlphaTabApiBase<unknown>, barIndex: number): number {
+        return api.boundsLookup!.findMasterBarByIndex(barIndex)!.realBounds.y;
+    }
+
+    async function testLoadKeepsTheBeginningInView(layoutMode: LayoutMode, scrollMode: ScrollMode): Promise<void> {
+        const api = await createApi(s => {
+            s.display.layoutMode = layoutMode;
+            s.player.scrollMode = scrollMode;
+        });
+        const scroll = api.uiFacade.getScrollContainer();
+
+        expect(scroll.scrollTop).toBe(0);
+        expect(scroll.scrollLeft).toBe(0);
+
+        api.destroy();
+    }
+
+    async function testRenderWhilePausedKeepsTheScrollPosition(
+        layoutMode: LayoutMode,
+        scrollMode: ScrollMode
+    ): Promise<void> {
+        const api = await createApi(s => {
+            s.display.layoutMode = layoutMode;
+            s.player.scrollMode = scrollMode;
+        });
+        attachMedia(api);
+        api.tickPosition = 3 * 3840;
+        await cursorUpdated(api);
+
+        const scroll = api.uiFacade.getScrollContainer();
+        scroll.scrollTop = 17;
+        scroll.scrollLeft = 23;
+
+        await rerender(api);
+
+        expect(scroll.scrollTop).toBe(17);
+        expect(scroll.scrollLeft).toBe(23);
+
+        api.destroy();
+    }
+
+    it('load-keeps-the-beginning-in-view-page-continuous', () =>
+        testLoadKeepsTheBeginningInView(LayoutMode.Page, ScrollMode.Continuous));
+    it('load-keeps-the-beginning-in-view-page-offscreen', () =>
+        testLoadKeepsTheBeginningInView(LayoutMode.Page, ScrollMode.OffScreen));
+    it('load-keeps-the-beginning-in-view-page-smooth', () =>
+        testLoadKeepsTheBeginningInView(LayoutMode.Page, ScrollMode.Smooth));
+    it('load-keeps-the-beginning-in-view-horizontal-continuous', () =>
+        testLoadKeepsTheBeginningInView(LayoutMode.Horizontal, ScrollMode.Continuous));
+    it('load-keeps-the-beginning-in-view-horizontal-offscreen', () =>
+        testLoadKeepsTheBeginningInView(LayoutMode.Horizontal, ScrollMode.OffScreen));
+    it('load-keeps-the-beginning-in-view-horizontal-smooth', () =>
+        testLoadKeepsTheBeginningInView(LayoutMode.Horizontal, ScrollMode.Smooth));
+
+    it('render-while-paused-keeps-the-scroll-position-page-continuous', () =>
+        testRenderWhilePausedKeepsTheScrollPosition(LayoutMode.Page, ScrollMode.Continuous));
+    it('render-while-paused-keeps-the-scroll-position-page-offscreen', () =>
+        testRenderWhilePausedKeepsTheScrollPosition(LayoutMode.Page, ScrollMode.OffScreen));
+    it('render-while-paused-keeps-the-scroll-position-page-smooth', () =>
+        testRenderWhilePausedKeepsTheScrollPosition(LayoutMode.Page, ScrollMode.Smooth));
+    it('render-while-paused-keeps-the-scroll-position-horizontal-continuous', () =>
+        testRenderWhilePausedKeepsTheScrollPosition(LayoutMode.Horizontal, ScrollMode.Continuous));
+    it('render-while-paused-keeps-the-scroll-position-horizontal-offscreen', () =>
+        testRenderWhilePausedKeepsTheScrollPosition(LayoutMode.Horizontal, ScrollMode.OffScreen));
+    it('render-while-paused-keeps-the-scroll-position-horizontal-smooth', () =>
+        testRenderWhilePausedKeepsTheScrollPosition(LayoutMode.Horizontal, ScrollMode.Smooth));
+
+    it('render-while-playing-follows-the-cursor', async () => {
+        const api = await createApi(s => {
+            s.player.scrollMode = ScrollMode.Continuous;
+        });
+        const media = attachMedia(api);
+        api.play();
+        // bar 3 plays from 4000 ms to 6000 ms
+        media.report(5000);
+        await cursorUpdated(api);
+        expect(api.playerState).toBe(PlayerState.Playing);
+
+        const scroll = api.uiFacade.getScrollContainer();
+        expect(scroll.scrollTop).toBe(systemY(api, 2));
+        expect(systemY(api, 2)).toBeGreaterThan(0);
+
+        api.settings.display.barsPerRow = 2;
+        api.updateSettings();
+        await rerender(api);
+
+        // bar 3 starts the second system of the new layout
+        expect(systemY(api, 2)).toBe(systemY(api, 3));
+        expect(scroll.scrollTop).toBe(systemY(api, 2));
+
+        api.destroy();
+    });
+});
+
+/**
+ * An external media whose time moves only when the test reports one.
+ * @internal
+ */
+class ScrollTestMediaHandler implements IExternalMediaHandler {
+    private readonly _output: IExternalMediaSynthOutput;
+    public backingTrackDuration: number = 8000;
+    public playbackRate: number = 1;
+    public masterVolume: number = 1;
+
+    public constructor(output: IExternalMediaSynthOutput) {
+        this._output = output;
+    }
+
+    public report(time: number): void {
+        this._output.updatePosition(time);
+    }
+
+    public seekTo(_time: number): void {}
+    public play(): void {}
+    public pause(): void {}
+}

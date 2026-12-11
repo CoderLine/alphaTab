@@ -26,7 +26,7 @@ Keeping the active bar centered inside a container whose height changes with the
 - The scroll target is not a DOM element — a virtualized list, a canvas overlay, an external component.
 - The layout scrolls in a way alphaTab does not model — paged pagination, snap points, an animation library.
 
-`IScrollHandler` has two methods. `forceScrollTo(beatBounds)` is invoked when alphaTab needs an instant scroll (`scrollToCursor()`, seek). `onBeatCursorUpdating(...)` fires each time the beat cursor advances and passes the current bar bounds and the cursor's raw motion parameters. Both receive `beatBounds.barBounds.masterBarBounds.realBounds` — the pixel rectangle of the bar in the render target — which is enough to compute any container-relative target.
+`IScrollHandler` has two methods. `forceScrollTo(beatBounds)` is invoked when alphaTab needs an instant scroll (`scrollToCursor()`, pausing). `onBeatCursorUpdating(...)` fires each time the beat cursor advances during playback, also after a seek or a re-layout while the song plays, and passes the current bar bounds and the cursor's raw motion parameters. Both receive `beatBounds.barBounds.masterBarBounds.realBounds` — the pixel rectangle of the bar in the render target — which is enough to compute any container-relative target.
 
 Setting `customScrollHandler` replaces alphaTab's default handler for the running session. Set it back to `undefined` to restore the built-in behavior.
 
