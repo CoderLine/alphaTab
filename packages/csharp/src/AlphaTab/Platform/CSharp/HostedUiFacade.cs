@@ -58,8 +58,13 @@ public class HostedUiFacade<TSettings> : ManagedUiFacade<TSettings>
     /// <summary>The models and the host attachment of the engine, used by the controls displaying it.</summary>
     public AlphaTabSurface Surface { get; }
 
-    /// <summary>The observable state of the engine, created on first use.</summary>
-    public AlphaTabState State => _state ??= AlphaTabState.Create(Api);
+    /// <summary>
+    /// The observable state of the engine. It follows the events of the engine before every handler the
+    /// app registers, so handlers read the state of the event they handle.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No engine was created with this facade yet.</exception>
+    public AlphaTabState State => _state ??
+                                  throw new InvalidOperationException("The facade has no engine yet.");
 
     /// <inheritdoc />
     public override IContainer RootContainer => Surface.RootContainer;
@@ -93,6 +98,7 @@ public class HostedUiFacade<TSettings> : ManagedUiFacade<TSettings>
 
         InitializeApi(api);
         api.Settings = resolved;
+        _state = AlphaTabState.Create(api);
         Surface.RenderSurface.RequestRender = id => api.Renderer.RenderResult(id);
         Surface.DensityChanged = () =>
         {
@@ -237,7 +243,6 @@ public class HostedUiFacade<TSettings> : ManagedUiFacade<TSettings>
     /// <inheritdoc />
     public override void InitialRender()
     {
-        _ = State;
         Api.Renderer.PreRender.On(_ => Surface.RenderSurface.Clear());
         RootContainerBecameVisible.On(() =>
         {

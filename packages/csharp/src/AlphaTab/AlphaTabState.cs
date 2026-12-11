@@ -46,7 +46,10 @@ public sealed class AlphaTabState : INotifyPropertyChanged, IDisposable
         _commands = new[] { play, pause, playPause, stop };
     }
 
-    /// <summary>Creates the state of <paramref name="api"/>; call on the UI thread after the engine is constructed.</summary>
+    /// <summary>
+    /// Creates the state of <paramref name="api"/> while its facade initializes, on the UI thread: the state
+    /// subscribes to the events of the engine before anyone else can.
+    /// </summary>
     internal static AlphaTabState Create<TSettings>(AlphaTabApiBase<TSettings> api)
     {
         var state = new AlphaTabState(new Engine<TSettings>(api));

@@ -769,6 +769,45 @@ public class HostedUiFacadeTests
 public class AlphaTabStateTests
 {
     [TestMethod]
+    public void HandlersOfTheAppReadTheStateOfTheEventTheyHandle()
+    {
+        Environment.HighDpiFactor = 1;
+        var loop = new NativeSynthTestLoop();
+        var facade = new HostedUiFacade<Settings>(s => s, new RecordingImageAdapter(), loop.Post);
+        var settings = new Settings();
+        settings.Core.Engine = "svg";
+        settings.Core.UseWorkers = false;
+        settings.Player.PlayerMode = PlayerMode.Disabled;
+        var api = new AlphaTabApiBase<Settings>(facade, settings);
+        try
+        {
+            var seenScores = new List<(Score Loaded, Score? State)>();
+            var seenErrors = new List<(Exception Raised, Exception? State)>();
+            api.ScoreLoaded.On(score => seenScores.Add((score, facade.State.Score)));
+            api.Error.On(e => seenErrors.Add((e, facade.State.Error)));
+            loop.RunFor(20);
+
+            api.Tex("\\title \"First\" . C4.4 D4.4 E4.4 F4.4");
+            api.Load(new byte[] { 1, 2, 3 });
+            api.Tex("\\title \"Second\" . C4.4 D4.4 E4.4 F4.4");
+
+            Assert.AreEqual(2, seenScores.Count);
+            foreach (var (loaded, state) in seenScores)
+            {
+                Assert.AreSame(loaded, state, $"the state of the handler of {loaded.Title}");
+            }
+
+            Assert.AreEqual(1, seenErrors.Count);
+            Assert.AreSame(seenErrors[0].Raised, seenErrors[0].State);
+        }
+        finally
+        {
+            api.Destroy();
+            loop.RunFor(50);
+        }
+    }
+
+    [TestMethod]
     public void ReadinessFollowsThePlayerAndEnablesTheCommands()
     {
         Environment.HighDpiFactor = 1;

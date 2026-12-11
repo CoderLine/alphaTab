@@ -380,6 +380,8 @@ export class AlphaTabApiBase<TSettings> {
             return this._player.loadedMidiInfo ?? null;
         });
 
+        // before initialize: UI facades can subscribe to every event, the player events of the wrapper included
+        this._setupPlayerWrapper();
         uiFacade.initialize(this, settings);
         Logger.logLevel = this.settings.core.logLevel;
 
@@ -433,7 +435,6 @@ export class AlphaTabApiBase<TSettings> {
             this._appendRenderResult(r, true);
         });
         this._renderer.error.on(this.onError.bind(this));
-        this._setupPlayerWrapper();
         if (this.settings.player.playerMode !== PlayerMode.Disabled) {
             this._setupOrDestroyPlayer();
         }

@@ -35,4 +35,29 @@ public class XamlTests
             engine.Destroy();
         });
     }
+
+    [TestMethod]
+    public void ATrackSelectedInScoreLoadedStaysSelectedInTheListOfTheNextSong()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var engine = new AlphaTabApi(SilentSettings());
+            var viewModel = new TrackListViewModel(engine);
+            var window = new TrackListWindow { DataContext = viewModel };
+            window.Show();
+            HeadlessSession.PumpFor(50);
+
+            foreach (var title in new[] { "First", "Second" })
+            {
+                engine.Tex($"\\title \"{title}\" . \\track \"A\" C4.4 | \\track \"B\" D4.4");
+                HeadlessSession.PumpFor(50);
+                var first = engine.Score!.Tracks[0];
+                Assert.AreSame(first, viewModel.SelectedTrack, $"the selection of the view model ({title})");
+                Assert.AreSame(first, window.Tracks.SelectedItem, $"the selection of the list ({title})");
+            }
+
+            window.Close();
+            engine.Destroy();
+        });
+    }
 }
