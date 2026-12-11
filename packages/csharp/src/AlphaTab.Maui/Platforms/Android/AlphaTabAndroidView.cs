@@ -252,6 +252,8 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         }
 
         canvas.Save();
+        // the render area extends beyond the viewport, and MAUI layouts do not clip their children
+        canvas.ClipRect(ScrollX, ScrollY, ScrollX + Width, ScrollY + Height);
         canvas.Translate(PaddingLeft, PaddingTop);
 
         // the cursors lie below the notation, which stays crisp on top of the translucent fills

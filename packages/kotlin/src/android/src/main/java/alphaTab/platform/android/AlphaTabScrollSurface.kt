@@ -234,6 +234,8 @@ internal class AlphaTabScrollSurface(context: Context) : View(context), NestedSc
             return
         }
         canvas.save()
+        // the render area extends beyond the viewport, and not every parent clips its children
+        canvas.clipRect(scrollX, scrollY, scrollX + width, scrollY + height)
         canvas.translate(paddingLeft.toFloat(), paddingTop.toFloat())
 
         surface.renderSurface.forEachVisibleBitmap { bitmap, bounds ->

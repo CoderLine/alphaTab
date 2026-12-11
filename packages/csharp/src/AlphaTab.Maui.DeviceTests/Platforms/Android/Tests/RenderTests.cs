@@ -90,6 +90,48 @@ public class RenderTests
     }
 
     [TestMethod]
+    public async Task DrawsOnlyWithinItsBounds()
+    {
+        var view = NewView(200);
+        await Ui.Show(view);
+        var api = await Ui.Run(() => view.Api!);
+        await WaitForLayout(view, api);
+        await Ui.Run(() =>
+        {
+            var platformView = Ui.PlatformView(view);
+            platformView.ScrollTo(0, platformView.Height);
+        });
+        await Ui.WaitFor(() => api, () => VisibleBounds(api).Any(b => b.Top < Ui.PlatformView(view).ScrollY),
+            "rendered partials above the viewport");
+
+        var outside = await Ui.Run(() =>
+        {
+            var platformView = Ui.PlatformView(view);
+            var width = platformView.Width;
+            var height = platformView.Height;
+            using var bitmap = Bitmap.CreateBitmap(width, height * 3, Bitmap.Config.Argb8888!)!;
+            using var canvas = new Canvas(bitmap);
+            // as a parent without clipping, like the MAUI layouts, draws the view: one view height down, shifted by its scroll offsets
+            canvas.Translate(-platformView.ScrollX, height - platformView.ScrollY);
+            platformView.Draw(canvas);
+            var pixels = new int[bitmap.Width * bitmap.Height];
+            bitmap.GetPixels(pixels, 0, bitmap.Width, 0, 0, bitmap.Width, bitmap.Height);
+            var count = 0;
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var y = i / width;
+                if ((y < height || y >= height * 2) && (uint)pixels[i] >> 24 != 0)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        });
+        Assert.AreEqual(0, outside, "pixels painted outside the bounds of the view");
+    }
+
+    [TestMethod]
     public async Task ScrollingRequestsAndEvictsPartials()
     {
         var view = NewView(200);
