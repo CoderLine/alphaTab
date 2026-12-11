@@ -27,13 +27,17 @@ kotlin {
 
 android {
     namespace = "${project.group}.compose"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         aarMetadata {
-            minCompileSdk = 37
+            minCompileSdk {
+                version = release(37) { minorApiLevel = 1 }
+            }
         }
     }
 

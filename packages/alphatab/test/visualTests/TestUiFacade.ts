@@ -149,7 +149,15 @@ export class TestUiFacade implements IUiFacade<unknown> {
 
     public stopScrolling(_scrollElement: IContainer): void {}
 
-    public setCanvasOverflow(_canvasElement: IContainer, _overflow: number, _isVertical: boolean): void {}
+    /** The overflow of the last {@link setCanvasOverflow} call, -1 before the first call. */
+    public canvasOverflow: number = -1;
+    /** The axis of the last {@link setCanvasOverflow} call. */
+    public canvasOverflowIsVertical: boolean = false;
+
+    public setCanvasOverflow(_canvasElement: IContainer, overflow: number, isVertical: boolean): void {
+        this.canvasOverflow = overflow;
+        this.canvasOverflowIsVertical = isVertical;
+    }
 
     public initialize(api: AlphaTabApiBase<unknown>, raw: unknown): void {
         this._api = api;
@@ -273,13 +281,14 @@ export class TestUiFacade implements IUiFacade<unknown> {
     public getOffset(scrollContainer: IContainer | null, container: IContainer): Bounds {
         const element = container as TestUiContainer;
 
+        // the positions of these containers stay the same while scrolling: the offset within the
+        // scrolled content is the distance to the scroll container
         let top: number = element.top;
         let left: number = element.left;
         if (scrollContainer) {
-            const scrollElement = scrollContainer as TestUiContainer;
             const scrollElementOffset = this.getOffset(null, scrollContainer);
-            top = top + scrollElement.scrollTop - scrollElementOffset.y;
-            left = left + scrollElement.scrollLeft - scrollElementOffset.x;
+            top = top - scrollElementOffset.y;
+            left = left - scrollElementOffset.x;
         }
 
         const b = new Bounds();

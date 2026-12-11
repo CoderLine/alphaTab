@@ -1,11 +1,10 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
 import type { Class, VariableDeclaration } from '@oxc-project/types';
 import MagicString from 'magic-string';
 import { parseAst } from 'rolldown/parseAst';
-import type { OutputOptions } from 'rollup';
-import { defineConfig, type LibraryOptions, type Plugin } from 'vite';
-import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { defineConfig, type LibraryOptions, type Plugin, type Rollup } from 'vite';
 import { addDts, defaultBuildUserConfig, esm, umd } from '../tooling/src/vite';
 import { stripTracePlugin } from '../tooling/src/vite.plugin.strip-trace';
 
@@ -99,6 +98,26 @@ const keepImportMetaUrlReferencesPlugin = (): Plugin => ({
     }
 });
 
+// The files of each source directory land flat in the target directory of the output.
+const copyFilesPlugin = (targets: { src: string; dest: string }[]): Plugin => ({
+    name: 'copy-files',
+    apply: 'build',
+    generateBundle() {
+        for (const { src, dest } of targets) {
+            const sourceDir = path.resolve(__dirname, src);
+            for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+                if (entry.isFile()) {
+                    this.emitFile({
+                        type: 'asset',
+                        fileName: `${dest}/${entry.name}`,
+                        source: fs.readFileSync(path.join(sourceDir, entry.name))
+                    });
+                }
+            }
+        }
+    }
+});
+
 export default defineConfig(({ mode, command }) => {
     const config = defaultBuildUserConfig(__dirname);
     if (command === 'build') {
@@ -113,14 +132,10 @@ export default defineConfig(({ mode, command }) => {
         config.plugins!.push(keepImportMetaUrlReferencesPlugin());
     }
     config.plugins!.push(
-        viteStaticCopy({
-            // `stripBase` flattens so files land directly under `font/` and
-            // `soundfont/` instead of preserving the `font/bravura/` prefix.
-            targets: [
-                { src: 'font/bravura/*', dest: 'font/', rename: { stripBase: true } },
-                { src: 'font/sonivox/*', dest: 'soundfont/', rename: { stripBase: true } }
-            ]
-        })
+        copyFilesPlugin([
+            { src: 'font/bravura', dest: 'font' },
+            { src: 'font/sonivox', dest: 'soundfont' }
+        ])
     );
 
     const lib = config.build!.lib! as LibraryOptions;
@@ -141,7 +156,7 @@ export default defineConfig(({ mode, command }) => {
 
             (config.build!.rollupOptions!.external as string[]).push('@coderline/alphatab/alphaTab.core');
 
-            for (const output of config.build!.rollupOptions!.output as OutputOptions[]) {
+            for (const output of config.build!.rollupOptions!.output as Rollup.OutputOptions[]) {
                 const isMin = (output.entryFileNames as string).includes('.min');
                 (output.plugins as Plugin[]).push(
                     adjustScriptPathsPlugin(isMin),

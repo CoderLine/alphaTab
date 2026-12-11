@@ -214,6 +214,7 @@ Defined in `packages/alphasynth/src/core/SynthConstants.ts`:
 | `MidiChannelsPerPort` | 16 | MIDI channels per port (fixed by MIDI spec) |
 | `MinPlaybackSpeed` | 0.125 | Lower clamp for `SynthPlayer.playbackSpeed` (1/8× tempo) |
 | `MaxPlaybackSpeed` | 8.0 | Upper clamp for `SynthPlayer.playbackSpeed` (8× tempo) |
+| `OutputGain` | 0.25 | Linear gain of the mix at unity master volume, the reference level (see Output Level) |
 
 ---
 
@@ -285,7 +286,7 @@ alphasynth2 exposes a pull-based chunked offline audio exporter that coexists wi
 
 **Layer 1 — `AudioExporterCore` (sync).** Wraps a dedicated `Synthesizer` + `MidiSequencer` with no shared state against the live-playback instance. Lifecycle: `loadSoundBanks(buffers)` → `loadMidi(events, tempoMap, timeSigMap, ticksPerBeat, durationTicks)` → `applyOptions()` → `render(samplesRequested): AudioExportChunk | null` (loops to `null`) → `destroy()`. Block size matches the synthesizer's internal `ControlBlockSize` (64 samples) for sample-accurate event dispatch. `applyOptions()` computes the playback-range sample boundary once so the render loop does not re-evaluate the range per block. `WavExporter` iterates this core into `WavWriter`; the offline WAV renderer and the worker-dispatched exporter share one render path.
 
-**Layer 2 — `SynthWorkerHandler` dispatch.** A `Map<number, AudioExporterCore>` keyed by `exporterId` holds one isolated core per concurrent export. Three handlers — `_handleExporterCreate`, `_handleExporterRender`, `_handleExporterDispose` — respond to `alphasynth.exporter.{create,render,dispose}` messages with `alphasynth.exporter.{created,rendered,error}` replies. try/catch wraps every entry so malformed requests become `exporter.error` replies rather than a dead worker. Per-reply render is capped at `_exporterMaxMillisecondsPerReply = 1000` ms; a longer request is sub-chunked internally and produces several `rendered` replies so concurrent live playback is not starved.
+**Layer 2 — `SynthWorkerHandler` dispatch.** A `Map<number, AudioExporterCore>` keyed by `exporterId` holds one isolated core per concurrent export. Three handlers — `_handleExporterCreate`, `_handleExporterRender`, `_handleExporterDispose` — respond to `alphasynth.exporter.{create,render,dispose}` messages with `alphasynth.exporter.{created,rendered,error}` replies. try/catch wraps every entry so malformed requests become `exporter.error` replies rather than a dead worker. Each render request produces one `rendered` reply with the requested length (or the rest of the song); the request length bounds how long one render keeps the worker busy, so a caller that plays live at the same time requests short chunks.
 
 **Layer 3 — `AudioExporter` Promise facade (`@async`).** Main-thread class with `render(milliseconds): Promise<AudioExportChunk | null>` and `destroy(): void`. A second `render` while the first is in flight rejects with `Error('render already in progress')`. An `exporter.error` reply rejects the in-flight Promise; if no render is pending when the error arrives it is stored and the next `render` call rejects with it. No `async`/`await` keywords — Promises are constructed explicitly so the transpiler emits Kotlin `suspend fun` / C# `Task`-returning methods (alphaTab precedent; the `@async` TSDoc tag flags Promise-returning methods for the transpiler).
 
@@ -554,7 +555,7 @@ for each 64-sample block:
     voice.processBlock()        ← updateParameters (control rate), then the stages below
     if voice is done → return to pool
   sanitize send buses, effects chain processes scratch L/R
-  interleave scratch into output buffer, applying master-gain ramp sample-by-sample
+  interleave scratch into output buffer × OutputGain × master volume, applying master-gain ramp sample-by-sample
 ```
 
 #### Master-Gain Ramp
@@ -574,7 +575,7 @@ The ramp is used by `SynthWorkerHandler` in several `GenerationPhase` transition
 
 **Play**: snap to 1.0 immediately (duration 0).
 
-The fast path (gain = 1.0, no ramp in progress) has no overhead — the inner loop is unchanged.
+Without a ramp in progress the block is multiplied by one constant gain (output gain × master volume × ramp level).
 
 ### Voice DSP (`Voice.processBlock`)
 
@@ -872,6 +873,10 @@ Because `resetForSeek` wipes channel CCs back to GM defaults, any CC/program/pit
 
 Note events and metronome clicks are skipped during replay to avoid audible artefacts. Without this replay, pausing and resuming a MIDI file that sets CCs at tick 0 (e.g. `CC7=72` on a channel) would lose those values and play ~5.8 dB louder on resume.
 
+### Output Level
+
+Voices follow the SF2 levels: a voice at 0 cB total attenuation plays its sample at the sample's full scale (§8.1.3 gen 48), with the default modulators of §8.4 for velocity, CC7 and CC11 and the equal-power pan. A song sums many such voices plus the effect returns, so the interleave step scales the whole mix by `SynthConstants.OutputGain` = 0.25 (−12 dB) before the master volume. This gain is the reference level: a master volume of 1.0 (100 %) plays the mix at it, and the master volume scales it linearly. The value is chosen for the loudness a player is expected to have without a limiter: a typical multi-track song plays at about −23 LUFS (EBU R128), and the densest songs measured stay 2.5 dB below full scale. Measured with sonivox.sf2 at master volume 1.0 (integrated loudness, sample peak): canon.gp5 (9 tracks) −22.6 LUFS / 0.48, nightwish.gp5 −22.4 LUFS / 0.41, fade-to-black.gp4 (10 tracks) −19.5 LUFS / 0.75, full-song.gpx −29.3 LUFS / 0.22, serenade.gp −28.9 LUFS / 0.16; without the output gain these songs reach peaks of 1.93 and 2.99 on canon and fade-to-black. The per-voice path matches FluidSynth at `synth.gain` 1.0 within about 2 dB (measured per track on the same songs, 1.2–2.6 dB below it, of which 1.5 dB is FluidSynth's filter gain, see BiQuad filter), so the output is about as loud as FluidSynth at its default `synth.gain` 0.2. Thresholds on the output (the −80 dBFS tail end of one-shots, the absolute release-end gates of the bench) are output levels and apply after this gain.
+
 ### Master Volume
 
 `Synthesizer.setMasterVolume(volume)` takes the same SysEx Universal Real-Time Master Volume 14-bit value MIDI files send (F0 7F 7F 04 01 LL MM F7). The resulting gain is clamped to `[0, 3.0]` rather than the spec's `[0, 1]` — values above 16383 act as a boost (32766 ≈ 2.0×, 49149 ≈ 3.0×), matching alphaTab's `masterVolume` range. Values above 49149 saturate at 3.0×; negative inputs saturate to silence. The clamp lives in one place (`Synthesizer.setMasterVolume`); the ramp-aware interleave step multiplies the clamped factor in unchanged.
@@ -979,3 +984,9 @@ Pre-allocated pool of `Voice` objects managed via a free-stack for O(1) alloc/fr
   1. Prefer voices in Release phase over Sustain/playing.
   2. Among candidates in the same phase, steal the quietest (highest attenuation centibels).
 - Exclusive class (SF2 §8.1.3 gen 57): on `noteOn`, before any voice of the new note starts, every active voice with the same non-zero exclusive class on the same channel gets `Voice.fastRelease()` (volume release −2000 tc, immediate regardless of minimum note length). Zones of the same key-on never terminate each other; the terminated voices free their slots when the fast release ends.
+
+### Repeated Keys
+
+A note-on for a key that is still held on the same channel releases the earlier voices of that key before the new ones start (`Synthesizer._releaseKey`, the same release as a note-off: the minimum note length applies, and a held sustain or sostenuto pedal keeps them sounding until it is lifted). SF2 does not define this case and MIDI 1.0 leaves it to the receiver. GS does (Roland SC-8850 Owner's Manual, part parameter `40 1x 14` ASSIGN MODE, p. 238): SINGLE silences the earlier note, LIMITED-MULTI continues it "to a certain extent", FULL-MULTI lets it sound for its natural length; the defaults are LIMITED-MULTI for normal parts and SINGLE for the drum part. alphaSynth implements LIMITED-MULTI with the voice's own release as the extent, as FluidSynth does with its default `synth.note-cut` 0 (`fluid_synth_release_voice_on_same_note_LOCAL`), and applies it to drum parts too instead of SINGLE, as FluidSynth does: a repeated cymbal or snare fades out instead of being cut. The ASSIGN MODE SysEx is not parsed.
+
+Without this, notes of the same pitch at the same time on one channel stacked: identical voices started on the same sample add up in phase, so five unison notes (the "Intro" track of `fade-to-black.gp4` writes B3 on five tab strings) played about 14 dB louder than one; FluidSynth plays that track 11.6 dB quieter than the stacked voices did. A note-off still releases every voice of its key, so notes of the same key with different lengths end at the first note-off.

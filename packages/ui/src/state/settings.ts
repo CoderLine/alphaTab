@@ -20,8 +20,8 @@ export interface BaseSettingsOptions {
 
 /**
  * Writes the settings every player starts from into `settings`: the theme colors and fonts, a
- * disabled player (the playback controller enables it), page layout without scrolling, and the
- * cursor and element highlighting.
+ * disabled player (the playback controller enables it), page layout, scrolling that follows the
+ * playing cursor, and the cursor and element highlighting.
  */
 export function applyBaseSettings(settings: Settings, options: BaseSettingsOptions): void {
     if (options.fontDirectory !== undefined) {
@@ -31,7 +31,7 @@ export function applyBaseSettings(settings: Settings, options: BaseSettingsOptio
         settings.player.soundFont = null;
     }
     settings.player.playerMode = alphaTab.PlayerMode.Disabled;
-    settings.player.scrollMode = alphaTab.ScrollMode.Off;
+    settings.player.scrollMode = alphaTab.ScrollMode.Continuous;
     settings.player.enableCursor = true;
     settings.player.enableElementHighlighting = true;
     settings.display.layoutMode = alphaTab.LayoutMode.Page;

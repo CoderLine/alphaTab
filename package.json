@@ -54,9 +54,6 @@
 
         "readme-hero": "node ./scripts/readme-hero/generate.mts"
     },
-    "overrides": {
-        "dompurify": "^3.4.12"
-    },
     "devDependencies": {
         "opentype.js": "^2.0.0",
         "typescript": "7.1.1-rc"

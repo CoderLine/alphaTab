@@ -16,14 +16,22 @@ updates:
       docusaurus:
         patterns:
           - "@docusaurus/*"
+      # majors stay out of the groups and arrive as one PR per package, so a breaking
+      # major cannot hold back the other updates
       production-dependencies:
         dependency-type: "production"
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
       development-dependencies:
         dependency-type: "development"
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "nuget"
     directory: "/packages/csharp/src"

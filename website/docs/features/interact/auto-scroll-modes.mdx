@@ -31,6 +31,8 @@ The scroll style that fits a follow-along viewer is different from what fits a p
 
 The right mode depends on the surface. Continuous suits a follow-along viewer. OffScreen suits practice pages with hand-controlled scrolling. Smooth suits karaoke-style single-line scrolling.
 
+The modes follow the playing cursor. Loading a song, placing the cursor and re-layouts after a resize or a settings change keep the scroll position while the song does not play, so a freshly loaded song shows its beginning with the title.
+
 ## Forcing a scroll manually
 
 `api.scrollToCursor()` scrolls to the current beat immediately, regardless of the mode — useful for a "back to playhead" button or after the reader manually pans away.

@@ -1,5 +1,6 @@
 import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { ISynthesizer } from '@coderline/alphasynth/core/playback/ISynthesizer';
+import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 import type { AudioExportOptions } from '@coderline/alphasynth/player/AudioExportOptions';
 import type { MidiEvent, MidiFile } from '@coderline/alphasynth/player/MidiTypes';
@@ -97,6 +98,9 @@ class EffectsOffHelpers {
         return new Float32Array(left);
     }
 
+    /** Level of the synthesizer's output gain, in dB. */
+    static readonly outputGainDb: number = 20 * Math.log10(SynthConstants.OutputGain);
+
     static tailDbfs(left: Float32Array): number {
         let sum = 0;
         for (let i = EffectsOffHelpers.tailFrom; i < left.length; i++) {
@@ -150,7 +154,7 @@ describe('host effects-off survives MIDI resets (INF-451)', () => {
 
     it('baseline: -1 silences the wet tail without a reset', () => {
         const left = EffectsOffHelpers.render(EffectsOffHelpers.note([], 127, 127, 0), off());
-        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80);
+        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80 + EffectsOffHelpers.outputGainDb);
     });
 
     it('[INF-451] stays off after a GS reset in the MIDI', () => {
@@ -158,7 +162,7 @@ describe('host effects-off survives MIDI resets (INF-451)', () => {
             EffectsOffHelpers.note([{ ticks: 0, type: 'gsReset', channel: 0 }], 127, 127, 0),
             off()
         );
-        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80);
+        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80 + EffectsOffHelpers.outputGainDb);
     });
 
     it('stays off after a GM reset in the MIDI', () => {
@@ -166,7 +170,7 @@ describe('host effects-off survives MIDI resets (INF-451)', () => {
             EffectsOffHelpers.note([{ ticks: 0, type: 'gmReset', channel: 0 }], 127, 127, 0),
             off()
         );
-        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80);
+        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80 + EffectsOffHelpers.outputGainDb);
     });
 
     it('ignores reverb and chorus type SysEx from the MIDI while off', () => {
@@ -182,12 +186,12 @@ describe('host effects-off survives MIDI resets (INF-451)', () => {
             ),
             off()
         );
-        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80);
+        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80 + EffectsOffHelpers.outputGainDb);
     });
 
     it('bypasses the delay send bus when reverb and chorus are off', () => {
         const left = EffectsOffHelpers.render(EffectsOffHelpers.note([], 0, 0, 127), off());
-        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80);
+        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80 + EffectsOffHelpers.outputGainDb);
     });
 
     it('control: with the effects on, the same MIDI has an audible wet tail', () => {
@@ -195,7 +199,7 @@ describe('host effects-off survives MIDI resets (INF-451)', () => {
             EffectsOffHelpers.note([{ ticks: 0, type: 'gsReset', channel: 0 }], 127, 127, 0),
             EffectsOffHelpers.options(4, 0)
         );
-        expect(EffectsOffHelpers.tailDbfs(wet)).toBeGreaterThan(-60);
+        expect(EffectsOffHelpers.tailDbfs(wet)).toBeGreaterThan(-60 + EffectsOffHelpers.outputGainDb);
     });
 
     it('control: the delay bus is audible while the reverb is on', () => {
@@ -237,6 +241,6 @@ describe('WavExporter applies the configurator after the export options (INF-452
             s.setReverbType(-1);
             s.setChorusType(-1);
         });
-        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80);
+        expect(EffectsOffHelpers.tailDbfs(left)).toBeLessThan(-80 + EffectsOffHelpers.outputGainDb);
     });
 });

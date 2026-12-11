@@ -99,12 +99,12 @@ export interface IAlphaSynth {
     logLevel: LogLevel;
 
     /**
-     * Gets or sets the current master volume as percentage. (range: 0.0-3.0, default 1.0)
+     * Gets or sets the current master volume as percentage (1 = 100 %, the reference level of the synthesizer; up to 3.0, default 1.0).
      */
     masterVolume: number;
 
     /**
-     * Gets or sets the metronome volume. (range: 0.0-3.0, default 0.0)
+     * Gets or sets the metronome volume as percentage (1 = 100 %, default 0.0).
      */
     metronomeVolume: number;
 
@@ -145,7 +145,7 @@ export interface IAlphaSynth {
     isLooping: boolean;
 
     /**
-     * Gets or sets volume of the metronome during count-in. (range: 0.0-3.0, default 0.0 - no count in)
+     * Gets or sets volume of the metronome during count-in as percentage (1 = 100 %, default 0.0 - no count in).
      * @since 1.1.0
      */
     countInVolume: number;

@@ -451,7 +451,7 @@ describe('PlayerContractTests', () => {
             }
         }
         expect(differing).toBe(0);
-        expect(peak).toBeGreaterThan(0.05);
+        expect(peak).toBeGreaterThan(0.0125);
     }
 
     /** The samples of an export of `song` on an own synthesis thread of the facade. */

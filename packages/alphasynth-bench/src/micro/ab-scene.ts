@@ -1,4 +1,4 @@
-// One side of an A/B run: the C1 64-voice poly scene (same PRNG/seed/parts as src/anchor) rendered
+// One side of an A/B run: the C1 64-voice poly scene (same PRNG/seed/parts as src/node/scenes.ts) rendered
 // by whatever `@coderline/alphasynth` resolves to from this file's location (main tree or worktree).
 // Modes:
 //   (default)          timing: prints one JSON line {rtfMedian, nsPerVoiceSample, ...}

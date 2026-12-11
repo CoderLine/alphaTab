@@ -5,7 +5,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "clean": "rimraf src/AlphaTab/Generated && rimraf src/AlphaTab.Test/Generated",
+        "clean": "node -e \"for(const d of ['src/AlphaTab/Generated','src/AlphaTab.Test/Generated'])fs.rmSync(d,{recursive:true,force:true})\"",
         "transpile": "tsx scripts/transpile.ts",
         "typecheck": "tsc --noEmit",
         "build": "npm run transpile && cd src && dotnet build -c Release",
@@ -14,7 +14,6 @@
     },
     "devDependencies": {
         "@coderline/alphatab-transpiler": "*",
-        "rimraf": "^6.1.4",
         "typescript": "7.1.1-rc"
     }
 }

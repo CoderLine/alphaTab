@@ -1,3 +1,4 @@
+import { SynthConstants } from '@coderline/alphasynth/core/SynthConstants';
 import { A4VolEnvHelpers } from 'test/core/audit/A4VolEnvHelpers';
 import { describe, expect, it } from 'vitest';
 
@@ -432,17 +433,19 @@ describe('A4 audit — volume envelope DAHDSR (SF2 2.04 §8.1.2 gens 33–40, §
             }
         });
 
-        it('REQ-A4-22 retrigger of a sounding key starts a fresh envelope; the earlier voice keeps sounding (spec-silent)', () => {
+        // SF2 is silent on a retrigger; GS ASSIGN MODE LIMITED-MULTI (SC-8850 OM p.238), the default of normal
+        // parts, continues the earlier note "to a certain extent": its release, as in FluidSynth.
+        it('REQ-A4-22 retrigger of a sounding key starts a fresh envelope and releases the earlier voice', () => {
             const ref = A4VolEnvHelpers.refLevel(A4Expect.Sr);
             const s = A4VolEnvHelpers.synth(A4VolEnvHelpers.dcBank([33, A4VolEnvHelpers.Skip, 34, 0]), A4Expect.Sr);
             s.noteOn(0, 60, 127);
             A4VolEnvHelpers.left(s, 66150);
             s.noteOn(0, 60, 127);
             const out = A4VolEnvHelpers.left(s, 33075);
-            expect(s.activeVoiceCount).toBe(2);
-            // old voice at full level + new attack ramp f → 1 + f
+            expect(s.activeVoiceCount).toBe(1);
+            // the old voice has ended with its 1 ms release, the new attack ramp is at f
             const fractions: Array<number> = [0.25, 0.5, 0.75];
-            const hard: Array<number> = [1.25, 1.5, 1.75];
+            const hard: Array<number> = [0.25, 0.5, 0.75];
             for (let i = 0; i < fractions.length; i++) {
                 const frame = Math.round(fractions[i] * A4Expect.Sr) - 1;
                 expect(Math.abs(out[frame]) / ref).toBeCloseTo(hard[i], 2);
@@ -478,7 +481,7 @@ describe('A4 audit — volume envelope DAHDSR (SF2 2.04 §8.1.2 gens 33–40, §
             const s = A4VolEnvHelpers.synth(bank, A4Expect.Sr);
             s.noteOn(0, 60, 127);
             const before = A4VolEnvHelpers.left(s, 4000);
-            expect(Math.abs(before[3999])).toBeGreaterThan(0.1);
+            expect(Math.abs(before[3999])).toBeGreaterThan(0.1 * SynthConstants.OutputGain);
             s.noteOn(0, 62, 127);
             const after = A4VolEnvHelpers.left(s, Math.round(0.35 * A4Expect.Sr) + 64);
             // FluidSynth (release −2000 tc, fluid_voice.c:1404) and SpessaSynth (−2320 tc) are both silent by 0.35 s.
@@ -502,8 +505,9 @@ describe('A4 audit — volume envelope DAHDSR (SF2 2.04 §8.1.2 gens 33–40, §
             s.noteOn(0, 62, 127);
             const out = A4VolEnvHelpers.left(s, 4000);
             expect(s.activeVoiceCount).toBe(3);
-            expect(Math.abs(out[3999])).toBeGreaterThan(0.1);
-            s.noteOn(1, 60, 127);
+            expect(Math.abs(out[3999])).toBeGreaterThan(0.1 * SynthConstants.OutputGain);
+            // another key of class 1: a retrigger of key 60 would release the earlier voice as a repeated key
+            s.noteOn(1, 59, 127);
             A4VolEnvHelpers.left(s, 1000);
             // The choked voices fade over 0.315 s (−2000 tc) and then free their slots.
             expect(s.activeVoiceCount).toBe(4);

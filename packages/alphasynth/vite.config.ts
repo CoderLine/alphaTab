@@ -1,12 +1,14 @@
 import { resolve } from 'node:path';
-import { transform } from 'esbuild';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, minify, type Plugin } from 'vite';
 
-/** Whole-chunk esbuild minification (whitespace, syntax, local names); `_`-prefixed members stay intact. */
+/** Whole-chunk minification (whitespace, syntax, local names); `_`-prefixed members stay intact. */
 const minifyChunks: Plugin = {
     name: 'alphasynth-minify-chunks',
-    async renderChunk(code) {
-        const result = await transform(code, { minify: true, format: 'esm', target: 'es2022' });
+    async renderChunk(code, chunk) {
+        const result = await minify(chunk.fileName, code, { module: true, compress: { target: 'es2022' } });
+        if (result.errors.length > 0) {
+            this.error(`Minifying ${chunk.fileName} failed: ${result.errors.map(e => e.message).join('\n')}`);
+        }
         return { code: result.code, map: null };
     }
 };
