@@ -141,9 +141,6 @@ export function PlayerProvider({
                 preferences: current.env.playbackPreferences
             }
         });
-        if (playerSettings?.scrollMode !== undefined) {
-            created.setScrollDuringPlayback(false);
-        }
         loaded.current = { file: current.file, tex: current.tex };
         const source = sourceOf(current.file, current.tex);
         if (source) {

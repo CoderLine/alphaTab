@@ -2728,7 +2728,8 @@ export class AlphaTabApiBase<TSettings> {
      * updates the cursors to highlight the beat at the specified tick position
      * @param tick
      * @param stop
-     * @param shouldScroll whether we should scroll to the bar (if scrolling is active)
+     * @param shouldScroll whether we should scroll to the bar also while not playing (if scrolling is active);
+     * updates during playback always scroll.
      */
     private _cursorUpdateTick(
         tick: number,
@@ -4162,7 +4163,7 @@ export class AlphaTabApiBase<TSettings> {
         this._beatVisibilityChecker.bounds = this.boundsLookup;
 
         this._currentBeat = null;
-        this._cursorUpdateTick(this._previousTick, false, 1, true, true);
+        this._cursorUpdateTick(this._previousTick, false, 1, false, true);
         this._refreshSelectionHighlight();
 
         (this.postRenderFinished as EventEmitter).trigger();
