@@ -141,7 +141,8 @@ namespace AlphaTab.Wpf
 
         /// <summary>
         /// The score to display. A new source is loaded and its <see cref="TrackSelection"/> rendered; an
-        /// equal source does nothing, and <c>null</c> keeps the displayed score.
+        /// equal source does nothing, and <c>null</c> keeps the displayed score. Both are applied together
+        /// once the current UI turn ends.
         /// </summary>
         /// <remarks>
         /// In XAML a string is a URI: an absolute <c>file:</c>, <c>http(s):</c> or <c>pack:</c> URI, or a
@@ -504,13 +505,16 @@ namespace AlphaTab.Wpf
                 _engineSubscriptions.Add(() => Dispatcher.ShutdownStarted -= OnOwnerClosed);
             }
 
-            if (Source != null)
+            if (Source == null && Tracks != null)
+            {
+                if (!ControlTracks.AreRendered(api, Tracks))
+                {
+                    RenderTracks();
+                }
+            }
+            else
             {
                 ApplySource();
-            }
-            else if (Tracks != null && !ControlTracks.AreRendered(api, Tracks))
-            {
-                RenderTracks();
             }
 
             Attach();

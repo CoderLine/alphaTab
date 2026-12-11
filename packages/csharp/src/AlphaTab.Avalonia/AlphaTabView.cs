@@ -161,7 +161,8 @@ public class AlphaTabView : TemplatedControl
 
     /// <summary>
     /// The score to display. A new source is loaded, an equal one is ignored, and <c>null</c> keeps the
-    /// displayed score. <c>avares:</c>, <c>file:</c> and <c>http(s):</c> URIs, relative URIs and
+    /// displayed score. The source and <see cref="TrackSelection"/> are applied together once the current
+    /// UI turn ends. <c>avares:</c>, <c>file:</c> and <c>http(s):</c> URIs, relative URIs and
     /// <see cref="AlphaTabSource.Asset"/> paths (resources of the entry assembly) are read on the thread
     /// pool. Errors are reported through the <c>Error</c> event of the engine and <see cref="State"/>.
     /// </summary>

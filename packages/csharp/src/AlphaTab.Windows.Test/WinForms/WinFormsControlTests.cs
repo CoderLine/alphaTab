@@ -272,6 +272,36 @@ public class WinFormsControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
+    public void RecreatedControlsOfAnEngineLoadItsSourceOnce()
+    {
+        var api = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
+        try
+        {
+            var loads = 0;
+            api.ScoreLoaded.On(_ => loads++);
+            var model = ((WinFormsUiFacade)api.UiFacade).Surface.RenderSurface;
+            for (var i = 0; i < 3; i++)
+            {
+                // the engine is attached before the control gets its source, as with bindings resolved one by one
+                var control = new AlphaTabControl { Api = api };
+                var form = Show(control);
+                Ui.PumpFormsFor(100);
+                control.Source = new AlphaTabSource.Tex(TestScores.Tex);
+                Ui.PumpForms(() => model.RenderedResultIds.Count > 0, "rendered partials");
+                form.Dispose();
+                Ui.PumpFormsFor(50);
+            }
+
+            Assert.AreEqual(1, loads);
+        }
+        finally
+        {
+            api.Destroy();
+        }
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
     public void InjectedEngineMovesBetweenHosts()
     {
         var api = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());

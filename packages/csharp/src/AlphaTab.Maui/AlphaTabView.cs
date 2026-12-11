@@ -96,12 +96,12 @@ public class AlphaTabView : View, IAlphaTabView
     private string? _description;
     private Window? _window;
     private bool _isWindowDestroyed;
-    private bool _isSourcePending;
 
     /// <summary>
     /// The score to display: a file URI, an app package file (<see cref="AlphaTabSource.Asset"/>, or a
     /// relative URI in XAML), bytes, alphaTex, a loaded score or a stream. <c>null</c> keeps the score
-    /// loaded through the engine. Errors are reported through <see cref="AlphaTabState.Error"/>.
+    /// loaded through the engine. The source and <see cref="TrackSelection"/> are applied together once
+    /// the current UI turn ends. Errors are reported through <see cref="AlphaTabState.Error"/>.
     /// </summary>
     public AlphaTabSource? Source
     {
@@ -288,28 +288,8 @@ public class AlphaTabView : View, IAlphaTabView
         }
     }
 
-    /// <summary>
-    /// Applies <see cref="Source"/> and <see cref="TrackSelection"/> once the current UI turn ends, so
-    /// properties set together (e.g. in XAML, in any order) reach the engine as one combination.
-    /// </summary>
     private void ApplySource()
     {
-        if (_isSourcePending)
-        {
-            return;
-        }
-
-        var dispatcher = Dispatcher;
-        _isSourcePending = true;
-        if (dispatcher == null || !dispatcher.Dispatch(ApplySourceNow))
-        {
-            ApplySourceNow();
-        }
-    }
-
-    private void ApplySourceNow()
-    {
-        _isSourcePending = false;
         Api?.Facade.ApplySource(Source, TrackSelection);
     }
 

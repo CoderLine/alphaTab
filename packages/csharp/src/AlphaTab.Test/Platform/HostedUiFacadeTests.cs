@@ -564,30 +564,66 @@ public class HostedUiFacadeTests
     private static string MultiTrackTex =>
         "\\track \"A\" C4.4 | \\track \"B\" D4.4 | \\track \"C\" E4.4";
 
+    private void ApplySource(AlphaTabSource? source, TrackSelection tracks)
+    {
+        _facade.ApplySource(source, tracks);
+        Idle();
+    }
+
     [TestMethod]
     public void SourceAndTracksApplyLikeTheComposeControl()
     {
         AttachAndRender(new FakeScrollPort(800, 600));
         var source = new AlphaTabSource.Tex(MultiTrackTex);
-        _facade.ApplySource(source, TrackSelection.First);
+        ApplySource(source, TrackSelection.First);
         Assert.AreEqual(1, _scoresLoaded);
         Assert.AreEqual(1, _api.Tracks.Count);
 
-        _facade.ApplySource(new AlphaTabSource.Tex(MultiTrackTex), TrackSelection.First);
+        ApplySource(new AlphaTabSource.Tex(MultiTrackTex), TrackSelection.First);
         Assert.AreEqual(1, _scoresLoaded);
 
         var renders = _rendersStarted;
-        _facade.ApplySource(source, TrackSelection.Indexes(2, 0, 7));
+        ApplySource(source, TrackSelection.Indexes(2, 0, 7));
         Assert.AreEqual(1, _scoresLoaded);
         Assert.AreEqual(renders + 1, _rendersStarted);
         CollectionAssert.AreEqual(new[] { 2.0, 0.0 }, _api.Tracks.Select(t => t.Index).ToArray());
 
-        // removing the source keeps the displayed score; later track changes apply to it
-        _facade.ApplySource(null, TrackSelection.All);
-        Assert.AreEqual(2, _api.Tracks.Count);
-        _facade.ApplySource(null, TrackSelection.First);
+        // removing the source keeps the displayed score; track changes still apply to it
+        ApplySource(null, TrackSelection.All);
+        Assert.AreEqual(3, _api.Tracks.Count);
+        ApplySource(null, TrackSelection.First);
         Assert.AreEqual(1, _api.Tracks.Count);
+
+        // the source applied before is still displayed
+        ApplySource(source, TrackSelection.First);
         Assert.AreEqual(1, _scoresLoaded);
+        Assert.AreEqual(0, _errors.Count);
+    }
+
+    [TestMethod]
+    public void CallsOfOneTurnApplyAsOneCombination()
+    {
+        AttachAndRender(new FakeScrollPort(800, 600));
+        var source = new AlphaTabSource.Tex(MultiTrackTex);
+        ApplySource(source, TrackSelection.All);
+        var renders = _rendersStarted;
+
+        // a view created anew for the engine: the engine, the source and the tracks are set one by one
+        _facade.ApplySource(null, TrackSelection.First);
+        _facade.ApplySource(source, TrackSelection.First);
+        _facade.ApplySource(source, TrackSelection.All);
+        Assert.AreEqual(renders, _rendersStarted, "applied once the turn ends");
+        Idle();
+        Assert.AreEqual(1, _scoresLoaded);
+        Assert.AreEqual(renders, _rendersStarted, "the combination equals the displayed one");
+
+        // a source followed by null in the same turn still loads it
+        var other = new AlphaTabSource.Tex("\\title \"Other\" . C4.4");
+        _facade.ApplySource(other, TrackSelection.First);
+        _facade.ApplySource(null, TrackSelection.First);
+        Idle();
+        Assert.AreEqual(2, _scoresLoaded);
+        Assert.AreEqual("Other", _api.Score!.Title);
         Assert.AreEqual(0, _errors.Count);
     }
 
@@ -604,8 +640,8 @@ public class HostedUiFacadeTests
             _api.Tex("\\title \"Old\" . C4.4");
             var renders = _rendersStarted;
             var source = new AlphaTabSource.Uri(new Uri(file));
-            _facade.ApplySource(source, TrackSelection.First);
-            _facade.ApplySource(source, TrackSelection.All);
+            ApplySource(source, TrackSelection.First);
+            ApplySource(source, TrackSelection.All);
             Assert.AreEqual(renders, _rendersStarted, "the old score is not rendered again");
 
             scheduler.RunAll();
@@ -622,9 +658,9 @@ public class HostedUiFacadeTests
     [TestMethod]
     public void UnsupportedAndBrokenSourcesReachTheErrorEvent()
     {
-        _facade.ApplySource(new AlphaTabSource.Asset("song.gp"), TrackSelection.First);
+        ApplySource(new AlphaTabSource.Asset("song.gp"), TrackSelection.First);
         Assert.AreEqual(1, _errors.Count);
-        _facade.ApplySource(new AlphaTabSource.Bytes(new byte[] { 1, 2, 3 }), TrackSelection.First);
+        ApplySource(new AlphaTabSource.Bytes(new byte[] { 1, 2, 3 }), TrackSelection.First);
         Assert.AreEqual(2, _errors.Count);
         Assert.AreEqual(0, _scoresLoaded);
     }
@@ -858,14 +894,25 @@ public class SourceApplierTests
     }
 
     [TestMethod]
-    public void NewSourceLoadsAndRemovedSourceKeepsTheScore()
+    public void NewSourceLoadsAndRemovedSourceKeepsTheScoreAndTheSource()
     {
         var applier = new SourceApplier();
         applier.Next(_tex, TrackSelection.First, false);
         var other = new AlphaTabSource.Asset("song.gp");
         Assert.AreEqual(new SourceAction.Load(other), applier.Next(other, TrackSelection.All, true));
         Assert.AreEqual(SourceAction.None, applier.Next(null, TrackSelection.All, true));
-        Assert.AreEqual(new SourceAction.Load(other), applier.Next(other, TrackSelection.All, true));
+        Assert.AreEqual(other, applier.Source);
+        Assert.AreEqual(SourceAction.None, applier.Next(other, TrackSelection.All, true));
+        Assert.AreEqual(new SourceAction.Load(_tex), applier.Next(_tex, TrackSelection.All, true));
+    }
+
+    [TestMethod]
+    public void TracksWithoutSourceApplyToTheDisplayedScore()
+    {
+        var applier = new SourceApplier();
+        applier.Next(_tex, TrackSelection.All, false);
+        Assert.AreEqual(new SourceAction.RenderTracks(TrackSelection.First), applier.Next(null, TrackSelection.First, true));
+        Assert.AreEqual(new SourceAction.RenderTracks(TrackSelection.All), applier.Next(_tex, TrackSelection.All, true));
     }
 
     [TestMethod]

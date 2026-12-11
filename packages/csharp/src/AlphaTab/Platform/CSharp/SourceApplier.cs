@@ -21,14 +21,14 @@ internal abstract record SourceAction
 /// <summary>
 /// Remembers the source and tracks last passed to an engine and decides what a new combination
 /// requires: a new source loads, a change of the tracks only renders the displayed score again (also
-/// one the app loaded through the engine), and an unchanged combination does nothing. Removing the
-/// source keeps the displayed score.
+/// one the app loaded through the engine), and an unchanged combination does nothing. <c>null</c> keeps
+/// the displayed score and the source passed last, so passing that source again later loads nothing.
 /// </summary>
 internal sealed class SourceApplier
 {
     private bool _hasApplied;
 
-    /// <summary>The source passed last, or <c>null</c>.</summary>
+    /// <summary>The last source other than <c>null</c>, or <c>null</c> before the first one.</summary>
     public AlphaTabSource? Source { get; private set; }
 
     /// <summary>The tracks passed last; a load renders the tracks passed last when it completes.</summary>
@@ -36,10 +36,10 @@ internal sealed class SourceApplier
 
     public SourceAction Next(AlphaTabSource? source, TrackSelection tracks, bool hasScore)
     {
-        var sameSource = _hasApplied && Equals(Source, source);
+        var sameSource = _hasApplied && (source == null || Equals(Source, source));
         var tracksChanged = !_hasApplied || !Equals(Tracks, tracks);
         _hasApplied = true;
-        Source = source;
+        Source = source ?? Source;
         Tracks = tracks;
         if (sameSource)
         {

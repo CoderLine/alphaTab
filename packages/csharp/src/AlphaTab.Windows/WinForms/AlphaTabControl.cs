@@ -135,7 +135,8 @@ namespace AlphaTab.WinForms
 
         /// <summary>
         /// The score to display. A new source is loaded and its <see cref="TrackSelection"/> rendered; an
-        /// equal source does nothing, and <c>null</c> keeps the displayed score.
+        /// equal source does nothing, and <c>null</c> keeps the displayed score. Both are applied together
+        /// once the current UI turn ends.
         /// </summary>
         /// <remarks>
         /// URIs (absolute <c>file:</c> and <c>http(s):</c> URIs, or paths relative to the directory of the
@@ -458,13 +459,16 @@ namespace AlphaTab.WinForms
                 SettingsChanged?.Invoke(_settings);
             }
 
-            if (_source != null)
+            if (_source == null && _tracks != null)
+            {
+                if (!ControlTracks.AreRendered(api, _tracks))
+                {
+                    ControlTracks.Render(api, _tracks);
+                }
+            }
+            else
             {
                 ApplySource();
-            }
-            else if (_tracks != null && !ControlTracks.AreRendered(api, _tracks))
-            {
-                ControlTracks.Render(api, _tracks);
             }
 
             Attach();

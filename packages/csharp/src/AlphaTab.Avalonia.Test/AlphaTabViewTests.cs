@@ -119,6 +119,31 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
+    public void RecreatedViewsOfAnEngineLoadItsSourceOnce()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var api = new AlphaTabApi(SilentSettings());
+            var scoresLoaded = 0;
+            api.ScoreLoaded.On(_ => scoresLoaded++);
+            for (var i = 0; i < 3; i++)
+            {
+                // the engine is attached before the view gets its source, as with bindings resolved one by one
+                var view = new AlphaTabView { Api = api };
+                var window = ShowWindow(view);
+                HeadlessSession.PumpFor(100);
+                view.Source = new AlphaTabSource.Tex(ShortTex);
+                WaitForPartials(api, $"window {i + 1}");
+                window.Close();
+                HeadlessSession.PumpFor(50);
+            }
+
+            Assert.AreEqual(1, scoresLoaded);
+            api.Destroy();
+        });
+    }
+
+    [TestMethod]
     public void DetachingAHostThatLostTheEngineKeepsTheNewHost()
     {
         HeadlessSession.Run(() =>

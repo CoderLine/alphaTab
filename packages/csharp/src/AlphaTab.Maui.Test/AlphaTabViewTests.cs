@@ -293,6 +293,23 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
+    public void RecreatedViewsOfAnEngineLoadItsSourceOnce()
+    {
+        var api = Engine();
+        var loads = 0;
+        api.ScoreLoaded.On(_ => loads++);
+        for (var i = 0; i < 3; i++)
+        {
+            var view = new AlphaTabView { Api = api, Source = new AlphaTabSource.Tex(Tex) };
+            Connect(view);
+            view.Handler = null;
+        }
+
+        Assert.AreEqual(1, loads);
+        Assert.AreEqual("Song", api.Score!.Title);
+    }
+
+    [TestMethod]
     public void AssigningSettingsAppliesThemToTheEngine()
     {
         var api = Engine();

@@ -28,6 +28,9 @@ public class HostedUiFacade<TSettings> : ManagedUiFacade<TSettings>
     private readonly Action<Action> _post;
     private readonly int _uiThreadId;
     private readonly SourceApplier _sources = new();
+    private AlphaTabSource? _pendingSource;
+    private TrackSelection _pendingTracks = TrackSelection.First;
+    private bool _isSourcePending;
     private int _sourceLoadGeneration = -1;
     private AlphaTabState? _state;
     private bool _isDestroyed;
@@ -83,12 +86,40 @@ public class HostedUiFacade<TSettings> : ManagedUiFacade<TSettings>
     /// <summary>
     /// Applies the source and the track selection of a control: a new source is loaded, a change of the
     /// tracks renders the displayed score again (also one loaded through the engine), and an unchanged
-    /// combination does nothing. <c>null</c> keeps the displayed score. A load renders the tracks of the
-    /// latest call once it completes. Errors are reported through the <c>Error</c> event.
+    /// combination does nothing. <c>null</c> keeps the displayed score and the source applied last, so a
+    /// control passing that source again (e.g. a view created anew for the engine) loads nothing. A load
+    /// renders the tracks of the latest call once it completes. Errors are reported through the
+    /// <c>Error</c> event.
     /// </summary>
+    /// <remarks>
+    /// The calls of one UI turn are applied together once the turn ends: the tracks of the last call
+    /// and the last source other than <c>null</c>. Properties a control sets one after another (e.g. from
+    /// XAML, in any order) therefore never load or render an intermediate combination.
+    /// </remarks>
     public void ApplySource(AlphaTabSource? source, TrackSelection tracks)
     {
-        switch (_sources.Next(source, tracks, Api.Score != null))
+        _pendingSource = source ?? _pendingSource;
+        _pendingTracks = tracks;
+        if (_isSourcePending)
+        {
+            return;
+        }
+
+        _isSourcePending = true;
+        _post(ApplyPendingSource);
+    }
+
+    private void ApplyPendingSource()
+    {
+        var source = _pendingSource;
+        _pendingSource = null;
+        _isSourcePending = false;
+        if (_isDestroyed)
+        {
+            return;
+        }
+
+        switch (_sources.Next(source, _pendingTracks, Api.Score != null))
         {
             case SourceAction.RenderTracks render:
                 if (Api.Score is { } score && !IsSourceLoadPending)

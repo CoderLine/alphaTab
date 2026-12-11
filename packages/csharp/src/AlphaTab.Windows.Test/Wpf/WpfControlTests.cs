@@ -284,6 +284,35 @@ public class WpfControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
+    public void RecreatedControlsOfAnEngineLoadItsSourceOnce()
+    {
+        var api = WpfControl.CreateApi(Platform.CSharp.ControlDefaults.CreateSettings());
+        try
+        {
+            var loads = 0;
+            api.ScoreLoaded.On(_ => loads++);
+            for (var i = 0; i < 3; i++)
+            {
+                // the engine is attached before the control gets its source, as with bindings resolved one by one
+                var control = new WpfControl { Api = api };
+                var window = Show(control);
+                Ui.PumpWpfFor(100);
+                control.Source = new AlphaTabSource.Tex(TestScores.Tex);
+                WaitForPartials(control);
+                window.Close();
+                Ui.PumpWpfFor(50);
+            }
+
+            Assert.AreEqual(1, loads);
+        }
+        finally
+        {
+            api.Destroy();
+        }
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
     public void TracksAreWrittenBackAndTrackSelectionRendersAgain()
     {
         var control = CreateControl(TestScores.TwoTracks);
