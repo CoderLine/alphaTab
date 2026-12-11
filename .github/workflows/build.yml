@@ -265,22 +265,61 @@ jobs:
       # the device-test APK in Release (trimmed), as the emulator tests install it
       - run: dotnet build packages/csharp/src/AlphaTab.Maui.DeviceTests/AlphaTab.Maui.DeviceTests.csproj -c Release -p:RuntimeIdentifier=android-x64 -p:AndroidSdkDirectory="$ANDROID_HOME"
 
-  build_kotlin:
-    name: Build and Test Kotlin
+  # both Kotlin jobs build the generated sources of this job
+  transpile_kotlin:
+    name: Transpile Kotlin
     needs: changes
     if: needs.changes.outputs.core == 'true' || needs.changes.outputs.kotlin == 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-    env:
-      KOTLIN_AOT_CACHE: ${{ github.workspace }}/packages/kotlin/src/.gradle/kotlin-daemon.aot
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 'lts/*'
           cache: 'npm'
+      - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/kotlin --include-workspace-root
+      - run: npm run generate-typescript
+      - run: npm run transpile -w packages/kotlin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kotlin-generated
+          path: |
+            packages/kotlin/src/core/src/main-generated
+            packages/kotlin/src/core/src/test-generated
+          if-no-files-found: error
+          retention-days: 1
+
+  # the core and the Android modules build on separate runners: on one 4-core runner the Android, Compose and
+  # sample tasks slow the core compile down
+  build_kotlin:
+    name: Build and Test Kotlin (${{ matrix.part.name }})
+    needs: [changes, transpile_kotlin]
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.kotlin == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: core
+            build: ':core:assemble'
+            test: ':core:check'
+          - name: Android
+            build: ':android:assemble :compose:assemble :sample:assemble'
+            test: ':android:testDebugUnitTest :compose:testDebugUnitTest'
+    permissions:
+      contents: read
+      checks: write
+    env:
+      KOTLIN_AOT_CACHE: ${{ github.workspace }}/packages/kotlin/src/.gradle/kotlin-daemon.aot
+    defaults:
+      run:
+        working-directory: packages/kotlin/src
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: kotlin-generated
+          path: packages/kotlin/src/core/src
       - uses: actions/setup-java@v6.3.0
         id: java
         with:
@@ -293,7 +332,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.KOTLIN_AOT_CACHE }}
-          key: kotlin-aot-${{ runner.os }}-${{ steps.java.outputs.version }}-${{ hashFiles('packages/kotlin/src/gradle/libs.versions.toml') }}
+          key: kotlin-aot-${{ matrix.part.name }}-${{ runner.os }}-${{ steps.java.outputs.version }}-${{ hashFiles('packages/kotlin/src/gradle/libs.versions.toml') }}
       # JDK AOT cache (JEP 483/515) of the Kotlin compiler JVM. It does not cover classes loaded by Gradle's class
       # loaders, so on CI the compiler runs in its own Kotlin daemon; the project's gradle.properties keeps in-process.
       # Pull requests use a restored cache; other events record a missing one.
@@ -306,9 +345,8 @@ jobs:
             ${{ steps.kotlin-aot.outputs.cache-hit == 'true' && format('-Xmx2048M -XX:AOTCache={0}', env.KOTLIN_AOT_CACHE)
             || github.event_name != 'pull_request' && format('-Xmx2048M -XX:AOTCacheOutput={0}', env.KOTLIN_AOT_CACHE)
             || '-Xmx2048M' }}
-      - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/kotlin --include-workspace-root
-      - run: npm run build-kotlin
-      - run: npm run test-kotlin
+      - run: ./gradlew ${{ matrix.part.build }}
+      - run: ./gradlew ${{ matrix.part.test }} --info
         id: test
       # writes the recorded cache synchronously while the Kotlin daemon still runs (it ends with the Gradle daemon)
       - run: jcmd org.jetbrains.kotlin.daemon.KotlinCompileDaemon AOT.end_recording
@@ -321,17 +359,17 @@ jobs:
       - uses: dorny/test-reporter@v3
         if: ${{ !cancelled() }}
         with:
-          name: Kotlin Tests
+          name: Kotlin Tests (${{ matrix.part.name }})
           path: 'packages/kotlin/**/build/test-results/**/*.xml'
           reporter: java-junit
       - uses: actions/upload-artifact@v7
         if: ${{ failure() && steps.test.conclusion == 'failure' }}
         with:
-          name: test-results-kotlin
+          name: test-results-kotlin-${{ matrix.part.name }}
           path: |
             packages/alphatab/test-data/**/*.new.png
             packages/alphatab/test-data/**/*.diff.png
-      - run: ./packages/kotlin/src/gradlew --stop
+      - run: ./gradlew --stop
 
   build_web:
     name: Build Web
@@ -546,7 +584,7 @@ jobs:
 
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, build_csharp, transpile_csharp, test_csharp_windows, test_csharp_maui_windows, build_csharp_maui, build_kotlin, build_web, check_published_types, test_web_source, test_web_dist, website]
+    needs: [changes, lint, build_csharp, transpile_csharp, test_csharp_windows, test_csharp_maui_windows, build_csharp_maui, transpile_kotlin, build_kotlin, build_web, check_published_types, test_web_source, test_web_dist, website]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
