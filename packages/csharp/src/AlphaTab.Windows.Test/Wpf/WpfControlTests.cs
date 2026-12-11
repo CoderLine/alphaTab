@@ -227,7 +227,7 @@ public class WpfControlTests
         var ownedApi = owned.Api!;
         Assert.IsTrue(owned.OwnsApi);
 
-        var injectedApi = WpfControl.CreateApi(Platform.CSharp.ControlDefaults.CreateSettings());
+        var injectedApi = WpfControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
             var injected = new WpfControl { Api = injectedApi, Source = new AlphaTabSource.Tex(TestScores.Tex) };
@@ -254,7 +254,7 @@ public class WpfControlTests
     [TestCategory(Category.Rendering)]
     public void InjectedEngineMovesBetweenHostsWithoutReloading()
     {
-        var api = WpfControl.CreateApi(Platform.CSharp.ControlDefaults.CreateSettings());
+        var api = WpfControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
             var loads = 0;
@@ -286,7 +286,7 @@ public class WpfControlTests
     [TestCategory(Category.Rendering)]
     public void RecreatedControlsOfAnEngineLoadItsSourceOnce()
     {
-        var api = WpfControl.CreateApi(Platform.CSharp.ControlDefaults.CreateSettings());
+        var api = WpfControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
             var loads = 0;
@@ -357,7 +357,7 @@ public class WpfControlTests
         Ui.PumpWpfFor(100);
         Assert.IsNull(control.Api, "no own engine while Api is bound");
 
-        var api = WpfControl.CreateApi(Platform.CSharp.ControlDefaults.CreateSettings());
+        var api = WpfControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
             viewModel.Engine = api;
@@ -396,7 +396,7 @@ public class WpfControlTests
         var settings = new Settings();
         settings.Core.Engine = "svg";
         var error = Assert.ThrowsExactly<NotSupportedException>(() => WpfControl.CreateApi(settings));
-        Assert.AreEqual(Platform.CSharp.ControlDefaults.SvgEngineMessage, error.Message);
+        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
 
         var control = new WpfControl();
         Assert.ThrowsExactly<NotSupportedException>(() =>
@@ -410,14 +410,14 @@ public class WpfControlTests
         control.Api.UpdateSettings(s => s.Core.Engine = "svg");
         Ui.PumpWpfFor(50);
         Assert.AreEqual(1, errors.Count);
-        Assert.AreEqual(Platform.CSharp.ControlDefaults.SvgEngineMessage, errors[0].Message);
+        Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
     }
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
     public void TheStateOfACreatedEngineIsTheStateOfItsControls()
     {
-        var api = WpfControl.CreateApi(Platform.CSharp.ControlDefaults.CreateSettings());
+        var api = WpfControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
             var state = api.GetState();

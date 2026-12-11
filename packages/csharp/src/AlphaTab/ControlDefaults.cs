@@ -1,4 +1,4 @@
-namespace AlphaTab.Platform.CSharp;
+namespace AlphaTab;
 
 /// <summary>The defaults the alphaTab controls apply to the engines they create.</summary>
 /// <since>1.10.0</since>
