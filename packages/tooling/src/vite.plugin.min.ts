@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { OutputPlugin } from 'rollup';
-import { type MinifyOptions, minify } from 'vite';
+import { type MinifyOptions, minify, type Rollup } from 'vite';
 
 const minFileName = (file: string) => file.replace('.mjs', '.min.mjs').replace('.js', '.min.js');
 
@@ -21,7 +20,7 @@ function referenceMinifiedEntries(code: string, entryFiles: string[]): string {
     return result;
 }
 
-export default function min(options: MinifyOptions): OutputPlugin {
+export default function min(options: MinifyOptions): Rollup.Plugin {
     return {
         name: 'min',
         async writeBundle(opts, bundle) {

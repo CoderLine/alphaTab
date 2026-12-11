@@ -23,7 +23,7 @@
         "url": "git+https://github.com/CoderLine/alphaTab.git"
     },
     "scripts": {
-        "clean": "rimraf dist",
+        "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
         "lint": "biome lint",
         "typecheck": "tsc --noEmit",
         "build": "vite build",
@@ -38,14 +38,12 @@
         "vscode-languageserver": "^11.0.2",
         "vscode-languageserver-protocol": "^3.18.4",
         "vscode-languageserver-textdocument": "^1.0.15",
-        "vscode-languageserver-types": "^3.17.5",
         "vscode-oniguruma": "^2.0.1",
         "vscode-textmate": "^9.4.0"
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.10",
         "@types/node": "^26.6.11",
-        "rimraf": "^6.1.4",
         "typescript": "7.1.1-rc",
         "vitest": "^5.1.2"
     },

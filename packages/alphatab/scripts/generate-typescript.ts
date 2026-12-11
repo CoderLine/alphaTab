@@ -8,6 +8,8 @@ import serializerEmit from './SerializerEmitter';
 import serializerFillEmit from './SerializerFillEmitter';
 import serializerSchemaEmit from './SerializerSchemaEmitter';
 
+fs.rmSync('src/generated', { recursive: true, force: true });
+
 transpiler(
     [
         {

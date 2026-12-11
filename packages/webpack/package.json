@@ -35,7 +35,7 @@
         }
     },
     "scripts": {
-        "clean": "rimraf dist",
+        "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
         "lint": "biome lint",
         "typecheck": "tsc --noEmit",
         "build": "vite build",
@@ -62,7 +62,6 @@
         "@rspack/core": "^2.3.6",
         "@types/node": "^26.6.11",
         "html-webpack-plugin": "^5.6.6",
-        "rimraf": "^6.1.4",
         "typescript": "7.1.1-rc",
         "vitest": "^5.1.2",
         "webpack": "^5.113.0"

@@ -79,13 +79,13 @@
         "node": ">=6.0.0"
     },
     "scripts": {
-        "clean": "rimraf dist",
+        "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
         "lint": "biome lint",
         "typecheck": "tsc --noEmit",
         "prepack": "tsx scripts/prepack.mts",
         "attribution-outlines": "tsx scripts/attribution-outlines.ts && biome format --write src/rendering/glyphs/AttributionOutlines.ts",
         "bravura-smufl": "tsx scripts/smufl-metadata.ts font/bravura/bravura_metadata.json font/bravura/bravura_alphatab_metadata.json true",
-        "generate-typescript": "rimraf src/generated && tsx scripts/generate-typescript.ts",
+        "generate-typescript": "tsx scripts/generate-typescript.ts",
         "build": "npm run generate-typescript && vite build --mode esm && vite build --mode umd",
         "test": "vitest run",
         "test-web": "npm run test",
@@ -97,12 +97,11 @@
         "@coderline/alphaskia-linux": "^4.0.157",
         "@coderline/alphaskia-windows": "^4.0.157",
         "@types/node": "^26.6.11",
+        "magic-string": "^1.4.5",
         "opentype.js": "^2.0.0",
-        "rimraf": "^6.1.4",
         "tsx": "^4.23.15",
         "typescript": "7.1.1-rc",
         "vite": "^8.4.1",
-        "vite-plugin-static-copy": "^4.1.1",
         "vitest": "^5.1.2"
     },
     "files": [
