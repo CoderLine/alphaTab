@@ -1,13 +1,12 @@
 using System;
 using System.Threading.Tasks;
-using AlphaTab.Maui.Platforms.Android;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 
 namespace AlphaTab.Maui.DeviceTests;
 
 /// <summary>Runs test steps on the UI thread and waits for model changes.</summary>
-internal static class Ui
+internal static partial class Ui
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
@@ -21,11 +20,6 @@ internal static class Ui
     public static Task Show(View view)
     {
         return Run(() => Window.Page = new ContentPage { Content = view });
-    }
-
-    public static AlphaTabAndroidView PlatformView(AlphaTabView view)
-    {
-        return (AlphaTabAndroidView)view.Handler!.PlatformView!;
     }
 
     /// <summary>
@@ -86,30 +80,11 @@ internal static class Ui
         }
     }
 
-    /// <summary>Writes a result line to logcat (tag ALPHATAB_TEST), also for passing tests.</summary>
-    public static void Report(string line)
-    {
-        global::Android.Util.Log.Info("ALPHATAB_TEST", line);
-    }
+    /// <summary>Completes once the UI thread processed the input and layout queued so far.</summary>
+    public static partial Task Idle();
 
-    /// <summary>
-    /// Saves a screenshot as <c>&lt;name&gt;.png</c> in the app's external files directory
-    /// (<c>/sdcard/Android/data/net.alphatab.maui.devicetests/files</c>), which adb can read.
-    /// </summary>
-    public static void Screenshot(string name)
-    {
-        var instrumentation = TestInstrumentation.Current;
-        instrumentation.WaitForIdleSync();
-        using var bitmap = instrumentation.UiAutomation?.TakeScreenshot();
-        if (bitmap == null)
-        {
-            return;
-        }
-
-        var directory = instrumentation.TargetContext!.GetExternalFilesDir(null)!.AbsolutePath;
-        using var file = System.IO.File.Create(System.IO.Path.Combine(directory, name + ".png"));
-        bitmap.Compress(global::Android.Graphics.Bitmap.CompressFormat.Png!, 100, file);
-    }
+    /// <summary>Writes a result line that is reported also for passing tests.</summary>
+    public static partial void Report(string line);
 
     /// <summary>A score of <paramref name="bars"/> bars, long enough to scroll.</summary>
     public static string LongTex(int bars)

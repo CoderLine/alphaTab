@@ -8,7 +8,7 @@ namespace AlphaTab.Maui.DeviceTests;
 [TestClass]
 public class LoadTests
 {
-    private static async Task<Model.Score> LoadInView(AlphaTabSource source)
+    internal static async Task<Model.Score> LoadInView(AlphaTabSource source)
     {
         var settings = ControlDefaults.CreateSettings();
         settings.Player.PlayerMode = PlayerMode.Disabled;
@@ -17,13 +17,6 @@ public class LoadTests
         var api = await Ui.Run(() => view.Api!);
         await Ui.WaitFor(() => api, () => api.Score != null, "the score");
         return await Ui.Run(() => api.Score!);
-    }
-
-    [TestMethod]
-    public async Task LoadsAContentUri()
-    {
-        var score = await LoadInView(new AlphaTabSource.Uri(new Uri(ScoreProvider.CanonUri)));
-        Assert.IsTrue(score.Tracks.Count > 1);
     }
 
     [TestMethod]

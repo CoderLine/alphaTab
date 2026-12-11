@@ -16,6 +16,14 @@ public static class MauiProgram
 
 public sealed class App : Application
 {
+#if WINDOWS
+    protected override void OnStart()
+    {
+        base.OnStart();
+        TestRunner.StartIfRequested();
+    }
+#endif
+
     protected override Window CreateWindow(Microsoft.Maui.IActivationState? activationState)
     {
         return new Window(new ContentPage { Content = new Label { Text = "alphaTab MAUI device tests" } });

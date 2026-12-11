@@ -52,7 +52,10 @@ public sealed class TestInstrumentation : Instrumentation
         WaitForIdleSync();
 
         var results = Path.Combine(TargetContext!.FilesDir!.AbsolutePath, "TestResults");
-        var args = new List<string> { "--results-directory", results, "--no-ansi", "--progress", "off" };
+        var args = new List<string>
+        {
+            "--results-directory", results, "--no-ansi", "--progress", "off", "--output", "detailed"
+        };
         var filter = _arguments?.GetString("filter");
         args.Add("--filter");
         args.Add(string.IsNullOrEmpty(filter) ? "TestCategory!=Measurement" : filter);
