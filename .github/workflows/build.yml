@@ -29,35 +29,27 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      core: ${{ steps.areas.outputs.core }}
-      webpkgs: ${{ steps.areas.outputs.webpkgs }}
-      csharp: ${{ steps.areas.outputs.csharp }}
-      kotlin: ${{ steps.areas.outputs.kotlin }}
-      player: ${{ steps.areas.outputs.player }}
-      website: ${{ steps.areas.outputs.website }}
-      playground: ${{ steps.areas.outputs.playground }}
-      github: ${{ steps.areas.outputs.github }}
-      lint: ${{ steps.areas.outputs.lint }}
-      lint_workspaces: ${{ steps.areas.outputs.lint_workspaces }}
-      build_web: ${{ steps.areas.outputs.build_web }}
-      build_website: ${{ steps.areas.outputs.build_website }}
-      test_web_source: ${{ steps.areas.outputs.test_web_source }}
-      web_source_tests: ${{ steps.areas.outputs.web_source_tests }}
-      test_web_dist: ${{ steps.areas.outputs.test_web_dist }}
-      web_dist_tests: ${{ steps.areas.outputs.web_dist_tests }}
+      core: ${{ steps.changes.outputs.core }}
+      github: ${{ steps.changes.outputs.github }}
+      lint: ${{ steps.changes.outputs.lint }}
+      lint_workspaces: ${{ steps.changes.outputs.lint_workspaces }}
+      web: ${{ steps.changes.outputs.web }}
+      website: ${{ steps.changes.outputs.website }}
+      test_web_source: ${{ steps.changes.outputs.test_web_source }}
+      web_source_tests: ${{ steps.changes.outputs.web_source_tests }}
+      test_web_dist: ${{ steps.changes.outputs.test_web_dist }}
+      web_dist_tests: ${{ steps.changes.outputs.web_dist_tests }}
+      dotnet: ${{ steps.changes.outputs.dotnet }}
+      kotlin: ${{ steps.changes.outputs.kotlin }}
     steps:
       - uses: actions/checkout@v7
         with:
           # pull requests diff the merge commit against its first parent
           fetch-depth: 2
-      - uses: actions/setup-node@v7
+      - id: changes
+        uses: ./.github/actions/changes
         with:
-          node-version: 'lts/*'
-      - id: areas
-        run: node scripts/ci-areas.mts --event "$EVENT_NAME" --before "$BEFORE" --head HEAD
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
+          base: event
 
   lint:
     name: Linting and TypeCheck
@@ -89,7 +81,7 @@ jobs:
   build_csharp:
     name: Build and Test C#
     needs: changes
-    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.csharp == 'true'
+    if: needs.changes.outputs.dotnet == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -120,7 +112,7 @@ jobs:
   build_kotlin:
     name: Build and Test Kotlin
     needs: changes
-    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.kotlin == 'true'
+    if: needs.changes.outputs.kotlin == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -188,7 +180,7 @@ jobs:
   build_web:
     name: Build Web
     needs: changes
-    if: needs.changes.outputs.build_web == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     outputs:
       dist_cache_hit: ${{ steps.dist-cache.outputs.cache-hit }}
@@ -242,7 +234,7 @@ jobs:
   check_published_types:
     name: Check Published Types
     needs: [changes, build_web]
-    if: needs.changes.outputs.build_web == 'true' && needs.build_web.outputs.dist_cache_hit != 'true'
+    if: needs.changes.outputs.web == 'true' && needs.build_web.outputs.dist_cache_hit != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -338,7 +330,7 @@ jobs:
   website:
     name: Build Website
     needs: [changes, build_web]
-    if: needs.changes.outputs.build_website == 'true'
+    if: needs.changes.outputs.website == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

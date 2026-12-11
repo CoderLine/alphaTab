@@ -5,11 +5,14 @@ import {
     allAreas,
     areaNames,
     areasOf,
-    detectAreas,
+    changedNpmPackages,
+    ciOutputs,
+    detectChanges,
     type Git,
     isWebsiteRelevant,
     lintWorkspaces,
     noAreas,
+    nonDependabotAuthor,
     resolveBase,
     webJobs
 } from './ci-areas.mts';
@@ -38,16 +41,28 @@ const existing = [
     'packages/webpack'
 ];
 
+const published = ['alphatab', 'lsp', 'monaco', 'vite', 'webpack'];
+
 class FakeGit implements Git {
     commits: Set<string>;
     remote: Set<string>;
     files: string[];
     fetched: string[] = [];
+    /** The files of each commit not authored by dependabot, for base `since`. */
+    featureFiles = new Map<string, string[]>();
 
     constructor(commits: string[], files: string[], remote: string[] = []) {
         this.commits = new Set(commits);
         this.remote = new Set(remote);
         this.files = files;
+    }
+
+    featureCommits() {
+        return [...this.featureFiles.keys()];
+    }
+
+    filesOf(commits: readonly string[]) {
+        return commits.flatMap(c => this.featureFiles.get(c) ?? []);
     }
 
     hasCommit(rev: string) {
@@ -97,6 +112,7 @@ describe('areasOf', () => {
 
     it('workflow change is core', () => {
         assert.deepEqual(areasOf(['.github/workflows/build.yml']), only('core'));
+        assert.deepEqual(areasOf(['.github/actions/prepare/action.yml']), only('core'));
     });
 
     it('github tooling', () => {
@@ -122,6 +138,10 @@ describe('areasOf', () => {
     });
 });
 
+function eventAreas(git: Git, event: string, before: string, head: string) {
+    return detectChanges(git, { base: 'event', event, before, head }).areas;
+}
+
 describe('resolveBase', () => {
     it('pull request diffs the merge commit against its first parent', () => {
         const git = new FakeGit(['HEAD', 'HEAD^1'], []);
@@ -135,24 +155,153 @@ describe('resolveBase', () => {
 
     it('push with an all-zero before falls back to everything', () => {
         const git = new FakeGit(['abc'], ['README.md']);
-        assert.deepEqual(detectAreas(git, 'push', '0000000000000000000000000000000000000000', 'abc'), allAreas());
+        assert.deepEqual(eventAreas(git, 'push', '0000000000000000000000000000000000000000', 'abc'), allAreas());
         assert.deepEqual(git.fetched, []);
     });
 
     it('push fetches a missing before commit', () => {
         const git = new FakeGit(['abc'], ['website/a.mdx'], ['def']);
-        assert.deepEqual(detectAreas(git, 'push', 'def', 'abc'), only('website'));
+        assert.deepEqual(eventAreas(git, 'push', 'def', 'abc'), only('website'));
         assert.deepEqual(git.fetched, ['def']);
     });
 
     it('push with an unreachable before falls back to everything', () => {
         const git = new FakeGit(['abc'], ['website/a.mdx']);
-        assert.deepEqual(detectAreas(git, 'push', 'def', 'abc'), allAreas());
+        assert.deepEqual(eventAreas(git, 'push', 'def', 'abc'), allAreas());
     });
 
     it('workflow_dispatch is everything', () => {
         const git = new FakeGit(['abc', 'def'], ['website/a.mdx']);
-        assert.deepEqual(detectAreas(git, 'workflow_dispatch', 'def', 'abc'), allAreas());
+        assert.deepEqual(eventAreas(git, 'workflow_dispatch', 'def', 'abc'), allAreas());
+    });
+});
+
+describe('detectChanges', () => {
+    it('base all is everything', () => {
+        const changes = detectChanges(new FakeGit([], []), { base: 'all', head: 'HEAD' });
+        assert.deepEqual(changes.areas, allAreas());
+        assert.equal(changes.files, undefined);
+    });
+
+    it('event keeps the changed files', () => {
+        const git = new FakeGit(['HEAD', 'HEAD^1'], ['packages/lsp/src/a.ts']);
+        const changes = detectChanges(git, { base: 'event', event: 'pull_request', head: 'HEAD' });
+        assert.deepEqual(changes.files, ['packages/lsp/src/a.ts']);
+        assert.equal(changes.websiteRelevant, undefined);
+    });
+
+    it('since counts the files of the commits not authored by dependabot', () => {
+        const git = new FakeGit(['abc'], ['package-lock.json', 'packages/csharp/a.cs', 'website/a.mdx']);
+        git.featureFiles.set('c1', ['packages/csharp/a.cs']);
+        const changes = detectChanges(git, { base: 'since', since: 'abc', head: 'HEAD' });
+        assert.deepEqual(changes.areas, only('csharp'));
+        assert.deepEqual(changes.files, ['packages/csharp/a.cs']);
+    });
+
+    it('since checks the whole range for website changes', () => {
+        const git = new FakeGit(['abc'], ['packages/kotlin/a.kt', 'website/docs/a.mdx']);
+        git.featureFiles.set('c1', ['packages/kotlin/a.kt']);
+        assert.equal(detectChanges(git, { base: 'since', since: 'abc', head: 'HEAD' }).websiteRelevant, true);
+        git.files = ['packages/kotlin/a.kt'];
+        assert.equal(detectChanges(git, { base: 'since', since: 'abc', head: 'HEAD' }).websiteRelevant, false);
+    });
+
+    it('since with only dependabot commits changes nothing', () => {
+        const git = new FakeGit(['abc'], ['package-lock.json', 'website/package.json']);
+        const changes = detectChanges(git, { base: 'since', since: 'abc', head: 'HEAD' });
+        assert.deepEqual(changes, { areas: noAreas(), files: [], websiteRelevant: false });
+    });
+
+    it('since a commit missing from the checkout is everything', () => {
+        const git = new FakeGit([], []);
+        git.featureFiles.set('c1', ['website/a.mdx']);
+        assert.deepEqual(detectChanges(git, { base: 'since', since: 'abc', head: 'HEAD' }).areas, allAreas());
+        assert.deepEqual(detectChanges(git, { base: 'since', since: '', head: 'HEAD' }).areas, allAreas());
+    });
+
+    it('the author filter excludes dependabot only', () => {
+        const pattern = new RegExp(nonDependabotAuthor);
+        assert.ok(!pattern.test('dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>'));
+        assert.ok(pattern.test('Daniel Kuschny <danielku15@coderline.net>'));
+    });
+});
+
+describe('changedNpmPackages', () => {
+    it('selects the published packages whose folder changed', () => {
+        assert.deepEqual(
+            changedNpmPackages(
+                ['packages/vite/src/a.ts', 'packages/csharp/a.cs', 'packages/alphatab/src/a.ts', 'website/a.mdx'],
+                published
+            ),
+            ['alphatab', 'vite']
+        );
+    });
+
+    it('a root-level file named like a package directory is no package change', () => {
+        assert.deepEqual(changedNpmPackages(['packages/alphatab'], published), []);
+    });
+
+    it('everything changed selects every published package', () => {
+        assert.deepEqual(changedNpmPackages(undefined, published), published);
+    });
+});
+
+describe('ciOutputs', () => {
+    function outputsOf(files: string[]) {
+        return ciOutputs({ areas: areasOf(files), files }, existing, published);
+    }
+
+    it('csharp-only change needs dotnet only', () => {
+        const outputs = outputsOf(['packages/csharp/src/AlphaTab/a.cs']);
+        assert.equal(outputs.dotnet, 'true');
+        assert.equal(outputs.kotlin, 'false');
+        assert.equal(outputs.web, 'false');
+        assert.equal(outputs.website, 'false');
+        assert.equal(outputs.npm_packages, '[]');
+    });
+
+    it('kotlin-only change needs kotlin only', () => {
+        const outputs = outputsOf(['packages/kotlin/src/a.kt']);
+        assert.equal(outputs.dotnet, 'false');
+        assert.equal(outputs.kotlin, 'true');
+        assert.equal(outputs.web, 'false');
+    });
+
+    it('core change needs every platform', () => {
+        const outputs = outputsOf(['packages/alphatab/src/model/Score.ts']);
+        assert.equal(outputs.core, 'true');
+        assert.equal(outputs.dotnet, 'true');
+        assert.equal(outputs.kotlin, 'true');
+        assert.equal(outputs.web, 'true');
+        assert.equal(outputs.website, 'true');
+        assert.equal(outputs.npm_packages, '["alphatab"]');
+    });
+
+    it('the website follows the web areas unless the base decided it', () => {
+        assert.equal(outputsOf(['packages/vite/src/a.ts']).website, 'true');
+        const since = ciOutputs(
+            { areas: only('webpkgs'), files: ['packages/vite/src/a.ts'], websiteRelevant: false },
+            existing,
+            published
+        );
+        assert.equal(since.website, 'false');
+        assert.equal(since.web, 'true');
+        assert.equal(since.npm_packages, '["vite"]');
+    });
+
+    it('nothing changed needs nothing', () => {
+        const outputs = ciOutputs({ areas: noAreas(), files: [], websiteRelevant: false }, existing, published);
+        for (const key of ['lint', 'web', 'website', 'dotnet', 'kotlin', 'test_web_source', 'test_web_dist']) {
+            assert.equal(outputs[key], 'false', key);
+        }
+        assert.equal(outputs.web_source_tests, '{"include":[]}');
+        assert.equal(outputs.npm_packages, '[]');
+    });
+
+    it('everything changed publishes every npm package', () => {
+        const outputs = ciOutputs({ areas: allAreas() }, existing, published);
+        assert.equal(outputs.npm_packages, JSON.stringify(published));
+        assert.equal(outputs.lint_workspaces, existing.map(ws => `-w ${ws}`).join(' '));
     });
 });
 

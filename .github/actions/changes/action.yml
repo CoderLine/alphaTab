@@ -1,0 +1,79 @@
+name: Detect changes
+description: >-
+  The areas, platforms and npm packages that changed since a base (scripts/ci-areas.mts). The calling job checks out
+  with fetch-depth 2 for base event and fetch-depth 0 for the other bases.
+inputs:
+  base:
+    description: >-
+      event (the pull request merge commit or the pushed range), last-nightly (since the head of the last successful
+      scheduled publish run, everything if there is none) or all
+    required: true
+  github-token:
+    description: Token that can read the workflow runs of the repository (base last-nightly)
+    default: ${{ github.token }}
+outputs:
+  core:
+    value: ${{ steps.areas.outputs.core }}
+  github:
+    value: ${{ steps.areas.outputs.github }}
+  lint:
+    value: ${{ steps.areas.outputs.lint }}
+  lint_workspaces:
+    value: ${{ steps.areas.outputs.lint_workspaces }}
+  web:
+    value: ${{ steps.areas.outputs.web }}
+  website:
+    value: ${{ steps.areas.outputs.website }}
+  test_web_source:
+    value: ${{ steps.areas.outputs.test_web_source }}
+  web_source_tests:
+    value: ${{ steps.areas.outputs.web_source_tests }}
+  test_web_dist:
+    value: ${{ steps.areas.outputs.test_web_dist }}
+  web_dist_tests:
+    value: ${{ steps.areas.outputs.web_dist_tests }}
+  dotnet:
+    value: ${{ steps.areas.outputs.dotnet }}
+  kotlin:
+    value: ${{ steps.areas.outputs.kotlin }}
+  npm_packages:
+    description: JSON array of the changed npm packages, as folder names under packages/
+    value: ${{ steps.areas.outputs.npm_packages }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 'lts/*'
+    - id: areas
+      shell: bash
+      run: |
+        set -euo pipefail
+        case "$BASE" in
+          event)
+            node scripts/ci-areas.mts --base event --event "$EVENT_NAME" --before "$BEFORE" --head HEAD
+            ;;
+          last-nightly)
+            since=$(gh run list --workflow publish.yml --event schedule --status success --limit 1 \
+              --json headSha --jq '.[0].headSha // empty')
+            if [ -n "$since" ]; then
+              node scripts/ci-areas.mts --base since --since "$since" --head HEAD
+            else
+              echo "No successful scheduled publish run, treating everything as changed"
+              node scripts/ci-areas.mts --base all
+            fi
+            ;;
+          all)
+            node scripts/ci-areas.mts --base all
+            ;;
+          *)
+            echo "::error::Unknown base '$BASE'"
+            exit 1
+            ;;
+        esac
+      env:
+        BASE: ${{ inputs.base }}
+        EVENT_NAME: ${{ github.event_name }}
+        BEFORE: ${{ github.event.before }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
