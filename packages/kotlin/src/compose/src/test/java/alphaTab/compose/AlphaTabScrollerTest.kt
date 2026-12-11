@@ -49,6 +49,20 @@ class AlphaTabScrollerTest {
     }
 
     @Test
+    fun theScoreIsLaidOutBetweenThePadding() {
+        val s = AlphaTabScroller()
+        s.setViewport(400, 300)
+        s.setPadding(10, 20, 30, 40)
+        assertEquals(360, s.viewportWidth)
+        assertEquals(240, s.viewportHeight)
+
+        // a score laid out for the viewport the engine sees fits without horizontal scrolling
+        s.setContentSize(s.viewportWidth, 2000)
+        assertEquals(0, s.maxScrollX)
+        assertFalse(s.canScroll(Offset(-1f, 0f)))
+    }
+
+    @Test
     fun shrinkingContentClampsTheOffsets() {
         val s = scroller()
         s.dispatchRawDelta(Offset(-500f, -1500f))

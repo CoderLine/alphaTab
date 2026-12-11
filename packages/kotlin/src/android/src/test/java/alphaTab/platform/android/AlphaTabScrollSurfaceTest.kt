@@ -78,6 +78,17 @@ class AlphaTabScrollSurfaceTest {
     private val density get() = activity.resources.displayMetrics.density
 
     @Test
+    fun theScoreIsLaidOutBetweenThePadding() {
+        api.tex(tex)
+        val view = show(800, 600) { setPadding(10, 10, 10, 10) }
+        assertTrue(facade.surface.renderSurface.renderedResultIds.isNotEmpty())
+
+        assertEquals((800 - 20) / density.toDouble(), api.renderer.width, 0.5)
+        assertFalse("no horizontal scrolling", view.canScrollHorizontally(1))
+        assertTrue(view.canScrollVertically(1))
+    }
+
+    @Test
     fun aViewThatLostItsEngineDoesNotDetachIt() {
         api.tex(tex)
         val first = show(800, 500)

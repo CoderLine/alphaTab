@@ -12,10 +12,13 @@ namespace AlphaTab.Platform.CSharp;
 /// <since>1.10.0</since>
 public interface IScrollPort
 {
-    /// <summary>The width of the visible area.</summary>
+    /// <summary>
+    /// The width of the visible area without the space before and after the score; the score is laid out
+    /// for it.
+    /// </summary>
     int ViewportWidth { get; }
 
-    /// <summary>The height of the visible area.</summary>
+    /// <summary>The height of the visible area without the space above and below the score.</summary>
     int ViewportHeight { get; }
 
     /// <summary>The horizontal scroll offset.</summary>

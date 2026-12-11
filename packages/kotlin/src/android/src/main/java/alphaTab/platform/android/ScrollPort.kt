@@ -10,10 +10,10 @@ package alphaTab.platform.android
  * @since 1.10.0
  */
 public interface ScrollPort {
-    /** The width of the visible area. */
+    /** The width of the visible area without the space before and after the score; the score is laid out for it. */
     public val viewportWidth: Int
 
-    /** The height of the visible area. */
+    /** The height of the visible area without the space above and below the score. */
     public val viewportHeight: Int
 
     /** The horizontal scroll offset. */

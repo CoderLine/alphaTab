@@ -52,10 +52,11 @@ internal class AlphaTabScrollSurface(context: Context) : View(context), NestedSc
     }
 
     private val _port = object : ScrollPort {
+        // the padding scrolls with the score: the score is laid out to fit between it
         override val viewportWidth: Int
-            get() = width
+            get() = max(0, width - paddingLeft - paddingRight)
         override val viewportHeight: Int
-            get() = height
+            get() = max(0, height - paddingTop - paddingBottom)
         override val scrollX: Int
             get() = this@AlphaTabScrollSurface.scrollX
         override val scrollY: Int
