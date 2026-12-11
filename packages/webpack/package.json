@@ -59,7 +59,7 @@
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.10",
-        "@rspack/core": "^2.3.6",
+        "@rspack/core": "^2.3.7",
         "@types/node": "^26.6.11",
         "html-webpack-plugin": "^5.6.6",
         "typescript": "7.1.1-rc",
