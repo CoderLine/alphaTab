@@ -115,6 +115,35 @@ jobs:
             packages/alphatab/test-data/**/*.new.png
             packages/alphatab/test-data/**/*.diff.png
 
+  # the MAUI projects need the maui-android workload, which the default C# build does without
+  build_csharp_maui:
+    name: Build C# MAUI (Android)
+    needs: changes
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.csharp == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11
+      # .NET for Android builds with JDK 17
+      - uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - run: dotnet workload install maui-android
+      - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/csharp --include-workspace-root
+      - run: npm run generate-typescript
+      - run: npm run transpile --workspace=packages/csharp
+      - run: dotnet build packages/csharp/src/AlphaTab.Maui/AlphaTab.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      - run: dotnet test packages/csharp/src/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release --logger GitHubActions --logger "console;verbosity=normal"
+      # the device-test APK in Release (trimmed), as the emulator tests install it
+      - run: dotnet build packages/csharp/src/AlphaTab.Maui.DeviceTests/AlphaTab.Maui.DeviceTests.csproj -c Release -p:RuntimeIdentifier=android-x64 -p:AndroidSdkDirectory="$ANDROID_HOME"
+
   build_kotlin:
     name: Build and Test Kotlin
     needs: changes
