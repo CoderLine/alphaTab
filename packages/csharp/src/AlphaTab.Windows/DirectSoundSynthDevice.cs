@@ -70,7 +70,17 @@ namespace AlphaTab
         internal static IList<ISynthOutputDevice> EnumerateDirectSoundOutputDevices()
         {
             var defaultPlayback = DirectSoundOut.DSDEVID_DefaultPlayback;
-            GetDeviceID(ref defaultPlayback, out var realDefault);
+            Guid realDefault;
+            try
+            {
+                GetDeviceID(ref defaultPlayback, out realDefault);
+            }
+            catch (COMException)
+            {
+                // DSERR_NODRIVER on machines without any playback device
+                realDefault = Guid.Empty;
+            }
+
             return DirectSoundOut.Devices
                 .Where(d => d.Guid != Guid.Empty)
                 .Select(d => (ISynthOutputDevice)new DirectSoundOutputDevice(d, realDefault))
