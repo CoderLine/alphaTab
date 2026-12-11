@@ -60,7 +60,7 @@ fun ScoreScreen() {
 
 * a new `source` loads it; passing an equal source again does nothing, also after a rotation;
 * a change of `tracks` alone re-renders the displayed score with the new tracks, also a score the app loaded through `state.api`;
-* removing the source (`null`) keeps the displayed score.
+* `null` keeps the displayed score and the source passed last: an `AlphaTab` composed again for a state, which passes `null` until the app has its source again (e.g. from a flow collected with an initial `null`), loads nothing when that source arrives.
 
 | Source | Loads |
 |---|---|
