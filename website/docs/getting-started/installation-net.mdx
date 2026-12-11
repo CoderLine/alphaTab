@@ -128,7 +128,7 @@ The [low-level API guide](/docs/guides/lowlevel-apis) shows MIDI generation, aud
 ## Dependencies
 
 - **Rendering.** [alphaSkia](https://github.com/CoderLine/alphaSkia) (BSD-3-Clause) wraps the Skia engine used by Chrome. The UI packages bring the native libraries they need: the Windows library in `AlphaTab.Windows`, the Windows, Linux and macOS libraries in `AlphaTab.Avalonia`, and the Android and Windows libraries in `AlphaTab.Maui`. On Windows, the GDI+ engine (`"gdi"`) of System.Drawing.Common is available as well.
-- **Audio.** [NAudio](https://github.com/naudio/NAudio) (MIT): version 2.4 in `AlphaTab.Windows` for DirectSound, version 3 in `AlphaTab.Avalonia` for WASAPI and ALSA and in the Windows head of `AlphaTab.Maui` for WASAPI. The Android head of `AlphaTab.Maui` plays through the Android `AudioTrack` and needs no extra library.
+- **Audio.** [NAudio](https://github.com/naudio/NAudio) (MIT): version 2.4 in `AlphaTab.Windows` for DirectSound, version 3 in `AlphaTab.Avalonia` for WASAPI and ALSA and in the Windows head of `AlphaTab.Maui` for WASAPI. The WASAPI and ALSA devices themselves are part of `AlphaTab` on .NET 10; console apps that play through them add `NAudio.Wasapi` or `NAudio.Alsa` 3.x. The Android head of `AlphaTab.Maui` plays through the Android `AudioTrack` and needs no extra library.
 - **UI.** `AlphaTab.Avalonia` depends on Avalonia 12 (MIT), `AlphaTab.Maui` on `Microsoft.Maui.Controls` 11.
 
 Reach out on GitHub if you need alphaTab wired to a different UI framework or audio backend. For a framework without a control, [Custom UI facade](/docs/features/extend/custom-ui-facade) describes the host layer the shipped controls are built on.

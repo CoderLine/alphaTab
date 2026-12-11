@@ -35,7 +35,7 @@ On .NET, the synthesizer renders 44.1 kHz stereo float samples on a thread of it
 | `AlphaTab.Maui` | Windows | WASAPI in shared mode, NAudio 3 | `WasapiSynthDevice.Open` |
 | `AlphaTab.Maui` | Android | `AudioTrack` | `AudioTrackSynthDevice.Open` |
 
-The core package `AlphaTab` contains no device.
+`WasapiSynthDevice` and `AlsaSynthDevice` belong to the core package `AlphaTab` (its .NET 10 build), so console players and servers play through them without a UI package, see [Without a control](#without-a-control). `DirectSoundSynthDevice` belongs to `AlphaTab.Windows`, `AudioTrackSynthDevice` to the Android head of `AlphaTab.Maui`.
 
 <TransportControls
   tex={Riffs.AMAZING_GRACE}
@@ -116,7 +116,7 @@ A device has three duties:
 
 `ISynthAudioDevice` also carries the routing behind [`api.enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices), [`api.setOutputDevice`](/docs/reference/api/setoutputdevice) and [`api.getOutputDevice`](/docs/reference/api/getoutputdevice). A device that cannot choose an output returns an empty list from `EnumerateOutputDevices`, `null` from `GetOutputDevice`, and ignores `SetOutputDevice`.
 
-The following device plays through WASAPI in shared mode with NAudio 2.4 (Windows). `AlphaTab.Avalonia` and `AlphaTab.Maui` ship a complete WASAPI device as `WasapiSynthDevice`; the sample shows the structure for other audio libraries. Keep it and replace the NAudio calls: open a stereo float stream at `sampleRate` whose callback calls `sink.Read`.
+The following device plays through WASAPI in shared mode with NAudio 2.4 (Windows). The core package ships a complete WASAPI device on NAudio 3 as `WasapiSynthDevice`; the sample shows the structure for other audio libraries. Keep it and replace the NAudio calls: open a stereo float stream at `sampleRate` whose callback calls `sink.Read`.
 
 ```csharp
 using System.Collections.Generic;
@@ -251,7 +251,19 @@ Bind or set the engine as `Api` of the `AlphaTabView`, see [Avalonia control](/d
 
 ## Without a control {#without-a-control}
 
-The shipped devices and your own devices also play a player without an API object. [`AlphaSynth.CreateWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player) takes the function that opens the device: `DirectSoundSynthDevice.Open` from `AlphaTab.Windows`, `WasapiSynthDevice.Open` from `AlphaTab.Avalonia` or `AlphaTab.Maui` on Windows, `AlsaSynthDevice.Open` from `AlphaTab.Avalonia` on Linux, `AudioTrackSynthDevice.Open` (namespace `AlphaTab.Maui.Platforms.Android`) from `AlphaTab.Maui` on Android, or one that returns your `ISynthAudioDevice`. The player synthesizes on its own thread, exactly as in the controls.
+The shipped devices and your own devices also play a player without an API object. [`AlphaSynth.CreateWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player) takes the function that opens the device: `WasapiSynthDevice.Open` (Windows) and `AlsaSynthDevice.Open` (Linux) from `AlphaTab` on .NET 10 and later, `DirectSoundSynthDevice.Open` from `AlphaTab.Windows`, `AudioTrackSynthDevice.Open` (namespace `AlphaTab.Maui.Platforms.Android`) from `AlphaTab.Maui` on Android, or one that returns your `ISynthAudioDevice`. The player synthesizes on its own thread, exactly as in the controls.
+
+The devices of `AlphaTab` play through NAudio 3, which the package does not bring in, so apps that only render or export do not ship it. An app without a UI package adds the NAudio package of its platform; `AlphaTab.Avalonia` and `AlphaTab.Maui` bring them:
+
+```xml
+<PackageReference Include="AlphaTab" Version="1.10.*" />
+<!-- Windows -->
+<PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+<!-- Linux -->
+<PackageReference Include="NAudio.Alsa" Version="3.3.0" />
+```
+
+An app with `AlphaTab.Windows` plays through `DirectSoundSynthDevice` instead: DirectSound needs NAudio 2.4, and NAudio 3 in the same app replaces it.
 
 ```csharp
 using AlphaTab;
@@ -286,4 +298,4 @@ The [low-level API guide](/docs/guides/lowlevel-apis#platform-player) shows how 
 - [Selecting an output device (Web)](selecting-an-output-device) — the same shape of API on the browser side.
 - [Web Audio and AudioWorklet](web-audio-and-audioworklet) and [AudioTrack (Android)](audiotrack-android) — the sibling backends on the other runtimes.
 - [`api.enumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) and [`api.setOutputDevice`](/docs/reference/api/setoutputdevice) — the routing API in the reference.
-- The device sources on GitHub: [`DirectSoundSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Windows/DirectSoundSynthDevice.cs), [`WasapiSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/Shared/Audio/WasapiSynthDevice.cs), [`AlsaSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Avalonia/AlsaSynthDevice.cs) and [`AudioTrackSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Maui/Platforms/Android/AudioTrackSynthDevice.cs).
+- The device sources on GitHub: [`DirectSoundSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Windows/DirectSoundSynthDevice.cs), [`WasapiSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab/Platform/CSharp/Audio/WasapiSynthDevice.cs), [`AlsaSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab/Platform/CSharp/Audio/AlsaSynthDevice.cs) and [`AudioTrackSynthDevice`](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab.Maui/Platforms/Android/AudioTrackSynthDevice.cs).
