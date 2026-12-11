@@ -104,7 +104,7 @@ export class SkiaCanvas implements ICanvas {
         string,
         alphaSkia.AlphaSkiaTextStyle
     >();
-    private _measurer: SkiaTextMeasurer = new SkiaTextMeasurer();
+    private readonly _measurer: SkiaTextMeasurer;
     private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
     private _font: Font = new Font('Arial', 10, FontStyle.Plain);
     private _musicTextStyle: alphaSkia.AlphaSkiaTextStyle | null = null;
@@ -125,13 +125,14 @@ export class SkiaCanvas implements ICanvas {
 
     public constructor() {
         this._canvas = new SkiaCanvas.alphaSkia.AlphaSkiaCanvas();
+        this._measurer = new SkiaTextMeasurer(this._canvas);
         this.color = new Color(0, 0, 0, 0xff);
     }
 
     public destroy() {
         this._measuredTexts.clear();
-        this._canvas[Symbol.dispose]();
         this._measurer.destroy();
+        this._canvas[Symbol.dispose]();
         for (const textStyle of this._musicTextStyles.values()) {
             textStyle[Symbol.dispose]();
         }

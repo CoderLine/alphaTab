@@ -11,13 +11,29 @@ import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion'
  * @internal
  */
 export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
-    private readonly _canvas: alphaSkia.AlphaSkiaCanvas = new SkiaCanvas.alphaSkia.AlphaSkiaCanvas();
+    private readonly _canvas: alphaSkia.AlphaSkiaCanvas;
+    private readonly _ownsCanvas: boolean;
     private readonly _textStyles: Map<string, alphaSkia.AlphaSkiaTextStyle> = new Map<
         string,
         alphaSkia.AlphaSkiaTextStyle
     >();
     private readonly _resolvedFamilies: Map<string, boolean> = new Map<string, boolean>();
     private _resolvedFontsVersion: number = TextFontsVersion.current;
+
+    /**
+     * @param canvas The alphaSkia canvas to measure on, which stays owned by the caller. alphaSkia caches the
+     * resolved fonts per canvas: a canvas that draws text should measure it too. Without one, the measurer creates
+     * and owns a canvas.
+     */
+    public constructor(canvas: alphaSkia.AlphaSkiaCanvas | null = null) {
+        if (canvas !== null) {
+            this._canvas = canvas;
+            this._ownsCanvas = false;
+        } else {
+            this._canvas = new SkiaCanvas.alphaSkia.AlphaSkiaCanvas();
+            this._ownsCanvas = true;
+        }
+    }
 
     public measureText(text: string, font: Font, result: MeasuredText): boolean {
         if (!this._resolvesFont(font)) {
@@ -74,7 +90,9 @@ export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
     }
 
     public destroy(): void {
-        this._canvas[Symbol.dispose]();
+        if (this._ownsCanvas) {
+            this._canvas[Symbol.dispose]();
+        }
         for (const textStyle of this._textStyles.values()) {
             textStyle[Symbol.dispose]();
         }
