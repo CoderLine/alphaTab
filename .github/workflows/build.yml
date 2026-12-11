@@ -115,6 +115,86 @@ jobs:
             packages/alphatab/test-data/**/*.new.png
             packages/alphatab/test-data/**/*.diff.png
 
+  # the Windows lane needs the generated C# sources; the transpiler runs on Linux
+  transpile_csharp:
+    name: Transpile C#
+    needs: changes
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.csharp == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/csharp --include-workspace-root
+      - run: npm run generate-typescript
+      - run: npm run transpile -w packages/csharp
+      - uses: actions/upload-artifact@v7
+        with:
+          name: csharp-generated
+          path: |
+            packages/csharp/src/AlphaTab/Generated
+            packages/csharp/src/AlphaTab.Test/Generated
+          if-no-files-found: error
+          retention-days: 1
+
+  test_csharp_windows:
+    name: Test C# on Windows
+    needs: [changes, transpile_csharp]
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.csharp == 'true'
+    runs-on: windows-latest
+    env:
+      CSHARP_SRC: packages/csharp/src
+      # the commit of CoderLine/alphaTabSamplesDotNet whose WPF and WinForms samples must build unchanged
+      SAMPLES_DOTNET_COMMIT: 886eb4d997c3748d78a935c85d2f022032b2871e
+      ALPHATAB_TEST_OUT: ${{ github.workspace }}/windows-test-results
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: csharp-generated
+          path: packages/csharp/src
+      - uses: actions/setup-dotnet@v6
+        with:
+          # the SDK 11 builds the net10.0 target of the core package; the tests run on the .NET 8 runtime
+          dotnet-version: |
+            8
+            11
+
+      # WPF and WinForms: rendering tests draw offscreen, interactive tests use the runner's desktop
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Windows.Test/AlphaTab.Windows.Test.csproj -c Release
+      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Windows.Test/AlphaTab.Windows.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal" --results-directory windows-test-results
+        id: test
+
+      # source compatibility: the published samples build unchanged against the packages of this commit
+      - name: Pack AlphaTab and AlphaTab.Windows
+        run: |
+          dotnet build ${{ env.CSHARP_SRC }}/AlphaTab/AlphaTab.csproj -c Release -p:PackageOutputPath=${{ runner.temp }}/feed
+          dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Windows/AlphaTab.Windows.csproj -c Release -p:PackageOutputPath=${{ runner.temp }}/feed
+      - uses: actions/checkout@v7
+        with:
+          repository: CoderLine/alphaTabSamplesDotNet
+          ref: ${{ env.SAMPLES_DOTNET_COMMIT }}
+          path: samples-dotnet
+      # NuGet restore ignores a global TargetFramework, so TargetFrameworks retargets the restore as well
+      - name: Build the WPF and WinForms samples
+        shell: pwsh
+        run: |
+          foreach ($sample in 'AlphaTab.Samples.WinForms', 'AlphaTab.Samples.Wpf') {
+            dotnet build "samples-dotnet/src/$sample/$sample.csproj" -c Release `
+              -p:TargetFramework=net8.0-windows -p:TargetFrameworks=net8.0-windows `
+              -p:RestoreAdditionalProjectSources=${{ runner.temp }}/feed `
+              -p:RestorePackagesPath=${{ runner.temp }}/samples-packages
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-csharp-windows
+          path: windows-test-results
+
   build_kotlin:
     name: Build and Test Kotlin
     needs: changes
@@ -396,7 +476,7 @@ jobs:
 
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, build_csharp, build_kotlin, build_web, check_published_types, test_web_source, test_web_dist, website]
+    needs: [changes, lint, build_csharp, transpile_csharp, test_csharp_windows, build_kotlin, build_web, check_published_types, test_web_source, test_web_dist, website]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
