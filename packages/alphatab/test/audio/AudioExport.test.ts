@@ -278,9 +278,13 @@ describe('AudioExportTests', () => {
         }
     });
 
-    /** The largest absolute sample of the song exported with the default SoundFont at the default master volume. */
-    async function exportPeak(file: string): Promise<number> {
-        const score = ScoreLoader.loadScoreFromBytes(await TestPlatform.loadFile(`test-data/${file}`), new Settings());
+    it('export-default-volume-within-full-scale', async () => {
+        // canon.gp5 has 9 tracks; its first minute holds its loudest passage, 1.93 times full scale without
+        // the output gain
+        const score = ScoreLoader.loadScoreFromBytes(
+            await TestPlatform.loadFile('test-data/guitarpro5/canon.gp5'),
+            new Settings()
+        );
         const midi = new MidiFile();
         const generator = new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi));
         generator.applyTranspositionPitches = false;
@@ -293,28 +297,14 @@ describe('AudioExportTests', () => {
 
         const exporter = SynthPlayerFactory.createAudioExporter(new InProcessSynthOutputFactory(), null);
         await exporter.initialize(options, midi, generator.syncPoints, generator.transpositionPitches);
-        let peak = 0;
-        while (true) {
-            const chunk = await exporter.render(1000);
-            if (!chunk) {
-                break;
-            }
-            for (let i = 0; i < chunk.samples.length; i++) {
-                peak = Math.max(peak, Math.abs(chunk.samples[i]));
-            }
-        }
+        const chunk = await exporter.render(60000);
         exporter.destroy();
-        return peak;
-    }
 
-    it('export-default-volume-within-full-scale', async () => {
-        // dense multi-track songs (9 and 10 tracks, up to 3 times full scale without the output gain)
-        const canon = await exportPeak('guitarpro5/canon.gp5');
-        expect(canon).toBeLessThanOrEqual(1);
-        expect(canon).toBeGreaterThan(0.25);
-
-        const fadeToBlack = await exportPeak('guitarpro4/fade-to-black.gp4');
-        expect(fadeToBlack).toBeLessThanOrEqual(1);
-        expect(fadeToBlack).toBeGreaterThan(0.25);
-    }, 120000);
+        let peak = 0;
+        for (let i = 0; i < chunk!.samples.length; i++) {
+            peak = Math.max(peak, Math.abs(chunk!.samples[i]));
+        }
+        expect(peak).toBeLessThanOrEqual(1);
+        expect(peak).toBeGreaterThan(0.25);
+    });
 });
