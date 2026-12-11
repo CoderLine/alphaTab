@@ -7,6 +7,7 @@ import type {
 } from "@docusaurus/plugin-content-docs/src/sidebars/types.js";
 import remarkGithubAdmonitionsToDirectives from "remark-github-admonitions-to-directives";
 import remarkVersionPlaceholders from "./src/remark/version-placeholders";
+import { platformInlineScript } from "./src/components/Platform/platform";
 
 import * as path from "path";
 import * as fs from "fs";
@@ -504,7 +505,7 @@ async function createConfig(): Promise<Config> {
           type: "doc",
           docId: "tutorials",
           position: "left",
-          label: "Tutorial",
+          label: "Learn",
         },
         {
           type: "doc",
@@ -584,7 +585,7 @@ async function createConfig(): Promise<Config> {
         {
           title: "Learn",
           items: [
-            { label: "Tutorial", to: "/docs/tutorials" },
+            { label: "Tutorials", to: "/docs/tutorials" },
             { label: "alphaTex", to: "/docs/alphatex/introduction" },
             { label: "Features", to: "/docs/features/" },
             { label: "Playground", to: "/playground" },
@@ -703,7 +704,10 @@ async function createConfig(): Promise<Config> {
     (context) => ({
       name: "docusaurus-customization",
       injectHtmlTags() {
-        return {};
+        return {
+          // Sets <html data-platform> before the first paint; see src/components/Platform.
+          preBodyTags: [{ tagName: "script", innerHTML: platformInlineScript(context.siteStorage) }],
+        };
       },
       configureWebpack(config, isServer, options) {
         const matchRule = (r: RuleSetRule) => {

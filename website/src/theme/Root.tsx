@@ -9,6 +9,7 @@ import {
 } from '@coderline/alphatab-ui';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { SITE_SOUNDFONTS } from '@site/src/soundfonts';
+import { PlatformSync } from '@site/src/components/Platform/usePlatform';
 
 // Docusaurus keeps the color mode on <html data-theme>; Root renders above its color-mode context.
 function subscribeTheme(onChange: () => void): () => void {
@@ -46,10 +47,18 @@ function siteEnvironment(siteRoot: string): UiEnvironment {
     return environment;
 }
 
-/** Provides the alphaTab UI environment to the whole site, including the navbar. */
+/**
+ * Provides the alphaTab UI environment to the whole site, including the navbar, and keeps the
+ * tutorial platform choice in sync.
+ */
 export default function Root({ children }: { children: React.ReactNode }): React.ReactElement {
     const siteRoot = useBaseUrl('/');
     const theme = useSyncExternalStore(subscribeTheme, readTheme, serverTheme);
     const environment = useMemo(() => ({ ...siteEnvironment(siteRoot), theme }), [siteRoot, theme]);
-    return <UiEnvironmentProvider value={environment}>{children}</UiEnvironmentProvider>;
+    return (
+        <UiEnvironmentProvider value={environment}>
+            <PlatformSync />
+            {children}
+        </UiEnvironmentProvider>
+    );
 }
