@@ -113,6 +113,17 @@ describe('ProjectLayout', () => {
         }
     });
 
+    it('takes only the src and test files of the project, whatever folders contain the checkout', () => {
+        const projectDir = path.resolve('src', 'test', 'checkout', 'packages', 'main');
+        const layout = new ProjectLayout(projectDir);
+
+        expect(layout.isProjectSource(path.join(projectDir, 'src', 'model', 'Score.ts'))).toBe(true);
+        expect(layout.isProjectSource(path.join(projectDir, 'test', 'model', 'Score.test.ts'))).toBe(true);
+        expect(layout.isProjectSource(path.join(projectDir, 'scripts', 'src', 'Emitter.ts'))).toBe(false);
+        expect(layout.isProjectSource(path.join(projectDir, 'vite.config.ts'))).toBe(false);
+        expect(layout.isProjectSource(path.join(projectDir, '..', 'other', 'src', 'Other.ts'))).toBe(false);
+    });
+
     it('maps source root files to their project path', () => {
         const root = tempWorkspace();
         const layout = createWorkspace(root);
