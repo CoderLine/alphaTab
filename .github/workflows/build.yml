@@ -62,37 +62,6 @@ jobs:
       - run: node --test '.github/scripts/*.test.mjs'
         if: ${{ !cancelled() && needs.changes.outputs.github == 'true' }}
 
-  build_csharp:
-    name: Build and Test C#
-    needs: changes
-    if: needs.changes.outputs.dotnet == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-          cache: 'npm'
-      - uses: actions/setup-dotnet@v6
-        with:
-          # the SDK 11 builds the net10.0 targets; the core tests run on the .NET 8 runtime, the Avalonia
-          # tests on .NET 10
-          dotnet-version: |
-            8
-            10
-            11
-      - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/csharp --include-workspace-root
-      - run: npm run build-csharp
-      - run: npm run test-ci-csharp
-        id: test
-      - uses: actions/upload-artifact@v7
-        if: ${{ failure() && steps.test.conclusion == 'failure' }}
-        with:
-          name: test-results-csharp
-          path: |
-            packages/alphatab/test-data/**/*.new.png
-            packages/alphatab/test-data/**/*.diff.png
-
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -101,6 +70,11 @@ jobs:
       source_tests: ${{ needs.changes.outputs.web_source_tests }}
       dist_tests: ${{ needs.changes.outputs.web_dist_tests }}
       website: ${{ needs.changes.outputs.website == 'true' }}
+
+  dotnet:
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
+    uses: ./.github/workflows/~dotnet.yml
 
   kotlin:
     needs: changes
@@ -112,7 +86,7 @@ jobs:
 
   ci_ok:
     name: ci_ok
-    needs: [changes, lint, build_csharp, web, kotlin]
+    needs: [changes, lint, web, dotnet, kotlin]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:

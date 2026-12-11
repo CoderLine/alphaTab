@@ -1,0 +1,211 @@
+# Builds and tests the C# packages, one job per package and target OS, and builds the published WPF and WinForms
+# samples against the packages. The jobs build the generated C# sources of the transpile job and upload the package
+# their build produced (nuget-packages-*).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CSHARP_SRC: packages/csharp/src
+
+jobs:
+  transpile:
+    name: Transpile C#
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          workspaces: -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/csharp
+          generate: 'true'
+      - run: npm run transpile -w packages/csharp
+      - uses: actions/upload-artifact@v7
+        with:
+          name: csharp-generated
+          path: |
+            packages/csharp/src/AlphaTab/Generated
+            packages/csharp/src/AlphaTab.Test/Generated
+          if-no-files-found: error
+          retention-days: 1
+
+  core:
+    name: Build and Test C# (Core)
+    needs: transpile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          # the SDK 11 builds the net10.0 target; the tests run on the .NET 8 runtime
+          dotnet-version: |
+            8
+            11
+      # every target framework, and the package; through the test project's reference only net8.0 would build
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab/AlphaTab.csproj -c Release
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release
+      - id: test
+        run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-core
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-csharp
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  avalonia:
+    name: Build and Test C# (Avalonia)
+    needs: transpile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          # the SDK 11 builds the net10.0 targets; the headless tests run on the .NET 10 runtime
+          dotnet-version: |
+            10
+            11
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia.Test/AlphaTab.Avalonia.Test.csproj -c Release
+      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia.Test/AlphaTab.Avalonia.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-avalonia
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    name: Build and Test C# (WPF and WinForms, Windows)
+    needs: transpile
+    runs-on: windows-latest
+    env:
+      ALPHATAB_TEST_OUT: ${{ github.workspace }}/windows-test-results
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          # the SDK 11 builds the net10.0 target of the core package; the tests run on the .NET 8 runtime
+          dotnet-version: |
+            8
+            11
+      # WPF and WinForms: rendering tests draw offscreen, interactive tests use the runner's desktop
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Windows.Test/AlphaTab.Windows.Test.csproj -c Release
+      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Windows.Test/AlphaTab.Windows.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal" --results-directory windows-test-results
+        id: test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-windows
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab.Windows/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab.Windows/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-csharp-windows
+          path: windows-test-results
+
+  maui_windows:
+    name: Build and Test C# (MAUI, Windows)
+    needs: transpile
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          dotnet-version: |
+            8
+            11
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests -c Release -f net11.0-windows10.0.19041.0
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release
+      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
+      # the device-test app runs its tests in the runner's desktop and quits
+      - name: Test the MAUI Windows head
+        id: test_maui
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          $results = "${{ github.workspace }}/maui-windows-test-results"
+          New-Item -ItemType Directory -Force $results | Out-Null
+          Start-Process -Wait -FilePath "${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests/bin/Release/net11.0-windows10.0.19041.0/win-x64/AlphaTab.Maui.DeviceTests.exe" -ArgumentList 'run-tests', "`"$results`""
+          Get-Content "$results/console.txt" -ErrorAction SilentlyContinue
+          $exitCode = Get-Content "$results/exitcode.txt" -ErrorAction SilentlyContinue
+          if ($exitCode -ne '0') { Write-Output "::error::MAUI Windows device tests failed (exit code: $exitCode)"; exit 1 }
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test_maui.conclusion == 'failure' }}
+        with:
+          name: test-results-maui-windows
+          path: maui-windows-test-results
+
+  # nothing runs here: the device tests need an emulator
+  maui_android:
+    name: Build C# (MAUI, Android)
+    needs: transpile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          dotnet-version: 11
+      # .NET for Android builds with JDK 17
+      - uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - run: dotnet workload install maui-android
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      # the device-test APK in Release (trimmed), as the emulator tests install it
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests/AlphaTab.Maui.DeviceTests.csproj -c Release -p:RuntimeIdentifier=android-x64 -p:AndroidSdkDirectory="$ANDROID_HOME"
+
+  # source compatibility: the published samples build unchanged against the packages of this commit
+  samples:
+    name: Check C# Samples (WPF and WinForms, Windows)
+    needs: [core, windows]
+    runs-on: ubuntu-latest
+    env:
+      # the commit of CoderLine/alphaTabSamplesDotNet whose WPF and WinForms samples must build unchanged
+      SAMPLES_DOTNET_COMMIT: 886eb4d997c3748d78a935c85d2f022032b2871e
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget-packages-core
+          path: ${{ runner.temp }}/feed
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget-packages-windows
+          path: ${{ runner.temp }}/feed
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8
+          check-latest: false
+      - uses: actions/checkout@v7
+        with:
+          repository: CoderLine/alphaTabSamplesDotNet
+          ref: ${{ env.SAMPLES_DOTNET_COMMIT }}
+          path: samples-dotnet
+      # NuGet restore ignores a global TargetFramework, so TargetFrameworks retargets the restore as well;
+      # EnableWindowsTargeting lets the Linux SDK build the WPF and WinForms targets
+      - name: Build the WPF and WinForms samples
+        shell: pwsh
+        run: |
+          foreach ($sample in 'AlphaTab.Samples.WinForms', 'AlphaTab.Samples.Wpf') {
+            dotnet build "samples-dotnet/src/$sample/$sample.csproj" -c Release `
+              -p:TargetFramework=net8.0-windows -p:TargetFrameworks=net8.0-windows `
+              -p:RestoreAdditionalProjectSources=${{ runner.temp }}/feed `
+              -p:RestorePackagesPath=${{ runner.temp }}/samples-packages `
+              -p:EnableWindowsTargeting=true
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

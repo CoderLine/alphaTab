@@ -30,7 +30,6 @@
 
         "build-csharp": "npm run generate-typescript && npm run build --workspace=packages/csharp",
         "test-csharp": "npm run test --workspace=packages/csharp",
-        "test-ci-csharp": "npm run test-ci --workspace=packages/csharp",
 
         "build-kotlin": "npm run generate-typescript && npm run build --workspace=packages/kotlin",
         "test-kotlin": "npm run test --workspace=packages/kotlin",
