@@ -23,6 +23,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\AlphaTab\AlphaTab.csproj" />
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     </ItemGroup>
 
     <ItemGroup>
