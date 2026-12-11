@@ -858,6 +858,16 @@ public class HostedApiTypeTests
     }
 
     [TestMethod]
+    public void TrackSelectionsOfTracksSelectTheirIndexes()
+    {
+        var score = ScoreLoader.LoadAlphaTex("\\track \"A\" C4.4 | \\track \"B\" D4.4 | \\track \"C\" E4.4");
+        Assert.AreEqual(TrackSelection.Indexes(2, 0), TrackSelection.Of(score.Tracks[2], score.Tracks[0]));
+        Assert.AreEqual(TrackSelection.Indexes(0, 1, 2), TrackSelection.Of(score.Tracks));
+        Assert.AreEqual(TrackSelection.Indexes(1), TrackSelection.Of(score.Tracks.Where(t => t.Name == "B")));
+        Assert.AreSame(TrackSelection.First, TrackSelection.Of());
+    }
+
+    [TestMethod]
     public void TrackSelectionConverterReadsTheAndroidAttributeFormat()
     {
         var converter = TypeDescriptor.GetConverter(typeof(TrackSelection));

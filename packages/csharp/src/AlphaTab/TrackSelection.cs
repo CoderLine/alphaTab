@@ -38,6 +38,22 @@ public abstract record TrackSelection
     }
 
     /// <summary>
+    /// The given tracks, e.g. tracks picked from <c>Score.Tracks</c>: the selection of their indexes
+    /// (<see cref="Indexes"/>), so it applies to every score with tracks at these indexes. No track renders
+    /// the first track.
+    /// </summary>
+    public static TrackSelection Of(IEnumerable<Model.Track> tracks)
+    {
+        return Indexes(tracks.Select(t => (int)t.Index).ToArray());
+    }
+
+    /// <inheritdoc cref="Of(IEnumerable{Model.Track})"/>
+    public static TrackSelection Of(params Model.Track[] tracks)
+    {
+        return Of((IEnumerable<Model.Track>)tracks);
+    }
+
+    /// <summary>
     /// The track indexes in the form <c>AlphaTabApiBase.RenderScore</c> takes, limited to the tracks of
     /// <paramref name="score"/>.
     /// </summary>
