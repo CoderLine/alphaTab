@@ -114,7 +114,7 @@ function unquote(value) {
 export async function loadIssueTemplates() {
     return Promise.all(
         issueTemplates.map(async template => {
-            const yaml = await readFile(new URL(`../ISSUE_TEMPLATE/${template.file}`, import.meta.url), 'utf8');
+            const yaml = await readFile(new URL(`../.github/ISSUE_TEMPLATE/${template.file}`, import.meta.url), 'utf8');
             return { ...template, headers: formHeaders(yaml) };
         })
     );

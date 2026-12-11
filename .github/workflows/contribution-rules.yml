@@ -3,8 +3,8 @@ name: Contribution rules triage
 # Applies workflow labels to incoming issues/PRs and checks the contributor
 # license agreement (CLA) of PRs. All configurable values — labels, patterns,
 # disclosure token, CLA phrase, message texts — live in
-# .github/scripts/triage-config.mjs. Rule + label logic lives in
-# .github/scripts/triage.mjs, the CLA logic in .github/scripts/cla.mjs. This
+# scripts/triage-config.mjs. Rule + label logic lives in
+# scripts/triage.mjs, the CLA logic in scripts/cla.mjs. This
 # file only wires them together.
 #
 # Companion workflow auto-close-unaddressed.yml then posts a warning and
@@ -56,7 +56,7 @@ jobs:
         with:
           # triage.mjs reads the issue forms to know their section headers.
           sparse-checkout: |
-            .github/scripts
+            scripts
             .github/ISSUE_TEMPLATE
           sparse-checkout-cone-mode: false
 
@@ -64,7 +64,7 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            const { default: triage } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/triage.mjs`);
+            const { default: triage } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/triage.mjs`);
             await triage({ github, context, core, dryRun: ${{ inputs.dry-run || false }}, prNumber: ${{ inputs.pr-number || 0 }} });
 
   # A signing comment is recorded on the `cla-signatures` branch, so this job
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
-            .github/scripts
+            scripts
             .github/ISSUE_TEMPLATE
           sparse-checkout-cone-mode: false
 
@@ -92,5 +92,5 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            const { default: triage } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/triage.mjs`);
+            const { default: triage } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/triage.mjs`);
             await triage({ github, context, core });

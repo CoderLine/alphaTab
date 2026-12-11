@@ -142,15 +142,15 @@ function addedLabels(github) {
 
 describe('templates', () => {
     it('reads the bug form headers', async () => {
-        assert.deepEqual(formHeaders(await readRepoFile('ISSUE_TEMPLATE/bug_report_form.yml')), bugHeaders);
+        assert.deepEqual(formHeaders(await readRepoFile('.github/ISSUE_TEMPLATE/bug_report_form.yml')), bugHeaders);
     });
 
     it('reads the docs form headers', async () => {
-        assert.deepEqual(formHeaders(await readRepoFile('ISSUE_TEMPLATE/docs_report_form.yml')), docsHeaders);
+        assert.deepEqual(formHeaders(await readRepoFile('.github/ISSUE_TEMPLATE/docs_report_form.yml')), docsHeaders);
     });
 
     it('pins the pull request template headers', async () => {
-        const template = await readRepoFile('pull_request_template.md');
+        const template = await readRepoFile('.github/pull_request_template.md');
         const headers = [...template.matchAll(/^### (.+?)\s*$/gm)].map(m => m[1]);
         assert.deepEqual(headers, pullRequestHeaders);
         assert.deepEqual(pullRequestHeaders, ['Issues', 'Proposed changes', 'Checklist', 'AI authorship disclosure']);
@@ -158,7 +158,7 @@ describe('templates', () => {
 
     it('names each registry entry like its form', async () => {
         for (const template of issueTemplates) {
-            const yaml = await readRepoFile(`ISSUE_TEMPLATE/${template.file}`);
+            const yaml = await readRepoFile(`.github/ISSUE_TEMPLATE/${template.file}`);
             assert.equal(yaml.match(/^name:\s*(.+?)\s*$/m)[1], template.name);
         }
         assert.deepEqual(
@@ -274,19 +274,19 @@ describe('issues', () => {
 
 describe('pull requests', () => {
     it('accepts the template with a linked issue', async () => {
-        const body = (await readRepoFile('pull_request_template.md')).replace('Fixes #', 'Fixes #123');
+        const body = (await readRepoFile('.github/pull_request_template.md')).replace('Fixes #', 'Fixes #123');
         const { core } = await runPr(body, ['packages/alphatab/src/Settings.ts']);
         assert.deepEqual(core.violations(), []);
     });
 
     it('accepts a docs-only change without a linked issue', async () => {
-        const body = await readRepoFile('pull_request_template.md');
+        const body = await readRepoFile('.github/pull_request_template.md');
         const { core } = await runPr(body, ['website/docs/guides/lowlevel.mdx', 'website/static/llms.txt']);
         assert.deepEqual(core.violations(), []);
     });
 
     it('requires a linked issue for code changes', async () => {
-        const body = await readRepoFile('pull_request_template.md');
+        const body = await readRepoFile('.github/pull_request_template.md');
         const { core } = await runPr(body, ['website/docs/guides/lowlevel.mdx', 'packages/alphatab/src/Settings.ts']);
         assert.deepEqual(core.violations(), ['pr-needs-linked-issue']);
     });
@@ -297,7 +297,7 @@ describe('pull requests', () => {
     });
 
     it('labels PRs with AI commit trailers', async () => {
-        const body = (await readRepoFile('pull_request_template.md')).replace('Fixes #', 'Fixes #123');
+        const body = (await readRepoFile('.github/pull_request_template.md')).replace('Fixes #', 'Fixes #123');
         const { github } = await runPr(body, ['packages/alphatab/src/Settings.ts'], {
             commits: [{ commit: { message: 'fix: tie\n\nCo-Authored-By: Claude <noreply@anthropic.com>' } }]
         });
@@ -307,9 +307,9 @@ describe('pull requests', () => {
 
 describe('AI disclosure', () => {
     const linkedTemplate = async () =>
-        (await readRepoFile('pull_request_template.md')).replace('Fixes #', 'Fixes #123');
+        (await readRepoFile('.github/pull_request_template.md')).replace('Fixes #', 'Fixes #123');
     const disclosureBlock = async () =>
-        (await readRepoFile('../AGENTS.md')).match(/## Mandatory disclosure[\s\S]*?```markdown\n([\s\S]*?)```/)[1];
+        (await readRepoFile('AGENTS.md')).match(/## Mandatory disclosure[\s\S]*?```markdown\n([\s\S]*?)```/)[1];
     const code = ['packages/alphatab/src/Settings.ts'];
 
     it('ignores the token in the untouched PR template', async () => {

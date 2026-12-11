@@ -404,7 +404,7 @@ describe('status', () => {
 });
 
 describe('triage integration', () => {
-    const template = readFile(new URL('../pull_request_template.md', import.meta.url), 'utf8');
+    const template = readFile(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
     const prBody = async () => (await template).replace('Fixes #', 'Fixes #123');
 
     async function runTriage(github, { target = pr, comment, dryRun = false } = {}) {

@@ -61,7 +61,6 @@ const directoryAreas: [prefix: string, area: Area][] = [
     ['.github/actions/', 'core'],
     ['scripts/', 'core'],
     ['website/', 'website'],
-    ['.github/scripts/', 'github'],
     ['.github/ISSUE_TEMPLATE/', 'github']
 ];
 

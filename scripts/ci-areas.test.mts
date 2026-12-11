@@ -118,7 +118,6 @@ describe('areasOf', () => {
     it('github tooling', () => {
         assert.deepEqual(
             areasOf([
-                '.github/scripts/triage.mjs',
                 '.github/ISSUE_TEMPLATE/bug_report_form.yml',
                 '.github/pull_request_template.md'
             ]),
@@ -420,7 +419,7 @@ describe('webJobs', () => {
     });
 
     it('csharp, kotlin and github changes need no web job', () => {
-        assert.deepEqual(jobsOf(['packages/csharp/a.cs', 'packages/kotlin/a.kt', '.github/scripts/a.mjs']), {
+        assert.deepEqual(jobsOf(['packages/csharp/a.cs', 'packages/kotlin/a.kt', '.github/ISSUE_TEMPLATE/a.yml']), {
             buildWeb: false,
             buildWebsite: false,
             sourceTests: [],

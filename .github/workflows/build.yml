@@ -57,10 +57,9 @@ jobs:
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' && env.WORKSPACES != '' }}
       - run: npm run typecheck $WORKSPACES --if-present
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' && env.WORKSPACES != '' }}
-      - run: node --test 'scripts/*.test.mts'
-        if: ${{ !cancelled() && needs.changes.outputs.core == 'true' }}
-      - run: node --test '.github/scripts/*.test.mjs'
-        if: ${{ !cancelled() && needs.changes.outputs.github == 'true' }}
+      # the contribution-rules tests also read the issue and pull request templates (area github)
+      - run: node --test 'scripts/*.test.mts' 'scripts/*.test.mjs'
+        if: ${{ !cancelled() && (needs.changes.outputs.core == 'true' || needs.changes.outputs.github == 'true') }}
 
   web:
     needs: changes
