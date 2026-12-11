@@ -204,6 +204,11 @@ export abstract class ScoreLayout {
     >();
 
     /**
+     * The height of the value labels of tablature bends, measured on first use after every full layout; -1 before.
+     */
+    public tabBendLabelHeight: number = -1;
+
+    /**
      * The lyric verse rows by staff, measured on first use after every layout of the score or of changed bars.
      */
     public readonly lyricsRows: Map<Staff, LyricsRows> = new Map<Staff, LyricsRows>();
@@ -279,6 +284,7 @@ export abstract class ScoreLayout {
         this._lazyPartials.clear();
         this.beamingRuleLookups.clear();
         this.headerProfiles.clear();
+        this.tabBendLabelHeight = -1;
         this.activeEffects.clear();
         this._staffEffectInfos = [];
         this._barRendererLookup.clear();
