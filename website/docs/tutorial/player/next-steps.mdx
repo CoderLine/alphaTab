@@ -1,0 +1,175 @@
+---
+title: Where to go next
+description: Find the feature page for what your app needs next, read the alphaTab reference, subscribe to any event on your platform and get the finished tutorial app.
+keywords:
+  - alphaTab
+  - tutorial
+  - next steps
+  - reference
+  - events
+  - samples
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+
+<PlatformSwitch />
+
+This page shows where to continue from the finished app: which page covers the feature you need next, how to find your way in the reference, and how to listen to any event of alphaTab.
+
+You learn:
+
+- which feature page answers which need of a music app;
+- how the settings, API and data model references are organized;
+- the one pattern to subscribe to every event of the engine on your platform.
+
+## Your app needs …
+
+Every feature of a music app comes down to the same three parts you used in this tutorial: a setting, a call or property of the engine, and an event. The feature pages show them for each feature, with code for every platform.
+
+| Your app needs to … | Read |
+|---|---|
+| load files from your server or from bytes | [Load from a URL](/docs/features/import-load/load-from-url), [Load from bytes](/docs/features/import-load/load-from-bytes) |
+| show music written as text | [alphaTex](/docs/features/import-load/alphatex), [Load alphaTex inline](/docs/features/import-load/load-alphatex-inline) |
+| show tablature, notation, or both | [Guitar tablature](/docs/features/render/guitar-tablature), [Staff element display](/docs/features/render/staff-element-display) |
+| show drums | [Drum and percussion notation](/docs/features/render/drum-tabs) |
+| render several instruments together | [Multi-track and grand staff](/docs/features/render/multi-track-rendering) |
+| show only a part of the song | [Rendering a slice](/docs/features/render/bar-range) |
+| keep the line breaks of the file | [Parchment layout](/docs/features/render/parchment-layout) |
+| change colours and fonts | [Score-wide palette](/docs/features/render/score-wide-palette), [Per-element colors](/docs/features/render/per-element-colors), [Custom text fonts](/docs/features/render/custom-text-fonts) |
+| style the cursor | [Styling the playback cursor](/docs/features/render/player-cursor-styling) |
+| react when the user clicks a note | [Reacting to beat and note clicks](/docs/features/interact/reacting-to-beat-and-note-clicks) |
+| find where a bar or a note is on screen | [Bounds lookup](/docs/features/interact/bounds-lookup) |
+| mute, solo or mix single instruments | [Per-track mixing](/docs/features/play-sync/per-track-mixing) |
+| use a better or smaller SoundFont | [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts), [Combining multiple SoundFonts](/docs/features/play-sync/combining-multiple-soundfonts) |
+| play along with a recording or a video | [Backing-track audio](/docs/features/play-sync/backing-track-audio), [Video sync](/docs/features/play-sync/video-sync) |
+| build a progress bar that seeks | [Seeking by tick and time](/docs/features/play-sync/seeking-by-tick-and-time) |
+| drive a fretboard or piano display | [The MIDI event stream](/docs/features/play-sync/midi-event-stream), [Playing a beat or a note](/docs/features/play-sync/playing-a-beat-or-note) |
+| export the song | [Export MIDI](/docs/features/export/export-midi), [Export audio to WAV](/docs/features/export/export-audio-to-wav), [Export to Guitar Pro 7](/docs/features/export/export-to-guitar-pro-7) |
+| create or change songs in code | [Programmatic score construction](/docs/features/extend/programmatic-score-construction), [Traversing and mutating the model](/docs/features/extend/traversing-and-mutating-the-model) |
+
+The [feature overview](/docs/features) lists all feature pages by area: import and load, render, interact, play and sync, export and extend.
+
+## Read the reference
+
+The reference describes every setting, member and class of alphaTab. It is generated from the source code, so it is complete and matches the version of this site.
+
+- [Settings](/docs/reference/settings) lists every setting by section (`core`, `display`, `notation`, `importer`, `player`), with its default and its names on each platform. Change them at startup through the settings you pass to the engine, and at runtime through `updateSettings` as in step 5.
+- [API](/docs/reference/api) lists the properties, methods and events of the engine, grouped into core and player. Each entry has examples for JavaScript, C# and Kotlin.
+- [Score](/docs/reference/score) describes the data model from step 4, from `Score` down to `Note`.
+- [Types](/docs/reference/types) lists the remaining classes and enums, such as `PlayerState` and `LayoutMode`.
+
+Names follow the conventions of each language: `api.countInVolume` in JavaScript and Kotlin is `Api.CountInVolume` in C#, and `display.layoutMode` is `Display.LayoutMode`. Some members exist only on one platform, for example `print` and `soundFontLoad` only on the web.
+
+## Subscribe to any event
+
+Every event of the engine works the same way: subscribe with a function, and alphaTab calls it each time the event happens. Subscribing returns a function that removes the subscription again. The [API reference](/docs/reference/api) lists all events in its "Events" groups. The example below reacts to [`playerFinished`](/docs/reference/api/playerfinished), which fires when the playback reaches the end of the song.
+
+<Platform only="js">
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
+    core: {
+        file: '/songs/iron-waltz.gp',
+        fontDirectory: `${import.meta.env.BASE_URL}font/`
+    }
+});
+
+const unsubscribe = api.playerFinished.on(() => {
+    console.log('The song finished');
+});
+
+// later, when the handler is no longer needed:
+unsubscribe();
+```
+
+Events that pass data call the function with an argument, for example `api.playerPositionChanged.on(e => console.log(e.currentTime))`. Call `api.destroy()` when the element of alphaTab goes away, for example when a component of your framework unmounts.
+
+</Platform>
+
+<Platform only="net">
+
+```csharp title="ViewModels/MainViewModel.cs"
+public MainViewModel()
+{
+    Api = new AlphaTabApi(ControlDefaults.CreateSettings());
+
+    var unsubscribe = Api.PlayerFinished.On(() =>
+    {
+        Console.WriteLine("The song finished");
+    });
+
+    // later, when the handler is no longer needed:
+    // unsubscribe();
+}
+```
+
+Events that pass data call the function with an argument, for example `Api.PlayerPositionChanged.On(e => Console.WriteLine(e.CurrentTime))`. alphaTab raises the events on the thread that created the engine. For data binding, check `Api.State` first: it already follows the most used events.
+
+</Platform>
+
+<Platform only="kotlin">
+
+In Compose, turn the event into a `Flow` with `asFlow()` and collect it in a `LaunchedEffect`. Collecting subscribes, and leaving the composition cancels the collection and unsubscribes:
+
+```kotlin
+import alphaTab.asFlow
+import alphaTab.compose.AlphaTabState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+
+@Composable
+fun FinishedLogger(alphaTab: AlphaTabState) {
+    LaunchedEffect(alphaTab) {
+        alphaTab.api.playerFinished.asFlow().collect {
+            println("The song finished")
+        }
+    }
+}
+```
+
+Outside of Compose, `alphaTab.api.playerFinished.on { … }` subscribes directly and returns a function that unsubscribes. Events that pass data emit it, for example `alphaTab.api.playerPositionChanged.asFlow()` emits the positions. For state shown in the UI, check the flows of `AlphaTabState` first: `score`, `playerState`, `isReadyForPlayback`, `position` and `error` already follow the most used events.
+
+
+
+</Platform>
+
+## The finished app
+
+<Platform only="js">
+
+
+
+The complete files of [step 7](practice-options) are the finished web app. [alphaTabSamplesWeb](https://github.com/CoderLine/alphaTabSamplesWeb) has more web samples, from plain ES modules to React, Vue, Svelte and the bundlers.
+
+</Platform>
+
+<Platform only="net">
+
+The complete files of [step 7](practice-options) are the finished .NET app. The [.NET samples repository](https://github.com/CoderLine/alphaTabSamplesDotNet) has more samples, for WPF, WinForms and the console. The page [Avalonia control](/docs/features/extend/avalonia-control) describes everything the control offers.
+
+</Platform>
+
+<Platform only="kotlin">
+
+The complete files of [step 7](practice-options) are the finished Android app. [alphaTabSamplesAndroid](https://github.com/CoderLine/alphaTabSamplesAndroid) has a further Compose sample. The page [Jetpack Compose on Android](/docs/features/extend/compose-android) describes everything the Compose control offers.
+
+</Platform>
+
+<PlatformImage
+  js="/img/tutorial/player/what-you-build-js.png"
+  net="/img/tutorial/player/what-you-build-net.png"
+  kotlin="/img/tutorial/player/what-you-build-kotlin.png"
+  alt="The finished tutorial app"
+/>
+
+## Feedback and help
+
+If you need help, found a bug or miss a feature, open an issue with the matching template in the [alphaTab repository](https://github.com/CoderLine/alphaTab/issues). The documentation lives in the same repository, in the [`website/` folder](https://github.com/CoderLine/alphaTab/tree/develop/website): when a page of this tutorial is unclear or a step does not work as described, open an issue there as well, with the platform and the step.
+
+## Go further
+
+- [How alphaTab works](/docs/how-alphatab-works): the concepts of this tutorial in one place.
+- [Write music in alphaTex](/docs/tutorial/alphatex/introduction): write songs as text and hear them in the browser.
+- [Render scores without a UI](/docs/tutorial/headless/introduction): render images on a server or in a console app.

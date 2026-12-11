@@ -1,0 +1,1440 @@
+---
+title: Choose tracks
+description: React to a loaded song with scoreLoaded, show its title and artist, list its tracks from the data model and switch the track alphaTab renders.
+keywords:
+  - alphaTab
+  - tutorial
+  - scoreLoaded
+  - data model
+  - Score
+  - Track
+  - TrackSelection
+  - renderTracks
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch />
+
+In this step the app shows the title and the artist of the song and lists its tracks, so the user can switch the displayed instrument.
+
+You learn:
+
+- how the `scoreLoaded` event tells your app that a new song is available;
+- how the data model of alphaTab is organized, from the `Score` down to the notes;
+- the difference between the tracks of a song and the tracks alphaTab renders;
+- how to change the rendered tracks without loading the file again.
+
+## React to a loaded song
+
+Most files contain more than one instrument: vocals, guitars, bass, drums. Your app cannot know them before the file is parsed, so it waits for the [`scoreLoaded`](/docs/reference/api/scoreloaded) event. alphaTab fires it once per song, right after the importer has built the data model and before the layout starts, and passes the new `Score` to your handler. It is the place to fill everything in your UI that depends on the song: the title, the track list, a list of sections, the length of the song.
+
+On .NET and Android, the observable state of the engine already follows this event: `Api.State.Score` and the flow `score` hold the latest loaded `Score`, or `null` before the first one. Bind or collect them instead of subscribing yourself.
+
+## The data model
+
+The `Score` is the root of the data model of alphaTab, the same structure on every platform. A song is a tree:
+
+- A **`Score`** holds the song information (`title`, `subTitle`, `artist`, `album`, `words`, `music`, `copyright` and more) and the list of `tracks`.
+- A **[`Track`](/docs/glossary#track)** is one instrument or voice part of the band: "Lead guitar", "Bass", "Drums". It has a `name`, a `shortName` and an `index`, its position in `score.tracks`, starting at 0.
+- A track has one or more **[staves](/docs/glossary#staff)**. A piano has two (one for each hand), a guitar usually one, which alphaTab can display as [standard notation](/docs/glossary#standard-notation), as [tablature](/docs/glossary#tablature) or both.
+- A staff is divided into **[bars](/docs/glossary#bar)**, a bar into **[voices](/docs/glossary#voice)**, a voice into **[beats](/docs/glossary#beat)**, and a beat holds the **[notes](/docs/glossary#note)** played at the same time.
+- Next to the tracks, the score has one **[master bar](/docs/glossary#masterbar)** per bar position, with what all tracks share at that position: the [time signature](/docs/glossary#time-signature), repeats, section markers and [tempo](/docs/glossary#tempo) changes.
+
+This step uses only the first two levels: the song information and the tracks. [The data model](/docs/how-alphatab-works#data-model) describes the whole tree, and [Model staff vs visual staff](/docs/how-alphatab-works#model-staff-vs-visual-staff) explains why one staff of the model can appear as two lines (notation and tablature) on screen.
+
+## Show the song information
+
+The title and the artist come straight from the `Score`. Not every file fills them; show a placeholder for an empty value.
+
+<Platform only="js">
+
+Add two elements for the title and the artist to the left group of the toolbar in `index.html`, after the open button:
+
+```html title="index.html"
+<div class="at-song-info">
+  <span class="at-song-title">No file opened</span>
+  <span class="at-song-artist"></span>
+</div>
+```
+
+Style them in `src/style.css`:
+
+```css title="src/style.css"
+.at-song-info {
+  margin: 0 8px;
+}
+
+.at-song-title {
+  font-weight: bold;
+}
+```
+
+Fill them when a song is loaded. The handler receives the new `Score`:
+
+```js title="src/main.js"
+// song information
+const songTitle = wrapper.querySelector('.at-song-title');
+const songArtist = wrapper.querySelector('.at-song-artist');
+api.scoreLoaded.on((score) => {
+  songTitle.textContent = score.title || 'Untitled';
+  songArtist.textContent = score.artist;
+});
+```
+
+The text "No file opened" stays until the first song is loaded. An event can have several handlers: this one runs next to the handler of the previous step that clears the error message.
+
+</Platform>
+
+<Platform only="net">
+
+`Api.State` of the previous step holds the loaded song in `Score`. It implements `INotifyPropertyChanged` and raises its changes on the UI thread, so the footer binds the title and the artist directly. Put the two texts into the `StackPanel` of the footer, between the open button and the error message:
+
+```xml
+<TextBlock VerticalAlignment="Center"
+           FontWeight="Bold"
+           Text="{Binding Api.State.Score.Title, FallbackValue='No file opened'}" />
+<TextBlock VerticalAlignment="Center"
+           Text="{Binding Api.State.Score.Artist, FallbackValue=''}" />
+```
+
+As long as no song is loaded, `Score` is `null`, and the bindings show their `FallbackValue`. A file without a title shows an empty text.
+
+</Platform>
+
+<Platform only="kotlin">
+
+Collect the `score` flow at the start of `TutorialScreen`, next to the state:
+
+```kotlin title="MainActivity.kt"
+val alphaTab = rememberAlphaTabState()
+val score by alphaTab.score.collectAsStateWithLifecycle()
+```
+
+The top bar shows the title and the artist in place of the name of the app:
+
+```kotlin title="MainActivity.kt"
+TopAppBar(
+    title = {
+        Column {
+            Text(score?.title ?: "No file opened")
+            Text(score?.artist ?: "", style = MaterialTheme.typography.bodyMedium)
+        }
+    },
+    // actions as before
+)
+```
+
+Add the import `androidx.compose.foundation.layout.Column`. As long as no song is loaded, `score` is `null`, and the top bar shows "No file opened". A file without a title shows an empty text.
+
+</Platform>
+
+## Score tracks and rendered tracks
+
+The score contains all tracks of the song, but alphaTab renders only the tracks you select. By default it is the first track, which is what the previous step showed. The selection is a list of tracks of the current score; alphaTab can render several tracks together, aligned bar by bar like a conductor's score.
+
+Changing the selection renders the song again with other tracks. It does not load the file again and does not fire `scoreLoaded`; only `renderStarted` and `renderFinished` fire, so the loading indicator of the previous step appears during the new rendering. The player is not affected either: it always plays all tracks of the song, whatever is on screen.
+
+The names differ per platform:
+
+- **Web:** [`api.renderTracks(tracks)`](/docs/reference/api/rendertracks) renders the given tracks of the loaded score, and [`api.tracks`](/docs/reference/api/tracks) returns the tracks alphaTab currently renders.
+- **.NET:** the `TrackSelection` property of `AlphaTabView` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(…)` with track indexes or `TrackSelection.Of(…)` with tracks of the score.
+- **Android:** the `tracks` parameter of `AlphaTab` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All` or `TrackSelection.Indexes(…)` with track indexes.
+
+On .NET and Android the selection is a value, like the source: setting an equal selection again renders nothing. A new song starts with the first track again.
+
+## List the tracks
+
+The track list shows one entry per track of the score, and the entry of the rendered track is marked. A click (or tap) on an entry renders that track.
+
+<Platform only="js">
+
+The sidebar of the layout already contains the empty `.at-track-list`. Add a `<template>` for one entry of the list to `index.html`, after the closing tag of `.at-wrap`. A template is not displayed; the script clones it for every track.
+
+```html title="index.html"
+<template id="at-track-template">
+  <button class="at-track" type="button">
+    <i class="at-track-icon fa-solid fa-guitar"></i>
+    <span class="at-track-name"></span>
+  </button>
+</template>
+```
+
+Style the entries in `src/style.css`. The class `active` marks the rendered track:
+
+```css title="src/style.css"
+/* Track list */
+.at-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.at-track:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.at-track-icon {
+  font-size: 24px;
+  opacity: 0.5;
+}
+
+.at-track.active {
+  background: rgba(0, 0, 0, 0.05);
+  font-weight: bold;
+}
+
+.at-track.active .at-track-icon {
+  color: #4972a1;
+  opacity: 1;
+}
+```
+
+Then build the list in `src/main.js`:
+
+```js title="src/main.js"
+// track list
+const trackList = wrapper.querySelector('.at-track-list');
+const trackTemplate = document.querySelector('#at-track-template');
+
+function createTrackItem(track) {
+  const item = trackTemplate.content.firstElementChild.cloneNode(true);
+  item.querySelector('.at-track-name').textContent = track.name;
+  item.dataset.trackIndex = track.index;
+  item.addEventListener('click', () => {
+    api.renderTracks([track]);
+  });
+  return item;
+}
+
+api.scoreLoaded.on((score) => {
+  trackList.replaceChildren(...score.tracks.map(createTrackItem));
+});
+
+api.renderStarted.on(() => {
+  const renderedIndexes = new Set(api.tracks.map((track) => track.index));
+  for (const item of trackList.children) {
+    item.classList.toggle('active', renderedIndexes.has(Number(item.dataset.trackIndex)));
+  }
+});
+```
+
+- `createTrackItem` clones the template for one `Track`, shows its `name` and stores its `index` on the element. A click passes the track to `api.renderTracks`, which takes a list: here a list with one track.
+- The `scoreLoaded` handler replaces the entries of the previous song with one entry per track of `score.tracks`.
+- The `renderStarted` handler marks the entries. When it fires, `api.tracks` already holds the tracks alphaTab is about to render, and it fires for every rendering: after a click, and also for the first track of a new song. Marking the entries here, and not in the click handler, keeps the list right in both cases.
+
+</Platform>
+
+<Platform only="net">
+
+The view model keeps the selected track and the `TrackSelection` the view renders. `Track` is a type of the data model of alphaTab in the namespace `AlphaTab.Model`, so add `using AlphaTab.Model;` at the top of `ViewModels/MainViewModel.cs`. Then add the properties to `MainViewModel`:
+
+```csharp
+[ObservableProperty]
+public partial Track? SelectedTrack { get; set; }
+
+[ObservableProperty]
+public partial TrackSelection TrackSelection { get; set; } = TrackSelection.First;
+
+partial void OnSelectedTrackChanged(Track? value)
+{
+    if (value != null)
+    {
+        TrackSelection = TrackSelection.Of(value);
+    }
+}
+```
+
+The CommunityToolkit.Mvvm generates the partial method `OnSelectedTrackChanged` for the property `SelectedTrack` and calls it after every change. When a new song is loaded, the view model selects its first track. Subscribe to [`ScoreLoaded`](/docs/reference/api/scoreloaded) in the constructor, after the subscriptions of the loading indicator:
+
+```csharp
+Api.ScoreLoaded.On(score => SelectedTrack = score.Tracks[0]);
+```
+
+`OpenFile` starts every song with its first track, together with the new source:
+
+```csharp
+public void OpenFile(Uri file)
+{
+    TrackSelection = TrackSelection.Indexes(0);
+    Source = new AlphaTabSource.Uri(file);
+}
+```
+
+The view applies the source and the selection together, when the current UI turn ends. The selection that `ScoreLoaded` sets afterwards is equal to it, so alphaTab renders the new song once.
+
+The `AlphaTabView` in `Views/MainWindow.axaml` binds the `TrackSelection`. A change renders the displayed song again with the new tracks:
+
+```xml
+<at:AlphaTabView Api="{Binding Api}"
+                 Source="{Binding Source}"
+                 TrackSelection="{Binding TrackSelection}" />
+```
+
+In XAML, `TrackSelection` also accepts a string: `TrackSelection="all"` renders all tracks, `TrackSelection="0,2"` the first and the third.
+
+A `ListBox` on the left side of the window lists the tracks. Its items are the tracks of the loaded song, `Api.State.Score.Tracks`, and its selection is the `SelectedTrack` of the view model; the `ListBox` marks the selected entry. The item template uses the data model of alphaTab, so first declare its namespace on the `Window` element, next to the other namespaces: `xmlns:model="using:AlphaTab.Model"`. Then insert the sidebar into the `DockPanel` of the window, between the footer and the `Panel` of the viewport:
+
+```xml
+<!-- Sidebar: the tracks of the song -->
+<Border DockPanel.Dock="Left"
+        Width="200"
+        Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+        BorderThickness="0,0,1,0">
+    <ListBox ItemsSource="{Binding Api.State.Score.Tracks}"
+             SelectedItem="{Binding SelectedTrack}"
+             Background="Transparent">
+        <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="model:Track">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon Data="{StaticResource GuitarIcon}" />
+                    <TextBlock VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               Text="{Binding Name}" />
+                </StackPanel>
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+</Border>
+```
+
+The order matters: a `DockPanel` gives its last child the remaining space, so the viewport stays the last child. Avalonia compiles the bindings of the template, so every `DataTemplate` declares the type of its items with `x:DataType`.
+
+</Platform>
+
+<Platform only="kotlin">
+
+The track list lives in a [modal bottom sheet](https://developer.android.com/develop/ui/compose/components/bottom-sheets), which the user opens from the bottom bar. Step 5 and step 7 add their controls to the same sheet.
+
+**The view model.** Which track the user selected is state of your app, not of alphaTab. When the device rotates, Android creates the activity and the whole composition again. The engine survives in its own `ViewModel`, and the selection survives the same way in a [view model](https://developer.android.com/topic/libraries/architecture/viewmodel) of the app. Add the file `MainViewModel.kt` next to `MainActivity.kt`. `ControlsState` holds the index of the selected track; alphaTab shows the first track of a new song, so the selection starts at `0`:
+
+```kotlin title="MainViewModel.kt"
+package net.alphatab.tutorial.android
+
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class ControlsState(
+    val selectedTrack: Int = 0
+)
+
+class MainViewModel : ViewModel() {
+    private val _controls = MutableStateFlow(ControlsState())
+    val controls: StateFlow<ControlsState> = _controls.asStateFlow()
+
+    fun selectTrack(index: Int) {
+        _controls.update { it.copy(selectedTrack = index) }
+    }
+}
+```
+
+**The sheet.** Add the file `ControlsSheet.kt`. It gets the state of the controls, the tracks of the song and a callback for the user action. Each track is a `ListItem` with a radio button; the whole row is `selectable`, so a tap anywhere on it selects the track. `Track` is the class of the data model in `alphaTab.model`. Its `index` is a `Double`, like every number of the model, so the sheet converts it to an `Int`:
+
+```kotlin title="ControlsSheet.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.model.Track
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ControlsSheet(
+    controls: ControlsState,
+    tracks: List<Track>,
+    onSelectTrack: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            "Tracks",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        LazyColumn {
+            items(tracks) { track ->
+                val index = track.index.toInt()
+                val selected = index == controls.selectedTrack
+                ListItem(
+                    headlineContent = { Text(track.name) },
+                    leadingContent = { RadioButton(selected = selected, onClick = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onSelectTrack(index) }
+                    )
+                )
+            }
+        }
+    }
+}
+```
+
+**The screen.** `TutorialScreen` gets the view model as a parameter: `viewModel()` returns the `MainViewModel` of the activity, the same instance after a rotation. Collect its state like the flows of alphaTab, and remember whether the sheet is open:
+
+```kotlin title="MainActivity.kt"
+fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
+    val alphaTab = rememberAlphaTabState()
+    val score by alphaTab.score.collectAsStateWithLifecycle()
+    val controls by viewModel.controls.collectAsStateWithLifecycle()
+    var showControls by rememberSaveable { mutableStateOf(false) }
+    // ...
+```
+
+Pass the selection to the composable. `TrackSelection.Indexes` takes the indexes of the tracks to render:
+
+```kotlin title="MainActivity.kt"
+AlphaTab(
+    state = alphaTab,
+    modifier = Modifier.fillMaxSize(),
+    source = source,
+    tracks = TrackSelection.Indexes(controls.selectedTrack)
+)
+```
+
+A new song starts with the first track again. Reset the selection where the picker sets the new source:
+
+```kotlin title="MainActivity.kt"
+source = AlphaTabSource.Uri(uri)
+viewModel.selectTrack(0)
+```
+
+The bottom bar shows the name of the selected track and gets the button that opens the sheet. With **New > Vector Asset**, the icon is the clip art "tune", named `ic_tune`:
+
+```kotlin title="MainActivity.kt"
+BottomAppBar {
+    val trackName = score?.tracks?.firstOrNull { it.index.toInt() == controls.selectedTrack }?.name
+    Text(
+        trackName ?: "",
+        modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+    IconButton(onClick = { showControls = true }) {
+        Icon(painterResource(R.drawable.ic_tune), contentDescription = "Controls")
+    }
+}
+```
+
+At the end of `TutorialScreen`, after the `Scaffold`, show the sheet while `showControls` is set. `score.tracks` is a list type of alphaTab; `toList()` turns it into a Kotlin list for the `LazyColumn`:
+
+```kotlin title="MainActivity.kt"
+if (showControls) {
+    ControlsSheet(
+        controls = controls,
+        tracks = score?.tracks?.toList().orEmpty(),
+        onSelectTrack = viewModel::selectTrack,
+        onDismiss = { showControls = false }
+    )
+}
+```
+
+The new imports of `MainActivity.kt` are `alphaTab.compose.TrackSelection`, `androidx.compose.ui.text.style.TextOverflow` and `androidx.lifecycle.viewmodel.compose.viewModel`.
+
+</Platform>
+
+## Run it
+
+Start the app, open a song with several tracks, such as Iron Waltz, and pick another track in the list. The loading indicator appears briefly, then the music sheet shows the new track. Open another file: the list fills with the tracks of the new song, and the first track is selected again.
+
+<Platform only="kotlin">
+
+Rotate the device: the music sheet keeps the selected track, because the engine and the view model both survive the rotation.
+
+</Platform>
+
+<PlatformImage
+  js="/img/tutorial/player/choose-tracks-js.png"
+  net="/img/tutorial/player/choose-tracks-net.png"
+  kotlin="/img/tutorial/player/choose-tracks-kotlin.png"
+  alt="The track list of Iron Waltz with a second track selected and rendered"
+/>
+
+<Platform only="js">
+
+
+
+</Platform>
+
+<Platform only="kotlin">
+
+Tap the button at the right of the bottom bar to open the sheet with the tracks. After you pick a track and close the sheet, the bottom bar shows its name:
+
+<PlatformImage kotlin="/img/tutorial/player/choose-tracks-rendered-kotlin.png" alt="The bass track of Iron Waltz rendered, with its name in the bottom bar" />
+
+</Platform>
+
+## Exercise: show several tracks at once
+
+Change the track list so the user can select several tracks, and alphaTab renders them together. Keep at least one track selected: an empty selection renders the first track anyway.
+
+<details>
+<summary>Solution</summary>
+
+<Platform only="js">
+
+Keep the indexes of the selected tracks in a `Set` and toggle them on a click. Replace the click handler in `createTrackItem`, and start every new song with the first track:
+
+```js title="src/main.js"
+const selectedIndexes = new Set([0]);
+
+function createTrackItem(track) {
+  const item = trackTemplate.content.firstElementChild.cloneNode(true);
+  item.querySelector('.at-track-name').textContent = track.name;
+  item.dataset.trackIndex = track.index;
+  item.addEventListener('click', () => {
+    if (selectedIndexes.has(track.index)) {
+      if (selectedIndexes.size === 1) {
+        return;
+      }
+      selectedIndexes.delete(track.index);
+    } else {
+      selectedIndexes.add(track.index);
+    }
+    api.renderTracks(api.score.tracks.filter((t) => selectedIndexes.has(t.index)));
+  });
+  return item;
+}
+
+api.scoreLoaded.on((score) => {
+  selectedIndexes.clear();
+  selectedIndexes.add(0);
+  trackList.replaceChildren(...score.tracks.map(createTrackItem));
+});
+```
+
+`api.score` is the loaded score. The `renderStarted` handler stays as it is: it marks every track in `api.tracks`, also when there are several.
+
+</Platform>
+
+<Platform only="net">
+
+The `ListBox` selects several items with `SelectionMode="Multiple,Toggle"`: a click toggles an entry. Its `SelectedItems` binds a collection of the view model, which replaces `SelectedTrack`. Add `using System.Collections.ObjectModel;` and `using System.Linq;` to the view model, remove `SelectedTrack` with its `OnSelectedTrackChanged`, and add the collection:
+
+```csharp
+public ObservableCollection<Track> SelectedTracks { get; } = [];
+```
+
+In the constructor, the collection replaces the subscription of `ScoreLoaded`, and its changes update the `TrackSelection`. An empty collection keeps the tracks on screen, so at least one track stays rendered:
+
+```csharp
+Api.ScoreLoaded.On(score =>
+{
+    SelectedTracks.Clear();
+    SelectedTracks.Add(score.Tracks[0]);
+});
+SelectedTracks.CollectionChanged += (_, _) =>
+{
+    if (SelectedTracks.Count > 0)
+    {
+        TrackSelection = TrackSelection.Of(SelectedTracks.OrderBy(t => t.Index));
+    }
+};
+```
+
+```xml
+<ListBox ItemsSource="{Binding Api.State.Score.Tracks}"
+         SelectionMode="Multiple,Toggle"
+         SelectedItems="{Binding SelectedTracks}"
+         Background="Transparent">
+```
+
+alphaTab renders the tracks in the order you pass them. `OrderBy(t => t.Index)` keeps the order of the score, whatever order the user clicked them in.
+
+</Platform>
+
+<Platform only="kotlin">
+
+Keep a set of indexes in the view model, and toggle an index on a tap. `toggleTrack` ignores the tap that would remove the last selected track:
+
+```kotlin title="MainViewModel.kt"
+data class ControlsState(
+    val selectedTracks: Set<Int> = setOf(0)
+)
+
+class MainViewModel : ViewModel() {
+    // ...
+    fun resetTracks() {
+        _controls.update { it.copy(selectedTracks = setOf(0)) }
+    }
+
+    fun toggleTrack(index: Int) {
+        _controls.update {
+            val tracks = if (index in it.selectedTracks) it.selectedTracks - index else it.selectedTracks + index
+            if (tracks.isEmpty()) it else it.copy(selectedTracks = tracks)
+        }
+    }
+}
+```
+
+The sheet shows a checkbox per track, and the row is `toggleable` (import `androidx.compose.foundation.selection.toggleable` and `androidx.compose.material3.Checkbox`):
+
+```kotlin title="ControlsSheet.kt"
+fun ControlsSheet(
+    controls: ControlsState,
+    tracks: List<Track>,
+    onToggleTrack: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // ...
+            items(tracks) { track ->
+                val index = track.index.toInt()
+                val selected = index in controls.selectedTracks
+                ListItem(
+                    headlineContent = { Text(track.name) },
+                    leadingContent = { Checkbox(checked = selected, onCheckedChange = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.toggleable(value = selected, onValueChange = { onToggleTrack(index) })
+                )
+            }
+```
+
+The screen passes all selected indexes, resets them for a new song, and the bottom bar joins the names of all selected tracks:
+
+```kotlin title="MainActivity.kt"
+tracks = TrackSelection.Indexes(controls.selectedTracks.sorted())
+```
+
+```kotlin title="MainActivity.kt"
+source = AlphaTabSource.Uri(uri)
+viewModel.resetTracks()
+```
+
+```kotlin title="MainActivity.kt"
+val trackName = score?.tracks
+    ?.filter { it.index.toInt() in controls.selectedTracks }
+    ?.joinToString { it.name }
+```
+
+```kotlin title="MainActivity.kt"
+ControlsSheet(
+    controls = controls,
+    tracks = score?.tracks?.toList().orEmpty(),
+    onToggleTrack = viewModel::toggleTrack,
+    onDismiss = { showControls = false }
+)
+```
+
+alphaTab renders the selected tracks together in one system, in the order of the score. `sorted()` makes the list independent of the order of the taps, so an equal set gives an equal selection and renders nothing again.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>If it does not work</summary>
+
+<Platform only="js">
+
+- **The list stays empty:** check that the `scoreLoaded` handler fills the element the page shows and that the console has no error. The handler gets the score even when you register it after a song was loaded: `scoreLoaded` calls a new handler at once with the current score.
+- **The marked entry does not change:** mark the entries in `renderStarted` from `api.tracks`, not in the click handler, so the first track of a new song is marked as well.
+- **All entries look alike or the icon is missing:** the `<template>` must be outside of `.at-wrap` and contain exactly one root element, the `<button class="at-track">`; `firstElementChild` clones that element.
+
+</Platform>
+
+<Platform only="net">
+
+- **The list stays empty:** the binding needs `Api.State.Score.Tracks`, and the `DataTemplate` needs `x:DataType="model:Track"` with the namespace `model` declared on the window.
+- **The viewport disappears after adding the sidebar:** a `DockPanel` gives its last child the remaining space. Keep the viewport `Panel` as the last child.
+
+- **The list fills, but a click on a track does not change the music sheet:** check that the `AlphaTabView` binds `TrackSelection="{Binding TrackSelection}"` and that `OnSelectedTrackChanged` is `partial` with exactly this name, so the CommunityToolkit.Mvvm calls it.
+- **A build error `AVLN2000` names a property such as `Name` or `Tracks`:** Avalonia compiles the bindings against `x:DataType`. The `DataTemplate` needs `x:DataType="model:Track"`, the window `x:DataType="vm:MainViewModel"`.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- **Type mismatch between `Double` and `Int`:** the data model uses `Double` for every number, also for `Track.index`. Convert with `toInt()`.
+- **The selection jumps back after a rotation:** keep the selection in the view model, not in a `remember` of the screen.
+
+
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- A handler you register while a song is loaded is called at once with that song, so a UI part created later still gets the current score. `playerReady` behaves the same way once the player is ready.
+- alphaTab fires `scoreLoaded` before it lays out the song, so a handler can still change the model, for example hide a staff, before the first rendering. [Reacting to a loaded score](/docs/features/import-load/reacting-to-loaded-score) shows what is safe to change.
+- Rendering several tracks aligns them bar by bar. Whether a track shows standard notation, tablature or both is a property of each staff, which the [staff element display](/docs/features/render/staff-element-display) page covers.
+
+<Platform only="net">
+
+`TrackSelection.Of(track)` stores the index of the track, not the track itself. That is why the selection of the first track that `OpenFile` sets before the source is equal to the one `ScoreLoaded` sets afterwards, and alphaTab renders the new song once instead of twice.
+
+</Platform>
+
+<Platform only="kotlin">
+
+`TrackSelection.Indexes` is a data class, so two selections with the same indexes are equal. After a rotation, the composable gets an equal selection and renders nothing again.
+
+</Platform>
+
+<Platform only="js">
+
+`api.renderTracks` expects tracks of the score that is loaded. A track of another score fires the `error` event instead. To load a song and choose its tracks in one step, pass the track indexes as the second argument of `api.load(data, [0, 2])`.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+<Tabs>
+<TabItem value="index" label="index.html">
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>alphaTab tutorial</title>
+  </head>
+  <body>
+    <div class="at-wrap">
+      <div class="at-content">
+        <div class="at-sidebar">
+          <div class="at-track-list"></div>
+        </div>
+        <div class="at-viewport">
+          <div class="at-main"></div>
+        </div>
+        <div class="at-overlay">
+          <div class="at-overlay-content">Music sheet is loading</div>
+        </div>
+      </div>
+      <div class="at-controls">
+        <div class="at-controls-left">
+          <label class="btn" title="Open a file">
+            <i class="fa-solid fa-folder-open"></i>
+            <input
+              class="at-open"
+              type="file"
+              accept=".gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.xml,.capx,.tef,.atex"
+              hidden
+            />
+          </label>
+          <div class="at-song-info">
+            <span class="at-song-title">No file opened</span>
+            <span class="at-song-artist"></span>
+          </div>
+          <span class="at-error"></span>
+        </div>
+        <div class="at-controls-right">
+        </div>
+      </div>
+    </div>
+
+    <template id="at-track-template">
+      <button class="at-track" type="button">
+        <i class="at-track-icon fa-solid fa-guitar"></i>
+        <span class="at-track-name"></span>
+      </button>
+    </template>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+```
+
+</TabItem>
+<TabItem value="style" label="src/style.css">
+
+```css title="src/style.css"
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.at-wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-content {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.at-sidebar {
+  flex: 0 0 220px;
+  overflow-y: auto;
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+  background: #f7f7f7;
+}
+
+.at-viewport {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.at-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1002;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.at-overlay-content {
+  margin-top: 20px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: 0 5px 10px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Toolbar */
+.at-controls {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+  background: #436d9d;
+  color: #fff;
+}
+
+.at-controls-left,
+.at-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.at-controls .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-controls .btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.at-error:not(:empty) {
+  padding: 4px 8px;
+  background: #b3261e;
+}
+
+.at-song-info {
+  margin: 0 8px;
+}
+
+.at-song-title {
+  font-weight: bold;
+}
+
+/* Track list */
+.at-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.at-track:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.at-track-icon {
+  font-size: 24px;
+  opacity: 0.5;
+}
+
+.at-track.active {
+  background: rgba(0, 0, 0, 0.05);
+  font-weight: bold;
+}
+
+.at-track.active .at-track-icon {
+  color: #4972a1;
+  opacity: 1;
+}
+```
+
+</TabItem>
+<TabItem value="main" label="src/main.js">
+
+```js title="src/main.js"
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import './style.css';
+import * as alphaTab from '@coderline/alphatab';
+
+const wrapper = document.querySelector('.at-wrap');
+const main = wrapper.querySelector('.at-main');
+
+const api = new alphaTab.AlphaTabApi(main, {
+  core: {
+    fontDirectory: `${import.meta.env.BASE_URL}font/`
+  }
+});
+
+// open a file
+const openInput = wrapper.querySelector('.at-open');
+openInput.addEventListener('change', async () => {
+  const file = openInput.files[0];
+  if (!file) {
+    return;
+  }
+  const data = await file.arrayBuffer();
+  openInput.value = '';
+  api.load(data);
+});
+
+// loading indicator
+const overlay = wrapper.querySelector('.at-overlay');
+api.renderStarted.on(() => {
+  overlay.style.display = 'flex';
+});
+api.renderFinished.on(() => {
+  overlay.style.display = 'none';
+});
+
+// errors
+const errorText = wrapper.querySelector('.at-error');
+api.error.on((error) => {
+  errorText.textContent = error.message;
+  overlay.style.display = 'none';
+});
+api.scoreLoaded.on(() => {
+  errorText.textContent = '';
+});
+
+// song information
+const songTitle = wrapper.querySelector('.at-song-title');
+const songArtist = wrapper.querySelector('.at-song-artist');
+api.scoreLoaded.on((score) => {
+  songTitle.textContent = score.title || 'Untitled';
+  songArtist.textContent = score.artist;
+});
+
+// track list
+const trackList = wrapper.querySelector('.at-track-list');
+const trackTemplate = document.querySelector('#at-track-template');
+
+function createTrackItem(track) {
+  const item = trackTemplate.content.firstElementChild.cloneNode(true);
+  item.querySelector('.at-track-name').textContent = track.name;
+  item.dataset.trackIndex = track.index;
+  item.addEventListener('click', () => {
+    api.renderTracks([track]);
+  });
+  return item;
+}
+
+api.scoreLoaded.on((score) => {
+  trackList.replaceChildren(...score.tracks.map(createTrackItem));
+});
+
+api.renderStarted.on(() => {
+  const renderedIndexes = new Set(api.tracks.map((track) => track.index));
+  for (const item of trackList.children) {
+    item.classList.toggle('active', renderedIndexes.has(Number(item.dataset.trackIndex)));
+  }
+});
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="net">
+
+`Views/MainWindow.axaml.cs`, `App.axaml.cs`, `App.axaml` and `Icons.axaml` are unchanged from step 3.
+
+<Tabs>
+<TabItem value="viewmodel" label="MainViewModel.cs">
+
+```csharp title="ViewModels/MainViewModel.cs"
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+using AlphaTab.Model;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace AlphaTabTutorial.ViewModels;
+
+public partial class MainViewModel : ViewModelBase, IDisposable
+{
+    public MainViewModel()
+    {
+        Api = new AlphaTabApi(ControlDefaults.CreateSettings());
+        Api.RenderStarted.On(_ => IsLoading = true);
+        Api.RenderFinished.On(_ => IsLoading = false);
+        Api.ScoreLoaded.On(score => SelectedTrack = score.Tracks[0]);
+    }
+
+    public AlphaTabApi Api { get; }
+
+    [ObservableProperty]
+    public partial AlphaTabSource? Source { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial Track? SelectedTrack { get; set; }
+
+    [ObservableProperty]
+    public partial TrackSelection TrackSelection { get; set; } = TrackSelection.First;
+
+    partial void OnSelectedTrackChanged(Track? value)
+    {
+        if (value != null)
+        {
+            TrackSelection = TrackSelection.Of(value);
+        }
+    }
+
+    public void OpenFile(Uri file)
+    {
+        TrackSelection = TrackSelection.Indexes(0);
+        Source = new AlphaTabSource.Uri(file);
+    }
+
+    public void Dispose()
+    {
+        Api.Destroy();
+    }
+}
+```
+
+</TabItem>
+<TabItem value="window" label="MainWindow.axaml">
+
+```xml title="Views/MainWindow.axaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AlphaTabTutorial.ViewModels"
+        xmlns:at="using:AlphaTab.Avalonia"
+        xmlns:model="using:AlphaTab.Model"
+        x:Class="AlphaTabTutorial.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="alphaTab Tutorial"
+        Width="1100" Height="750">
+
+    <DockPanel>
+        <!-- Footer: open button, song information and error message -->
+        <Border DockPanel.Dock="Bottom"
+                Padding="8"
+                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Click="OnOpenFileClick" ToolTip.Tip="Open file">
+                    <PathIcon Data="{StaticResource FolderOpenIcon}" />
+                </Button>
+                <TextBlock VerticalAlignment="Center"
+                           FontWeight="Bold"
+                           Text="{Binding Api.State.Score.Title, FallbackValue='No file opened'}" />
+                <TextBlock VerticalAlignment="Center"
+                           Text="{Binding Api.State.Score.Artist, FallbackValue=''}" />
+                <TextBlock VerticalAlignment="Center"
+                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           Text="{Binding Api.State.Error.Message, FallbackValue=''}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Sidebar: the tracks of the song -->
+        <Border DockPanel.Dock="Left"
+                Width="200"
+                Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,1,0">
+            <ListBox ItemsSource="{Binding Api.State.Score.Tracks}"
+                     SelectedItem="{Binding SelectedTrack}"
+                     Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="model:Track">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource GuitarIcon}" />
+                            <TextBlock VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{Binding Name}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <!-- Viewport: the music sheet with the loading indicator above it -->
+        <Panel>
+            <at:AlphaTabView Api="{Binding Api}"
+                             Source="{Binding Source}"
+                             TrackSelection="{Binding TrackSelection}" />
+            <Border IsVisible="{Binding IsLoading}"
+                    Background="{DynamicResource SmokeFillColorDefaultBrush}">
+                <Border HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Margin="0,20,0,0"
+                        Padding="16,10"
+                        CornerRadius="4"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <TextBlock Text="Music sheet is loading" />
+                </Border>
+            </Border>
+        </Panel>
+    </DockPanel>
+</Window>
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="kotlin">
+
+`res/drawable/ic_folder_open.xml` is unchanged from the previous step.
+
+<Tabs>
+<TabItem value="MainActivity" label="MainActivity.kt">
+
+```kotlin title="MainActivity.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.asFlow
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.TrackSelection
+import alphaTab.compose.rememberAlphaTabState
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import net.alphatab.tutorial.android.ui.theme.AlphaTabTutorialTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AlphaTabTutorialTheme {
+                TutorialScreen()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
+    val alphaTab = rememberAlphaTabState()
+    val score by alphaTab.score.collectAsStateWithLifecycle()
+    val controls by viewModel.controls.collectAsStateWithLifecycle()
+    var showControls by rememberSaveable { mutableStateOf(false) }
+
+    var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
+        mutableStateOf<AlphaTabSource?>(null)
+    }
+    val context = LocalContext.current
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            source = AlphaTabSource.Uri(uri)
+            viewModel.selectTrack(0)
+        }
+    }
+
+    var isLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(alphaTab) {
+        merge(
+            alphaTab.api.renderStarted.asFlow().map { true },
+            alphaTab.api.renderFinished.asFlow().map { false }
+        ).collect { isLoading = it }
+    }
+
+    val error by alphaTab.error.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(error) {
+        error?.let {
+            isLoading = false
+            snackbarHostState.showSnackbar("Failed to load file: ${it.message}")
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(score?.title ?: "No file opened")
+                        Text(score?.artist ?: "", style = MaterialTheme.typography.bodyMedium)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { openFile.launch(arrayOf("*/*")) }) {
+                        Icon(painterResource(R.drawable.ic_folder_open), contentDescription = "Open file")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            BottomAppBar {
+                val trackName = score?.tracks?.firstOrNull { it.index.toInt() == controls.selectedTrack }?.name
+                Text(
+                    trackName ?: "",
+                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = { showControls = true }) {
+                    Icon(painterResource(R.drawable.ic_tune), contentDescription = "Controls")
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+            AlphaTab(
+                state = alphaTab,
+                modifier = Modifier.fillMaxSize(),
+                source = source,
+                tracks = TrackSelection.Indexes(controls.selectedTrack)
+            )
+            if (isLoading) {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Card(Modifier.padding(top = 24.dp)) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Music sheet is loading")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showControls) {
+        ControlsSheet(
+            controls = controls,
+            tracks = score?.tracks?.toList().orEmpty(),
+            onSelectTrack = viewModel::selectTrack,
+            onDismiss = { showControls = false }
+        )
+    }
+}
+```
+
+</TabItem>
+<TabItem value="MainViewModel" label="MainViewModel.kt">
+
+```kotlin title="MainViewModel.kt"
+package net.alphatab.tutorial.android
+
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class ControlsState(
+    val selectedTrack: Int = 0
+)
+
+class MainViewModel : ViewModel() {
+    private val _controls = MutableStateFlow(ControlsState())
+    val controls: StateFlow<ControlsState> = _controls.asStateFlow()
+
+    fun selectTrack(index: Int) {
+        _controls.update { it.copy(selectedTrack = index) }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="ControlsSheet" label="ControlsSheet.kt">
+
+```kotlin title="ControlsSheet.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.model.Track
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ControlsSheet(
+    controls: ControlsState,
+    tracks: List<Track>,
+    onSelectTrack: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            "Tracks",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        LazyColumn {
+            items(tracks) { track ->
+                val index = track.index.toInt()
+                val selected = index == controls.selectedTrack
+                ListItem(
+                    headlineContent = { Text(track.name) },
+                    leadingContent = { RadioButton(selected = selected, onClick = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onSelectTrack(index) }
+                    )
+                )
+            }
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="icon" label="res/drawable/ic_tune.xml">
+
+```xml title="res/drawable/ic_tune.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M3,17v2h6v-2L3,17zM3,5v2h10L13,5L3,5zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2L3,11v2h4v2h2L9,9L7,9zM21,13v-2L11,11v2h10zM15,9h2L17,7h4L17,5h-4L15,3h-2v6z" />
+</vector>
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [Selecting and switching tracks](/docs/features/import-load/selecting-and-switching-tracks): every way to choose the rendered tracks.
+- [Multi-track and grand staff](/docs/features/render/multi-track-rendering): how alphaTab renders several tracks together.
+- [Reacting to a loaded score](/docs/features/import-load/reacting-to-loaded-score) and [Song details](/docs/guides/song-details): more of the song information.
+- [Traversing and mutating the model](/docs/features/extend/traversing-and-mutating-the-model): walk the tree from the score down to the notes.
+- [Score reference](/docs/reference/score): every class of the data model.

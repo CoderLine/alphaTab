@@ -1,0 +1,1332 @@
+---
+title: Play the song
+description: Enable the alphaTab player, load the SoundFont, wait until the player is ready and add play, pause and stop buttons with a cursor that follows the music.
+keywords:
+  - alphaTab
+  - tutorial
+  - player
+  - playerMode
+  - SoundFont
+  - playerReady
+  - isReadyForPlayback
+  - playPause
+  - stop
+  - cursor
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch />
+
+In this step the app plays the song: the toolbar gets a play/pause button and a stop button, and a cursor follows the music on the sheet.
+
+You learn:
+
+- how alphaTab produces sound: a synthesizer that plays the song with a SoundFont;
+- how the setting `player.playerMode` enables the player;
+- when the player is ready, and how `playerReady` and `isReadyForPlayback` tell your app;
+- how `playPause`, `stop` and the player state drive the buttons;
+- which interactions alphaTab brings on its own: the cursor, automatic scrolling, seeking by click and selecting a range.
+
+## How alphaTab plays a song
+
+alphaTab does not need a recording of the song. It plays the notes of the music sheet itself:
+
+1. From the `Score`, alphaTab generates a [MIDI](/docs/glossary#midi) song: a list of timed events such as "start this note on the guitar, at this volume". Every track gets an instrument, its [program](/docs/glossary#program) in the General MIDI standard.
+2. A **synthesizer** inside alphaTab, alphaSynth, turns these events into audio samples. For every instrument it takes the recorded samples of a [SoundFont](/docs/glossary#soundfont) file, so the quality of the sound depends on the SoundFont.
+3. The audio output of the platform plays the samples, while alphaTab moves a [cursor](/docs/glossary#cursor) over the beat that sounds.
+
+The player plays all tracks of the song, also the ones that are not displayed. [Playback](/docs/how-alphatab-works#playback) explains the synthesizer and its alternatives: a backing track of the file, or an external audio or video player that alphaTab follows.
+
+## Enable the player
+
+The player is off unless the settings enable it. The setting [`player.playerMode`](/docs/reference/settings/player/playermode) selects how alphaTab plays:
+
+- `PlayerMode.Disabled`: no player. This is the default of the settings.
+- `PlayerMode.EnabledAutomatic`: the player is on. If the file contains a backing track (an audio recording, which Guitar Pro 8 files can embed), alphaTab plays it; otherwise it uses the synthesizer.
+- `PlayerMode.EnabledSynthesizer`: the player is on and always uses the synthesizer.
+
+The older boolean setting `player.enablePlayer` is deprecated; use `playerMode` instead.
+
+<Platform only="js">
+
+On the web, enable the player in the settings you pass to the engine, and tell it two more things:
+
+- `player.soundFont`: the URL of the SoundFont. The Vite plugin copied the SoundFonts of alphaTab to `public/soundfont/`, so the URL is `` `${import.meta.env.BASE_URL}soundfont/sonivox.sf3` ``.
+- `player.scrollElement`: the element alphaTab scrolls to keep the cursor visible. By default it scrolls the whole page; in this app it is the viewport element.
+
+Select the viewport and extend the settings in `src/main.js`. `alphaTab.PlayerMode` is the enum of the player modes:
+
+```js title="src/main.js"
+const viewport = wrapper.querySelector('.at-viewport');
+
+const api = new alphaTab.AlphaTabApi(main, {
+  core: {
+    fontDirectory: `${import.meta.env.BASE_URL}font/`
+  },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf3`,
+    scrollElement: viewport
+  }
+});
+```
+
+alphaTab creates the elements of the cursor in `.at-main`, but leaves their look to your styles. Without these rules the cursor is invisible. Add them to `src/style.css`:
+
+```css title="src/style.css"
+/* Player cursor */
+.at-cursor-bar {
+  background: rgba(255, 242, 0, 0.25);
+}
+
+.at-selection div {
+  background: rgba(64, 64, 255, 0.1);
+}
+
+.at-cursor-beat {
+  background: rgba(64, 64, 255, 0.75);
+  width: 3px;
+}
+
+.at-highlight * {
+  fill: #0078ff;
+  stroke: #0078ff;
+}
+```
+
+- `.at-cursor-bar` is the background of the bar that plays.
+- `.at-selection div` are the backgrounds of the selected range.
+- `.at-cursor-beat` is the thin line at the beat that plays; set its width here.
+- `.at-highlight` marks the drawn symbols of the notes that sound, so `fill` and `stroke` colour them.
+
+</Platform>
+
+<Platform only="net">
+
+On .NET, there is nothing to change: the settings of `ControlDefaults.CreateSettings()` from step 3 already set `PlayerMode.EnabledAutomatic` and enable the cursor, seeking by click and the selection of a range. `AlphaTab.Avalonia` loads its default SoundFont on its own; [`LoadSoundFont`](/docs/reference/api/loadsoundfont) of the engine loads a different one.
+
+On Windows, alphaTab plays through WASAPI; on Linux through ALSA (`libasound.so.2`, which desktop distributions install together with PipeWire or PulseAudio).
+
+:::note macOS
+
+`AlphaTab.Avalonia` has no built-in audio output for macOS yet. The music sheet works, but the player stays silent and `Api.State.Error` reports the missing audio device. To play on macOS, create the engine with an audio device of your own, for example one built on CoreAudio:
+
+```csharp
+Api = new AlphaTabApi(ControlDefaults.CreateSettings(), (sink, sampleRate) => MacAudioDevice.Open(sink, sampleRate));
+```
+
+`MacAudioDevice` stands for your implementation of `ISynthAudioDevice`: it pulls interleaved stereo samples from the `sink` at the given `sampleRate`. [Custom audio device](/docs/features/play-sync/naudio-net#custom-audio-device) describes the interface with a complete example.
+
+:::
+
+</Platform>
+
+<Platform only="kotlin">
+
+On Android, there is nothing to change: `rememberAlphaTabState()` creates the engine with `PlayerMode.EnabledAutomatic` and enables the cursor, seeking by tap and the selection of a range. alphaTab loads its default SoundFont (Sonivox, an `.sf3` file) from the assets of the library and plays through the `AudioTrack` of Android. [`loadSoundFont`](/docs/reference/api/loadsoundfont) of `alphaTab.api` loads a different one.
+
+To change these defaults, pass a block to `rememberAlphaTabState { player.enableCursor = false }`. It runs once, when the engine is created.
+
+</Platform>
+
+## Wait until the player is ready
+
+The player can start only when everything it needs is loaded: the background threads are started, the audio output is open, the SoundFont is loaded, and the MIDI song of the current score is generated. The SoundFont is the largest part: the default one is about 1 MB, other SoundFonts reach hundreds of megabytes.
+
+alphaTab reports these stages through events: `soundFontLoaded` when the SoundFont is loaded, `midiLoad` and `midiLoaded` when the song is generated for the player, and [`playerReady`](/docs/reference/api/playerready) when everything is ready. The property [`isReadyForPlayback`](/docs/reference/api/isreadyforplayback) answers the same question at any moment. Every new song generates a new MIDI song, so the player is briefly not ready after each file the user opens, and `playerReady` fires again.
+
+Keep the player buttons disabled until the player is ready, and show that the player is still loading. Use a separate indicator, not the loading overlay of the music sheet: the user can read the music sheet while the SoundFont loads.
+
+<Platform only="js">
+
+On the web, the SoundFont is downloaded, and [`soundFontLoad`](/docs/reference/api/soundfontload) reports the progress with `loaded` and `total` bytes. The app shows it as a percentage until `playerReady` fires. To disable the buttons again for the next song, listen to `midiLoad` as well.
+
+Add the player buttons and the progress text to the left group of the toolbar, after the open button. The buttons start disabled:
+
+```html title="index.html"
+<button class="btn at-player-stop" title="Stop" disabled>
+  <i class="fa-solid fa-stop"></i>
+</button>
+<button class="btn at-player-play-pause" title="Play/pause" disabled>
+  <i class="fa-solid fa-play"></i>
+</button>
+<span class="at-player-progress"></span>
+```
+
+Show disabled buttons half transparent in `src/style.css`:
+
+```css title="src/style.css"
+.at-controls .btn:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+```
+
+Then follow the stages of the player in `src/main.js`:
+
+```js title="src/main.js"
+// player loading
+const playerProgress = wrapper.querySelector('.at-player-progress');
+const playPause = wrapper.querySelector('.at-player-play-pause');
+const stop = wrapper.querySelector('.at-player-stop');
+api.midiLoad.on(() => {
+  playerProgress.textContent = 'Player is loading';
+  playPause.disabled = true;
+  stop.disabled = true;
+});
+api.soundFontLoad.on((e) => {
+  const percent = e.total > 0 ? ` ${Math.floor((e.loaded / e.total) * 100)}%` : '';
+  playerProgress.textContent = `Player is loading${percent}`;
+});
+api.playerReady.on(() => {
+  playerProgress.textContent = '';
+  playPause.disabled = false;
+  stop.disabled = false;
+});
+```
+
+- `midiLoad` fires when alphaTab starts to prepare a new song for the player: the buttons are disabled until it is ready again.
+- `soundFontLoad` reports the download of the SoundFont. alphaTab downloads it once, when the first song is prepared. `total` is 0 when the server does not send the size of the file, for example when it compresses the response (`npx vite preview` does), so the text shows a percentage only when the size is known.
+- [`playerReady`](/docs/reference/api/playerready) fires once the SoundFont and the song are ready, for every new song.
+
+</Platform>
+
+<Platform only="net">
+
+On .NET, the SoundFont is embedded in the package and loads in a moment, so the engine reports no download progress. `Api.State.IsReadyForPlayback` follows the readiness: it turns `true` when the SoundFont and the song are loaded and `false` again while a new song is prepared. The player commands of the state are enabled exactly while it is `true`.
+
+The footer shows the text "Player is loading" while a song is loaded and the player is not ready yet. Put it after the player buttons of the next section:
+
+```xml
+<TextBlock VerticalAlignment="Center"
+           FontStyle="Italic"
+           Text="Player is loading">
+    <TextBlock.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="Api.State.Score" Converter="{x:Static ObjectConverters.IsNotNull}" />
+            <Binding Path="!Api.State.IsReadyForPlayback" />
+        </MultiBinding>
+    </TextBlock.IsVisible>
+</TextBlock>
+```
+
+The `MultiBinding` combines two conditions with `BoolConverters.And` of Avalonia: a song is loaded (`ObjectConverters.IsNotNull` on `Score`), and the player is not ready (the `!` in front of the path negates the value). Without the first condition the text would show before the user opened a file, while the player waits for its first song. With the embedded SoundFont the player is ready a moment after the song is loaded, so the text appears only briefly, if at all.
+
+</Platform>
+
+<Platform only="kotlin">
+
+On Android, the SoundFont is part of the library and loads in a moment, so the engine reports no download progress. The flow `isReadyForPlayback` of the state follows the readiness: it turns `true` when the SoundFont and the song are loaded and `false` again while a new song is prepared.
+
+Collect the flow at the start of `TutorialScreen`:
+
+```kotlin title="MainActivity.kt"
+val isReady by alphaTab.isReadyForPlayback.collectAsStateWithLifecycle()
+```
+
+The bottom bar shows the text "Player is loading" below the track name while a song is loaded and the player is not ready yet. The track name and the text share a `Column`; the next section puts the player buttons in front of it:
+
+```kotlin title="MainActivity.kt"
+Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+    val trackName = score?.tracks?.firstOrNull { it.index.toInt() == controls.selectedTrack }?.name
+    Text(trackName ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (score != null && !isReady) {
+        Text("Player is loading", style = MaterialTheme.typography.bodySmall)
+    }
+}
+```
+
+The `Column` replaces the `Text` with the track name of step 4. Without the check of `score`, the text would show before the user opened a file, while the player waits for its first song. The SoundFont is loaded a moment after the app starts, so the text appears only briefly, if at all.
+
+</Platform>
+
+## Play, pause and stop
+
+Three calls control the playback: `playPause()` starts the playback or pauses it when it is playing, and `stop()` stops it and moves back to the start of the song (or of the selected range, see step 7). Apps with separate buttons use `play()` and `pause()`. alphaTab reports every change through the [`playerStateChanged`](/docs/reference/api/playerstatechanged) event with the new `PlayerState`, `Playing` or `Paused`; the play/pause button shows a pause icon while the state is `Playing`.
+
+<Platform only="js">
+
+Call the methods from the buttons and switch the icon on every state change. A disabled `<button>` fires no click, so the handlers need no check of their own:
+
+```js title="src/main.js"
+// play, pause, stop
+playPause.addEventListener('click', () => {
+  api.playPause();
+});
+stop.addEventListener('click', () => {
+  api.stop();
+});
+api.playerStateChanged.on((e) => {
+  const isPlaying = e.state === alphaTab.synth.PlayerState.Playing;
+  const icon = playPause.querySelector('i');
+  icon.classList.toggle('fa-play', !isPlaying);
+  icon.classList.toggle('fa-pause', isPlaying);
+});
+```
+
+`alphaTab.synth.PlayerState` is the enum of the player states; alphaTab groups the types of the player under `alphaTab.synth`.
+
+</Platform>
+
+<Platform only="net">
+
+`Api.State` offers the calls as commands for data binding: `PlayPauseCommand`, `StopCommand`, `PlayCommand` and `PauseCommand`. A button bound to a command is enabled while the command can execute, which is exactly while `IsReadyForPlayback` is `true`, so the buttons need no extra code to stay disabled. `Api.State.PlayerState` reflects `PlayerStateChanged`.
+
+The footer gets a stop button and a play/pause button, after the open button, the stop button first:
+
+```xml
+<Button Command="{Binding Api.State.StopCommand}" ToolTip.Tip="Stop">
+    <PathIcon Data="{StaticResource StopIcon}" />
+</Button>
+<Button Command="{Binding Api.State.PlayPauseCommand}" ToolTip.Tip="Play/Pause">
+    <Panel>
+        <PathIcon Data="{StaticResource PlayIcon}"
+                  IsVisible="{Binding Api.State.PlayerState, Converter={x:Static local:PlayerConverters.IsNotPlaying}}" />
+        <PathIcon Data="{StaticResource PauseIcon}"
+                  IsVisible="{Binding Api.State.PlayerState, Converter={x:Static local:PlayerConverters.IsPlaying}}" />
+    </Panel>
+</Button>
+```
+
+The play/pause button holds both icons and shows one of them, depending on `Api.State.PlayerState`. Two small converters turn the state into the visibility of the icons. Create the file `PlayerConverters.cs` next to `App.axaml`:
+
+```csharp title="PlayerConverters.cs"
+using Avalonia.Data.Converters;
+using AlphaTab.Synth;
+
+namespace AlphaTabTutorial;
+
+public static class PlayerConverters
+{
+    public static readonly IValueConverter IsPlaying =
+        new FuncValueConverter<PlayerState, bool>(state => state == PlayerState.Playing);
+
+    public static readonly IValueConverter IsNotPlaying =
+        new FuncValueConverter<PlayerState, bool>(state => state != PlayerState.Playing);
+}
+```
+
+`PlayerState` is in the namespace `AlphaTab.Synth`, `FuncValueConverter` in `Avalonia.Data.Converters`. The XAML reaches the converters through the namespace `local`: declare it on the `Window` element with `xmlns:local="using:AlphaTabTutorial"`.
+
+</Platform>
+
+<Platform only="kotlin">
+
+The state of `rememberAlphaTabState` offers the calls as functions, `alphaTab.playPause()`, `alphaTab.stop()`, `alphaTab.play()` and `alphaTab.pause()`, and the player state as the flow `playerState`.
+
+Collect the player state next to `isReady`:
+
+```kotlin title="MainActivity.kt"
+val playerState by alphaTab.playerState.collectAsStateWithLifecycle()
+```
+
+The bottom bar gets a play/pause button and a stop button at its start, before the `Column` with the track name. Both are enabled only while the player is ready. The play/pause button shows the pause icon while the state is `PlayerState.Playing` (import `alphaTab.synth.PlayerState`; alphaTab groups the types of the player in the package `alphaTab.synth`):
+
+```kotlin title="MainActivity.kt"
+BottomAppBar {
+    IconButton(enabled = isReady, onClick = alphaTab::playPause) {
+        if (playerState == PlayerState.Playing) {
+            Icon(painterResource(R.drawable.ic_pause), contentDescription = "Pause")
+        } else {
+            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = "Play")
+        }
+    }
+    IconButton(enabled = isReady, onClick = alphaTab::stop) {
+        Icon(painterResource(R.drawable.ic_stop), contentDescription = "Stop")
+    }
+    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+        // track name and "Player is loading"
+    }
+    IconButton(onClick = { showControls = true }) {
+        Icon(painterResource(R.drawable.ic_tune), contentDescription = "Controls")
+    }
+}
+```
+
+The three icons come from **New > Vector Asset** like the others: the clip art "play arrow" as `ic_play_arrow`, "pause" as `ic_pause` and "stop" as `ic_stop`.
+
+<Tabs>
+<TabItem value="play" label="res/drawable/ic_play_arrow.xml">
+
+```xml title="res/drawable/ic_play_arrow.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M8,5v14l11,-7z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="pause" label="res/drawable/ic_pause.xml">
+
+```xml title="res/drawable/ic_pause.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="stop" label="res/drawable/ic_stop.xml">
+
+```xml title="res/drawable/ic_stop.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,6h12v12H6z" />
+</vector>
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+## The cursor and the interactions
+
+With the player enabled, alphaTab adds interactions to the music sheet without code of yours:
+
+- **The cursor** highlights the bar and the beat that sound. Where the platform supports it, the notes being played also change their colour.
+- **Automatic scrolling** keeps the cursor in view: in the page layout alphaTab scrolls to the row that plays, in the horizontal layout it scrolls sideways.
+- **Seeking:** a click on a beat (a tap on Android) moves the playback there, also while it plays.
+- **Range selection:** dragging over the music sheet (a long press followed by a drag on Android) selects a range of beats. The player then plays only this range. A single click clears it again. Step 7 uses the range for looping.
+
+The settings [`player.enableCursor`](/docs/reference/settings/player/enablecursor), [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection) turn them off, for example in an app that draws its own cursor.
+
+<Platform only="kotlin">
+
+When the app goes to the background, alphaTab pauses the playback (the parameter `pauseOnStop` of `AlphaTab`). A rotation does not pause it: the engine lives on in its `ViewModel`, so the song keeps playing while Android recreates the activity.
+
+</Platform>
+
+## Run it
+
+Start the app and open a song. The player buttons are disabled until the player is ready, then press play: the cursor runs along the music sheet and the viewport follows it. Click a beat to jump there, drag over two bars to play only them, and press stop to return to the start.
+
+<PlatformImage
+  js="/img/tutorial/player/play-the-song-js.png"
+  net="/img/tutorial/player/play-the-song-net.png"
+  kotlin="/img/tutorial/player/play-the-song-kotlin.png"
+  alt="Iron Waltz playing, with the bar and beat cursor in the second row and the pause button shown"
+/>
+
+<Platform only="js">
+
+While the player prepares the first song, the toolbar shows that it is loading and the player buttons are disabled:
+
+<PlatformImage js="/img/tutorial/player/play-the-song-loading-js.png" alt="The toolbar with disabled player buttons and the text Player is loading" />
+
+</Platform>
+
+<Platform only="kotlin">
+
+The play/pause and stop buttons sit at the start of the bottom bar. Tap a beat to move the playback there; a long press followed by a drag selects a range.
+
+</Platform>
+
+<details>
+<summary>If it does not work</summary>
+
+<Platform only="js">
+
+- **The buttons stay disabled:** the SoundFont did not load. Check the network tab of the browser for a 404 on `sonivox.sf3` and the `player.soundFont` URL.
+- **The cursor moves but there is no sound:** browsers start audio only after a user interaction on the page. The first click on play is such an interaction; check that nothing calls `api.play()` before it. Check the volume of the tab as well.
+- **The page scrolls instead of the viewport:** set `player.scrollElement` to the viewport element, the element with `overflow: auto` around the alphaTab element.
+- **The progress shows `Player is loading` without a percentage:** the server compresses the SoundFont and sends no file size, so `soundFontLoad` reports a `total` of 0. The player still loads; only the percentage is unknown.
+- **The sound drops out when you open the app from another device in the local network:** browsers offer the Audio Worklet only in a [secure context](https://developer.mozilla.org/docs/Web/Security/Secure_Contexts), `localhost` or HTTPS. Over plain HTTP from another host, alphaTab falls back to the older ScriptProcessor output, which plays on the main thread and stutters while the page is busy. Serve the app over HTTPS to use the worklet.
+
+</Platform>
+
+<Platform only="net">
+
+- **The player runs, but there is no sound, and the footer shows "No audio device: …":** alphaTab could not open the audio output and plays silently, so the cursor still moves. On Linux, install the ALSA library (`libasound2` or `alsa-lib`); on macOS, provide an audio device as described above.
+
+- **A build error says that `PlayerConverters` is not found in `local`:** the namespace of `PlayerConverters.cs` must be `AlphaTabTutorial`, the same as `xmlns:local="using:AlphaTabTutorial"`.
+- **The play/pause button shows both icons or none:** each `PathIcon` needs its own converter, `IsNotPlaying` on the play icon and `IsPlaying` on the pause icon.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- **No sound on the emulator:** check that the emulator has audio output enabled and the media volume is up.
+- **The playback stops when the app goes to the background:** this is the default `pauseOnStop = true` of `AlphaTab`.
+- **The sound crackles:** debug builds on the emulator are slow; try a release build or a device.
+
+
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- `play()` works before the SoundFont is loaded: the synthesizer plays silently, the cursor moves, and the sound joins when the SoundFont arrives. Disabling the buttons until the player is ready avoids this surprise.
+- A handler registered on `playerReady` after the player became ready is called at once, so a UI part created late still learns that the player is ready.
+- The MIDI song alphaTab generates contains no metronome or count-in events; the synthesizer adds them while it plays. [The MIDI event stream](/docs/features/play-sync/midi-event-stream) shows how to read the generated events.
+
+<Platform only="js">
+
+The synthesizer runs in a Web Worker, and the audio reaches the speakers through an Audio Worklet; both keep the page responsive. [Web Audio and AudioWorklet](/docs/features/play-sync/web-audio-and-audioworklet) covers the output modes and their requirements.
+
+</Platform>
+
+<Platform only="net kotlin">
+
+The synthesizer runs on a background thread that feeds the audio output. alphaTab raises the player events on the UI thread, so handlers can update the UI directly.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+<Tabs>
+<TabItem value="index" label="index.html">
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>alphaTab tutorial</title>
+  </head>
+  <body>
+    <div class="at-wrap">
+      <div class="at-content">
+        <div class="at-sidebar">
+          <div class="at-track-list"></div>
+        </div>
+        <div class="at-viewport">
+          <div class="at-main"></div>
+        </div>
+        <div class="at-overlay">
+          <div class="at-overlay-content">Music sheet is loading</div>
+        </div>
+      </div>
+      <div class="at-controls">
+        <div class="at-controls-left">
+          <label class="btn" title="Open a file">
+            <i class="fa-solid fa-folder-open"></i>
+            <input
+              class="at-open"
+              type="file"
+              accept=".gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.xml,.capx,.tef,.atex"
+              hidden
+            />
+          </label>
+          <button class="btn at-player-stop" title="Stop" disabled>
+            <i class="fa-solid fa-stop"></i>
+          </button>
+          <button class="btn at-player-play-pause" title="Play/pause" disabled>
+            <i class="fa-solid fa-play"></i>
+          </button>
+          <span class="at-player-progress"></span>
+          <div class="at-song-info">
+            <span class="at-song-title">No file opened</span>
+            <span class="at-song-artist"></span>
+          </div>
+          <span class="at-error"></span>
+        </div>
+        <div class="at-controls-right">
+          <button class="btn at-print" title="Print">
+            <i class="fa-solid fa-print"></i>
+          </button>
+          <label class="at-zoom" title="Zoom">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <select>
+              <option value="25">25%</option>
+              <option value="50">50%</option>
+              <option value="75">75%</option>
+              <option value="90">90%</option>
+              <option value="100" selected>100%</option>
+              <option value="110">110%</option>
+              <option value="125">125%</option>
+              <option value="150">150%</option>
+              <option value="200">200%</option>
+            </select>
+          </label>
+          <label class="at-layout" title="Layout">
+            <select>
+              <option value="page" selected>Page</option>
+              <option value="horizontal">Horizontal</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <template id="at-track-template">
+      <button class="at-track" type="button">
+        <i class="at-track-icon fa-solid fa-guitar"></i>
+        <span class="at-track-name"></span>
+      </button>
+    </template>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+```
+
+</TabItem>
+<TabItem value="style" label="src/style.css">
+
+```css title="src/style.css"
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.at-wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-content {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.at-sidebar {
+  flex: 0 0 220px;
+  overflow-y: auto;
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+  background: #f7f7f7;
+}
+
+.at-viewport {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.at-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1002;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.at-overlay-content {
+  margin-top: 20px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: 0 5px 10px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Toolbar */
+.at-controls {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+  background: #436d9d;
+  color: #fff;
+}
+
+.at-controls-left,
+.at-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.at-controls .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-controls .btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.at-controls .btn:disabled {
+  cursor: progress;
+  opacity: 0.5;
+}
+
+.at-controls label:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.at-controls select {
+  height: 40px;
+  border: none;
+  background: #436d9d;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-error:not(:empty) {
+  padding: 4px 8px;
+  background: #b3261e;
+}
+
+.at-song-info {
+  margin: 0 8px;
+}
+
+.at-song-title {
+  font-weight: bold;
+}
+
+/* Track list */
+.at-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.at-track:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.at-track-icon {
+  font-size: 24px;
+  opacity: 0.5;
+}
+
+.at-track.active {
+  background: rgba(0, 0, 0, 0.05);
+  font-weight: bold;
+}
+
+.at-track.active .at-track-icon {
+  color: #4972a1;
+  opacity: 1;
+}
+
+/* Player cursor */
+.at-cursor-bar {
+  background: rgba(255, 242, 0, 0.25);
+}
+
+.at-selection div {
+  background: rgba(64, 64, 255, 0.1);
+}
+
+.at-cursor-beat {
+  background: rgba(64, 64, 255, 0.75);
+  width: 3px;
+}
+
+.at-highlight * {
+  fill: #0078ff;
+  stroke: #0078ff;
+}
+```
+
+</TabItem>
+<TabItem value="main" label="src/main.js">
+
+```js title="src/main.js"
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import './style.css';
+import * as alphaTab from '@coderline/alphatab';
+
+const wrapper = document.querySelector('.at-wrap');
+const main = wrapper.querySelector('.at-main');
+const viewport = wrapper.querySelector('.at-viewport');
+
+const api = new alphaTab.AlphaTabApi(main, {
+  core: {
+    fontDirectory: `${import.meta.env.BASE_URL}font/`
+  },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+    soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf3`,
+    scrollElement: viewport
+  }
+});
+
+// open a file
+const openInput = wrapper.querySelector('.at-open');
+openInput.addEventListener('change', async () => {
+  const file = openInput.files[0];
+  if (!file) {
+    return;
+  }
+  const data = await file.arrayBuffer();
+  openInput.value = '';
+  api.load(data);
+});
+
+// loading indicator
+const overlay = wrapper.querySelector('.at-overlay');
+api.renderStarted.on(() => {
+  overlay.style.display = 'flex';
+});
+api.renderFinished.on(() => {
+  overlay.style.display = 'none';
+});
+
+// errors
+const errorText = wrapper.querySelector('.at-error');
+api.error.on((error) => {
+  errorText.textContent = error.message;
+  overlay.style.display = 'none';
+});
+api.scoreLoaded.on(() => {
+  errorText.textContent = '';
+});
+
+// song information
+const songTitle = wrapper.querySelector('.at-song-title');
+const songArtist = wrapper.querySelector('.at-song-artist');
+api.scoreLoaded.on((score) => {
+  songTitle.textContent = score.title || 'Untitled';
+  songArtist.textContent = score.artist;
+});
+
+// track list
+const trackList = wrapper.querySelector('.at-track-list');
+const trackTemplate = document.querySelector('#at-track-template');
+
+function createTrackItem(track) {
+  const item = trackTemplate.content.firstElementChild.cloneNode(true);
+  item.querySelector('.at-track-name').textContent = track.name;
+  item.dataset.trackIndex = track.index;
+  item.addEventListener('click', () => {
+    api.renderTracks([track]);
+  });
+  return item;
+}
+
+api.scoreLoaded.on((score) => {
+  trackList.replaceChildren(...score.tracks.map(createTrackItem));
+});
+
+api.renderStarted.on(() => {
+  const renderedIndexes = new Set(api.tracks.map((track) => track.index));
+  for (const item of trackList.children) {
+    item.classList.toggle('active', renderedIndexes.has(Number(item.dataset.trackIndex)));
+  }
+});
+
+// zoom
+const zoom = wrapper.querySelector('.at-zoom select');
+zoom.addEventListener('change', () => {
+  api.settings.display.scale = parseInt(zoom.value, 10) / 100;
+  api.updateSettings();
+  api.render();
+});
+
+// layout
+const layout = wrapper.querySelector('.at-layout select');
+layout.addEventListener('change', () => {
+  api.settings.display.layoutMode =
+    layout.value === 'horizontal' ? alphaTab.LayoutMode.Horizontal : alphaTab.LayoutMode.Page;
+  api.updateSettings();
+  api.render();
+});
+
+// print
+wrapper.querySelector('.at-print').addEventListener('click', () => {
+  api.print();
+});
+
+// player loading
+const playerProgress = wrapper.querySelector('.at-player-progress');
+const playPause = wrapper.querySelector('.at-player-play-pause');
+const stop = wrapper.querySelector('.at-player-stop');
+api.midiLoad.on(() => {
+  playerProgress.textContent = 'Player is loading';
+  playPause.disabled = true;
+  stop.disabled = true;
+});
+api.soundFontLoad.on((e) => {
+  const percent = e.total > 0 ? ` ${Math.floor((e.loaded / e.total) * 100)}%` : '';
+  playerProgress.textContent = `Player is loading${percent}`;
+});
+api.playerReady.on(() => {
+  playerProgress.textContent = '';
+  playPause.disabled = false;
+  stop.disabled = false;
+});
+
+// play, pause, stop
+playPause.addEventListener('click', () => {
+  api.playPause();
+});
+stop.addEventListener('click', () => {
+  api.stop();
+});
+api.playerStateChanged.on((e) => {
+  const isPlaying = e.state === alphaTab.synth.PlayerState.Playing;
+  const icon = playPause.querySelector('i');
+  icon.classList.toggle('fa-play', !isPlaying);
+  icon.classList.toggle('fa-pause', isPlaying);
+});
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="net">
+
+The view model is unchanged from step 5, and so are the other files.
+
+<Tabs>
+<TabItem value="window" label="MainWindow.axaml">
+
+```xml title="Views/MainWindow.axaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AlphaTabTutorial.ViewModels"
+        xmlns:at="using:AlphaTab.Avalonia"
+        xmlns:model="using:AlphaTab.Model"
+        xmlns:sys="using:System"
+        xmlns:local="using:AlphaTabTutorial"
+        x:Class="AlphaTabTutorial.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="alphaTab Tutorial"
+        Width="1100" Height="750">
+
+    <DockPanel>
+        <!-- Footer: open and player buttons, song information, error message and display controls -->
+        <Border DockPanel.Dock="Bottom"
+                Padding="8"
+                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                    <PathIcon Margin="8,0,0,0" Data="{StaticResource ZoomInIcon}" />
+                    <ComboBox ItemsSource="{Binding ZoomLevels}"
+                              SelectedItem="{Binding Zoom}"
+                              ToolTip.Tip="Zoom">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="sys:Int32">
+                                <TextBlock Text="{Binding StringFormat={}{0}%}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox ItemsSource="{Binding LayoutModes}"
+                              SelectedItem="{Binding Layout}"
+                              ToolTip.Tip="Layout" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Click="OnOpenFileClick" ToolTip.Tip="Open file">
+                        <PathIcon Data="{StaticResource FolderOpenIcon}" />
+                    </Button>
+                    <Button Command="{Binding Api.State.StopCommand}" ToolTip.Tip="Stop">
+                        <PathIcon Data="{StaticResource StopIcon}" />
+                    </Button>
+                    <Button Command="{Binding Api.State.PlayPauseCommand}" ToolTip.Tip="Play/Pause">
+                        <Panel>
+                            <PathIcon Data="{StaticResource PlayIcon}"
+                                      IsVisible="{Binding Api.State.PlayerState, Converter={x:Static local:PlayerConverters.IsNotPlaying}}" />
+                            <PathIcon Data="{StaticResource PauseIcon}"
+                                      IsVisible="{Binding Api.State.PlayerState, Converter={x:Static local:PlayerConverters.IsPlaying}}" />
+                        </Panel>
+                    </Button>
+                    <TextBlock VerticalAlignment="Center"
+                               FontStyle="Italic"
+                               Text="Player is loading">
+                        <TextBlock.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="Api.State.Score" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                                <Binding Path="!Api.State.IsReadyForPlayback" />
+                            </MultiBinding>
+                        </TextBlock.IsVisible>
+                    </TextBlock>
+                    <TextBlock VerticalAlignment="Center"
+                               FontWeight="Bold"
+                               Text="{Binding Api.State.Score.Title, FallbackValue='No file opened'}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Text="{Binding Api.State.Score.Artist, FallbackValue=''}" />
+                    <TextBlock VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                               Text="{Binding Api.State.Error.Message, FallbackValue=''}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Sidebar: the tracks of the song -->
+        <Border DockPanel.Dock="Left"
+                Width="200"
+                Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,1,0">
+            <ListBox ItemsSource="{Binding Api.State.Score.Tracks}"
+                     SelectedItem="{Binding SelectedTrack}"
+                     Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="model:Track">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource GuitarIcon}" />
+                            <TextBlock VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{Binding Name}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <!-- Viewport: the music sheet with the loading indicator above it -->
+        <Panel>
+            <at:AlphaTabView Api="{Binding Api}"
+                             Source="{Binding Source}"
+                             TrackSelection="{Binding TrackSelection}" />
+            <Border IsVisible="{Binding IsLoading}"
+                    Background="{DynamicResource SmokeFillColorDefaultBrush}">
+                <Border HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Margin="0,20,0,0"
+                        Padding="16,10"
+                        CornerRadius="4"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <TextBlock Text="Music sheet is loading" />
+                </Border>
+            </Border>
+        </Panel>
+    </DockPanel>
+</Window>
+```
+
+</TabItem>
+<TabItem value="converters" label="PlayerConverters.cs">
+
+```csharp title="PlayerConverters.cs"
+using Avalonia.Data.Converters;
+using AlphaTab.Synth;
+
+namespace AlphaTabTutorial;
+
+public static class PlayerConverters
+{
+    public static readonly IValueConverter IsPlaying =
+        new FuncValueConverter<PlayerState, bool>(state => state == PlayerState.Playing);
+
+    public static readonly IValueConverter IsNotPlaying =
+        new FuncValueConverter<PlayerState, bool>(state => state != PlayerState.Playing);
+}
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="kotlin">
+
+The view model, the sheet and the other drawables are unchanged from the previous step.
+
+<Tabs>
+<TabItem value="MainActivity" label="MainActivity.kt">
+
+```kotlin title="MainActivity.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.asFlow
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.TrackSelection
+import alphaTab.compose.rememberAlphaTabState
+import alphaTab.synth.PlayerState
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import net.alphatab.tutorial.android.ui.theme.AlphaTabTutorialTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AlphaTabTutorialTheme {
+                TutorialScreen()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
+    val alphaTab = rememberAlphaTabState()
+    val score by alphaTab.score.collectAsStateWithLifecycle()
+    val isReady by alphaTab.isReadyForPlayback.collectAsStateWithLifecycle()
+    val playerState by alphaTab.playerState.collectAsStateWithLifecycle()
+    val controls by viewModel.controls.collectAsStateWithLifecycle()
+    var showControls by rememberSaveable { mutableStateOf(false) }
+
+    var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
+        mutableStateOf<AlphaTabSource?>(null)
+    }
+    val context = LocalContext.current
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            source = AlphaTabSource.Uri(uri)
+            viewModel.selectTrack(0)
+        }
+    }
+
+    var isLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(alphaTab) {
+        merge(
+            alphaTab.api.renderStarted.asFlow().map { true },
+            alphaTab.api.renderFinished.asFlow().map { false }
+        ).collect { isLoading = it }
+    }
+
+    val error by alphaTab.error.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(error) {
+        error?.let {
+            isLoading = false
+            snackbarHostState.showSnackbar("Failed to load file: ${it.message}")
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(score?.title ?: "No file opened")
+                        Text(score?.artist ?: "", style = MaterialTheme.typography.bodyMedium)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { openFile.launch(arrayOf("*/*")) }) {
+                        Icon(painterResource(R.drawable.ic_folder_open), contentDescription = "Open file")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            BottomAppBar {
+                IconButton(enabled = isReady, onClick = alphaTab::playPause) {
+                    if (playerState == PlayerState.Playing) {
+                        Icon(painterResource(R.drawable.ic_pause), contentDescription = "Pause")
+                    } else {
+                        Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = "Play")
+                    }
+                }
+                IconButton(enabled = isReady, onClick = alphaTab::stop) {
+                    Icon(painterResource(R.drawable.ic_stop), contentDescription = "Stop")
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    val trackName = score?.tracks?.firstOrNull { it.index.toInt() == controls.selectedTrack }?.name
+                    Text(trackName ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (score != null && !isReady) {
+                        Text("Player is loading", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                IconButton(onClick = { showControls = true }) {
+                    Icon(painterResource(R.drawable.ic_tune), contentDescription = "Controls")
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+            AlphaTab(
+                state = alphaTab,
+                modifier = Modifier.fillMaxSize(),
+                source = source,
+                tracks = TrackSelection.Indexes(controls.selectedTrack)
+            )
+            if (isLoading) {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Card(Modifier.padding(top = 24.dp)) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Music sheet is loading")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showControls) {
+        ControlsSheet(
+            controls = controls,
+            tracks = score?.tracks?.toList().orEmpty(),
+            onSelectTrack = viewModel::selectTrack,
+            onZoomChange = { zoom ->
+                viewModel.setZoom(zoom)
+                alphaTab.updateSettings { display.scale = zoom }
+            },
+            onLayoutChange = { layout ->
+                viewModel.setLayout(layout)
+                alphaTab.updateSettings { display.layoutMode = layout }
+            },
+            onDismiss = { showControls = false }
+        )
+    }
+}
+```
+
+</TabItem>
+<TabItem value="ic_play_arrow" label="res/drawable/ic_play_arrow.xml">
+
+```xml title="res/drawable/ic_play_arrow.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M8,5v14l11,-7z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="ic_pause" label="res/drawable/ic_pause.xml">
+
+```xml title="res/drawable/ic_pause.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,19h4L10,5L6,5v14zM14,5v14h4L18,5h-4z" />
+</vector>
+```
+
+</TabItem>
+<TabItem value="ic_stop" label="res/drawable/ic_stop.xml">
+
+```xml title="res/drawable/ic_stop.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M6,6h12v12H6z" />
+</vector>
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [Play, pause, stop](/docs/features/play-sync/play-pause-stop): every playback call and its events.
+- [Synthesizer](/docs/features/play-sync/synthesizer) and [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts): how the sound is produced and how to change it.
+- [Backing-track audio](/docs/features/play-sync/backing-track-audio) and [Video sync](/docs/features/play-sync/video-sync): play a recording instead of the synthesizer.
+- [Cursor and element highlighting](/docs/features/interact/cursor-and-element-highlighting) and [Styling the playback cursor](/docs/features/render/player-cursor-styling): change how the cursor looks.
+- [Auto-scroll modes](/docs/features/interact/auto-scroll-modes): control how alphaTab follows the cursor.
+- [Per-track mixing](/docs/features/play-sync/per-track-mixing): mute, solo and change the volume of single tracks.

@@ -1,0 +1,151 @@
+---
+title: What you build
+description: The music sheet player app this tutorial builds on the web, in .NET with Avalonia and on Android with Jetpack Compose, what each step teaches and what you need before you start.
+keywords:
+  - alphaTab
+  - tutorial
+  - player
+  - music sheet
+  - web
+  - .NET
+  - Avalonia
+  - Android
+  - Jetpack Compose
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import { AlphaTab } from '@site/src/components/AlphaTab';
+
+<PlatformSwitch />
+
+In this tutorial you build an app that opens a music file, displays it as a music sheet and plays it, step by step on the platform you pick above.
+
+You learn:
+
+- how alphaTab is structured: one engine object that loads, lays out, renders and plays a song;
+- how a song reaches the engine and which events tell your app what happens next;
+- how the data model of a song is organized, from the score down to tracks;
+- how settings change the display, and when alphaTab renders again;
+- how the player works: the synthesizer, the SoundFont, readiness, the cursor and the time axis;
+- which practice features alphaTab brings: count-in, metronome, looping a range and playback speed.
+
+## The finished app
+
+The embed below is the kind of result you build. It is the same engine you use in your app, here with a compact transport row: press play, click a note to move the playback there, or drag over a few bars to play only them.
+
+<AlphaTab file="/files/iron-waltz.gp" player />
+
+Your app goes further than the embed. After the last step it:
+
+- opens a music file the user picks (Guitar Pro, MusicXML, Capella, alphaTex and more) and shows a loading indicator while alphaTab renders it;
+- reports files that cannot be loaded;
+- shows the title and the artist of the song and lists its tracks, so the user can switch the displayed instrument;
+- changes the zoom level and switches between a page layout and one long horizontal row;
+- plays, pauses and stops the song, with a cursor that follows the music and a click (or tap) that moves the playback;
+- shows the current time and the length of the song;
+- offers a count-in, a metronome, looping of a selected range and a slower or faster playback speed.
+
+The song of the screenshots is Iron Waltz, the demo song of alphaTab. Download it from [`https://www.alphatab.net/files/iron-waltz.gp`](https://www.alphatab.net/files/iron-waltz.gp) to follow along with the same file.
+
+<PlatformImage
+  js="/img/tutorial/player/what-you-build-js.png"
+  net="/img/tutorial/player/what-you-build-net.png"
+  kotlin="/img/tutorial/player/what-you-build-kotlin.png"
+  alt="The finished tutorial app playing Iron Waltz, with the track list, the player controls and the practice options"
+/>
+
+<Platform only="js">
+
+
+
+The web app is a single page built with [Vite](https://vite.dev/) and plain JavaScript modules, without a UI framework. The same calls work in React, Angular, Vue, Svelte or Solid; the [installation pages](/docs/getting-started/installation-web) show how alphaTab integrates there.
+
+</Platform>
+
+<Platform only="net">
+
+The .NET app is a desktop app with [Avalonia](https://avaloniaui.net/) 12 on .NET 10. It runs on Windows, Linux and macOS and follows the MVVM pattern with the [CommunityToolkit.Mvvm](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/) the Avalonia template brings.
+
+:::info WPF, WinForms and .NET MAUI
+
+The tutorial uses the Avalonia control `AlphaTabView` of the package `AlphaTab.Avalonia`. The concepts map one to one to the other .NET controls: the view model owns the engine, and the view binds `Api`, `Source`, `TrackSelection` and the `State`; settings change through `UpdateSettings`. The control pages show each framework with a short MVVM example:
+
+- [WPF and WinForms](/docs/features/extend/wpf-and-winforms-controls) (`AlphaTab.Windows`)
+- [Avalonia](/docs/features/extend/avalonia-control) (`AlphaTab.Avalonia`)
+- [.NET MAUI](/docs/features/extend/maui-control) (`AlphaTab.Maui`, Android and Windows)
+
+:::
+
+</Platform>
+
+<Platform only="kotlin">
+
+
+
+The Android app is built with [Jetpack Compose](https://developer.android.com/compose) and Material 3, in Kotlin.
+
+:::info Apps with Views and XML layouts
+
+This tutorial uses the Jetpack Compose control `net.alphatab:alphaTab-compose`. Apps built with the classic Views and XML layouts use the `AlphaTabView` of `net.alphatab:alphaTab` instead, see [AlphaTabView on Android](/docs/features/extend/alphatabview-android). Both controls run the same engine: the settings, events and API calls of this tutorial work the same way with the `AlphaTabView`.
+
+:::
+
+</Platform>
+
+## What each step teaches
+
+Every step adds one feature to the app, and after every step the app builds and runs again.
+
+1. **What you build** (this page): the result and what you need.
+2. [Set up the project](setup): create the project and install alphaTab; what the packages contain.
+3. [Display a music sheet](display-a-music-sheet): create the engine, load a file the user opens, show a loading indicator and report errors.
+4. [Choose tracks](choose-tracks): react to a loaded song, read the data model and switch the displayed track.
+5. [Change the display](change-the-display): change settings at runtime for zoom and layout, and learn when alphaTab renders again.
+6. [Play the song](play-the-song): enable the player, wait until it is ready, play, pause and stop.
+7. [Practice options](practice-options): show the playback time, and add count-in, metronome, looping and playback speed.
+8. [Where to go next](next-steps): find the feature pages and reference entries for what your app needs next.
+
+You do not need to read music to follow the tutorial. When a musical term comes up, the text links it to the [glossary](/docs/glossary). The page [How alphaTab works](/docs/how-alphatab-works) explains the ideas behind the steps in one place; the steps link to its sections where they use them.
+
+## Prerequisites
+
+<Platform only="js">
+
+You need [Node.js](https://nodejs.org/) 20.19 or newer with npm, a code editor and a current browser (Chrome, Edge, Firefox or Safari). You know the basics of HTML, CSS and JavaScript modules (`import`); [MDN Learn web development](https://developer.mozilla.org/docs/Learn_web_development) covers them. The app runs on the Vite development server, because browsers block the Web Workers and the font alphaTab loads when a page is opened from disk.
+
+</Platform>
+
+<Platform only="net">
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a basic knowledge of C#, XAML and data binding; [Microsoft Learn](https://learn.microsoft.com/dotnet/csharp/) and the [Avalonia documentation](https://docs.avaloniaui.net/) cover them. The tutorial creates the project on the command line, so any editor works: [Rider](https://www.jetbrains.com/rider/) supports Avalonia out of the box, [Visual Studio Code](https://code.visualstudio.com/) and [Visual Studio](https://visualstudio.microsoft.com/) need the Avalonia extension for the XAML previewer.
+
+The app consists of one window and one view model. A real app splits its UI into more views and services; this tutorial keeps the structure flat so the alphaTab parts stay visible.
+
+</Platform>
+
+<Platform only="kotlin">
+
+You need [Android Studio](https://developer.android.com/studio) with the Android SDK for API 37 and a device or an emulator with Android 8.0 (API 26) or newer. You know the basics of Kotlin and Jetpack Compose: composable functions, state and the `Scaffold` of Material 3. The [Compose tutorial](https://developer.android.com/develop/ui/compose/tutorial) of Android covers them.
+
+The app consists of a few files: the screen, a bottom sheet with the controls and a `ViewModel` that holds the state of the controls. A real app splits its UI into more components; this tutorial keeps the structure flat so the alphaTab parts stay visible.
+
+</Platform>
+
+## How a step page is structured
+
+Every step page has the same parts, in the same order:
+
+- **Goal and "You learn"** at the top: the feature of the step and the alphaTab concepts behind it.
+- **Concept sections**: what alphaTab does at this point and why, the same for every platform.
+- **Build sections**: the code for the platform you picked above. Switch the platform at the top of the page at any time; the choice applies to every page of the tutorial.
+- **Run it**: what you see when you start the app.
+- **If it does not work**: the usual mistakes of the step and how to fix them.
+- **Under the hood**: details for experienced readers, which you can skip.
+- **Complete files after this step**: every file the step touches, in full, to compare with your own.
+- **Go further**: the feature pages that cover the concepts of the step in depth.
+
+## Go further
+
+- [How alphaTab works](/docs/how-alphatab-works): the mental model behind the tutorial.
+- [Glossary](/docs/glossary): music and alphaTab terms for developers.
+- [Supported platforms](/docs/platforms): what alphaTab runs on beyond the three platforms of this tutorial.

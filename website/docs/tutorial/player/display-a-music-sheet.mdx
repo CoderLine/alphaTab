@@ -1,0 +1,1441 @@
+---
+title: Display a music sheet
+description: Create the alphaTab engine, load a music file the user opens, show a loading indicator while alphaTab renders and report files that cannot be loaded.
+keywords:
+  - alphaTab
+  - tutorial
+  - AlphaTabApi
+  - load
+  - render
+  - renderStarted
+  - renderFinished
+  - error
+  - loading indicator
+---
+
+import { Platform, PlatformSwitch, PlatformImage } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch />
+
+In this step the app gets its main layout, opens a music file the user picks and displays it as a music sheet.
+
+You learn:
+
+- what the engine object `AlphaTabApi` is, who creates it and how long it lives;
+- how a song reaches the engine, and what alphaTab does between opening a file and showing the music sheet;
+- how events tell your app about this work, using `renderStarted` and `renderFinished` for a loading indicator;
+- how alphaTab reports problems through the `error` event instead of exceptions.
+
+## The layout of the app
+
+The app has the rough structure of the final app from the start, so later steps only fill in controls:
+
+- The **viewport** takes most of the space and displays the music sheet. It scrolls when the music sheet is larger than the window.
+- A **bar of controls**, a toolbar or footer depending on the platform, holds a button to open a file. The next steps add the song information, the track list and the player controls.
+- A semi-transparent **overlay** above the viewport is the loading indicator.
+
+<Platform only="js">
+
+The web app is one page. Replace the content of the template with the layout: delete `src/counter.js` and the folder `src/assets/`, and replace `index.html` and `src/style.css` with the files below.
+
+- `.at-wrap` fills the browser window and stacks the content area above the toolbar.
+- `.at-content` holds the sidebar `.at-sidebar`, empty until the next step fills its `.at-track-list` with the tracks, and the viewport `.at-viewport`. The viewport is the scroll container; `.at-main` inside it is the element alphaTab draws into.
+- `.at-overlay` is the loading indicator. It covers the content area and is hidden until alphaTab renders.
+- `.at-controls` is the toolbar at the bottom, with a left and a right group. The open button is a `<label>` around a hidden `<input type="file">`: a click on the label opens the file dialog of the browser, and `accept` limits it to the file types alphaTab reads. `.at-error` shows load errors.
+
+<Tabs>
+<TabItem value="index" label="index.html">
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>alphaTab tutorial</title>
+  </head>
+  <body>
+    <div class="at-wrap">
+      <div class="at-content">
+        <div class="at-sidebar">
+          <div class="at-track-list"></div>
+        </div>
+        <div class="at-viewport">
+          <div class="at-main"></div>
+        </div>
+        <div class="at-overlay">
+          <div class="at-overlay-content">Music sheet is loading</div>
+        </div>
+      </div>
+      <div class="at-controls">
+        <div class="at-controls-left">
+          <label class="btn" title="Open a file">
+            <i class="fa-solid fa-folder-open"></i>
+            <input
+              class="at-open"
+              type="file"
+              accept=".gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.xml,.capx,.tef,.atex"
+              hidden
+            />
+          </label>
+          <span class="at-error"></span>
+        </div>
+        <div class="at-controls-right">
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+```
+
+</TabItem>
+<TabItem value="style" label="src/style.css">
+
+```css title="src/style.css"
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.at-wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-content {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.at-sidebar {
+  flex: 0 0 220px;
+  overflow-y: auto;
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+  background: #f7f7f7;
+}
+
+.at-viewport {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.at-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1002;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.at-overlay-content {
+  margin-top: 20px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: 0 5px 10px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Toolbar */
+.at-controls {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+  background: #436d9d;
+  color: #fff;
+}
+
+.at-controls-left,
+.at-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.at-controls .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-controls .btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.at-error:not(:empty) {
+  padding: 4px 8px;
+  background: #b3261e;
+}
+```
+
+</TabItem>
+</Tabs>
+
+Replace `src/main.js` with the imports of the app: the icon font from step 2, the styles and alphaTab. `import * as alphaTab` makes every class and enum of alphaTab available under the name `alphaTab`.
+
+```js title="src/main.js"
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import './style.css';
+import * as alphaTab from '@coderline/alphatab';
+```
+
+</Platform>
+
+<Platform only="net">
+
+On .NET, the footer is a bar at the bottom of the window. The layout uses a `DockPanel`: the footer docks to the bottom, and the `Panel` of the viewport fills the remaining space. The colours come from the resources of the Fluent theme, so the app follows the light and the dark theme variant of the system. Replace the content of `Views/MainWindow.axaml` with this layout:
+
+```xml title="Views/MainWindow.axaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AlphaTabTutorial.ViewModels"
+        xmlns:at="using:AlphaTab.Avalonia"
+        x:Class="AlphaTabTutorial.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="alphaTab Tutorial"
+        Width="1100" Height="750">
+
+    <DockPanel>
+        <!-- Footer: open button and error message -->
+        <Border DockPanel.Dock="Bottom"
+                Padding="8"
+                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+            </StackPanel>
+        </Border>
+
+        <!-- Viewport: the music sheet with the loading indicator above it -->
+        <Panel>
+        </Panel>
+    </DockPanel>
+</Window>
+```
+
+The new layout drops the `Greeting` text box of the template, its `Design.DataContext` and the design-time attributes (`xmlns:d`, `xmlns:mc`, `mc:Ignorable`, `d:DesignWidth` and `d:DesignHeight`). The `Design.DataContext` creates a view model for the XAML previewer of your IDE: from this step on the view model creates an alphaTab engine, and the previewer shall not run one. The namespace `at` is the Avalonia control of alphaTab, which the viewport uses below. The next sections fill the `StackPanel` of the footer and the `Panel` of the viewport.
+
+</Platform>
+
+<Platform only="kotlin">
+
+On Android, the screen is a `Scaffold` of Material 3. Replace the `Greeting` of the template with your own composable, `TutorialScreen`:
+
+- The `TopAppBar` shows the name of the app and holds the open button as an action. The next step replaces the name with the title and the artist of the song.
+- The content area of the `Scaffold` is the viewport. For now a placeholder text marks it; the next section puts alphaTab there.
+- The `BottomAppBar` stays empty for now. The next steps add the track name, the button for the controls sheet and the player controls.
+
+<Tabs>
+<TabItem value="activity" label="MainActivity.kt">
+
+```kotlin title="MainActivity.kt"
+package net.alphatab.tutorial.android
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import net.alphatab.tutorial.android.ui.theme.AlphaTabTutorialTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AlphaTabTutorialTheme {
+                TutorialScreen()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TutorialScreen() {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("alphaTab Tutorial") },
+                actions = {
+                    IconButton(onClick = { }) {
+                        Icon(painterResource(R.drawable.ic_folder_open), contentDescription = "Open file")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            BottomAppBar { }
+        }
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Viewport")
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="icon" label="res/drawable/ic_folder_open.xml">
+
+```xml title="res/drawable/ic_folder_open.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M20,6h-8l-2,-2L4,4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2L22,8c0,-1.1 -0.9,-2 -2,-2zM20,18L4,18L4,8h16v10z" />
+</vector>
+```
+
+</TabItem>
+</Tabs>
+
+The icons of the app are Material icons of Android Studio. Add one with a right-click on the `res` folder > **New > Vector Asset**: in **Clip art**, search for "folder open" and name the asset `ic_folder_open`. Alternatively, copy the file above to `app/src/main/res/drawable/`. The later steps add their icons the same way.
+
+`TopAppBar` is an experimental API of Material 3, so the screen needs `@OptIn(ExperimentalMaterial3Api::class)`. alphaTab itself needs no opt-in.
+
+</Platform>
+
+## Create the engine
+
+Everything alphaTab does goes through one object, the **API object** (also called the engine). On every platform it is a class named `AlphaTabApi`. It owns the parsed song, the settings, the renderer and the player, and you talk to it for everything: load a song, change a setting, start the playback, listen to events.
+
+You create the engine once and keep it for as long as the music sheet is visible. When you create it, you pass the **settings**, an object that configures the display, the player and more. Settings have defaults for everything, so this step passes only what the platform needs. When the engine is no longer needed, call `destroy()` to stop its background work and release its resources. [The API object](/docs/how-alphatab-works#the-api-object) describes this life cycle in detail.
+
+How the engine connects to your UI differs per platform:
+
+<Platform only="js">
+
+On the web, you create the engine with `new alphaTab.AlphaTabApi(element, settings)`. `element` is the DOM element alphaTab draws into. alphaTab inserts its own elements there and watches the size of the element: when its width changes, alphaTab lays out the music sheet again.
+
+The settings are a plain object. The only setting this step needs is `core.fontDirectory`, the URL of the folder with the music font. The Vite plugin copied the font to `public/font/`, so the URL is `` `${import.meta.env.BASE_URL}font/` ``.
+
+Select the elements and create the engine below the imports in `src/main.js`:
+
+```js title="src/main.js"
+const wrapper = document.querySelector('.at-wrap');
+const main = wrapper.querySelector('.at-main');
+
+const api = new alphaTab.AlphaTabApi(main, {
+  core: {
+    fontDirectory: `${import.meta.env.BASE_URL}font/`
+  }
+});
+```
+
+The settings set no file: the engine starts empty and waits for the user to open one. The player stays off until step 6. The page lives as long as the browser tab, so the app never destroys the engine. In a single-page app that removes the element, for example when a React or Vue component unmounts, call `api.destroy()` at that moment.
+
+</Platform>
+
+<Platform only="net">
+
+On .NET, the view model creates the engine and keeps it for the whole lifetime of the app; the `AlphaTabView` in the window displays it. `ControlDefaults.CreateSettings()` returns the settings the .NET controls use by default, with the player already enabled; step 6 explains them.
+
+The engine raises its events on the thread that created it. Create it on the UI thread, as the template does in `OnFrameworkInitializationCompleted`, so your event handlers can update the UI directly.
+
+Replace the content of `ViewModels/MainViewModel.cs`; the `Greeting` property of the template is no longer used:
+
+```csharp title="ViewModels/MainViewModel.cs"
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace AlphaTabTutorial.ViewModels;
+
+public partial class MainViewModel : ViewModelBase, IDisposable
+{
+    public MainViewModel()
+    {
+        Api = new AlphaTabApi(ControlDefaults.CreateSettings());
+    }
+
+    public AlphaTabApi Api { get; }
+
+    public void Dispose()
+    {
+        Api.Destroy();
+    }
+}
+```
+
+`AlphaTabApi` of the namespace `AlphaTab.Avalonia` is the engine for Avalonia. The namespace `AlphaTab` holds the types every .NET control of alphaTab shares, such as `ControlDefaults` and `AlphaTabSource`. `CommunityToolkit.Mvvm.ComponentModel` provides the `[ObservableProperty]` attribute of the next sections. `new AlphaTabApi(settings)` uses the settings as given, so you can change them before you pass them in.
+
+An engine in the view model outlives the views that display it. When a view is created again, for example after a navigation, it attaches to the same engine and shows the song without loading it again, and the playback continues. A view never destroys an engine it gets from the app, so the view model implements `IDisposable` and destroys the engine in `Dispose`.
+
+The app disposes the view model when it exits. In `App.axaml.cs`, replace the assignment of `desktop.MainWindow` in `OnFrameworkInitializationCompleted` with:
+
+```csharp
+var viewModel = new MainViewModel();
+desktop.MainWindow = new MainWindow
+{
+    DataContext = viewModel,
+};
+desktop.Exit += (_, _) => viewModel.Dispose();
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+On Android, `rememberAlphaTabState()` creates the engine and keeps it in a `ViewModel` of the activity, so it survives a rotation of the device together with the loaded song, the layout and the scroll position. The state destroys the engine when the activity finishes; you do not call `destroy()` yourself. The composable `AlphaTab(state = …)` displays the music sheet of the state. The engine starts with the player already enabled; step 6 explains it.
+
+Create the state at the start of `TutorialScreen`, and replace the placeholder in the content area with the `AlphaTab` composable:
+
+```kotlin title="MainActivity.kt"
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TutorialScreen() {
+    val alphaTab = rememberAlphaTabState()
+
+    Scaffold(
+        // ...
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+            AlphaTab(
+                state = alphaTab,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+```
+
+Add the imports `alphaTab.compose.AlphaTab` and `alphaTab.compose.rememberAlphaTabState`. The `innerPadding` of the `Scaffold` keeps the viewport between the two bars. The `Box` around `AlphaTab` holds the loading indicator later in this step.
+
+`alphaTab.api` is the full `AlphaTabApi`, the same engine object the web and .NET versions use. The state adds flows for the values a screen shows (the loaded song, errors, the player state) and functions such as `updateSettings`; everything else, like the events of this step, you reach through `alphaTab.api`.
+
+</Platform>
+
+## Load a song
+
+The engine displays a song once you give it one. The song can come from a file the user picks, from a URL, from the bytes of a file you downloaded, from text in [alphaTex](/docs/glossary#alphatex) (the text format of alphaTab) or from a [score](/docs/glossary#score) you built in code. The names differ per platform: `api.load(…)` on the web, the `Source` property of the view on .NET, the `source` parameter of the composable on Android.
+
+Loading is asynchronous. The call returns at once, and alphaTab then works through a pipeline in the background:
+
+1. **Read and parse.** An importer detects the format (Guitar Pro, MusicXML, Capella, alphaTex and others) and turns the file into the data model of alphaTab, a `Score` object. The next step looks into it.
+2. **Lay out.** alphaTab decides how many [bars](/docs/glossary#bar) fit into a row, how wide every note is and where every symbol goes.
+3. **Render.** alphaTab draws the music sheet in small chunks, so the first rows appear before the whole song is drawn. While the user scrolls, it draws the chunks that become visible.
+
+In parallel, alphaTab prepares the song for the player; step 6 uses that. [Pipeline and events](/docs/how-alphatab-works#pipeline-and-events) shows the whole sequence.
+
+<Platform only="js">
+
+The file input gives you a `File` object. `api.load` takes the content of a file as an `ArrayBuffer` or a `Uint8Array`, a URL as a string, or a `Score`, so read the file with `await file.arrayBuffer()` and pass the result. With a URL instead, `api.load('/songs/iron-waltz.gp')` downloads and loads the file in one call.
+
+Add a change handler to the file input:
+
+```js title="src/main.js"
+// open a file
+const openInput = wrapper.querySelector('.at-open');
+openInput.addEventListener('change', async () => {
+  const file = openInput.files[0];
+  if (!file) {
+    return;
+  }
+  const data = await file.arrayBuffer();
+  openInput.value = '';
+  api.load(data);
+});
+```
+
+`files[0]` is empty when the user cancels the dialog. Resetting `openInput.value` makes the browser fire `change` again when the user picks the same file a second time, for example after editing it. `api.load` returns `false` only when it does not support the type of its argument; whether the content is a valid music file, alphaTab tells you later through the `error` event.
+
+</Platform>
+
+<Platform only="net">
+
+`AlphaTabView` loads whatever you bind to its `Source`: an `AlphaTabSource` such as `AlphaTabSource.Uri` for a file, `AlphaTabSource.Bytes` for the content of a file, `AlphaTabSource.Tex` for alphaTex or `AlphaTabSource.Score` for a score built in code. Sources are compared by value: setting an equal source again loads nothing.
+
+`AlphaTabView` displays the engine you bind to its `Api`, and loads the song you bind to its `Source`. Put the view into the `Panel` of the viewport:
+
+```xml
+<at:AlphaTabView Api="{Binding Api}"
+                 Source="{Binding Source}" />
+```
+
+In the view model, `Source` is an observable property. Add the property and a method to open a file to `MainViewModel`:
+
+```csharp
+[ObservableProperty]
+public partial AlphaTabSource? Source { get; set; }
+
+public void OpenFile(Uri file)
+{
+    Source = new AlphaTabSource.Uri(file);
+}
+```
+
+Opening a file needs the file picker of the window, so the click handler lives in the view. Replace the content of `Views/MainWindow.axaml.cs`:
+
+```csharp title="Views/MainWindow.axaml.cs"
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using AlphaTabTutorial.ViewModels;
+
+namespace AlphaTabTutorial.Views;
+
+public partial class MainWindow : Window
+{
+    private static readonly FilePickerFileType MusicFiles = new("Music files")
+    {
+        Patterns = ["*.gp", "*.gp3", "*.gp4", "*.gp5", "*.gpx", "*.musicxml", "*.mxl", "*.xml", "*.capx", "*.tef", "*.atex"]
+    };
+
+    public MainWindow()
+    {
+        InitializeComponent();
+    }
+
+    private async void OnOpenFileClick(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Open music sheet",
+            FileTypeFilter = [MusicFiles, FilePickerFileTypes.All]
+        });
+        if (files.Count > 0 && DataContext is MainViewModel viewModel)
+        {
+            viewModel.OpenFile(files[0].Path);
+        }
+    }
+}
+```
+
+`MusicFiles` is the filter of the file picker: the extensions of the formats alphaTab reads (Guitar Pro 3 to 8, MusicXML, Capella, TablEdit and alphaTex). The handler passes the selected file to the view model. The button that calls it is the first element of the `StackPanel` in the footer:
+
+```xml
+<Button Click="OnOpenFileClick" ToolTip.Tip="Open file">
+    <PathIcon Data="{StaticResource FolderOpenIcon}" />
+</Button>
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+`AlphaTab` loads whatever you pass as `source`: an `AlphaTabSource` such as `AlphaTabSource.Uri` for a file the user picked, `AlphaTabSource.Asset` for a file in the assets of the app, `AlphaTabSource.Bytes`, `AlphaTabSource.Tex` for alphaTex or `AlphaTabSource.Score`. The parameter is reactive: a new source loads it, and passing an equal source again loads nothing, so recompositions and rotations do not load the file again.
+
+Keep the source in a `rememberSaveable` with the `AlphaTabSource.Saver` of alphaTab. When Android ends the app in the background, the source is restored when the user returns, and alphaTab loads the file again.
+
+The open button starts the document picker of Android with `ActivityResultContracts.OpenDocument()`. The picked file arrives as a `Uri`, which `AlphaTabSource.Uri` wraps:
+
+```kotlin title="MainActivity.kt"
+val alphaTab = rememberAlphaTabState()
+
+var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
+    mutableStateOf<AlphaTabSource?>(null)
+}
+val context = LocalContext.current
+val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    if (uri != null) {
+        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        source = AlphaTabSource.Uri(uri)
+    }
+}
+```
+
+`uri` is `null` when the user cancels the picker. The picker grants the app the right to read the file only until the app ends. `takePersistableUriPermission` keeps this right, so alphaTab can read the file again when the source is restored after Android ended the app.
+
+The open button launches the picker. `OpenDocument` filters by MIME type; music files have no common MIME type, so the filter allows all files:
+
+```kotlin title="MainActivity.kt"
+IconButton(onClick = { openFile.launch(arrayOf("*/*")) }) {
+    Icon(painterResource(R.drawable.ic_folder_open), contentDescription = "Open file")
+}
+```
+
+Pass the source to the composable:
+
+```kotlin title="MainActivity.kt"
+AlphaTab(
+    state = alphaTab,
+    modifier = Modifier.fillMaxSize(),
+    source = source
+)
+```
+
+The new imports are `alphaTab.compose.AlphaTabSource`, `android.content.Intent`, `androidx.activity.compose.rememberLauncherForActivityResult`, `androidx.activity.result.contract.ActivityResultContracts`, `androidx.compose.runtime.getValue`, `androidx.compose.runtime.mutableStateOf`, `androidx.compose.runtime.saveable.rememberSaveable`, `androidx.compose.runtime.setValue` and `androidx.compose.ui.platform.LocalContext`.
+
+</Platform>
+
+## Show a loading indicator
+
+Depending on the size of the song and the device, laying out and rendering takes from a few milliseconds to a few seconds. The loading indicator tells the user that alphaTab is working.
+
+alphaTab reports the progress of its pipeline through **events**. An event is a property of the engine you subscribe to with a function; alphaTab calls the function every time the event happens. Two events frame the rendering:
+
+- [`renderStarted`](/docs/reference/api/renderstarted) fires when alphaTab starts to lay out and render the music sheet.
+- [`renderFinished`](/docs/reference/api/renderfinished) fires when the whole music sheet is laid out and the chunks are ready to be drawn.
+
+Show the overlay on the first and hide it on the second. Both events fire again whenever alphaTab renders again, for example when the user picks another track or changes the zoom level in the next steps, so the indicator covers those cases without extra code.
+
+Subscribing looks like this on each platform: `api.renderStarted.on(…)`, `Api.RenderStarted.On(…)`, and on Android `api.renderStarted.on { … }` or, in Compose, `api.renderStarted.asFlow()`. `on` returns a function that removes the subscription again.
+
+<Platform only="js">
+
+The overlay of the layout starts hidden: `.at-overlay` has `display: none` in `src/style.css`, because no file is open when the page loads. Show and hide it from the two events:
+
+```js title="src/main.js"
+// loading indicator
+const overlay = wrapper.querySelector('.at-overlay');
+api.renderStarted.on(() => {
+  overlay.style.display = 'flex';
+});
+api.renderFinished.on(() => {
+  overlay.style.display = 'none';
+});
+```
+
+</Platform>
+
+<Platform only="net">
+
+The view model subscribes to both events in its constructor and keeps the result in the observable property `IsLoading`. Extend the constructor of `MainViewModel` and add the property:
+
+```csharp
+public MainViewModel()
+{
+    Api = new AlphaTabApi(ControlDefaults.CreateSettings());
+    Api.RenderStarted.On(_ => IsLoading = true);
+    Api.RenderFinished.On(_ => IsLoading = false);
+}
+
+[ObservableProperty]
+public partial bool IsLoading { get; set; }
+```
+
+The view model and the engine end together, so the view model keeps the subscriptions and never removes them. The overlay binds `IsLoading`. Put it into the `Panel` of the viewport after the `AlphaTabView`, so it lies above the music sheet:
+
+```xml
+<Border IsVisible="{Binding IsLoading}"
+        Background="{DynamicResource SmokeFillColorDefaultBrush}">
+    <Border HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Margin="0,20,0,0"
+            Padding="16,10"
+            CornerRadius="4"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+        <TextBlock Text="Music sheet is loading" />
+    </Border>
+</Border>
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+In Compose, an event becomes a Kotlin flow with `asFlow()` (import `alphaTab.asFlow`). The flow is cold: collecting it subscribes to the event, and cancelling the collection removes the subscription again. A `LaunchedEffect` collects it as long as the screen is shown, so you never unsubscribe by hand. `merge` combines the two events into one flow of `true` and `false`:
+
+```kotlin title="MainActivity.kt"
+var isLoading by remember { mutableStateOf(false) }
+LaunchedEffect(alphaTab) {
+    merge(
+        alphaTab.api.renderStarted.asFlow().map { true },
+        alphaTab.api.renderFinished.asFlow().map { false }
+    ).collect { isLoading = it }
+}
+```
+
+The overlay lies above the music sheet in the `Box` of the content area, a scrim with a card in the upper part of the viewport:
+
+```kotlin title="MainActivity.kt"
+Box(Modifier.padding(innerPadding).fillMaxSize()) {
+    AlphaTab(
+        // ...
+    )
+    if (isLoading) {
+        Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Card(Modifier.padding(top = 24.dp)) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Music sheet is loading")
+                }
+            }
+        }
+    }
+}
+```
+
+`merge` and `map` come from `kotlinx.coroutines.flow`; the complete file at the end of the page lists all imports. After a rotation, `isLoading` starts as `false` again, which matches the engine: the engine kept its rendered music sheet, and if the new width makes alphaTab render again, `renderStarted` shows the overlay.
+
+</Platform>
+
+## Report errors
+
+alphaTab does its work in the background, so a failure cannot reach your app as an exception of the call that started it. Instead, the engine fires the [`error`](/docs/reference/api/error) event, for example when the user opens a file that is no music file. Show the message to the user; the next song that loads successfully replaces it.
+
+<Platform only="js">
+
+Show the message of the error in the toolbar, and hide the loading indicator: when a file cannot be read, alphaTab does not render, and `renderFinished` does not fire.
+
+```js title="src/main.js"
+// errors
+const errorText = wrapper.querySelector('.at-error');
+api.error.on((error) => {
+  errorText.textContent = error.message;
+  overlay.style.display = 'none';
+});
+api.scoreLoaded.on(() => {
+  errorText.textContent = '';
+});
+```
+
+[`scoreLoaded`](/docs/reference/api/scoreloaded) fires when alphaTab has read a song successfully, which is the moment to clear the old message. The next step uses this event for more. The style `.at-error:not(:empty)` gives the element its red background only while it contains a message.
+
+</Platform>
+
+<Platform only="net">
+
+`Api.State` is the observable state of the engine for data binding. It holds the latest error in `Error` and resets it to `null` when the next song loads. It raises its changes on the UI thread, so the view binds it directly.
+
+The footer shows the message of the error after the open button. As long as there is no error, `Error` is `null`, and the binding shows its `FallbackValue`, an empty text:
+
+```xml
+<TextBlock VerticalAlignment="Center"
+           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+           Text="{Binding Api.State.Error.Message, FallbackValue=''}" />
+```
+
+`Api.State` also holds the loaded song and the state of the player; the next steps bind them.
+
+</Platform>
+
+<Platform only="kotlin">
+
+The state of `rememberAlphaTabState` offers the latest error as the flow `error`, which turns back to `null` when the next song loads. Collect it with `collectAsStateWithLifecycle()` like any other `StateFlow`.
+
+Show the message in a snackbar, and hide the loading indicator: when a file cannot be read, alphaTab does not render, and `renderFinished` does not fire.
+
+```kotlin title="MainActivity.kt"
+val error by alphaTab.error.collectAsStateWithLifecycle()
+val snackbarHostState = remember { SnackbarHostState() }
+LaunchedEffect(error) {
+    error?.let {
+        isLoading = false
+        snackbarHostState.showSnackbar("Failed to load file: ${it.message}")
+    }
+}
+```
+
+The `Scaffold` places the snackbar above the bottom bar:
+
+```kotlin title="MainActivity.kt"
+Scaffold(
+    // topBar and bottomBar as before
+    snackbarHost = { SnackbarHost(snackbarHostState) }
+) { innerPadding ->
+```
+
+`LaunchedEffect(error)` restarts whenever the error changes, so every new error shows its own snackbar.
+
+</Platform>
+
+## Run it
+
+Start the app and open a music file, for example [Iron Waltz](https://www.alphatab.net/files/iron-waltz.gp). The loading indicator appears for a moment, then the music sheet shows the first [track](/docs/glossary#track) of the song: alphaTab shows one track unless you ask for others, which the next step does. Scroll down: alphaTab draws the rows that come into view.
+
+<Platform only="js">
+
+Run `npm run dev`, open the printed URL and use the open button to pick the file.
+
+</Platform>
+
+<Platform only="net">
+
+Run `dotnet run` and use the open button in the footer to pick the file.
+
+</Platform>
+
+<Platform only="kotlin">
+
+Launch the app. To get a test file onto the emulator, drag it onto the emulator window; it ends up in the **Downloads** folder. Debug builds load and render noticeably slower than release builds; build a release variant to judge the real performance. Rotate the device: the music sheet stays loaded, because the engine lives in a `ViewModel`.
+
+</Platform>
+
+<PlatformImage
+  js="/img/tutorial/player/display-a-music-sheet-js.png"
+  net="/img/tutorial/player/display-a-music-sheet-net.png"
+  kotlin="/img/tutorial/player/display-a-music-sheet-kotlin.png"
+  alt="Iron Waltz displayed in the viewport of the app, with the open button in the toolbar"
+/>
+
+<Platform only="js">
+
+Open a file that is no music file, for example an audio file, and the toolbar shows the message of the `error` event:
+
+<PlatformImage js="/img/tutorial/player/display-a-music-sheet-error-js.png" alt="The toolbar shows the message No compatible importer found for file" />
+
+</Platform>
+
+<Platform only="kotlin">
+
+The top bar shows the open button, the music sheet fills the space between the two bars and scrolls in both directions.
+
+</Platform>
+
+<details>
+<summary>If it does not work</summary>
+
+<Platform only="js">
+
+- **The music sheet stays empty, the console shows a 404 or `Failed to decode downloaded font` for a font file:** `core.fontDirectory` points to the wrong folder. It must end with a slash and point to the folder with the Bravura files, which the Vite plugin copied to `public/font/`.
+- **Nothing happens after picking a file:** check the console for errors and that the change handler passes `await file.arrayBuffer()`, not the `File` object itself.
+- **The music sheet has zero height or does not scroll:** alphaTab grows its element to the height of the music sheet; the scrolling happens in the parent element. Give the viewport a fixed or flexible height and `overflow: auto`.
+- **The music sheet works with `npm run dev` but stays empty after `npm run build`, and the console reports `Failed to decode downloaded font` for `/assets/font/Bravura.woff2`:** `core.fontDirectory` is missing, so alphaTab looks for the font next to its script in `assets/`, and the server answers with the page instead. Set `core.fontDirectory` to `` `${import.meta.env.BASE_URL}font/` `` as shown above, and check the production build with `npm run build` and `npx vite preview`.
+- **The browser console shows `alphaTab is not defined`:** the import `import * as alphaTab from '@coderline/alphatab'` is missing at the top of `src/main.js`.
+- **The icons are missing:** check the import of `@fortawesome/fontawesome-free/css/all.min.css` and that the package is installed.
+
+</Platform>
+
+<Platform only="net">
+
+- **The window stays empty and no error appears:** check that the view binds `Api="{Binding Api}"` and that the window gets the view model as `DataContext`.
+- **Events never arrive or throw cross-thread exceptions:** create the engine on the UI thread; alphaTab raises its events on the thread that created it.
+
+- **The music sheet does not appear and no error shows, the overlay stays hidden:** check that `Source="{Binding Source}"` is on the `AlphaTabView` and that `OpenFile` assigns a new `AlphaTabSource.Uri`.
+- **The file picker does not offer your file:** pick the filter "All" in the dialog. The extensions in `MusicFiles` only filter the list; alphaTab detects the format from the content of the file.
+- **The footer shows "No compatible importer found for file":** the file is no music file alphaTab reads, or it is a format alphaTab does not support, such as the older binary Capella format `.cap`. alphaTab reads Capella files only as `.capx`.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- **The app crashes on start with a missing class:** check that `alphatab-compose` is in the dependencies of the app module and that Gradle synced.
+- **Opening the same file after a restart fails:** the app needs `takePersistableUriPermission` to read the file again after Android ended it.
+- **Rendering is slow:** debug builds of Android are much slower than release builds, especially on the emulator.
+
+- **The document picker shows no music file:** the emulator has no files of its own. Drag the file onto the emulator window, or copy it with `adb push iron-waltz.gp /sdcard/Download/`; the picker lists it under **Downloads**.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- `renderStarted` passes a flag that is `true` when the rendering was triggered by a resize of the viewport. alphaTab lays out the music sheet again whenever the width changes, so the loading indicator also shows briefly when the user resizes the window.
+- `renderFinished` means the layout is complete and every chunk can be drawn; with lazy rendering, chunks outside the visible area are drawn when they scroll into view. [`postRenderFinished`](/docs/reference/api/postrenderfinished) fires after all `renderFinished` handlers ran, when alphaTab updated cursors and lookups for the new layout.
+- An event subscription keeps the function alive as long as the engine lives. Unsubscribe with the function `on` returns when a UI part goes away before the engine does.
+
+<Platform only="js">
+
+alphaTab renders in a Web Worker and sends the finished chunks to the page, where it inserts them as elements into your container. Only chunks near the visible area are inserted, which keeps the page fast for long songs. [Lazy loading](/docs/features/interact/lazy-loading) explains how alphaTab detects them.
+
+</Platform>
+
+<Platform only="net">
+
+`AlphaTabSource.Uri` reads and parses the file on the thread pool; layout and drawing run on a background thread as well. The view draws the chunks that intersect the visible area of its scroll viewer.
+
+</Platform>
+
+<Platform only="kotlin">
+
+`AlphaTabSource.Uri` reads and parses the file in the background; layout and drawing run on a background thread as well. The composable draws the chunks that intersect its visible area and supports flinging and nested scrolling.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+<Tabs>
+<TabItem value="index" label="index.html">
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>alphaTab tutorial</title>
+  </head>
+  <body>
+    <div class="at-wrap">
+      <div class="at-content">
+        <div class="at-sidebar">
+          <div class="at-track-list"></div>
+        </div>
+        <div class="at-viewport">
+          <div class="at-main"></div>
+        </div>
+        <div class="at-overlay">
+          <div class="at-overlay-content">Music sheet is loading</div>
+        </div>
+      </div>
+      <div class="at-controls">
+        <div class="at-controls-left">
+          <label class="btn" title="Open a file">
+            <i class="fa-solid fa-folder-open"></i>
+            <input
+              class="at-open"
+              type="file"
+              accept=".gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.xml,.capx,.tef,.atex"
+              hidden
+            />
+          </label>
+          <span class="at-error"></span>
+        </div>
+        <div class="at-controls-right">
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+```
+
+</TabItem>
+<TabItem value="style" label="src/style.css">
+
+```css title="src/style.css"
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.at-wrap {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-content {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.at-sidebar {
+  flex: 0 0 220px;
+  overflow-y: auto;
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+  background: #f7f7f7;
+}
+
+.at-viewport {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.at-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1002;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.at-overlay-content {
+  margin-top: 20px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: 0 5px 10px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Toolbar */
+.at-controls {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+  background: #436d9d;
+  color: #fff;
+}
+
+.at-controls-left,
+.at-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.at-controls .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.at-controls .btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.at-error:not(:empty) {
+  padding: 4px 8px;
+  background: #b3261e;
+}
+```
+
+</TabItem>
+<TabItem value="main" label="src/main.js">
+
+```js title="src/main.js"
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import './style.css';
+import * as alphaTab from '@coderline/alphatab';
+
+const wrapper = document.querySelector('.at-wrap');
+const main = wrapper.querySelector('.at-main');
+
+const api = new alphaTab.AlphaTabApi(main, {
+  core: {
+    fontDirectory: `${import.meta.env.BASE_URL}font/`
+  }
+});
+
+// open a file
+const openInput = wrapper.querySelector('.at-open');
+openInput.addEventListener('change', async () => {
+  const file = openInput.files[0];
+  if (!file) {
+    return;
+  }
+  const data = await file.arrayBuffer();
+  openInput.value = '';
+  api.load(data);
+});
+
+// loading indicator
+const overlay = wrapper.querySelector('.at-overlay');
+api.renderStarted.on(() => {
+  overlay.style.display = 'flex';
+});
+api.renderFinished.on(() => {
+  overlay.style.display = 'none';
+});
+
+// errors
+const errorText = wrapper.querySelector('.at-error');
+api.error.on((error) => {
+  errorText.textContent = error.message;
+  overlay.style.display = 'none';
+});
+api.scoreLoaded.on(() => {
+  errorText.textContent = '';
+});
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="net">
+
+`App.axaml`, `Icons.axaml` and the project file are unchanged from step 2.
+
+<Tabs>
+<TabItem value="viewmodel" label="MainViewModel.cs">
+
+```csharp title="ViewModels/MainViewModel.cs"
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace AlphaTabTutorial.ViewModels;
+
+public partial class MainViewModel : ViewModelBase, IDisposable
+{
+    public MainViewModel()
+    {
+        Api = new AlphaTabApi(ControlDefaults.CreateSettings());
+        Api.RenderStarted.On(_ => IsLoading = true);
+        Api.RenderFinished.On(_ => IsLoading = false);
+    }
+
+    public AlphaTabApi Api { get; }
+
+    [ObservableProperty]
+    public partial AlphaTabSource? Source { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    public void OpenFile(Uri file)
+    {
+        Source = new AlphaTabSource.Uri(file);
+    }
+
+    public void Dispose()
+    {
+        Api.Destroy();
+    }
+}
+```
+
+</TabItem>
+<TabItem value="window" label="MainWindow.axaml">
+
+```xml title="Views/MainWindow.axaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AlphaTabTutorial.ViewModels"
+        xmlns:at="using:AlphaTab.Avalonia"
+        x:Class="AlphaTabTutorial.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="alphaTab Tutorial"
+        Width="1100" Height="750">
+
+    <DockPanel>
+        <!-- Footer: open button and error message -->
+        <Border DockPanel.Dock="Bottom"
+                Padding="8"
+                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Click="OnOpenFileClick" ToolTip.Tip="Open file">
+                    <PathIcon Data="{StaticResource FolderOpenIcon}" />
+                </Button>
+                <TextBlock VerticalAlignment="Center"
+                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           Text="{Binding Api.State.Error.Message, FallbackValue=''}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Viewport: the music sheet with the loading indicator above it -->
+        <Panel>
+            <at:AlphaTabView Api="{Binding Api}"
+                             Source="{Binding Source}" />
+            <Border IsVisible="{Binding IsLoading}"
+                    Background="{DynamicResource SmokeFillColorDefaultBrush}">
+                <Border HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Margin="0,20,0,0"
+                        Padding="16,10"
+                        CornerRadius="4"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <TextBlock Text="Music sheet is loading" />
+                </Border>
+            </Border>
+        </Panel>
+    </DockPanel>
+</Window>
+```
+
+</TabItem>
+<TabItem value="window-cs" label="MainWindow.axaml.cs">
+
+```csharp title="Views/MainWindow.axaml.cs"
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using AlphaTabTutorial.ViewModels;
+
+namespace AlphaTabTutorial.Views;
+
+public partial class MainWindow : Window
+{
+    private static readonly FilePickerFileType MusicFiles = new("Music files")
+    {
+        Patterns = ["*.gp", "*.gp3", "*.gp4", "*.gp5", "*.gpx", "*.musicxml", "*.mxl", "*.xml", "*.capx", "*.tef", "*.atex"]
+    };
+
+    public MainWindow()
+    {
+        InitializeComponent();
+    }
+
+    private async void OnOpenFileClick(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Open music sheet",
+            FileTypeFilter = [MusicFiles, FilePickerFileTypes.All]
+        });
+        if (files.Count > 0 && DataContext is MainViewModel viewModel)
+        {
+            viewModel.OpenFile(files[0].Path);
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="app-cs" label="App.axaml.cs">
+
+```csharp title="App.axaml.cs"
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using AlphaTabTutorial.ViewModels;
+using AlphaTabTutorial.Views;
+
+namespace AlphaTabTutorial;
+
+public partial class App : Application
+{
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var viewModel = new MainViewModel();
+            desktop.MainWindow = new MainWindow
+            {
+                DataContext = viewModel,
+            };
+            desktop.Exit += (_, _) => viewModel.Dispose();
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="kotlin">
+
+<Tabs>
+<TabItem value="activity" label="MainActivity.kt">
+
+```kotlin title="MainActivity.kt"
+package net.alphatab.tutorial.android
+
+import alphaTab.asFlow
+import alphaTab.compose.AlphaTab
+import alphaTab.compose.AlphaTabSource
+import alphaTab.compose.rememberAlphaTabState
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import net.alphatab.tutorial.android.ui.theme.AlphaTabTutorialTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AlphaTabTutorialTheme {
+                TutorialScreen()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TutorialScreen() {
+    val alphaTab = rememberAlphaTabState()
+
+    var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
+        mutableStateOf<AlphaTabSource?>(null)
+    }
+    val context = LocalContext.current
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            source = AlphaTabSource.Uri(uri)
+        }
+    }
+
+    var isLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(alphaTab) {
+        merge(
+            alphaTab.api.renderStarted.asFlow().map { true },
+            alphaTab.api.renderFinished.asFlow().map { false }
+        ).collect { isLoading = it }
+    }
+
+    val error by alphaTab.error.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(error) {
+        error?.let {
+            isLoading = false
+            snackbarHostState.showSnackbar("Failed to load file: ${it.message}")
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("alphaTab Tutorial") },
+                actions = {
+                    IconButton(onClick = { openFile.launch(arrayOf("*/*")) }) {
+                        Icon(painterResource(R.drawable.ic_folder_open), contentDescription = "Open file")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            BottomAppBar { }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding).fillMaxSize()) {
+            AlphaTab(
+                state = alphaTab,
+                modifier = Modifier.fillMaxSize(),
+                source = source
+            )
+            if (isLoading) {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Card(Modifier.padding(top = 24.dp)) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Music sheet is loading")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="icon" label="res/drawable/ic_folder_open.xml">
+
+```xml title="res/drawable/ic_folder_open.xml"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M20,6h-8l-2,-2L4,4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2L22,8c0,-1.1 -0.9,-2 -2,-2zM20,18L4,18L4,8h16v10z" />
+</vector>
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [Load from a URL](/docs/features/import-load/load-from-url) and [Load from bytes](/docs/features/import-load/load-from-bytes): the other ways to get a song into the engine.
+- [Handling load errors](/docs/features/import-load/handling-load-errors): which errors alphaTab reports and how to present them.
+- [Load alphaTex inline](/docs/features/import-load/load-alphatex-inline): write the song as text instead of opening a file.
+- [Page layout](/docs/features/render/page-layout) and [Responsive resize](/docs/features/render/responsive-resize): how alphaTab fills the available width.
