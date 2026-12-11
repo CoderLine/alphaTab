@@ -236,7 +236,7 @@ describe('SynthWorkerHandler — exporter lifecycle (inherit path)', () => {
         }
     });
 
-    it('caps per-reply render at 1000 ms — long request produces multiple replies', () => {
+    it('a render request longer than the song produces one reply with the whole song', () => {
         setupEach();
         const midi = AudioExporterWorkerTestHelpers.makeOneNoteMidi();
         handler.handleMessage({
@@ -252,16 +252,15 @@ describe('SynthWorkerHandler — exporter lifecycle (inherit path)', () => {
         });
         output.clear();
 
-        // Ask for 2500 ms — should split into 3 chunks (1000, 1000, 500) plus
-        // potentially a trailing null if the song ends inside the window.
+        // the song lasts 1 s
         handler.handleMessage({ cmd: 'alphasynth.exporter.render', exporterId: 1, milliseconds: 2500 });
         const rendered = output.ofType('alphasynth.exporter.rendered');
-        // Song duration is 1 s — the first 1000 ms reply renders the song,
-        // the second reply may or may not be null terminator, the third
-        // definitely is. We assert at least 2 replies arrive for a >1000 ms
-        // request (the exact count depends on whether the song-end happens
-        // to land on the reply boundary).
-        expect(rendered.length).toBeGreaterThanOrEqual(2);
+        expect(rendered.length).toBe(1);
+        const r0 = rendered[0];
+        if (r0.cmd === 'alphasynth.exporter.rendered') {
+            const sampleRate = AudioExporterWorkerTestHelpers.sampleRate;
+            expect(r0.chunk!.samples.length / 2).toBeGreaterThanOrEqual(sampleRate);
+        }
     });
 
     it('render with unknown exporterId produces an error', () => {

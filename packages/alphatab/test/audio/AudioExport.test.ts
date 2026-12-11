@@ -66,7 +66,8 @@ describe('AudioExportTests', () => {
         score: Score,
         prepareOptions: (options: AudioExportOptions) => void,
         synth: IAlphaSynth | null = null,
-        withSoundFont: boolean = true
+        withSoundFont: boolean = true,
+        chunkMillis: number = 300
     ): Promise<ExportedAudio> {
         const midi: MidiFile = new MidiFile();
         const generator: MidiFileGenerator = new MidiFileGenerator(
@@ -90,7 +91,7 @@ describe('AudioExportTests', () => {
         await exporter.initialize(options, midi, generator.syncPoints, generator.transpositionPitches);
         const chunks: AudioExportChunk[] = [];
         for (let i = 0; i < 1000; i++) {
-            const chunk = await exporter.render(300);
+            const chunk = await exporter.render(chunkMillis);
             if (!chunk) {
                 break;
             }
@@ -145,6 +146,13 @@ describe('AudioExportTests', () => {
         }
     });
 
+    it('export-long-chunk', async () => {
+        const audio = await exportAudio(ScoreLoader.loadAlphaTex(eighthsTex), _options => {}, null, true, 5000);
+
+        // one chunk covers the requested time, here the whole 2000ms song
+        expect(audio.chunks.length).toBe(1);
+        expectContiguousChunks(audio, 3840, 2000);
+    });
     it('export-with-presets-of-loaded-soundfont', async () => {
         const output = new InProcessSynthOutputFactory();
         const synth = SynthPlayerFactory.createPlayer(output, new Settings());
