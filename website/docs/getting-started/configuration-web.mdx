@@ -26,7 +26,7 @@ Create a container `<div>` where the score should render. When alphaTab uses the
 import * as alphaTab from '@coderline/alphatab';
 
 const element = document.getElementById('alphaTab');
-const api = new alphaTab.AlphaTabApi(element);
+const api = new alphaTab.AlphaTabApi(element, {});
 ```
 
 All alphaTab types live under the top-level `alphaTab` namespace. Data model classes are under `alphaTab.model`, MIDI under `alphaTab.midi`, and so on. The [API reference](/docs/reference/api) documents the full surface.
@@ -79,7 +79,7 @@ Subscribe with `.on(handler)` and unsubscribe with `.off(handler)`:
 import * as alphaTab from '@coderline/alphatab';
 
 const element = document.getElementById('alphaTab');
-const api = new alphaTab.AlphaTabApi(element);
+const api = new alphaTab.AlphaTabApi(element, {});
 
 api.scoreLoaded.on(score => {
     console.log('Score loaded:', score.title);
@@ -100,7 +100,7 @@ Call methods on the API object to drive alphaTab — load a score, jump to a bar
 import * as alphaTab from '@coderline/alphatab';
 
 const element = document.getElementById('alphaTab');
-const api = new alphaTab.AlphaTabApi(element);
+const api = new alphaTab.AlphaTabApi(element, {});
 
 api.tex('\\title "Hello alphaTab" . 1.1*4');
 api.playPause();
