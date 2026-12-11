@@ -122,7 +122,7 @@ public fun AlphaTab(
         surface.attach(scroller, density.density)
         onDispose {
             if (scroller.detach(host)) {
-                surface.detach()
+                surface.detach(scroller)
             }
         }
     }

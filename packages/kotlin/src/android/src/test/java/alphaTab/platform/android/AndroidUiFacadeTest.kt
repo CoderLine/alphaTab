@@ -141,7 +141,7 @@ class AndroidUiFacadeTest {
         val renders = rendersStarted
         assertEquals(1, scoresLoaded)
 
-        facade.detach()
+        facade.detach(port)
         idle()
         assertFalse(surface.isAttached)
         assertFalse(api.container.isVisible)
@@ -158,13 +158,37 @@ class AndroidUiFacadeTest {
     }
 
     @Test
+    fun detachOfAHostThatLostTheEngineIsANoOp() {
+        api.tex(tex)
+        val first = FakePort(800, 600)
+        facade.attach(first, 1f)
+        idle()
+        idleThrottle()
+        val second = FakePort(800, 600)
+        facade.attach(second, 1f)
+        idle()
+        idleThrottle()
+        assertTrue(first.scrolls.contains("stop"))
+        val visible = surface.renderSurface.renderedResultIds
+        assertTrue(visible.isNotEmpty())
+
+        facade.detach(first)
+        idle()
+        assertTrue(surface.isAttached)
+        assertTrue(api.container.isVisible)
+        assertEquals(visible, surface.renderSurface.renderedResultIds)
+        assertFalse(second.scrolls.contains("stop"))
+    }
+
+    @Test
     fun reattachWithAnotherWidthResizesWithoutReload() {
         api.tex(tex)
-        facade.attach(FakePort(800, 600), 1f)
+        val port = FakePort(800, 600)
+        facade.attach(port, 1f)
         idle()
         idleThrottle()
         val renders = rendersStarted
-        facade.detach()
+        facade.detach(port)
 
         facade.attach(FakePort(500, 900), 1f)
         idle()
@@ -197,11 +221,12 @@ class AndroidUiFacadeTest {
     @Test
     fun densityChangeOnAttachRerenders() {
         api.tex(tex)
-        facade.attach(FakePort(800, 600), 1f)
+        val port = FakePort(800, 600)
+        facade.attach(port, 1f)
         idle()
         idleThrottle()
         val renders = rendersStarted
-        facade.detach()
+        facade.detach(port)
 
         facade.attach(FakePort(800, 600), 2f)
         idle()

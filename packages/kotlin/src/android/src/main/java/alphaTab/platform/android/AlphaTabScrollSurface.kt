@@ -94,14 +94,20 @@ internal class AlphaTabScrollSurface(context: Context) : View(context), NestedSc
     }
 
     /**
-     * Attaches to [surface] and observes its models while this view is attached to a window. The
-     * surface usually outlives the view (its engine is retained across activities), so the view
-     * must not stay registered with it after it left the window.
+     * Attaches to [surface] and observes its models while this view is attached to a window and
+     * holds the engine. The surface usually outlives the view (its engine is retained across
+     * activities), so the view must not stay registered with it after it left the window or
+     * another host took the engine.
      */
     private fun connect(surface: AlphaTabSurface) {
-        _unsubscribe.add(surface.renderSurface.addChangeListener { onContentChanged() })
-        _unsubscribe.add(surface.cursors.addChangeListener { postInvalidateOnAnimation() })
+        // attached first: the models notify the previous host while it loses the engine
         surface.attach(_port, resources.displayMetrics.density)
+        _unsubscribe.add(surface.renderSurface.addChangeListener {
+            if (surface.port === _port) onContentChanged() else disconnect()
+        })
+        _unsubscribe.add(surface.cursors.addChangeListener {
+            if (surface.port === _port) postInvalidateOnAnimation() else disconnect()
+        })
         onContentChanged()
     }
 
@@ -115,7 +121,8 @@ internal class AlphaTabScrollSurface(context: Context) : View(context), NestedSc
         _unsubscribe.clear()
         stopScrollAnimations()
         _scroller.forceFinished(true)
-        _surface?.detach()
+        _surface?.detach(_port)
+        invalidate()
     }
 
     /** Scrolls to the given offsets once the content is large enough, unless the user scrolls first. */
@@ -222,6 +229,9 @@ internal class AlphaTabScrollSurface(context: Context) : View(context), NestedSc
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val surface = _surface ?: return
+        if (surface.port !== _port) {
+            return
+        }
         canvas.save()
         canvas.translate(paddingLeft.toFloat(), paddingTop.toFloat())
 

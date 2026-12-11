@@ -126,8 +126,8 @@ internal class AndroidUiFacade<TSettings>(
     }
 
     /** @see AlphaTabSurface.detach */
-    internal fun detach() {
-        surface.detach()
+    internal fun detach(port: ScrollPort) {
+        surface.detach(port)
     }
 
     /**
@@ -205,7 +205,7 @@ internal class AndroidUiFacade<TSettings>(
         _isDestroyed = true
         _scope.cancel()
         _audioFocus.release()
-        surface.detach()
+        surface.detachAny()
         surface.renderSurface.clear()
         surface.cursors.hide()
         _restorableScore = null
