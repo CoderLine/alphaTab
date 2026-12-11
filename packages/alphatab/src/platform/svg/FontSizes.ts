@@ -1,7 +1,8 @@
-import { FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { Environment } from '@coderline/alphatab/Environment';
+import { FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import type { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 
 /**
  * Describes the sizes of a font for measuring purposes, measured at {@link FontSizes.measureSize}.
@@ -53,6 +54,9 @@ export class FontSizeDefinition {
  * @internal
  */
 export class FontSizes {
+    /**
+     * The lookup tables by family. Add tables via {@link addLookup}.
+     */
     public static readonly fontSizeLookupTables: Map<string, FontSizeDefinition> = new Map<
         string,
         FontSizeDefinition
@@ -87,7 +91,23 @@ export class FontSizes {
             return;
         }
 
-        FontSizes.fontSizeLookupTables.set(family, FontSizes.createFallbackDefinition());
+        FontSizes.addLookup(family, FontSizes.createFallbackDefinition());
+    }
+
+    /**
+     * Stores the lookup table of the given family unless a table measured from the font is stored already: a family
+     * is measured once. Storing a measured table increments the {@link TextFontsVersion}, fallback tables measure all
+     * families alike.
+     */
+    public static addLookup(family: string, data: FontSizeDefinition): void {
+        const existing = FontSizes.fontSizeLookupTables.get(family);
+        if (existing !== undefined && (!FontSizes._isFallback(existing) || FontSizes._isFallback(data))) {
+            return;
+        }
+        FontSizes.fontSizeLookupTables.set(family, data);
+        if (!FontSizes._isFallback(data)) {
+            TextFontsVersion.increment();
+        }
     }
 
     /**
@@ -125,7 +145,7 @@ export class FontSizes {
                 fontAscent,
                 fontDescent
             );
-            FontSizes.fontSizeLookupTables.set(family, data);
+            FontSizes.addLookup(family, data);
             return true;
         }
         return false;

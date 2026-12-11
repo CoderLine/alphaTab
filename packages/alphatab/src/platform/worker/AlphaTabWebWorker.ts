@@ -7,6 +7,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCalibration';
 import type { WorkerFontData } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { type FontSizeDefinition, FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import type {
     IAlphaTabWorkerGlobalScope,
     IAlphaTabWorkerMessage
@@ -204,8 +205,7 @@ export class AlphaTabWebWorker {
             for (const c of data.calibrations) {
                 FontCalibration.expectedWidths.set(c.key, c.width);
             }
-            FontCalibration.generation++;
-            this._renderer?.layout?.textMeasures.clear();
+            TextFontsVersion.increment();
         };
         if (loads.length === 0) {
             apply();
@@ -261,7 +261,7 @@ export class AlphaTabWebWorker {
 
     private _updateFontSizes(fontSizes: Map<string, FontSizeDefinition>): void {
         for (const [k, v] of fontSizes) {
-            FontSizes.fontSizeLookupTables.set(k, v);
+            FontSizes.addLookup(k, v);
         }
     }
 

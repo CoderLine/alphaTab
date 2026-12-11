@@ -171,6 +171,8 @@ The SVG engine measures titles, lyrics, chord names and every other text with a 
 
 The size tables remain as the last resort. Details: [How SVG measures text](/docs/features/render/svg-output#text-measurement).
 
+The SVG, HTML5 and Skia engines keep measured texts and reuse them across resizes, re-renders and newly loaded files, until fonts are registered or loaded or `Environment.textMeasurer` changes. alphaTab no longer keeps measurements on top of the canvas: a custom [`ICanvas`](/docs/reference/types/platform/icanvas) should cache costly measurements itself, and it may return the same `MeasuredText` for the same text and font, as alphaTab never modifies the result.
+
 ### Player
 
 #### player: a new synthesizer

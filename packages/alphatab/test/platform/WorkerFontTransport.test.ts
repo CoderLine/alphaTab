@@ -11,6 +11,7 @@ import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCalibration';
 import { WebFontCollector, type WorkerFontData } from '@coderline/alphatab/platform/javascript/WebFontCollector';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
 import type {
     IAlphaTabRenderingWorker,
@@ -111,7 +112,7 @@ describe('WorkerFontTransportTests', () => {
         }
 
         const key = FontCalibration.key(['Gate Font'], 0, 0);
-        const generation = FontCalibration.generation;
+        const fontsVersion = TextFontsVersion.current;
         const previousLogLevel = Logger.logLevel;
         vi.stubGlobal('fonts', { add: (f: unknown) => added.push(f) });
         vi.stubGlobal('FontFace', FakeFontFace);
@@ -156,7 +157,7 @@ describe('WorkerFontTransportTests', () => {
             });
 
             expect(FontCalibration.expectedWidths.get(key)).toBe(42);
-            expect(FontCalibration.generation).toBe(generation + 1);
+            expect(TextFontsVersion.current).toBe(fontsVersion + 1);
             const renderFinished = received.findIndex(m => m.cmd === 'alphaTab.renderFinished');
             const resizeFinished = received.findIndex(m => m.cmd === 'alphaTab.resizeRenderFinished');
             expect(received.some(m => m.cmd === 'alphaTab.error')).toBe(false);

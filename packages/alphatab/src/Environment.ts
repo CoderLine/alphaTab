@@ -18,8 +18,8 @@ import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
-import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
 import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
+import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
 import { JQueryAlphaTab } from '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
@@ -29,8 +29,8 @@ import { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCan
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
 import type { IAlphaTabWorkerGlobalScope } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { type BarRendererFactory, EffectBandMode } from '@coderline/alphatab/rendering/BarRendererFactory';
-import { articulationEffectInfo } from '@coderline/alphatab/rendering/effects/ArticulationEffectInfo';
 import { alternateEndingsEffectInfo } from '@coderline/alphatab/rendering/effects/AlternateEndingsEffectInfo';
+import { articulationEffectInfo } from '@coderline/alphatab/rendering/effects/ArticulationEffectInfo';
 import { barNumberEffectInfo } from '@coderline/alphatab/rendering/effects/BarNumberEffectInfo';
 import { beatBarreEffectInfo } from '@coderline/alphatab/rendering/effects/BeatBarreEffectInfo';
 import { beatTimerEffectInfo } from '@coderline/alphatab/rendering/effects/BeatTimerEffectInfo';
@@ -377,7 +377,8 @@ export class Environment {
      * When set, it is asked first for every text the SVG engine measures. If it returns `false`, alphaTab measures
      * the text with the built-in text engines (a canvas in browsers, alphaSkia when enabled).
      * Other render engines measure with the engine they draw with and ignore it.
-     * Set it before rendering: measurements already taken are not repeated.
+     * The SVG engine keeps the measurements of a text and font across renders and scores; assigning another
+     * measurer drops them.
      * @since 1.10.0
      */
     public static textMeasurer: ITextMeasurer | null = null;

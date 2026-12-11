@@ -26,11 +26,12 @@ import { ScalableHtmlElementContainer } from '@coderline/alphatab/platform/javas
 import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import type { IAlphaTabRenderingWorker } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
+import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
-import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -161,6 +162,7 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
             return;
         }
         FontSizes.generateFontLookup(family);
+        TextFontsVersion.increment();
         this._updateCanRender();
     }
 

@@ -29,15 +29,10 @@ export class FontCalibration {
     public static readonly tolerance: number = 0.01;
 
     /**
-     * The probe widths measured on the main thread, by {@link key}. Only filled in workers.
+     * The probe widths measured on the main thread, by {@link key}. Only filled in workers, every change increments
+     * `TextFontsVersion`.
      */
     public static readonly expectedWidths: Map<string, number> = new Map<string, number>();
-
-    /**
-     * Increments whenever {@link expectedWidths} or the fonts registered in the worker change,
-     * so cached decisions based on them can be dropped.
-     */
-    public static generation: number = 0;
 
     public static key(families: string[], style: FontStyle, weight: FontWeight): string {
         return `${families.join(',').toLowerCase()}|${style}|${weight}`;

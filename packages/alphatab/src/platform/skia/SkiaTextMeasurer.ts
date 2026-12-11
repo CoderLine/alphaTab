@@ -1,8 +1,9 @@
+import type * as alphaSkia from '@coderline/alphaskia';
 import { type Font, FontWeight } from '@coderline/alphatab/model/Font';
 import type { IBuiltInTextMeasurer } from '@coderline/alphatab/platform/IBuiltInTextMeasurer';
 import type { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
-import type * as alphaSkia from '@coderline/alphaskia';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 
 /**
  * Measures text with alphaSkia.
@@ -25,6 +26,7 @@ export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
         alphaSkia.AlphaSkiaTextStyle
     >();
     private readonly _resolvedFamilies: Map<string, boolean> = new Map<string, boolean>();
+    private _resolvedFontsVersion: number = TextFontsVersion.current;
 
     public measureText(text: string, font: Font, result: MeasuredText): boolean {
         if (!this._resolvesFont(font)) {
@@ -89,6 +91,10 @@ export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
     }
 
     private _resolvesFont(font: Font): boolean {
+        if (this._resolvedFontsVersion !== TextFontsVersion.current) {
+            this._resolvedFamilies.clear();
+            this._resolvedFontsVersion = TextFontsVersion.current;
+        }
         const isBold = font.weight === FontWeight.Bold;
         const isItalic = font.isItalic;
         for (const family of font.families) {

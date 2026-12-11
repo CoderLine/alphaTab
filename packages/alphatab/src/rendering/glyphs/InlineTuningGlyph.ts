@@ -26,10 +26,9 @@ export class InlineTuningGlyph extends Glyph {
         const oldFont = canvas.font;
         canvas.font = this.renderer.resources.elementFonts.get(NotationElement.GuitarTuning)!;
 
-        const textMeasures = this.renderer.scoreRenderer.layout!.textMeasures;
         let textWidth = 0;
         for (const pitch of this._tuning.pitches) {
-            textWidth = Math.max(textWidth, textMeasures.measureText(canvas, pitch.toDisplayNameString()).width);
+            textWidth = Math.max(textWidth, canvas.measureText(pitch.toDisplayNameString()).width);
         }
 
         canvas.font = oldFont;

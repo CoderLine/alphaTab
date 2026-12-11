@@ -24,8 +24,8 @@ import { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import { TuningContainerGlyph } from '@coderline/alphatab/rendering/glyphs/TuningContainerGlyph';
 import { TuningGlyph } from '@coderline/alphatab/rendering/glyphs/TuningGlyph';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
-import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
 import type { BeamingBounds } from '@coderline/alphatab/rendering/LineBarRenderer';
+import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { SkylineScratch } from '@coderline/alphatab/rendering/skyline/SkylineScratch';
@@ -36,7 +36,6 @@ import { StaffSystem } from '@coderline/alphatab/rendering/staves/StaffSystem';
 import type { BeamingRuleLookup } from '@coderline/alphatab/rendering/utils/BeamingRuleLookup';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 import type { LyricsRows } from '@coderline/alphatab/rendering/utils/LyricsRows';
-import { TextMeasureCache } from '@coderline/alphatab/rendering/utils/TextMeasureCache';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { Lazy } from '@coderline/alphatab/util/Lazy';
 
@@ -205,11 +204,6 @@ export abstract class ScoreLayout {
     >();
 
     /**
-     * Text measurements of this layout's canvas, reset with every full layout.
-     */
-    public readonly textMeasures: TextMeasureCache = new TextMeasureCache();
-
-    /**
      * The lyric verse rows by staff, measured on first use after every layout of the score or of changed bars.
      */
     public readonly lyricsRows: Map<Staff, LyricsRows> = new Map<Staff, LyricsRows>();
@@ -285,7 +279,6 @@ export abstract class ScoreLayout {
         this._lazyPartials.clear();
         this.beamingRuleLookups.clear();
         this.headerProfiles.clear();
-        this.textMeasures.clear();
         this.activeEffects.clear();
         this._staffEffectInfos = [];
         this._barRendererLookup.clear();

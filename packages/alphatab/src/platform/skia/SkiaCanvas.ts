@@ -1,11 +1,13 @@
+import type * as alphaSkia from '@coderline/alphaskia';
 import { Environment } from '@coderline/alphatab/Environment';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
-import { type ICanvas, TextAlign, TextBaseline, MeasuredText } from '@coderline/alphatab/platform/ICanvas';
+import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import { MeasuredTextCache } from '@coderline/alphatab/platform/MeasuredTextCache';
 import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import type { Settings } from '@coderline/alphatab/Settings';
-import type * as alphaSkia from '@coderline/alphaskia';
 
 /**
  * Describes the members of the alphaSkia module.
@@ -80,6 +82,7 @@ export class SkiaCanvas implements ICanvas {
 
     public static registerFont(fontData: Uint8Array, fontInfo?: Font | undefined): Font {
         const typeface = SkiaCanvas.alphaSkia.AlphaSkiaTypeface.register(fontData.buffer as ArrayBuffer)!;
+        TextFontsVersion.increment();
         if (!fontInfo) {
             fontInfo = Font.withFamilyList(
                 [typeface.familyName],
@@ -102,6 +105,7 @@ export class SkiaCanvas implements ICanvas {
         alphaSkia.AlphaSkiaTextStyle
     >();
     private _measurer: SkiaTextMeasurer = new SkiaTextMeasurer();
+    private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
     private _font: Font = new Font('Arial', 10, FontStyle.Plain);
     private _musicTextStyle: alphaSkia.AlphaSkiaTextStyle | null = null;
 
@@ -125,6 +129,7 @@ export class SkiaCanvas implements ICanvas {
     }
 
     public destroy() {
+        this._measuredTexts.clear();
         this._canvas[Symbol.dispose]();
         this._measurer.destroy();
         for (const textStyle of this._musicTextStyles.values()) {
@@ -303,8 +308,13 @@ export class SkiaCanvas implements ICanvas {
     }
 
     public measureText(text: string): MeasuredText {
-        const result = new MeasuredText(0, 0);
-        this._measurer.measureBestEffort(text, this._font, result);
+        const font = this._font;
+        let result = this._measuredTexts.get(font, text);
+        if (result === undefined) {
+            result = new MeasuredText(0, 0);
+            this._measurer.measureBestEffort(text, font, result);
+            this._measuredTexts.set(font, text, result);
+        }
         return result;
     }
 

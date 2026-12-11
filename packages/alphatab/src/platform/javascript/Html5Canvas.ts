@@ -2,9 +2,10 @@ import { Environment } from '@coderline/alphatab/Environment';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
-import { type ICanvas, TextAlign, TextBaseline, MeasuredText } from '@coderline/alphatab/platform/ICanvas';
+import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
 import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCalibration';
+import { MeasuredTextCache } from '@coderline/alphatab/platform/MeasuredTextCache';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -14,6 +15,7 @@ import type { Settings } from '@coderline/alphatab/Settings';
  */
 export class Html5Canvas implements ICanvas {
     private readonly _measurer: Canvas2dTextMeasurer = new Canvas2dTextMeasurer(FontCalibration.createContext()!);
+    private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
     private _canvas: HTMLCanvasElement | null = null;
     private _context!: CanvasRenderingContext2D;
     private _color: Color = new Color(0, 0, 0, 0xff);
@@ -24,6 +26,7 @@ export class Html5Canvas implements ICanvas {
     public settings!: Settings;
 
     public destroy() {
+        this._measuredTexts.clear();
         this._measurer.destroy();
     }
 
@@ -250,8 +253,13 @@ export class Html5Canvas implements ICanvas {
     }
 
     public measureText(text: string): MeasuredText {
-        const result = new MeasuredText(0, 0);
-        this._measurer.measureBestEffort(text, this._font, result);
+        const font = this._font;
+        let result = this._measuredTexts.get(font, text);
+        if (result === undefined) {
+            result = new MeasuredText(0, 0);
+            this._measurer.measureBestEffort(text, font, result);
+            this._measuredTexts.set(font, text, result);
+        }
         return result;
     }
 

@@ -1,11 +1,13 @@
 /** biome-ignore-all lint/style/useTemplate: String concatenation is more efficient */
+
+import { Environment } from '@coderline/alphatab/Environment';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle } from '@coderline/alphatab/model/Font';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
-import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
-import { Environment } from '@coderline/alphatab/Environment';
 import type { IBuiltInTextMeasurer } from '@coderline/alphatab/platform/IBuiltInTextMeasurer';
+import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
+import { MeasuredTextCache } from '@coderline/alphatab/platform/MeasuredTextCache';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
@@ -44,7 +46,10 @@ export abstract class SvgCanvas implements ICanvas {
      */
     private _builtInMeasurers: IBuiltInTextMeasurer[] | null = null;
 
+    private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
+
     public destroy() {
+        this._measuredTexts.clear();
         const measurers = this._builtInMeasurers;
         if (measurers !== null) {
             for (const measurer of measurers) {
@@ -293,12 +298,20 @@ export abstract class SvgCanvas implements ICanvas {
      * font size definition applies.
      */
     public measureText(text: string): MeasuredText {
-        const result = new MeasuredText(0, 0);
         if (!text) {
-            return result;
+            return new MeasuredText(0, 0);
         }
-
         const font = this.font;
+        let result = this._measuredTexts.get(font, text);
+        if (result === undefined) {
+            result = this._measureUncached(text, font);
+            this._measuredTexts.set(font, text, result);
+        }
+        return result;
+    }
+
+    private _measureUncached(text: string, font: Font): MeasuredText {
+        const result = new MeasuredText(0, 0);
         const custom = Environment.textMeasurer;
         if (custom !== null && custom.measureText(text, font, result)) {
             return result;

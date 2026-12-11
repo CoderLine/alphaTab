@@ -49,7 +49,7 @@ export class LyricsGlyph extends EffectGlyph {
         let rows = layout.lyricsRows.get(staff);
         if (!rows) {
             const spacing = renderer.settings.display.lyricLinesPaddingBetween;
-            rows = LyricsRows.measure(staff, canvas, layout.textMeasures, spacing);
+            rows = LyricsRows.measure(staff, canvas, spacing);
             layout.lyricsRows.set(staff, rows);
         }
         this._rows = rows;
@@ -70,7 +70,7 @@ export class LyricsGlyph extends EffectGlyph {
             const index = verse.getSyllableIndex(beat);
             const syllable = verse.getSyllable(index);
             if (syllable.length > 0) {
-                const width = LyricsRows.measureSyllable(syllable, canvas, layout.textMeasures).width;
+                const width = LyricsRows.measureSyllable(syllable, canvas).width;
                 const connector = verse.getConnector(index);
                 if (connector === LyricsConnector.Extender) {
                     this._heldLeft = 0;
@@ -163,11 +163,9 @@ export class LyricsGlyph extends EffectGlyph {
         if (LyricsRows.isElided(syllable)) {
             const measureCanvas = this._measureCanvas();
             const layout = this.renderer.scoreRenderer.layout!;
-            const left = held
-                ? this._heldOffset
-                : -LyricsRows.measureSyllable(syllable, measureCanvas, layout.textMeasures).width / 2;
+            const left = held ? this._heldOffset : -LyricsRows.measureSyllable(syllable, measureCanvas).width / 2;
             const cps = layout.tiePaintControlPoints;
-            LyricsRows.fillElided(syllable, measureCanvas, layout.textMeasures, canvas, cps, x + left, baseline);
+            LyricsRows.fillElided(syllable, measureCanvas, canvas, cps, x + left, baseline);
         } else {
             canvas.textAlign = held ? TextAlign.Left : TextAlign.Center;
             canvas.fillText(syllable, x + (held ? this._heldOffset : 0), baseline);
@@ -220,7 +218,7 @@ export class LyricsGlyph extends EffectGlyph {
         const syllable = verse.getSyllable(index);
         let start: number;
         if (syllable.length > 0) {
-            const width = this._measureSyllable(syllable, renderer);
+            const width = this._measureSyllable(syllable);
             start = this.x + (isExtender ? this._heldOffset + width : width / 2) + pad;
         } else if (continues) {
             start = renderer.beatGlyphsStart;
@@ -348,9 +346,8 @@ export class LyricsGlyph extends EffectGlyph {
         return next;
     }
 
-    private _measureSyllable(syllable: string, renderer: BarRendererBase): number {
-        const textMeasures = renderer.scoreRenderer.layout!.textMeasures;
-        const size = LyricsRows.measureSyllable(syllable, this._measureCanvas(), textMeasures);
+    private _measureSyllable(syllable: string): number {
+        const size = LyricsRows.measureSyllable(syllable, this._measureCanvas());
         return size.width;
     }
 
@@ -363,7 +360,7 @@ export class LyricsGlyph extends EffectGlyph {
         }
         const container = renderer.getBeatContainer(beat)!;
         const anchor = renderer.beatGlyphsStart + container.x + container.onTimeX;
-        return anchor - this._measureSyllable(verse.getSyllable(index), renderer) / 2;
+        return anchor - this._measureSyllable(verse.getSyllable(index)) / 2;
     }
 
     /**

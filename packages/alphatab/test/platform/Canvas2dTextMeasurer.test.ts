@@ -8,6 +8,7 @@ import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
 import { FontCalibration, type TextMeasureContext } from '@coderline/alphatab/platform/javascript/FontCalibration';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
@@ -93,7 +94,7 @@ describe('Canvas2dTextMeasurerTests', () => {
         const uncalibrated = new Font('Uncalibrated', 10, FontStyle.Plain);
         FontCalibration.expectedWidths.set(FontCalibration.keyOf(calibrated), regularProbeWidth());
         FontCalibration.expectedWidths.set(FontCalibration.keyOf(mismatching), regularProbeWidth() + 1);
-        FontCalibration.generation++;
+        TextFontsVersion.increment();
         try {
             inWorker(() => {
                 const { measurer, context } = createMeasurer();
@@ -114,14 +115,14 @@ describe('Canvas2dTextMeasurerTests', () => {
 
                 FontCalibration.expectedWidths.set(FontCalibration.keyOf(uncalibrated), regularProbeWidth());
                 expect(measurer.measureText('abc', uncalibrated, result)).toBe(false);
-                FontCalibration.generation++;
+                TextFontsVersion.increment();
                 expect(measurer.measureText('abc', uncalibrated, result)).toBe(true);
             });
         } finally {
             FontCalibration.expectedWidths.delete(FontCalibration.keyOf(calibrated));
             FontCalibration.expectedWidths.delete(FontCalibration.keyOf(mismatching));
             FontCalibration.expectedWidths.delete(FontCalibration.keyOf(uncalibrated));
-            FontCalibration.generation++;
+            TextFontsVersion.increment();
         }
     });
 

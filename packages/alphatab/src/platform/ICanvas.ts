@@ -116,6 +116,11 @@ export interface ICanvas {
 
     fillText(text: string, x: number, y: number): void;
 
+    /**
+     * Measures the given text in the current {@link font}.
+     * The result must not be modified: canvases may return the same instance for every measurement of a text in
+     * the same font, the canvases of alphaTab do.
+     */
     measureText(text: string): MeasuredText;
 
     fillMusicFontSymbol(

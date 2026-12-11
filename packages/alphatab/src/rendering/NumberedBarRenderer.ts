@@ -134,7 +134,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
         if (this._numberHeight === 0) {
             const canvas = this.scoreRenderer.canvas!;
             canvas.font = this.resources.numberedNotationFont;
-            this._numberHeight = this.scoreRenderer.layout!.textMeasures.measureText(canvas, '1').height;
+            this._numberHeight = canvas.measureText('1').height;
         }
         return this._numberHeight;
     }

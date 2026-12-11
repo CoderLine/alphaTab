@@ -68,7 +68,7 @@ An SVG only names its fonts; whatever displays it draws the glyphs. alphaTab sti
 - With alphaSkia enabled through `Environment.enableAlphaSkia`, the SVG engine measures text with alphaSkia too. A family counts when alphaSkia knows it by name: a font you registered with `Environment.registerAlphaSkiaCustomFont`, or a font installed on the system. For a font with none of these families, alphaSkia measures with its default face, which comes close but does not match the displayed font.
 - Without alphaSkia and without a custom measurer, alphaTab estimates a fixed width per character. Text gets roughly the right space, but the layout differs from a browser render of the same score.
 
-Enable alphaSkia or set a custom measurer before the first render; a renderer does not measure a text again once it has measured it.
+Enable alphaSkia before the first render. A renderer keeps every text it measured and measures it again only after a font is registered with `Environment.registerAlphaSkiaCustomFont` or another measurer is assigned.
 
 ### Measure with your own text engine
 

@@ -4,6 +4,7 @@ import type { Font } from '@coderline/alphatab/model/Font';
 import type { IBuiltInTextMeasurer } from '@coderline/alphatab/platform/IBuiltInTextMeasurer';
 import type { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
 import { FontCalibration, type TextMeasureContext } from '@coderline/alphatab/platform/javascript/FontCalibration';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 
 /**
  * Measures text with a 2D canvas context.
@@ -21,7 +22,7 @@ export class Canvas2dTextMeasurer implements IBuiltInTextMeasurer {
      */
     private _contextFont: string = '';
 
-    private _calibrationGeneration: number = -1;
+    private _calibrationFontsVersion: number = -1;
     private readonly _calibrated: Map<string, boolean> = new Map<string, boolean>();
 
     public constructor(context: TextMeasureContext) {
@@ -62,9 +63,9 @@ export class Canvas2dTextMeasurer implements IBuiltInTextMeasurer {
     }
 
     private _isCalibrated(font: Font): boolean {
-        if (this._calibrationGeneration !== FontCalibration.generation) {
+        if (this._calibrationFontsVersion !== TextFontsVersion.current) {
             this._calibrated.clear();
-            this._calibrationGeneration = FontCalibration.generation;
+            this._calibrationFontsVersion = TextFontsVersion.current;
         }
 
         const key = FontCalibration.keyOf(font);

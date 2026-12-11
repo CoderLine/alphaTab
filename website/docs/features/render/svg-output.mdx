@@ -56,6 +56,8 @@ The SVG engine writes text as `<text>` elements and leaves drawing the glyphs to
 
 When none of them accepts a font, the first available text engine measures it anyway with its default font, for example alphaSkia's default face. Without any text engine, alphaTab estimates a fixed width per character.
 
+Each measurement is reused across resizes, re-renders and newly loaded files. alphaTab measures again once fonts are registered or loaded, or another `Environment.textMeasurer` is assigned.
+
 For the displayed text to match the measurement, alphaTab resets `letter-spacing`, `word-spacing`, `font-kerning` (to `normal`), `text-transform`, `text-rendering`, `font-feature-settings` and `font-variation-settings` on the SVG text inside its container, so page styles cannot widen or narrow it. Apply the same reset where you embed SVG files rendered elsewhere.
 
 ## Where to look next
