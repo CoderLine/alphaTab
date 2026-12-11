@@ -16,10 +16,29 @@ internal static partial class Ui
 
     public static Window Window => Application.Current!.Windows[0];
 
-    /// <summary>Shows <paramref name="view"/> as the only content of the window.</summary>
-    public static Task Show(View view)
+    /// <summary>
+    /// Shows <paramref name="view"/> as the only content of the window; completes once the view has its
+    /// handler (and so its engine).
+    /// </summary>
+    public static async Task Show(View view)
     {
-        return Run(() => Window.Page = new ContentPage { Content = view });
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Run(() =>
+        {
+            view.HandlerChanged += (_, _) =>
+            {
+                if (view.Handler != null)
+                {
+                    connected.TrySetResult();
+                }
+            };
+            Window.Page = new ContentPage { Content = view };
+            if (view.Handler != null)
+            {
+                connected.TrySetResult();
+            }
+        });
+        await connected.Task.WaitAsync(Timeout);
     }
 
     /// <summary>

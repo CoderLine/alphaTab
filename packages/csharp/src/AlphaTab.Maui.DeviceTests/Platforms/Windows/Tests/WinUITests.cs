@@ -81,8 +81,9 @@ public class WinUITests
         var first = await Ui.Run(() => VisibleBounds(api));
         await Ui.Run(() =>
         {
+            // beyond the partials kept within one viewport height around the first viewport
             var scroll = Ui.PlatformView(view).ScrollView;
-            scroll.ScrollTo(0, scroll.ViewportHeight * 2,
+            scroll.ScrollTo(0, scroll.ViewportHeight * 4,
                 new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
         });
         await Ui.WaitFor(() => api, () =>

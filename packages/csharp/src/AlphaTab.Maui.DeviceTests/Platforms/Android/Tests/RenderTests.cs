@@ -101,8 +101,9 @@ public class RenderTests
 
         await Ui.Run(() =>
         {
+            // beyond the partials kept within one viewport height around the first viewport
             var platformView = Ui.PlatformView(view);
-            platformView.ScrollTo(0, platformView.Height * 2);
+            platformView.ScrollTo(0, platformView.Height * 4);
         });
         await Ui.WaitFor(() => api, () =>
         {
