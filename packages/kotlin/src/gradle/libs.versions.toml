@@ -10,7 +10,7 @@ appcompat = "1.8.0"
 
 coreKtx = "1.19.1"
 lifecycle = "2.10.0"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 activityCompose = "1.13.0"
 robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
