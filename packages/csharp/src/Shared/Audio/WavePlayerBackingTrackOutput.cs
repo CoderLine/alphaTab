@@ -27,16 +27,19 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
         /// <summary>The selectable output devices.</summary>
         IList<ISynthOutputDevice> EnumerateDevices();
 
-        /// <summary>Opens a reader for the audio file in <paramref name="data"/>.</summary>
+        /// <summary>Opens a reader for the audio file in <paramref name="data"/>, which is not Ogg Vorbis.</summary>
         /// <exception cref="Exception">The format is not supported.</exception>
         WaveStream OpenReader(Stream data);
     }
 
     /// <summary>
     /// The output of <see cref="PlayerMode.EnabledBackingTrack"/> on NAudio 3: plays the audio file of
-    /// the backing track on a player of an <see cref="IWavePlayerBackend"/>.
+    /// the backing track on a player of an <see cref="IWavePlayerBackend"/>. Ogg Vorbis files are decoded
+    /// by <see cref="BackingTrackReaders"/>, all others by the reader of the backend.
     /// </summary>
     /// <remarks>
+    /// Ogg Vorbis is decoded on the thread pool: until it is, the duration is 0, and play, pause and seek
+    /// are kept and applied once the track is ready.
     /// The volume is applied to the samples, so every player supports it. The reported time is the
     /// reader position minus the player's latency, so it follows the audible audio and is right after a
     /// seek. Reads, seeks and position queries are serialised, as NAudio readers are not thread-safe.
@@ -50,6 +53,7 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
 
         private readonly object _readLock = new object();
         private readonly IWavePlayerBackend _backend;
+        private readonly BackingTrackReaders _readers;
         private readonly Action<Action> _postToUi;
         private readonly Action<Exception> _onError;
         private WaveStream? _reader;
@@ -60,6 +64,7 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
         private bool _isPlaying;
         private bool _playerStarted;
         private double _masterVolume = 1;
+        private double _pendingSeek;
 
         /// <param name="backend">Opens the players and readers.</param>
         /// <param name="postToUi">Runs an action on the UI thread, asynchronously.</param>
@@ -68,6 +73,7 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
             Action<Exception> onError)
         {
             _backend = backend;
+            _readers = new BackingTrackReaders(backend.OpenReader, postToUi);
             _postToUi = postToUi;
             _onError = onError;
         }
@@ -101,6 +107,7 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
             var reader = _reader;
             if (reader == null)
             {
+                _pendingSeek = time;
                 return;
             }
 
@@ -115,16 +122,21 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
         {
             ClosePlayer();
             CloseReader();
+            _readers.Cancel();
+            _pendingSeek = 0;
             var file = backingTrack.RawAudioFile;
             if (file == null)
             {
                 return;
             }
 
+            _readers.Open(file, OnReaderOpened, _onError);
+        }
+
+        private void OnReaderOpened(WaveStream reader)
+        {
             try
             {
-                var reader = _backend.OpenReader(new MemoryStream(file.Buffer.Raw, (int)file.ByteOffset,
-                    (int)file.Length, false));
                 _reader = reader;
                 _volume = new VolumeSampleProvider(new LockedSampleProvider(reader.ToSampleProvider(), _readLock))
                 {
@@ -137,6 +149,17 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
                 ClosePlayer();
                 CloseReader();
                 _onError(e);
+                return;
+            }
+
+            if (_pendingSeek > 0)
+            {
+                SeekTo(_pendingSeek);
+            }
+
+            if (_isPlaying)
+            {
+                Play();
             }
         }
 
@@ -194,6 +217,7 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
         {
             if (_player == null)
             {
+                _isPlaying = true;
                 return;
             }
 
@@ -280,6 +304,7 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
         public void Dispose()
         {
             _isPlaying = false;
+            _readers.Cancel();
             StopTimeUpdates();
             ClosePlayer();
             CloseReader();

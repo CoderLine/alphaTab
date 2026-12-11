@@ -9,7 +9,8 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
 {
     /// <summary>
     /// Backing-track playback on Windows: WASAPI players in shared mode and Media Foundation readers,
-    /// which decode the formats Windows has codecs for (MP3, AAC/M4A, WAV, WMA, FLAC, …).
+    /// which decode the formats Windows has codecs for (MP3, AAC/M4A, WAV, WMA, FLAC, …); Ogg Vorbis is
+    /// decoded by <see cref="BackingTrackReaders"/>.
     /// </summary>
     [SupportedOSPlatform("windows")]
     internal sealed class WasapiWavePlayerBackend : IWavePlayerBackend

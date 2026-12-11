@@ -23,5 +23,6 @@
 
     <ItemGroup>
         <AvaloniaResource Include="..\..\..\alphatab\test-data\guitarpro5\canon.gp5" Link="Assets\canon.gp5" />
+        <None Include="..\..\..\alphatab\test-data\guitarpro8\canon-audio-track.gp" Link="TestData\canon-audio-track.gp" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

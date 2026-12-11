@@ -10,8 +10,8 @@ using NAudio.Wave.Alsa;
 namespace AlphaTab.Avalonia
 {
     /// <summary>
-    /// Backing-track playback on Linux: ALSA players and the WAV reader of NAudio, which is the only
-    /// format NAudio decodes without native codecs.
+    /// Backing-track playback on Linux: ALSA players and the WAV reader of NAudio, the only format NAudio
+    /// decodes without native codecs; Ogg Vorbis is decoded by <see cref="BackingTrackReaders"/>.
     /// </summary>
     [SupportedOSPlatform("linux")]
     internal sealed class AlsaWavePlayerBackend : IWavePlayerBackend
@@ -35,7 +35,7 @@ namespace AlphaTab.Avalonia
             catch (FormatException e)
             {
                 throw new NotSupportedException(
-                    "Backing tracks play only from WAV files on Linux; use PlayerMode.EnabledExternalMedia for other formats.",
+                    "Backing tracks play only from WAV and Ogg Vorbis files on Linux; use PlayerMode.EnabledExternalMedia for other formats.",
                     e);
             }
         }

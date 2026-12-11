@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AlphaTab.AlphaSynth.Platform.Windows;
 using AlphaTab.Core.EcmaScript;
 using AlphaTab.Model;
 using AlphaTab.Platform.CSharp;
@@ -12,12 +13,14 @@ using NAudio.Wave.SampleProviders;
 namespace AlphaTab
 {
     /// <summary>
-    /// Plays the backing track of a score through Media Foundation (decoding) and DirectSound (output).
+    /// Plays the backing track of a score through DirectSound. Ogg Vorbis files are decoded by
+    /// <see cref="BackingTrackReaders"/>, all others by Media Foundation.
     /// </summary>
     /// <remarks>
     /// The volume is applied to the samples, because DirectSound only accepts full volume. Positions are
-    /// the decoder's position, so they follow seeks. All members are called on the UI thread; position
-    /// updates and the media end are posted to it.
+    /// the decoder's position, so they follow seeks. Ogg Vorbis is decoded on the thread pool: until it
+    /// is, the duration is 0, and play, pause and seek are kept and applied once the track is ready. All
+    /// members are called on the UI thread; position updates and the media end are posted to it.
     /// </remarks>
     internal class NAudioBackingTrackOutput : IBackingTrackSynthOutput, IBackingTrackMediaEnd, IDisposable
     {
@@ -30,13 +33,15 @@ namespace AlphaTab
         /// <inheritdoc />
         public double SampleRate => PreferredSampleRate;
 
+        private readonly BackingTrackReaders _readers;
         private ISynthOutputDevice? _device;
-        private StreamMediaFoundationReader? _audioFileReader;
+        private WaveStream? _audioFileReader;
         private VolumeSampleProvider? _volume;
         private DirectSoundOut? _context;
         private CancellationTokenSource? _timeUpdates;
         private bool _isPlaying;
         private double _masterVolume = 1;
+        private double _pendingSeek;
 
         public double MasterVolume
         {
@@ -57,6 +62,7 @@ namespace AlphaTab
         {
             _invokeUi = invokeUi;
             _onError = onError;
+            _readers = new BackingTrackReaders(data => new StreamMediaFoundationReader(data), invokeUi);
         }
 
         public double BackingTrackDuration => _audioFileReader?.TotalTime.TotalMilliseconds ?? 0;
@@ -70,40 +76,50 @@ namespace AlphaTab
             {
                 _audioFileReader.CurrentTime = TimeSpan.FromMilliseconds(time);
             }
+            else
+            {
+                _pendingSeek = time;
+            }
         }
 
         public void LoadBackingTrack(BackingTrack backingTrack)
         {
             var wasPlaying = _isPlaying;
             Pause();
+            _isPlaying = wasPlaying;
             DisposeContext();
             _audioFileReader?.Dispose();
 
             _audioFileReader = null;
             _volume = null;
-            try
+            _readers.Cancel();
+            _pendingSeek = 0;
+            var file = backingTrack.RawAudioFile;
+            if (file == null)
             {
-                _audioFileReader = new StreamMediaFoundationReader(new System.IO.MemoryStream(
-                    backingTrack.RawAudioFile!.Buffer.Raw,
-                    (int)backingTrack.RawAudioFile!.ByteOffset,
-                    (int)backingTrack.RawAudioFile.Length
-                ));
-            }
-            catch (Exception e)
-            {
-                _onError(new AlphaTabError(AlphaTabErrorType.General,
-                    "Media Foundation cannot decode the backing track (e.g. Ogg Vorbis without a codec installed).",
-                    e));
                 return;
             }
 
-            _volume = new VolumeSampleProvider(_audioFileReader.ToSampleProvider())
+            _readers.Open(file, OnReaderOpened, e => _onError(new AlphaTabError(AlphaTabErrorType.General,
+                "The backing track cannot be decoded: it is neither Ogg Vorbis nor in a format Media Foundation has a codec for.", e)));
+        }
+
+        private void OnReaderOpened(WaveStream reader)
+        {
+            _audioFileReader = reader;
+            if (_pendingSeek > 0)
+            {
+                reader.CurrentTime = TimeSpan.FromMilliseconds(_pendingSeek);
+            }
+
+            _volume = new VolumeSampleProvider(reader.ToSampleProvider())
             {
                 Volume = (float)_masterVolume
             };
 
+            DisposeContext();
             OpenContext(new DirectSoundOut(DirectSoundSynthDevice.DeviceGuid(_device), DirectSoundLatency));
-            if (wasPlaying)
+            if (_isPlaying)
             {
                 Play();
             }
@@ -162,6 +178,7 @@ namespace AlphaTab
         public void Dispose()
         {
             _isPlaying = false;
+            _readers.Cancel();
             StopTimeUpdates();
             // the device reads from the reader until it is stopped
             DisposeContext();
@@ -175,6 +192,7 @@ namespace AlphaTab
             var context = _context;
             if (context == null || _volume == null)
             {
+                _isPlaying = true;
                 return;
             }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -6,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using AlphaTab.AlphaSynth.Platform.Windows;
 using AlphaTab.Core.EcmaScript;
+using AlphaTab.Importer;
 using AlphaTab.Model;
 using AlphaTab.Synth;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -20,6 +22,8 @@ namespace AlphaTab.Avalonia.Test;
 [TestClass]
 public class BackingTrackOutputTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private const int SampleRate = 44100;
     private const int LatencyMs = 100;
 
@@ -154,6 +158,38 @@ public class BackingTrackOutputTests
         _output.LoadBackingTrack(new BackingTrack { RawAudioFile = new Uint8Array(new byte[] { 1, 2, 3, 4 }) });
         Assert.AreEqual(1, _errors.Count);
         Assert.AreEqual(0, _output.BackingTrackDuration);
+    }
+
+    [TestMethod]
+    public void OggVorbisTracksOfGuitarPro8AreDecodedOffTheUiThread()
+    {
+        var posted = new BlockingCollection<Action>();
+        var errors = new List<Exception>();
+        var backend = new FakeBackend(_log);
+        using var output = new WavePlayerBackingTrackOutput(backend, posted.Add, errors.Add);
+        var file = System.IO.Path.Combine(AppContext.BaseDirectory, "TestData", "canon-audio-track.gp");
+        var score = ScoreLoader.LoadScoreFromBytes(new Uint8Array(File.ReadAllBytes(file)));
+
+        output.LoadBackingTrack(score.BackingTrack!);
+        Assert.AreEqual(0, output.BackingTrackDuration, "decoding");
+        output.SeekTo(20000);
+        output.Play();
+        Assert.AreEqual(0, backend.Players.Count);
+
+        Assert.IsTrue(posted.TryTake(out var decoded, 30000), "the decoded track is posted to the UI thread");
+        decoded();
+        Assert.AreEqual(0, errors.Count);
+        // 2 596 864 stereo frames at 8 kHz
+        Assert.AreEqual(324608, output.BackingTrackDuration, 1);
+        var player = backend.Players.Single();
+        Assert.AreEqual(PlaybackState.Playing, player.PlaybackState, "play before the track was ready");
+        Assert.AreEqual(8000, player.OutputWaveFormat.SampleRate);
+        Assert.AreEqual(2, player.OutputWaveFormat.Channels);
+
+        var second = player.PullSamples(8000 * 2);
+        var rms = System.Math.Sqrt(second.Average(s => (double)s * s));
+        TestContext.WriteLine($"rms of the second after 20 s: {rms:0.0000}");
+        Assert.IsGreaterThan(0.01, rms, "the guitar plays at 20 s");
     }
 
     private sealed class OutputDevice : ISynthOutputDevice

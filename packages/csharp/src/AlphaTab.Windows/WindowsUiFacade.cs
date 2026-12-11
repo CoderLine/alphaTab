@@ -10,7 +10,8 @@ namespace AlphaTab
 {
     /// <summary>
     /// The facade of the engines displayed by the WPF and WinForms controls: the embedded default sound
-    /// font, DirectSound playback and the Media Foundation backing-track player.
+    /// font, DirectSound playback and the backing-track player (Ogg Vorbis and the formats of Media
+    /// Foundation).
     /// </summary>
     internal abstract class WindowsUiFacade<TControl> : HostedUiFacade<TControl>
         where TControl : class

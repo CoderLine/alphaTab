@@ -191,19 +191,28 @@ public class WinFormsControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
-    public void UndecodableBackingTrackReachesTheErrorEvent()
+    public void OggVorbisBackingTrackOfGuitarPro8Plays()
     {
         var settings = ControlDefaults.CreateSettings();
         settings.Player.PlayerMode = PlayerMode.EnabledBackingTrack;
         var control = new AlphaTabControl { Settings = settings };
         var errors = new List<Exception>();
         control.Api.Error.On(e => errors.Add(e));
-        // Guitar Pro 8 stores the audio as Ogg Vorbis, which Media Foundation does not decode without a codec
         control.Source = new AlphaTabSource.Bytes(File.ReadAllBytes(TestFiles.Path("guitarpro8/canon-audio-track.gp")));
         Show(control);
         Ui.PumpForms(() => errors.Count > 0 || control.State.IsReadyForPlayback, "error or readiness");
-        TestContext.WriteLine(errors.Count > 0 ? $"error: {errors[0].Message}" : "a codec decoded the track");
-        Assert.IsNotNull(control.Api.Score);
+        Assert.AreEqual(0, errors.Count, errors.Count > 0 ? errors[0].ToString() : "");
+        if (DirectSoundSynthDevice.EnumerateDirectSoundOutputDevices().Count == 0)
+        {
+            TestContext.WriteLine("no audio output device: playback not checked");
+            return;
+        }
+
+        control.Api.Play();
+        Ui.PumpForms(() => errors.Count > 0 || control.Api.TimePosition > 500, "the track plays", 10000);
+        TestContext.WriteLine($"position after playing: {control.Api.TimePosition:0} ms");
+        Assert.AreEqual(0, errors.Count, errors.Count > 0 ? errors[0].ToString() : "");
+        control.Api.Pause();
     }
 
     [STATestMethod]
