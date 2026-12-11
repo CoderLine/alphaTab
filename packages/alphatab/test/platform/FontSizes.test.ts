@@ -26,7 +26,9 @@ describe('FontSizesTests', () => {
     }
 
     function measure(text: string): MeasuredText {
-        return FontSizes.measureString(text, [family], FontSizes.measureSize, FontStyle.Plain, FontWeight.Regular);
+        const result = new MeasuredText(0, 0);
+        FontSizes.measureString(text, [family], FontSizes.measureSize, FontStyle.Plain, FontWeight.Regular, result);
+        return result;
     }
 
     it('ascent-descent-from-characters', () => {
@@ -64,18 +66,50 @@ describe('FontSizesTests', () => {
     it('scales-with-font-size', () => {
         registerTable();
         try {
-            const size = FontSizes.measureString(
+            const size = new MeasuredText(0, 0);
+            FontSizes.measureString(
                 'g',
                 [family],
                 FontSizes.measureSize * 2,
                 FontStyle.Plain,
-                FontWeight.Regular
+                FontWeight.Regular,
+                size
             );
             expect(size.ascent).toBeCloseTo(14, 5);
             expect(size.descent).toBeCloseTo(6, 5);
         } finally {
             FontSizes.fontSizeLookupTables.delete(family);
         }
+    });
+
+    it('prefers-measured-tables-over-fallback', () => {
+        const fallbackFamily = 'alphaTab-test-font-sizes-fallback';
+        registerTable();
+        FontSizes.fontSizeLookupTables.set(fallbackFamily, FontSizes.createFallbackDefinition());
+        try {
+            expect(FontSizes.hasMeasuredTable([fallbackFamily])).toBe(false);
+            expect(FontSizes.hasMeasuredTable([fallbackFamily, family])).toBe(true);
+
+            const size = new MeasuredText(0, 0);
+            FontSizes.measureString(
+                'g',
+                [fallbackFamily, family],
+                FontSizes.measureSize,
+                FontStyle.Plain,
+                FontWeight.Regular,
+                size
+            );
+            expect(size.descent).toBeCloseTo(3, 5);
+        } finally {
+            FontSizes.fontSizeLookupTables.delete(family);
+            FontSizes.fontSizeLookupTables.delete(fallbackFamily);
+        }
+    });
+
+    it('measured-table-check-does-not-generate', () => {
+        const unknownFamily = 'alphaTab-test-font-sizes-unknown';
+        expect(FontSizes.hasMeasuredTable([unknownFamily])).toBe(false);
+        expect(FontSizes.fontSizeLookupTables.has(unknownFamily)).toBe(false);
     });
 
     it('measured-text-derives-ascent-descent-from-height', () => {

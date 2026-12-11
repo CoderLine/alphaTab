@@ -1,6 +1,6 @@
 import { FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { Environment } from '@coderline/alphatab/Environment';
-import { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
+import type { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 
 /**
@@ -50,11 +50,13 @@ export class FontSizeDefinition {
 
 /**
  * This public class stores text widths for several fonts and allows width calculation
- * @partial
  * @internal
  */
 export class FontSizes {
-    public static readonly fontSizeLookupTables: Map<string, FontSizeDefinition> = new Map<string, FontSizeDefinition>();
+    public static readonly fontSizeLookupTables: Map<string, FontSizeDefinition> = new Map<
+        string,
+        FontSizeDefinition
+    >();
 
     public static readonly ControlChars: number = 0x20;
 
@@ -72,14 +74,26 @@ export class FontSizes {
     }
 
     /**
-     * @target web
-     * @partial
+     * Stores the lookup table of the given family: measured on the main thread of browsers, the fallback definition
+     * everywhere else.
      */
     public static generateFontLookup(family: string): void {
         if (FontSizes.fontSizeLookupTables.has(family)) {
             return;
         }
 
+        /*@target web*/
+        if (FontSizes._generateWebLookup(family)) {
+            return;
+        }
+
+        FontSizes.fontSizeLookupTables.set(family, FontSizes.createFallbackDefinition());
+    }
+
+    /**
+     * @target web
+     */
+    private static _generateWebLookup(family: string): boolean {
         if (!Environment.isRunningInWorker && Environment.webPlatform !== WebPlatform.NodeJs) {
             const canvas: HTMLCanvasElement = document.createElement('canvas');
             const measureContext: CanvasRenderingContext2D = canvas.getContext('2d')!;
@@ -112,34 +126,74 @@ export class FontSizes {
                 fontDescent
             );
             FontSizes.fontSizeLookupTables.set(family, data);
-        } else {
-            FontSizes.fontSizeLookupTables.set(family, FontSizes.createFallbackDefinition());
+            return true;
         }
+        return false;
     }
 
+    /**
+     * Whether a table measured from a font, rather than the fallback definition, is stored for one of the families.
+     * Does not generate tables.
+     */
+    public static hasMeasuredTable(families: string[]): boolean {
+        return FontSizes._findMeasuredTable(families) !== null;
+    }
+
+    private static _findMeasuredTable(families: string[]): FontSizeDefinition | null {
+        for (const family of families) {
+            const data = FontSizes.fontSizeLookupTables.get(family);
+            if (data !== undefined && !FontSizes._isFallback(data)) {
+                return data;
+            }
+        }
+        return null;
+    }
+
+    private static _isFallback(data: FontSizeDefinition): boolean {
+        return data.characterWidths.length === 1;
+    }
+
+    /**
+     * Measures the given text with the table of the first family which has a measured table. Without one, the table
+     * of the first family with any table is used, generating the one of the first family if none exists.
+     */
     public static measureString(
         s: string,
         families: string[],
         size: number,
         style: FontStyle,
-        weight: FontWeight
-    ): MeasuredText {
-        let data: FontSizeDefinition;
-        const dataSize: number = FontSizes.measureSize;
-        let family = families[0]; // default to first font
-
-        // find a font which is maybe registered already
-        for (let i = 0; i < families.length; i++) {
-            if (FontSizes.fontSizeLookupTables.has(families[i])) {
-                family = families[i];
-                break;
+        weight: FontWeight,
+        result: MeasuredText
+    ): void {
+        let data = FontSizes._findMeasuredTable(families);
+        if (data === null) {
+            let family = families[0];
+            for (const candidate of families) {
+                if (FontSizes.fontSizeLookupTables.has(candidate)) {
+                    family = candidate;
+                    break;
+                }
             }
+            if (!FontSizes.fontSizeLookupTables.has(family)) {
+                FontSizes.generateFontLookup(family);
+            }
+            data = FontSizes.fontSizeLookupTables.get(family)!;
         }
+        FontSizes.measureWithDefinition(data, s, size, style, weight, result);
+    }
 
-        if (!FontSizes.fontSizeLookupTables.has(family)) {
-            FontSizes.generateFontLookup(family);
-        }
-        data = FontSizes.fontSizeLookupTables.get(family)!;
+    /**
+     * Measures the given text with the given table.
+     */
+    public static measureWithDefinition(
+        data: FontSizeDefinition,
+        s: string,
+        size: number,
+        style: FontStyle,
+        weight: FontWeight,
+        result: MeasuredText
+    ): void {
+        const dataSize: number = FontSizes.measureSize;
         let factor: number = 1;
         if (style === FontStyle.Italic) {
             factor *= 1.1;
@@ -171,6 +225,9 @@ export class FontSizes {
         // we really need to improve the width calculation, maybe by using offscreencanvas?
         factor *= 1.07;
 
-        return new MeasuredText(stringSize * factor, ascent + descent, ascent, descent);
+        result.width = stringSize * factor;
+        result.height = ascent + descent;
+        result.ascent = ascent;
+        result.descent = descent;
     }
 }

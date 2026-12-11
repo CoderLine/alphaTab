@@ -17,10 +17,12 @@ import type { Font } from '@coderline/alphatab/model/Font';
 import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
+import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
 import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
 import { JQueryAlphaTab } from '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
+import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCanvas';
@@ -49,10 +51,7 @@ import { createGolpeEffectInfo } from '@coderline/alphatab/rendering/effects/Gol
 import { createHarmonicsEffectInfo } from '@coderline/alphatab/rendering/effects/HarmonicsEffectInfo';
 import { leftHandTapEffectInfo } from '@coderline/alphatab/rendering/effects/LeftHandTapEffectInfo';
 import { letRingEffectInfo } from '@coderline/alphatab/rendering/effects/LetRingEffectInfo';
-import {
-    lyricsAboveEffectInfo,
-    lyricsBelowEffectInfo
-} from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
+import { lyricsAboveEffectInfo, lyricsBelowEffectInfo } from '@coderline/alphatab/rendering/effects/LyricsEffectInfo';
 import { markerEffectInfo } from '@coderline/alphatab/rendering/effects/MarkerEffectInfo';
 import { noteOrnamentEffectInfo } from '@coderline/alphatab/rendering/effects/NoteOrnamentEffectInfo';
 import { numberedBarKeySignatureEffectInfo } from '@coderline/alphatab/rendering/effects/NumberedBarKeySignatureEffectInfo';
@@ -374,6 +373,16 @@ export class Environment {
     public static readonly renderEngines: Map<string, RenderEngineFactory> = Environment._createDefaultRenderEngines();
 
     /**
+     * A custom text measurer for the SVG render engine, which cannot measure text on its own.
+     * When set, it is asked first for every text the SVG engine measures. If it returns `false`, alphaTab measures
+     * the text with the built-in text engines (a canvas in browsers, alphaSkia when enabled).
+     * Other render engines measure with the engine they draw with and ignore it.
+     * Set it before rendering: measurements already taken are not repeated.
+     * @since 1.10.0
+     */
+    public static textMeasurer: ITextMeasurer | null = null;
+
+    /**
      * @internal
      */
     public static readonly layoutEngines: Map<LayoutMode, LayoutEngineFactory> =
@@ -454,6 +463,26 @@ export class Environment {
      */
     public static registerAlphaSkiaCustomFont(fontData: Uint8Array): Font {
         return SkiaCanvas.registerFont(fontData);
+    }
+
+    /**
+     * Registers a font file for measuring text in the background worker of the SVG render engine.
+     * alphaTab sends the files of the page's `@font-face` fonts to the worker on its own. Fonts it cannot read,
+     * like a `FontFace` created in JavaScript or a stylesheet it may not fetch, are measured less precisely unless
+     * they are registered here. A family with registered faces is not looked up in the page's stylesheets.
+     * The font is not added to the page. Register fonts before creating the `AlphaTabApi`.
+     * @param family The CSS family name under which the page uses the font.
+     * @param source Like for `new FontFace()`: the font file, or a URL or CSS `src` value.
+     * @param descriptors Like for `new FontFace()`: the style, weight and further descriptors of the face.
+     * @since 1.10.0
+     * @target web
+     */
+    public static registerFontFace(
+        family: string,
+        source: string | ArrayBuffer | ArrayBufferView,
+        descriptors?: FontFaceDescriptors
+    ): void {
+        WebFontCollector.registerFontFace(family, source, descriptors);
     }
 
     /**

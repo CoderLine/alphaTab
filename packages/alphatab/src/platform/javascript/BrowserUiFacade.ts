@@ -7,7 +7,7 @@ import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
-import type { Font } from '@coderline/alphatab/model/Font';
+import { type Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { Score } from '@coderline/alphatab/model/Score';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
@@ -23,12 +23,14 @@ import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/B
 import { DetachedPartialCache } from '@coderline/alphatab/platform/javascript/DetachedPartialCache';
 import { HtmlElementContainer } from '@coderline/alphatab/platform/javascript/HtmlElementContainer';
 import { ScalableHtmlElementContainer } from '@coderline/alphatab/platform/javascript/ScalableHtmlElementContainer';
+import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import type { IAlphaTabRenderingWorker } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
 import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
+import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -99,6 +101,18 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     private _barToElementLookup: Map<number, HTMLElement> = new Map<number, HTMLElement>();
     private _resultIdToElementLookup: Map<string, ResultPlaceholder> = new Map<string, ResultPlaceholder>();
     private _webFont!: RegisteredWebFont;
+    private _unsubscribeMusicFont: (() => void) | null = null;
+
+    /**
+     * Collects the text fonts for a rendering worker; null while no worker renderer measures text.
+     */
+    private _fontCollector: WebFontCollector | null = null;
+    private _isFontCollectionStarted: boolean = false;
+    /**
+     * Whether rendering may start as far as the font collection is concerned.
+     */
+    private _fontsReady: boolean = true;
+    private _isCanRenderSignaled: boolean = false;
 
     /**
      * Detached partials are kept for fast scroll-back up to this many viewport areas; older ones are
@@ -123,7 +137,7 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     public areWorkersSupported: boolean;
 
     public get canRender(): boolean {
-        return this._areAllFontsLoaded();
+        return this._fontsReady && this._areAllFontsLoaded();
     }
 
     private _areAllFontsLoaded(): boolean {
@@ -142,11 +156,104 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
         return true;
     }
 
-    private _onFontLoaded(family: string): void {
+    private _onTextFontLoaded(family: string): void {
+        if (this._isDestroyed) {
+            return;
+        }
         FontSizes.generateFontLookup(family);
-        if (this._areAllFontsLoaded()) {
+        this._updateCanRender();
+    }
+
+    /**
+     * Starts the font collection once all fonts are loaded and signals {@link canRenderChanged} once.
+     * `AlphaTabApiBase.render` subscribes to the event without unsubscribing, a second signal would
+     * repeat all renders requested before.
+     */
+    private _updateCanRender(): void {
+        if (this._isDestroyed) {
+            return;
+        }
+        const collector = this._fontCollector;
+        if (collector && !this._isFontCollectionStarted && this._areAllFontsLoaded()) {
+            this._isFontCollectionStarted = true;
+            collector.calibrate(BrowserUiFacade._textFonts(this._api.settings.display.resources));
+            this._runFontCollection(collector);
+        }
+        if (!this._isCanRenderSignaled && this.canRender) {
+            this._isCanRenderSignaled = true;
             (this.canRenderChanged as EventEmitter).trigger();
         }
+    }
+
+    /**
+     * Whether text is measured in a worker which can only measure precisely with the page's font files.
+     */
+    private _isWorkerTextMeasurement(settings: Settings): boolean {
+        return (
+            settings.core.useWorkers &&
+            this.areWorkersSupported &&
+            Environment.getRenderEngineFactory(settings.core.engine).supportsWorkers &&
+            typeof OffscreenCanvas !== 'undefined'
+        );
+    }
+
+    /**
+     * Prepares the font collection, which starts once all fonts are loaded.
+     * @param gatesRendering Whether rendering waits for the collection. A collection prepared after the first
+     * render cannot gate anymore, renders before it finishes measure with the tables.
+     */
+    private _prepareFontCollection(gatesRendering: boolean): void {
+        if (this._fontCollector || this._isDestroyed) {
+            return;
+        }
+        const element = (this.rootContainer as HtmlElementContainer).element;
+        this._fontCollector = new WebFontCollector(element.ownerDocument);
+        if (gatesRendering) {
+            this._fontsReady = false;
+        }
+        this._updateCanRender();
+    }
+
+    private _runFontCollection(collector: WebFontCollector): void {
+        const families: string[] = [];
+        for (const font of BrowserUiFacade._textFonts(this._api.settings.display.resources)) {
+            families.push(...font.families);
+        }
+        const usedFaces: FontFace[] = [];
+        for (const checker of this._fontCheckers.values()) {
+            usedFaces.push(...checker.loadedFaces);
+        }
+        const start = performance.now();
+        const collection = collector.collect(families, usedFaces).then(() => {
+            Logger.debug('Font', `Collected the fonts for the rendering worker in ${performance.now() - start}ms`);
+        });
+        const budget = new Promise<void>(resolve => {
+            window.setTimeout(resolve, WebFontCollector.budgetMillis);
+        });
+        Promise.race([collection, budget]).then(() => {
+            if (this._isDestroyed || this._fontsReady) {
+                return;
+            }
+            this._fontsReady = true;
+            this._updateCanRender();
+        });
+    }
+
+    /**
+     * The fonts used for text, everything except the music font.
+     */
+    private static _textFonts(resources: RenderingResources): Font[] {
+        const fonts: Font[] = Array.from(resources.elementFonts.values());
+        fonts.push(
+            resources.graceFont,
+            resources.tablatureFont,
+            resources.numberedNotationFont,
+            resources.numberedNotationGraceFont,
+            resources.fingeringFont,
+            resources.inlineFingeringFont,
+            resources.effectFont
+        );
+        return fonts;
     }
 
     public constructor(rootElement: HTMLElement) {
@@ -228,7 +335,12 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
         let worker: IAlphaTabRenderingWorker | undefined;
         try {
             worker = BrowserUiFacade.createAlphaTabWebWorker(this._api.settings);
-            return new AlphaTabWorkerScoreRenderer<unknown>(this._api, worker);
+            const renderer = new AlphaTabWorkerScoreRenderer<unknown>(this._api, worker);
+            if (this._isWorkerTextMeasurement(this._api.settings)) {
+                this._prepareFontCollection(false);
+                renderer.fontCollector = this._fontCollector;
+            }
+            return renderer;
         } catch (e) {
             Logger.error(
                 'Renderer',
@@ -266,30 +378,42 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
         this._createStyleElements(settings);
         settings.display.resources.smuflFontFamilyName = this._webFont.familyName;
         this._file = settings.core.file;
+        if (this._isWorkerTextMeasurement(settings)) {
+            this._prepareFontCollection(true);
+        }
     }
 
+    /**
+     * Registers one checker per family list, which waits for every style and weight used with the list.
+     */
     private _setupFontCheckers(settings: Settings): void {
-        for (const font of settings.display.resources.elementFonts.values()) {
-            this._registerFontChecker(font);
+        const variants = new Map<string, { families: string[]; variants: Set<string> }>();
+        for (const font of BrowserUiFacade._textFonts(settings.display.resources)) {
+            const key = font.families.join(', ');
+            let entry = variants.get(key);
+            if (!entry) {
+                entry = { families: font.families, variants: new Set<string>() };
+                variants.set(key, entry);
+            }
+            entry.variants.add(
+                `${font.style === FontStyle.Italic ? 'italic' : 'normal'} ${font.weight === FontWeight.Bold ? 'bold' : 'normal'}`
+            );
         }
 
-        this._registerFontChecker(settings.display.resources.graceFont);
-        this._registerFontChecker(settings.display.resources.tablatureFont);
-        this._registerFontChecker(settings.display.resources.numberedNotationFont);
-        this._registerFontChecker(settings.display.resources.numberedNotationGraceFont);
-    }
-
-    private _registerFontChecker(font: Font): void {
-        if (!this._fontCheckers.has(font.families.join(', '))) {
-            const checker: FontLoadingChecker = new FontLoadingChecker(font.families);
-            this._fontCheckers.set(font.families.join(', '), checker);
-            checker.fontLoaded.on(this._onFontLoaded.bind(this));
-            checker.checkForFontAvailability();
+        for (const [key, entry] of variants) {
+            if (!this._fontCheckers.has(key)) {
+                const checker: FontLoadingChecker = new FontLoadingChecker(entry.families, Array.from(entry.variants));
+                this._fontCheckers.set(key, checker);
+                checker.fontLoaded.on(this._onTextFontLoaded.bind(this));
+                checker.checkForFontAvailability();
+            }
         }
     }
 
     public destroy(): void {
         this._isDestroyed = true;
+        this._unsubscribeMusicFont?.();
+        this._unsubscribeMusicFont = null;
         this._intersectionObserver.disconnect();
         const element = (this.rootContainer as HtmlElementContainer).element;
         element.innerHTML = '';
@@ -468,7 +592,8 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
         const registeredWebFonts = BrowserUiFacade._registeredWebFonts;
         if (registeredWebFonts.has(hash)) {
             const webFont = registeredWebFonts.get(hash)!;
-            webFont.checker.fontLoaded.on(this._onFontLoaded.bind(this));
+            this._fontCheckers.set(webFont.familyName, webFont.checker);
+            this._unsubscribeMusicFont = webFont.checker.fontLoaded.on(() => this._updateCanRender());
             this._createStyleElement(webFont, root);
             this._webFont = webFont;
             return;
@@ -505,7 +630,7 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
             }`;
 
         const checker = new FontLoadingChecker([familyName]);
-        checker.fontLoaded.on(this._onFontLoaded.bind(this));
+        this._unsubscribeMusicFont = checker.fontLoaded.on(() => this._updateCanRender());
         this._fontCheckers.set(familyName, checker);
         checker.checkForFontAvailability();
 
@@ -590,10 +715,13 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
      * @internal
      */
     public static createSharedStyleElement(root: Document) {
-        let styleElement: HTMLStyleElement = root.getElementById('alphaTabStyle') as HTMLStyleElement;
+        let styleElement: HTMLStyleElement = root.getElementById('alphaTabStyleShared') as HTMLStyleElement;
         if (!styleElement) {
-            styleElement = document.createElement('style');
+            styleElement = root.createElement('style');
             styleElement.id = 'alphaTabStyleShared';
+            // The font shorthand of the SVG text does not reset these inherited properties. Page values would
+            // make the displayed text differ from the measured text. The shorthand does reset font-kerning, to
+            // auto, so only an important rule makes it kern like the measuring canvas.
             const css: string = `
                 .at-surface * {
                     cursor: default;
@@ -603,10 +731,19 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
                 .at-surface-svg text {
                     dominant-baseline: alphabetic;
                     white-space:pre;
+                }
+                .at-surface svg text {
+                    letter-spacing: normal;
+                    word-spacing: normal;
+                    font-kerning: normal !important;
+                    text-transform: none;
+                    text-rendering: auto;
+                    font-feature-settings: normal;
+                    font-variation-settings: normal;
                 }`;
 
             styleElement.innerHTML = css;
-            document.getElementsByTagName('head').item(0)!.appendChild(styleElement);
+            root.getElementsByTagName('head').item(0)!.appendChild(styleElement);
         }
     }
 

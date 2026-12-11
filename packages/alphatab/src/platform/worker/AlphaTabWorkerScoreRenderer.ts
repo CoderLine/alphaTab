@@ -10,6 +10,7 @@ import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerial
 import { PlainObjectWriter } from '@coderline/alphatab/io/PlainObjectWriter';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import type {
     IAlphaTabRenderingWorker,
@@ -46,6 +47,18 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
     private _oldestSentScoreId = 1;
 
     public boundsLookup: BoundsLookup | null = null;
+
+    /**
+     * The fonts for measuring text in the worker. Data collected later goes with the next score.
+     * @target web
+     */
+    public fontCollector: WebFontCollector | null = null;
+
+    /**
+     * The font data posted to this worker already.
+     * @target web
+     */
+    private _sentFontData: Set<object> = new Set<object>();
 
     public constructor(api: AlphaTabApiBase<T>, worker: IAlphaTabRenderingWorker) {
         this._worker = worker;
@@ -206,8 +219,11 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
             this._sentScores.set(scoreId, score);
         }
         const unwrapped = score == null ? null : Environment.prepareForPostMessage(score);
+        let fonts: unknown = null;
         /*@target web*/
-        if (this._postBinaryScore(scoreId, unwrapped, trackIndexes, renderHints)) {
+        fonts = this.fontCollector?.takeUnsent(this._sentFontData) ?? null;
+        /*@target web*/
+        if (this._postBinaryScore(scoreId, unwrapped, trackIndexes, fonts, renderHints)) {
             return;
         }
         this._worker.postMessage({
@@ -216,18 +232,21 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
             score: unwrapped == null ? null : JsonConverter.scoreToJsObject(unwrapped),
             trackIndexes: Environment.prepareForPostMessage(trackIndexes),
             fontSizes: FontSizes.fontSizeLookupTables,
+            fonts,
             renderHints
         });
     }
 
     /**
      * Posts a score as one transferred MessagePack buffer; a null score is left to the caller.
+     * The font data is copied, the worker of another renderer might still need it.
      * @target web
      */
     private _postBinaryScore(
         scoreId: number,
         score: Score | null,
         trackIndexes: number[] | null,
+        fonts: unknown,
         renderHints: RenderHints | undefined
     ): boolean {
         if (!score) {
@@ -242,6 +261,7 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
                 score: data,
                 trackIndexes: Environment.prepareForPostMessage(trackIndexes),
                 fontSizes: FontSizes.fontSizeLookupTables,
+                fonts,
                 renderHints
             },
             [data.buffer]

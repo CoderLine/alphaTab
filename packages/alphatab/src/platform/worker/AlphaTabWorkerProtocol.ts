@@ -22,6 +22,8 @@ export type IAlphaTabWorkerMessage =
           score: unknown;
           trackIndexes: number[] | null;
           fontSizes: Map<string, FontSizeDefinition>;
+          // web only: a WorkerFontData with the fonts and calibrations the worker has not received yet
+          fonts?: unknown;
           renderHints: RenderHints | undefined;
       }
     // worker -> main
@@ -49,7 +51,7 @@ export interface IAlphaTabWorker<T> {
 /**
  * @internal
  */
-export interface IAlphaTabWorkerGlobalScope<T> {    
+export interface IAlphaTabWorkerGlobalScope<T> {
     postMessage(message: T): void;
     addEventListener(event: 'message', handler: (ev: MessageEvent<T>) => void): void;
     removeEventListener(event: 'message', handler: (ev: MessageEvent<T>) => void): void;
@@ -59,4 +61,3 @@ export interface IAlphaTabWorkerGlobalScope<T> {
  * @internal
  */
 export interface IAlphaTabRenderingWorker extends IAlphaTabWorker<IAlphaTabWorkerMessage> {}
-

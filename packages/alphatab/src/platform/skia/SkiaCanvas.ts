@@ -3,6 +3,7 @@ import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, TextAlign, TextBaseline, MeasuredText } from '@coderline/alphatab/platform/ICanvas';
+import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type * as alphaSkia from '@coderline/alphaskia';
 
@@ -32,7 +33,7 @@ export class SkiaCanvas implements ICanvas {
      * @delegated csharp
      * @delegated kotlin
      */
-    private static _alphaSkia: AlphaSkiaModule;
+    public static alphaSkia: AlphaSkiaModule;
 
     private static _defaultMusicTextStyle: alphaSkia.AlphaSkiaTextStyle | null = null;
 
@@ -41,12 +42,36 @@ export class SkiaCanvas implements ICanvas {
      * @partial
      */
     public static enable(musicFontData: ArrayBuffer, alphaSkia: unknown) {
-        SkiaCanvas._alphaSkia = alphaSkia as AlphaSkiaModule;
-        SkiaCanvas.initializeMusicFont(SkiaCanvas._alphaSkia.AlphaSkiaTypeface.register(musicFontData)!);
+        SkiaCanvas.alphaSkia = alphaSkia as AlphaSkiaModule;
+        SkiaCanvas.initializeMusicFont(SkiaCanvas.alphaSkia.AlphaSkiaTypeface.register(musicFontData)!);
+    }
+
+    /**
+     * Whether the native alphaSkia library can be used.
+     * @target web
+     * @partial
+     */
+    public static isAvailable(): boolean {
+        return SkiaCanvas.alphaSkia !== undefined;
+    }
+
+    /**
+     * Whether alphaSkia finds a typeface of the given family, rather than falling back to another face.
+     * @target web
+     * @partial
+     */
+    public static resolvesFamily(family: string, isBold: boolean, isItalic: boolean): boolean {
+        const typeface = SkiaCanvas.alphaSkia.AlphaSkiaTypeface.create(family, isBold, isItalic);
+        if (!typeface) {
+            return false;
+        }
+        const resolved = typeface.familyName;
+        typeface[Symbol.dispose]();
+        return resolved.toLowerCase() === family.toLowerCase();
     }
 
     public static initializeMusicFont(musicFont: alphaSkia.AlphaSkiaTypeface) {
-        SkiaCanvas._defaultMusicTextStyle = new SkiaCanvas._alphaSkia.AlphaSkiaTextStyle(
+        SkiaCanvas._defaultMusicTextStyle = new SkiaCanvas.alphaSkia.AlphaSkiaTextStyle(
             [musicFont.familyName],
             musicFont.weight,
             musicFont.isItalic
@@ -54,7 +79,7 @@ export class SkiaCanvas implements ICanvas {
     }
 
     public static registerFont(fontData: Uint8Array, fontInfo?: Font | undefined): Font {
-        const typeface = SkiaCanvas._alphaSkia.AlphaSkiaTypeface.register(fontData.buffer as ArrayBuffer)!;
+        const typeface = SkiaCanvas.alphaSkia.AlphaSkiaTypeface.register(fontData.buffer as ArrayBuffer)!;
         if (!fontInfo) {
             fontInfo = Font.withFamilyList(
                 [typeface.familyName],
@@ -72,7 +97,11 @@ export class SkiaCanvas implements ICanvas {
     private _lineWidth: number = 0;
     private _textStyle: alphaSkia.AlphaSkiaTextStyle | null = null;
     private _scale = 1;
-    private _textStyles: Map<string, alphaSkia.AlphaSkiaTextStyle> = new Map<string, alphaSkia.AlphaSkiaTextStyle>();
+    private _musicTextStyles: Map<string, alphaSkia.AlphaSkiaTextStyle> = new Map<
+        string,
+        alphaSkia.AlphaSkiaTextStyle
+    >();
+    private _measurer: SkiaTextMeasurer = new SkiaTextMeasurer();
     private _font: Font = new Font('Arial', 10, FontStyle.Plain);
     private _musicTextStyle: alphaSkia.AlphaSkiaTextStyle | null = null;
 
@@ -87,33 +116,18 @@ export class SkiaCanvas implements ICanvas {
             return;
         }
         this._font = value;
-
-        const key = this._textStyleKey(value);
-        if (this._textStyles.has(key)) {
-            this._textStyle = this._textStyles.get(key)!;
-        } else {
-            const textStyle = new SkiaCanvas._alphaSkia.AlphaSkiaTextStyle(
-                value.families,
-                value.weight === FontWeight.Bold ? 700 : 400,
-                value.isItalic
-            );
-            this._textStyles.set(key, textStyle);
-            this._textStyle = textStyle;
-        }
-    }
-
-    private _textStyleKey(font: Font): string {
-        return [...font.families, font.weight.toString(), font.isItalic ? 'italic' : 'upright'].join('_');
+        this._textStyle = this._measurer.textStyle(value);
     }
 
     public constructor() {
-        this._canvas = new SkiaCanvas._alphaSkia.AlphaSkiaCanvas();
+        this._canvas = new SkiaCanvas.alphaSkia.AlphaSkiaCanvas();
         this.color = new Color(0, 0, 0, 0xff);
     }
 
     public destroy() {
         this._canvas[Symbol.dispose]();
-        for (const textStyle of this._textStyles.values()) {
+        this._measurer.destroy();
+        for (const textStyle of this._musicTextStyles.values()) {
             textStyle[Symbol.dispose]();
         }
     }
@@ -128,15 +142,15 @@ export class SkiaCanvas implements ICanvas {
 
         const customFont = this.settings.display.resources.smuflFontFamilyName;
         if (customFont && customFont !== SkiaCanvas._defaultMusicTextStyle!.familyNames[0]) {
-            if (!this._textStyles.has(customFont!)) {
-                this._musicTextStyle = new SkiaCanvas._alphaSkia.AlphaSkiaTextStyle(
+            if (!this._musicTextStyles.has(customFont!)) {
+                this._musicTextStyle = new SkiaCanvas.alphaSkia.AlphaSkiaTextStyle(
                     [customFont],
                     SkiaCanvas._defaultMusicTextStyle!.weight,
                     SkiaCanvas._defaultMusicTextStyle!.isItalic
                 );
-                this._textStyles.set(customFont, this._musicTextStyle);
+                this._musicTextStyles.set(customFont, this._musicTextStyle);
             } else {
-                this._musicTextStyle = this._textStyles.get(customFont)!;
+                this._musicTextStyle = this._musicTextStyles.get(customFont)!;
             }
         } else {
             this._musicTextStyle = SkiaCanvas._defaultMusicTextStyle;
@@ -156,7 +170,7 @@ export class SkiaCanvas implements ICanvas {
             return;
         }
         this._color = value;
-        this._canvas.color = SkiaCanvas._alphaSkia.AlphaSkiaCanvas.rgbaToColor(value.r, value.g, value.b, value.a);
+        this._canvas.color = SkiaCanvas.alphaSkia.AlphaSkiaCanvas.rgbaToColor(value.r, value.g, value.b, value.a);
     }
 
     public get lineWidth(): number {
@@ -247,32 +261,32 @@ export class SkiaCanvas implements ICanvas {
             return;
         }
 
-        let textAlign = SkiaCanvas._alphaSkia.AlphaSkiaTextAlign.Left;
+        let textAlign = SkiaCanvas.alphaSkia.AlphaSkiaTextAlign.Left;
         switch (this.textAlign) {
             case TextAlign.Left:
-                textAlign = SkiaCanvas._alphaSkia.AlphaSkiaTextAlign.Left;
+                textAlign = SkiaCanvas.alphaSkia.AlphaSkiaTextAlign.Left;
                 break;
             case TextAlign.Center:
-                textAlign = SkiaCanvas._alphaSkia.AlphaSkiaTextAlign.Center;
+                textAlign = SkiaCanvas.alphaSkia.AlphaSkiaTextAlign.Center;
                 break;
             case TextAlign.Right:
-                textAlign = SkiaCanvas._alphaSkia.AlphaSkiaTextAlign.Right;
+                textAlign = SkiaCanvas.alphaSkia.AlphaSkiaTextAlign.Right;
                 break;
         }
 
-        let textBaseline = SkiaCanvas._alphaSkia.AlphaSkiaTextBaseline.Top;
+        let textBaseline = SkiaCanvas.alphaSkia.AlphaSkiaTextBaseline.Top;
         switch (this.textBaseline) {
             case TextBaseline.Top:
-                textBaseline = SkiaCanvas._alphaSkia.AlphaSkiaTextBaseline.Top;
+                textBaseline = SkiaCanvas.alphaSkia.AlphaSkiaTextBaseline.Top;
                 break;
             case TextBaseline.Middle:
-                textBaseline = SkiaCanvas._alphaSkia.AlphaSkiaTextBaseline.Middle;
+                textBaseline = SkiaCanvas.alphaSkia.AlphaSkiaTextBaseline.Middle;
                 break;
             case TextBaseline.Bottom:
-                textBaseline = SkiaCanvas._alphaSkia.AlphaSkiaTextBaseline.Bottom;
+                textBaseline = SkiaCanvas.alphaSkia.AlphaSkiaTextBaseline.Bottom;
                 break;
             case TextBaseline.Alphabetic:
-                textBaseline = SkiaCanvas._alphaSkia.AlphaSkiaTextBaseline.Alphabetic;
+                textBaseline = SkiaCanvas.alphaSkia.AlphaSkiaTextBaseline.Alphabetic;
                 break;
         }
 
@@ -288,30 +302,10 @@ export class SkiaCanvas implements ICanvas {
         );
     }
 
-    public measureText(text: string) {
-        using metrics = this._canvas.measureText(
-            text,
-            this._textStyle!,
-            this._font.size,
-            SkiaCanvas._alphaSkia.AlphaSkiaTextAlign.Left,
-            SkiaCanvas._alphaSkia.AlphaSkiaTextBaseline.Alphabetic
-        );
-
-        let width = metrics.width;
-
-        // BUG: Skia has some problem of not delivering the correct sizes intiially, asking again seem to work
-        // Need to narrow this down separately.
-        if (text.length > 0 && width < 1) {
-            for (let i = 0; i < 5; i++) {
-                width = metrics.width;
-                if (width > 1) {
-                    break;
-                }
-            }
-        }
-        const ascent = metrics.actualBoundingBoxAscent;
-        const descent = metrics.actualBoundingBoxDescent;
-        return new MeasuredText(width, ascent + descent, ascent, descent);
+    public measureText(text: string): MeasuredText {
+        const result = new MeasuredText(0, 0);
+        this._measurer.measureBestEffort(text, this._font, result);
+        return result;
     }
 
     public fillMusicFontSymbol(
@@ -357,9 +351,9 @@ export class SkiaCanvas implements ICanvas {
             x * this._scale,
             y * this._scale,
             centerAtPosition
-                ? SkiaCanvas._alphaSkia.AlphaSkiaTextAlign.Center
-                : SkiaCanvas._alphaSkia.AlphaSkiaTextAlign.Left,
-            SkiaCanvas._alphaSkia.AlphaSkiaTextBaseline.Alphabetic
+                ? SkiaCanvas.alphaSkia.AlphaSkiaTextAlign.Center
+                : SkiaCanvas.alphaSkia.AlphaSkiaTextAlign.Left,
+            SkiaCanvas.alphaSkia.AlphaSkiaTextBaseline.Alphabetic
         );
     }
 

@@ -3,6 +3,11 @@ import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle } from '@coderline/alphatab/model/Font';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import { Environment } from '@coderline/alphatab/Environment';
+import type { IBuiltInTextMeasurer } from '@coderline/alphatab/platform/IBuiltInTextMeasurer';
+import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
+import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
+import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import { SvgBuffer } from '@coderline/alphatab/platform/svg/SvgBuffer';
 import type { Settings } from '@coderline/alphatab/Settings';
@@ -34,7 +39,20 @@ export abstract class SvgCanvas implements ICanvas {
     public textBaseline: TextBaseline = TextBaseline.Top;
     public settings!: Settings;
 
-    public destroy() {}
+    /**
+     * The text engines alphaTab ships with which are available here, created on the first measurement.
+     */
+    private _builtInMeasurers: IBuiltInTextMeasurer[] | null = null;
+
+    public destroy() {
+        const measurers = this._builtInMeasurers;
+        if (measurers !== null) {
+            for (const measurer of measurers) {
+                measurer.destroy();
+            }
+            this._builtInMeasurers = null;
+        }
+    }
 
     public beginRender(width: number, height: number): void {
         this.scale = this.settings.display.scale;
@@ -128,8 +146,7 @@ export abstract class SvgCanvas implements ICanvas {
         this._currentPathIsEmpty = false;
         const s = this.scale;
         if (s === 1) {
-            this._currentPath +=
-                ' C' + cp1X + ',' + cp1Y + ',' + cp2X + ',' + cp2Y + ',' + x + ',' + y;
+            this._currentPath += ' C' + cp1X + ',' + cp1Y + ',' + cp2X + ',' + cp2Y + ',' + x + ',' + y;
         } else {
             this._currentPath += ` C${cp1X * s},${cp1Y * s},${cp2X * s},${cp2Y * s},${x * s},${y * s}`;
         }
@@ -269,17 +286,61 @@ export abstract class SvgCanvas implements ICanvas {
         }
     }
 
-    public measureText(text: string) {
+    /**
+     * Measures with the first text engine which can measure the font the way it is displayed: the
+     * {@link Environment.textMeasurer}, the built-in engines, or a font size table measured from the font.
+     * If none can, the first built-in engine measures with its fallback face, and without one the fallback
+     * font size definition applies.
+     */
+    public measureText(text: string): MeasuredText {
+        const result = new MeasuredText(0, 0);
         if (!text) {
-            return new MeasuredText(0, 0);
+            return result;
         }
-        return FontSizes.measureString(
-            text,
-            this.font.families,
-            this.font.size,
-            this.font.style,
-            this.font.weight
-        );
+
+        const font = this.font;
+        const custom = Environment.textMeasurer;
+        if (custom !== null && custom.measureText(text, font, result)) {
+            return result;
+        }
+
+        const builtIn = this._getBuiltInMeasurers();
+        for (const measurer of builtIn) {
+            if (measurer.measureText(text, font, result)) {
+                return result;
+            }
+        }
+
+        if (!FontSizes.hasMeasuredTable(font.families) && builtIn.length > 0) {
+            builtIn[0].measureBestEffort(text, font, result);
+        } else {
+            FontSizes.measureString(text, font.families, font.size, font.style, font.weight, result);
+        }
+        return result;
+    }
+
+    private _getBuiltInMeasurers(): IBuiltInTextMeasurer[] {
+        let measurers = this._builtInMeasurers;
+        if (measurers === null) {
+            measurers = [];
+            /*@target web*/
+            SvgCanvas._addCanvas2dMeasurer(measurers);
+            if (SkiaCanvas.isAvailable()) {
+                measurers.push(new SkiaTextMeasurer());
+            }
+            this._builtInMeasurers = measurers;
+        }
+        return measurers;
+    }
+
+    /**
+     * @target web
+     */
+    private static _addCanvas2dMeasurer(measurers: IBuiltInTextMeasurer[]): void {
+        const canvas2d = Canvas2dTextMeasurer.create();
+        if (canvas2d !== null) {
+            measurers.push(canvas2d);
+        }
     }
 
     public abstract fillMusicFontSymbol(
