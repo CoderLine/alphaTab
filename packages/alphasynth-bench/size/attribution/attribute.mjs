@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Per-module / per-folder size attribution for alphasynth bundles (WP D2).
-// Writes attribution.md, attribution.json, the bundles, sourcemaps and treemaps to packages/alphasynth-bench/out/size/ (gitignored).
-// Usage: node packages/alphasynth-bench/size/attribution/attribute.mjs [--no-treemap]
+// Writes attribution.md, attribution.json, the bundles and sourcemaps to packages/alphasynth-bench/out/size/ (gitignored).
+// Usage: node packages/alphasynth-bench/size/attribution/attribute.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -27,7 +27,6 @@ const SRC = join(REPO, 'packages/alphasynth/src');
 const OUT = join(BENCH, 'out/size');
 const D1_SCENARIOS = join(BENCH, 'size/scenarios');
 const requireFromBench = createRequire(join(BENCH, 'package.json'));
-const noTreemap = process.argv.includes('--no-treemap');
 
 const TARGETS = [
     { name: 'full-surface', file: join(D1_SCENARIOS, 'h-full-surface.ts'), label: 'scenario h: full surface' },
@@ -48,10 +47,6 @@ const TARGETS = [
     }
 ];
 const REPORT_TARGETS = ['full-surface', 'a-engine-only', 'b-full-player', 'd-sf2-only'];
-const TREEMAP_TARGETS = [
-    { name: 'full-surface', file: join(D1_SCENARIOS, 'h-full-surface.ts') },
-    { name: 'a-engine-only', file: join(D1_SCENARIOS, 'a-engine-only.ts') }
-];
 // A web deployment ships three bundles; modules present in more than one are downloaded twice.
 const DEPLOYMENTS = [
     { name: 'web, main-thread consumer', bundles: ['m-main-thread-umbrella', 'worker', 'worklet'] },
@@ -515,47 +510,6 @@ function duplicates(results) {
     });
 }
 
-async function treemaps() {
-    const { build } = await import(requireFromBench.resolve('vite'));
-    const { visualizer } = await import('rollup-plugin-visualizer');
-    const files = [];
-    for (const t of TREEMAP_TARGETS) {
-        const filename = join(OUT, `treemap-${t.name}.html`);
-        await build({
-            configFile: false,
-            envFile: false,
-            root: HERE,
-            publicDir: false,
-            logLevel: 'silent',
-            plugins: [
-                visualizer({
-                    filename,
-                    template: 'treemap',
-                    title: `alphasynth ${t.name} (minified, sourcemap-attributed)`,
-                    sourcemap: true,
-                    projectRoot: SRC
-                })
-            ],
-            build: {
-                target: 'es2022',
-                minify: 'esbuild',
-                sourcemap: true,
-                modulePreload: false,
-                write: false,
-                reportCompressedSize: false,
-                emptyOutDir: false,
-                rollupOptions: {
-                    input: t.file,
-                    preserveEntrySignatures: 'strict',
-                    output: { format: 'es', entryFileNames: 'out.mjs', inlineDynamicImports: true }
-                }
-            }
-        });
-        files.push(relative(REPO, filename));
-    }
-    return files;
-}
-
 function kb(n) {
     return (n / 1024).toFixed(1);
 }
@@ -701,14 +655,6 @@ function renderMarkdown(data) {
         L.push(`- ${line}`);
     }
     L.push('');
-    L.push('## Treemaps');
-    L.push('');
-    L.push(
-        data.treemaps.length > 0
-            ? `rollup-plugin-visualizer (vite app-mode build, minify esbuild, sourcemap-attributed sizes): ${data.treemaps.map(f => `\`${f}\``).join(', ')} (gitignored; regenerate with the command above).`
-            : 'skipped (--no-treemap).'
-    );
-    L.push('');
     return L.join('\n');
 }
 
@@ -753,14 +699,11 @@ async function main() {
         duplicates: duplicates(results),
         engineOnlyCheck: engineOnlyCheck(results.find(r => r.name === 'a-engine-only')),
         floorDbProbe: await floorDbProbe(),
-        mainThreadProbe: await mainThreadProbe(),
-        treemaps: noTreemap ? [] : await treemaps()
+        mainThreadProbe: await mainThreadProbe()
     };
     writeFileSync(join(OUT, 'attribution.json'), `${JSON.stringify(data, null, 2)}\n`);
     writeFileSync(join(OUT, 'attribution.md'), renderMarkdown(data));
-    console.log(
-        `wrote ${relative(REPO, join(OUT, 'attribution.md'))}, attribution.json; treemaps: ${data.treemaps.join(', ') || 'none'}`
-    );
+    console.log(`wrote ${relative(REPO, join(OUT, 'attribution.md'))}, attribution.json`);
 }
 
 await main();

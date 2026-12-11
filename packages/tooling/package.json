@@ -11,8 +11,6 @@
     },
     "devDependencies": {
         "magic-string": "^1.4.5",
-        "rollup-plugin-license": "^3.7.2",
-        "rollup-plugin-node-externals": "^9.0.3",
         "typescript": "7.1.1-rc",
         "vite": "^8.4.1",
         "vitest": "^5.1.2"
