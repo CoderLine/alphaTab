@@ -36,6 +36,23 @@ describe('Gp8ImporterTest', () => {
         return readerBase;
     }
 
+    it('reads audio settings written by Guitar Pro 8', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/note-audio-settings.gp')).readScore();
+        const bars = score.tracks[0].staves[0].bars;
+        const first = bars[0].voices[0].beats;
+        const second = bars[1].voices[0].beats;
+
+        expect(first[0].notes[0].durationPercent).toBe(1);
+        expect(first[1].notes[0].durationPercent).toBe(0.5);
+        expect(first[2].notes[0].durationPercent).toBe(12);
+        // Guitar Pro writes ±60 ticks at 480 PPQN, alphaTab uses 960 PPQN.
+        expect(first[3].notes[0].playbackStartOffset).toBe(120);
+        expect(first[3].notes[0].playbackEndOffset).toBe(120);
+        expect(second[0].notes[0].playbackStartOffset).toBe(-120);
+        expect(second[0].notes[0].playbackEndOffset).toBe(-120);
+        expect(second[1].notes[0].playbackVelocityGain).toBe(6);
+    });
+
     it('layout-configuration', async () => {
         const track1 = (await prepareImporterWithFile('guitarpro8/layout-configuration-multi-track-1.gp')).readScore();
         const track2 = (await prepareImporterWithFile('guitarpro8/layout-configuration-multi-track-2.gp')).readScore();
