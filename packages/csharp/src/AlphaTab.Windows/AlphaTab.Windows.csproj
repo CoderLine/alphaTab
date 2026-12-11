@@ -22,6 +22,10 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Include="..\Shared\Audio\NAudioSynthAudioProvider.cs" Link="AlphaSynth\Platform\NAudioSynthAudioProvider.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
 		    <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\"/>
         <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf3" Link="default.sf3" />
     </ItemGroup>

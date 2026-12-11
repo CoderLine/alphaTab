@@ -99,9 +99,11 @@ jobs:
           cache: 'npm'
       - uses: actions/setup-dotnet@v6
         with:
-          # the SDK 11 builds the net10.0 target; the tests run on the .NET 8 runtime
+          # the SDK 11 builds the net10.0 targets; the core tests run on the .NET 8 runtime, the Avalonia
+          # tests on .NET 10
           dotnet-version: |
             8
+            10
             11
       - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/csharp --include-workspace-root
       - run: npm run build-csharp

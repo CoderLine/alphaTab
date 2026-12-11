@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>AlphaTab.Avalonia.Test</RootNamespace>
+        <TargetFramework>net10.0</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="GitHubActionsTestLogger" Version="3.0.6" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
+        <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
+        <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
+        <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+        <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.1" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlphaTab.Avalonia\AlphaTab.Avalonia.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AvaloniaResource Include="..\..\..\alphatab\test-data\guitarpro5\canon.gp5" Link="Assets\canon.gp5" />
+    </ItemGroup>
+</Project>

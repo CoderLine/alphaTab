@@ -1,0 +1,45 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:at="using:AlphaTab.Avalonia">
+    <!--
+        The theme of AlphaTabView: include it with
+        <ResourceInclude Source="avares://AlphaTab.Avalonia/Themes/AlphaTab.axaml" />
+        in the merged dictionaries of the application resources. On dark theme variants the score keeps
+        a light background, as the notation is drawn in the colours of Settings.Display.Resources.
+    -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="AlphaTabBackgroundBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="AlphaTabBarCursorBrush" Color="#40FFF200" />
+            <SolidColorBrush x:Key="AlphaTabBeatCursorBrush" Color="#BF4040FF" />
+            <SolidColorBrush x:Key="AlphaTabSelectionBrush" Color="#194040FF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="AlphaTabBackgroundBrush" Color="White" />
+            <SolidColorBrush x:Key="AlphaTabBarCursorBrush" Color="#40FFF200" />
+            <SolidColorBrush x:Key="AlphaTabBeatCursorBrush" Color="#BF4040FF" />
+            <SolidColorBrush x:Key="AlphaTabSelectionBrush" Color="#194040FF" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <ControlTheme x:Key="{x:Type at:AlphaTabView}" TargetType="at:AlphaTabView">
+        <Setter Property="Background" Value="{DynamicResource AlphaTabBackgroundBrush}" />
+        <Setter Property="BarCursorBrush" Value="{DynamicResource AlphaTabBarCursorBrush}" />
+        <Setter Property="BeatCursorBrush" Value="{DynamicResource AlphaTabBeatCursorBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AlphaTabSelectionBrush}" />
+        <Setter Property="Template">
+            <ControlTemplate x:DataType="at:AlphaTabView">
+                <ScrollViewer Name="PART_ScrollViewer"
+                              Background="{TemplateBinding Background}"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto">
+                    <at:AlphaTabSurfacePresenter Name="PART_Surface"
+                                                 Margin="{TemplateBinding Padding}"
+                                                 BarCursorBrush="{TemplateBinding BarCursorBrush}"
+                                                 BeatCursorBrush="{TemplateBinding BeatCursorBrush}"
+                                                 SelectionBrush="{TemplateBinding SelectionBrush}" />
+                </ScrollViewer>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

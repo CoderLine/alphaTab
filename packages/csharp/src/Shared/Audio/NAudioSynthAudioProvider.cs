@@ -8,13 +8,16 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
     /// NAudio sample provider that pulls the synthesizer's audio from a <see cref="SpscAudioSink"/>.
     /// </summary>
     /// <remarks>
-    /// Hand it to any NAudio player running a pull callback, e.g.
-    /// <c>var device = new WasapiOut(AudioClientShareMode.Shared, true, 30); device.Init(provider); device.Play();</c>
-    /// or <c>DirectSoundOut</c> / <c>WaveOutEvent</c>. Keep the device playing for the lifetime of the
-    /// player: pause, stop and seek are realised by the sink (fade, epoch), and position reports only
-    /// advance while the device pulls. Pass the device's latency setting as
-    /// <c>outputLatencyMilliseconds</c>: the sink then holds position reports back until the device
-    /// has played the reported frames. NAudio calls <see cref="Read"/> on its playback thread.
+    /// Hand it to any NAudio player running a pull callback, e.g. <c>DirectSoundOut</c>,
+    /// <c>WasapiPlayer</c> or <c>AlsaOut</c>. Keep the device playing for the lifetime of the player:
+    /// pause, stop and seek are realised by the sink (fade, epoch), and position reports only advance
+    /// while the device pulls. Pass the device's latency setting as <c>outputLatencyMilliseconds</c>
+    /// (or set <see cref="SpscAudioSink.OutputLatencyFrames"/> once the device knows it): the sink then
+    /// holds position reports back until the device has played the reported frames. NAudio calls
+    /// <c>Read</c> on its playback thread.
+    ///
+    /// Linked as source into every package playing through NAudio; it compiles against NAudio 2.x
+    /// (array reads) and 3.x (span reads).
     /// </remarks>
     internal sealed class NAudioSynthAudioProvider : ISampleProvider
     {
@@ -49,6 +52,22 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
         /// </remarks>
         public int Read(float[] buffer, int offset, int count)
         {
+            Fill(count);
+            Buffer.BlockCopy(_scratch, 0, buffer, offset * sizeof(float), count * sizeof(float));
+            return count;
+        }
+
+        /// <summary>Fills <paramref name="buffer"/> with interleaved stereo samples; never short of data.</summary>
+        public int Read(Span<float> buffer)
+        {
+            var count = buffer.Length;
+            Fill(count);
+            _scratch.AsSpan(0, count).CopyTo(buffer);
+            return count;
+        }
+
+        private void Fill(int count)
+        {
             if (_scratch.Length < count)
             {
                 _scratch = new float[count];
@@ -59,9 +78,6 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
             {
                 _scratch[count - 1] = 0;
             }
-
-            Buffer.BlockCopy(_scratch, 0, buffer, offset * sizeof(float), count * sizeof(float));
-            return count;
         }
     }
 }

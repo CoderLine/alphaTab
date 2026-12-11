@@ -147,7 +147,7 @@ function publish(platform: string, packages: Set<string>, dryRun: boolean) {
         }
         case 'dotnet': {
             const cwd = resolve(import.meta.dirname, '../packages/csharp/src');
-            for (const pkg of ['AlphaTab', 'AlphaTab.Windows']) {
+            for (const pkg of ['AlphaTab', 'AlphaTab.Windows', 'AlphaTab.Avalonia']) {
                 if (dryRun) {
                     // dotnet nuget push has no dry-run mode
                     const nupkgs = readdirSync(resolve(cwd, pkg, 'bin/Release')).filter(f => f.endsWith('.nupkg'));

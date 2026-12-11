@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using AlphaTab.Platform.CSharp;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static AlphaTab.Avalonia.Test.TestHelpers;
+
+namespace AlphaTab.Avalonia.Test;
+
+/// <summary>
+/// The control in a headless Avalonia session with real Skia drawing: rendering, virtualisation,
+/// engine ownership and the cursor animation.
+/// </summary>
+[TestClass]
+public class AlphaTabViewTests
+{
+    [TestMethod]
+    public void TexLoadCapturesNonBlankFrame()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var window = ShowWindow(view);
+            HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
+            WaitForPartials(view.Api!);
+
+            var frame = Capture(window);
+            Assert.IsTrue(frame.DarkPixelCount() > 500, "the notation is drawn");
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public void ScrollingRequestsNewPartials()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(LongTex) };
+            var window = ShowWindow(view, 800, 400);
+            HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
+            var api = view.Api!;
+            var rendered = new List<string>();
+            api.Renderer.PartialRenderFinished.On(r => rendered.Add(r.Id));
+            WaitForPartials(api);
+            HeadlessSession.PumpFor(200);
+            var initial = api.Surface.RenderSurface.RenderedResultIds.ToList();
+            Assert.IsTrue(api.Surface.RenderSurface.PlaceholderCount > initial.Count,
+                "partials outside the viewport are not rendered");
+
+            var scrollViewer = view.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.IsTrue(scrollViewer.Extent.Height > scrollViewer.Viewport.Height * 2, "the score is taller than the view");
+            rendered.Clear();
+            scrollViewer.Offset = new Vector(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+            HeadlessSession.PumpUntil(() => rendered.Any(id => !initial.Contains(id)), "partials scrolled into view");
+            HeadlessSession.PumpFor(200);
+
+            var afterScroll = api.Surface.RenderSurface.RenderedResultIds;
+            Assert.IsFalse(afterScroll.Any(initial.Contains), "partials scrolled out are released");
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public void ClosingTheWindowDestroysTheOwnedEngine()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var window = ShowWindow(view);
+            HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
+            var api = view.Api!;
+            WaitForPartials(api);
+            Assert.IsNotNull(api.Score);
+
+            window.Close();
+            HeadlessSession.PumpFor(50);
+
+            Assert.IsNull(view.Api, "the view forgets its destroyed engine");
+            Assert.IsNull(view.State);
+            Assert.IsNull(api.Score, "the engine is destroyed");
+            Assert.IsFalse(api.Surface.IsAttached);
+        });
+    }
+
+    [TestMethod]
+    public void InjectedEngineMovesIntoASecondWindow()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var api = new AlphaTabApi(SilentSettings());
+            var scoresLoaded = 0;
+            api.ScoreLoaded.On(_ => scoresLoaded++);
+            var source = new AlphaTabSource.Tex(ShortTex);
+
+            var first = new AlphaTabView { Api = api, Source = source };
+            var firstWindow = ShowWindow(first);
+            WaitForPartials(api, "the first window");
+            firstWindow.Close();
+            HeadlessSession.PumpFor(50);
+            Assert.AreSame(api, first.Api, "an injected engine stays set");
+            Assert.IsNotNull(api.Score, "closing the window keeps an injected engine");
+            Assert.IsFalse(api.Surface.IsAttached);
+
+            var second = new AlphaTabView { Api = api, Source = source };
+            var secondWindow = ShowWindow(second);
+            WaitForPartials(api, "the second window");
+
+            Assert.AreEqual(1, scoresLoaded, "the second view shows the loaded score");
+            Assert.IsTrue(Capture(secondWindow).DarkPixelCount() > 500, "the second window draws the notation");
+            secondWindow.Close();
+            api.Destroy();
+        });
+    }
+
+    [TestMethod]
+    public void DetachingAHostThatLostTheEngineKeepsTheNewHost()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var api = new AlphaTabApi(SilentSettings());
+            var first = new AlphaTabView { Api = api, Source = new AlphaTabSource.Tex(ShortTex) };
+            var firstWindow = ShowWindow(first);
+            WaitForPartials(api, "the first window");
+
+            var second = new AlphaTabView { Api = api };
+            var secondWindow = ShowWindow(second);
+            HeadlessSession.PumpFor(200);
+            WaitForPartials(api, "the second window");
+
+            firstWindow.Content = null;
+            firstWindow.Close();
+            HeadlessSession.PumpFor(200);
+
+            Assert.IsTrue(api.Surface.IsAttached, "the second view keeps the engine");
+            Assert.IsTrue(VisibleImageCount(api) > 0, "the second view keeps its partials");
+            Assert.IsTrue(Capture(secondWindow).DarkPixelCount() > 500);
+            secondWindow.Close();
+            api.Destroy();
+        });
+    }
+
+    [TestMethod]
+    public void WorksWithoutAndWithTheTheme()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var plain = new AlphaTabView();
+            Assert.AreEqual(Color.FromArgb(191, 64, 64, 255), ((ISolidColorBrush)plain.BeatCursorBrush!).Color);
+
+            var themed = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var window = new Window { Width = 800, Height = 600 };
+            window.Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://AlphaTab.Avalonia.Test/"))
+            {
+                Source = new Uri("avares://AlphaTab.Avalonia/Themes/AlphaTab.axaml")
+            });
+            window.Content = themed;
+            window.Show();
+            HeadlessSession.PumpUntil(() => themed.Api != null, "the owned engine");
+            WaitForPartials(themed.Api!);
+
+            Assert.IsInstanceOfType<SolidColorBrush>(themed.BeatCursorBrush, "the brushes come from the theme");
+            Assert.IsNotNull(themed.Background, "the theme sets the background");
+            Assert.IsTrue(Capture(window).DarkPixelCount() > 500, "the themed template draws the notation");
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public void ForcedRenderTicksDriveTheCursor()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var settings = SilentSettings();
+            settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
+            settings.Player.EnableCursor = true;
+            settings.Player.EnableAnimatedBeatCursor = true;
+            settings.Player.ScrollMode = ScrollMode.Off;
+            var api = new AlphaTabApi(settings, (sink, rate) => new HeadlessDevice(sink, rate));
+            var view = new AlphaTabView
+            {
+                Api = api,
+                Source = new AlphaTabSource.Tex("\\tempo 30 . C4.1 | D4.1 | E4.1 | F4.1"),
+                BeatCursorBrush = Brushes.Red,
+                BarCursorBrush = Brushes.Transparent
+            };
+            var window = ShowWindow(view);
+            WaitForPartials(api);
+            HeadlessSession.PumpUntil(() => api.IsReadyForPlayback, "the player", 60000);
+
+            api.Play();
+            var cursors = api.Surface.Cursors;
+            HeadlessSession.PumpUntil(() => cursors.BeatCursorTransitionDuration > TimeSpan.Zero, "a beat cursor transition");
+
+            static bool IsRed((byte R, byte G, byte B, byte A) p) => p.R > 200 && p.G < 80 && p.B < 80;
+            var start = Capture(window).MeanX(IsRed);
+            Assert.IsNotNull(start, "the beat cursor is drawn");
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+            HeadlessSession.PumpFor(300);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+            var moved = Capture(window).MeanX(IsRed);
+
+            Assert.IsNotNull(moved);
+            Assert.IsTrue(moved > start + 2, $"the beat cursor moves with the render ticks ({start} -> {moved})");
+            api.Stop();
+            window.Close();
+            api.Destroy();
+        });
+    }
+}

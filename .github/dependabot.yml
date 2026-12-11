@@ -37,6 +37,12 @@ updates:
       alphaskia-net:
         patterns:
           - "AlphaSkia*"
+      avalonia:
+        patterns:
+          - "Avalonia*"
+      naudio:
+        patterns:
+          - "NAudio*"
       nuget-dependencies:
         patterns:
           - "*"
