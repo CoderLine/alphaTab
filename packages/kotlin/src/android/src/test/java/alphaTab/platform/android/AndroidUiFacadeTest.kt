@@ -13,6 +13,7 @@ import alphaTab.updateSettings
 import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -35,6 +36,22 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
 import java.io.File
+import kotlin.coroutines.CoroutineContext
+
+/** Runs the dispatched blocks only when the test asks for it. */
+private class ManualDispatcher : CoroutineDispatcher() {
+    private val _queue = ArrayList<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        _queue.add(block)
+    }
+
+    fun runAll() {
+        while (_queue.isNotEmpty()) {
+            _queue.removeAt(0).run()
+        }
+    }
+}
 
 /** A host with a fixed viewport, as a view or a composable would implement it. */
 private class FakePort(var width: Int, var height: Int) : ScrollPort {
@@ -303,6 +320,84 @@ class AndroidUiFacadeTest {
         idle()
         assertEquals(1, errors.size)
         assertEquals(0, scoresLoaded)
+    }
+
+    private fun scoreFile(title: String): Uri {
+        val score = ScoreLoader.loadAlphaTex("\\title \"$title\" . C4.4 D4.4", api.settings)
+        val file = File.createTempFile("alphaTab", ".gp").apply {
+            writeBytes(Gp7Exporter().export(score, api.settings).buffer.asByteArray())
+            deleteOnExit()
+        }
+        return Uri.fromFile(file)
+    }
+
+    @Test
+    fun uriLoadsAreReadOnTheIoDispatcher() {
+        val io = ManualDispatcher()
+        facade.ioDispatcher = io
+        assertTrue(api.load(scoreFile("Late")))
+        assertTrue(facade.isLoadPending)
+        idle()
+        assertEquals(0, scoresLoaded)
+
+        io.runAll()
+        idle()
+        assertEquals(1, scoresLoaded)
+        assertFalse(facade.isLoadPending)
+    }
+
+    @Test
+    fun pendingUriLoadNeverOverwritesALaterTex() {
+        val io = ManualDispatcher()
+        facade.ioDispatcher = io
+        assertTrue(api.load(scoreFile("Late")))
+        api.tex("\\title \"Tex\" . C4.4")
+        assertFalse(facade.isLoadPending)
+        io.runAll()
+        idle()
+        assertEquals("Tex", api.score!!.title)
+        assertEquals(1, scoresLoaded)
+
+        // the read completes and posts its result, then the app displays another score
+        assertTrue(api.load(scoreFile("Late")))
+        io.runAll()
+        api.tex("\\title \"Tex\" . C4.4")
+        idle()
+        assertEquals("Tex", api.score!!.title)
+        assertEquals(2, scoresLoaded)
+        assertEquals(null, facade.restorableSource)
+    }
+
+    @Test
+    fun pendingUriLoadNeverOverwritesALaterScore() {
+        val io = ManualDispatcher()
+        facade.ioDispatcher = io
+        val file = scoreFile("Late")
+        assertTrue(api.load(file))
+        val score = ScoreLoader.loadAlphaTex("\\title \"Score\" . C4.4", api.settings)
+        api.renderScore(score)
+        io.runAll()
+        idle()
+        assertSame(score, api.score)
+
+        assertTrue(api.load(file))
+        assertTrue(api.load(scoreBytes()))
+        io.runAll()
+        idle()
+        assertEquals("Bytes", api.score!!.title)
+        assertEquals(2, scoresLoaded)
+    }
+
+    @Test
+    fun laterUriLoadWins() {
+        val io = ManualDispatcher()
+        facade.ioDispatcher = io
+        assertTrue(api.load(scoreFile("First")))
+        assertTrue(api.load(scoreFile("Second")))
+        io.runAll()
+        idle()
+        assertEquals("Second", api.score!!.title)
+        assertEquals(1, scoresLoaded)
     }
 
     @Test
