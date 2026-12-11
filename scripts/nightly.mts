@@ -23,19 +23,7 @@ const options: ParseArgsOptionsConfig = {
     },
     'dry-run': {
         type: 'string'
-    },
-    packages: {
-        type: 'string'
     }
-};
-
-/**
- * The NuGet packages each .NET publishing job pushes (`--packages`, default `core`). AlphaTab.Maui contains its
- * Windows head, which builds only on Windows, so a Windows job packs and pushes it.
- */
-const dotnetPackages: Record<string, string[]> = {
-    core: ['AlphaTab', 'AlphaTab.Windows', 'AlphaTab.Avalonia'],
-    maui: ['AlphaTab.Maui']
 };
 
 function getFeatureCommits() {
@@ -159,12 +147,7 @@ function publish(platform: string, packages: Set<string>, dryRun: boolean) {
         }
         case 'dotnet': {
             const cwd = resolve(import.meta.dirname, '../packages/csharp/src');
-            const set = args.packages ?? 'core';
-            const nugetPackages = dotnetPackages[set as string];
-            if (!nugetPackages) {
-                throw new Error(`Unknown .NET package set ${set}`);
-            }
-            for (const pkg of nugetPackages) {
+            for (const pkg of ['AlphaTab', 'AlphaTab.Windows']) {
                 if (dryRun) {
                     // dotnet nuget push has no dry-run mode
                     const nupkgs = readdirSync(resolve(cwd, pkg, 'bin/Release')).filter(f => f.endsWith('.nupkg'));
