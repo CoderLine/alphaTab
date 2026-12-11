@@ -135,7 +135,7 @@ The player starts with the embedded SoundFont `sonivox.sf3`; load another one wi
 ## Lifetime {#lifetime}
 
 - **An engine set or bound to `Api`** is displayed while the view is in the visual tree. The view never destroys it. A view shown again, or another view bound to the same view model, displays the score without loading it again.
-- **Without an engine**, the view creates its own once it is first shown, and destroys it when its window closes or the application lifetime exits. Setting another engine to `Api` destroys that own engine at once.
+- **Without an engine**, the view creates its own once it is first shown, and destroys it when its window closes or the application lifetime exits. Setting another engine to `Api` immediately destroys the engine the view created.
 - Removing the view from the visual tree, for example when a `ContentControl` switches views, only detaches it. Playback continues.
 - A second view that attaches the same engine takes the display over, and the first one goes blank.
 - No engine is created in the XAML previewer.
