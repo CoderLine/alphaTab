@@ -698,6 +698,22 @@ async function createConfig(): Promise<Config> {
             from: "/docs/features/extend/custom-fonts-on-skia",
             to: "/docs/features/render/custom-fonts-on-skia",
           },
+          { from: "/docs/guides/nodejs", to: "/docs/tutorial/headless/introduction?platform=js" },
+          // The per-platform tutorials became one tutorial with a platform switch.
+          ...([["web", "js"], ["net", "net"], ["android", "kotlin"]] as const).flatMap(([folder, platform]) =>
+            Object.entries({
+              introduction: "what-you-build",
+              setup: "setup",
+              viewport: "display-a-music-sheet",
+              "track-selector": "choose-tracks",
+              controls: "change-the-display",
+              player: "play-the-song",
+              conclusion: "next-steps",
+            }).map(([oldStep, newStep]) => ({
+              from: `/docs/tutorial-${folder}/${oldStep}`,
+              to: `/docs/tutorial/player/${newStep}?platform=${platform}`,
+            })),
+          ),
         ],
       },
     ],

@@ -193,9 +193,14 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 ## Tutorials
 
 - [Start here](https://alphatab.net/docs/tutorials): Learning paths through alphaTab by goal — a music sheet player, rendering without a UI, writing alphaTex and building scores in code — with what to know first and how long each takes.
-- [Tutorial (Web)](https://alphatab.net/docs/tutorial-web/introduction): step-by-step web app tutorial from setup to playback.
-- [Tutorial (.NET)](https://alphatab.net/docs/tutorial-net/introduction): step-by-step cross-platform .NET tutorial with Avalonia, from setup to playback.
-- [Tutorial (Android)](https://alphatab.net/docs/tutorial-android/introduction): step-by-step Android app tutorial from setup to playback.
+- [Build a music sheet player](https://alphatab.net/docs/tutorial/player/what-you-build): the music sheet player app this tutorial builds on the web, in .NET with Avalonia and on Android with Jetpack Compose, what each step teaches and what you need before you start.
+- [Player tutorial: Set up the project](https://alphatab.net/docs/tutorial/player/setup): create the project of the player tutorial on the web, in .NET with Avalonia or on Android with Jetpack Compose, and install the alphaTab packages it needs.
+- [Player tutorial: Display a music sheet](https://alphatab.net/docs/tutorial/player/display-a-music-sheet): create the alphaTab engine, load a music file the user opens, show a loading indicator while alphaTab renders and report files that cannot be loaded.
+- [Player tutorial: Choose tracks](https://alphatab.net/docs/tutorial/player/choose-tracks): react to a loaded song with scoreLoaded, show its title and artist, list its tracks from the data model and switch the track alphaTab renders.
+- [Player tutorial: Change the display](https://alphatab.net/docs/tutorial/player/change-the-display): change the zoom level and the layout of the music sheet at runtime with updateSettings, and learn which events fire when alphaTab renders again.
+- [Player tutorial: Play the song](https://alphatab.net/docs/tutorial/player/play-the-song): enable the alphaTab player, load the SoundFont, wait until the player is ready and add play, pause and stop buttons with a cursor that follows the music.
+- [Player tutorial: Practice options](https://alphatab.net/docs/tutorial/player/practice-options): show the playback time and add the practice features of alphaTab, count-in, metronome, looping of a selected range and playback speed, through the runtime properties of the engine.
+- [Player tutorial: Where to go next](https://alphatab.net/docs/tutorial/player/next-steps): find the feature page for what your app needs next, read the alphaTab reference, subscribe to any event on your platform and get the finished tutorial app.
 - [Write music in alphaTex](https://alphatab.net/docs/tutorial/alphatex/introduction): what alphaTex is, when to write music as text instead of loading a file, and the short song you write in this tutorial.
 - [alphaTex: Write your first notes](https://alphatab.net/docs/tutorial/alphatex/first-notes): write a bar of notes in alphaTex, either as pitches such as C4 for any instrument or as fret.string for guitar tablature.
 - [alphaTex: Add rhythm](https://alphatab.net/docs/tutorial/alphatex/rhythm): give alphaTex notes their length with durations, dots, rests and ties, and use the current duration that carries over from note to note.
@@ -204,6 +209,13 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [alphaTex: Song information and tracks](https://alphatab.net/docs/tutorial/alphatex/song-information-and-tracks): give an alphaTex song a title and artist, and add a second track with its own instrument and a tablature staff.
 - [alphaTex: Effects and dynamics](https://alphatab.net/docs/tutorial/alphatex/effects-and-dynamics): add dynamics, staccato and accents, and hammer-ons, slides, bends and vibrato to guitar notes, with properties in curly braces.
 - [alphaTex: Use alphaTex in your app](https://alphatab.net/docs/tutorial/alphatex/use-it-in-your-app): load alphaTex into alphaTab on the web, in .NET and on Android, render every track, and find the reference and editor tooling.
+- [Render scores without a UI](https://alphatab.net/docs/tutorial/headless/introduction): what you build in the headless tutorial, a command-line program that reads music files and renders them as SVG and PNG images in Node.js, .NET or on the JVM, and what each step teaches.
+- [Headless tutorial: Set up the project](https://alphatab.net/docs/tutorial/headless/set-up-the-project): create a console project in Node.js, .NET or on the JVM, add the alphaTab package and the native alphaSkia library, download a song and run a first program that lists the formats alphaTab reads.
+- [Headless tutorial: Load a file and read the score](https://alphatab.net/docs/tutorial/headless/load-a-score): load a music file with ScoreLoader into a Score and print its title, artist, tempo, bars and tracks with their instruments and staves, to learn the alphaTab data model.
+- [Headless tutorial: Render an SVG image](https://alphatab.net/docs/tutorial/headless/render-svg): render the first track of a score with ScoreRenderer and the SVG engine, collect the chunks of partialRenderFinished, and join them in renderFinished into one SVG file with the music font.
+- [Headless tutorial: Render a PNG image](https://alphatab.net/docs/tutorial/headless/render-png): render the first track as PNG with the skia engine of alphaTab, initialize alphaSkia with the music font, register text fonts, and stitch the image chunks into one PNG file.
+- [Headless tutorial: Write a thumbnail per track](https://alphatab.net/docs/tutorial/headless/write-thumbnails): turn score-tool into a command-line tool that takes a music file, an output folder and a width, and writes one PNG thumbnail of the first bars of every track with one ScoreRenderer.
+- [Headless tutorial: Where to go next](https://alphatab.net/docs/tutorial/headless/next-steps): pages for what a headless alphaTab program needs after the tutorial, such as MIDI and audio export, other file formats, other layouts, changing the score in code and serving images from a web server.
 
 ## Formats
 
@@ -221,6 +233,5 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Media Sync Editor](https://alphatab.net/docs/guides/media-sync-editor): synchronizing a score with an external audio or video backing track in the Playground.
 - [Audio & video sync](https://alphatab.net/docs/guides/audio-video-sync): syncing alphaTab with Guitar Pro 8 audio tracks or external media.
 - [Low level APIs](https://alphatab.net/docs/guides/lowlevel-apis): `ScoreLoader`, `ScoreRenderer`, `MidiFileGenerator`, and `AlphaSynth` without the UI-bound API object.
-- [Use in Node.js](https://alphatab.net/docs/guides/nodejs): end-to-end walkthrough rendering a file to SVG and PNG in Node.js.
 - [Handling MIDI events](https://alphatab.net/docs/guides/handling-midi-events): reacting to MIDI messages generated during playback.
 - [Release notes (v1.9)](https://alphatab.net/docs/releases/release1_9): changes and additions of the latest release; older versions are listed alongside it.
