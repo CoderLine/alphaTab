@@ -349,15 +349,19 @@ https://github.com/CoderLine/alphaTab/issues/3092
 The WPF control `AlphaTab` and the WinForms control `AlphaTabControl` stay source-compatible and gain the model of the new controls. An engine created with `CreateApi` lives in a view model or presenter and is set or bound to `Api`, which is now settable; `Source`, `TrackSelection` and the read-only `State` with its commands are bindable:
 
 ```csharp
-public AlphaTabApiBase<WpfAlphaTab> Engine { get; } = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+public SongViewModel()
+{
+    Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+    State = Engine.GetState();
+}
 ```
 
 ```xml
-<wpf:AlphaTab x:Name="Score" Api="{Binding Engine}" Source="song.gp" TrackSelection="all" />
-<Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand, ElementName=Score}" />
+<wpf:AlphaTab Api="{Binding Engine}" Source="song.gp" TrackSelection="all" />
+<Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
 ```
 
-Unloading a control or recreating its window handle only detaches it from the engine; the engine a control creates itself ends with its window (WPF) or when the control is disposed (WinForms). `api.UpdateSettings(s => …)` changes, applies and renders settings in one call, on every .NET engine. Both controls render lazily, only the parts in the viewport, follow DPI changes of their monitor and draw the cursors and the selection below the notation, which WinForms did not draw at all before. WinForms data binding follows the new `SourceChanged`, `TrackSelectionChanged`, `TracksChanged` and `ApiChanged` events, and buttons take the commands of `State` through `Button.Command`. Details: [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) and [Configuration (.NET)](/docs/getting-started/configuration-net).
+Unloading a control or recreating its window handle only detaches it from the engine; the engine a control creates itself ends with its window (WPF) or when the control is disposed (WinForms). `api.UpdateSettings(s => …)` changes, applies and renders settings in one call, on every .NET engine, and `api.GetState()` returns the `State` of every engine of the controls, so a view model binds its commands without a reference to the view. `TrackSelection.Of(tracks)` selects tracks picked from `Score.Tracks`, for example in a list. Both controls render lazily, only the parts in the viewport, follow DPI changes of their monitor and draw the cursors and the selection below the notation, which WinForms did not draw at all before. WinForms data binding follows the new `SourceChanged`, `TrackSelectionChanged`, `TracksChanged` and `ApiChanged` events, and buttons take the commands of `State` through `Button.Command`. Details: [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) and [Configuration (.NET)](/docs/getting-started/configuration-net).
 
 #### dotnet: .NET 8 and .NET 10 builds
 
@@ -408,6 +412,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * platform: synthesized playback in the WPF and WinForms controls is audible. Before, the 1.10 pre-releases played silence in both controls, and the playback position did not move.
 * platform: in the WPF and WinForms controls, setting the volume of a backing track works, the position follows a seek, and a paused backing track stays paused when the output device changes. Before, setting the volume threw an exception, the position was wrong after a seek, and a paused track started playing on a device change.
 * platform: a backing track that Media Foundation cannot decode reports an error through the [`error`](/docs/reference/api/error) event. Before, it crashed the app.
+* platform: in the WPF and WinForms controls, [`PlayerMode.EnabledBackingTrack`](/docs/features/play-sync/backing-track-audio) plays the Ogg Vorbis audio of Guitar Pro 8 files, decoded by alphaTab's own Vorbis decoder. Before, Media Foundation could not open these files, so backing-track mode failed with them. The Avalonia control and the Windows head of the MAUI control play them as well, and on Linux the Avalonia control plays WAV and Ogg Vorbis backing tracks.
 
 ### Upgrade Notes
 
@@ -526,7 +531,7 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 * When the first bar starts with grace notes before the beat, [`timePosition`](/docs/reference/api/timeposition), `endTime` and the `currentTime` and `endTime` of [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) count from the first beat, like the ticks. While these grace notes play, the time is negative, and setting `timePosition` uses the same origin. Earlier versions counted from the first grace note, so these times were larger by the duration of the grace notes.
 * .NET outside Windows: the render engine `"gdi"` is no longer registered, because System.Drawing works only on Windows on .NET 6 and later. A setting that asks for `"gdi"` falls back to the default render engine.
 * .NET controls: the engines that the WPF and WinForms controls create get the settings of `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the cursors, [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick), [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection) and [`player.resetPlaybackRangeOnClick`](/docs/reference/settings/player/resetplaybackrangeonclick). In 1.9, the WPF control enabled the automatic player mode and the cursor, the WinForms control the player and the cursor, so a click now seeks and a drag selects a playback range. To keep the 1.9 behaviour, turn the two settings off in the `Settings` of the control. `CreateApi` and `CreateSettings` use the same defaults; an engine created with your own settings uses them as given.
-* .NET controls: the WPF and WinForms controls reject the SVG engine (`Settings.Core.Engine = "svg"`): the `Settings` property and `CreateApi` throw a `NotSupportedException`, and switching to it through `UpdateSettings` reports an error. In 1.9 the controls accepted it and silently showed nothing.
+* .NET controls: every .NET control rejects the SVG engine (`Settings.Core.Engine = "svg"`), because the controls draw images: the `Settings` property, `CreateApi` and the engines of the Avalonia and MAUI controls throw a `NotSupportedException` for it, and switching to it through `UpdateSettings` reports an error through the `Error` event. In 1.9 the WPF and WinForms controls accepted it and silently showed nothing.
 * .NET controls: the WPF control destroys the engine it created when its window closes, when the `HwndSource` hosting it is disposed or when the dispatcher shuts down; the WinForms control when it is disposed. Code that keeps using `control.Api` afterwards uses a destroyed engine; create the engine with `CreateApi` to keep it longer. Forms shown with `ShowDialog` must be disposed for their engine to end.
 * .NET controls: `Tracks` of the WPF and WinForms controls holds the rendered tracks after every render, also those of a score loaded through `Source` or `Api`. WPF writes them back with `SetCurrentValue`, so one-way bindings stay.
 * WPF: the template of the control has the parts `PART_ScrollViewer` (a `ScrollViewer`), `PART_CursorLayer` (a `Canvas`) and `PART_Surface` (an `AlphaTab.Wpf.AlphaTabSurface`). A custom template from 1.9 with only a `ScrollViewer` named `PART_ScrollView` shows nothing and writes a trace warning: add an `AlphaTabSurface` named `PART_Surface` inside the scroll viewer, see [Control template](/docs/features/extend/wpf-and-winforms-controls#control-template).
