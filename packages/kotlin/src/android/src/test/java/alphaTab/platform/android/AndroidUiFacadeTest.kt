@@ -116,7 +116,8 @@ class AndroidUiFacadeTest {
         idle()
         assertFalse(api.container.isVisible)
 
-        val port = FakePort(800, 600)
+        // a short viewport: the partials within one viewport height around it are a part of the score
+        val port = FakePort(800, 150)
         facade.attach(port, 1f)
         idle()
         idleThrottle()

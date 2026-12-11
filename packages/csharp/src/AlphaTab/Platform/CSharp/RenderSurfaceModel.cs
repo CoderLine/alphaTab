@@ -67,8 +67,10 @@ internal sealed class RenderPlaceholder
 /// </summary>
 /// <remarks>
 /// The engine adds a placeholder for every partial once it is laid out. The image of a partial is
-/// rendered only while the partial intersects the viewport of the attached host, and it is released
-/// again when the partial leaves the viewport or the host detaches. A host draws the images from
+/// rendered only while the partial intersects the render area of the attached host: its viewport
+/// extended by one viewport width to the left and right and one viewport height above and below, so
+/// partials are ready before they scroll into view. The image is released again when the partial
+/// leaves that area or the host detaches. A host draws the images from
 /// <see cref="ForEachVisibleImage"/> at their content position, shifted by its scroll offsets, and
 /// redraws when a listener of <see cref="AddChangeListener"/> is called.
 ///
@@ -183,7 +185,7 @@ public sealed class RenderSurfaceModel
         var placeholder = new RenderPlaceholder(result.Id, bounds);
         _placeholders.Add(placeholder);
         _resultIdToPlaceholder[result.Id] = placeholder;
-        if (IsInViewport(placeholder))
+        if (IsInRenderArea(placeholder))
         {
             Request(placeholder);
         }
@@ -193,13 +195,13 @@ public sealed class RenderSurfaceModel
 
     /// <summary>
     /// Takes the rendered partial of <paramref name="result"/>. A result of an unknown placeholder (an
-    /// older render) or of one outside the viewport is disposed without being converted.
+    /// older render) or of one outside the render area is disposed without being converted.
     /// </summary>
     internal void Fill(RenderFinishedEventArgs result)
     {
         var renderResult = result.RenderResult;
         result.RenderResult = null;
-        if (!_resultIdToPlaceholder.TryGetValue(result.Id, out var placeholder) || !IsInViewport(placeholder))
+        if (!_resultIdToPlaceholder.TryGetValue(result.Id, out var placeholder) || !IsInRenderArea(placeholder))
         {
             (renderResult as IDisposable)?.Dispose();
             if (placeholder != null)
@@ -261,8 +263,8 @@ public sealed class RenderSurfaceModel
     }
 
     /// <summary>
-    /// Sets the visible part of the content (device pixels): requests the partials coming into view
-    /// and releases the images of those leaving it.
+    /// Sets the visible part of the content (device pixels): requests the partials coming into the
+    /// render area and releases the images of those leaving it.
     /// </summary>
     internal void SetViewport(float left, float top, float width, float height)
     {
@@ -275,7 +277,7 @@ public sealed class RenderSurfaceModel
         var changed = false;
         foreach (var p in _placeholders)
         {
-            if (IsInViewport(p))
+            if (IsInRenderArea(p))
             {
                 Request(p);
             }
@@ -304,9 +306,16 @@ public sealed class RenderSurfaceModel
         NotifyChanged();
     }
 
-    private bool IsInViewport(RenderPlaceholder p)
+    private bool IsInRenderArea(RenderPlaceholder p)
     {
-        return _hasViewport && p.Bounds.Intersects(_viewportLeft, _viewportTop, _viewportRight, _viewportBottom);
+        var width = _viewportRight - _viewportLeft;
+        var height = _viewportBottom - _viewportTop;
+        return _hasViewport && p.Bounds.Intersects(
+            _viewportLeft - width,
+            _viewportTop - height,
+            _viewportRight + width,
+            _viewportBottom + height
+        );
     }
 
     private void Request(RenderPlaceholder p)

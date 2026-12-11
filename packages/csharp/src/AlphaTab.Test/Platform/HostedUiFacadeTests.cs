@@ -208,7 +208,8 @@ public class HostedUiFacadeTests
         Assert.IsFalse(_api.Container.IsVisible);
         Assert.AreEqual(0, Surface.RenderSurface.PlaceholderCount);
 
-        AttachAndRender(new FakeScrollPort(800, 600));
+        // a short viewport: the partials within one viewport height around it are a part of the score
+        AttachAndRender(new FakeScrollPort(800, 150));
 
         Assert.IsTrue(_api.Container.IsVisible);
         Assert.AreEqual(800.0, _api.Container.Width);

@@ -120,7 +120,39 @@ public class RenderSurfaceModelTests
     }
 
     [TestMethod]
-    public void ResultsArrivingOutsideTheViewportAreReleasedWithoutConversion()
+    public void PartialsWithinOneViewportAroundTheViewportAreRequested()
+    {
+        AddColumn();
+        // between b and c, neither visible
+        _model.SetViewport(0, 220, 400, 100);
+        CollectionAssert.AreEqual(new[] { "b", "c" }, _requested);
+
+        // right of all partials, level with a and b
+        _model.SetViewport(250, 0, 100, 100);
+        CollectionAssert.AreEqual(new[] { "b", "c", "a" }, _requested);
+    }
+
+    [TestMethod]
+    public void ImagesAreKeptUntilTheyLeaveTheRenderArea()
+    {
+        AddColumn();
+        _model.SetViewport(0, 0, 400, 150);
+        _model.Fill(Rendered("a"));
+        _model.Fill(Rendered("b"));
+
+        // b is scrolled out of view but stays within one viewport height
+        _model.SetViewport(0, 210, 400, 100);
+        CollectionAssert.AreEqual(new object[] { "image-a" }, _images.Released);
+        CollectionAssert.AreEqual(new[] { "b" }, _model.RenderedResultIds.ToArray());
+        CollectionAssert.AreEqual(new[] { "a", "b", "c" }, _requested);
+
+        // c is rendered before it scrolls into view
+        _model.Fill(Rendered("c"));
+        CollectionAssert.AreEqual(new[] { "b", "c" }, _model.RenderedResultIds.ToArray());
+    }
+
+    [TestMethod]
+    public void ResultsArrivingOutsideTheRenderAreaAreReleasedWithoutConversion()
     {
         AddColumn();
         _model.SetViewport(0, 0, 400, 150);

@@ -38,10 +38,12 @@ internal class RenderPlaceholder(var result: RenderFinishedEventArgs, val bounds
  * The rendered partials of an engine, as a host displays them.
  *
  * The engine adds a placeholder for every partial once it is laid out. The bitmap of a partial is
- * rendered only while the partial intersects the viewport of the attached host, and it is
- * released again when the partial leaves the viewport or the host detaches. A host draws the
- * bitmaps from [forEachVisibleBitmap] at their content position, shifted by its scroll offsets,
- * and redraws when a listener of [addChangeListener] fires.
+ * rendered only while the partial intersects the render area of the attached host: its viewport
+ * extended by one viewport width to the left and right and one viewport height above and below,
+ * so partials are ready before they scroll into view. The bitmap is released again when the
+ * partial leaves that area or the host detaches. A host draws the bitmaps from
+ * [forEachVisibleBitmap] at their content position, shifted by its scroll offsets, and redraws
+ * when a listener of [addChangeListener] fires.
  *
  * All members are used on the main thread.
  * @since 1.10.0
@@ -132,7 +134,7 @@ public class RenderSurfaceModel internal constructor() {
         val placeholder = RenderPlaceholder(result, bounds)
         _placeholders.add(placeholder)
         _resultIdToPlaceholder[result.id] = placeholder
-        if (isInViewport(placeholder)) {
+        if (isInRenderArea(placeholder)) {
             request(placeholder)
         }
         notifyChanged()
@@ -141,7 +143,7 @@ public class RenderSurfaceModel internal constructor() {
     internal fun fill(result: RenderFinishedEventArgs) {
         val placeholder = _resultIdToPlaceholder[result.id]
         val image = result.renderResult
-        if (placeholder == null || !isInViewport(placeholder)) {
+        if (placeholder == null || !isInRenderArea(placeholder)) {
             if (image != null) {
                 releaseImage(image)
             }
@@ -181,8 +183,8 @@ public class RenderSurfaceModel internal constructor() {
     }
 
     /**
-     * Sets the visible part of the content (device pixels): requests the partials coming into
-     * view and releases the bitmaps of those leaving it.
+     * Sets the visible part of the content (device pixels): requests the partials coming into the
+     * render area and releases the bitmaps of those leaving it.
      */
     internal fun setViewport(left: Float, top: Float, width: Float, height: Float) {
         _hasViewport = true
@@ -193,7 +195,7 @@ public class RenderSurfaceModel internal constructor() {
 
         var changed = false
         for (p in _placeholders) {
-            if (isInViewport(p)) {
+            if (isInRenderArea(p)) {
                 request(p)
             } else if (p.state != RenderPlaceholder.STATE_LAYOUT_DONE) {
                 changed = changed || p.state == RenderPlaceholder.STATE_RENDER_DONE
@@ -214,8 +216,16 @@ public class RenderSurfaceModel internal constructor() {
         notifyChanged()
     }
 
-    private fun isInViewport(p: RenderPlaceholder): Boolean =
-        _hasViewport && p.bounds.intersects(_viewportLeft, _viewportTop, _viewportRight, _viewportBottom)
+    private fun isInRenderArea(p: RenderPlaceholder): Boolean {
+        val width = _viewportRight - _viewportLeft
+        val height = _viewportBottom - _viewportTop
+        return _hasViewport && p.bounds.intersects(
+            _viewportLeft - width,
+            _viewportTop - height,
+            _viewportRight + width,
+            _viewportBottom + height
+        )
+    }
 
     private fun request(p: RenderPlaceholder) {
         if (p.state == RenderPlaceholder.STATE_LAYOUT_DONE) {
