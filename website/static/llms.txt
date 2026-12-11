@@ -117,12 +117,12 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Vibrato and slide fine-tuning](https://alphatab.net/docs/features/play-sync/vibrato-and-slide-fine-tuning): Timing parameters for how the synth interprets vibrato and slide effects.
 - [SongBook mode](https://alphatab.net/docs/features/play-sync/songbook-mode): Songbook-specific bend and dip durations.
 - [Synthesizer](https://alphatab.net/docs/features/play-sync/synthesizer): How alphaTab makes sound with alphaSynth: SoundFont 2 and 3, GM/GS behaviour, effects, the bundled SoundFont, the synth pipeline.
-- [Custom SoundFonts](https://alphatab.net/docs/features/play-sync/custom-soundfonts): Swap in a different SF2 for different instruments, live demo.
+- [Custom SoundFonts](https://alphatab.net/docs/features/play-sync/custom-soundfonts): Swap in a different SF2 or SF3 SoundFont for different instruments, live demo.
 - [Combining multiple SoundFonts](https://alphatab.net/docs/features/play-sync/combining-multiple-soundfonts): Layered SoundFonts via `append`.
 - [Audio buffer size](https://alphatab.net/docs/features/play-sync/audio-buffer-size): Latency vs stability trade-off.
 - [Selecting an output device (Web)](https://alphatab.net/docs/features/play-sync/selecting-an-output-device): `enumerateOutputDevices` and `setOutputDevice` on the web platform.
 - [Web Audio and AudioWorklet](https://alphatab.net/docs/features/play-sync/web-audio-and-audioworklet): How alphaTab drives Web Audio in the browser, with AudioWorklet as the primary output and ScriptProcessor as the fallback.
-- [NAudio (.NET)](https://alphatab.net/docs/features/play-sync/naudio-net): On .NET, alphaTab routes synthesized samples through NAudio's DirectSound output, with device enumeration exposed via the standard API.
+- [NAudio (.NET)](https://alphatab.net/docs/features/play-sync/naudio-net): On .NET, alphaTab plays synthesized samples through NAudio: DirectSound in WPF and WinForms, WASAPI and ALSA in Avalonia, WASAPI in MAUI on Windows, with device selection and a hook for custom audio devices.
 - [AudioTrack (Android)](https://alphatab.net/docs/features/play-sync/audiotrack-android): On Android, alphaTab feeds synthesized samples into an AudioTrack via a background worker, with device selection through AudioManager.
 - [Backing-track audio](https://alphatab.net/docs/features/play-sync/backing-track-audio): Drive the alphaTab playback cursor from an embedded or external audio track instead of the synth.
 - [Video sync](https://alphatab.net/docs/features/play-sync/video-sync): Drive the alphaTab cursor from a YouTube iframe or an HTML5 video element via IExternalMediaHandler.

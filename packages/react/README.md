@@ -27,7 +27,7 @@ export function Score({ file }: { file: string }) {
             file={file}
             configureSettings={settings => {
                 settings.player.playerMode = PlayerMode.EnabledAutomatic;
-                settings.player.soundFont = '/soundfont/sonivox.sf2';
+                settings.player.soundFont = '/soundfont/sonivox.sf3';
             }}
             settings={{ display: { scale: 0.8 } }}>
             <Title />

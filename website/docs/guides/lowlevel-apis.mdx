@@ -838,7 +838,7 @@ new alphaTab.midi.MidiFileGenerator(score, settings, new alphaTab.midi.AlphaSynt
 const options = new alphaTab.synth.AudioExportOptions();
 options.sampleRate = 44100;
 const exporter = new alphaTab.synth.AlphaSynthAudioExporter(options);
-exporter.loadSoundFont(new Uint8Array(fs.readFileSync('node_modules/@coderline/alphatab/dist/soundfont/sonivox.sf2')));
+exporter.loadSoundFont(new Uint8Array(fs.readFileSync('node_modules/@coderline/alphatab/dist/soundfont/sonivox.sf3')));
 exporter.loadMidiFile(midiFile);
 
 const chunks = [];
