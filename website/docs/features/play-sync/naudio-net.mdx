@@ -242,7 +242,6 @@ internal sealed class MyAudioDevice : ISynthAudioDevice
 ```csharp
 using AlphaTab;
 using AlphaTab.Avalonia;
-using AlphaTab.Platform.CSharp;
 
 var engine = new AlphaTabApi(ControlDefaults.CreateSettings(),
     (sink, sampleRate) => new MyAudioDevice(sink, sampleRate));

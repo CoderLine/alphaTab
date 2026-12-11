@@ -101,7 +101,6 @@ Create injected engines on the UI thread: they post their results and events to 
 using System;
 using AlphaTab;
 using AlphaTab.Avalonia;
-using AlphaTab.Platform.CSharp;
 
 public sealed class SongViewModel : IDisposable
 {
@@ -121,7 +120,6 @@ public sealed class SongViewModel : IDisposable
 ```csharp
 using AlphaTab;
 using AlphaTab.Maui;
-using AlphaTab.Platform.CSharp;
 
 public sealed class SongViewModel : IDisposable
 {
@@ -140,13 +138,19 @@ public sealed class SongViewModel : IDisposable
 
 ```csharp
 using AlphaTab;
-using AlphaTab.Platform.CSharp;
 using WpfAlphaTab = AlphaTab.Wpf.AlphaTab;
 
 public sealed class SongViewModel : IDisposable
 {
-    public AlphaTabApiBase<WpfAlphaTab> Engine { get; } =
-        WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+    public SongViewModel()
+    {
+        Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+        State = Engine.GetState();
+    }
+
+    public AlphaTabApiBase<WpfAlphaTab> Engine { get; }
+
+    public AlphaTabState State { get; }
 
     public void Dispose() => Engine.Destroy();
 }
@@ -156,20 +160,26 @@ public sealed class SongViewModel : IDisposable
 <alphaTab:AlphaTab Api="{Binding Engine}" />
 ```
 
-`CreateApi` throws on a thread that is not a UI (STA) thread.
+`CreateApi` throws on a thread that is not a UI (STA) thread. `GetState()` returns the state of the engine, see [State and commands](#state-and-commands).
 
 </TabItem>
 <TabItem value="winforms" label="WinForms">
 
 ```csharp
 using AlphaTab;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.WinForms;
 
 public sealed class SongPresenter : IDisposable
 {
-    public AlphaTabApiBase<AlphaTabControl> Engine { get; } =
-        AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
+    public SongPresenter()
+    {
+        Engine = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
+        State = Engine.GetState();
+    }
+
+    public AlphaTabApiBase<AlphaTabControl> Engine { get; }
+
+    public AlphaTabState State { get; }
 
     public void Dispose() => Engine.Destroy();
 }
@@ -179,7 +189,7 @@ public sealed class SongPresenter : IDisposable
 var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine };
 ```
 
-`CreateApi` throws on a thread that is not a UI (STA) thread.
+`CreateApi` throws on a thread that is not a UI (STA) thread. `GetState()` returns the state of the engine, see [State and commands](#state-and-commands).
 
 </TabItem>
 </Tabs>
@@ -192,8 +202,9 @@ var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine 
 
 - a new source loads it; setting an equal source again does nothing;
 - a change of `TrackSelection` alone renders the displayed score again with the new tracks, also a score the app loaded through the engine;
-- `null` keeps the displayed score, so code can load scores through the engine as well;
-- while a source loads, the selection current when the load completes is rendered.
+- `null` keeps the displayed score and the source applied last, so code can load scores through the engine as well;
+- while a source loads, the selection current when the load completes is rendered;
+- both are applied at the end of the UI turn: setting `Source` and `TrackSelection` one after another, in any order, loads or renders once.
 
 | Source | Loads |
 |---|---|
@@ -204,7 +215,7 @@ var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine 
 | `AlphaTabSource.Score(score)` | A `Score` the app loaded or built itself, compared by identity. |
 | `AlphaTabSource.Tex(tex)` | alphaTex, parsed on the UI thread. |
 
-`TrackSelection.First` (the default), `TrackSelection.All` and `TrackSelection.Indexes(0, 2)` select the tracks; indexes outside the score are ignored. In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`. Errors of loading go to the `Error` event of the engine and to `State.Error`; they are not thrown.
+`TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(0, 2)` and `TrackSelection.Of(tracks)` select the tracks; indexes outside the score are ignored. `Of` takes tracks of `Score.Tracks`, for example the selection of a list, and selects their indexes. Selections are compared by value. In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`. Errors of loading go to the `Error` event of the engine and to `State.Error`; they are not thrown.
 
 <Tabs groupId="dotnet-host" queryString>
 <TabItem value="avalonia" label="Avalonia">
@@ -249,14 +260,13 @@ The settings an engine starts with come from `ControlDefaults.CreateSettings()` 
 
 ```csharp
 using AlphaTab;
-using AlphaTab.Platform.CSharp;
 
 var settings = ControlDefaults.CreateSettings();
 settings.Display.LayoutMode = LayoutMode.Horizontal;
 settings.Player.ScrollMode = ScrollMode.Continuous;
 ```
 
-The controls draw images of the Skia engine, the default. The WPF and WinForms controls also draw the images of the GDI+ engine (`"gdi"`) and reject the SVG engine (`"svg"`) with a `NotSupportedException`; the Avalonia and MAUI controls draw Skia images only. The [Settings reference](/docs/reference/settings) documents every option.
+The controls draw images of the Skia engine, the default; the WPF and WinForms controls also draw the images of the GDI+ engine (`"gdi"`). Every control rejects the SVG engine (`"svg"`): settings with it throw a `NotSupportedException` when a control or `CreateApi` gets them, and switching to it later through `UpdateSettings` reports an error through the `Error` event. The [Settings reference](/docs/reference/settings) documents every option.
 
 ## State and commands
 
@@ -296,17 +306,19 @@ The engine and the view both expose the state, `Engine.State` and `AlphaTabView.
 </TabItem>
 <TabItem value="wpf" label="WPF">
 
-The control exposes the state of the displayed engine as the read-only dependency property `State`:
+`Engine.GetState()` returns the state of an engine from `CreateApi`, which a view model exposes for its views (see [Engine ownership](#engine-ownership)):
 
 ```xml
-<Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand, ElementName=Score}" />
-<TextBlock Text="{Binding State.Score.Title, ElementName=Score}" />
+<Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
+<TextBlock Text="{Binding State.Score.Title}" />
 ```
+
+The control also exposes the state of the displayed engine as the read-only dependency property `State`, the same object, `null` while it displays no engine.
 
 </TabItem>
 <TabItem value="winforms" label="WinForms">
 
-The control exposes the state of the displayed engine as `State`. Buttons take its commands, other controls bind to its properties:
+The control exposes the state of the displayed engine as `State`; for an engine from `CreateApi`, `Engine.GetState()` returns the same object. Buttons take its commands, other controls bind to its properties:
 
 ```csharp
 playPause.Command = score.State.PlayPauseCommand;

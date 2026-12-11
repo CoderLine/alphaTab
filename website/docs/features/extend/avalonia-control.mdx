@@ -64,7 +64,7 @@ Include the theme in `App.axaml`. It sets the cursor and selection colors for th
 </Window>
 ```
 
-`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score. In XAML, `Source` is a URI: `avares:`, `file:` or `http(s):`, or a path relative to the app such as `Assets/song.gp`, which names an `AvaloniaResource` of the entry assembly. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
+`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score and the source applied last. Properties set together, as in XAML, reach the engine as one combination. In XAML, `Source` is a URI: `avares:`, `file:` or `http(s):`, or a path relative to the app such as `Assets/song.gp`, which names an `AvaloniaResource` of the entry assembly. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
 
 ## In a view model
 
@@ -74,7 +74,6 @@ Keep the engine in the view model when the score must survive navigation, or whe
 using System;
 using AlphaTab;
 using AlphaTab.Avalonia;
-using AlphaTab.Platform.CSharp;
 
 namespace ScoreViewer;
 
@@ -158,7 +157,6 @@ On macOS, the control renders, and the player runs without sound and reports an 
 using AlphaTab;
 using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Avalonia;
-using AlphaTab.Platform.CSharp;
 
 var engine = new AlphaTabApi(ControlDefaults.CreateSettings(),
     (SpscAudioSink sink, int sampleRate) => new CoreAudioSynthDevice(sink, sampleRate));
@@ -168,11 +166,11 @@ var engine = new AlphaTabApi(ControlDefaults.CreateSettings(),
 
 ## Scrolling, input and colors
 
-The score sits in a `ScrollViewer` and scrolls in both directions. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says; the mouse wheel or a drag of a scrollbar stops a running scroll animation. Only the parts of the score in the viewport are rendered and kept in memory.
+The score sits in a `ScrollViewer` and scrolls in both directions. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says; the mouse wheel or a drag of a scrollbar stops a running scroll animation. Only the parts of the score in and around the viewport, up to one viewport size beyond each edge, are rendered and kept in memory, so parts scrolled into view are ready.
 
 A click seeks to the clicked beat and a drag selects a playback range, depending on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). The engine events [`beatMouseDown`](/docs/reference/api/beatmousedown) and [`noteMouseDown`](/docs/reference/api/notemousedown) report the clicked beat and note; notes are found only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds). Screen readers see the view as a document named after the title and artist of the score.
 
-`BarCursorBrush`, `BeatCursorBrush` and `SelectionBrush` color the cursors and the selection, which are drawn below the notation; `Background` and `Padding` apply to the score area. The theme sets them from the resources `AlphaTabBarCursorBrush`, `AlphaTabBeatCursorBrush`, `AlphaTabSelectionBrush` and `AlphaTabBackgroundBrush`, per theme variant. The notation itself takes its colors from [`display.resources`](/docs/reference/settings/display/resources), so in the dark variant the theme keeps a white background behind the score. A custom `ControlTheme` must contain a `ScrollViewer` named `PART_ScrollViewer` with an `AlphaTabSurfacePresenter` named `PART_Surface`.
+`BarCursorBrush`, `BeatCursorBrush` and `SelectionBrush` color the cursors and the selection, which are drawn below the notation; `Background` applies to the score area, and the score is laid out between the `Padding`. The theme sets them from the resources `AlphaTabBarCursorBrush`, `AlphaTabBeatCursorBrush`, `AlphaTabSelectionBrush` and `AlphaTabBackgroundBrush`, per theme variant. The notation itself takes its colors from [`display.resources`](/docs/reference/settings/display/resources), so in the dark variant the theme keeps a white background behind the score. A custom `ControlTheme` must contain a `ScrollViewer` named `PART_ScrollViewer` with an `AlphaTabSurfacePresenter` named `PART_Surface`.
 
 The view renders at the scaling of its window and renders again when the window moves to a monitor with a different scaling. alphaTab keeps one display scale per process: two windows on monitors with different scaling at the same time share the scale of the last one that changed.
 

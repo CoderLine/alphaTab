@@ -49,10 +49,10 @@ A facade can also return a player of its own that implements [`IAlphaSynth`](/do
 
 On .NET, `AlphaTab.Platform.CSharp.HostedUiFacade<TSettings>` implements the whole contract for hosts that draw images. The Avalonia, MAUI, WPF and WinForms controls are built on it. The engine keeps its view state in two models, and the host draws them:
 
-- `Surface.RenderSurface` holds the rendered parts of the score that are in the viewport. `ForEachVisibleImage` calls back with each image and its position in device pixels; `ContentWidth` and `ContentHeight` are the size of the scrollable area.
+- `Surface.RenderSurface` holds the rendered parts of the score in and around the viewport, up to one viewport size beyond each edge. `ForEachVisibleImage` calls back with each image and its position in device pixels; `ContentWidth` and `ContentHeight` are the size of the scrollable area.
 - `Surface.Cursors` holds the bar cursor, the beat cursor with the start, target and duration of its animation, and the rectangles of the selection.
 
-The host converts the rendered parts into its own images through an `IRenderImageAdapter`, and implements `IScrollPort` for its scrollable viewport. It calls `Surface.Attach(port, scale)` when it is shown, `Surface.Detach(port)` when it goes away, `Surface.ViewportChanged()` while it scrolls or resizes, and `Surface.PointerDown`, `PointerMove` and `PointerUp` for input. The engine outlives the host: while no host is attached it keeps playing and keeps its layout, and the next host shows the score without loading it again. The facade also provides `State` for data binding and `ApplySource` for declarative `Source` and `TrackSelection` properties.
+The host converts the rendered parts into its own images through an `IRenderImageAdapter`, and implements `IScrollPort` for its scrollable viewport. It calls `Surface.Attach(port, scale)` when it is shown, `Surface.Detach(port)` when it goes away, `Surface.ViewportChanged()` while it scrolls or resizes, and `Surface.PointerDown`, `PointerMove` and `PointerUp` for input. The engine outlives the host: while no host is attached it keeps playing and keeps its layout, and the next host shows the score without loading it again. The facade also provides `State` for data binding, which `engine.GetState()` returns as well, and `ApplySource` for declarative `Source` and `TrackSelection` properties: it applies the source and the tracks of one UI turn together once the turn ends.
 
 ```csharp
 using System;
@@ -153,6 +153,8 @@ public sealed class MyScoreView : IScrollPort
 ```
 
 ```csharp
+using AlphaTab;
+
 var facade = new MyHostUiFacade();
 var engine = new AlphaTabApiBase<Settings>(facade, ControlDefaults.CreateSettings());
 var view = new MyScoreView(facade);

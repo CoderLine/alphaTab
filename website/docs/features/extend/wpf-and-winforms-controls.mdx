@@ -53,25 +53,31 @@ dotnet add package AlphaTab.Windows
 </Window>
 ```
 
-`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score. In XAML, `Source` is a URI: `pack:`, `file:` or `http(s):`, or a path relative to the app, which names an application resource (`Resource` item) or else a file in the directory of the app. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
+`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score and the source applied last. The control applies both at the end of the UI turn, so setting them one after another, in any order, loads or renders once. In XAML, `Source` is a URI: `pack:`, `file:` or `http(s):`, or a path relative to the app, which names an application resource (`Resource` item) or else a file in the directory of the app. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
 
 The `Tracks` property stays available: setting it renders the given tracks of their score, and after every render the control writes the rendered tracks back. Its bindings are one-way by default, so a binding to a read-only view-model property keeps working.
 
 ### In a view model
 
-Keep the engine in the view model when the score must survive navigation, or when the view model drives playback. `CreateApi` creates an engine for the control; call it on the UI thread:
+Keep the engine in the view model when the score must survive navigation, or when the view model drives playback. `CreateApi` creates an engine for the control; call it on the UI thread. `GetState()` returns the `AlphaTabState` of the engine, the same object as the `State` of every control that displays it, so the view binds the commands through the view model:
 
 ```csharp
 using AlphaTab;
-using AlphaTab.Platform.CSharp;
 using WpfAlphaTab = AlphaTab.Wpf.AlphaTab;
 
 namespace ScoreViewer;
 
 public sealed class SongViewModel : IDisposable
 {
-    public AlphaTabApiBase<WpfAlphaTab> Engine { get; } =
-        WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+    public SongViewModel()
+    {
+        Engine = WpfAlphaTab.CreateApi(ControlDefaults.CreateSettings());
+        State = Engine.GetState();
+    }
+
+    public AlphaTabApiBase<WpfAlphaTab> Engine { get; }
+
+    public AlphaTabState State { get; }
 
     public AlphaTabSource Source { get; } = new AlphaTabSource.Asset("song.gp");
 
@@ -88,12 +94,11 @@ public sealed class SongViewModel : IDisposable
              xmlns:alphaTab="clr-namespace:AlphaTab.Wpf;assembly=AlphaTab.Windows">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-            <Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand, ElementName=Score}" />
-            <Button Content="Stop" Command="{Binding State.StopCommand, ElementName=Score}" />
-            <TextBlock Text="{Binding State.Score.Title, ElementName=Score}" />
+            <Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
+            <Button Content="Stop" Command="{Binding State.StopCommand}" />
+            <TextBlock Text="{Binding State.Score.Title}" />
         </StackPanel>
-        <alphaTab:AlphaTab x:Name="Score"
-                           Api="{Binding Engine}"
+        <alphaTab:AlphaTab Api="{Binding Engine}"
                            Source="{Binding Source}"
                            TrackSelection="all" />
     </DockPanel>
@@ -147,13 +152,12 @@ public sealed class MainForm : Form
 
 ### With a presenter and data binding
 
-`SourceChanged`, `TrackSelectionChanged`, `TracksChanged` and `ApiChanged` let WinForms `Binding` follow the properties of the control, in both directions. `CreateApi` creates an engine for the control; call it on the UI thread:
+`SourceChanged`, `TrackSelectionChanged`, `TracksChanged` and `ApiChanged` let WinForms `Binding` follow the properties of the control, in both directions. `CreateApi` creates an engine for the control; call it on the UI thread. `GetState()` gives the presenter the state of the engine with its commands:
 
 ```csharp
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using AlphaTab;
-using AlphaTab.Platform.CSharp;
 using AlphaTab.WinForms;
 
 namespace ScoreViewer;
@@ -162,8 +166,15 @@ public sealed class SongPresenter : INotifyPropertyChanged, IDisposable
 {
     private AlphaTabSource? _source;
 
-    public AlphaTabApiBase<AlphaTabControl> Engine { get; } =
-        AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
+    public SongPresenter()
+    {
+        Engine = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
+        State = Engine.GetState();
+    }
+
+    public AlphaTabApiBase<AlphaTabControl> Engine { get; }
+
+    public AlphaTabState State { get; }
 
     public AlphaTabSource? Source
     {
@@ -206,7 +217,7 @@ public sealed class SongForm : Form
         {
             Dock = DockStyle.Top,
             Text = "Play / Pause",
-            Command = score.State.PlayPauseCommand
+            Command = _presenter.State.PlayPauseCommand
         };
 
         Controls.Add(score);
@@ -242,7 +253,7 @@ score.Api.UpdateSettings(s =>
 
 Assigning a new object to `Settings` applies it and renders again. Changing single properties of `Settings` and then calling `Api.UpdateSettings()` and `Api.Render()` still works. `CreateApi(settings)` uses the settings it gets as they are.
 
-The controls draw the images of the Skia engine (the default) and of the GDI+ engine (`"gdi"`). They reject the SVG engine (`"svg"`): the `Settings` property and `CreateApi` throw a `NotSupportedException` for such settings, and switching to it through `UpdateSettings` reports an error through the `Error` event.
+The controls draw the images of the Skia engine (the default) and of the GDI+ engine (`"gdi"`). Like every alphaTab control, they reject the SVG engine (`"svg"`): the `Settings` property and `CreateApi` throw a `NotSupportedException` for such settings, and switching to it through `UpdateSettings` reports an error through the `Error` event.
 
 ## Playback and state
 
@@ -267,7 +278,7 @@ In [`PlayerMode.EnabledBackingTrack`](/docs/features/play-sync/backing-track-aud
 
 ## Scrolling, input and colors
 
-The score scrolls horizontally and vertically. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says; scrolling by the user stops a running scroll animation. Only the parts of the score in the viewport are rendered and kept in memory.
+The score scrolls horizontally and vertically. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says; scrolling by the user stops a running scroll animation. Only the parts of the score in and around the viewport, up to one viewport size beyond each edge, are rendered and kept in memory, so parts scrolled into view are ready.
 
 A click seeks to the clicked beat and a drag selects a playback range, depending on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). The engine events [`beatMouseDown`](/docs/reference/api/beatmousedown) and [`noteMouseDown`](/docs/reference/api/notemousedown) report the clicked beat and note; notes are found only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds).
 

@@ -72,7 +72,7 @@ public static class MauiProgram
 </ContentPage>
 ```
 
-`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score. Properties set together, as in XAML, reach the engine as one combination.
+`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score and the source applied last. Properties set together, as in XAML, reach the engine as one combination.
 
 In XAML, `Source` is a URI. A relative path such as `song.gp` names a file of the app package (`Resources/Raw`, build action `MauiAsset`). `file:` and `http(s):` work on both platforms; on Android, `content:` URIs (for example from the file picker), `android.resource:` and `file:///android_asset/` work as well. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
 
@@ -84,7 +84,6 @@ Keep the engine in the view model when the score must survive navigation, or whe
 using System.Windows.Input;
 using AlphaTab;
 using AlphaTab.Maui;
-using AlphaTab.Platform.CSharp;
 
 namespace ScoreViewer;
 
@@ -177,7 +176,7 @@ On Android, the engine holds the audio focus while it plays. It pauses when anot
 
 ## Scrolling, input and colors
 
-The score scrolls horizontally and vertically at once. On Android, it flings and cooperates with nested scrolling parents; on Windows, it scrolls with the mouse wheel, the scrollbars, touch and the arrow and page keys. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says, and scrolling by the user stops a running scroll animation. Only the parts of the score in the viewport are rendered and kept in memory.
+The score scrolls horizontally and vertically at once. On Android, it flings and cooperates with nested scrolling parents; on Windows, it scrolls with the mouse wheel, the scrollbars, touch and the arrow and page keys. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says, and scrolling by the user stops a running scroll animation. Only the parts of the score in and around the viewport, up to one viewport size beyond each edge, are rendered and kept in memory, so parts scrolled into view are ready.
 
 A tap or click seeks to the beat. A long press followed by a drag, with touch or a pen, or a drag with the mouse selects a playback range. Both depend on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). The view raises `BeatClicked` and `NoteClicked` for a tap or click, not for the long press that starts a selection; notes are found only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds).
 
