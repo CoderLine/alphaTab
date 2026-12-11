@@ -70,8 +70,9 @@ import kotlinx.coroutines.launch
  * [source] and [tracks] are reactive: a new [source] loads it, a change of [tracks] alone
  * re-renders the displayed score with the new tracks (also a score the app loaded through
  * `state.api`), and passing equal values again does nothing, also after a configuration change.
- * Removing the source keeps the displayed score. Apps that load scores through `state.api`
- * themselves pass no [source].
+ * `null` keeps the displayed score and the source passed last, so passing that source again
+ * later loads nothing. Apps that load scores through `state.api` themselves pass no
+ * [source].
  *
  * Show a state in one [AlphaTab] at a time: a second one displaying the same state takes it over.
  *
@@ -122,7 +123,7 @@ public fun AlphaTab(
         surface.attach(scroller, density.density)
         onDispose {
             if (scroller.detach(host)) {
-                surface.detach()
+                surface.detach(scroller)
             }
         }
     }

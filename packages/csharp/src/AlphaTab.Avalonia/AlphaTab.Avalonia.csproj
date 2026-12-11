@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>AlphaTab.Avalonia</RootNamespace>
+        <AssemblyName>AlphaTab.Avalonia</AssemblyName>
+        <PackageId>AlphaTab.Avalonia</PackageId>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageTags>$(PackageTags);avalonia</PackageTags>
+        <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <NoWarn>$(NoWarn);NU5105</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlphaTab\AlphaTab.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\" />
+        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf3" Link="default.sf3" LogicalName="AlphaTab.Avalonia.default.sf3" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="12.2.1" />
+        <PackageReference Include="NAudio.Core" Version="3.3.0" />
+        <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+        <PackageReference Include="NAudio.Alsa" Version="3.3.0" />
+        <PackageReference Include="AlphaSkia.Native.Windows" Version="4.0.157" />
+        <PackageReference Include="AlphaSkia.Native.Linux" Version="4.0.157" />
+        <PackageReference Include="AlphaSkia.Native.MacOs" Version="4.0.157" />
+    </ItemGroup>
+
+</Project>

@@ -88,8 +88,10 @@ export class VorbisResidue {
         const classbook = codebooks[this._classbookIdx];
         const dim = classbook.dimensions;
 
-        const actualEnd = this._end < halfN ? this._end : halfN;
-        const begin = this._begin;
+        // Type 2 limits and partitions apply to the interleaved vector of all channels.
+        const actualSize = this._type === 2 ? halfN * channels : halfN;
+        const actualEnd = this._end < actualSize ? this._end : actualSize;
+        const begin = this._begin < actualSize ? this._begin : actualSize;
         if (begin >= actualEnd) {
             return;
         }
@@ -123,10 +125,10 @@ export class VorbisResidue {
                 classbook,
                 dim,
                 1,
-                partitions * channels,
-                begin * channels,
-                actualEnd * channels,
-                this._partitionSize * channels,
+                partitions,
+                begin,
+                actualEnd,
+                this._partitionSize,
                 dnd,
                 combinedOut
             );

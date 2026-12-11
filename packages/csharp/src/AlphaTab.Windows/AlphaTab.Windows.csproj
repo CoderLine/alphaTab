@@ -13,7 +13,7 @@
         <NoWarn>$(NoWarn);NU5105;618</NoWarn>
         <Nullable>enable</Nullable>
         <Features>nullablePublicOnly</Features>
-        <LangVersion>8</LangVersion>
+        <LangVersion>10</LangVersion>
         <EnableWindowsTargeting>true</EnableWindowsTargeting>
     </PropertyGroup>
 
@@ -22,8 +22,13 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Compile Include="..\Shared\Audio\NAudioSynthAudioProvider.cs" Link="AlphaSynth\Platform\NAudioSynthAudioProvider.cs" />
+      <Compile Include="..\Shared\Audio\BackingTrackReaders.cs" Link="AlphaSynth\Platform\BackingTrackReaders.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
 		    <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\"/>
-        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf2" Link="default.sf2" />
+        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf3" Link="default.sf3" />
     </ItemGroup>
 
     <ItemGroup>

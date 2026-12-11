@@ -60,7 +60,7 @@ fun ScoreScreen() {
 
 * a new `source` loads it; passing an equal source again does nothing, also after a rotation;
 * a change of `tracks` alone re-renders the displayed score with the new tracks, also a score the app loaded through `state.api`;
-* removing the source (`null`) keeps the displayed score.
+* `null` keeps the displayed score and the source passed last: an `AlphaTab` composed again for a state, which passes `null` until the app has its source again (e.g. from a flow collected with an initial `null`), loads nothing when that source arrives.
 
 | Source | Loads |
 |---|---|
@@ -158,7 +158,7 @@ AlphaTab(
 )
 ```
 
-`AlphaTabDefaults.colors()` uses alphaTab's default colors for the bar cursor, the beat cursor and the selection; pass theme colors to match the app.
+`contentPadding` is space around the score inside the scrollable area: it scrolls with the score, and the score is laid out for the width between the padding. `AlphaTabDefaults.colors()` uses alphaTab's default colors for the bar cursor, the beat cursor and the selection; pass theme colors to match the app.
 
 ## Where to look next
 

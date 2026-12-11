@@ -65,8 +65,13 @@ internal class AndroidUiFacade<TSettings>(
     /** The dispatcher reading and parsing the data of `load` and `loadSoundFont`. */
     internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 
-    /** Counts score loads; a finished load only applies if no later one started. */
+    /** Counts the loads; a finished load only applies if no later one started. */
     private var _loadId = 0
+    private var _pendingLoad: Job? = null
+
+    /** Whether a load read on the [ioDispatcher] is still running. */
+    internal val isLoadPending: Boolean
+        get() = _pendingLoad != null
 
     private var _restorableSource: String? = null
     private var _restorableScore: Score? = null
@@ -106,6 +111,8 @@ internal class AndroidUiFacade<TSettings>(
     override fun initialize(api: AlphaTabApiBase<TSettings>, settings: TSettings) {
         this.api = api
         api.settings = settingsOf(settings)
+        // A score displayed by any means (tex, renderScore, a load) supersedes a pending load.
+        api.scoreLoaded.on { cancelPendingLoad() }
         surface.renderSurface.requestRender = {
             api.renderer.renderResult(it)
         }
@@ -126,8 +133,8 @@ internal class AndroidUiFacade<TSettings>(
     }
 
     /** @see AlphaTabSurface.detach */
-    internal fun detach() {
-        surface.detach()
+    internal fun detach(port: ScrollPort) {
+        surface.detach(port)
     }
 
     /**
@@ -164,7 +171,7 @@ internal class AndroidUiFacade<TSettings>(
     }
 
     private fun openDefaultSoundFont(): InputStream {
-        return _appContext.assets.open("sonivox.sf2")
+        return _appContext.assets.open("sonivox.sf3")
     }
 
     /**
@@ -205,7 +212,7 @@ internal class AndroidUiFacade<TSettings>(
         _isDestroyed = true
         _scope.cancel()
         _audioFocus.release()
-        surface.detach()
+        surface.detachAny()
         surface.renderSurface.clear()
         surface.cursors.hide()
         _restorableScore = null
@@ -372,12 +379,19 @@ internal class AndroidUiFacade<TSettings>(
         }
     }
 
+    /**
+     * Loads a score from [data]: a [Score], bytes, an input stream, a [android.net.Uri] or a URI
+     * string. Everything but a [Score] is read and parsed on the [ioDispatcher], and [success] or
+     * [error] is posted to the main thread. Every load, and every score displayed otherwise,
+     * supersedes a pending load: it is cancelled and its result is dropped.
+     */
     override fun load(
         data: Any?,
         success: (arg1: Score) -> Unit,
         error: (arg1: Error) -> Unit
     ): Boolean {
         if (data is Score) {
+            cancelPendingLoad()
             success(data)
             return true
         }
@@ -385,30 +399,41 @@ internal class AndroidUiFacade<TSettings>(
         val read = AndroidDataSource.reader(_appContext, data) ?: return false
         val source = if (AndroidDataSource.isDeferred(data)) data.toString() else null
         val settings = api.settings
-        val loadId = ++_loadId
-        _scope.launch(ioDispatcher) {
+        cancelPendingLoad()
+        val loadId = _loadId
+        fun complete(apply: () -> Unit) {
+            postToUIThread {
+                if (!_isDestroyed && loadId == _loadId) {
+                    _pendingLoad = null
+                    apply()
+                }
+            }
+        }
+        _pendingLoad = _scope.launch(ioDispatcher) {
             val score = try {
                 ScoreLoader.loadScoreFromBytes(read(), settings)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                postToUIThread {
-                    if (!_isDestroyed && loadId == _loadId) {
-                        error(e)
-                    }
-                }
+                complete { error(e) }
                 return@launch
             }
-            postToUIThread {
-                if (!_isDestroyed && loadId == _loadId) {
-                    if (source != null) {
-                        rememberSource(source, score)
-                    }
-                    success(score)
+            complete {
+                if (source != null) {
+                    rememberSource(source, score)
                 }
+                success(score)
             }
         }
         return true
+    }
+
+    /** Cancels a pending load and drops its result; later loads are not affected. */
+    private fun cancelPendingLoad() {
+        _loadId++
+        val pending = _pendingLoad ?: return
+        _pendingLoad = null
+        pending.cancel()
     }
 
     override fun loadSoundFont(data: Any?, append: Boolean): Boolean {

@@ -22,7 +22,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="..\AlphaTab.Windows\AlphaSynth\Platform\NAudioSynthAudioProvider.cs" Link="AlphaSynth\Platform\NAudio\NAudioSynthAudioProvider.cs" />
+        <Compile Include="..\Shared\Audio\NAudioSynthAudioProvider.cs" Link="AlphaSynth\Platform\NAudio\NAudioSynthAudioProvider.cs" />
     </ItemGroup>
 
     <ItemGroup>

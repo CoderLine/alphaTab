@@ -58,14 +58,15 @@ public class AlphaTabSurface internal constructor(
         get() = _port != null
 
     /**
-     * Attaches the host owning [port]. [density] is the display density of the host
-     * (`DisplayMetrics.density`); the score is re-rendered when it differs from the density of the
-     * last render.
+     * Attaches the host owning [port], taking the engine from a previously attached host.
+     * [density] is the display density of the host (`DisplayMetrics.density`); the score is
+     * re-rendered when it differs from the density of the last render. Attaching the attached port
+     * again applies a new density.
      */
     public fun attach(port: ScrollPort, density: Float) {
         val previous = _port
         if (previous != null && previous !== port) {
-            detach()
+            detach(previous)
         }
         _port = port
         val factor = density.toDouble()
@@ -79,12 +80,22 @@ public class AlphaTabSurface internal constructor(
         viewportChanged()
     }
 
-    /** Detaches the current host and releases the bitmaps drawn by it. */
-    public fun detach() {
-        val port = _port ?: return
+    /**
+     * Detaches the host owning [port] and releases the bitmaps drawn by it. Does nothing when
+     * another host took the engine in the meantime.
+     */
+    public fun detach(port: ScrollPort) {
+        if (_port == null || _port !== port) {
+            return
+        }
         port.stopScrolling()
         _port = null
         renderSurface.clearViewport()
+    }
+
+    /** Detaches whichever host is attached. */
+    internal fun detachAny() {
+        _port?.let { detach(it) }
     }
 
     /** Tells the engine that the viewport size or the scroll offsets of the attached host changed. */

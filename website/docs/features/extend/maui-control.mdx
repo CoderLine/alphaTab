@@ -1,0 +1,196 @@
+---
+title: ".NET MAUI control"
+description: "Embed in .NET MAUI apps on Android and Windows with AlphaTabView."
+sidebar_custom_props:
+  feature_chapter: hosting
+  feature_order: 17
+  feature_platforms: [net]
+keywords:
+  - alphaTab
+  - .NET MAUI
+  - MAUI
+  - AlphaTabView
+  - Android
+  - Windows
+  - C#
+  - MVVM
+---
+
+import { AlphaTab } from '@site/src/components/AlphaTab';
+import * as Riffs from '@site/src/tex-riffs';
+
+`AlphaTab.Maui` is the .NET MAUI control of alphaTab for Android and Windows. `AlphaTabView` displays an engine, `AlphaTab.Maui.AlphaTabApi`, which a view model can own. The engine is the same one the web, Android and the other .NET controls use: every score format, every setting and every event is available through `Api`.
+
+<AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
+
+Rendered here on the Web backend. In a MAUI app, `AlphaTabView` shows the same output through Skia on both platforms.
+
+## Install
+
+The package targets `net11.0-android` (Android 8.0, API 26, and later) and `net11.0-windows10.0.19041.0` (Windows 10 1809 and later, packaged and unpackaged apps). It brings the native Skia library of each platform and, for Windows, NAudio 3 for the WASAPI device of `AlphaTab`. iOS and Mac Catalyst are not supported.
+
+```bash
+dotnet add package AlphaTab.Maui
+```
+
+Register the handler of the control in `MauiProgram.cs`:
+
+```csharp
+using AlphaTab.Maui;
+
+namespace ScoreViewer;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .UseAlphaTab();
+        return builder.Build();
+    }
+}
+```
+
+## Show a score
+
+```xml
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:alphaTab="clr-namespace:AlphaTab.Maui;assembly=AlphaTab.Maui"
+             x:Class="ScoreViewer.MainPage">
+    <Grid RowDefinitions="Auto,*">
+        <Button Text="Play / Pause"
+                Command="{Binding State.PlayPauseCommand, Source={x:Reference Score}, x:DataType=alphaTab:AlphaTabView}" />
+        <alphaTab:AlphaTabView x:Name="Score"
+                               Grid.Row="1"
+                               Source="song.gp"
+                               TrackSelection="all" />
+    </Grid>
+</ContentPage>
+```
+
+`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score and the source applied last. Properties set together, as in XAML, reach the engine as one combination.
+
+In XAML, `Source` is a URI. A relative path such as `song.gp` names a file of the app package (`Resources/Raw`, build action `MauiAsset`). `file:` and `http(s):` work on both platforms; on Android, `content:` URIs (for example from the file picker), `android.resource:` and `file:///android_asset/` work as well. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
+
+## In a view model
+
+Keep the engine in the view model when the score must survive navigation, or when the view model drives playback. Create it on the UI thread and destroy it when the view model ends:
+
+```csharp
+using System.Windows.Input;
+using AlphaTab;
+using AlphaTab.Maui;
+
+namespace ScoreViewer;
+
+public sealed class SongViewModel : IDisposable
+{
+    public SongViewModel()
+    {
+        ZoomInCommand = new Command(() => Engine.UpdateSettings(s => s.Display.Scale += 0.1));
+    }
+
+    public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
+
+    public AlphaTabSource Source { get; } = new AlphaTabSource.Asset("song.gp");
+
+    public ICommand ZoomInCommand { get; }
+
+    public void Dispose() => Engine.Destroy();
+}
+```
+
+```xml
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:alphaTab="clr-namespace:AlphaTab.Maui;assembly=AlphaTab.Maui"
+             xmlns:local="clr-namespace:ScoreViewer"
+             x:Class="ScoreViewer.SongPage"
+             x:DataType="local:SongViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <HorizontalStackLayout Spacing="8">
+            <Button Text="Play / Pause" Command="{Binding Engine.State.PlayPauseCommand}" />
+            <Button Text="Stop" Command="{Binding Engine.State.StopCommand}" />
+            <Button Text="Zoom in" Command="{Binding ZoomInCommand}" />
+            <Label VerticalOptions="Center" Text="{Binding Engine.State.Score.Title}" />
+        </HorizontalStackLayout>
+        <alphaTab:AlphaTabView Grid.Row="1"
+                               Api="{Binding Engine}"
+                               Source="{Binding Source}"
+                               TrackSelection="all"
+                               BeatCursorColor="{AppThemeBinding Light=#BF4040FF, Dark=#BF8080FF}" />
+    </Grid>
+</ContentPage>
+```
+
+## Settings
+
+A view without an engine creates one with its `Settings` property, which defaults to `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by tap or click, and playback range selection. Change settings later with `UpdateSettings`, which applies them and renders once:
+
+```csharp
+view.Api!.UpdateSettings(s =>
+{
+    s.Display.LayoutMode = LayoutMode.Horizontal;
+    s.Display.Scale = 0.8;
+});
+```
+
+`new AlphaTabApi(settings)` uses the settings it gets as they are. The view draws the images of the Skia engine, the default; other render engines show nothing. The MAUI namespaces contain a `ScrollMode` type of their own: write `AlphaTab.ScrollMode` for [`player.scrollMode`](/docs/reference/settings/player/scrollmode) in files with the implicit MAUI usings.
+
+## Playback and state
+
+`State` (on the engine and on the view) is an `AlphaTabState` with `Score`, `PlayerState`, `IsReadyForPlayback`, `Position` and `Error`, which raise `PropertyChanged` on the UI thread, and `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand`, which can execute once the SoundFont and the song are loaded. The engine itself is the full alphaTab API: `TickPosition`, `IsLooping`, `PlaybackRange`, `PlaybackSpeed`, `ChangeTrackMute`, every event, and so on. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
+
+The player starts with the embedded SoundFont `sonivox.sf3`; load another one with `Api.LoadSoundFont`, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts).
+
+## Lifetime and handlers {#lifetime}
+
+The engine belongs to the view, not to its handler:
+
+- **An engine set or bound to `Api`** is displayed while the view has a handler. The view never destroys it; the app calls `Destroy()`.
+- **Without an engine**, the view creates its own when it gets a handler. It destroys it when the handler is removed, when its window is destroyed, or when another engine is set. MAUI removes the handlers of a page when the page is popped from the navigation stack, so a popped page ends its own engine. With `HandlerProperties.DisconnectPolicy="Manual"`, the engine lives until the app disconnects the handlers itself.
+- Moving the view to another window swaps the handler and keeps the engine.
+- A second view that attaches the same engine takes the display over, and the first one goes blank.
+
+On Android, MAUI handles rotation, dark mode and density changes without recreating the activity: the view keeps its engine, renders again at the new size or density and keeps playing. MAUI saves no state of views when Android ends the process in the background, so keep the source in the state of the app and set it again after a restart.
+
+## Playback in the background and audio focus
+
+`PauseOnBackground` pauses playback when the window of the view stops, which on Android means the app goes to the background. It is `true` on Android and `false` on Windows, where desktop apps keep playing when minimized.
+
+On Android, the engine holds the audio focus while it plays. It pauses when another app takes the focus, resumes after a transient loss such as a notification sound, and pauses when the headphones are unplugged. A denied focus request pauses playback without an error. Apps that manage the focus themselves, for example through a media session for background playback, set `HandleAudioFocus="False"` on the view or `HandleAudioFocus = false` on the engine, and `PauseOnBackground="False"`.
+
+## Audio
+
+| Platform | Synthesizer | Backing tracks |
+|---|---|---|
+| Android | `AudioTrack` with float samples and the usage media (`AudioTrackSynthDevice`) | `MediaPlayer`, in the formats Android decodes |
+| Windows | WASAPI in shared mode (`WasapiSynthDevice`). Without a selected device, the output follows the default device of the system. | Media Foundation (MP3, AAC, WAV, WMA, FLAC and the other formats Windows has codecs for) and Ogg Vorbis |
+
+[`Api.EnumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) lists the output devices of the platform, and [`Api.SetOutputDevice`](/docs/reference/api/setoutputdevice) moves playback to one of them. The cursor and the position follow the audio you hear. Without an audio device on Windows, the player runs without sound.
+
+## Scrolling, input and colors
+
+The score scrolls horizontally and vertically at once. On Android, it flings and cooperates with nested scrolling parents; on Windows, it scrolls with the mouse wheel, the scrollbars, touch and the arrow and page keys. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says, and scrolling by the user stops a running scroll animation. Only the parts of the score in and around the viewport, up to one viewport size beyond each edge, are rendered and kept in memory, so parts scrolled into view are ready.
+
+A tap or click seeks to the beat. A long press followed by a drag, with touch or a pen, or a drag with the mouse selects a playback range. Both depend on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). The view raises `BeatClicked` and `NoteClicked` for a tap or click, not for the long press that starts a selection; notes are found only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds).
+
+```csharp
+score.BeatClicked += (_, beat) => score.Api!.PlayBeat(beat);
+```
+
+`BarCursorColor`, `BeatCursorColor` and `SelectionColor` color the cursors and the selection, which are drawn below the notation; they take `AppThemeBinding` for light and dark themes. Screen readers read the title and artist of the score from `SemanticProperties.Description`, unless the app sets a description itself.
+
+The view renders at the density of its display and renders again when it changes. alphaTab keeps one display scale per process: two windows on monitors with different scaling at the same time share the scale of the last one that changed.
+
+## Where next
+
+- [.NET MAUI](/docs/getting-started/installation-net-maui): the first app, step by step.
+- [Configuration (.NET)](/docs/getting-started/configuration-net): engines, sources, settings, state and events, shared by every .NET control.
+- [NAudio (.NET)](/docs/features/play-sync/naudio-net): the audio devices and how to play without a control.
+- [Jetpack Compose on Android](/docs/features/extend/compose-android): the Kotlin control for native Android apps.

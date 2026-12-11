@@ -1,39 +1,68 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AlphaTab.AlphaSynth.Platform.Windows;
 using AlphaTab.Core.EcmaScript;
 using AlphaTab.Model;
 using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 
 namespace AlphaTab
 {
+    /// <summary>
+    /// Plays the backing track of a score through DirectSound. Ogg Vorbis files are decoded by
+    /// <see cref="BackingTrackReaders"/>, all others by Media Foundation.
+    /// </summary>
+    /// <remarks>
+    /// The volume is applied to the samples, because DirectSound only accepts full volume. Positions are
+    /// the decoder's position, so they follow seeks. Ogg Vorbis is decoded on the thread pool: until it
+    /// is, the duration is 0, and play, pause and seek are kept and applied once the track is ready. All
+    /// members are called on the UI thread; position updates and the media end are posted to it.
+    /// </remarks>
     internal class NAudioBackingTrackOutput : IBackingTrackSynthOutput, IBackingTrackMediaEnd, IDisposable
     {
         private readonly Action<Action> _invokeUi;
+        private readonly Action<Exception> _onError;
         private const int PreferredSampleRate = 44100;
         private const int DirectSoundLatency = 40;
+        private const int TimeUpdateInterval = 50;
 
         /// <inheritdoc />
         public double SampleRate => PreferredSampleRate;
 
+        private readonly BackingTrackReaders _readers;
         private ISynthOutputDevice? _device;
-        private StreamMediaFoundationReader? _audioFileReader;
+        private WaveStream? _audioFileReader;
+        private VolumeSampleProvider? _volume;
         private DirectSoundOut? _context;
-        private Task? _timeUpdateTask;
-        private CancellationTokenSource? _timeUpdateTaskCancellation;
+        private CancellationTokenSource? _timeUpdates;
+        private bool _isPlaying;
+        private double _masterVolume = 1;
+        private double _pendingSeek;
 
         public double MasterVolume
         {
-            get => _context!.Volume;
-            set => _context!.Volume = (float)value;
+            get => _masterVolume;
+            set
+            {
+                _masterVolume = value;
+                if (_volume != null)
+                {
+                    _volume.Volume = (float)value;
+                }
+            }
         }
 
-        public NAudioBackingTrackOutput(Action<Action> invokeUi)
+        /// <param name="invokeUi">Posts an action to the UI thread.</param>
+        /// <param name="onError">Reports a backing track that cannot be played (called on the UI thread).</param>
+        public NAudioBackingTrackOutput(Action<Action> invokeUi, Action<Exception> onError)
         {
             _invokeUi = invokeUi;
+            _onError = onError;
+            _readers = new BackingTrackReaders(data => new StreamMediaFoundationReader(data), invokeUi);
         }
 
         public double BackingTrackDuration => _audioFileReader?.TotalTime.TotalMilliseconds ?? 0;
@@ -43,29 +72,67 @@ namespace AlphaTab
 
         public void SeekTo(double time)
         {
-            _audioFileReader!.CurrentTime = TimeSpan.FromMilliseconds(time);
+            if (_audioFileReader != null)
+            {
+                _audioFileReader.CurrentTime = TimeSpan.FromMilliseconds(time);
+            }
+            else
+            {
+                _pendingSeek = time;
+            }
         }
-
 
         public void LoadBackingTrack(BackingTrack backingTrack)
         {
-            _audioFileReader?.Dispose();
+            var wasPlaying = _isPlaying;
+            Pause();
+            _isPlaying = wasPlaying;
             DisposeContext();
+            _audioFileReader?.Dispose();
 
-            _audioFileReader = new StreamMediaFoundationReader(new System.IO.MemoryStream(
-                backingTrack.RawAudioFile!.Buffer.Raw,
-                (int)backingTrack.RawAudioFile!.ByteOffset,
-                (int)backingTrack.RawAudioFile.Length
-            ));
+            _audioFileReader = null;
+            _volume = null;
+            _readers.Cancel();
+            _pendingSeek = 0;
+            var file = backingTrack.RawAudioFile;
+            if (file == null)
+            {
+                return;
+            }
 
-            OpenContext(new DirectSoundOut(DirectSoundLatency));
+            _readers.Open(file, OnReaderOpened, e => _onError(new AlphaTabError(AlphaTabErrorType.General,
+                "The backing track cannot be decoded: it is neither Ogg Vorbis nor in a format Media Foundation has a codec for.", e)));
+        }
+
+        private void OnReaderOpened(WaveStream reader)
+        {
+            _audioFileReader = reader;
+            if (_pendingSeek > 0)
+            {
+                reader.CurrentTime = TimeSpan.FromMilliseconds(_pendingSeek);
+            }
+
+            _volume = new VolumeSampleProvider(reader.ToSampleProvider())
+            {
+                Volume = (float)_masterVolume
+            };
+
+            DisposeContext();
+            OpenContext(new DirectSoundOut(DirectSoundSynthDevice.DeviceGuid(_device), DirectSoundLatency));
+            if (_isPlaying)
+            {
+                Play();
+            }
         }
 
         private void OpenContext(DirectSoundOut context)
         {
             _context = context;
             context.PlaybackStopped += OnPlaybackStopped;
-            context.Init(_audioFileReader);
+            if (_volume != null)
+            {
+                context.Init(_volume);
+            }
         }
 
         private void DisposeContext()
@@ -86,7 +153,15 @@ namespace AlphaTab
             // DirectSoundOut stops on its own only when the reader is exhausted (or on a device error)
             if (sender == _context && e.Exception == null)
             {
-                _invokeUi(() => { ((EventEmitter)MediaEnded).Trigger(); });
+                _invokeUi(() =>
+                {
+                    if (sender == _context)
+                    {
+                        _isPlaying = false;
+                        StopTimeUpdates();
+                        ((EventEmitter)MediaEnded).Trigger();
+                    }
+                });
             }
         }
 
@@ -102,50 +177,28 @@ namespace AlphaTab
 
         public void Dispose()
         {
-            Close();
-        }
-
-        private void Close()
-        {
-            var cancel = _timeUpdateTaskCancellation;
-            if (cancel != null)
-            {
-                cancel.Cancel();
-                _timeUpdateTask!.Wait(TimeSpan.FromSeconds(5));
-                _timeUpdateTask?.Dispose();
-                cancel.Dispose();
-            }
-
+            _isPlaying = false;
+            _readers.Cancel();
+            StopTimeUpdates();
+            // the device reads from the reader until it is stopped
             DisposeContext();
             _audioFileReader?.Dispose();
-        }
-
-        private void UpdatePosition()
-        {
-            var timePos = _context!.PlaybackPosition.TotalMilliseconds;
-            _invokeUi(() => { ((EventEmitterOfT<double>)TimeUpdate).Trigger(timePos); });
+            _audioFileReader = null;
+            _volume = null;
         }
 
         public void Play()
         {
-            _context!.Play();
-            _timeUpdateTaskCancellation = new CancellationTokenSource();
-            var token = _timeUpdateTaskCancellation.Token;
-            _timeUpdateTask = Task.Run(async () =>
+            var context = _context;
+            if (context == null || _volume == null)
             {
-                try
-                {
-                    while (!token.IsCancellationRequested)
-                    {
-                        UpdatePosition();
-                        await Task.Delay(50, token);
-                    }
-                }
-                catch
-                {
-                    // ignore
-                }
-            }, token);
+                _isPlaying = true;
+                return;
+            }
+
+            context.Play();
+            _isPlaying = true;
+            StartTimeUpdates();
         }
 
         public void Pause()
@@ -156,7 +209,64 @@ namespace AlphaTab
                 _context.Pause();
             }
 
-            _timeUpdateTaskCancellation?.Cancel();
+            _isPlaying = false;
+            StopTimeUpdates();
+        }
+
+        private void StartTimeUpdates()
+        {
+            StopTimeUpdates();
+            var updates = new CancellationTokenSource();
+            _timeUpdates = updates;
+            var token = updates.Token;
+            _ = Task.Run(async () =>
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    var reader = _audioFileReader;
+                    double position;
+                    try
+                    {
+                        position = reader?.CurrentTime.TotalMilliseconds ?? -1;
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        return;
+                    }
+
+                    if (position >= 0)
+                    {
+                        _invokeUi(() =>
+                        {
+                            if (!token.IsCancellationRequested)
+                            {
+                                ((EventEmitterOfT<double>)TimeUpdate).Trigger(position);
+                            }
+                        });
+                    }
+
+                    try
+                    {
+                        await Task.Delay(TimeUpdateInterval, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                }
+            });
+        }
+
+        /// <summary>Stops the position updates; an update already posted is dropped.</summary>
+        private void StopTimeUpdates()
+        {
+            var updates = _timeUpdates;
+            if (updates != null)
+            {
+                _timeUpdates = null;
+                updates.Cancel();
+                updates.Dispose();
+            }
         }
 
         public void AddSamples(Float32Array samples)
@@ -195,13 +305,12 @@ namespace AlphaTab
         /// <inheritdoc />
         public Task SetOutputDevice(ISynthOutputDevice? device)
         {
-            var wasPlaying = _timeUpdateTaskCancellation != null;
+            var wasPlaying = _isPlaying;
             Pause();
-            _timeUpdateTask?.Wait();
             DisposeContext();
 
-            OpenContext(new DirectSoundOut(DirectSoundSynthDevice.DeviceGuid(device), DirectSoundLatency));
             _device = device;
+            OpenContext(new DirectSoundOut(DirectSoundSynthDevice.DeviceGuid(device), DirectSoundLatency));
             if (wasPlaying)
             {
                 Play();

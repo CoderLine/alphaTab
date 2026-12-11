@@ -66,8 +66,9 @@ internal class AlphaTabScroller : ScrollPort, Scrollable2DState {
     val maxScrollY: Int
         get() = max(0, contentHeight + paddingTop + paddingBottom - viewportHeightState)
 
-    override val viewportWidth: Int get() = viewportWidthState
-    override val viewportHeight: Int get() = viewportHeightState
+    // the padding scrolls with the score: the score is laid out to fit between it
+    override val viewportWidth: Int get() = max(0, viewportWidthState - paddingLeft - paddingRight)
+    override val viewportHeight: Int get() = max(0, viewportHeightState - paddingTop - paddingBottom)
     override val scrollX: Int get() = _x.roundToInt()
     override val scrollY: Int get() = _y.roundToInt()
     override val contentLeft: Int get() = paddingLeft

@@ -49,13 +49,34 @@ class SourceApplierTest {
     }
 
     @Test
-    fun newSourceLoadsAndRemovedSourceKeepsTheScore() {
+    fun newSourceLoadsAndNullKeepsTheScoreAndTheSource() {
         val applier = SourceApplier()
         applier.next(tex, TrackSelection.First, hasScore = false)
         val other = AlphaTabSource.Asset("song.gp")
         assertEquals(SourceAction.Load(other, TrackSelection.All), applier.next(other, TrackSelection.All, hasScore = true))
         assertEquals(SourceAction.None, applier.next(null, TrackSelection.All, hasScore = true))
-        assertEquals(SourceAction.Load(other, TrackSelection.All), applier.next(other, TrackSelection.All, hasScore = true))
+        assertEquals(other, applier.appliedSource)
+        assertEquals(SourceAction.None, applier.next(other, TrackSelection.All, hasScore = true))
+        assertEquals(SourceAction.Load(tex, TrackSelection.All), applier.next(tex, TrackSelection.All, hasScore = true))
+    }
+
+    @Test
+    fun composableWaitingForItsSourceLoadsNothingWhenItArrives() {
+        val applier = SourceApplier()
+        val song = AlphaTabSource.Asset("song.gp")
+        applier.next(song, TrackSelection.All, hasScore = false)
+
+        // composed again for the state: null until the flow of the app has the source again
+        assertEquals(SourceAction.None, applier.next(null, TrackSelection.All, hasScore = true))
+        assertEquals(SourceAction.None, applier.next(song, TrackSelection.All, hasScore = true))
+    }
+
+    @Test
+    fun tracksPassedWithNullApplyToTheDisplayedScore() {
+        val applier = SourceApplier()
+        applier.next(tex, TrackSelection.First, hasScore = false)
+        assertEquals(SourceAction.RenderTracks(TrackSelection.All), applier.next(null, TrackSelection.All, hasScore = true))
+        assertEquals(SourceAction.None, applier.next(tex, TrackSelection.All, hasScore = true))
     }
 
     @Test

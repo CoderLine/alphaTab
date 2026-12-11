@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- The control logic shared by the MAUI heads, run against the platform-neutral net11.0 build of
+         AlphaTab.Maui; it needs the maui-android workload only to restore that project. -->
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <Nullable>enable</Nullable>
+        <UseMaui>true</UseMaui>
+        <SingleProject>false</SingleProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="GitHubActionsTestLogger" Version="3.0.6" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
+        <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
+        <!-- the engines are created with the Skia render engine of the controls -->
+        <PackageReference Include="AlphaSkia.Native.Windows" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('Windows'))" />
+        <PackageReference Include="AlphaSkia.Native.Linux" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('Linux'))" />
+        <PackageReference Include="AlphaSkia.Native.MacOs" Version="4.0.157" Condition="$([MSBuild]::IsOsPlatform('OSX'))" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlphaTab.Maui\AlphaTab.Maui.csproj" />
+    </ItemGroup>
+</Project>

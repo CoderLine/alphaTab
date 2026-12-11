@@ -52,7 +52,7 @@ Create the component in `src/App.svelte`:
             player: {
                 enablePlayer: true,
                 enableCursor: true,
-                soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf2`
+                soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf3`
             }
         });
         instance.playerReady.on(() => (playerReady = true));
@@ -120,7 +120,7 @@ Create the page in `src/routes/+page.svelte`:
             player: {
                 enablePlayer: true,
                 enableCursor: true,
-                soundFont: '/soundfont/sonivox.sf2'
+                soundFont: '/soundfont/sonivox.sf3'
             }
         });
         instance.playerReady.on(() => (playerReady = true));

@@ -1,39 +1,54 @@
 ---
 title: Introduction
+description: Build a cross-platform .NET desktop app with Avalonia that displays, plays and controls music sheets with alphaTab.
+keywords:
+  - alphaTab
+  - tutorial
+  - .NET
+  - Avalonia
+  - MVVM
 ---
 
 # What are we building?
 
-We will build a component which connects all main aspects of alphaTab together. 
-The result will look similar to what you might have already seen on the homepage: 
+In this tutorial you build a desktop app that connects the main parts of alphaTab: it displays a music sheet,
+lets the user choose the track to show, plays the song and offers controls for the playback and the display.
+The app runs on Windows, Linux and macOS:
 
-<img src="/img/tutorial-net/result.png" height="400" />
+<img src="/img/tutorial-net/result.png" width="700" />
 
-The overall outline of the tutorial can be seen in the menu and we will step by step
-add each feature until we have a full player component which displays music sheets.
-After this tutorial you should have all knowledge needed to use alphaTab in your own 
-project. 
+The app is built with [Avalonia](https://avaloniaui.net/) 12 on .NET 10 and follows the MVVM pattern with the
+[CommunityToolkit.Mvvm](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/) the Avalonia template brings.
+Each step of the tutorial adds one feature, and after each step the app builds and runs again:
 
-This tutorial will leave out some features which are provided on the control of the homepage
-but you will learn all required steps to build the remaining parts.
+1. [Setup](setup): create the project and add alphaTab.
+2. [Main viewport](viewport): open a file and display the music sheet, with a loading indicator.
+3. [Track selector](track-selector): switch between the tracks of the song.
+4. [More controls](controls): count-in, metronome, looping, zoom and layout.
+5. [Player](player): play, pause and stop the song and show the current time.
+
+The finished app is the [`AlphaTab.Samples.Tutorial`](https://github.com/CoderLine/alphaTabSamplesDotNet/tree/main/src/AlphaTab.Samples.Tutorial)
+project of the .NET samples repository.
+
+:::info WPF, WinForms and MAUI
+
+The tutorial uses the Avalonia control `AlphaTabView` of the package `AlphaTab.Avalonia`. The concepts map one to one to the other .NET controls:
+the view model owns the engine, and the view binds `Api`, `Source`, `TrackSelection` and the `State`; settings change through `UpdateSettings`.
+The control pages show each framework with a short MVVM example:
+
+* [WPF and WinForms](/docs/features/extend/wpf-and-winforms-controls) (`AlphaTab.Windows`)
+* [Avalonia](/docs/features/extend/avalonia-control) (`AlphaTab.Avalonia`)
+* [.NET MAUI](/docs/features/extend/maui-control) (`AlphaTab.Maui`, Android and Windows)
+
+:::
 
 # Prerequisites
 
-As a pre-requisite you should be already familiar at least with the basics of .net WPF development.
-As alphaTab is a **library** (or **SDK** if you like) for building apps/websites that
-want to show music sheets basic knowledge about software development is needed. 
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a basic knowledge of C#, XAML and data binding.
+The tutorial creates the project on the command line, so any editor works:
+[Rider](https://www.jetbrains.com/rider/) supports Avalonia out of the box,
+[Visual Studio Code](https://code.visualstudio.com/) and [Visual Studio](https://visualstudio.microsoft.com/) need the Avalonia extension for the XAML previewer.
 
-We will be using WPF as UI framework. For simplicity we will rather leave out aspects like following a clean MVVM pattern 
-which you would likely follow in a proper solution. Goal of this tutorial is to show you the usage and inteaction with alphaTab 
-and not teach WPF development. 
-
-Most aspects of the tutorial can be directly mapped to the usage in WinForms as the provided components/controls are very similar. 
-The WinForms version suffers of some restrictions due to it's nature of mapping native OS controls to .net. WPF provides a lot of
-nice features like hardware accelleration on the rendering and very flexible layouting mechanisms. 
-
-We will target the .net 8.0 runtime in this tutorial.
-
-To follow this tutorial you will need to have a .net IDE installed. We will use Visual Studio 2019 Community edition
-but beside the project setup anyhow most of things will happen on code level so feel free to use any IDE you are familiar with. 
-
-So, let's get started! :wink:
+The app consists of one window and one view model. A real app will likely split its UI into more views and services.
+The goal of this tutorial is to show you the usage of and the interaction with alphaTab, not to teach Avalonia app architecture;
+the [Avalonia documentation](https://docs.avaloniaui.net/) covers that.

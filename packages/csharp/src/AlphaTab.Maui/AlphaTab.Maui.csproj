@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- net11.0 carries no platform head; it exists so the shared control logic runs in unit tests. The
+             Windows head builds only on Windows (WinUI's XAML compiler and the Windows App SDK tasks). -->
+        <TargetFrameworks>net11.0;net11.0-android</TargetFrameworks>
+        <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+        <UseMaui>true</UseMaui>
+        <SingleProject>true</SingleProject>
+        <RootNamespace>AlphaTab.Maui</RootNamespace>
+        <AssemblyName>AlphaTab.Maui</AssemblyName>
+        <PackageId>AlphaTab.Maui</PackageId>
+        <Description>alphaTab for .NET MAUI (Android and Windows): music notation and guitar tablature rendering and playback.</Description>
+        <PackageTags>$(PackageTags);maui;android;winui</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <Nullable>enable</Nullable>
+        <NoWarn>$(NoWarn);NU5105</NoWarn>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+        <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlphaTab\AlphaTab.csproj" />
+        <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\" />
+        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf3" Link="default.sf3" LogicalName="AlphaTab.Maui.default.sf3" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetPlatformIdentifier)' != ''">
+        <Compile Remove="Standard\**" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'android'">
+        <PackageReference Include="AlphaSkia.Native.Android" Version="4.0.157" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'windows'">
+        <PackageReference Include="AlphaSkia.Native.Windows" Version="4.0.157" />
+        <PackageReference Include="NAudio.Core" Version="3.3.0" />
+        <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+    </ItemGroup>
+
+</Project>

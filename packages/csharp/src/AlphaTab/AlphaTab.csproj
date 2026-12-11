@@ -9,7 +9,7 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <NoWarn>$(NoWarn);0162;1591;1573;NU5105;0168;1998;618</NoWarn>
         <NoWarn>$(NoWarn);8600;8601;8602;8603;8604;8605;8714</NoWarn>
-        <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+        <TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
         <Nullable>enable</Nullable>
         <Features>nullablePublicOnly</Features>
         <LangVersion>10</LangVersion>
@@ -23,10 +23,11 @@
         <PackageReference Include="AlphaSkia" Version="4.0.157"/>
     </ItemGroup>
 
-    <!-- System.Drawing.Common 11 supports .NET 10+ and .NET Standard only; the net8.0 target keeps the
-         latest version that supports .NET 8, so .NET 8 consumers resolve a supported dependency. -->
+    <!-- System.Drawing.Common 11 supports .NET 10+, .NET Framework and .NET Standard only; the net8.0 target
+         keeps the latest version that supports .NET 8 (10.x), so .NET 8 and 9 consumers resolve a supported
+         dependency. Dependabot ignores major updates of the package for this reason. -->
     <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
-        <PackageReference Include="System.Drawing.Common" Version="11.0.1"/>
+        <PackageReference Include="System.Drawing.Common" Version="10.0.16"/>
     </ItemGroup>
     <ItemGroup Condition="'$(TargetFramework)' != 'net8.0'">
         <PackageReference Include="System.Drawing.Common" Version="11.0.1"/>
@@ -34,6 +35,20 @@
 
     <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
         <Compile Remove="Polyfills\**" />
+    </ItemGroup>
+
+    <!-- The audio devices and backing-track outputs on NAudio 3, which needs .NET 9 or newer. The NAudio
+         packages stay private: apps that play through them reference the NAudio packages of their platform
+         (the Avalonia and MAUI packages do), and AlphaTab.Windows keeps NAudio 2 in apps on .NET 10, whose
+         DirectSound output NAudio 3 no longer has. -->
+    <ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
+        <Compile Remove="Platform\CSharp\Audio\**" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+        <Compile Include="..\Shared\Audio\*.cs" LinkBase="Platform\CSharp\Audio" />
+        <PackageReference Include="NAudio.Core" Version="3.3.0" PrivateAssets="all" />
+        <PackageReference Include="NAudio.Wasapi" Version="3.3.0" PrivateAssets="all" />
+        <PackageReference Include="NAudio.Alsa" Version="3.3.0" PrivateAssets="all" />
     </ItemGroup>
 
     <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">

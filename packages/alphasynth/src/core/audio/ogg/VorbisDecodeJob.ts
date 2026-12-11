@@ -31,10 +31,12 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
     static readonly SetupCost: number = 4;
 
     private readonly _data: Uint8Array;
+    private readonly _allChannels: boolean;
     private _phase: number = 0;
     private _ogg: OggReader | null = null;
     private _setup: VorbisSetup = new VorbisSetup();
     private _channels: number = 0;
+    private _outChannels: number = 1;
     private _mdct0: VorbisMdct | null = null;
     private _mdct1: VorbisMdct | null = null;
     private _shortWindow: Float32Array = new Float32Array(0);
@@ -54,8 +56,14 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
     private _nextPacket: number = 3;
     private _result: Int16Array | null = null;
 
-    constructor(data: Uint8Array) {
+    /**
+     * @param data Raw OGG/Vorbis bytes of one stream.
+     * @param allChannels Whether {@link result} holds every channel of the stream, interleaved, instead
+     * of the first channel only.
+     */
+    constructor(data: Uint8Array, allChannels: boolean = false) {
         this._data = data;
+        this._allChannels = allChannels;
     }
 
     get isDone(): boolean {
@@ -64,6 +72,16 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
 
     get result(): Int16Array | null {
         return this._result;
+    }
+
+    /** The number of interleaved channels in {@link result}; known once the headers are parsed. */
+    get channels(): number {
+        return this._outChannels;
+    }
+
+    /** The sample rate of the stream in Hz; known once the headers are parsed. */
+    get sampleRate(): number {
+        return this._setup.sampleRate;
     }
 
     step(budget: number): number {
@@ -142,9 +160,11 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
             this._prevBuf.push(new Float32Array(bs1));
         }
 
-        // Only channel 0 is emitted: SF3 samples are mono.
-        const totalSamples = ogg.finalGranulePosition > 0 ? ogg.finalGranulePosition : 65536;
-        this._pcm = new Int16Array(totalSamples);
+        // SF3 samples are mono: unless all channels are requested, only channel 0 is emitted.
+        const outChannels = this._allChannels ? channels : 1;
+        this._outChannels = outChannels;
+        const totalFrames = ogg.finalGranulePosition > 0 ? ogg.finalGranulePosition : 65536;
+        this._pcm = new Int16Array(totalFrames * outChannels);
     }
 
     private _decodePacket(ogg: OggReader, pi: number): void {
@@ -162,6 +182,7 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
         const mdct1 = this._mdct1 as VorbisMdct;
         const result = this._pcm;
         const totalSamples = result.length;
+        const outChannels = this._outChannels;
         const timeDomain = this._timeDomain;
         const prevBuf = this._prevBuf;
 
@@ -316,7 +337,8 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
             }
 
             // Emit samples from the valid region of the current packet.
-            if (!this._firstPacket && ch === 0) {
+            if (!this._firstPacket && ch < outChannels) {
+                let w = this._writeIdx + ch;
                 for (let i = packetStartIndex; i < packetValidLength; i++) {
                     let s = (td[i] * 32767.0 + 0.5) | 0;
                     if (s > 32767) {
@@ -324,11 +346,16 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
                     } else if (s < -32768) {
                         s = -32768;
                     }
-                    if (this._writeIdx < totalSamples) {
-                        result[this._writeIdx++] = s;
+                    if (w < totalSamples) {
+                        result[w] = s;
                     }
+                    w += outChannels;
                 }
             }
+        }
+        if (!this._firstPacket && packetValidLength > packetStartIndex) {
+            const end = this._writeIdx + (packetValidLength - packetStartIndex) * outChannels;
+            this._writeIdx = end < totalSamples ? end : totalSamples;
         }
 
         // Save current packet buffer for next packet's overlap-add.

@@ -45,12 +45,34 @@ updates:
       alphaskia-net:
         patterns:
           - "AlphaSkia*"
+      avalonia:
+        patterns:
+          - "Avalonia*"
+      # one group for both lines: NAudio 2.x in AlphaTab.Windows and AlphaTab.Test, NAudio 3.x in
+      # AlphaTab.Avalonia and AlphaTab.Maui
+      naudio:
+        patterns:
+          - "NAudio*"
+        update-types:
+          - "minor"
+          - "patch"
       nuget-dependencies:
         patterns:
           - "*"
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # The net8.0 target of AlphaTab.csproj references the last major supporting .NET 8; dependabot
+      # cannot tell that reference from the one of the newer targets, so majors are bumped by hand.
+      - dependency-name: "System.Drawing.Common"
+        update-types:
+          - "version-update:semver-major"
+      # NAudio 3 needs .NET 9, so the .NET 8 projects stay on NAudio 2; dependabot cannot bump the two
+      # lines of one package separately, so NAudio majors are bumped by hand.
+      - dependency-name: "NAudio*"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: "gradle"
     directory: "/packages/kotlin/src"

@@ -48,6 +48,18 @@ const sidebars: SidebarsConfig = {
     ],
     "Getting Started (.NET)": [
       "getting-started/installation-net",
+      {
+        type: "category",
+        label: "UI frameworks",
+        collapsible: true,
+        collapsed: false,
+        items: [
+          "getting-started/installation-net-avalonia",
+          "getting-started/installation-net-maui",
+          "getting-started/installation-net-wpf",
+          "getting-started/installation-net-winforms",
+        ],
+      },
       "getting-started/configuration-net",
     ],
     "Getting Started (Kotlin)": [

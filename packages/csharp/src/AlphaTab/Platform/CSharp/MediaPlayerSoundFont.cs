@@ -13,14 +13,15 @@ namespace AlphaTab.Platform.CSharp;
 internal static class MediaPlayerSoundFont
 {
     /// <summary>
-    /// Loads the sound font of <paramref name="readSoundFont"/> into <paramref name="player"/> once it
-    /// is ready and whenever its synthesizer is enabled without a sound font, in a later action of
-    /// <paramref name="postToUiThread"/>: a media player is ready while it is created, and the load
-    /// waits until the API holds it and applied the synthesizer switch of its mode.
+    /// Loads the sound font of <paramref name="readSoundFont"/>, if it returns one, into
+    /// <paramref name="player"/> once it is ready and whenever its synthesizer is enabled without a
+    /// sound font, in a later action of <paramref name="postToUiThread"/>: a media player is ready while
+    /// it is created, and the load waits until the API holds it and applied the synthesizer switch of
+    /// its mode.
     /// </summary>
     /// <returns><paramref name="player"/>.</returns>
     public static IAlphaSynth LoadWhenReady(IAlphaSynth player, Settings settings,
-        Action<Action> postToUiThread, Func<Uint8Array> readSoundFont)
+        Action<Action> postToUiThread, Func<Uint8Array?> readSoundFont)
     {
         if (player is not SynthPlayerAdapter adapter)
         {
@@ -29,9 +30,9 @@ internal static class MediaPlayerSoundFont
 
         void Load() => postToUiThread(() =>
         {
-            if (adapter.IsReady && adapter.ClaimSoundFontRequest())
+            if (adapter.IsReady && adapter.ClaimSoundFontRequest() && readSoundFont() is { } soundFont)
             {
-                adapter.LoadSoundFont(readSoundFont(), false);
+                adapter.LoadSoundFont(soundFont, false);
             }
         });
         adapter.Ready.On(Load);

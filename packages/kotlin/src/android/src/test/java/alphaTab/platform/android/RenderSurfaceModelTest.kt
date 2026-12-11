@@ -79,7 +79,37 @@ class RenderSurfaceModelTest {
     }
 
     @Test
-    fun resultsArrivingOutsideTheViewportAreReleased() {
+    fun partialsWithinOneViewportAroundTheViewportAreRequested() {
+        addColumn()
+        // between b and c, neither visible
+        model.setViewport(0f, 220f, 400f, 100f)
+        assertEquals(listOf("b", "c"), requested)
+
+        // right of all partials, level with a and b
+        model.setViewport(250f, 0f, 100f, 100f)
+        assertEquals(listOf("b", "c", "a"), requested)
+    }
+
+    @Test
+    fun bitmapsAreKeptUntilTheyLeaveTheRenderArea() {
+        addColumn()
+        model.setViewport(0f, 0f, 400f, 150f)
+        model.fill(rendered("a"))
+        model.fill(rendered("b"))
+
+        // b is scrolled out of view but stays within one viewport height
+        model.setViewport(0f, 210f, 400f, 100f)
+        assertEquals(listOf<Any>("image-a"), released)
+        assertEquals(listOf("b"), model.renderedResultIds)
+        assertEquals(listOf("a", "b", "c"), requested)
+
+        // c is rendered before it scrolls into view
+        model.fill(rendered("c"))
+        assertEquals(listOf("b", "c"), model.renderedResultIds)
+    }
+
+    @Test
+    fun resultsArrivingOutsideTheRenderAreaAreReleased() {
         addColumn()
         model.setViewport(0f, 0f, 400f, 150f)
         model.setViewport(0f, 380f, 400f, 150f)
