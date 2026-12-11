@@ -14,7 +14,7 @@ import { VolumeMixDemo } from '@site/src/components/PlaySync';
 import * as Riffs from '@site/src/tex-riffs';
 
 
-Three separate audio channels feed the output: the score itself, a metronome click during playback, and a one-bar count-in before it. Every practice-tool UI has different treatment for the three — mute the metronome for a performance take, boost the count-in for a beginner, duck the master when a voice-over speaks. `masterVolume`, `metronomeVolume`, and `countInVolume` are the three properties behind those controls; each takes a value from `0` (silent) to `1` (unity gain).
+Three separate audio channels feed the output: the score itself, a metronome click during playback, and a one-bar count-in before it. Every practice-tool UI has different treatment for the three — mute the metronome for a performance take, boost the count-in for a beginner, duck the master when a voice-over speaks. `masterVolume`, `metronomeVolume`, and `countInVolume` are the three properties behind those controls; each is a percentage: `0` is silent and `1` (100 %) the normal volume.
 
 <VolumeMixDemo
   tex={Riffs.DYNAMICS_MELODY}
@@ -23,7 +23,7 @@ Three separate audio channels feed the output: the score itself, a metronome cli
 
 ## The three knobs
 
-- **`masterVolume`** — the output gain applied to the whole mix after per-track fader stages. Use it for a global fade-in, a duck when a voice-over speaks, or the user's application-level volume slider.
+- **`masterVolume`** — the output gain applied to the whole mix after per-track fader stages. Use it for a global fade-in, a duck when a voice-over speaks, or the user's application-level volume slider. At `1` the synthesizer plays at its reference level, a normal listening level with headroom for songs with many tracks (see [Synthesizer](./synthesizer#sound)); the volume scales this level linearly, so `0.5` plays at half the amplitude. Values up to `3` make quiet songs louder, but dense passages can then go above full scale and clip on the audio device or in a 16-bit export.
 - **`metronomeVolume`** — the level of the click track that plays during song playback. `0` mutes the metronome entirely (which is the default); anything higher makes it audible. Pair with the [count-in and metronome](./count-in-and-metronome) settings that enable the click in the first place.
 - **`countInVolume`** — the level of the click track that plays before the song starts. Independent from `metronomeVolume`, so you can run a loud count-in and a silent (or subtle) metronome once the music kicks in.
 
@@ -33,7 +33,7 @@ In backing-track and external-media mode, `masterVolume` sets the volume of the 
 
 ## Synthesizer and media volume {#synthesizer-and-media}
 
-Two more volumes set the balance between the synthesizer and a backing track or video, each from `0` to `1` and multiplied with `masterVolume`:
+Two more volumes set the balance between the synthesizer and a backing track or video, each a percentage (`1` = 100 %) multiplied with `masterVolume`. At `1` the synthesizer plays at its reference level and the media at the level it was recorded with; a mastered recording is usually louder than the synthesizer, so lower `mediaVolume` or raise `synthesizerVolume` to balance them:
 
 - **[`synthesizerVolume`](/docs/reference/api/synthesizervolume)** — everything the synthesizer plays: the song, the metronome, the count-in, and [`playBeat` and `playNote`](playing-a-beat-or-note).
 - **[`mediaVolume`](/docs/reference/api/mediavolume)** — the backing track or external media. An `IExternalMediaHandler` receives `masterVolume * mediaVolume` as its `masterVolume`, also when it is attached later.

@@ -1328,9 +1328,11 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The current master volume as percentage (0-1).
+     * The current master volume as percentage (1 = 100 %).
      * @remarks
      * Gets or sets the master volume of the overall audio being played. The volume is annotated in percentage where 1.0 would be the normal volume and 0.5 only 50%.
+     * At 1.0 the synthesizer plays at its reference level, a normal listening level with headroom for songs with many tracks;
+     * the volume scales it linearly. Values up to 3.0 amplify the synthesizer.
      * @category Properties - Player
      * @since 0.9.4
      * @example
@@ -1363,7 +1365,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The metronome volume as percentage (0-1).
+     * The metronome volume as percentage (1 = 100 %).
      * @remarks
      * Gets or sets the volume of the metronome. By default the metronome is disabled but can be enabled by setting the volume different.
      * @category Properties - Player
@@ -1769,7 +1771,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The volume of the synthesizer as percentage (0-1).
+     * The volume of the synthesizer as percentage (1 = 100 %).
      * @remarks
      * The volume of everything the synthesizer plays (song, metronome, count-in, {@link playBeat} and
      * {@link playNote}), multiplied with {@link masterVolume}. Together with {@link mediaVolume} it sets
@@ -1858,7 +1860,7 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
-     * The volume of the backing track or external media as percentage (0-1).
+     * The volume of the backing track or external media as percentage (1 = 100 %).
      * @remarks
      * Applied as `masterVolume` of the backing track output or the {@link IExternalMediaHandler},
      * multiplied with {@link masterVolume}.

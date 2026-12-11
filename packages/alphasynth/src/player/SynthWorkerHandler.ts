@@ -362,8 +362,6 @@ export class SynthWorkerHandler {
      */
     private readonly _loadedBankBuffers: Array<ArrayBuffer> = [];
     private readonly _loadedBankIds: Array<number> = [];
-    /** Cap per `exporter.render` reply — sub-chunks internally beyond this. */
-    private static readonly _exporterMaxMillisecondsPerReply: number = 1000;
 
     // ─── Time reference ──────────────────────────────────────────────
     /**
@@ -2001,10 +1999,8 @@ export class SynthWorkerHandler {
     }
 
     /**
-     * Renders up to `milliseconds` of audio on the exporter and replies with
-     * `exporter.rendered`. If the caller requests more than
-     * {@link _exporterMaxMillisecondsPerReply}, multiple `rendered` replies
-     * are sent (each carrying ≤ the cap). `null` chunk signals end-of-stream.
+     * Renders up to `milliseconds` of audio on the exporter and replies with one
+     * `exporter.rendered` carrying it. `null` chunk signals end-of-stream.
      */
     private _handleExporterRender(exporterId: number, milliseconds: number): void {
         const core = this._exporters.get(exporterId);
@@ -2017,24 +2013,13 @@ export class SynthWorkerHandler {
             return;
         }
         try {
-            let remaining = milliseconds;
-            while (remaining > 0) {
-                const thisChunkMs =
-                    remaining > SynthWorkerHandler._exporterMaxMillisecondsPerReply
-                        ? SynthWorkerHandler._exporterMaxMillisecondsPerReply
-                        : remaining;
-                const samples = Math.ceil((thisChunkMs / 1000) * core.sampleRate);
-                const chunk: AudioExportChunk | null = core.render(samples);
-                this._output.sendToMain({
-                    cmd: 'alphasynth.exporter.rendered',
-                    exporterId: exporterId,
-                    chunk: chunk
-                });
-                if (chunk === null) {
-                    return;
-                }
-                remaining -= thisChunkMs;
-            }
+            const samples = Math.ceil((milliseconds / 1000) * core.sampleRate);
+            const chunk: AudioExportChunk | null = core.render(samples);
+            this._output.sendToMain({
+                cmd: 'alphasynth.exporter.rendered',
+                exporterId: exporterId,
+                chunk: chunk
+            });
         } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             this._output.sendToMain({

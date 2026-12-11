@@ -66,7 +66,8 @@ describe('AudioExportTests', () => {
         score: Score,
         prepareOptions: (options: AudioExportOptions) => void,
         synth: IAlphaSynth | null = null,
-        withSoundFont: boolean = true
+        withSoundFont: boolean = true,
+        chunkMillis: number = 300
     ): Promise<ExportedAudio> {
         const midi: MidiFile = new MidiFile();
         const generator: MidiFileGenerator = new MidiFileGenerator(
@@ -90,7 +91,7 @@ describe('AudioExportTests', () => {
         await exporter.initialize(options, midi, generator.syncPoints, generator.transpositionPitches);
         const chunks: AudioExportChunk[] = [];
         for (let i = 0; i < 1000; i++) {
-            const chunk = await exporter.render(300);
+            const chunk = await exporter.render(chunkMillis);
             if (!chunk) {
                 break;
             }
@@ -137,7 +138,7 @@ describe('AudioExportTests', () => {
         // every eighth (250ms) is attacked again
         for (let i = 0; i < 8; i++) {
             const onset = audio.peak(i * 250, i * 250 + 50);
-            expect(onset, `eighth ${i}`).toBeGreaterThan(0.1);
+            expect(onset, `eighth ${i}`).toBeGreaterThan(0.025);
             expect(onset, `eighth ${i}`).toBeLessThan(1);
             if (i > 0) {
                 expect(onset, `eighth ${i}`).toBeGreaterThan(audio.peak(i * 250 - 30, i * 250) * 1.3);
@@ -145,6 +146,13 @@ describe('AudioExportTests', () => {
         }
     });
 
+    it('export-long-chunk', async () => {
+        const audio = await exportAudio(ScoreLoader.loadAlphaTex(eighthsTex), _options => {}, null, true, 5000);
+
+        // one chunk covers the requested time, here the whole 2000ms song
+        expect(audio.chunks.length).toBe(1);
+        expectContiguousChunks(audio, 3840, 2000);
+    });
     it('export-with-presets-of-loaded-soundfont', async () => {
         const output = new InProcessSynthOutputFactory();
         const synth = SynthPlayerFactory.createPlayer(output, new Settings());
@@ -174,7 +182,7 @@ describe('AudioExportTests', () => {
         for (let i = 0; i < chunk!.samples.length; i++) {
             peak = Math.max(peak, Math.abs(chunk!.samples[i]));
         }
-        expect(peak).toBeGreaterThan(0.1);
+        expect(peak).toBeGreaterThan(0.025);
     });
 
     it('export-silent-with-metronome', async () => {
@@ -210,14 +218,14 @@ describe('AudioExportTests', () => {
             return max;
         };
         const accent = click(0, 50);
-        expect(accent).toBeGreaterThan(0.1);
+        expect(accent).toBeGreaterThan(0.025);
         for (let beat = 1; beat < 4; beat++) {
             const onset = click(beat * 500, beat * 500 + 50);
-            expect(onset, `beat ${beat}`).toBeGreaterThan(0.05);
+            expect(onset, `beat ${beat}`).toBeGreaterThan(0.0125);
             expect(onset, `beat ${beat}`).toBeLessThan(accent);
         }
         for (let beat = 0; beat < 4; beat++) {
-            expect(click(beat * 500 + 100, beat * 500 + 500), `after beat ${beat}`).toBeLessThan(0.02);
+            expect(click(beat * 500 + 100, beat * 500 + 500), `after beat ${beat}`).toBeLessThan(0.005);
         }
     });
 
@@ -232,7 +240,7 @@ describe('AudioExportTests', () => {
         });
         expectContiguousChunks(sheet, 61440, 48000);
         expectContiguousChunks(synced, 61440, 42005.44217687073);
-        expect(synced.peak(0, 42000)).toBeGreaterThan(0.05);
+        expect(synced.peak(0, 42000)).toBeGreaterThan(0.0125);
         expect(synced.rms()).toBeGreaterThan(sheet.rms() * 0.9);
     });
 
@@ -268,5 +276,35 @@ describe('AudioExportTests', () => {
             expectContiguousChunks(audio, 3840, 2000);
             expect(audio.peak(0, 3000)).toBe(0);
         }
+    });
+
+    it('export-default-volume-within-full-scale', async () => {
+        // canon.gp5 has 9 tracks; its first minute holds its loudest passage, 1.93 times full scale without
+        // the output gain
+        const score = ScoreLoader.loadScoreFromBytes(
+            await TestPlatform.loadFile('test-data/guitarpro5/canon.gp5'),
+            new Settings()
+        );
+        const midi = new MidiFile();
+        const generator = new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi));
+        generator.applyTranspositionPitches = false;
+        generator.generate();
+
+        const options = new AudioExportOptions();
+        options.metronomeVolume = 0;
+        options.sampleRate = 44100;
+        options.soundFonts = [await TestPlatform.loadFile('font/sonivox/sonivox.sf2')];
+
+        const exporter = SynthPlayerFactory.createAudioExporter(new InProcessSynthOutputFactory(), null);
+        await exporter.initialize(options, midi, generator.syncPoints, generator.transpositionPitches);
+        const chunk = await exporter.render(60000);
+        exporter.destroy();
+
+        let peak = 0;
+        for (let i = 0; i < chunk!.samples.length; i++) {
+            peak = Math.max(peak, Math.abs(chunk!.samples[i]));
+        }
+        expect(peak).toBeLessThanOrEqual(1);
+        expect(peak).toBeGreaterThan(0.25);
     });
 });

@@ -349,6 +349,11 @@ export class Synthesizer implements ISynthesizer {
             return;
         }
 
+        // A key that is still held on the channel is released before it starts again: GS ASSIGN MODE
+        // LIMITED-MULTI, the default of normal parts, and FluidSynth's default note-cut mode. Drum parts
+        // do the same, where GS defaults to SINGLE (see ARCHITECTURE.md, Repeated Keys).
+        this._releaseKey(chIdx, key);
+
         // Exclusive class (SF2 §8.1.3 gen 57): every class started by this key-on terminates the
         // earlier voices of that class on the channel. Sweeping before any voice of this note
         // exists keeps the zones of one key-on from terminating each other.
@@ -404,8 +409,12 @@ export class Synthesizer implements ISynthesizer {
         if (channel < 0 || channel >= this._channelCount) {
             return;
         }
-        const chIdx = channel;
-        this._channels[chIdx].clearNoteBend(key);
+        this._channels[channel].clearNoteBend(key);
+        this._releaseKey(channel, key);
+    }
+
+    /** Releases every voice of the key on the channel, or holds it while the sustain or sostenuto pedal is down. */
+    private _releaseKey(chIdx: number, key: number): void {
         const sustain = this._channels[chIdx].isSustainOn;
         const pool = this._pool;
         for (let i = pool.activeCount - 1; i >= 0; i--) {
@@ -880,14 +889,15 @@ export class Synthesizer implements ISynthesizer {
                 count
             );
 
-            // Interleave scratch L/R into the output buffer, applying the master-gain ramp.
+            // Interleave scratch L/R into the output buffer, applying the output gain, the
+            // master volume and the master-gain ramp.
             let outIdx: int32 = frameOffset * 2;
-            const mv = this._sysexMasterVolume;
-            if (this._masterGain === 1.0 && this._masterGainSamplesLeft === 0 && mv === 1.0) {
-                // Fast path: unity gain, no ramp, no SysEx volume scaling.
+            const mv = this._sysexMasterVolume * SynthConstants.OutputGain;
+            if (this._masterGainSamplesLeft === 0) {
+                const g = this._masterGain * mv;
                 for (let j = 0; j < count; j++) {
-                    output[outIdx++] = this._scratchLeft[j];
-                    output[outIdx++] = this._scratchRight[j];
+                    output[outIdx++] = this._scratchLeft[j] * g;
+                    output[outIdx++] = this._scratchRight[j] * g;
                 }
             } else {
                 for (let j = 0; j < count; j++) {

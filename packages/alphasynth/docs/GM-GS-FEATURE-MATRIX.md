@@ -8,7 +8,7 @@
 
 | Message | Status | Notes |
 |---------|--------|-------|
-| Note On (0x90) | OK | Velocity 0 treated as note-off per MIDI spec |
+| Note On (0x90) | OK | Velocity 0 treated as note-off per MIDI spec. A key still held on the channel is released first (GS ASSIGN MODE LIMITED-MULTI, also on drum parts; see ARCHITECTURE.md, Repeated Keys) |
 | Note Off (0x80) | OK | Respects sustain (CC64) and sostenuto (CC66) pedals |
 | Control Change (0xB0) | PARTIAL | All CCs stored; only some affect DSP (see CC table below) |
 | Program Change (0xC0) | OK | Takes effect on next noteOn |
@@ -115,6 +115,7 @@ NRPNs use CC99 (MSB) and CC98 (LSB) to select a parameter, then CC6 (Data Entry 
 | GS Delay Type | GS SysEx | **DEFERRED** | Delay engine exists but uses fixed parameters. No type selection. |
 | GS Scale Tuning | GS SysEx | **DEFERRED** | Per-note microtuning. Very rarely used. |
 | GS Part Parameters | GS SysEx | **DEFERRED** | EQ, velocity sense, etc. Low impact. |
+| GS Assign Mode | `F0 41 10 42 12 40 1X 14 MM [cs] F7` | **DEFERRED** | Not parsed; every part plays LIMITED-MULTI (the GS default of normal parts, also used for the drum part). |
 | XG System On | `F0 43 10 4C ...` | **DEFERRED** | Yamaha XG not in scope. |
 
 ---
