@@ -169,11 +169,11 @@ export class VerticalSmoothScrollHandler<TSettings> implements IScrollHandler {
         this._scrollContainerResizeUnregister = api.uiFacade.getScrollContainer().resize.on(() => {
             const scrollContainer = api.uiFacade.getScrollContainer();
 
-            const overflowNeeded = api.settings.player.scrollOffsetX;
-            const viewPortSize = scrollContainer.width;
+            const overflowNeeded = api.settings.player.scrollOffsetY;
+            const viewPortSize = scrollContainer.height;
 
             // the content needs to shift out of screen (and back into screen with the offset)
-            // that's why we need the whole width as additional overflow
+            // that's why we need the whole height as additional overflow
             const overflowNeededAbsolute = viewPortSize + overflowNeeded;
 
             api.uiFacade.setCanvasOverflow(api.canvasElement, overflowNeededAbsolute, true);
@@ -345,9 +345,9 @@ export class HorizontalSmoothScrollHandler<TSettings> implements IScrollHandler 
         const settings = this._api.settings;
 
         const scroll = ui.getScrollContainer();
-        const barStartX: number = currentBeatBounds.onNotesX + settings.player.scrollOffsetY;
+        const beatX: number = currentBeatBounds.onNotesX + settings.player.scrollOffsetX;
 
-        ui.scrollToY(scroll, barStartX, 0);
+        ui.scrollToX(scroll, beatX, 0);
         this._lastScroll = -1;
     }
 
