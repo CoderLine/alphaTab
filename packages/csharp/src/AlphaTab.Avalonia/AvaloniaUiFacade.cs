@@ -29,6 +29,8 @@ internal sealed class AvaloniaUiFacade : HostedUiFacade<Settings>
         _openAudioDevice = openAudioDevice;
     }
 
+    internal override bool DrawsImagesOnly => true;
+
     private static Action<Action> DispatcherPost(Dispatcher dispatcher)
     {
         return action => dispatcher.Post(action, DispatcherPriority.Normal);

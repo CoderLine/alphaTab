@@ -395,7 +395,8 @@ public class WpfControlTests
     {
         var settings = new Settings();
         settings.Core.Engine = "svg";
-        Assert.ThrowsExactly<NotSupportedException>(() => WpfControl.CreateApi(settings));
+        var error = Assert.ThrowsExactly<NotSupportedException>(() => WpfControl.CreateApi(settings));
+        Assert.AreEqual(Platform.CSharp.ControlDefaults.SvgEngineMessage, error.Message);
 
         var control = new WpfControl();
         Assert.ThrowsExactly<NotSupportedException>(() =>
@@ -403,6 +404,13 @@ public class WpfControlTests
             Show(control);
             control.Settings = settings;
         });
+
+        var errors = new List<Exception>();
+        control.Api!.Error.On(e => errors.Add(e));
+        control.Api.UpdateSettings(s => s.Core.Engine = "svg");
+        Ui.PumpWpfFor(50);
+        Assert.AreEqual(1, errors.Count);
+        Assert.AreEqual(Platform.CSharp.ControlDefaults.SvgEngineMessage, errors[0].Message);
     }
 
     [STATestMethod]

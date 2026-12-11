@@ -311,6 +311,27 @@ public class WinFormsControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
+    public void SvgEngineIsRejected()
+    {
+        var settings = new Settings();
+        settings.Core.Engine = "svg";
+        var error = Assert.ThrowsExactly<NotSupportedException>(() => AlphaTabControl.CreateApi(settings));
+        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
+
+        var control = new AlphaTabControl();
+        Show(control);
+        Assert.ThrowsExactly<NotSupportedException>(() => control.Settings = settings);
+
+        var errors = new List<Exception>();
+        control.Api.Error.On(e => errors.Add(e));
+        control.Api.UpdateSettings(s => s.Core.Engine = "svg");
+        Ui.PumpFormsFor(50);
+        Assert.AreEqual(1, errors.Count);
+        Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
     public void InjectedEngineMovesBetweenHosts()
     {
         var api = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());

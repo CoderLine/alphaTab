@@ -252,7 +252,7 @@ namespace AlphaTab.WinForms
                     return;
                 }
 
-                WindowsUiFacade<AlphaTabControl>.RejectUnsupportedEngine(value);
+                ControlDefaults.RejectUnsupportedEngine(value);
                 _settings = value;
                 var api = _api;
                 if (api != null && !ReferenceEquals(api.Settings, value))

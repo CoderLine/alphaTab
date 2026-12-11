@@ -67,11 +67,32 @@ public class HostedUiFacade<TSettings> : ManagedUiFacade<TSettings>
     /// <inheritdoc />
     public override IEventEmitter RootContainerBecameVisible => Surface.RootContainer.RootContainerBecameVisible;
 
+    /// <summary>
+    /// Whether the host draws images only, as every alphaTab control does: the engine then rejects the
+    /// SVG engine on creation and reports a later switch to it through the <c>Error</c> event.
+    /// </summary>
+    internal virtual bool DrawsImagesOnly => false;
+
     /// <inheritdoc />
+    /// <exception cref="NotSupportedException"><see cref="DrawsImagesOnly"/> is set and the settings select
+    /// the SVG engine.</exception>
     public override void Initialize(AlphaTabApiBase<TSettings> api, TSettings settings)
     {
+        var resolved = _settingsOf(settings);
+        if (DrawsImagesOnly)
+        {
+            ControlDefaults.RejectUnsupportedEngine(resolved);
+            api.SettingsUpdated.On(() =>
+            {
+                if (!ControlDefaults.IsSupportedEngine(api.Settings))
+                {
+                    api.OnError(new AlphaTabError(AlphaTabErrorType.General, ControlDefaults.SvgEngineMessage));
+                }
+            });
+        }
+
         InitializeApi(api);
-        api.Settings = _settingsOf(settings);
+        api.Settings = resolved;
         Surface.RenderSurface.RequestRender = id => api.Renderer.RenderResult(id);
         Surface.DensityChanged = () =>
         {

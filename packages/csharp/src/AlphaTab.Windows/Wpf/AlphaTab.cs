@@ -211,7 +211,7 @@ namespace AlphaTab.Wpf
             var api = control.Api;
             if (api != null && !ReferenceEquals(api.Settings, settings))
             {
-                WindowsUiFacade<AlphaTab>.RejectUnsupportedEngine(settings);
+                ControlDefaults.RejectUnsupportedEngine(settings);
                 api.Settings = settings;
                 api.UpdateSettings();
                 api.Render();

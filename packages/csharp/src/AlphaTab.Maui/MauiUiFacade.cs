@@ -28,6 +28,8 @@ internal sealed partial class MauiUiFacade : HostedUiFacade<Settings>
 
     internal IRenderImageAdapter Images { get; }
 
+    internal override bool DrawsImagesOnly => true;
+
     internal bool IsDestroyed { get; private set; }
 
     public bool HandleAudioFocus

@@ -242,6 +242,7 @@ public class AlphaTabView : TemplatedControl
                 return;
             }
 
+            ControlDefaults.RejectUnsupportedEngine(value);
             var api = _api;
             if (api != null)
             {

@@ -16,46 +16,12 @@ namespace AlphaTab
     internal abstract class WindowsUiFacade<TControl> : HostedUiFacade<TControl>
         where TControl : class
     {
-        private const string SvgEngine = "svg";
-
         protected WindowsUiFacade(Settings settings, IRenderImageAdapter images, Action<Action> post)
             : base(_ => settings, images, post)
         {
-            RejectUnsupportedEngine(settings);
         }
 
-        /// <summary>
-        /// Throws for render engines whose results the controls cannot draw: they display images, so the
-        /// SVG engine is not supported.
-        /// </summary>
-        /// <exception cref="NotSupportedException">The settings select the SVG engine.</exception>
-        public static void RejectUnsupportedEngine(Settings settings)
-        {
-            if (IsSvg(settings))
-            {
-                throw new NotSupportedException(SvgMessage);
-            }
-        }
-
-        private static bool IsSvg(Settings settings)
-        {
-            return string.Equals(settings.Core.Engine, SvgEngine, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private const string SvgMessage =
-            "The WPF and WinForms controls draw images: Settings.Core.Engine \"svg\" is not supported, use \"skia\" (default) or \"gdi\".";
-
-        public override void Initialize(AlphaTabApiBase<TControl> api, TControl settings)
-        {
-            base.Initialize(api, settings);
-            api.SettingsUpdated.On(() =>
-            {
-                if (IsSvg(api.Settings))
-                {
-                    api.OnError(new AlphaTabError(AlphaTabErrorType.General, SvgMessage));
-                }
-            });
-        }
+        internal override bool DrawsImagesOnly => true;
 
         protected override Stream? OpenDefaultSoundFont()
         {

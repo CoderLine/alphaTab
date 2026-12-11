@@ -665,6 +665,41 @@ public class HostedUiFacadeTests
         Assert.AreEqual(0, _scoresLoaded);
     }
 
+    /// <summary>The facade of a host drawing images only, as every alphaTab control does.</summary>
+    private sealed class ImageHostFacade : HostedUiFacade<Settings>
+    {
+        public ImageHostFacade(Action<Action> post) : base(s => s, new RecordingImageAdapter(), post)
+        {
+        }
+
+        internal override bool DrawsImagesOnly => true;
+    }
+
+    [TestMethod]
+    public void HostsDrawingImagesRejectTheSvgEngine()
+    {
+        var error = Assert.ThrowsExactly<NotSupportedException>(() =>
+            new AlphaTabApiBase<Settings>(new ImageHostFacade(_loop.Post), TestSettings()));
+        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
+
+        var settings = TestSettings();
+        settings.Core.Engine = "skia";
+        var api = new AlphaTabApiBase<Settings>(new ImageHostFacade(_loop.Post), settings);
+        try
+        {
+            var errors = new List<Exception>();
+            api.Error.On(e => errors.Add(e));
+            api.UpdateSettings(s => s.Core.Engine = "SVG");
+            Idle();
+            Assert.AreEqual(1, errors.Count);
+            Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
+        }
+        finally
+        {
+            api.Destroy();
+        }
+    }
+
     [TestMethod]
     public void StateFollowsScoresAndErrors()
     {

@@ -35,11 +35,10 @@ public class AlphaTabViewTests
         }
     }
 
-    /// <summary>Settings rendering synchronously on the calling thread, without a player.</summary>
+    /// <summary>Settings laying out on the calling thread; the platform-neutral build attaches no view, so nothing renders.</summary>
     private static Settings TestSettings()
     {
         var settings = new Settings();
-        settings.Core.Engine = "svg";
         settings.Core.UseWorkers = false;
         return settings;
     }
@@ -307,6 +306,25 @@ public class AlphaTabViewTests
 
         Assert.AreEqual(1, loads);
         Assert.AreEqual("Song", api.Score!.Title);
+    }
+
+    [TestMethod]
+    public void SvgEngineIsRejected()
+    {
+        var settings = TestSettings();
+        settings.Core.Engine = "svg";
+        var error = Assert.ThrowsExactly<NotSupportedException>(() => new AlphaTabApi(settings));
+        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
+
+        var view = View();
+        Assert.ThrowsExactly<NotSupportedException>(() => view.Settings = settings);
+
+        var api = Engine();
+        var errors = new List<Exception>();
+        api.Error.On(e => errors.Add(e));
+        api.UpdateSettings(s => s.Core.Engine = "svg");
+        Assert.AreEqual(1, errors.Count);
+        Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
     }
 
     [TestMethod]
