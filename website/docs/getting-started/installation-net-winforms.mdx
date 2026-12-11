@@ -1,0 +1,113 @@
+---
+title: WinForms
+description: Install AlphaTab.Windows and show a playable score with the WinForms AlphaTabControl.
+keywords:
+  - alphaTab
+  - .NET
+  - WinForms
+  - Windows Forms
+  - Windows
+  - AlphaTab.Windows
+  - AlphaTabControl
+---
+
+`AlphaTab.Windows` contains the WinForms control `AlphaTabControl`, which displays and plays scores in Windows Forms apps. This page builds an app that shows a score and plays it with one button.
+
+## Requirements
+
+- Windows and the .NET 8 SDK or later. The package targets `net8.0-windows`; apps on .NET 9, 10 and 11 use it as well.
+
+## Install
+
+```bash
+dotnet new winforms -o ScoreViewer
+cd ScoreViewer
+dotnet add package AlphaTab.Windows
+```
+
+The package brings the native Skia library for Windows and NAudio for DirectSound playback. The control needs no registration.
+
+## Show a score
+
+Copy a score file to `song.gp` in the project folder and copy it to the output directory, in `ScoreViewer.csproj`:
+
+```xml
+<ItemGroup>
+    <None Include="song.gp" CopyToOutputDirectory="PreserveNewest" />
+</ItemGroup>
+```
+
+For a sharp score on every monitor, add per-monitor DPI awareness to the `PropertyGroup` of the same file:
+
+```xml
+<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+```
+
+Replace `Form1.cs` and `Form1.Designer.cs` with a form that shows the score and a play/pause button, in `MainForm.cs`:
+
+```csharp
+using AlphaTab;
+using AlphaTab.WinForms;
+
+namespace ScoreViewer;
+
+public sealed class MainForm : Form
+{
+    public MainForm()
+    {
+        Text = "Score Viewer";
+        Width = 1000;
+        Height = 700;
+
+        var score = new AlphaTabControl
+        {
+            Dock = DockStyle.Fill,
+            Source = new AlphaTabSource.Asset("song.gp"),
+            TrackSelection = TrackSelection.All
+        };
+        var playPause = new Button
+        {
+            Dock = DockStyle.Top,
+            Text = "Play / Pause",
+            Command = score.State.PlayPauseCommand
+        };
+
+        Controls.Add(score);
+        Controls.Add(playPause);
+    }
+}
+```
+
+Start the form in `Program.cs`:
+
+```csharp
+namespace ScoreViewer;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        Application.Run(new MainForm());
+    }
+}
+```
+
+```bash
+dotnet run
+```
+
+- `AlphaTabSource.Asset` names a file relative to the directory of the app. `AlphaTabSource.Uri` takes `file:` and `http(s):` URIs. The file is read and parsed on the thread pool.
+- `TrackSelection.All` renders every track; `TrackSelection.Indexes(0, 2)` renders the given ones. Without it, the control renders the first track.
+- The control creates its engine on the first use of `State`, `Api`, `Source` or the tracks, so the form wires up the button before the control has a window handle.
+- `State.PlayPauseCommand` can execute once the SoundFont and the song are loaded, so the button stays disabled until playback can start.
+- A click seeks to the clicked beat, a drag selects a playback range, and the score scrolls with the playback cursor.
+
+In the Windows Forms designer, the control paints a placeholder and creates no engine. A form built in the designer sets `Source` in its constructor after `InitializeComponent()`.
+
+## Next steps
+
+- [Configuration (.NET)](configuration-net): engines in presenters, settings, state, events and the API.
+- [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls): lifetime and disposal, data binding, audio, scrolling and colors.
+- [alphaTabSamplesDotNet](https://github.com/CoderLine/alphaTabSamplesDotNet): sample projects.

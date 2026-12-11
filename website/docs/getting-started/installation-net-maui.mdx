@@ -1,0 +1,106 @@
+---
+title: .NET MAUI
+description: Install AlphaTab.Maui, register it with UseAlphaTab and show a playable score with AlphaTabView on Android and Windows.
+keywords:
+  - alphaTab
+  - .NET
+  - MAUI
+  - AlphaTabView
+  - Android
+  - Windows
+  - XAML
+---
+
+`AlphaTab.Maui` displays and plays scores in .NET MAUI apps on Android and Windows. This page builds an app that shows a score and plays it with one button.
+
+## Requirements
+
+- The .NET 11 SDK with the `maui` workload (`dotnet workload install maui`), or `maui-android` for Android only.
+- Android 8.0 (API 26) or later.
+- Windows 10 version 1809 (10.0.17763) or later. The Windows head builds on Windows only, as for every MAUI app.
+- iOS and Mac Catalyst are not supported.
+
+## Install
+
+```bash
+dotnet new maui -o ScoreViewer
+cd ScoreViewer
+dotnet add package AlphaTab.Maui
+```
+
+The package brings the native Skia library for each platform and, for Windows, the NAudio packages for WASAPI. Raise the minimum Android version of the app to 26.0 in `ScoreViewer.csproj`:
+
+```xml
+<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
+```
+
+## Register the control
+
+Call `UseAlphaTab()` in `MauiProgram.cs`. It registers the handler that draws `AlphaTabView` on each platform:
+
+```csharp
+using AlphaTab.Maui;
+
+namespace ScoreViewer;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
+            .UseAlphaTab();
+        return builder.Build();
+    }
+}
+```
+
+## Show a score
+
+Copy a score file to `Resources/Raw/song.gp`. The template packages every file in `Resources/Raw` as a `MauiAsset`.
+
+Replace `MainPage.xaml` with a page that shows the score and a play/pause button:
+
+```xml
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:alphaTab="clr-namespace:AlphaTab.Maui;assembly=AlphaTab.Maui"
+             x:Class="ScoreViewer.MainPage">
+    <Grid RowDefinitions="Auto,*">
+        <Button Text="Play / Pause"
+                Command="{Binding State.PlayPauseCommand, Source={x:Reference Score}, x:DataType=alphaTab:AlphaTabView}" />
+        <alphaTab:AlphaTabView x:Name="Score"
+                               Grid.Row="1"
+                               Source="song.gp"
+                               TrackSelection="all" />
+    </Grid>
+</ContentPage>
+```
+
+Replace `MainPage.xaml.cs` with the code-behind of the page:
+
+```csharp
+namespace ScoreViewer;
+
+public partial class MainPage : ContentPage
+{
+    public MainPage() => InitializeComponent();
+}
+```
+
+```bash
+dotnet build -t:Run -f net11.0-android
+```
+
+- `Source` in XAML is a URI. A relative path such as `song.gp` names a file of the app package; `file:` and `http(s):` URIs work on both platforms, `content:` and `android.resource:` URIs on Android. The file is read and parsed on the thread pool.
+- `TrackSelection` takes `all` or track indexes such as `0,2`; without it, the control renders the first track.
+- `State.PlayPauseCommand` can execute once the SoundFont and the song are loaded, so the button stays disabled until playback can start.
+- A tap or click seeks to the beat. A long press and drag on touch screens, or a drag with the mouse, selects a playback range. The score scrolls with the playback cursor.
+
+## Next steps
+
+- [Configuration (.NET)](configuration-net): engines in view models, settings, state, events and the API.
+- [.NET MAUI control](/docs/features/extend/maui-control): lifetime and handlers, audio focus, backing tracks per platform, colors.
+- [alphaTabSamplesDotNet](https://github.com/CoderLine/alphaTabSamplesDotNet): sample projects.

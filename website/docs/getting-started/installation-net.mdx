@@ -1,34 +1,33 @@
 ---
 title: Installation (.NET)
-description: Install alphaTab in a .NET project via NuGet, then render or play music notation from a console app, WPF, or WinForms.
+description: Install alphaTab from NuGet, pick the package for your UI framework, and render a score to PNG files from a console app.
 keywords:
   - alphaTab
   - .NET
   - NuGet
+  - Avalonia
+  - MAUI
   - WPF
   - WinForms
   - C#
   - Skia
 ---
 
-alphaTab on .NET runs in console applications, servers, and Windows desktop UIs. It ships as two NuGet packages depending on where you need it.
+alphaTab on .NET runs in console applications and on servers, and in desktop and mobile apps with a control for Avalonia, .NET MAUI, WPF or WinForms. This page lists the NuGet packages and renders a first score from a console app.
 
 ## Install
 
-Two packages cover every .NET scenario:
-
-- [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) targets .NET Standard 2.0 and .NET 8.0. Use it for console tools, servers, and headless rendering.
-- [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) targets .NET 8.0 and adds WPF and WinForms UI controls. It brings in the base package as a dependency.
-
-Install through the .NET CLI:
-
 ```bash
+# Console apps, servers and headless rendering:
 dotnet add package AlphaTab
-# or, for WPF / WinForms:
+
+# A UI control, one of:
+dotnet add package AlphaTab.Avalonia
+dotnet add package AlphaTab.Maui
 dotnet add package AlphaTab.Windows
 ```
 
-Or add the reference directly to your `.csproj`:
+Or add the reference to your `.csproj`:
 
 ```xml
 <ItemGroup>
@@ -36,88 +35,100 @@ Or add the reference directly to your `.csproj`:
 </ItemGroup>
 ```
 
-## Render from a console app
+| Package | Target frameworks | Contains |
+|---|---|---|
+| [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) | `netstandard2.0`, `net8.0`, `net10.0` | The importers and exporters, the renderer and the synthesizer, used through the [low-level APIs](/docs/guides/lowlevel-apis). No UI control and no audio output. |
+| [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) | `net10.0` | The Avalonia control `AlphaTabView` for Windows, Linux and macOS. |
+| [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) | `net11.0-android`, `net11.0-windows10.0.19041.0` | The .NET MAUI control `AlphaTabView` for Android and Windows. |
+| [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) | `net8.0-windows` | The WPF control `AlphaTab` and the WinForms control `AlphaTabControl`. |
 
-Console applications skip the UI controls and drive alphaTab through its low-level classes — `ScoreLoader` for parsing files, `ScoreRenderer` for producing images. This example loads a score, renders it to Skia images, and reports the total canvas size:
+The UI packages bring in `AlphaTab` in the same version. Apps on .NET 8 and 9 get the `net8.0` build of `AlphaTab`, apps on .NET 10 and later the `net10.0` build; .NET Framework, Mono and Unity use the `netstandard2.0` build.
+
+## Pick a UI framework
+
+Every control loads a score from its `Source` property, renders the tracks of `TrackSelection`, plays through the audio output of the platform and offers the player state and commands through `State` for data binding.
+
+| | `AlphaTab.Avalonia` | `AlphaTab.Maui` | `AlphaTab.Windows` |
+|---|---|---|---|
+| UI framework | Avalonia 12 | .NET MAUI 11 | WPF, WinForms |
+| Operating systems | Windows, Linux, macOS | Android 8.0 (API 26) and later, Windows 10 1809 and later | Windows |
+| Synthesizer audio | WASAPI on Windows, ALSA on Linux, none on macOS | `AudioTrack` on Android, WASAPI on Windows | DirectSound |
+| Backing tracks | Windows: the Media Foundation formats and Ogg Vorbis. Linux: WAV and Ogg Vorbis. macOS: none | Android: the `MediaPlayer` formats. Windows: the Media Foundation formats and Ogg Vorbis | The Media Foundation formats and Ogg Vorbis |
+| Default SoundFont | `sonivox.sf3`, embedded | `sonivox.sf3`, embedded | `sonivox.sf3`, embedded |
+
+- On macOS, the Avalonia control renders, and the player runs without sound and reports an error until you give the engine an audio device of your own, see [Audio](/docs/features/extend/avalonia-control#audio).
+- On Linux, ALSA plays with a fixed output latency of about 93 ms (4 × 1024 frames at 44.1 kHz). The cursor and the position follow the audio you hear.
+- Where no backing-track decoder is available for a file or a platform, use [external media](/docs/features/play-sync/video-sync) and play the file with a player of your own.
+
+Each framework has its own page with a first app:
+
+- [Avalonia](installation-net-avalonia): desktop apps for Windows, Linux and macOS.
+- [.NET MAUI](installation-net-maui): apps for Android and Windows.
+- [WPF](installation-net-wpf): Windows desktop apps with XAML.
+- [WinForms](installation-net-winforms): Windows Forms apps.
+
+## Render from a console app {#render-from-a-console-app}
+
+Console applications use the `AlphaTab` package without a control: `ScoreLoader` reads the file, `ScoreRenderer` lays it out and renders it through alphaSkia. alphaSkia needs the native library of the operating system the app runs on. Add one of these packages, in the version `AlphaTab` depends on (`{{alphaSkiaVersion}}`):
+
+- `AlphaSkia.Native.Windows`
+- `AlphaSkia.Native.Linux`
+- `AlphaSkia.Native.MacOs`
+
+```bash
+dotnet new console -o PngDump
+cd PngDump
+dotnet add package AlphaTab
+dotnet add package AlphaSkia.Native.Linux
+```
+
+This program loads a file, renders its first track 970 pixels wide and writes one PNG per rendered part:
 
 ```csharp
 using AlphaTab;
 using AlphaTab.Importer;
+using AlphaTab.Platform.Skia.AlphaSkiaBridge;
 using AlphaTab.Rendering;
-using SkiaSharp;
 
 var score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes(args[0]));
 
 var settings = new Settings();
 settings.Core.Engine = "skia";
+settings.Core.EnableLazyLoading = false;
 
 var renderer = new ScoreRenderer(settings)
 {
     Width = 970
 };
 
-var partialImages = new List<SKImage>();
-var totalWidth = 0;
-var totalHeight = 0;
-
-renderer.PartialRenderFinished.On(r =>
+var index = 0;
+renderer.PartialRenderFinished.On(result =>
 {
-    partialImages.Add((SKImage)r.RenderResult);
+    using var image = (AlphaSkiaImage)result.RenderResult!;
+    File.WriteAllBytes($"score-{index++}.png", image.Image.ToPng()!);
+});
+renderer.RenderFinished.On(result =>
+{
+    Console.WriteLine($"Rendered {index} images, {result.TotalWidth}x{result.TotalHeight}");
 });
 
-renderer.RenderFinished.On(r =>
-{
-    totalWidth = (int)r.TotalWidth;
-    totalHeight = (int)r.TotalHeight;
-});
-
-renderer.RenderScore(score, new double[] { 0 });
+renderer.RenderScore(score, new List<double> { 0 });
 ```
 
-More console samples live at [github.com/CoderLine/alphaTabSamplesDotNet](https://github.com/CoderLine/alphaTabSamplesDotNet/).
-
-## Render in WPF
-
-The `AlphaTab.Windows` package ships a WPF control with the main functionality out of the box. Drop it into any XAML:
-
-```xml
-<Window x:Class="AlphaTab.Samples.Wpf.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:wpf="clr-namespace:AlphaTab.Wpf;assembly=AlphaTab.Windows"
-        Title="alphaTab" Height="800" Width="600" WindowState="Maximized">
-    <wpf:AlphaTab Tracks="{Binding TracksToDisplay}" />
-</Window>
+```bash
+dotnet run -- song.gp
 ```
 
-Expose the tracks to render from your view model:
+- `EnableLazyLoading = false` renders every part right away. With lazy loading, a part is only rendered once a UI requests it.
+- `RenderScore` takes the indexes of the tracks to render; `-1` renders all tracks.
+- The Bravura music font is embedded in the `AlphaTab` package. Text uses the fonts installed on the system; on a server without fonts, register them with `AlphaTab.Environment.RegisterAlphaSkiaCustomFont`.
 
-```csharp
-public IEnumerable<AlphaTab.Model.Track> TracksToDisplay { get; }
-```
-
-## Render in WinForms
-
-The WinForms control is the counterpart for classic Windows Forms UIs. Instantiate it in code and add it to a form:
-
-```csharp
-using AlphaTab.WinForms;
-
-var control = new AlphaTabControl
-{
-    Dock = System.Windows.Forms.DockStyle.Fill
-};
-Controls.Add(control);
-control.Tracks = new[] { score.Tracks[0] };
-```
-
-The WinForms control has a slightly reduced feature set compared to WPF. It cannot render semi-transparent cursors during playback because WinForms lacks proper transparency support. Display and audio playback themselves work identically.
+The [low-level API guide](/docs/guides/lowlevel-apis) shows MIDI generation, audio synthesis and JSON serialization with the same classes. More samples live at [github.com/CoderLine/alphaTabSamplesDotNet](https://github.com/CoderLine/alphaTabSamplesDotNet/).
 
 ## Dependencies
 
-alphaTab on .NET carries a small number of third-party dependencies:
+- **Rendering.** [alphaSkia](https://github.com/CoderLine/alphaSkia) (BSD-3-Clause) wraps the Skia engine used by Chrome. The UI packages bring the native libraries they need: the Windows library in `AlphaTab.Windows`, the Windows, Linux and macOS libraries in `AlphaTab.Avalonia`, and the Android and Windows libraries in `AlphaTab.Maui`. On Windows, the GDI+ engine (`"gdi"`) of System.Drawing.Common is available as well.
+- **Audio.** [NAudio](https://github.com/naudio/NAudio) (MIT): version 2.4 in `AlphaTab.Windows` for DirectSound, version 3 in `AlphaTab.Avalonia` for WASAPI and ALSA and in the Windows head of `AlphaTab.Maui` for WASAPI. The Android head of `AlphaTab.Maui` plays through the Android `AudioTrack` and needs no extra library.
+- **UI.** `AlphaTab.Avalonia` depends on Avalonia 12 (MIT), `AlphaTab.Maui` on `Microsoft.Maui.Controls` 11.
 
-- **Rendering.** Either the built-in GDI+ graphics or [alphaSkia](https://github.com/CoderLine/alphaSkia), which wraps the Skia engine used by Chrome. alphaSkia is the recommended engine and is significantly faster and more consistent across platforms than GDI+.
-- **Audio.** [NAudio](https://github.com/naudio/NAudio) drives audio playback of the synthesised MIDI output.
-
-Reach out on GitHub if you need alphaTab wired to a different UI framework or audio backend.
+Reach out on GitHub if you need alphaTab wired to a different UI framework or audio backend. For a framework without a control, [Custom UI facade](/docs/features/extend/custom-ui-facade) describes the host layer the shipped controls are built on.
