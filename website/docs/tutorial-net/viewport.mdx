@@ -25,26 +25,74 @@ The window gets the rough structure of the final app:
   A semi-transparent overlay above it is the loading indicator.
 
 The layout uses a `DockPanel`. The colours come from the resources of the Fluent theme, so the app follows the light and the dark theme variant of the system.
-Replace the content of `Views/MainWindow.axaml`, the final file is listed at the end of this page.
+Replace the content of `Views/MainWindow.axaml` with this layout:
 
-The template sets a `Design.DataContext` in `MainWindow.axaml`, which creates a view model for the XAML previewer of your IDE.
-Remove it: from this step on the view model creates an alphaTab engine, and the previewer shall not run one.
+```xml title="Views/MainWindow.axaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AlphaTabTutorial.ViewModels"
+        xmlns:at="using:AlphaTab.Avalonia"
+        x:Class="AlphaTabTutorial.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="alphaTab Tutorial"
+        Width="1100" Height="750">
 
-<img src="/img/tutorial-net/viewport1.png" width="700" />
+    <DockPanel>
+        <!-- Footer: open button and song information -->
+        <Border DockPanel.Dock="Bottom"
+                Padding="8"
+                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+            </StackPanel>
+        </Border>
+
+        <!-- Viewport: the music sheet with the loading indicator above it -->
+        <Panel>
+        </Panel>
+    </DockPanel>
+</Window>
+```
+
+The new layout drops the `Greeting` text box of the template, its `Design.DataContext` and the design-time attributes
+(`xmlns:d`, `xmlns:mc`, `mc:Ignorable`, `d:DesignWidth` and `d:DesignHeight`).
+The `Design.DataContext` creates a view model for the XAML previewer of your IDE: from this step on the view model creates an alphaTab engine, and the previewer shall not run one.
+The namespace `at` is the Avalonia control of alphaTab, which the viewport uses below. The sections of this page fill the `StackPanel` of the footer and the `Panel` of the viewport.
 
 ## Create the engine
 
 The engine of alphaTab is the class `AlphaTabApi` of `AlphaTab.Avalonia`: it loads, lays out, renders and plays the song.
-The view model creates it and keeps it for the whole lifetime of the app:
+The view model creates it and keeps it for the whole lifetime of the app.
+Replace the content of `ViewModels/MainViewModel.cs`; the `Greeting` property of the template is no longer used:
 
-```csharp
-public MainViewModel()
+```csharp title="ViewModels/MainViewModel.cs"
+using System;
+using AlphaTab;
+using AlphaTab.Avalonia;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace AlphaTabTutorial.ViewModels;
+
+public partial class MainViewModel : ViewModelBase, IDisposable
 {
-    Api = new AlphaTabApi(ControlDefaults.CreateSettings());
-}
+    public MainViewModel()
+    {
+        Api = new AlphaTabApi(ControlDefaults.CreateSettings());
+    }
 
-public AlphaTabApi Api { get; }
+    public AlphaTabApi Api { get; }
+
+    public void Dispose()
+    {
+        Api.Destroy();
+    }
+}
 ```
+
+The namespace `AlphaTab` holds the types every .NET control of alphaTab shares, such as `ControlDefaults` and `AlphaTabSource`;
+`AlphaTab.Avalonia` holds the Avalonia control and its engine. `CommunityToolkit.Mvvm.ComponentModel` provides the `[ObservableProperty]` attribute of the next sections.
 
 `ControlDefaults.CreateSettings()` returns the settings a control uses when it creates an engine itself:
 the player in [`PlayerMode.EnabledAutomatic`](/docs/reference/settings/player/playermode), with the cursor, seeking by click and the selection of a playback range.
@@ -52,18 +100,10 @@ the player in [`PlayerMode.EnabledAutomatic`](/docs/reference/settings/player/pl
 
 An engine in the view model outlives the views that display it. When the view is created again, for example after a navigation,
 it attaches to the same engine and shows the song without loading it again, and the playback continues.
-The view never destroys an engine it gets from the app, so the view model destroys it when the app exits:
+The view never destroys an engine it gets from the app, so the view model implements `IDisposable` and destroys the engine in `Dispose`.
+In `App.axaml.cs`, the app disposes the view model when it exits. Replace the assignment of `desktop.MainWindow` in `OnFrameworkInitializationCompleted` with:
 
-```csharp
-public void Dispose()
-{
-    Api.Destroy();
-}
-```
-
-In `App.axaml.cs` the view model is disposed with the application:
-
-```csharp
+```csharp title="App.axaml.cs"
 var viewModel = new MainViewModel();
 desktop.MainWindow = new MainWindow
 {
@@ -76,14 +116,14 @@ Create the engine on the UI thread, as the template does in `OnFrameworkInitiali
 
 ## Display the music sheet
 
-`AlphaTabView` displays the engine you bind to its `Api`. Its `Source` is the song to load:
+`AlphaTabView` displays the engine you bind to its `Api`. Its `Source` is the song to load. Put the view into the `Panel` of the viewport:
 
 ```xml
 <at:AlphaTabView Api="{Binding Api}"
                  Source="{Binding Source}" />
 ```
 
-The namespace `at` is `xmlns:at="using:AlphaTab.Avalonia"`. In the view model, `Source` is an observable property of the type `AlphaTabSource`:
+In the view model, `Source` is an observable property of the type `AlphaTabSource`. Add the property and a method to open a file to `MainViewModel`:
 
 ```csharp
 [ObservableProperty]
@@ -101,23 +141,47 @@ or an Avalonia resource (`avares://` URI).
 
 ## Open a file
 
-Opening a file needs the file picker of the window, so the click handler lives in the view, `Views/MainWindow.axaml.cs`.
-It passes the selected file to the view model:
+Opening a file needs the file picker of the window, so the click handler lives in the view.
+Replace the content of `Views/MainWindow.axaml.cs`:
 
-```csharp
-private async void OnOpenFileClick(object? sender, RoutedEventArgs e)
+```csharp title="Views/MainWindow.axaml.cs"
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using AlphaTabTutorial.ViewModels;
+
+namespace AlphaTabTutorial.Views;
+
+public partial class MainWindow : Window
 {
-    var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+    private static readonly FilePickerFileType MusicFiles = new("Music files")
     {
-        Title = "Open music sheet",
-        FileTypeFilter = [MusicFiles, FilePickerFileTypes.All]
-    });
-    if (files.Count > 0 && DataContext is MainViewModel viewModel)
+        Patterns = ["*.gp", "*.gp3", "*.gp4", "*.gp5", "*.gpx", "*.musicxml", "*.mxl", "*.xml", "*.cap", "*.atex"]
+    };
+
+    public MainWindow()
     {
-        viewModel.OpenFile(files[0].Path);
+        InitializeComponent();
+    }
+
+    private async void OnOpenFileClick(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Open music sheet",
+            FileTypeFilter = [MusicFiles, FilePickerFileTypes.All]
+        });
+        if (files.Count > 0 && DataContext is MainViewModel viewModel)
+        {
+            viewModel.OpenFile(files[0].Path);
+        }
     }
 }
 ```
+
+`MusicFiles` is the filter of the file picker: the extensions of the formats alphaTab reads (Guitar Pro, MusicXML, Capella and alphaTex).
+The handler passes the selected file to the view model.
+The button which calls it is the first element of the `StackPanel` in the footer:
 
 ```xml
 <Button Click="OnOpenFileClick" ToolTip.Tip="Open file">
@@ -129,7 +193,7 @@ private async void OnOpenFileClick(object? sender, RoutedEventArgs e)
 
 `Api.State` is the observable state of the engine: the loaded `Score`, the player state and position, and the latest error.
 It implements `INotifyPropertyChanged` and raises its changes on the UI thread, so the view binds it directly.
-The footer shows the title and the artist of the song:
+The footer shows the title and the artist of the song after the open button:
 
 ```xml
 <TextBlock VerticalAlignment="Center"
@@ -140,11 +204,14 @@ The footer shows the title and the artist of the song:
 ```
 
 As long as no song is loaded, `Score` is `null`, and the bindings show their `FallbackValue`.
+Start the app with `dotnet run`:
+
+<img src="/img/tutorial-net/viewport1.png" width="700" />
 
 ## Report errors
 
 If a file cannot be loaded, for example because it is no music file, `Api.State.Error` holds the error until the next song loads.
-The footer shows its message:
+The last element of the footer shows its message:
 
 ```xml
 <TextBlock VerticalAlignment="Center"
@@ -160,6 +227,8 @@ The view model listens to two events of the engine and keeps the result in `IsLo
 * [`RenderStarted`](/docs/reference/api/renderstarted) is raised when alphaTab starts to lay out and render the music sheet.
 * [`RenderFinished`](/docs/reference/api/renderfinished) is raised when the music sheet is rendered.
 
+Extend the constructor of `MainViewModel` and add the property:
+
 ```csharp
 public MainViewModel()
 {
@@ -173,7 +242,7 @@ public partial bool IsLoading { get; set; }
 ```
 
 `On` subscribes to an event and returns a function to unsubscribe again. The view model and the engine end together, so it keeps the subscriptions.
-The overlay above the viewport binds `IsLoading`:
+The overlay binds `IsLoading`. Put it into the `Panel` of the viewport after the `AlphaTabView`, so it lies above the music sheet:
 
 ```xml
 <Border IsVisible="{Binding IsLoading}"
@@ -214,7 +283,6 @@ The viewport scrolls in both directions and renders the parts of the music sheet
 using System;
 using AlphaTab;
 using AlphaTab.Avalonia;
-using AlphaTab.Platform.CSharp;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AlphaTabTutorial.ViewModels;
@@ -263,7 +331,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         Width="1100" Height="750">
 
     <DockPanel>
-        <!-- Footer: open button, song information and, in later steps, the controls -->
+        <!-- Footer: open button and song information -->
         <Border DockPanel.Dock="Bottom"
                 Padding="8"
                 Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"

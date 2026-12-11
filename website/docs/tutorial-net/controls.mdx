@@ -32,6 +32,8 @@ The implementation follows the same principle for all controls:
 The view model holds what the controls show, and every change reaches alphaTab exactly once, when the user makes it.
 
 The footer becomes a `DockPanel`: the controls dock to the right, the existing buttons and texts fill the rest.
+In `Views/MainWindow.axaml`, wrap the `StackPanel` of the footer in a `DockPanel` and put a second `StackPanel` for the controls before it.
+The properties of this step go into `MainViewModel`; `LayoutMode` is in the namespace `AlphaTab`, which the view model already uses.
 
 ```xml
 <DockPanel>
@@ -125,7 +127,7 @@ partial void OnZoomChanged(int value)
 }
 ```
 
-A `ComboBox` offers the zoom levels. Its item template formats them as percentages; the namespace `sys` is `xmlns:sys="using:System"`.
+A `ComboBox` offers the zoom levels. Its item template formats them as percentages. The namespace `sys` is the .NET namespace `System`: declare it on the `Window` element with `xmlns:sys="using:System"`.
 
 ```xml
 <PathIcon Margin="8,0,0,0" Data="{StaticResource ZoomInIcon}" />
@@ -189,7 +191,6 @@ using System;
 using AlphaTab;
 using AlphaTab.Avalonia;
 using AlphaTab.Model;
-using AlphaTab.Platform.CSharp;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AlphaTabTutorial.ViewModels;
@@ -222,7 +223,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         if (value != null)
         {
-            TrackSelection = TrackSelection.Indexes((int)value.Index);
+            TrackSelection = TrackSelection.Of(value);
         }
     }
 
@@ -272,6 +273,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     public void OpenFile(Uri file)
     {
+        TrackSelection = TrackSelection.Indexes(0);
         Source = new AlphaTabSource.Uri(file);
     }
 
@@ -299,7 +301,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         Width="1100" Height="750">
 
     <DockPanel>
-        <!-- Footer: open button, song information and, in later steps, the controls -->
+        <!-- Footer: open button, song information and display controls -->
         <Border DockPanel.Dock="Bottom"
                 Padding="8"
                 Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"

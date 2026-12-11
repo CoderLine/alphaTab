@@ -42,7 +42,7 @@ The app needs buttons to start, pause and stop the playback and a text with the 
 
 ## Main player controls
 
-The footer gets a stop button and a play/pause button next to the open button.
+The footer gets a stop button and a play/pause button. In the `StackPanel` of the footer, they follow the open button, the stop button first.
 `Api.State` offers commands for both, which the buttons bind:
 
 * `PlayPauseCommand` starts or pauses the playback, `StopCommand` stops it and moves back to the start.
@@ -65,15 +65,26 @@ The footer gets a stop button and a play/pause button next to the open button.
 ```
 
 The play/pause button changes its icon with the `PlayerState` of the state, which reflects the [`PlayerStateChanged`](/docs/reference/api/playerstatechanged) event.
-Two small converters in the new file `PlayerConverters.cs` turn it into the visibility of the icons. The namespace `local` is `xmlns:local="using:AlphaTabTutorial"`.
+Two small converters turn it into the visibility of the icons. Create the file `PlayerConverters.cs` next to `App.axaml`:
 
-```csharp
-public static readonly IValueConverter IsPlaying =
-    new FuncValueConverter<PlayerState, bool>(state => state == PlayerState.Playing);
+```csharp title="PlayerConverters.cs"
+using Avalonia.Data.Converters;
+using AlphaTab.Synth;
 
-public static readonly IValueConverter IsNotPlaying =
-    new FuncValueConverter<PlayerState, bool>(state => state != PlayerState.Playing);
+namespace AlphaTabTutorial;
+
+public static class PlayerConverters
+{
+    public static readonly IValueConverter IsPlaying =
+        new FuncValueConverter<PlayerState, bool>(state => state == PlayerState.Playing);
+
+    public static readonly IValueConverter IsNotPlaying =
+        new FuncValueConverter<PlayerState, bool>(state => state != PlayerState.Playing);
+}
 ```
+
+`PlayerState` is in the namespace `AlphaTab.Synth`, `FuncValueConverter` in `Avalonia.Data.Converters`.
+The XAML reaches the converters through the namespace `local`: declare it on the `Window` element with `xmlns:local="using:AlphaTabTutorial"`.
 
 The result looks like this:
 
@@ -86,7 +97,8 @@ With the loop toggle of the previous step, alphaTab repeats this range.
 ## Showing the current time
 
 The position of the playback is the `Position` of the state, the latest [`PlayerPositionChanged`](/docs/reference/api/playerpositionchanged) event of alphaTab.
-`CurrentTime` and `EndTime` are milliseconds, which a third converter formats as minutes and seconds:
+`CurrentTime` and `EndTime` are milliseconds, which a third converter formats as minutes and seconds.
+Add it to `PlayerConverters`, together with `using System;` at the top of the file for `TimeSpan`; `PositionChangedEventArgs` is in `AlphaTab.Synth` as well:
 
 ```csharp
 public static readonly IValueConverter Time =
@@ -100,7 +112,7 @@ private static string FormatTime(double milliseconds)
 }
 ```
 
-The text follows the song information in the footer:
+The text follows the artist in the footer, before the error message:
 
 ```xml
 <TextBlock VerticalAlignment="Center"
@@ -140,7 +152,7 @@ The view model stays as it is.
         Width="1100" Height="750">
 
     <DockPanel>
-        <!-- Footer: open button, song information and, in later steps, the controls -->
+        <!-- Footer: open and player buttons, song information and display controls -->
         <Border DockPanel.Dock="Bottom"
                 Padding="8"
                 Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"

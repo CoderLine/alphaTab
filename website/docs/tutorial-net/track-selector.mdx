@@ -18,7 +18,8 @@ In this step the app gets a sidebar that lists the tracks of the song and lets t
 
 ## The selection in the view model
 
-The view model keeps the selected track and the `TrackSelection` the view renders:
+The view model keeps the selected track and the `TrackSelection` the view renders.
+`Track` is a type of the data model of alphaTab, so add `using AlphaTab.Model;` at the top of `ViewModels/MainViewModel.cs`. Then add the properties to `MainViewModel`:
 
 ```csharp
 [ObservableProperty]
@@ -31,24 +32,36 @@ partial void OnSelectedTrackChanged(Track? value)
 {
     if (value != null)
     {
-        TrackSelection = TrackSelection.Indexes((int)value.Index);
+        TrackSelection = TrackSelection.Of(value);
     }
 }
 ```
 
 `TrackSelection` describes which tracks alphaTab renders: `TrackSelection.First` (the default), `TrackSelection.All`,
-or `TrackSelection.Indexes(...)` with the indexes of the tracks. `Index` of a `Track` is a `double` in .NET, like all numbers the engine shares with the other platforms,
-so the view model casts it.
+`TrackSelection.Indexes(...)` with the indexes of the tracks, or `TrackSelection.Of(...)` with the tracks themselves.
+Selections are compared by value: setting an equal selection again renders nothing.
 
-When a new song is loaded, the view model selects its first track. The engine raises [`ScoreLoaded`](/docs/reference/api/scoreloaded) for every song:
+When a new song is loaded, the view model selects its first track. The engine raises [`ScoreLoaded`](/docs/reference/api/scoreloaded) for every song.
+Subscribe to it in the constructor, after the subscriptions of the loading indicator:
 
 ```csharp
 Api.ScoreLoaded.On(score => SelectedTrack = score.Tracks[0]);
 ```
 
+`OpenFile` starts every song with its first track, in the same step as the new source.
+The view loads the song with this selection, and the selection of `ScoreLoaded` is equal to it, so alphaTab renders the song once:
+
+```csharp
+public void OpenFile(Uri file)
+{
+    TrackSelection = TrackSelection.Indexes(0);
+    Source = new AlphaTabSource.Uri(file);
+}
+```
+
 ## Connect the view
 
-The `AlphaTabView` binds the `TrackSelection`. A change renders the displayed song again with the new tracks, without loading the file again:
+The `AlphaTabView` in `Views/MainWindow.axaml` binds the `TrackSelection`. A change renders the displayed song again with the new tracks, without loading the file again:
 
 ```xml
 <at:AlphaTabView Api="{Binding Api}"
@@ -61,7 +74,9 @@ In XAML, `TrackSelection` also accepts a string: `TrackSelection="all"` renders 
 ## The sidebar
 
 A `ListBox` on the left side of the `DockPanel` lists the tracks. Its items are the tracks of the loaded song, `Api.State.Score.Tracks`,
-and its selection is the `SelectedTrack` of the view model:
+and its selection is the `SelectedTrack` of the view model.
+Insert the sidebar into the `DockPanel` of the window between the footer and the `Panel` of the viewport.
+The order matters: a `DockPanel` gives its last child the remaining space, so the viewport stays the last child.
 
 ```xml
 <Border DockPanel.Dock="Left"
@@ -87,7 +102,8 @@ and its selection is the `SelectedTrack` of the view model:
 ```
 
 Avalonia compiles the bindings of the template, so every `DataTemplate` declares the type of its items with `x:DataType`.
-The namespace `model` is `xmlns:model="using:AlphaTab.Model"`, the data model of alphaTab with `Score`, `Track`, `Staff`, `Bar`, `Beat` and `Note`.
+The namespace `model` is the data model of alphaTab with `Score`, `Track`, `Staff`, `Bar`, `Beat` and `Note`.
+Declare it on the `Window` element, next to the other namespaces: `xmlns:model="using:AlphaTab.Model"`.
 
 ## Result
 
@@ -111,7 +127,6 @@ using System;
 using AlphaTab;
 using AlphaTab.Avalonia;
 using AlphaTab.Model;
-using AlphaTab.Platform.CSharp;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AlphaTabTutorial.ViewModels;
@@ -144,12 +159,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         if (value != null)
         {
-            TrackSelection = TrackSelection.Indexes((int)value.Index);
+            TrackSelection = TrackSelection.Of(value);
         }
     }
 
     public void OpenFile(Uri file)
     {
+        TrackSelection = TrackSelection.Indexes(0);
         Source = new AlphaTabSource.Uri(file);
     }
 
@@ -176,7 +192,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         Width="1100" Height="750">
 
     <DockPanel>
-        <!-- Footer: open button, song information and, in later steps, the controls -->
+        <!-- Footer: open button and song information -->
         <Border DockPanel.Dock="Bottom"
                 Padding="8"
                 Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
