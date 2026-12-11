@@ -16,7 +16,7 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
 
-Hosting alphaTab in a UI framework it does not know about — WinUI, MAUI, Avalonia, Swing or JavaFX on the JVM, a mobile framework, a game engine, a custom canvas layer — means implementing `IUiFacade`, the contract alphaTab uses to talk to its host. Every shipped platform already provides one: `BrowserUiFacade` on the web, WPF and WinForms facades on .NET, `AndroidUiFacade` on Android. Ship your own facade to reach anywhere else.
+Hosting alphaTab in a UI framework it does not know about — Uno Platform, Eto.Forms or a plain WinUI app on .NET, Swing or JavaFX on the JVM, a game engine, a custom canvas layer — means implementing `IUiFacade`, the contract alphaTab uses to talk to its host. Every shipped platform already provides one: `BrowserUiFacade` on the web, the facades of the Avalonia, MAUI, WPF and WinForms controls on .NET, `AndroidUiFacade` on Android. Ship your own facade to reach anywhere else. On .NET, derive it from `HostedUiFacade`, the base of the shipped .NET controls, see [.NET hosts](#hosted-ui-facade).
 
 <AlphaTab tex={true}>{Riffs.AM_VERSE_CHORUS}</AlphaTab>
 
@@ -41,9 +41,125 @@ Two events round out the contract: `canRenderChanged` fires once every asset the
 
 alphaTab asks the facade for a player whenever the active [`player.playerMode`](/docs/reference/settings/player/playermode) changes: `createWorkerPlayer` for `EnabledSynthesizer`, `createBackingTrackPlayer` for `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer`, and `createExternalMediaPlayer` for `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`. Each returns an [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth), or `null` where the host does not support that mode; alphaTab then runs without a player. The two values with the synthesizer (since 1.10) need no new facade member: the facade reads [`player.playerMode`](/docs/reference/settings/player/playermode) from the settings if it wants to treat them differently, and a facade that returns its usual player makes the media play without the synthesizer. `createExternalMediaPlayer` is part of the interface since 1.10, so facades written for earlier versions must add it. In JavaScript, a facade without it fails with a `TypeError` when the player mode switches to external media.
 
-The facades that alphaTab ships create their synthesizer player with [`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player) (web) or `AlphaSynth.createWithAudioDevice` (.NET, Android), and a custom facade can do the same. On the web, its `createWorkerPlayer` returns `alphaTab.synth.AlphaSynth.createWithPlatformOutput(api.settings)`: the player synthesizes in alphaTab's Web Worker and plays through its Audio Worklet. A facade that imports `@coderline/alphatab/core` registers the worker and the worklet with `Environment.initializeMain` first, see [Worker and worklet initialization](/docs/features/extend/worker-and-worklet-initialization). The backing-track and external-media players are internal to the platform facades; a custom web facade returns `null` from those methods. A custom facade on .NET derives from `ManagedUiFacade`, which already creates the synthesizer and external-media players and, in `EnabledExternalMediaWithSynthesizer`, gives the external-media player the SoundFont of its `OpenDefaultSoundFont`; the facade only supplies the audio device through `OpenSynthAudioDevice`, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#custom-audio-device).
+The facades that alphaTab ships create their synthesizer player with [`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player) (web) or `AlphaSynth.createWithAudioDevice` (.NET, Android), and a custom facade can do the same. On the web, its `createWorkerPlayer` returns `alphaTab.synth.AlphaSynth.createWithPlatformOutput(api.settings)`: the player synthesizes in alphaTab's Web Worker and plays through its Audio Worklet. A facade that imports `@coderline/alphatab/core` registers the worker and the worklet with `Environment.initializeMain` first, see [Worker and worklet initialization](/docs/features/extend/worker-and-worklet-initialization). The backing-track and external-media players are internal to the platform facades; a custom web facade returns `null` from those methods. A custom facade on .NET derives from `HostedUiFacade` or its base `ManagedUiFacade`, which already create the synthesizer and external-media players and, in `EnabledExternalMediaWithSynthesizer`, give the external-media player the SoundFont of `OpenDefaultSoundFont`; the facade only supplies the audio device through `OpenSynthAudioDevice`, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#custom-audio-device).
 
 A facade can also return a player of its own that implements [`IAlphaSynth`](/docs/reference/types/synth/ialphasynth). The API drives every player feature through that interface: the synthesizer and media switches and volumes (`isSynthesizerEnabled`, `synthesizerVolume`, `isMediaEnabled`, `mediaVolume`), the output devices (`enumerateOutputDevices`, `setOutputDevice`, `getOutputDevice`), `releaseOneTimeSynthesizer` and the audio export (`createAudioExporter`). Players written for alphaTab 1.9 must add these members, see the [upgrade notes](/docs/releases/release1_10#custom-players). `createWorkerAudioExporter` is only called while no player exists, for example in `PlayerMode.Disabled`; with a player, [`api.exportAudio`](/docs/reference/api/exportaudio) takes its exporter from `player.createAudioExporter()`.
+
+## .NET hosts {#hosted-ui-facade}
+
+On .NET, `AlphaTab.Platform.CSharp.HostedUiFacade<TSettings>` implements the whole contract for hosts that draw images. The Avalonia, MAUI, WPF and WinForms controls are built on it. The engine keeps its view state in two models, and the host draws them:
+
+- `Surface.RenderSurface` holds the rendered parts of the score that are in the viewport. `ForEachVisibleImage` calls back with each image and its position in device pixels; `ContentWidth` and `ContentHeight` are the size of the scrollable area.
+- `Surface.Cursors` holds the bar cursor, the beat cursor with the start, target and duration of its animation, and the rectangles of the selection.
+
+The host converts the rendered parts into its own images through an `IRenderImageAdapter`, and implements `IScrollPort` for its scrollable viewport. It calls `Surface.Attach(port, scale)` when it is shown, `Surface.Detach(port)` when it goes away, `Surface.ViewportChanged()` while it scrolls or resizes, and `Surface.PointerDown`, `PointerMove` and `PointerUp` for input. The engine outlives the host: while no host is attached it keeps playing and keeps its layout, and the next host shows the score without loading it again. The facade also provides `State` for data binding and `ApplySource` for declarative `Source` and `TrackSelection` properties.
+
+```csharp
+using System;
+using System.IO;
+using AlphaTab;
+using AlphaTab.AlphaSynth.Platform;
+using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Skia.AlphaSkiaBridge;
+
+namespace MyHost;
+
+public sealed class MyHostImages : IRenderImageAdapter
+{
+    public object? Create(object renderResult)
+    {
+        if (renderResult is not AlphaSkiaImage image)
+        {
+            return null;
+        }
+
+        using (image)
+        {
+            return MyBitmap.FromPng(image.Image.ToPng()!);
+        }
+    }
+
+    public void Release(object image) => ((MyBitmap)image).Dispose();
+}
+
+public sealed class MyHostUiFacade : HostedUiFacade<Settings>
+{
+    public MyHostUiFacade() : base(settings => settings, new MyHostImages())
+    {
+    }
+
+    protected override Stream? OpenDefaultSoundFont() =>
+        typeof(MyHostUiFacade).Assembly.GetManifestResourceStream("MyHost.sonivox.sf3");
+
+    protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate) =>
+        new MyAudioDevice(sink, sampleRate);
+}
+
+public sealed class MyScoreView : IScrollPort
+{
+    private readonly AlphaTabSurface _surface;
+    private readonly Action _offImages;
+    private readonly Action _offCursors;
+
+    public MyScoreView(MyHostUiFacade facade)
+    {
+        _surface = facade.Surface;
+        _offImages = _surface.RenderSurface.AddChangeListener(Invalidate);
+        _offCursors = _surface.Cursors.AddChangeListener(Invalidate);
+    }
+
+    public int ViewportWidth { get; private set; }
+    public int ViewportHeight { get; private set; }
+    public int ScrollX { get; private set; }
+    public int ScrollY { get; private set; }
+    public int ContentLeft => 0;
+    public int ContentTop => 0;
+
+    public void OnShown(double displayScale) => _surface.Attach(this, displayScale);
+
+    public void OnHidden()
+    {
+        _surface.Detach(this);
+        _offImages();
+        _offCursors();
+    }
+
+    public void OnScrolledOrResized(int x, int y, int width, int height)
+    {
+        (ScrollX, ScrollY, ViewportWidth, ViewportHeight) = (x, y, width, height);
+        _surface.ViewportChanged();
+    }
+
+    public void OnPaint(MyCanvas canvas)
+    {
+        foreach (var rect in _surface.Cursors.Selection)
+        {
+            canvas.FillRect(rect, MyColors.Selection);
+        }
+
+        _surface.RenderSurface.ForEachVisibleImage((image, rect) => canvas.DrawImage((MyBitmap)image, rect));
+    }
+
+    public void OnPointerDown(double x, double y) => _surface.PointerDown(x + ScrollX, y + ScrollY);
+    public void OnPointerMove(double x, double y) => _surface.PointerMove(x + ScrollX, y + ScrollY);
+    public void OnPointerUp(double x, double y) => _surface.PointerUp(x + ScrollX, y + ScrollY);
+
+    public void ScrollToX(int offset, int durationMs) => MyAnimateScroll(offset, ScrollY, durationMs);
+    public void ScrollToY(int offset, int durationMs) => MyAnimateScroll(ScrollX, offset, durationMs);
+    public void StopScrolling() => MyStopScrollAnimation();
+
+    private void Invalidate() => MyRequestRepaint();
+}
+```
+
+```csharp
+var facade = new MyHostUiFacade();
+var engine = new AlphaTabApiBase<Settings>(facade, ControlDefaults.CreateSettings());
+var view = new MyScoreView(facade);
+facade.ApplySource(new AlphaTabSource.Asset("song.gp"), TrackSelection.All);
+```
+
+The types and methods starting with `My` stand for the UI toolkit of your host. Create the facade on the UI thread: without a `post` argument, it posts to the `SynchronizationContext` current at construction. Override `ResolveUri` and `ResolveAsset` to load the URI schemes and the assets of your platform, and `CreateBackingTrackPlayer` for backing tracks. The cursors and the selection belong below the notation, and the beat cursor moves linearly from `BeatCursorStartX` to `BeatCursorTargetX`; `BeatCursorX(time)` gives its position for hosts that animate per frame.
 
 ## Show it in code
 
@@ -114,5 +230,6 @@ const api = new alphaTab.AlphaTabApiBase(facade, new alphaTab.Settings());
 
 - [`IUiFacade`](/docs/reference/types/platform/iuifacade) — every method, every property, every event.
 - [`BrowserUiFacade` source](https://github.com/CoderLine/alphaTab/blob/main/packages/alphatab/src/platform/javascript/BrowserUiFacade.ts) — the reference implementation to model yours after.
-- [AlphaTabView on Android](/docs/features/extend/alphatabview-android) and [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) — the sibling native hosts, each backed by its own facade.
+- [AlphaTabView on Android](/docs/features/extend/alphatabview-android), [Avalonia control](/docs/features/extend/avalonia-control), [.NET MAUI control](/docs/features/extend/maui-control) and [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) — the sibling native hosts, each backed by its own facade.
+- [`HostedUiFacade` source](https://github.com/CoderLine/alphaTab/blob/develop/packages/csharp/src/AlphaTab/Platform/CSharp/HostedUiFacade.cs) — the base of the .NET controls.
 - [Worker and worklet initialization](/docs/features/extend/worker-and-worklet-initialization) — if your host supports Web Workers, wire them here alongside the facade.

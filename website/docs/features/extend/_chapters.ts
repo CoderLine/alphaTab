@@ -44,7 +44,7 @@ const chapters: FeatureChapter[] = [
     id: 'hosting',
     label: 'Native platform hosting',
     anchor: 'hosting',
-    description: 'Embed alphaTab in native applications: Android views, WPF and WinForms controls, or any framework it has no shipped host for via the `IUiFacade` contract.',
+    description: 'Embed alphaTab in native applications: Jetpack Compose and Android views, Avalonia, .NET MAUI, WPF and WinForms controls, or any framework it has no shipped host for via the `IUiFacade` contract.',
     defaultAccent: 'slate',
   },
 ];

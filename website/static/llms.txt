@@ -158,7 +158,9 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Worker and worklet initialization](https://alphatab.net/docs/features/extend/worker-and-worklet-initialization): `initializeMain`, `initializeWorker`, `initializeAudioWorklet` and the core, worker and worklet exports for custom setups.
 - [Jetpack Compose on Android](https://alphatab.net/docs/features/extend/compose-android): Embed in Compose UIs with rememberAlphaTabState and AlphaTab.
 - [AlphaTabView on Android](https://alphatab.net/docs/features/extend/alphatabview-android): Embed in Android layouts (Views).
-- [WPF and WinForms controls](https://alphatab.net/docs/features/extend/wpf-and-winforms-controls): Embed in .NET desktop apps.
+- [Avalonia control](https://alphatab.net/docs/features/extend/avalonia-control): Embed in Avalonia apps on Windows, Linux and macOS with AlphaTabView.
+- [.NET MAUI control](https://alphatab.net/docs/features/extend/maui-control): Embed in .NET MAUI apps on Android and Windows with AlphaTabView.
+- [WPF and WinForms controls](https://alphatab.net/docs/features/extend/wpf-and-winforms-controls): Embed in WPF and Windows Forms apps with the controls of AlphaTab.Windows.
 - [Custom UI facade](https://alphatab.net/docs/features/extend/custom-ui-facade): Implement `IUiFacade` for a host alphaTab does not know about.
 
 
