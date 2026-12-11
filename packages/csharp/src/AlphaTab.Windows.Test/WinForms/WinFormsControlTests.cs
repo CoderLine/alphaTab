@@ -332,6 +332,23 @@ public class WinFormsControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
+    public void TheStateOfACreatedEngineIsTheStateOfItsControls()
+    {
+        var api = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
+        try
+        {
+            var state = api.GetState();
+            var control = new AlphaTabControl { Api = api };
+            Assert.AreSame(state, control.State);
+        }
+        finally
+        {
+            api.Destroy();
+        }
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
     public void InjectedEngineMovesBetweenHosts()
     {
         var api = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());

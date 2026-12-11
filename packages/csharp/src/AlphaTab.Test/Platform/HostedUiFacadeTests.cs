@@ -701,6 +701,25 @@ public class HostedUiFacadeTests
     }
 
     [TestMethod]
+    public void TheStateOfAnEngineIsTheStateOfItsFacade()
+    {
+        Assert.AreSame(_facade.State, _api.GetState());
+        Assert.AreSame(_api.GetState(), _api.GetState());
+
+#nullable disable
+        var other = new AlphaTabApiBase<object>(new VisualTests.TestUiFacade(), TestSettings());
+#nullable restore
+        try
+        {
+            Assert.ThrowsExactly<InvalidOperationException>(() => other.GetState());
+        }
+        finally
+        {
+            other.Destroy();
+        }
+    }
+
+    [TestMethod]
     public void StateFollowsScoresAndErrors()
     {
         var state = _facade.State;

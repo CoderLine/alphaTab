@@ -328,6 +328,16 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
+    public void TheStateOfAnEngineIsTheStateOfItsViews()
+    {
+        var api = Engine();
+        var view = View();
+        view.Api = api;
+        Assert.AreSame(api.State, api.GetState());
+        Assert.AreSame(api.State, view.State);
+    }
+
+    [TestMethod]
     public void AssigningSettingsAppliesThemToTheEngine()
     {
         var api = Engine();

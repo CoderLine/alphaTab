@@ -168,6 +168,19 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
+    public void TheStateOfAnEngineIsTheStateOfItsViews()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var api = new AlphaTabApi(SilentSettings());
+            var view = new AlphaTabView { Api = api };
+            Assert.AreSame(api.State, api.GetState());
+            Assert.AreSame(api.State, view.State);
+            api.Destroy();
+        });
+    }
+
+    [TestMethod]
     public void DetachingAHostThatLostTheEngineKeepsTheNewHost()
     {
         HeadlessSession.Run(() =>

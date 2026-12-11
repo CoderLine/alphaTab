@@ -415,6 +415,23 @@ public class WpfControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
+    public void TheStateOfACreatedEngineIsTheStateOfItsControls()
+    {
+        var api = WpfControl.CreateApi(Platform.CSharp.ControlDefaults.CreateSettings());
+        try
+        {
+            var state = api.GetState();
+            var control = new WpfControl { Api = api };
+            Assert.AreSame(state, control.State);
+        }
+        finally
+        {
+            api.Destroy();
+        }
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
     public void ClosingTheWindowStopsAllAlphaTabThreads()
     {
         // warm up: thread pool, GC, DirectSound and the renderer statics
