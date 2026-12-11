@@ -8,6 +8,8 @@ keywords:
   - alphaTab
   - text font
   - resources
+  - web font
+  - registerFontFace
 ---
 
 import { AlphaTab } from '@site/src/components/AlphaTab';
@@ -85,10 +87,60 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
 
-Ensure the fonts you reference are actually loaded on the page (as web fonts on the Web, registered with alphaSkia on .NET / Kotlin). alphaTab does not fetch text fonts for you.
+Ensure the fonts you reference are actually available: declared as web fonts on the page on the Web, registered with alphaSkia on .NET / Kotlin. alphaTab does not add text fonts to the page for you. Before the first render, it waits until the browser has loaded every style and weight of the text fonts it uses.
+
+## Web fonts and the SVG engine {#web-fonts-svg}
+
+The SVG engine measures text with a canvas ([details](svg-output#text-measurement)). On the main thread, that canvas sees every font of the page. The background worker, which renders by default, has no access to the page's fonts. alphaTab therefore reads the `@font-face` rules of the page's stylesheets, fetches the font files of the text fonts and hands them to the worker. Before the worker measures with a font, it checks that a probe text measures exactly as on the main thread. Fonts that fail the check are measured with less precise size tables: the layout still works, but text can end up slightly too wide or too narrow.
+
+Some fonts alphaTab cannot read from the page. Register their files with `Environment.registerFontFace` before you create the `AlphaTabApi`. It takes the same arguments as `new FontFace()` and only affects measuring in the worker; it does not add the font to the page. Register the files when:
+
+- The page creates the font in JavaScript with `new FontFace()`.
+- The font is declared in a cross-origin stylesheet that alphaTab may not read or fetch.
+- A [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/connect-src) blocks the download. alphaTab fetches the font files with `fetch()`, which `connect-src` governs, not `font-src`. Allow the font origin in `connect-src` or register the files. Fonts embedded as `data:` URLs need no download.
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const regular = await (await fetch('/fonts/Brand-Regular.woff2')).arrayBuffer();
+const bold = await (await fetch('/fonts/Brand-Bold.woff2')).arrayBuffer();
+
+for (const [data, weight] of [[regular, '400'], [bold, '700']]) {
+  // hand the files to alphaTab for measuring in the worker
+  alphaTab.Environment.registerFontFace('Brand', data, { weight });
+
+  // the page itself uses the fonts through FontFace objects created in JavaScript
+  const face = new FontFace('Brand', data, { weight });
+  document.fonts.add(face);
+  await face.load();
+}
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  display: {
+    resources: {
+      titleFont: 'bold 32px Brand, sans-serif',
+      wordsFont: '15px Brand, sans-serif',
+    },
+  },
+});
+```
+
+A family with registered faces is not looked up in the page's stylesheets, so register every style and weight you use. The source can also be a URL or a CSS `src` value, like for `new FontFace()`. If alphaTab cannot read all files of a family, it logs a warning that names the family.
+
+Known limits:
+
+- Fonts split into `unicode-range` subsets, as Google Fonts serves them, are only handed over with the Latin subsets and the subsets the page has already loaded. Text in another script, for example Cyrillic lyrics, is then measured in the worker with its fallback font. Load the subset before you create the `AlphaTabApi`, for example with `await document.fonts.load('15px "Noto Sans"', 'Привет')`, or register all files of the family, including that subset.
+- alphaTab hands over at most about 4 MB of font files per family and logs a warning when a family exceeds it.
+- Fonts you change with `updateSettings()` after creating the `AlphaTabApi` are not handed over; the worker measures them with the size tables.
+- CJK characters missing from the configured font are drawn with a fallback font that browsers choose by the language of the page. The measuring canvas can pick another one. Configure a font that contains these characters.
+- Rendering waits for the font files for about 3 seconds. Files that arrive later apply from the next render.
+
+To measure with the page's fonts directly, render on the main thread with `core.useWorkers` set to `false`, or use the [HTML5 Canvas engine](html5-canvas).
 
 ## Where to look next
 
 - [Font family fallbacks](/docs/features/render/font-family-fallbacks) — list more than one family per field.
 - [Score-wide palette](/docs/features/render/score-wide-palette) — colors that pair with these fonts.
-- [`RenderingResources`](/docs/reference/types/renderingresources) in the reference.
+- [How SVG measures text](/docs/features/render/svg-output#text-measurement) — the text engines behind the layout.
+- [`RenderingResources`](/docs/reference/types/renderingresources) and [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface) in the reference.

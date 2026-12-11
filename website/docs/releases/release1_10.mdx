@@ -6,7 +6,7 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 
 ## 1.10.0
 
-This release replaces alphaTab's synthesizer with alphaSynth, a new engine written for alphaTab that follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9, on the web, on .NET and on Android from the same code. The synthesizer renders in a Web Worker without `SharedArrayBuffer`, plays together with a backing track or a video, plays `playBeat` and `playNote` on top of the song, and the player starts before the SoundFont has arrived. The tick cache converts between ticks and milliseconds and gives the time of every played bar and beat. alphaTab reads TablEdit files, shows the systems of MusicXML files in the Parchment layout, writes chords and multiple voices on numbered staves, keeps lyrics as verses with hyphens, melisma lines and a placement above or below the staff, keeps the sharp or flat spelling of tunings, moves transposed tabs onto playable strings and shows articulations and staccatissimo on every kind of staff. alphaTab for Kotlin gains `alphaTab-core`, a library for any JVM, and `alphaTab-compose`, a Jetpack Compose control for Android. alphaTab for .NET gains `AlphaTab.Avalonia`, a control for Avalonia on Windows, Linux and macOS, and `AlphaTab.Maui`, a control for .NET MAUI on Android and Windows; the WPF and WinForms controls keep their engine across views and bind to view models, and the .NET and Android controls play with the smaller SF3 SoundFont by default. The player API stays the same, but playback sounds different, `AlphaSynth` remains the low-level player and gains factories for the platform's audio output, and a few hooks for custom integrations are removed. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
+This release replaces alphaTab's synthesizer with alphaSynth, a new engine written for alphaTab that follows the SoundFont 2 specification and the General MIDI and GS standards much more closely than the TinySoundFont-based synthesizer of 1.9, on the web, on .NET and on Android from the same code. The synthesizer renders in a Web Worker without `SharedArrayBuffer`, plays together with a backing track or a video, plays `playBeat` and `playNote` on top of the song, and the player starts before the SoundFont has arrived. The tick cache converts between ticks and milliseconds and gives the time of every played bar and beat. alphaTab reads TablEdit files, shows the systems of MusicXML files in the Parchment layout, writes chords and multiple voices on numbered staves, keeps lyrics as verses with hyphens, melisma lines and a placement above or below the staff, keeps the sharp or flat spelling of tunings, moves transposed tabs onto playable strings and shows articulations and staccatissimo on every kind of staff. The SVG engine measures text with real text engines: the browser's canvas, also in the background worker, and alphaSkia in Node.js, on .NET and on Kotlin. alphaTab for Kotlin gains `alphaTab-core`, a library for any JVM, and `alphaTab-compose`, a Jetpack Compose control for Android. alphaTab for .NET gains `AlphaTab.Avalonia`, a control for Avalonia on Windows, Linux and macOS, and `AlphaTab.Maui`, a control for .NET MAUI on Android and Windows; the WPF and WinForms controls keep their engine across views and bind to view models, and the .NET and Android controls play with the smaller SF3 SoundFont by default. The player API stays the same, but playback sounds different, `AlphaSynth` remains the low-level player and gains factories for the platform's audio output, and a few hooks for custom integrations are removed. The [upgrade notes](#upgrade-notes) at the end list every breaking change, the deprecations and the changed behaviour.
 
 ### File Formats
 
@@ -157,6 +157,19 @@ The new [`Note.staccato`](/docs/reference/types/model/note/#staccato) holds a [`
 \\staff {score tabs}
 :4 5.3 5.3{st} 5.3{sti} 5.3{sti ac}
 `}</AlphaTab>
+
+### Rendering
+
+#### render: SVG measures text with real text engines
+https://github.com/CoderLine/alphaTab/issues/2407
+
+The SVG engine measures titles, lyrics, chord names and every other text with a real text engine instead of size tables. Text gets the space it takes when displayed, with kerning and the real bold and italic faces.
+
+* Browsers: the SVG engine measures with a canvas, also in the background worker. alphaTab hands the files of the page's `@font-face` fonts to the worker and uses the worker's canvas for every font that measures there exactly as on the main thread. Fonts that alphaTab cannot read from the page, such as a `FontFace` created in JavaScript or a font blocked by a Content Security Policy, can be handed over with the new [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface). Details: [Web fonts and the SVG engine](/docs/features/render/custom-text-fonts#web-fonts-svg).
+* Node.js, .NET and Kotlin: with alphaSkia, the SVG engine measures text like the Skia engine, for every font alphaSkia knows by name. Details: [Text measurement in Node.js](/docs/features/render/nodejs-headless-rendering#text-measurement).
+* The new [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer) plugs in your own text engine, for example a canvas package for Node.js.
+
+The size tables remain as the last resort. Details: [How SVG measures text](/docs/features/render/svg-output#text-measurement).
 
 ### Player
 
@@ -448,6 +461,9 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * The Parchment layout treats a count of `0` or less in `systemsLayout` or `defaultSystemsLayout` as `1`. Earlier versions filled such a system by the available width.
 * When the `displayScale` values of a system that is not stretched to the full width (usually the last system) sum up to less than 1, the Parchment layout, and the Page layout with `systemsLayoutMode` set to `UseModelLayout`, give its bars that share of the available width. Earlier versions gave such a system its natural width. Systems whose scales sum up to 1 or more render as before.
 * The Page layout with the deprecated [`display.systemsLayoutMode`](/docs/reference/settings/display/systemslayoutmode) set to `UseModelLayout` counts the systems as in earlier versions, only the forced line breaks are no longer applied.
+* SVG renderings take the size of text from the real font, so text and the layout around it, including the system breaks, can change slightly. On .NET and Kotlin, SVG text in a font that alphaSkia does not know is measured with alphaSkia's default face, as before. Node.js without alphaSkia measures as before.
+* On web pages, `letter-spacing`, `word-spacing`, `font-kerning`, `text-transform`, `text-rendering`, `font-feature-settings` and `font-variation-settings` of the page no longer apply to the SVG text of the score, so the displayed text matches the measurement. The SVG text is kerned with `font-kerning: normal`.
+* The html5 engine kerns text with the canvas setting `fontKerning: 'normal'`, like the text of the page. Text in fonts whose kerning the canvas default handled differently, for example Liberation Sans (Arial on many Linux systems), can become slightly narrower.
 
 #### Lyrics
 
@@ -547,6 +563,7 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 * WPF: the template of the control has the parts `PART_ScrollViewer` (a `ScrollViewer`), `PART_CursorLayer` (a `Canvas`) and `PART_Surface` (an `AlphaTab.Wpf.AlphaTabSurface`). A custom template from 1.9 with only a `ScrollViewer` named `PART_ScrollView` shows nothing and writes a trace warning: add an `AlphaTabSurface` named `PART_Surface` inside the scroll viewer, see [Control template](/docs/features/extend/wpf-and-winforms-controls#control-template).
 * WinForms: the control draws the score, the cursors and the selection itself and no longer contains child controls. `Settings` is no longer serialized by the designer; existing designer code still compiles.
 * .NET and Android: the default SoundFont is `sonivox.sf3`; the first note after loading a song sounds about 150 ms later than with SF2, see [above](#player-sf3-as-the-default-soundfont). To play with SF2, load your own copy of `sonivox.sf2`, for example from the npm package, with [`loadSoundFont`](/docs/reference/api/loadsoundfont).
+* In browsers, alphaTab waits until every style and weight of the text fonts it uses is loaded before the first render, not only the regular face. With the SVG engine in the background worker, the first render also waits until alphaTab has collected the font files for the worker, for at most about 3 seconds.
 
 #### Package changes
 

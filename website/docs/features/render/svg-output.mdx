@@ -45,6 +45,19 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
 
+## How SVG measures text {#text-measurement}
+
+The SVG engine writes text as `<text>` elements and leaves drawing the glyphs to whatever displays the SVG. To lay out the score, alphaTab still needs the size of every title, lyric syllable and chord name. Since 1.10 it asks real text engines in this order and takes the first one that can measure the font as it will be displayed:
+
+1. Your own measurer in [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer), if you set one.
+2. A canvas in the browser. On the main thread, the browser that displays the SVG also measures it. In the background worker ([`core.useWorkers`](/docs/reference/settings/core/useworkers)), alphaTab hands the page's web-font files to the worker and uses its canvas only for fonts that measure a probe text exactly like the main thread. See [Web fonts and the SVG engine](custom-text-fonts#web-fonts-svg).
+3. alphaSkia, on .NET and Kotlin, and in Node.js once you call `Environment.enableAlphaSkia`. A font counts when alphaSkia knows one of its families by name. See [Text measurement in Node.js](nodejs-headless-rendering#text-measurement).
+4. Size tables that the browser's main thread measures once per font. They ignore kerning and estimate bold and italic text, so the worker uses them only for fonts its canvas could not confirm.
+
+When none of them accepts a font, the first available text engine measures it anyway with its default font, for example alphaSkia's default face. Without any text engine, alphaTab estimates a fixed width per character.
+
+For the displayed text to match the measurement, alphaTab resets `letter-spacing`, `word-spacing`, `font-kerning` (to `normal`), `text-transform`, `text-rendering`, `font-feature-settings` and `font-variation-settings` on the SVG text inside its container, so page styles cannot widen or narrow it. Apply the same reset where you embed SVG files rendered elsewhere.
+
 ## Where to look next
 
 - [HTML5 Canvas](html5-canvas) — Web-only raster alternative for dense scores.

@@ -62,7 +62,7 @@ Register each font once at startup. Repeated registrations of the same bytes are
 
 ## Web parity
 
-On the Web backend, alphaTab reaches into the browser's font store and any `@font-face` rules on the page. No registration call is needed — the equivalent step is a CSS `@font-face` declaration served before alphaTab initializes. See [Custom text fonts](/docs/features/render/custom-text-fonts) for the web-side equivalent.
+On the Web backend, alphaTab reaches into the browser's font store and any `@font-face` rules on the page. No registration call is needed — the equivalent step is a CSS `@font-face` declaration served before alphaTab initializes. Only fonts that alphaTab cannot read from the page, such as a `FontFace` created in JavaScript, need `Environment.registerFontFace` for precise measuring in the background worker. See [Web fonts and the SVG engine](/docs/features/render/custom-text-fonts#web-fonts-svg).
 
 ## Where to look next
 
