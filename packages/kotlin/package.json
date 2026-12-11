@@ -9,5 +9,9 @@
         "transpile": "tsx scripts/transpile.ts",
         "build": "npm run transpile && node scripts/gradlew.mjs assemble",
         "test": "node scripts/gradlew.mjs :core:check :android:testDebugUnitTest :compose:testDebugUnitTest --info"
+    },
+    "devDependencies": {
+        "@coderline/alphatab": "*",
+        "@coderline/alphatab-transpiler": "*"
     }
 }

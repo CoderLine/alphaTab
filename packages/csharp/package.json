@@ -12,6 +12,7 @@
         "test": "cd src && dotnet test -c Release"
     },
     "devDependencies": {
+        "@coderline/alphatab": "*",
         "@coderline/alphatab-transpiler": "*",
         "typescript": "7.1.1-rc"
     }
