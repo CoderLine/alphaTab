@@ -157,7 +157,8 @@ function _jsDocToString(comment: ts.NodeArray<ts.JSDocComment> | ts.JSDocComment
                     case ts.SyntaxKind.QualifiedName:
                         return `${_jsDocToString(node.left)}.${_jsDocToString(node.right as ts.Identifier)}`;
                     case ts.SyntaxKind.JSDocText:
-                        return node.text;
+                        // the emitted text must not depend on the line endings of the checkout
+                        return node.text.replace(/\r\n?/g, '\n');
                     case ts.SyntaxKind.JSDocLink:
                     case ts.SyntaxKind.JSDocLinkCode:
                     case ts.SyntaxKind.JSDocLinkPlain:
