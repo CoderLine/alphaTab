@@ -24,7 +24,7 @@ namespace AlphaTab
 
         public Task<IList<ISynthOutputDevice>> EnumerateOutputDevices()
         {
-            return Task.FromResult<IList<ISynthOutputDevice>>(Array.Empty<ISynthOutputDevice>());
+            return Task.FromResult<IList<ISynthOutputDevice>>(System.Array.Empty<ISynthOutputDevice>());
         }
 
         public Task SetOutputDevice(ISynthOutputDevice? device)

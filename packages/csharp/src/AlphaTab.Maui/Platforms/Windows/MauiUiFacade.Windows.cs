@@ -18,7 +18,7 @@ internal sealed partial class MauiUiFacade
         return new WriteableBitmapAdapter();
     }
 
-    /// <summary>The WASAPI default device; without a playback device the player renders unheard.</summary>
+    /// <summary>The WASAPI default device, or <c>null</c> without a playback device.</summary>
     private partial ISynthAudioDevice? OpenPlatformAudioDevice(SpscAudioSink sink, int sampleRate)
     {
         try
@@ -27,7 +27,7 @@ internal sealed partial class MauiUiFacade
         }
         catch (COMException e)
         {
-            Logger.Warning("Player", $"No WASAPI playback device, playback stays silent: {e.Message}");
+            Logger.Warning("Player", $"No WASAPI playback device, playing silently: {e.Message}");
             return null;
         }
     }

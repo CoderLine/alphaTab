@@ -64,11 +64,11 @@ internal sealed class AvaloniaUiFacade : HostedUiFacade<Settings>
         catch (Exception e)
         {
             ReportNoAudioDevice(e);
-            return null;
+            return new SilentSynthDevice(sink, sampleRate);
         }
 
         ReportNoAudioDevice(null);
-        return null;
+        return new SilentSynthDevice(sink, sampleRate);
     }
 
     public override IAlphaSynth? CreateBackingTrackPlayer()

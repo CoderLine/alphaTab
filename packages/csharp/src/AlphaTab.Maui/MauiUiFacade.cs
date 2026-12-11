@@ -64,9 +64,13 @@ internal sealed partial class MauiUiFacade : HostedUiFacade<Settings>
         return ResolvePlatformUri(uri) ?? base.ResolveUri(uri);
     }
 
+    /// <summary>
+    /// The platform's audio output; without one the player runs silently in real time, so positions,
+    /// cursors and the song end behave as with a device.
+    /// </summary>
     protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
     {
-        return OpenPlatformAudioDevice(sink, sampleRate);
+        return OpenPlatformAudioDevice(sink, sampleRate) ?? new SilentSynthDevice(sink, sampleRate);
     }
 
     public override IAlphaSynth? CreateBackingTrackPlayer()
