@@ -1,5 +1,5 @@
 import type * as alphaSkia from '@coderline/alphaskia';
-import { type Font, FontWeight } from '@coderline/alphatab/model/Font';
+import { type Font, FontParser, FontWeight } from '@coderline/alphatab/model/Font';
 import type { IBuiltInTextMeasurer } from '@coderline/alphatab/platform/IBuiltInTextMeasurer';
 import type { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
@@ -11,15 +11,6 @@ import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion'
  * @internal
  */
 export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
-    private static readonly _genericFamilies: Set<string> = new Set<string>([
-        'serif',
-        'sans-serif',
-        'monospace',
-        'cursive',
-        'fantasy',
-        'system-ui'
-    ]);
-
     private readonly _canvas: alphaSkia.AlphaSkiaCanvas = new SkiaCanvas.alphaSkia.AlphaSkiaCanvas();
     private readonly _textStyles: Map<string, alphaSkia.AlphaSkiaTextStyle> = new Map<
         string,
@@ -99,7 +90,7 @@ export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
         const isItalic = font.isItalic;
         for (const family of font.families) {
             const name = family.toLowerCase();
-            if (SkiaTextMeasurer._genericFamilies.has(name)) {
+            if (FontParser.isGenericFamily(name)) {
                 return true;
             }
             const key = `${name}|${isBold}|${isItalic}`;

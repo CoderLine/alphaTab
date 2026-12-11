@@ -1,7 +1,7 @@
 import { type IEventEmitterOfT, EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { Logger } from '@coderline/alphatab/Logger';
 import { Environment } from '@coderline/alphatab/Environment';
-import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
+import { FontParser } from '@coderline/alphatab/model/Font';
 
 /**
  * This small utility helps to detect whether a particular font is already loaded.
@@ -9,17 +9,18 @@ import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFon
  * @internal
  */
 export class FontLoadingChecker {
+    /**
+     * The text the fonts are loaded for: Basic Latin to Latin Extended-B. Of a font split into `unicode-range`
+     * subsets, the faces covering it are loaded.
+     */
+    public static readonly sampleText: string = 'AZaz09 ÄÖÜß ĀŁőŽ ƒȘ';
+
     private _originalFamilies: string[];
     private _families: string[];
     private _variants: string[];
 
     private _isStarted: boolean = false;
     public isFontLoaded: boolean = false;
-
-    /**
-     * The faces the page uses for the variants of the loaded family, filled once {@link isFontLoaded} is true.
-     */
-    public loadedFaces: FontFace[] = [];
 
     /**
      * Fired once with the family of the list which is available in all variants.
@@ -99,20 +100,19 @@ export class FontLoadingChecker {
             // local font has the same family name.
             const family = this._families[0];
             const results = await Promise.allSettled(
-                this._fontStrings(family).map(f => (document as any).fonts.load(f) as Promise<FontFace[]>)
+                this._fontStrings(family).map(
+                    f => (document as any).fonts.load(f, FontLoadingChecker.sampleText) as Promise<FontFace[]>
+                )
             );
-            const faces: FontFace[] = [];
             for (const r of results) {
                 if (r.status === 'rejected') {
                     errorHandler(r.reason);
                     return;
                 }
-                faces.push(...r.value);
             }
 
             Logger.debug('Font', `[${family}] Font API signaled loaded`);
             if (await this._isFontAvailable(family, true)) {
-                this.loadedFaces = faces;
                 successHandler(family);
             } else {
                 errorHandler('Font not available');
@@ -126,7 +126,7 @@ export class FontLoadingChecker {
     }
 
     private _fontStrings(family: string): string[] {
-        const quoted = WebFontCollector.quoteFamily(family);
+        const quoted = FontParser.quoteFont(family);
         return this._variants.map(v => `${v} 1em ${quoted}`);
     }
 

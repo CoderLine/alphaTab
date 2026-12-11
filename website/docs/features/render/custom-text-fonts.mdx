@@ -96,8 +96,8 @@ The SVG engine measures text with a canvas ([details](svg-output#text-measuremen
 Some fonts alphaTab cannot read from the page. Register their files with `Environment.registerFontFace` before you create the `AlphaTabApi`. It takes the same arguments as `new FontFace()` and only affects measuring in the worker; it does not add the font to the page. Register the files when:
 
 - The page creates the font in JavaScript with `new FontFace()`.
-- The font is declared in a cross-origin stylesheet that alphaTab may not read or fetch.
-- A [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/connect-src) blocks the download. alphaTab fetches the font files with `fetch()`, which `connect-src` governs, not `font-src`. Allow the font origin in `connect-src` or register the files. Fonts embedded as `data:` URLs need no download.
+- The font is declared in a cross-origin stylesheet that alphaTab may not read or fetch, or in a sheet such a stylesheet pulls in with `@import`.
+- A [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/connect-src) blocks the download. alphaTab fetches the font files with `fetch()`, which `connect-src` governs, not `font-src`. Allow the font origin in `connect-src` or register the files. This includes fonts embedded as `data:` URLs, which need `data:` in `connect-src`.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -130,8 +130,8 @@ A family with registered faces is not looked up in the page's stylesheets, so re
 
 Known limits:
 
-- Fonts split into `unicode-range` subsets, as Google Fonts serves them, are only handed over with the Latin subsets and the subsets the page has already loaded. Text in another script, for example Cyrillic lyrics, is then measured in the worker with its fallback font. Load the subset before you create the `AlphaTabApi`, for example with `await document.fonts.load('15px "Noto Sans"', 'Привет')`, or register all files of the family, including that subset.
-- alphaTab hands over at most about 4 MB of font files per family and logs a warning when a family exceeds it.
+- Of fonts split into `unicode-range` subsets, as Google Fonts serves them, only the subsets the page has loaded are handed over. alphaTab loads the Latin and Latin Extended subsets itself. Text in another script, for example Cyrillic lyrics, is then measured in the worker with its fallback font. Load the subset before you create the `AlphaTabApi`, for example with `await document.fonts.load('15px "Noto Sans"', 'Привет')`, or register all files of the family, including that subset.
+- alphaTab hands over at most about 8 MB of font files in total and logs a warning when they exceed it.
 - Fonts you change with `updateSettings()` after creating the `AlphaTabApi` are not handed over; the worker measures them with the size tables.
 - CJK characters missing from the configured font are drawn with a fallback font that browsers choose by the language of the page. The measuring canvas can pick another one. Configure a font that contains these characters.
 - Rendering waits for the font files for about 3 seconds. Files that arrive later apply from the next render.

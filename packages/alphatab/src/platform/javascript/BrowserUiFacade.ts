@@ -221,12 +221,8 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
         for (const font of BrowserUiFacade._textFonts(this._api.settings.display.resources)) {
             families.push(...font.families);
         }
-        const usedFaces: FontFace[] = [];
-        for (const checker of this._fontCheckers.values()) {
-            usedFaces.push(...checker.loadedFaces);
-        }
         const start = performance.now();
-        const collection = collector.collect(families, usedFaces).then(() => {
+        const collection = collector.collect(families).then(() => {
             Logger.debug('Font', `Collected the fonts for the rendering worker in ${performance.now() - start}ms`);
         });
         const budget = new Promise<void>(resolve => {

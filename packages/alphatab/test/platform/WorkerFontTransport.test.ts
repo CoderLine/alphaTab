@@ -53,9 +53,14 @@ describe('WorkerFontTransportTests', () => {
         WebFontCollector.registerFontFace('Transport Font', new Uint8Array([1, 2, 3]));
         const doc = {
             baseURI: 'https://example.com/',
-            fonts: { forEach() {} },
             styleSheets: [],
-            defaultView: null
+            defaultView: {
+                FontFace: class {
+                    public load() {
+                        return Promise.resolve(this);
+                    }
+                }
+            }
         } as unknown as Document;
         const collector = new WebFontCollector(doc);
         await collector.collect(['Transport Font']);

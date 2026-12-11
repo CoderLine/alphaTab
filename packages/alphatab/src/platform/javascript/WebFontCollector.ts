@@ -1,6 +1,6 @@
 /** @target web */
 import { Logger } from '@coderline/alphatab/Logger';
-import type { Font } from '@coderline/alphatab/model/Font';
+import { type Font, FontParser } from '@coderline/alphatab/model/Font';
 import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCalibration';
 
 /**
@@ -11,10 +11,7 @@ import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCal
  */
 export interface WorkerFontFace {
     family: string;
-    /**
-     * The font file, or a CSS `src` value with `local()` sources only.
-     */
-    source: string | ArrayBuffer;
+    source: ArrayBuffer;
     descriptors: Record<string, string>;
 }
 
@@ -39,94 +36,32 @@ export interface WorkerFontData {
 }
 
 /**
- * One comma separated entry of a `@font-face` `src` descriptor.
- * @target web
- * @internal
- */
-export interface FontSrcEntry {
-    /**
-     * The unresolved URL of a `url()` entry.
-     */
-    url: string | null;
-    /**
-     * The font name of a `local()` entry.
-     */
-    local: string | null;
-    /**
-     * The lower case `format()` values, empty if none was given.
-     */
-    formats: string[];
-    /**
-     * The lower case `tech()` values.
-     */
-    techs: string[];
-}
-
-/**
- * The descriptors of a `FontFace` which select it for a text font.
- * @target web
- * @internal
- */
-export interface FontFaceVariant {
-    family: string;
-    style: string;
-    weight: string;
-    stretch: string;
-}
-
-/**
- * The sources of a face in order of preference.
- * @target web
- * @internal
- */
-export interface FontSourceChoice {
-    /**
-     * The absolute URLs of the usable `url()` entries.
-     */
-    urls: string[];
-    /**
-     * A `src` value with all `local()` entries, `null` if there are none.
-     */
-    local: string | null;
-}
-
-/**
- * @target web
- * @internal
- */
-interface RegisteredFontFace {
-    family: string;
-    source: string | ArrayBuffer;
-    descriptors: Record<string, string>;
-}
-
-/**
+ * A face to send. Its sources are tried in order: font data or URLs to fetch. Registered faces may also hold a
+ * relative URL or a CSS `src` value, resolved when collecting.
  * @target web
  * @internal
  */
 interface PlannedFontFace {
     family: string;
     descriptors: Record<string, string>;
-    data: ArrayBuffer | null;
-    sources: FontSourceChoice;
+    sources: (string | ArrayBuffer)[];
 }
 
 /**
- * A `@font-face` rule, with its descriptors normalized for matching.
  * @target web
  * @internal
  */
-interface FontFaceRuleInfo {
+interface FontFaceRule {
+    family: string;
     key: string;
-    src: string;
-    baseUrl: string;
+    urls: string[];
 }
 
 /**
  * Collects the font files of the page's text fonts so a rendering worker can measure text with them.
  *
- * The page's `FontFace` objects tell which faces exist and with which descriptors; the CSS rules only provide the
- * URL of each face. Faces created in JavaScript have no readable source and need {@link registerFontFace}.
+ * The browser decides which faces are sent: the faces of the text fonts it has loaded. The CSS rules only provide
+ * the URLs of each face. Faces created in JavaScript have no readable source and need {@link registerFontFace}.
  * Collecting never fails: a family without data is measured from tables in the worker.
  * @target web
  * @internal
@@ -137,50 +72,7 @@ export class WebFontCollector {
      */
     public static readonly budgetMillis: number = 3000;
     public static readonly fetchTimeoutMillis: number = 10000;
-    public static readonly maxBytesPerFamily: number = 4 * 1024 * 1024;
-    public static readonly maxImportDepth: number = 4;
-
-    /**
-     * The code points every collected face must be able to cover: Basic Latin to Latin Extended-B.
-     */
-    private static readonly _collectedRangeStart: number = 0x20;
-    private static readonly _collectedRangeEnd: number = 0x24f;
-
-    private static readonly _genericFamilies: Set<string> = new Set<string>([
-        'serif',
-        'sans-serif',
-        'monospace',
-        'cursive',
-        'fantasy',
-        'system-ui',
-        'ui-serif',
-        'ui-sans-serif',
-        'ui-monospace',
-        'ui-rounded',
-        'math',
-        'emoji',
-        'fangsong'
-    ]);
-
-    private static readonly _supportedFormats: Set<string> = new Set<string>([
-        'woff2',
-        'woff',
-        'truetype',
-        'opentype',
-        'collection',
-        'woff2-variations',
-        'woff-variations',
-        'truetype-variations',
-        'opentype-variations'
-    ]);
-
-    private static readonly _fallbackSupportedTechs: Set<string> = new Set<string>([
-        'variations',
-        'features-opentype',
-        'color-colrv0',
-        'color-colrv1',
-        'palettes'
-    ]);
+    public static readonly maxBytes: number = 8 * 1024 * 1024;
 
     private static readonly _descriptorNames: string[] = [
         'style',
@@ -195,25 +87,10 @@ export class WebFontCollector {
         'lineGapOverride'
     ];
 
-    private static readonly _stretchKeywords: Map<string, string> = new Map<string, string>([
-        ['ultra-condensed', '50%'],
-        ['extra-condensed', '62.5%'],
-        ['condensed', '75%'],
-        ['semi-condensed', '87.5%'],
-        ['normal', '100%'],
-        ['semi-expanded', '112.5%'],
-        ['expanded', '125%'],
-        ['extra-expanded', '150%'],
-        ['ultra-expanded', '200%']
-    ]);
-
     /**
      * The faces registered via {@link registerFontFace}, by normalized family. Page-wide like `document.fonts`.
      */
-    private static readonly _registeredFaces: Map<string, RegisteredFontFace[]> = new Map<
-        string,
-        RegisteredFontFace[]
-    >();
+    private static readonly _registeredFaces: Map<string, PlannedFontFace[]> = new Map<string, PlannedFontFace[]>();
 
     /**
      * Registers a font file for a family. A family with registered faces is not detected from the page.
@@ -232,571 +109,107 @@ export class WebFontCollector {
         let data: string | ArrayBuffer;
         if (typeof source === 'string') {
             data = source;
-        } else if (source instanceof ArrayBuffer) {
-            data = source.slice(0);
-        } else {
+        } else if (ArrayBuffer.isView(source)) {
             data = new Uint8Array(source.buffer, source.byteOffset, source.byteLength).slice().buffer;
+        } else {
+            data = source.slice(0);
         }
-        const copied: Record<string, string> = {};
-        if (descriptors) {
-            for (const [k, v] of Object.entries(descriptors)) {
-                if (typeof v === 'string') {
-                    copied[k] = v;
-                }
-            }
-        }
-        faces.push({ family, source: data, descriptors: copied });
-    }
-
-    public static hasRegisteredFaces(family: string): boolean {
-        return WebFontCollector._registeredFaces.has(WebFontCollector.normalizeFamily(family));
+        faces.push({ family, descriptors: { ...descriptors } as Record<string, string>, sources: [data] });
     }
 
     /**
-     * Normalizes a CSS family name for comparison: without quotes and CSS escapes, in lower case.
+     * Normalizes a CSS family name for comparison: without quotes, in lower case.
      */
     public static normalizeFamily(name: string): string {
-        let value = name.trim();
-        if (value.length >= 2) {
-            const first = value.charAt(0);
-            if ((first === '"' || first === "'") && value.charAt(value.length - 1) === first) {
-                value = value.substring(1, value.length - 1);
-            }
-        }
-        return WebFontCollector.unescapeCss(value).replace(/\s+/g, ' ').trim().toLowerCase();
-    }
-
-    /**
-     * Resolves CSS escapes: a backslash with up to 6 hex digits and one optional whitespace, or with any other
-     * character.
-     */
-    public static unescapeCss(value: string): string {
-        if (value.indexOf('\\') === -1) {
-            return value;
-        }
-        return value.replace(/\\([0-9a-fA-F]{1,6})[ \t\n\r\f]?|\\([\s\S])/g, (_m, hex: string, char: string) => {
-            if (hex) {
-                const codePoint = Number.parseInt(hex, 16);
-                return codePoint === 0 || codePoint > 0x10ffff ? '�' : String.fromCodePoint(codePoint);
-            }
-            return char;
-        });
-    }
-
-    public static isGenericFamily(family: string): boolean {
-        return WebFontCollector._genericFamilies.has(WebFontCollector.normalizeFamily(family));
-    }
-
-    /**
-     * The family as it can be written in a CSS `font` value: generic families as keyword, all others quoted.
-     */
-    public static quoteFamily(family: string): string {
-        if (WebFontCollector.isGenericFamily(family)) {
-            return family;
-        }
-        return WebFontCollector._quoteString(family);
-    }
-
-    private static _quoteString(value: string): string {
-        return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-    }
-
-    /**
-     * Parses a `@font-face` `src` descriptor. Entries without `url()` or `local()` are left out.
-     */
-    public static parseSrc(src: string): FontSrcEntry[] {
-        const entries: FontSrcEntry[] = [];
-        for (const part of WebFontCollector._splitTopLevel(src)) {
-            const entry: FontSrcEntry = { url: null, local: null, formats: [], techs: [] };
-            for (const fn of WebFontCollector._parseFunctions(part)) {
-                switch (fn.name) {
-                    case 'url':
-                        entry.url = WebFontCollector._unquote(fn.args);
-                        break;
-                    case 'local':
-                        entry.local = WebFontCollector._unquote(fn.args);
-                        break;
-                    case 'format':
-                        for (const f of WebFontCollector._splitTopLevel(fn.args)) {
-                            entry.formats.push(WebFontCollector._unquote(f).toLowerCase());
-                        }
-                        break;
-                    case 'tech':
-                        for (const t of WebFontCollector._splitTopLevel(fn.args)) {
-                            entry.techs.push(WebFontCollector._unquote(t).toLowerCase());
-                        }
-                        break;
-                }
-            }
-            if (entry.url !== null || entry.local !== null) {
-                entries.push(entry);
-            }
-        }
-        return entries;
-    }
-
-    /**
-     * Splits at commas outside of quotes and parentheses.
-     */
-    private static _splitTopLevel(value: string): string[] {
-        const parts: string[] = [];
-        let depth = 0;
-        let quote = '';
-        let start = 0;
-        for (let i = 0; i < value.length; i++) {
-            const c = value.charAt(i);
-            if (quote) {
-                if (c === '\\') {
-                    i++;
-                } else if (c === quote) {
-                    quote = '';
-                }
-            } else if (c === '"' || c === "'") {
-                quote = c;
-            } else if (c === '\\') {
-                i++;
-            } else if (c === '(') {
-                depth++;
-            } else if (c === ')') {
-                depth = Math.max(0, depth - 1);
-            } else if (c === ',' && depth === 0) {
-                parts.push(value.substring(start, i).trim());
-                start = i + 1;
-            }
-        }
-        const last = value.substring(start).trim();
-        if (last.length > 0) {
-            parts.push(last);
-        }
-        return parts.filter(p => p.length > 0);
-    }
-
-    private static _parseFunctions(value: string): { name: string; args: string }[] {
-        const functions: { name: string; args: string }[] = [];
-        let i = 0;
-        while (i < value.length) {
-            const open = value.indexOf('(', i);
-            if (open === -1) {
-                break;
-            }
-            const name = value.substring(i, open).trim().toLowerCase();
-            let depth = 1;
-            let quote = '';
-            let j = open + 1;
-            for (; j < value.length && depth > 0; j++) {
-                const c = value.charAt(j);
-                if (quote) {
-                    if (c === '\\') {
-                        j++;
-                    } else if (c === quote) {
-                        quote = '';
-                    }
-                } else if (c === '"' || c === "'") {
-                    quote = c;
-                } else if (c === '\\') {
-                    j++;
-                } else if (c === '(') {
-                    depth++;
-                } else if (c === ')') {
-                    depth--;
-                }
-            }
-            const close = depth === 0 ? j - 1 : value.length;
-            functions.push({ name, args: value.substring(open + 1, close) });
-            i = close + 1;
-        }
-        return functions;
-    }
-
-    private static _unquote(value: string): string {
-        let v = value.trim();
-        if (v.length >= 2) {
-            const first = v.charAt(0);
-            if ((first === '"' || first === "'") && v.charAt(v.length - 1) === first) {
-                v = v.substring(1, v.length - 1);
-            }
-        }
-        return WebFontCollector.unescapeCss(v);
-    }
-
-    /**
-     * Whether the browser can use a source with the given `format()` and `tech()` values. Embedded OpenType and
-     * SVG fonts are never used, also when the format is only known from the URL.
-     */
-    public static isSourceSupported(
-        entry: FontSrcEntry,
-        isTechSupported: (tech: string) => boolean = WebFontCollector._isTechSupported
-    ): boolean {
-        if (entry.url === null) {
-            return false;
-        }
-        const formats = entry.formats.length > 0 ? entry.formats : WebFontCollector._formatsFromUrl(entry.url);
-        if (formats.length > 0 && !formats.some(f => WebFontCollector._supportedFormats.has(f))) {
-            return false;
-        }
-        for (const tech of entry.techs) {
-            if (!isTechSupported(tech)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static _formatsFromUrl(url: string): string[] {
-        if (url.startsWith('data:')) {
-            const mime = url.substring(5, url.indexOf(',') === -1 ? url.length : url.indexOf(',')).toLowerCase();
-            if (mime.startsWith('image/svg+xml')) {
-                return ['svg'];
-            }
-            if (mime.startsWith('application/vnd.ms-fontobject')) {
-                return ['embedded-opentype'];
-            }
-            return [];
-        }
-        let path = url;
-        const end = path.search(/[?#]/);
-        if (end !== -1) {
-            path = path.substring(0, end);
-        }
-        path = path.toLowerCase();
-        if (path.endsWith('.eot')) {
-            return ['embedded-opentype'];
-        }
-        if (path.endsWith('.svg') || path.endsWith('.svgz')) {
-            return ['svg'];
-        }
-        return [];
-    }
-
-    private static _isTechSupported(tech: string): boolean {
-        if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
-            try {
-                // browsers which do not know tech() drop the whole src entry, like this check reports
-                return CSS.supports(`font-tech(${tech})`);
-            } catch {
-                // fall through to the known list
-            }
-        }
-        return WebFontCollector._fallbackSupportedTechs.has(tech);
-    }
-
-    /**
-     * Picks the sources of a face from its parsed `src` entries.
-     * @param baseUrl The URL relative `url()` entries resolve against: the stylesheet's URL.
-     */
-    public static chooseSources(
-        entries: FontSrcEntry[],
-        baseUrl: string,
-        isTechSupported: (tech: string) => boolean = WebFontCollector._isTechSupported
-    ): FontSourceChoice {
-        const urls: string[] = [];
-        const locals: string[] = [];
-        for (const entry of entries) {
-            if (entry.local !== null) {
-                locals.push(`local(${WebFontCollector._quoteString(entry.local)})`);
-            } else if (WebFontCollector.isSourceSupported(entry, isTechSupported)) {
-                const resolved = WebFontCollector.resolveUrl(entry.url!, baseUrl);
-                if (resolved !== null && urls.indexOf(resolved) === -1) {
-                    urls.push(resolved);
-                }
-            }
-        }
-        return { urls, local: locals.length > 0 ? locals.join(', ') : null };
-    }
-
-    /**
-     * @returns The absolute URL, or `null` if the URL is invalid.
-     */
-    public static resolveUrl(url: string, baseUrl: string): string | null {
-        if (url.startsWith('data:') || url.startsWith('blob:')) {
-            return url;
-        }
-        try {
-            return new URL(url, baseUrl).href;
-        } catch {
-            return null;
-        }
-    }
-
-    /**
-     * Prepares a fetched stylesheet for `CSSStyleSheet.replaceSync`, which ignores `@import` rules.
-     * @param cssText The stylesheet text.
-     * @param baseUrl The URL the text was fetched from.
-     * @returns The absolute URLs of the imported sheets, and the text without `@import` rules where every `url()`
-     * is absolute.
-     */
-    public static prepareFetchedSheet(cssText: string, baseUrl: string): { imports: string[]; css: string } {
-        const text = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
-        const imports: string[] = [];
-        const importPattern =
-            /@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s"']*))\s*\)|"([^"]*)"|'([^']*)')[^;]*;?/gi;
-        const withoutImports = text.replace(
-            importPattern,
-            (_m, u1: string, u2: string, u3: string, s1: string, s2: string) => {
-                const url = WebFontCollector.unescapeCss(u1 ?? u2 ?? u3 ?? s1 ?? s2 ?? '');
-                const resolved = url.length > 0 ? WebFontCollector.resolveUrl(url, baseUrl) : null;
-                if (resolved !== null && imports.indexOf(resolved) === -1) {
-                    imports.push(resolved);
-                }
-                return '';
-            }
-        );
-        const css = withoutImports.replace(
-            /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s"']*))\s*\)/gi,
-            (m, q1: string, q2: string, raw: string) => {
-                const url = WebFontCollector.unescapeCss(q1 ?? q2 ?? raw ?? '');
-                if (url.length === 0 || url.startsWith('data:')) {
-                    return m;
-                }
-                const resolved = WebFontCollector.resolveUrl(url, baseUrl);
-                return resolved === null ? m : `url(${WebFontCollector._quoteString(resolved)})`;
-            }
-        );
-        return { imports, css };
-    }
-
-    /**
-     * @returns The bytes of a `data:` URL, or `null` if it is none or malformed.
-     */
-    public static decodeDataUrl(url: string): Uint8Array | null {
-        if (!url.startsWith('data:')) {
-            return null;
-        }
-        const comma = url.indexOf(',');
-        if (comma === -1) {
-            return null;
-        }
-        const meta = url.substring(5, comma).toLowerCase();
-        const payload = url.substring(comma + 1);
-        try {
-            if (meta.endsWith(';base64')) {
-                const binary = atob(WebFontCollector._percentDecodeLatin1(payload).replace(/\s+/g, ''));
-                const bytes = new Uint8Array(binary.length);
-                for (let i = 0; i < binary.length; i++) {
-                    bytes[i] = binary.charCodeAt(i);
-                }
-                return bytes;
-            }
-            const bytes: number[] = [];
-            const encoder = new TextEncoder();
-            for (let i = 0; i < payload.length; i++) {
-                const c = payload.charCodeAt(i);
-                const hex = payload.substring(i + 1, i + 3);
-                if (c === 0x25 && /^[0-9a-fA-F]{2}$/.test(hex)) {
-                    bytes.push(Number.parseInt(hex, 16));
-                    i += 2;
-                } else if (c < 0x80) {
-                    bytes.push(c);
-                } else {
-                    for (const b of encoder.encode(payload.charAt(i))) {
-                        bytes.push(b);
-                    }
-                }
-            }
-            return new Uint8Array(bytes);
-        } catch {
-            return null;
-        }
-    }
-
-    private static _percentDecodeLatin1(value: string): string {
-        if (value.indexOf('%') === -1) {
-            return value;
-        }
-        return value.replace(/%([0-9a-fA-F]{2})/g, (_m, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
-    }
-
-    /**
-     * Parses a `unicode-range` value into sorted `[start, end]` code point ranges. An empty value is the whole range.
-     */
-    public static parseUnicodeRange(value: string): number[][] {
-        const ranges: number[][] = [];
-        const trimmed = value.trim();
-        if (trimmed.length === 0) {
-            ranges.push([0, 0x10ffff]);
-            return ranges;
-        }
-        for (const part of trimmed.split(',')) {
-            const token = part.trim().toLowerCase();
-            if (!token.startsWith('u+')) {
-                continue;
-            }
-            const body = token.substring(2);
-            const dash = body.indexOf('-');
-            let start: number;
-            let end: number;
-            if (dash !== -1) {
-                start = Number.parseInt(body.substring(0, dash), 16);
-                end = Number.parseInt(body.substring(dash + 1), 16);
-            } else if (body.indexOf('?') !== -1) {
-                start = Number.parseInt(body.replace(/\?/g, '0'), 16);
-                end = Number.parseInt(body.replace(/\?/g, 'f'), 16);
-            } else {
-                start = Number.parseInt(body, 16);
-                end = start;
-            }
-            if (Number.isNaN(start) || Number.isNaN(end) || end < start) {
-                continue;
-            }
-            ranges.push([start, Math.min(end, 0x10ffff)]);
-        }
-        ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-        return ranges;
-    }
-
-    /**
-     * Whether a face is sent to the worker: faces covering Latin text and faces the page already loaded.
-     * Other subsets of a font split by `unicode-range` are left out to bound the download.
-     */
-    public static shouldCollect(unicodeRange: string, status: string): boolean {
-        if (status === 'loaded') {
-            return true;
-        }
-        for (const [start, end] of WebFontCollector.parseUnicodeRange(unicodeRange)) {
-            if (start <= WebFontCollector._collectedRangeEnd && end >= WebFontCollector._collectedRangeStart) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * A key identifying a face within its family, equal for a `@font-face` rule and the `FontFace` it creates.
-     */
-    public static faceKey(style: string, weight: string, stretch: string, unicodeRange: string): string {
-        const ranges = WebFontCollector.parseUnicodeRange(unicodeRange)
-            .map(r => `${r[0].toString(16)}-${r[1].toString(16)}`)
-            .join(',');
-        return `${WebFontCollector.variantKey(style, weight, stretch)}|${ranges}`;
-    }
-
-    /**
-     * A key identifying the style, weight and stretch of a face within its family, shared by all its subsets.
-     */
-    public static variantKey(style: string, weight: string, stretch: string): string {
-        return [
-            WebFontCollector._normalizeStyle(style),
-            WebFontCollector._normalizeRange(weight, WebFontCollector._normalizeWeight),
-            WebFontCollector._normalizeRange(stretch, WebFontCollector._normalizeStretch)
-        ].join('|');
-    }
-
-    /**
-     * The {@link variantKey}s of the given faces by normalized family.
-     */
-    public static usedVariants(faces: Iterable<FontFaceVariant>): Map<string, Set<string>> {
-        const used = new Map<string, Set<string>>();
-        for (const face of faces) {
-            const family = WebFontCollector.normalizeFamily(face.family);
-            let variants = used.get(family);
-            if (!variants) {
-                variants = new Set<string>();
-                used.set(family, variants);
-            }
-            variants.add(WebFontCollector.variantKey(face.style, face.weight, face.stretch));
-        }
-        return used;
-    }
-
-    /**
-     * Whether a face has a style, weight and stretch the page uses. Without known variants of its family, all are.
-     */
-    public static isUsedVariant(face: FontFaceVariant, used: Set<string> | undefined): boolean {
-        return used === undefined || used.has(WebFontCollector.variantKey(face.style, face.weight, face.stretch));
-    }
-
-    private static _normalizeStyle(style: string): string {
-        const value = style.trim().toLowerCase().replace(/\s+/g, ' ');
-        if (value.length === 0 || value === 'auto') {
-            return 'normal';
-        }
-        if (value.startsWith('oblique')) {
-            return value === 'oblique 0deg' ? 'normal' : 'oblique';
-        }
-        return value;
-    }
-
-    private static _normalizeRange(value: string, normalize: (v: string) => string): string {
-        const parts = value
+        return name
             .trim()
-            .toLowerCase()
-            .split(/\s+/)
-            .filter(p => p.length > 0)
-            .map(normalize);
-        if (parts.length === 0) {
-            return normalize('normal');
-        }
-        if (parts.length === 2 && parts[0] === parts[1]) {
-            return parts[0];
-        }
-        return parts.join(' ');
+            .replace(/^(["'])(.*)\1$/, '$2')
+            .toLowerCase();
     }
 
-    private static _normalizeWeight(value: string): string {
-        switch (value) {
-            case 'normal':
-            case 'auto':
-                return '400';
-            case 'bold':
-                return '700';
+    /**
+     * The `url()` values of a CSS `src` value in order, made absolute against `baseUrl`. A value without `url()`
+     * is taken as one URL.
+     */
+    public static extractUrls(src: string, baseUrl: string): string[] {
+        const urls: string[] = [];
+        const matches = Array.from(src.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/gi));
+        const values = matches.length > 0 ? matches.map(m => m[1] ?? m[2] ?? m[3]) : [src.trim()];
+        for (const value of values) {
+            try {
+                const url = new URL(value, baseUrl).href;
+                if (value.length > 0 && urls.indexOf(url) === -1) {
+                    urls.push(url);
+                }
+            } catch {
+                // an invalid URL is no source
+            }
         }
-        const n = Number.parseFloat(value);
-        return Number.isNaN(n) ? value : String(n);
-    }
-
-    private static _normalizeStretch(value: string): string {
-        if (value === 'auto') {
-            return '100%';
-        }
-        const keyword = WebFontCollector._stretchKeywords.get(value);
-        if (keyword) {
-            return keyword;
-        }
-        const n = Number.parseFloat(value);
-        return Number.isNaN(n) ? value : `${n}%`;
+        return urls;
     }
 
     private readonly _document: Document;
     private readonly _fetch: (url: string, init?: RequestInit) => Promise<Response>;
-    private readonly _fontFetches: Map<string, Promise<ArrayBuffer | null>> = new Map<
-        string,
-        Promise<ArrayBuffer | null>
-    >();
-    private _rules: Promise<Map<string, FontFaceRuleInfo[]>> | null = null;
-    private _usedVariants: Map<string, Set<string>> = new Map<string, Set<string>>();
+    /**
+     * The document's `FontFace` constructor. Without it no font data can be validated nor used by the worker.
+     */
+    private readonly _fontFace: typeof FontFace | null;
+    private _rules: Promise<FontFaceRule[]> | null = null;
     private readonly _faces: WorkerFontFace[] = [];
+    private _bytes: number = 0;
     private readonly _calibrations: WorkerFontCalibration[] = [];
     private readonly _calibratedKeys: Set<string> = new Set<string>();
 
     public constructor(document: Document) {
         this._document = document;
         const view = document.defaultView as (Window & typeof globalThis) | null;
-        const fetchFunction = view?.fetch ?? globalThis.fetch;
-        this._fetch = (url, init) => fetchFunction.call(view ?? globalThis, url, init);
+        this._fetch = (view?.fetch ?? globalThis.fetch).bind(view ?? globalThis);
+        this._fontFace = view?.FontFace ?? (typeof FontFace !== 'undefined' ? FontFace : null);
     }
 
     /**
      * Collects the faces of the given families; generic families are skipped. Resolves when done, never rejects.
-     * @param usedFaces The faces the page loaded for alphaTab's text fonts. Of a family among them, only faces with
-     * the same style, weight and stretch are collected.
+     * Of a family that is not registered, the faces the page has loaded are sent: the browser chose them for the
+     * text fonts and the scripts the page displays. A family without loaded faces is a system font and skipped.
+     * Must run once the text fonts are loaded.
      */
-    public async collect(families: string[], usedFaces: Iterable<FontFaceVariant> = []): Promise<void> {
-        this._usedVariants = WebFontCollector.usedVariants(usedFaces);
+    public async collect(families: string[]): Promise<void> {
+        if (!this._fontFace) {
+            return;
+        }
+        const pageFaces: FontFace[] = [];
+        this._document.fonts?.forEach(f => {
+            if (f.status === 'loaded') {
+                pageFaces.push(f);
+            }
+        });
         const seen = new Set<string>();
-        const tasks: Promise<void>[] = [];
+        const tasks: Promise<WorkerFontFace[]>[] = [];
         for (const family of families) {
             const normalized = WebFontCollector.normalizeFamily(family);
-            if (normalized.length === 0 || seen.has(normalized) || WebFontCollector.isGenericFamily(normalized)) {
-                continue;
+            if (normalized.length > 0 && !seen.has(normalized) && !FontParser.isGenericFamily(normalized)) {
+                seen.add(normalized);
+                tasks.push(
+                    this._collectFamily(family, normalized, pageFaces).catch(e => {
+                        Logger.warning('Font', `Could not collect the font files of '${family}'`, e);
+                        return [];
+                    })
+                );
             }
-            seen.add(normalized);
-            tasks.push(
-                this._collectFamily(family, normalized).catch(e => {
-                    Logger.warning('Font', `Could not collect the font files of '${family}'`, e);
-                })
-            );
         }
-        await Promise.all(tasks);
+        for (const faces of await Promise.all(tasks)) {
+            for (const face of faces) {
+                if (this._bytes + face.source.byteLength > WebFontCollector.maxBytes) {
+                    Logger.warning(
+                        'Font',
+                        `The font files exceed ${WebFontCollector.maxBytes / 1024 / 1024} MB, the remaining faces are not used for measuring text in the rendering worker`
+                    );
+                    return;
+                }
+                this._bytes += face.source.byteLength;
+                this._faces.push(face);
+            }
+        }
     }
 
     /**
@@ -809,14 +222,11 @@ export class WebFontCollector {
         }
         for (const font of fonts) {
             const key = FontCalibration.keyOf(font);
-            if (this._calibratedKeys.has(key)) {
-                continue;
+            if (!this._calibratedKeys.has(key)) {
+                this._calibratedKeys.add(key);
+                const width = FontCalibration.measureProbe(context, font.families, font.style, font.weight);
+                this._calibrations.push({ key, width });
             }
-            this._calibratedKeys.add(key);
-            this._calibrations.push({
-                key,
-                width: FontCalibration.measureProbe(context, font.families, font.style, font.weight)
-            });
         }
     }
 
@@ -830,138 +240,62 @@ export class WebFontCollector {
         if (faces.length === 0 && calibrations.length === 0) {
             return null;
         }
-        for (const f of faces) {
-            sent.add(f);
-        }
-        for (const c of calibrations) {
-            sent.add(c);
+        for (const item of [...faces, ...calibrations]) {
+            sent.add(item);
         }
         return { faces, calibrations };
     }
 
-    private async _collectFamily(family: string, normalized: string): Promise<void> {
+    private async _collectFamily(family: string, normalized: string, pageFaces: FontFace[]): Promise<WorkerFontFace[]> {
         const registered = WebFontCollector._registeredFaces.get(normalized);
         let planned: PlannedFontFace[];
-        let isComplete: boolean;
         if (registered) {
-            planned = this._planRegistered(registered);
-            isComplete = planned.length === registered.length;
+            planned = registered.map(r => {
+                const sources: (string | ArrayBuffer)[] = [];
+                for (const source of r.sources) {
+                    if (typeof source === 'string') {
+                        sources.push(...WebFontCollector.extractUrls(source, this._document.baseURI));
+                    } else {
+                        sources.push(source);
+                    }
+                }
+                return { family: r.family, descriptors: r.descriptors, sources };
+            });
         } else {
-            const faces = this._detectFaces(normalized);
-            if (faces.length === 0) {
-                // a system font or one the page does not use
-                return;
-            }
-            planned = await this._planDetected(family, normalized, faces);
-            isComplete = planned.length === faces.length;
+            const faces = pageFaces.filter(f => WebFontCollector.normalizeFamily(f.family) === normalized);
+            const rules = faces.length > 0 ? await this._fontFaceRules() : [];
+            planned = faces.map((face): PlannedFontFace => {
+                const key = WebFontCollector._selectorKey(face);
+                const rule = rules.find(r => r.family === normalized && r.key === key);
+                if (!rule) {
+                    Logger.debug('Font', `No @font-face rule found for a face of '${family}' (${key})`);
+                }
+                return { family, descriptors: WebFontCollector._descriptorsOf(face), sources: rule?.urls ?? [] };
+            });
         }
-
-        const loaded = await Promise.all(planned.map(p => this._loadFace(p)));
-        let bytes = 0;
-        for (const face of loaded) {
-            if (!face) {
-                isComplete = false;
-                continue;
+        const loaded: WorkerFontFace[] = [];
+        for (const face of await Promise.all(planned.map(p => this._loadFace(p)))) {
+            if (face) {
+                loaded.push(face);
             }
-            const size = typeof face.source === 'string' ? 0 : face.source.byteLength;
-            if (bytes + size > WebFontCollector.maxBytesPerFamily) {
-                Logger.warning(
-                    'Font',
-                    `The font files of '${family}' exceed ${WebFontCollector.maxBytesPerFamily / 1024 / 1024} MB, the remaining faces are not used for measuring text in the rendering worker`
-                );
-                break;
-            }
-            bytes += size;
-            this._faces.push(face);
         }
-
-        if (!isComplete) {
+        if (loaded.length < planned.length) {
             Logger.warning(
                 'Font',
                 `Could not read all font files of '${family}' for the rendering worker, text in this font might be measured less precisely. Use Environment.registerFontFace to provide them.`
             );
         }
+        return loaded;
     }
 
-    private _planRegistered(registered: RegisteredFontFace[]): PlannedFontFace[] {
-        const baseUrl = this._document.baseURI;
-        const planned: PlannedFontFace[] = [];
-        for (const r of registered) {
-            const face: PlannedFontFace = {
-                family: r.family,
-                descriptors: { ...r.descriptors },
-                data: null,
-                sources: { urls: [], local: null }
-            };
-            if (typeof r.source === 'string') {
-                const entries = WebFontCollector.parseSrc(r.source);
-                if (entries.length > 0) {
-                    face.sources = WebFontCollector.chooseSources(entries, baseUrl);
-                } else {
-                    const url = WebFontCollector.resolveUrl(r.source.trim(), baseUrl);
-                    if (url !== null) {
-                        face.sources.urls.push(url);
-                    }
-                }
-                if (face.sources.urls.length === 0 && face.sources.local === null) {
-                    continue;
-                }
-            } else {
-                face.data = r.source;
-            }
-            planned.push(face);
-        }
-        return planned;
-    }
-
-    private _detectFaces(normalized: string): FontFace[] {
-        const faces: FontFace[] = [];
-        const fontSet = this._document.fonts;
-        if (!fontSet) {
-            return faces;
-        }
-        const used = this._usedVariants.get(normalized);
-        fontSet.forEach(face => {
-            if (
-                WebFontCollector.normalizeFamily(face.family) === normalized &&
-                WebFontCollector.isUsedVariant(face, used) &&
-                WebFontCollector.shouldCollect(face.unicodeRange, face.status)
-            ) {
-                faces.push(face);
-            }
-        });
-        return faces;
-    }
-
-    private async _planDetected(family: string, normalized: string, faces: FontFace[]): Promise<PlannedFontFace[]> {
-        const rules = (await this._fontFaceRules()).get(normalized) ?? [];
-        const planned: PlannedFontFace[] = [];
-        for (const face of faces) {
-            const key = WebFontCollector.faceKey(face.style, face.weight, face.stretch, face.unicodeRange);
-            const rule = rules.find(r => r.key === key);
-            if (!rule) {
-                Logger.debug('Font', `No @font-face rule found for a face of '${family}' (${key})`);
-                continue;
-            }
-            const sources = WebFontCollector.chooseSources(WebFontCollector.parseSrc(rule.src), rule.baseUrl);
-            if (sources.urls.length === 0 && sources.local === null) {
-                continue;
-            }
-            planned.push({
-                family,
-                descriptors: WebFontCollector._descriptorsOf(face),
-                data: null,
-                sources
-            });
-        }
-        return planned;
+    private static _selectorKey(face: FontFace): string {
+        return `${face.style}|${face.weight}|${face.stretch}|${face.unicodeRange}`;
     }
 
     private static _descriptorsOf(face: FontFace): Record<string, string> {
         const descriptors: Record<string, string> = {};
-        const values = face as unknown as Record<string, unknown>;
         for (const name of WebFontCollector._descriptorNames) {
-            const value = values[name];
+            const value = (face as unknown as Record<string, unknown>)[name];
             if (typeof value === 'string' && value.length > 0) {
                 descriptors[name] = value;
             }
@@ -970,56 +304,26 @@ export class WebFontCollector {
     }
 
     private async _loadFace(face: PlannedFontFace): Promise<WorkerFontFace | null> {
-        if (face.data && (await this._isValid(face, face.data))) {
-            return { family: face.family, source: face.data, descriptors: face.descriptors };
-        }
-        for (const url of face.sources.urls) {
-            const data = await this._fetchFont(url);
-            if (data && (await this._isValid(face, data))) {
-                return { family: face.family, source: data, descriptors: face.descriptors };
+        for (const source of face.sources) {
+            const data = typeof source === 'string' ? await this._fetchData(source, r => r.arrayBuffer()) : source;
+            try {
+                if (data) {
+                    // validates the data, the face is not added anywhere
+                    await new this._fontFace!(face.family, data, face.descriptors as FontFaceDescriptors).load();
+                    return { family: face.family, source: data, descriptors: face.descriptors };
+                }
+            } catch (e) {
+                Logger.debug('Font', `A font file of '${face.family}' could not be loaded`, e);
             }
-        }
-        if (face.sources.local !== null) {
-            return { family: face.family, source: face.sources.local, descriptors: face.descriptors };
         }
         return null;
     }
 
-    /**
-     * Whether the browser can load the data as font. The face is not added anywhere.
-     */
-    private async _isValid(face: PlannedFontFace, data: ArrayBuffer): Promise<boolean> {
-        const view = this._document.defaultView as (Window & typeof globalThis) | null;
-        const fontFaceType = view?.FontFace ?? (typeof FontFace !== 'undefined' ? FontFace : undefined);
-        if (!fontFaceType) {
-            return true;
-        }
-        try {
-            await new fontFaceType(face.family, data, face.descriptors as FontFaceDescriptors).load();
-            return true;
-        } catch (e) {
-            Logger.debug('Font', `A font file of '${face.family}' could not be loaded`, e);
-            return false;
-        }
-    }
-
-    private _fetchFont(url: string): Promise<ArrayBuffer | null> {
-        let fetch = this._fontFetches.get(url);
-        if (!fetch) {
-            const data = WebFontCollector.decodeDataUrl(url);
-            fetch = data
-                ? Promise.resolve(data.buffer as ArrayBuffer)
-                : this._fetchData(url, response => response.arrayBuffer());
-            this._fontFetches.set(url, fetch);
-        }
-        return fetch;
-    }
-
     private async _fetchData<T>(url: string, read: (response: Response) => Promise<T>): Promise<T | null> {
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timeout = setTimeout(() => controller?.abort(), WebFontCollector.fetchTimeoutMillis);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), WebFontCollector.fetchTimeoutMillis);
         try {
-            const response = await this._fetch(url, controller ? { signal: controller.signal } : undefined);
+            const response = await this._fetch(url, { signal: controller.signal });
             if (!response.ok) {
                 Logger.debug('Font', `Could not fetch ${url}: ${response.status}`);
                 return null;
@@ -1033,141 +337,78 @@ export class WebFontCollector {
         }
     }
 
-    private _fontFaceRules(): Promise<Map<string, FontFaceRuleInfo[]>> {
-        if (!this._rules) {
-            this._rules = this._collectRules();
+    /**
+     * The `@font-face` rules of the document's stylesheets. A cross-origin sheet whose rules cannot be read is
+     * fetched and parsed again.
+     */
+    private _fontFaceRules(): Promise<FontFaceRule[]> {
+        if (this._rules) {
+            return this._rules;
         }
+        const doc = this._document as Document & { adoptedStyleSheets?: CSSStyleSheet[] };
+        const view = doc.defaultView as (Window & typeof globalThis) | null;
+        const rules: FontFaceRule[] = [];
+        const fetches: Promise<void>[] = [];
+        // the rule types of the document's own window, the global ones fail for sheets of another window
+        const fontFaceRule = view?.CSSFontFaceRule ?? CSSFontFaceRule;
+        const importRule = view?.CSSImportRule ?? CSSImportRule;
+        const walkRules = (list: CSSRuleList, baseUrl: string) => {
+            for (const rule of Array.from(list)) {
+                if (rule instanceof fontFaceRule) {
+                    const style = rule.style;
+                    rules.push({
+                        family: WebFontCollector.normalizeFamily(style.getPropertyValue('font-family')),
+                        key: this._ruleKey(style),
+                        urls: WebFontCollector.extractUrls(style.getPropertyValue('src'), baseUrl)
+                    });
+                } else if (rule instanceof importRule) {
+                    walkSheet(rule.styleSheet);
+                } else if ((rule as CSSGroupingRule).cssRules) {
+                    walkRules((rule as CSSGroupingRule).cssRules, baseUrl);
+                }
+            }
+        };
+        const walkSheet = (sheet: CSSStyleSheet | null) => {
+            let list: CSSRuleList | null = null;
+            try {
+                list = sheet?.cssRules ?? null;
+            } catch {
+                // a cross-origin sheet without CORS access
+            }
+            const href = sheet?.href;
+            if (list) {
+                walkRules(list, href ?? doc.baseURI);
+            } else if (href) {
+                fetches.push(
+                    this._fetchData(href, response => response.text()).then(text => {
+                        // replaceSync drops @import rules, so this walk starts no further fetches
+                        const fetched = new (view?.CSSStyleSheet ?? CSSStyleSheet)();
+                        fetched.replaceSync(text ?? '');
+                        walkRules(fetched.cssRules, href);
+                    })
+                );
+            }
+        };
+        for (const sheet of [...Array.from(doc.styleSheets ?? []), ...(doc.adoptedStyleSheets ?? [])]) {
+            walkSheet(sheet);
+        }
+        this._rules = Promise.allSettled(fetches).then(() => rules);
         return this._rules;
     }
 
-    private async _collectRules(): Promise<Map<string, FontFaceRuleInfo[]>> {
-        const rules = new Map<string, FontFaceRuleInfo[]>();
-        const tasks: Promise<void>[] = [];
-        const fetched = new Set<string>();
-        const doc = this._document;
-        const baseUrl = doc.baseURI;
-        if (doc.styleSheets) {
-            for (const sheet of Array.from(doc.styleSheets)) {
-                this._walkSheet(sheet, baseUrl, rules, tasks, fetched, 0);
-            }
-        }
-        const adopted = (doc as Document & { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets;
-        if (adopted) {
-            for (const sheet of adopted) {
-                this._walkSheet(sheet, baseUrl, rules, tasks, fetched, 0);
-            }
-        }
-        await Promise.all(tasks);
-        return rules;
-    }
-
-    private _walkSheet(
-        sheet: CSSStyleSheet,
-        parentUrl: string,
-        rules: Map<string, FontFaceRuleInfo[]>,
-        tasks: Promise<void>[],
-        fetched: Set<string>,
-        depth: number
-    ): void {
-        const sheetUrl = sheet.href ? (WebFontCollector.resolveUrl(sheet.href, parentUrl) ?? parentUrl) : parentUrl;
-        let cssRules: CSSRuleList | null = null;
-        try {
-            cssRules = sheet.cssRules;
-        } catch {
-            // cross-origin sheet without CORS access
-            cssRules = null;
-        }
-        if (cssRules) {
-            this._walkRules(cssRules, sheetUrl, rules, tasks, fetched, depth);
-        } else if (sheet.href) {
-            tasks.push(this._fetchSheet(sheetUrl, rules, fetched, depth));
-        }
-    }
-
-    private _walkRules(
-        cssRules: CSSRuleList,
-        baseUrl: string,
-        rules: Map<string, FontFaceRuleInfo[]>,
-        tasks: Promise<void>[],
-        fetched: Set<string>,
-        depth: number
-    ): void {
-        for (const rule of Array.from(cssRules)) {
-            // CSSRule.type is used instead of instanceof, which fails for sheets of another window
-            if (rule.type === 5) {
-                WebFontCollector._addRule((rule as CSSFontFaceRule).style, baseUrl, rules);
-            } else if (rule.type === 3) {
-                const importRule = rule as CSSImportRule;
-                if (depth >= WebFontCollector.maxImportDepth) {
-                    continue;
-                }
-                const href = WebFontCollector.resolveUrl(importRule.href, baseUrl);
-                if (importRule.styleSheet) {
-                    this._walkSheet(importRule.styleSheet, href ?? baseUrl, rules, tasks, fetched, depth + 1);
-                } else if (href !== null) {
-                    tasks.push(this._fetchSheet(href, rules, fetched, depth + 1));
-                }
-            } else {
-                const children = (rule as unknown as { cssRules?: CSSRuleList }).cssRules;
-                if (children && children.length > 0) {
-                    this._walkRules(children, baseUrl, rules, tasks, fetched, depth);
-                }
-            }
-        }
-    }
-
-    private async _fetchSheet(
-        url: string,
-        rules: Map<string, FontFaceRuleInfo[]>,
-        fetched: Set<string>,
-        depth: number
-    ): Promise<void> {
-        if (depth > WebFontCollector.maxImportDepth || fetched.has(url)) {
-            return;
-        }
-        fetched.add(url);
-        const text = await this._fetchData(url, response => response.text());
-        if (text === null) {
-            return;
-        }
-        const prepared = WebFontCollector.prepareFetchedSheet(text, url);
-        const tasks: Promise<void>[] = prepared.imports.map(i => this._fetchSheet(i, rules, fetched, depth + 1));
-        try {
-            const view = this._document.defaultView as (Window & typeof globalThis) | null;
-            const sheetType = view?.CSSStyleSheet ?? CSSStyleSheet;
-            const sheet = new sheetType();
-            sheet.replaceSync(prepared.css);
-            this._walkRules(sheet.cssRules, url, rules, tasks, fetched, depth);
-        } catch (e) {
-            Logger.debug('Font', `Could not parse the stylesheet ${url}`, e);
-        }
-        await Promise.all(tasks);
-    }
-
-    private static _addRule(
-        style: { getPropertyValue(name: string): string },
-        baseUrl: string,
-        rules: Map<string, FontFaceRuleInfo[]>
-    ): void {
-        const src = style.getPropertyValue('src');
-        if (!src) {
-            return;
-        }
-        const family = WebFontCollector.normalizeFamily(style.getPropertyValue('font-family'));
-        let list = rules.get(family);
-        if (!list) {
-            list = [];
-            rules.set(family, list);
-        }
-        list.push({
-            key: WebFontCollector.faceKey(
-                style.getPropertyValue('font-style'),
-                style.getPropertyValue('font-weight'),
-                style.getPropertyValue('font-stretch'),
-                style.getPropertyValue('unicode-range')
-            ),
-            src,
-            baseUrl
-        });
+    /**
+     * The {@link _selectorKey} of the `FontFace` a `@font-face` rule creates: a throwaway face serializes the
+     * rule's descriptors exactly like the browser serializes the faces of `document.fonts`.
+     */
+    private _ruleKey(style: { getPropertyValue(name: string): string }): string {
+        const value = (name: string) => style.getPropertyValue(name) || undefined;
+        return WebFontCollector._selectorKey(
+            new this._fontFace!('m', 'local(m)', {
+                style: value('font-style'),
+                weight: value('font-weight'),
+                stretch: value('font-stretch'),
+                unicodeRange: value('unicode-range')
+            })
+        );
     }
 }

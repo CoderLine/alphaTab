@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 interface PendingLoad {
     font: string;
+    text: string;
     resolve: (faces: unknown[]) => void;
     reject: (e: unknown) => void;
 }
@@ -29,9 +30,9 @@ describe('FontLoadingCheckerTests', () => {
             fonts: {
                 ready: Promise.resolve(),
                 check: () => true,
-                load: (font: string) =>
+                load: (font: string, text: string) =>
                     new Promise<unknown[]>((resolve, reject) => {
-                        loads.push({ font, resolve, reject });
+                        loads.push({ font, text, resolve, reject });
                     })
             }
         });
@@ -56,19 +57,25 @@ describe('FontLoadingCheckerTests', () => {
         await flush();
 
         expect(loads.map(l => l.font)).toEqual(['normal normal 1em "Web Font"', 'italic normal 1em "Web Font"']);
+        expect(loads.map(l => l.text)).toEqual([FontLoadingChecker.sampleText, FontLoadingChecker.sampleText]);
         expect(checker.isFontLoaded).toBe(false);
 
-        const regular = { style: 'normal' };
-        const italic = { style: 'italic' };
-        loads[0].resolve([regular]);
+        loads[0].resolve([{ style: 'normal' }]);
         await flush();
         expect(checker.isFontLoaded).toBe(false);
 
-        loads[1].resolve([italic]);
+        loads[1].resolve([{ style: 'italic' }]);
         await flush();
         expect(loaded).toEqual(['Web Font']);
-        expect(checker.loadedFaces).toEqual([regular, italic]);
         expect(loads.length).toBe(2);
+    });
+
+    it('loads-the-latin-sample-text', () => {
+        for (const c of FontLoadingChecker.sampleText) {
+            const codePoint = c.codePointAt(0)!;
+            expect(codePoint >= 0x20 && codePoint <= 0x24f).toBe(true);
+        }
+        expect(/[\u0100-\u024f]/.test(FontLoadingChecker.sampleText)).toBe(true);
     });
 
     it('switches-to-the-next-family-only-when-a-load-fails', async () => {
@@ -85,6 +92,5 @@ describe('FontLoadingCheckerTests', () => {
         loads[1].resolve([]);
         await flush();
         expect(loaded).toEqual(['sans-serif']);
-        expect(checker.loadedFaces).toEqual([]);
     });
 });

@@ -19,7 +19,30 @@ class FontParserToken {
 /**
  * @internal
  */
-class FontParser {
+export class FontParser {
+    private static readonly _genericFamilies: Set<string> = new Set<string>([
+        'serif',
+        'sans-serif',
+        'monospace',
+        'cursive',
+        'fantasy',
+        'system-ui',
+        'ui-serif',
+        'ui-sans-serif',
+        'ui-monospace',
+        'ui-rounded',
+        'math',
+        'emoji',
+        'fangsong'
+    ]);
+
+    /**
+     * Whether a lower case family name is a generic CSS family like `sans-serif`, which every text engine resolves.
+     */
+    public static isGenericFamily(family: string): boolean {
+        return FontParser._genericFamilies.has(family);
+    }
+
     public style: string = 'normal';
     public variant: string = 'normal';
     public weight: string = 'normal';
@@ -590,7 +613,7 @@ export class Font {
     }
 
     public static toJson(font: Font | undefined): Map<string, unknown> | undefined {
-        if(!font) {
+        if (!font) {
             return undefined;
         }
         const o = new Map<string, unknown>();
