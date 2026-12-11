@@ -42,7 +42,8 @@ The app needs buttons to start, pause and stop the playback and a text with the 
 
 ## Main player controls
 
-The footer gets a stop button and a play/pause button. In the `StackPanel` of the footer, they follow the open button, the stop button first.
+The footer gets a stop button and a play/pause button. They go into the `StackPanel` that holds the open button, after it, the stop button first.
+The play/pause button uses converters of the app, which the XAML reaches through the namespace `local`: declare it on the `Window` element with `xmlns:local="using:AlphaTabTutorial"`.
 `Api.State` offers commands for both, which the buttons bind:
 
 * `PlayPauseCommand` starts or pauses the playback, `StopCommand` stops it and moves back to the start.
@@ -84,7 +85,6 @@ public static class PlayerConverters
 ```
 
 `PlayerState` is in the namespace `AlphaTab.Synth`, `FuncValueConverter` in `Avalonia.Data.Converters`.
-The XAML reaches the converters through the namespace `local`: declare it on the `Window` element with `xmlns:local="using:AlphaTabTutorial"`.
 
 The result looks like this:
 

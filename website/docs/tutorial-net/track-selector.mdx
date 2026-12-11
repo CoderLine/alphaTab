@@ -77,6 +77,7 @@ A `ListBox` on the left side of the `DockPanel` lists the tracks. Its items are 
 and its selection is the `SelectedTrack` of the view model.
 Insert the sidebar into the `DockPanel` of the window between the footer and the `Panel` of the viewport.
 The order matters: a `DockPanel` gives its last child the remaining space, so the viewport stays the last child.
+The item template uses the data model of alphaTab, so first declare its namespace on the `Window` element, next to the other namespaces: `xmlns:model="using:AlphaTab.Model"`.
 
 ```xml
 <Border DockPanel.Dock="Left"
@@ -102,8 +103,7 @@ The order matters: a `DockPanel` gives its last child the remaining space, so th
 ```
 
 Avalonia compiles the bindings of the template, so every `DataTemplate` declares the type of its items with `x:DataType`.
-The namespace `model` is the data model of alphaTab with `Score`, `Track`, `Staff`, `Bar`, `Beat` and `Note`.
-Declare it on the `Window` element, next to the other namespaces: `xmlns:model="using:AlphaTab.Model"`.
+The namespace `model` holds the data model of alphaTab with `Score`, `Track`, `Staff`, `Bar`, `Beat` and `Note`.
 
 ## Result
 
