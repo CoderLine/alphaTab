@@ -300,6 +300,66 @@ public class WpfControlTests
         Ui.PumpWpf(() => control.Api.Tracks.Count == 1 && control.Api.Tracks[0].Index == 1, "second track rendered");
     }
 
+    private sealed class EngineViewModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        private AlphaTabApiBase<WpfControl>? _engine;
+
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+        public AlphaTabApiBase<WpfControl>? Engine
+        {
+            get => _engine;
+            set
+            {
+                _engine = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Engine)));
+            }
+        }
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
+    public void BoundApiIsDisplayedAndNoOwnEngineIsCreated()
+    {
+        var viewModel = new EngineViewModel();
+        var control = new WpfControl { Source = new AlphaTabSource.Tex(TestScores.Tex) };
+        control.SetBinding(WpfControl.ApiProperty, new System.Windows.Data.Binding(nameof(EngineViewModel.Engine)) { Source = viewModel });
+        Show(control);
+        Ui.PumpWpfFor(100);
+        Assert.IsNull(control.Api, "no own engine while Api is bound");
+
+        var api = WpfControl.CreateApi(Platform.CSharp.ControlDefaults.CreateSettings());
+        try
+        {
+            viewModel.Engine = api;
+            Assert.AreSame(api, control.Api);
+            Assert.AreSame(((WpfUiFacade)api.UiFacade).State, control.State);
+            WaitForPartials(control);
+            Assert.IsFalse(control.OwnsApi);
+        }
+        finally
+        {
+            api.Destroy();
+        }
+    }
+
+    [STATestMethod]
+    [TestCategory(Category.Rendering)]
+    public void MarginIsAppliedOnceAndTheAutomationPeerNamesTheSong()
+    {
+        var control = CreateControl(TestScores.Tex);
+        control.Margin = new Thickness(30);
+        Show(control);
+        WaitForPartials(control);
+        var origin = control.ScrollViewerPartElement!.TranslatePoint(new Point(), control);
+        Assert.AreEqual(new Point(0, 0), origin, "the template does not apply the margin again");
+
+        var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(control);
+        Assert.AreEqual(System.Windows.Automation.Peers.AutomationControlType.Document, peer.GetAutomationControlType());
+        Assert.AreEqual("Windows – alphaTab", peer.GetName());
+        Assert.IsNotNull(peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Scroll));
+    }
+
     [STATestMethod]
     [TestCategory(Category.Rendering)]
     public void SvgEngineIsRejected()
