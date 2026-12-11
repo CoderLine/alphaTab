@@ -1,6 +1,10 @@
+# The nightly: builds, tests and publishes the platforms that changed since the last successful nightly, with the
+# same jobs as CI. Each upload needs the platform workflow whose packages it publishes.
 name: Publish
 
 on:
+  schedule:
+    - cron: "10 0 * * *"
   workflow_dispatch:
     inputs:
       web:
@@ -15,57 +19,78 @@ on:
         type: boolean
         description: Publish Kotlin packages
         default: true
-      force:
-        type: boolean
-        description: Publish all web packages, not only the ones changed in the last 26 hours
-        default: false
       website:
         type: boolean
         description: Deploy the website (next.alphatab.net) after the web packages
         default: true
+      all:
+        type: boolean
+        description: Build and publish every platform, not only what changed since the last nightly
+        default: false
       dry_run:
         type: boolean
         description: Build and verify all packages without publishing them
         default: false
 
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # the last successful scheduled run of this workflow
+      actions: read
+    outputs:
+      website: ${{ steps.changes.outputs.website }}
+      web_source_tests: ${{ steps.changes.outputs.web_source_tests }}
+      web_dist_tests: ${{ steps.changes.outputs.web_dist_tests }}
+      npm_packages: ${{ steps.changes.outputs.npm_packages }}
+      dotnet: ${{ steps.changes.outputs.dotnet }}
+      kotlin: ${{ steps.changes.outputs.kotlin }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: changes
+        uses: ./.github/actions/changes
+        with:
+          # inputs are null on scheduled runs; a dry run verifies every package
+          base: ${{ (inputs.all || inputs.dry_run) && 'all' || 'last-nightly' }}
+
   web:
-    if: inputs.web
+    needs: changes
+    if: (github.event_name == 'schedule' || inputs.web) && needs.changes.outputs.npm_packages != '[]'
+    uses: ./.github/workflows/~web.yml
+    with:
+      source_tests: ${{ needs.changes.outputs.web_source_tests }}
+      dist_tests: ${{ needs.changes.outputs.web_dist_tests }}
+      version: alpha ${{ github.run_number }}
+      pack: true
+
+  publish_web:
+    needs: [changes, web]
     uses: ./.github/workflows/~publish_web.yml
     permissions:
       contents: read
       id-token: write
-    secrets: inherit
     with:
-      version: alpha ${{github.run_number}}
+      packages: ${{ needs.changes.outputs.npm_packages }}
       npm_tag: alpha
-      force: ${{ inputs.force || inputs.dry_run }}
-      dry_run: ${{ inputs.dry_run }}
-
-  dotnet:
-    if: inputs.dotnet
-    uses: ./.github/workflows/~publish_dotnet.yml
-    permissions:
-      contents: read
-      id-token: write
-    secrets: inherit
-    with:
-      version: alpha ${{github.run_number}}
-      force: ${{ inputs.force || inputs.dry_run }}
-      dry_run: ${{ inputs.dry_run }}
-
-  kotlin:
-    if: inputs.kotlin
-    uses: ./.github/workflows/~publish_kotlin.yml
-    secrets: inherit
-    with:
-      version: alpha ${{github.run_number}}
-      force: ${{ inputs.force || inputs.dry_run }}
-      dry_run: ${{ inputs.dry_run }}
+      dry_run: ${{ inputs.dry_run == true }}
 
   website:
-    needs: web
-    if: ${{ !cancelled() && inputs.website && (needs.web.result == 'success' || needs.web.result == 'skipped') }}
+    needs: [changes, web, publish_web]
+    if: >-
+      !cancelled() && (github.event_name == 'schedule' || inputs.website) && needs.changes.outputs.website == 'true'
+      && (needs.web.result == 'success' || needs.web.result == 'skipped')
+      && (needs.publish_web.result == 'success' || needs.publish_web.result == 'skipped')
     uses: ./.github/workflows/~publish_website.yml
     permissions:
       contents: read
@@ -74,5 +99,40 @@ jobs:
       channel: next
       npm_tag: alpha
       deploy_branch: develop
-      expected_versions: ${{ needs.web.outputs.published_versions }}
-      dry_run: ${{ inputs.dry_run }}
+      expected_versions: ${{ needs.publish_web.outputs.published_versions }}
+      dry_run: ${{ inputs.dry_run == true }}
+
+  dotnet:
+    needs: changes
+    if: (github.event_name == 'schedule' || inputs.dotnet) && needs.changes.outputs.dotnet == 'true'
+    uses: ./.github/workflows/~dotnet.yml
+    with:
+      version: alpha ${{ github.run_number }}
+      pack: true
+
+  publish_dotnet:
+    needs: dotnet
+    uses: ./.github/workflows/~publish_dotnet.yml
+    permissions:
+      contents: read
+      id-token: write
+    secrets: inherit
+    with:
+      dry_run: ${{ inputs.dry_run == true }}
+
+  kotlin:
+    needs: changes
+    if: (github.event_name == 'schedule' || inputs.kotlin) && needs.changes.outputs.kotlin == 'true'
+    uses: ./.github/workflows/~kotlin.yml
+    permissions:
+      contents: read
+      checks: write
+    with:
+      version: alpha ${{ github.run_number }}
+      publish: ${{ inputs.dry_run == true && 'dry-run' || 'maven' }}
+    secrets:
+      maven_username: ${{ secrets.OSSRH_USERTOKEN_USERNAME }}
+      maven_password: ${{ secrets.OSSRH_USERTOKEN_PASSWORD }}
+      signing_key_id: ${{ secrets.SONATYPE_SIGNING_KEY_ID }}
+      signing_password: ${{ secrets.SONATYPE_SIGNING_PASSWORD }}
+      signing_key: ${{ secrets.SONATYPE_SIGNING_KEY }}

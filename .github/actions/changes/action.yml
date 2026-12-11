@@ -1,7 +1,7 @@
 name: Detect changes
 description: >-
   The areas, platforms and npm packages that changed since a base (scripts/ci-areas.mts). The calling job checks out
-  with fetch-depth 2 for base event and fetch-depth 0 for the other bases.
+  with fetch-depth 2 for base event and fetch-depth 0 for base last-nightly.
 inputs:
   base:
     description: >-
