@@ -18,9 +18,9 @@
       <DocumentationFile ParameterType="System.String" Required="true" />
     </ParameterGroup>
     <Task>
-      <Reference Include="$(NuGetPackageRoot)system.reflection.metadata/$(FilterDocumentationMetadataVersion)/lib/netstandard2.0/System.Reflection.Metadata.dll" />
-      <Reference Include="$(NuGetPackageRoot)system.collections.immutable/$(FilterDocumentationMetadataVersion)/lib/netstandard2.0/System.Collections.Immutable.dll" />
-      <Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)Build/FilterDocumentationToPublicApi.cs" />
+      <Reference Include="$([MSBuild]::NormalizePath('$(NuGetPackageRoot)', 'system.reflection.metadata', '$(FilterDocumentationMetadataVersion)', 'lib', 'netstandard2.0', 'System.Reflection.Metadata.dll'))" />
+      <Reference Include="$([MSBuild]::NormalizePath('$(NuGetPackageRoot)', 'system.collections.immutable', '$(FilterDocumentationMetadataVersion)', 'lib', 'netstandard2.0', 'System.Collections.Immutable.dll'))" />
+      <Code Type="Class" Language="cs" Source="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', 'Build', 'FilterDocumentationToPublicApi.cs'))" />
     </Task>
   </UsingTask>
 
