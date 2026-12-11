@@ -1,4 +1,5 @@
-# Builds and tests the web packages and builds the website from source.
+# Builds and tests the web packages and builds the website from source. With pack, uploads the npm tarballs it type
+# checked (artifact npm-packages).
 on:
   workflow_call:
     inputs:
@@ -12,6 +13,14 @@ on:
         default: '{"include":[]}'
       website:
         description: Whether to build the website from source
+        type: boolean
+        default: false
+      version:
+        description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
+        type: string
+        default: ''
+      pack:
+        description: Whether to upload the npm tarballs (artifact npm-packages)
         type: boolean
         default: false
 
@@ -38,8 +47,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # keyed on the checked-out sources, before anything is generated or installed; a cached dist
-      # passed the published types check of the script version in its key (check_published_types saves it)
+      # passed the published types check of the script version in its key (check_published_types saves it).
+      # A dist with a stamped version never comes from or goes to the cache.
       - id: dist-cache
+        if: inputs.version == ''
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.WEB_DIST_PATHS }}
@@ -58,6 +69,7 @@ jobs:
       - if: steps.dist-cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/prepare
         with:
+          version: ${{ inputs.version }}
           workspaces: >-
             -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
             -w packages/lsp -w packages/monaco -w packages/webpack -w packages/vite -w packages/react
@@ -80,13 +92,14 @@ jobs:
   check_published_types:
     name: Check Published Types
     needs: build_web
-    if: needs.build_web.outputs.dist_cache_hit != 'true'
+    if: needs.build_web.outputs.dist_cache_hit != 'true' || inputs.pack
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       # packing runs the prepack scripts of the workspaces
       - uses: ./.github/actions/prepare
         with:
+          version: ${{ inputs.version }}
           workspaces: >-
             -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
             -w packages/lsp -w packages/monaco -w packages/webpack -w packages/vite -w packages/react
@@ -94,9 +107,17 @@ jobs:
         with:
           name: web-dist
           path: packages
-      - run: node scripts/check-published-types.mts
+      # keeps the tarballs it packed and type checked
+      - run: node scripts/check-published-types.mts --work-dir "$RUNNER_TEMP/published-types"
+      - uses: actions/upload-artifact@v7
+        if: inputs.pack
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/published-types/tarballs/*.tgz
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/cache/save@v6
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && inputs.version == ''
         with:
           path: ${{ env.WEB_DIST_PATHS }}
           key: ${{ needs.build_web.outputs.dist_cache_key }}
@@ -113,6 +134,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
+          version: ${{ inputs.version }}
           workspaces: ${{ matrix.install }}
           generate: 'true'
       - run: npm run build $WORKSPACES
@@ -143,6 +165,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
+          version: ${{ inputs.version }}
           workspaces: ${{ matrix.install }}
           generate: 'true'
       - uses: actions/download-artifact@v8

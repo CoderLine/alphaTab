@@ -1,47 +1,32 @@
+# Pushes the NuGet packages that ~dotnet.yml built and tested (artifacts nuget-packages-*) to nuget.org.
 on:
   workflow_call:
     inputs:
-      version:
-        type: string
-        required: true
-      force:
-        type: boolean
-        default: false
       dry_run:
         type: boolean
         default: false
 
 jobs:
-  build:
+  publish:
+    name: Publish NuGet packages
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v7
-        with: 
-          fetch-depth: 100      
-      - uses: actions/setup-node@v7
+      - uses: actions/download-artifact@v8
         with:
-          node-version: 'lts/*'
-          cache: 'npm'
-      - uses: actions/setup-dotnet@v6
-        with:
-          # the SDK 11 builds the net10.0 target
-          dotnet-version: |
-            8
-            11
-
-      - run: npm run update-version -- ${{inputs.version}}
-      - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/csharp --include-workspace-root
-      - run: npm run build-csharp
-
-      - run: npm run nightly-pack -- --platform dotnet --force ${{ inputs.force }}
-      # nuget.org trusted publishing: the policy matches this file (job_workflow_ref), not the calling workflow
+          pattern: nuget-packages-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/nuget-packages
+      # nuget.org trusted publishing: the policy matches this file (job_workflow_ref), not the calling workflow.
+      # Dry runs log in too, which verifies the policy.
       - uses: NuGet/login@v1
         id: nuget_login
         with:
           user: ${{ secrets.NUGET_USER }}
-      - run: npm run nightly-publish -- --platform dotnet --force ${{ inputs.force }} --dry-run ${{ inputs.dry_run }}
+      - run: npm run publish-packages -- --platform dotnet --dir "$RUNNER_TEMP/nuget-packages" --dry-run "$DRY_RUN"
         env:
+          DRY_RUN: ${{ inputs.dry_run }}
           NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}

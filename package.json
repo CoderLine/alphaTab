@@ -47,9 +47,7 @@
         "build-website": "npm run build --workspace=website",
         "dev-website": "npm run start --workspace=website",
 
-        "nightly-check": "node ./scripts/nightly.mts --mode check",
-        "nightly-pack": "node ./scripts/nightly.mts --mode pack",
-        "nightly-publish": "node ./scripts/nightly.mts --mode publish",
+        "publish-packages": "node ./scripts/publish.mts",
 
         "readme-hero": "node ./scripts/readme-hero/generate.mts"
     },

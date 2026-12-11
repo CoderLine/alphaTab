@@ -1,8 +1,17 @@
 # Builds and tests the C# packages, one job per package and target OS, and builds the published WPF and WinForms
 # samples against the packages. The jobs build the generated C# sources of the transpile job and upload the package
-# their build produced (nuget-packages-*).
+# their build produced (nuget-packages-*); AlphaTab.Maui only with pack.
 on:
   workflow_call:
+    inputs:
+      version:
+        description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
+        type: string
+        default: ''
+      pack:
+        description: Whether to pack AlphaTab.Maui with all its heads (artifact nuget-packages-maui)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +27,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
+          version: ${{ inputs.version }}
           workspaces: -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/csharp
           generate: 'true'
       - run: npm run transpile -w packages/csharp
@@ -38,6 +48,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-csharp
         with:
+          version: ${{ inputs.version }}
           # the SDK 11 builds the net10.0 target; the tests run on the .NET 8 runtime
           dotnet-version: |
             8
@@ -71,6 +82,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-csharp
         with:
+          version: ${{ inputs.version }}
           # the SDK 11 builds the net10.0 targets; the headless tests run on the .NET 10 runtime
           dotnet-version: |
             10
@@ -96,6 +108,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-csharp
         with:
+          version: ${{ inputs.version }}
           # the SDK 11 builds the net10.0 target of the core package; the tests run on the .NET 8 runtime
           dotnet-version: |
             8
@@ -126,9 +139,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-csharp
         with:
+          version: ${{ inputs.version }}
           dotnet-version: |
             8
             11
+      # the package's Android head builds with the image's workload; only Windows can build every head
+      - if: inputs.pack
+        uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - if: inputs.pack
+        run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$env:ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests -c Release -f net11.0-windows10.0.19041.0
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release
       - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
@@ -144,6 +166,17 @@ jobs:
           Get-Content "$results/console.txt" -ErrorAction SilentlyContinue
           $exitCode = Get-Content "$results/exitcode.txt" -ErrorAction SilentlyContinue
           if ($exitCode -ne '0') { Write-Output "::error::MAUI Windows device tests failed (exit code: $exitCode)"; exit 1 }
+      - if: inputs.pack
+        run: dotnet pack ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -c Release -p:AndroidSdkDirectory="$env:ANDROID_HOME"
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-maui
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab.Maui/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab.Maui/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@v7
         if: ${{ failure() && steps.test_maui.conclusion == 'failure' }}
         with:
@@ -159,6 +192,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-csharp
         with:
+          version: ${{ inputs.version }}
           dotnet-version: 11
       # .NET for Android builds with JDK 17
       - uses: actions/setup-java@v6.3.0
