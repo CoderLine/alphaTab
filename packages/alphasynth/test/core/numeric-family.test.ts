@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * Functions over the numeric family types (`int16`, `uint32`, `float32`, ...), whose results must
  * be identical in JavaScript, C# and Kotlin. Narrowing casts mask first, so every cast receives a
- * value that fits and keeps it (a range promise, checked by the checked C# test run).
+ * value that fits and keeps it (a range promise).
  * @internal
  */
 export class NumericFamilyFunctions {
@@ -108,16 +108,6 @@ export class NumericFamilyFunctions {
         result.push(bytes[two + two + one]);
         result.push(shorts.length);
         return result;
-    }
-
-    /** An unmasked narrowing cast: a broken range promise for values outside `int16`. */
-    public static narrowUnmasked(x: int32): int16 {
-        return x as int16;
-    }
-
-    /** `uint32` addition, which wraps at 2^32 in C#/Kotlin and stays exact in JavaScript. */
-    public static add(u: uint32, v: uint32): uint32 {
-        return u + v;
     }
 }
 

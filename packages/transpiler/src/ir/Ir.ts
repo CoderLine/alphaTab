@@ -555,8 +555,8 @@ export interface CastExpression extends Node {
      */
     isImplicit?: boolean;
     /**
-     * An intended wrap: the C# printer writes `unchecked(…)` around the cast, so the checked C#
-     * test run (`CheckForOverflowUnderflow`) does not report it. Kotlin has no checked mode.
+     * An intended wrap: the C# printer writes `unchecked(…)` around the cast, so a C# build with
+     * `CheckForOverflowUnderflow` does not report it. Kotlin has no checked mode.
      */
     isUnchecked?: boolean;
 }

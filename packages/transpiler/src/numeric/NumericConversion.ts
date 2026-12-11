@@ -79,7 +79,7 @@ export class NumericConversion {
     /**
      * Converts `expression` like ECMAScript ToInt32: a `number` is cast through `long`,
      * `unchecked((int)(long)(expr))`, so values outside the int range wrap modulo 2^32 (a direct
-     * `(int)` cast saturates) also in the checked C# test run. Other kinds convert as in
+     * `(int)` cast saturates) also in a checked C# build. Other kinds convert as in
      * {@link toInteger}.
      */
     public static toInt32(state: AstTransformer, expression: cs.Expression, allowLong: boolean): cs.Expression {

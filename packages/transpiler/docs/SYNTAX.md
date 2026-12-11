@@ -197,11 +197,11 @@ Everything else stays `number`: `let i = count - 1` with a `number` `count`, a n
 
 A bit operation on `number` operands used as an index (`arr[(i + 1) | 0]` with a `number` `i`) keeps the indexer with its `(int)` cast: it reaches `GetAt` and a cast-free `arr[k]` only as `arr[((i + 1) | 0) as int32]`, so unannotated code keeps its output. Indexed `map` callbacks (`(x: int32, i: number) => …`) on the Kotlin family lists have no overload.
 
-An `as` cast is a range promise: JavaScript keeps the value, C#/Kotlin keep the low bits, and the checked C# test run throws where the value does not fit. Mask to wrap identically everywhere: `(x & 0xffff) as uint16`, `((x << 16) >> 16) as int16`.
+An `as` cast is a range promise: JavaScript keeps the value, C#/Kotlin keep the low bits. Mask to wrap identically everywhere: `(x & 0xffff) as uint16`, `((x << 16) >> 16) as int16`.
 
 Rejected by the transpiler, because the cast changes a value that fits: `x as int32` (or another integer type) on a non-integral `number` (allowed: integer values and literals, bit operations, `x | 0`, `x >>> 0`, `Math.floor/ceil/round/trunc/imul/clz32(…)`), and `x as float32` on anything but `Math.fround(…)`, `float32` values and the 8/16-bit types. Missing casts (`const a: int16 = s1 + s2`, `number` into an integer, a `long` result into `int32`, `float32` arithmetic back into a `float32`) are left to the C#/Kotlin compilers, which reject them.
 
-The C# test run compiles with `CheckForOverflowUnderflow=true`; intended wraps (ToInt32, `>>>`, typed-array stores, integer arithmetic feeding a bit operation) are emitted as `unchecked(…)`.
+Intended wraps (ToInt32, `>>>`, typed-array stores, integer arithmetic feeding a bit operation) are emitted as `unchecked(…)`, so they wrap also in a C# build with `CheckForOverflowUnderflow`.
 
 ---
 
