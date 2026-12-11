@@ -71,6 +71,19 @@ alphaTab uses a GitFlow-style layout:
 6. Address review feedback. Style, structure, or scope adjustments may come back — this is normal.
 7. Once approved and green, a maintainer merges the change into `develop`. Contributors are credited in the release notes when the change ships.
 
+### Continuous integration
+
+CI is the `Build` workflow in [.github/workflows/build.yml](https://github.com/CoderLine/alphaTab/blob/develop/.github/workflows/build.yml). It maps the changed files to the platforms they affect and runs every job of each affected platform:
+
+- **Linting** — Biome and the type check of the affected workspaces.
+- **Web** — the web build, the type check of the packed npm packages, the test suites, and the website build.
+- **C#** — one transpile job, then one job per package and target OS: the core and Avalonia packages on Linux, WPF/WinForms and MAUI with their device tests on Windows, the MAUI Android build on Linux, and the published WPF and WinForms samples built against the new packages.
+- **Kotlin** — the core and Android build with its tests.
+
+A change to the shared core — the `alphatab`, `alphatex`, `alphasynth`, `transpiler` and `tooling` packages, the root build files, the scripts or the workflows — affects every platform. The required check is `ci_ok`; it passes once every affected job succeeded.
+
+The nightly `Publish` workflow runs the same jobs for every platform that changed since the last successful nightly, then publishes the packages those jobs built: the `alpha` tag on npm, pre-release packages on NuGet, and snapshots on Maven Central.
+
 ### License and contributor ownership
 
 alphaTab is released under [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/). You keep the copyright of your change and grant a license that also allows other terms, for example a commercial license or a product built on alphaTab. Versions already released under an open source license stay available under it. Should the license of alphaTab itself ever change, this will be discussed publicly first. Keeping alphaTab a free and open library for anyone to integrate is a primary goal.
