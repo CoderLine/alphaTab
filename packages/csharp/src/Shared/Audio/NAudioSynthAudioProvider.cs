@@ -16,8 +16,8 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
     /// holds position reports back until the device has played the reported frames. NAudio calls
     /// <c>Read</c> on its playback thread.
     ///
-    /// Linked as source into every package playing through NAudio; it compiles against NAudio 2.x
-    /// (array reads) and 3.x (span reads).
+    /// Compiled into the .NET 10 build of AlphaTab against NAudio 3 (span reads) and into AlphaTab.Windows
+    /// and its tests against NAudio 2 (array reads).
     /// </remarks>
     internal sealed class NAudioSynthAudioProvider : ISampleProvider
     {

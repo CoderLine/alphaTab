@@ -37,6 +37,20 @@
         <Compile Remove="Polyfills\**" />
     </ItemGroup>
 
+    <!-- The audio devices and backing-track outputs on NAudio 3, which needs .NET 9 or newer. The NAudio
+         packages stay private: apps that play through them reference the NAudio packages of their platform
+         (the Avalonia and MAUI packages do), and AlphaTab.Windows keeps NAudio 2 in apps on .NET 10, whose
+         DirectSound output NAudio 3 no longer has. -->
+    <ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
+        <Compile Remove="Platform\CSharp\Audio\**" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+        <Compile Include="..\Shared\Audio\*.cs" LinkBase="Platform\CSharp\Audio" />
+        <PackageReference Include="NAudio.Core" Version="3.3.0" PrivateAssets="all" />
+        <PackageReference Include="NAudio.Wasapi" Version="3.3.0" PrivateAssets="all" />
+        <PackageReference Include="NAudio.Alsa" Version="3.3.0" PrivateAssets="all" />
+    </ItemGroup>
+
     <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
         <PackageReference Include="Microsoft.CSharp" Version="4.7.0"/>
         <PackageReference Include="System.Memory" Version="4.6.3"/>

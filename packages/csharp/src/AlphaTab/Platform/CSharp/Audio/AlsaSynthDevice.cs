@@ -24,6 +24,9 @@ namespace AlphaTab
     /// When the PCM fails, the device opens it again. The Avalonia control plays through it on Linux;
     /// <see cref="Open"/> gives it to <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
     /// Requires <c>libasound.so.2</c>.
+    ///
+    /// Available in the .NET 10 build of <c>AlphaTab</c>. It plays through NAudio 3, which the package
+    /// does not bring in: apps without the Avalonia package reference <c>NAudio.Alsa</c> 3.
     /// </remarks>
     [SupportedOSPlatform("linux")]
     public sealed class AlsaSynthDevice : ISynthAudioDevice
@@ -77,7 +80,7 @@ namespace AlphaTab
                 throw;
             }
 
-            _sink.OutputLatencyFrames = (int)Math.Round(output.AverageLatency.TotalSeconds * _sampleRate);
+            _sink.OutputLatencyFrames = (int)System.Math.Round(output.AverageLatency.TotalSeconds * _sampleRate);
             output.PlaybackStopped += OnPlaybackStopped;
             _output = output;
             output.Play();

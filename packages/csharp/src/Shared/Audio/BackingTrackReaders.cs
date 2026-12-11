@@ -14,8 +14,8 @@ namespace AlphaTab.AlphaSynth.Platform.Windows
     /// 16-bit PCM; every other format is opened by the reader of the host.
     /// </summary>
     /// <remarks>
-    /// Linked as source into every package playing backing tracks through NAudio; it compiles against
-    /// NAudio 2.x and 3.x. Created and called on the UI thread.
+    /// Compiled into the .NET 10 build of AlphaTab against NAudio 3 and into AlphaTab.Windows against
+    /// NAudio 2. Created and called on the UI thread.
     /// </remarks>
     internal sealed class BackingTrackReaders
     {

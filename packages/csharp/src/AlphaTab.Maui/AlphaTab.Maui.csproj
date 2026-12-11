@@ -40,7 +40,6 @@
     </ItemGroup>
 
     <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'windows'">
-        <Compile Include="..\Shared\Audio\NAudioSynthAudioProvider.cs;..\Shared\Audio\WasapiSynthDevice.cs;..\Shared\Audio\WasapiWavePlayerBackend.cs;..\Shared\Audio\WavePlayerBackingTrackOutput.cs;..\Shared\Audio\BackingTrackReaders.cs" LinkBase="Platforms\Windows\Audio" />
         <PackageReference Include="AlphaSkia.Native.Windows" Version="4.0.157" />
         <PackageReference Include="NAudio.Core" Version="3.3.0" />
         <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />

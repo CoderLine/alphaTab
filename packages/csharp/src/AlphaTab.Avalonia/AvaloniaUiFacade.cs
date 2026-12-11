@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using AlphaTab.AlphaSynth.Platform;
+using AlphaTab.AlphaSynth.Platform.Linux;
 using AlphaTab.AlphaSynth.Platform.Windows;
 using AlphaTab.Platform.CSharp;
 using AlphaTab.Synth;

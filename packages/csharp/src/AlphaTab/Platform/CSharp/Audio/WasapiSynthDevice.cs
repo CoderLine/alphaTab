@@ -23,6 +23,9 @@ namespace AlphaTab
     /// device, the output moves there. When the selected device disappears, the output falls back to
     /// the default device. The Avalonia and MAUI controls play through it on Windows; <see cref="Open"/>
     /// gives it to <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
+    ///
+    /// Available in the .NET 10 build of <c>AlphaTab</c>. It plays through NAudio 3, which the package
+    /// does not bring in: apps without the Avalonia or MAUI package reference <c>NAudio.Wasapi</c> 3.
     /// </remarks>
     [SupportedOSPlatform("windows")]
     public sealed class WasapiSynthDevice : ISynthAudioDevice
@@ -118,7 +121,7 @@ namespace AlphaTab
                 throw;
             }
 
-            _sink.OutputLatencyFrames = (int)Math.Round(player.AverageLatency.TotalSeconds * _sampleRate);
+            _sink.OutputLatencyFrames = (int)System.Math.Round(player.AverageLatency.TotalSeconds * _sampleRate);
             player.PlaybackStopped += OnPlaybackStopped;
             _device = device;
             _player = player;

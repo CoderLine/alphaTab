@@ -7,7 +7,7 @@ using AlphaTab.Synth;
 using NAudio.Wave;
 using NAudio.Wave.Alsa;
 
-namespace AlphaTab.Avalonia
+namespace AlphaTab.AlphaSynth.Platform.Linux
 {
     /// <summary>
     /// Backing-track playback on Linux: ALSA players and the WAV reader of NAudio, the only format NAudio
