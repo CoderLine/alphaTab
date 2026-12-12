@@ -332,6 +332,7 @@ export abstract class ScoreLayout {
         args.height *= scale;
         args.totalWidth *= scale;
         args.totalHeight *= scale;
+        args.renderSessionId = this.renderer.renderSessionId;
 
         if (!this.renderer.settings.core.enableLazyLoading) {
             // in case of no lazy loading -> first notify about layout, then directly render
@@ -364,6 +365,8 @@ export abstract class ScoreLayout {
         rendered.totalHeight = args.totalHeight;
         rendered.firstMasterBarIndex = args.firstMasterBarIndex;
         rendered.lastMasterBarIndex = args.lastMasterBarIndex;
+        rendered.renderSessionId = this.renderer.renderSessionId;
+        rendered.renderScale = this.renderer.renderScale;
         rendered.renderResult = canvas.endRender();
         (this.renderer.partialRenderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(rendered);
     }

@@ -1,5 +1,5 @@
-import type { FontSizeDefinition } from '@coderline/alphatab/platform/_barrel';
 import type { WorkerFontFace } from '@coderline/alphatab/platform/javascript/WebFontCollector';
+import type { FontSizeDefinition } from '@coderline/alphatab/platform/svg/FontSizes';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 
@@ -17,6 +17,7 @@ export type IAlphaTabWorkerMessage =
     | { cmd: 'alphaTab.resizeRender' }
     | { cmd: 'alphaTab.renderResult'; resultId: string }
     | { cmd: 'alphaTab.setWidth'; width: number }
+    | { cmd: 'alphaTab.setRenderScale'; renderScale: number }
     | {
           cmd: 'alphaTab.renderScore';
           scoreId: number;

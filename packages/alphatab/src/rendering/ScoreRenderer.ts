@@ -53,6 +53,18 @@ export class ScoreRenderer implements IScoreRenderer {
     public width: number = 0;
 
     /**
+     * The render session of the results produced now; it advances right before every `preRender`.
+     * @internal
+     */
+    public renderSessionId: number = 0;
+
+    /**
+     * The raster density the results are stamped with.
+     * @internal
+     */
+    public renderScale: number = 1;
+
+    /**
      * Initializes a new instance of the {@link ScoreRenderer} class.
      * @param settings The settings to use for rendering.
      */
@@ -186,7 +198,7 @@ export class ScoreRenderer implements IScoreRenderer {
 
         if (!this.tracks || this.tracks.length === 0 || !this.score) {
             Logger.debug('Rendering', 'Clearing rendered tracks because no score or tracks are set');
-            (this.preRender as EventEmitterOfT<boolean>).trigger(false);
+            this._onPreRender(false);
             this._renderedTracks = null;
             Logger.trace('Rendering', 'Clearing finished');
         } else {
@@ -195,7 +207,7 @@ export class ScoreRenderer implements IScoreRenderer {
                 const track: Track = this.tracks[i];
                 Logger.trace('Rendering', `Track ${i}: ${track.name}`);
             }
-            (this.preRender as EventEmitterOfT<boolean>).trigger(false);
+            this._onPreRender(false);
             this._recreateLayout();
             this._layoutAndRender(renderHints);
             Logger.trace('Rendering', 'Rendering finished');
@@ -212,7 +224,7 @@ export class ScoreRenderer implements IScoreRenderer {
         } else if (this.layout!.supportsResize) {
             Logger.debug('Rendering', 'Starting optimized rerendering for resize');
             this.boundsWriter.begin(false);
-            (this.preRender as EventEmitterOfT<boolean>).trigger(true);
+            this._onPreRender(true);
             this.canvas!.settings = this.settings;
             Profiler.begin('resize.layoutResize');
             this.layout!.resize();
@@ -251,9 +263,16 @@ export class ScoreRenderer implements IScoreRenderer {
     public readonly postRenderFinished: IEventEmitter = new EventEmitter();
     public readonly error: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
 
+    private _onPreRender(resize: boolean) {
+        this.renderSessionId++;
+        (this.preRender as EventEmitterOfT<boolean>).trigger(resize);
+    }
+
     private _onRenderFinished() {
         this.boundsWriter.finish(this.settings.display.scale);
         const e = new RenderFinishedEventArgs();
+        e.renderSessionId = this.renderSessionId;
+        e.renderScale = this.renderScale;
         e.totalHeight = this.layout!.height;
         e.totalWidth = this.layout!.width;
         e.renderResult = this.canvas!.onRenderFinished();

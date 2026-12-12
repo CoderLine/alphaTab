@@ -36,6 +36,7 @@ export class AlphaTabWorkerScoreRenderer implements IScoreRenderer {
     private _width: number = 0;
     private _isResizeInFlight: boolean = false;
     private _isResizePending: boolean = false;
+    private _renderScale: number = 1;
 
     /**
      * The scores sent to the worker, by the id sent along. The worker handles messages in order,
@@ -144,6 +145,26 @@ export class AlphaTabWorkerScoreRenderer implements IScoreRenderer {
         this._worker.postMessage({
             cmd: 'alphaTab.renderResult',
             resultId: resultId
+        });
+    }
+
+    /**
+     * The raster density the worker stamps its results with. The change reaches the worker before any later
+     * render request.
+     * @internal
+     */
+    public get renderScale(): number {
+        return this._renderScale;
+    }
+
+    public set renderScale(value: number) {
+        if (value === this._renderScale) {
+            return;
+        }
+        this._renderScale = value;
+        this._worker.postMessage({
+            cmd: 'alphaTab.setRenderScale',
+            renderScale: value
         });
     }
 

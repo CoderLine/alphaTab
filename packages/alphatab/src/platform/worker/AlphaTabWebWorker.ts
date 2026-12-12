@@ -113,6 +113,9 @@ export class AlphaTabWebWorker {
             case 'alphaTab.setWidth':
                 this._renderer.width = data.width;
                 break;
+            case 'alphaTab.setRenderScale':
+                this._renderer.renderScale = data.renderScale;
+                break;
             case 'alphaTab.renderScore':
                 this._scoreId = data.scoreId;
                 this._updateFontSizes(data.fontSizes);
