@@ -290,6 +290,7 @@ export class AlphaTabEngine<TSettings> {
 
     public destroy(): void {
         this._isDestroyed = true;
+        this._loadGeneration++;
         this._player.destroy();
         this.uiFacade.destroy();
         this._renderer.destroy();
@@ -344,24 +345,69 @@ export class AlphaTabEngine<TSettings> {
         }
     }
 
+    /**
+     * Counts the requests that change the displayed score: a load or alphaTex starting, or another score rendered.
+     * A load applies its result only while the generation is still the one it started under.
+     */
+    private _loadGeneration: number = 0;
+    private _pendingLoadGeneration: number = -1;
+
+    /**
+     * Whether a load started by {@link load} has not completed and no newer request superseded it.
+     */
+    public get isLoadPending(): boolean {
+        return this._pendingLoadGeneration === this._loadGeneration;
+    }
+
     public load(scoreData: unknown, trackIndexes?: number[]): boolean {
+        return this._load(scoreData, _ => trackIndexes);
+    }
+
+    private _load(scoreData: unknown, resolveTracks: (score: Score) => number[] | undefined): boolean {
+        const previousPendingGeneration = this._pendingLoadGeneration;
+        this._loadGeneration++;
+        const generation = this._loadGeneration;
+        this._pendingLoadGeneration = generation;
         try {
-            return this.uiFacade.load(
+            const accepted = this.uiFacade.load(
                 scoreData,
                 score => {
-                    this.renderScore(score, trackIndexes);
+                    if (generation === this._loadGeneration) {
+                        this._pendingLoadGeneration = -1;
+                        this._internalRenderTracks(
+                            score,
+                            this._tracksOf(score, resolveTracks(score)),
+                            undefined,
+                            false
+                        );
+                    }
                 },
                 error => {
-                    this.onError(error);
+                    if (generation === this._loadGeneration) {
+                        this._pendingLoadGeneration = -1;
+                        this.onError(error);
+                    }
                 }
             );
+            if (!accepted && generation === this._loadGeneration) {
+                this._loadGeneration = generation - 1;
+                this._pendingLoadGeneration = previousPendingGeneration;
+            }
+            return accepted;
         } catch (e) {
+            if (generation === this._loadGeneration) {
+                this._pendingLoadGeneration = -1;
+            }
             this.onError(e as Error);
             return false;
         }
     }
 
     public renderScore(score: Score, trackIndexes?: number[], renderHints?: RenderHints): void {
+        this._internalRenderTracks(score, this._tracksOf(score, trackIndexes), renderHints, true);
+    }
+
+    private _tracksOf(score: Score, trackIndexes: number[] | undefined): Track[] {
         const tracks: Track[] = [];
         if (!trackIndexes) {
             if (score.tracks.length > 0) {
@@ -384,7 +430,7 @@ export class AlphaTabEngine<TSettings> {
                 }
             }
         }
-        this._internalRenderTracks(score, tracks, renderHints);
+        return tracks;
     }
 
     public renderTracks(tracks: Track[], renderHints?: RenderHints): void {
@@ -401,13 +447,25 @@ export class AlphaTabEngine<TSettings> {
                     return;
                 }
             }
-            this._internalRenderTracks(score, tracks, renderHints);
+            this._internalRenderTracks(score, tracks, renderHints, true);
         }
     }
 
-    private _internalRenderTracks(score: Score, tracks: Track[], renderHints: RenderHints | undefined): void {
+    /**
+     * @param supersedesLoads Whether displaying another score supersedes pending loads; false for the results of
+     * the requests that advanced the load generation themselves.
+     */
+    private _internalRenderTracks(
+        score: Score,
+        tracks: Track[],
+        renderHints: RenderHints | undefined,
+        supersedesLoads: boolean
+    ): void {
         ModelUtils.applyPitchOffsets(this.settings, score);
         if (score !== this.score) {
+            if (supersedesLoads) {
+                this._loadGeneration++;
+            }
             this._score = score;
             this._tracks = tracks;
             this._tickCache = null;
@@ -489,12 +547,17 @@ export class AlphaTabEngine<TSettings> {
     }
 
     public tex(tex: string, tracks?: number[]): void {
+        this._tex(tex, _ => tracks);
+    }
+
+    private _tex(tex: string, resolveTracks: (score: Score) => number[] | undefined): void {
+        this._loadGeneration++;
         try {
             const parser = new AlphaTexImporter();
             parser.logErrors = true;
             parser.initFromString(tex, this.settings);
             const score: Score = parser.readScore();
-            this.renderScore(score, tracks);
+            this._internalRenderTracks(score, this._tracksOf(score, resolveTracks(score)), undefined, false);
         } catch (e) {
             this.onError(e as Error);
         }

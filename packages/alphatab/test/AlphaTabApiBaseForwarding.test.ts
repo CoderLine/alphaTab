@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest';
 /**
  * The public engine members the API object does not forward.
  */
-type EngineOnly = 'start';
+type EngineOnly = 'start' | 'isLoadPending';
+
+/**
+ * The internal API object members without engine counterpart.
+ */
+type ApiOnly = 'engine';
 
 type Engine = AlphaTabEngine<unknown>;
 type Api = AlphaTabApiBase<unknown>;
@@ -27,7 +32,7 @@ describe('AlphaTabApiBaseForwardingTests', () => {
     });
 
     it('has-no-api-member-without-engine-member', () => {
-        const missingOnEngine: NoKeys<Exclude<keyof Api, keyof Engine>> = true;
+        const missingOnEngine: NoKeys<Exclude<keyof Api, keyof Engine | ApiOnly>> = true;
         expect(missingOnEngine).toBe(true);
     });
 

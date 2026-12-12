@@ -61,6 +61,14 @@ export class AlphaTabApiBase<TSettings> {
     private readonly _engine: AlphaTabEngine<TSettings>;
 
     /**
+     * The engine this object forwards to, for the hosts and controls built into alphaTab.
+     * @internal
+     */
+    public get engine(): AlphaTabEngine<TSettings> {
+        return this._engine;
+    }
+
+    /**
      * An indicator by how many midi-ticks the song contents are shifted.
      * Grace beats at start might require a shift for the first beat to start at 0.
      * The ticks and times the API and its events report are already translated to the music notation; the shift
@@ -354,6 +362,10 @@ export class AlphaTabApiBase<TSettings> {
      *
      * @param trackIndexes The indexes of the tracks from the song that should be rendered. If not provided, the first track of the
      * song will be shown.
+     * @remarks
+     * The newest request for the displayed score wins: when another `load`, a {@link tex} or the rendering of another
+     * score starts before a load completes, the result and the error of that load are dropped.
+     * Rendering other tracks of the displayed score does not affect a pending load.
      * @category Methods - Player
      * @since 0.9.4
      * @example
