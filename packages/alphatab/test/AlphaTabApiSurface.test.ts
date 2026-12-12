@@ -1,3 +1,4 @@
+import type { AlphaSkiaImage } from '@coderline/alphaskia';
 import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabSource } from '@coderline/alphatab/AlphaTabSource';
 import {
@@ -5,6 +6,7 @@ import {
     NonAnimatingCursorHandler,
     ToNextBeatAnimatingCursorHandler
 } from '@coderline/alphatab/CursorHandler';
+import { Environment } from '@coderline/alphatab/Environment';
 import {
     EventEmitter,
     EventEmitterOfT,
@@ -30,8 +32,9 @@ import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLoo
 import type { IScrollHandler } from '@coderline/alphatab/ScrollHandlers';
 import { Settings } from '@coderline/alphatab/Settings';
 import { DeferredLoadPlatformFacade } from 'test/DeferredLoadPlatformFacade';
-import { TestPlatformFacade } from 'test/TestPlatformFacade';
+import { ManualDispatcher, TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
+import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -42,12 +45,22 @@ class ManualRenderer implements IScoreRenderer {
     public readonly requested: string[] = [];
     public boundsLookup: BoundsLookup | null = null;
     public width: number = 0;
+    /** The number of full renders asked for. */
+    public renders: number = 0;
+    /** The number of resize renders asked for. */
+    public resizeRenders: number = 0;
 
-    public render(_renderHints?: RenderHints): void {}
+    public render(_renderHints?: RenderHints): void {
+        this.renders++;
+    }
 
-    public resizeRender(): void {}
+    public resizeRender(): void {
+        this.resizeRenders++;
+    }
 
-    public renderScore(_score: Score | null, _trackIndexes: number[] | null, _renderHints?: RenderHints): void {}
+    public renderScore(_score: Score | null, _trackIndexes: number[] | null, _renderHints?: RenderHints): void {
+        this.renders++;
+    }
 
     public renderResult(resultId: string): void {
         this.requested.push(resultId);
@@ -77,8 +90,9 @@ class ManualRenderer implements IScoreRenderer {
         );
     }
 
-    public rendered(id: string, sessionId: number, y: number): void {
+    public rendered(id: string, sessionId: number, y: number, renderScale: number = 1): void {
         const result = ManualRenderer._result(id, sessionId, y);
+        result.renderScale = renderScale;
         result.renderResult = `image of ${id}`;
         (this.partialRenderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(result);
     }
@@ -120,6 +134,28 @@ class ManualRendererPlatform extends TestPlatformFacade {
 
     public override createWorkerRenderer(): IScoreRenderer {
         return this.renderer;
+    }
+}
+
+/**
+ * A {@link ManualRendererPlatform} whose throttled actions run only when the test flushes them.
+ * @internal
+ */
+class ManualThrottlePlatform extends ManualRendererPlatform {
+    public readonly throttled: ManualDispatcher = new ManualDispatcher();
+
+    public override throttle(action: () => void, _delay: number): () => void {
+        let isPending = false;
+        return () => {
+            if (isPending) {
+                return;
+            }
+            isPending = true;
+            this.throttled.post(() => {
+                isPending = false;
+                action();
+            });
+        };
     }
 }
 
@@ -192,6 +228,13 @@ describe('AlphaTabApiSurfaceTests', () => {
     function workerSettings(): Settings {
         const settings = new Settings();
         settings.core.engine = 'svg';
+        settings.core.useWorkers = true;
+        return settings;
+    }
+
+    function rasterWorkerSettings(): Settings {
+        const settings = new Settings();
+        settings.core.engine = 'skia';
         settings.core.useWorkers = true;
         return settings;
     }
@@ -401,5 +444,159 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(api.tracks[0].index).toBe(1);
 
         api.destroy();
+    });
+
+    it('drops-a-result-rendered-at-an-outdated-scale-and-requests-it-again', async () => {
+        const platform = new ManualThrottlePlatform();
+        const api = TestUiFacade.createTestApi(platform, rasterWorkerSettings());
+        await turn(platform);
+        const renderer = platform.renderer;
+        const model = api.surface.renderSurface;
+        let resizes = 0;
+        api.resize.on(() => {
+            resizes++;
+        });
+
+        renderer.startLayout();
+        renderer.layout('a', 1, 0);
+        renderer.layout('b', 1, 200);
+        renderer.finishLayout(1);
+        renderer.rendered('a', 1, 0);
+        expect(renderer.requested).toEqual(['a', 'b']);
+
+        // b is in flight while the host moves to a display of other scaling
+        platform.host.setRenderScale(2);
+        expect(renderer.requested).toEqual(['a', 'b']);
+        expect(model.isImageStale(0)).toBe(true);
+
+        renderer.rendered('b', 1, 200, 1);
+        expect(model.imageAt(1)).toBe(null);
+        expect(renderer.requested).toEqual(['a', 'b', 'b']);
+
+        platform.throttled.runAll();
+        expect(renderer.requested).toEqual(['a', 'b', 'b', 'a']);
+        expect(model.imageAt(0)).not.toBe(null);
+
+        renderer.rendered('a', 1, 0, 2);
+        renderer.rendered('b', 1, 200, 2);
+        expect(model.renderedResultIds).toEqual(['a', 'b']);
+        expect((model.imageAt(0) as RenderFinishedEventArgs).renderScale).toBe(2);
+        expect(renderer.resizeRenders).toBe(0);
+        expect(resizes).toBe(0);
+
+        api.destroy();
+    });
+
+    it('requests-nothing-on-a-scale-change-for-svg', async () => {
+        const platform = new ManualThrottlePlatform();
+        const api = TestUiFacade.createTestApi(platform, workerSettings());
+        await turn(platform);
+        const renderer = platform.renderer;
+        const model = api.surface.renderSurface;
+
+        renderer.startLayout();
+        renderer.layout('a', 1, 0);
+        renderer.finishLayout(1);
+        renderer.rendered('a', 1, 0);
+
+        platform.host.setRenderScale(2);
+        platform.throttled.runAll();
+        expect(renderer.requested).toEqual(['a']);
+        expect(model.isImageStale(0)).toBe(false);
+        expect(model.stateAt(0)).toBe(RenderPlaceholderState.RenderDone);
+
+        api.destroy();
+    });
+
+    it('coalesces-a-scale-change-with-a-resize-of-the-same-turn', async () => {
+        const platform = new ManualThrottlePlatform();
+        const api = TestUiFacade.createTestApi(platform, rasterWorkerSettings());
+        await turn(platform);
+        const renderer = platform.renderer;
+        let resizes = 0;
+        api.resize.on(() => {
+            resizes++;
+        });
+        renderer.startLayout();
+        renderer.layout('a', 1, 0);
+        renderer.finishLayout(1);
+        renderer.rendered('a', 1, 0);
+
+        // browser zoom: the device scale and the root width change together
+        platform.host.setRenderScale(2);
+        platform.host.width = 600;
+        platform.throttled.runAll();
+        expect(resizes).toBe(1);
+        expect(renderer.resizeRenders).toBe(1);
+        expect(renderer.width).toBe(600);
+        expect(platform.throttled.pending).toBe(0);
+
+        api.destroy();
+    });
+
+    it('renders-again-on-a-scale-change-without-lazy-loading', async () => {
+        const platform = new ManualThrottlePlatform();
+        const settings = rasterWorkerSettings();
+        settings.core.enableLazyLoading = false;
+        const api = TestUiFacade.createTestApi(platform, settings);
+        await turn(platform);
+        const renderer = platform.renderer;
+        let resizes = 0;
+        api.resize.on(() => {
+            resizes++;
+        });
+        api.renderScore(ScoreLoader.loadAlphaTex('C4 D4 E4 F4', api.settings), [0]);
+        renderer.startLayout();
+        renderer.layout('a', 1, 0);
+        renderer.rendered('a', 1, 0);
+        renderer.finishLayout(1);
+        const renders = renderer.renders;
+
+        platform.host.setRenderScale(2);
+        expect(renderer.renders).toBe(renders);
+        platform.throttled.runAll();
+        expect(renderer.renders).toBe(renders + 1);
+        expect(renderer.requested).toEqual([]);
+        expect(resizes).toBe(0);
+
+        api.destroy();
+    });
+
+    it('two-engines-render-at-their-own-scale', async () => {
+        await VisualTestHelper.prepareAlphaSkia();
+        const highDpiFactor = Environment.highDpiFactor;
+        const scales = [1.5, 2];
+        const apis: AlphaTabApiBase<unknown>[] = [];
+        const platforms: TestPlatformFacade[] = [];
+        for (const scale of scales) {
+            const platform = new TestPlatformFacade();
+            platform.host.width = 800;
+            platform.host.height = 2000;
+            platform.host.renderScale = scale;
+            const settings = new Settings();
+            settings.core.engine = 'skia';
+            platforms.push(platform);
+            apis.push(TestUiFacade.createTestApi(platform, settings));
+        }
+        for (let i = 0; i < apis.length; i++) {
+            await renderScore(apis[i], platforms[i]);
+        }
+
+        for (let i = 0; i < apis.length; i++) {
+            const model = apis[i].surface.renderSurface;
+            expect(model.count).toBeGreaterThan(0);
+            for (let index = 0; index < model.count; index++) {
+                const result = model.imageAt(index) as RenderFinishedEventArgs;
+                expect(result.renderScale).toBe(scales[i]);
+                const image = result.renderResult as AlphaSkiaImage;
+                expect(Math.abs(image.width - result.width * scales[i])).toBeLessThan(1.01);
+                expect(Math.abs(image.height - result.height * scales[i])).toBeLessThan(1.01);
+            }
+        }
+        expect(Environment.highDpiFactor).toBe(highDpiFactor);
+
+        for (const api of apis) {
+            api.destroy();
+        }
     });
 });

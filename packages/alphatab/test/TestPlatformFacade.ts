@@ -35,6 +35,8 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
     public contentLeft: number = 0;
     public contentTop: number = 0;
     public readonly retentionBudget: number = 0;
+    /** The raster density the host attaches with. */
+    public renderScale: number = 1;
     /** The number of images created from render results. */
     public imagesCreated: number = 0;
     /** The number of times another host took the surface or the API object was destroyed. */
@@ -86,10 +88,15 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
                 model.setVisible(model.resultIdAt(index), true);
             }
         });
-        surface.attach(this, this, this, 1, 1, () => {
-            this.detachedCalls++;
-            this._detached();
-        });
+        surface.attach(this, this, this, this.renderScale, 1, this._onDetached);
+    }
+
+    /**
+     * Attaches again with another raster density, like a host moved to a display of other scaling.
+     */
+    public setRenderScale(scale: number): void {
+        this.renderScale = scale;
+        this.surface.attach(this, this, this, scale, 1, this._onDetached);
     }
 
     public detach(): void {
@@ -136,6 +143,11 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
     }
 
     public release(_image: unknown): void {}
+
+    private readonly _onDetached: () => void = () => {
+        this.detachedCalls++;
+        this._detached();
+    };
 
     private _detached(): void {
         const unsubscribe = this._unsubscribe;
