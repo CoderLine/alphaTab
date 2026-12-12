@@ -1,4 +1,5 @@
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 
 /**
  * A cross platform implementation of the EcmaScript JSON standard implementation.
@@ -10,33 +11,34 @@ export class Json {
     // https://tc39.es/proposal-well-formed-stringify/#sec-quotejsonstring
     public static quoteJsonString(text: string) {
         // 1.
-        let product = `\u0022`;
+        const product = new StringBuilder();
+        product.append('\u0022');
 
         // 2.
         for (const c of IOHelper.iterateCodepoints(text)) {
             // 2a.
             if (Json._jsonSingleCharacterEscapeSequences.has(c)) {
                 // 2ai.
-                product += Json._jsonSingleCharacterEscapeSequences.get(c)!;
+                product.append(Json._jsonSingleCharacterEscapeSequences.get(c)!);
             }
             // 2b.
             else if (c < 0x0020 || IOHelper.isLeadingSurrogate(c) || IOHelper.isTrailingSurrogate(c)) {
                 //  2bi.
                 const unit = c;
                 // 2bii.
-                product += Json._unicodeEscape(unit);
+                product.append(Json._unicodeEscape(unit));
             }
             // 2c
             else {
-                product += String.fromCodePoint(c);
+                product.append(String.fromCodePoint(c));
             }
         }
 
         // 3.
-        product += '\u0022';
+        product.append('\u0022');
 
         // 4.
-        return product;
+        return product.toString();
     }
 
     // https://tc39.es/ecma262/multipage/structured-data.html#sec-unicodeescape

@@ -1,12 +1,11 @@
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import { type XmlNode, XmlNodeType } from '@coderline/alphatab/xml/XmlNode';
 
 /**
  * @internal
  */
 export class XmlWriter {
-    // NOTE: we use the string.join variant rather than the
-    // string concatenation for IE performnace concerns
-    private _result: string[] = [];
+    private readonly _result: StringBuilder = new StringBuilder();
     private _indention: string;
     private _xmlHeader: boolean;
 
@@ -87,29 +86,33 @@ export class XmlWriter {
     }
 
     private _writeEscaped(value: string, isAttribute: boolean) {
+        let segmentStart = 0;
         for (let i = 0; i < value.length; i++) {
-            const c = value.charAt(i);
-            switch (c) {
-                case '<':
-                    this._result.push('&lt;');
-                    break;
-                case '>':
-                    // only required in attributes, in text it is kept as written (e.g. Guitar Pro writes <MultiVoice>1></MultiVoice>)
-                    this._result.push(isAttribute ? '&gt;' : c);
-                    break;
-                case '&':
-                    this._result.push('&amp;');
-                    break;
-                case "'":
-                    this._result.push(isAttribute ? '&apos;' : c);
-                    break;
-                case '"':
-                    this._result.push(isAttribute ? '&quot;' : c);
-                    break;
-                default:
-                    this._result.push(c);
-                    break;
+            const escaped = XmlWriter._escape(value.charCodeAt(i), isAttribute);
+            if (escaped !== null) {
+                this._result.append(value.substring(segmentStart, i));
+                this._result.append(escaped);
+                segmentStart = i + 1;
             }
+        }
+        this._result.append(value.substring(segmentStart));
+    }
+
+    private static _escape(c: number, isAttribute: boolean): string | null {
+        switch (c) {
+            case 0x3c /* < */:
+                return '&lt;';
+            case 0x3e /* > */:
+                // only required in attributes, in text it is kept as written (e.g. Guitar Pro writes <MultiVoice>1></MultiVoice>)
+                return isAttribute ? '&gt;' : null;
+            case 0x26 /* & */:
+                return '&amp;';
+            case 0x27 /* ' */:
+                return isAttribute ? '&apos;' : null;
+            case 0x22 /* " */:
+                return isAttribute ? '&quot;' : null;
+            default:
+                return null;
         }
     }
 
@@ -121,9 +124,9 @@ export class XmlWriter {
 
     private _write(s: string) {
         if (this._isStartOfLine) {
-            this._result.push(this._currentIndention);
+            this._result.append(this._currentIndention);
         }
-        this._result.push(s);
+        this._result.append(s);
         this._isStartOfLine = false;
     }
 
@@ -132,12 +135,12 @@ export class XmlWriter {
             this._write(s);
         }
         if (this._indention.length > 0 && !this._isStartOfLine) {
-            this._result.push('\n');
+            this._result.append('\n');
             this._isStartOfLine = true;
         }
     }
 
     public toString() {
-        return this._result.join('').trimRight();
+        return this._result.toString().trimRight();
     }
 }
