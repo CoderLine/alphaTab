@@ -33,6 +33,7 @@
 
         "build-kotlin": "npm run generate-typescript && npm run build --workspace=packages/kotlin",
         "test-kotlin": "npm run test --workspace=packages/kotlin",
+        "build-test-kotlin": "npm run generate-typescript && npm run build-test --workspace=packages/kotlin",
 
         "build-vite": "npm run build --workspace=packages/vite",
         "test-vite": "npm run test --workspace=packages/vite",
