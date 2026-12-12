@@ -188,6 +188,56 @@ export function distortionGuitarPhrase(program: number): Uint8Array {
     return writeSmf(p.events);
 }
 
+/**
+ * A vocal phrase for the choir and voice programs on channel 1: a legato melody over A3-G5 in
+ * mixed note lengths and dynamics, as a song's vocal line, then four-part chords (bass to soprano)
+ * of a cadence, two bars each.
+ */
+export function voicePhrase(program: number): Uint8Array {
+    const p = builder(program);
+    const melody: Array<[number, number, number]> = [
+        [64, 1, 70],
+        [67, 1, 76],
+        [72, 2, 84],
+        [71, 1, 80],
+        [69, 0.5, 74],
+        [67, 0.5, 72],
+        [69, 2, 78],
+        [65, 1, 66],
+        [64, 1, 64],
+        [62, 1, 70],
+        [64, 0.5, 74],
+        [65, 0.5, 78],
+        [67, 3, 88],
+        [74, 1, 96],
+        [79, 2, 104],
+        [77, 1, 92],
+        [76, 1, 86],
+        [72, 4, 76],
+        [57, 2, 60],
+        [60, 2, 66]
+    ];
+    let tick = 0;
+    for (const [key, beats, velocity] of melody) {
+        p.note(tick, key, velocity, beats * Q + Q / 16);
+        tick += beats * Q;
+    }
+    tick += Q;
+    const chords: Array<{ keys: Array<number>; velocity: number }> = [
+        { keys: [48, 55, 64, 72], velocity: 70 },
+        { keys: [53, 57, 65, 69], velocity: 80 },
+        { keys: [43, 55, 62, 71], velocity: 96 },
+        { keys: [48, 55, 64, 72], velocity: 84 }
+    ];
+    for (const c of chords) {
+        for (const k of c.keys) {
+            p.note(tick, k, c.velocity, 8 * Q - Q / 8);
+        }
+        tick += 8 * Q;
+    }
+    return writeSmf(p.events);
+}
+
 /** GM programs played as chords by `phraseSong`: pianos, organs, guitars, strings, ensembles, pads. */
 function isChordal(program: number): boolean {
     return (
@@ -198,15 +248,20 @@ function isChordal(program: number): boolean {
     );
 }
 
-/** The listening phrase of `program`, named by its program number: guitar phrases for 24-31, else chords or a lead line. */
+/**
+ * The listening phrase of `program`, named by its program number: guitar phrases for 24-31, the
+ * vocal phrase for 52-54, else chords or a lead line.
+ */
 export function phraseSong(program: number): Song {
     const midi =
-        program >= 24 && program <= 28
-            ? cleanGuitarPhrase(program)
-            : program >= 29 && program <= 31
-              ? distortionGuitarPhrase(program)
-              : isChordal(program)
-                ? padPhrase(program)
-                : leadPhrase(program);
+        program >= 52 && program <= 54
+            ? voicePhrase(program)
+            : program >= 24 && program <= 28
+              ? cleanGuitarPhrase(program)
+              : program >= 29 && program <= 31
+                ? distortionGuitarPhrase(program)
+                : isChordal(program)
+                  ? padPhrase(program)
+                  : leadPhrase(program);
     return { name: String(program), midi };
 }

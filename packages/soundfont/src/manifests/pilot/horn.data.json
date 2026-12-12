@@ -1,0 +1,305 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_A%231_v1_1.wav": "134f9c522ea928e5bfebb49c649b5eeb809075f1b9f42ac6b984f16ff7457fec",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_A%231_v3_1.wav": "d30b661831843acb75220ae59549daec1557102cd6271414e54bff28da9f6766",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_A0_v1_1.wav": "cf71214116045722b401d12867c1c4ea0c52314834e5fc0538eeae8b7da6acad",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_A2_v1_1.wav": "897ffa7cfdf4e0413e4c80e7fa935f28e0a0971691e112f1516c6102da61809f",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_A2_v3_1.wav": "7ca89d390ac4f9d680d8052a0df0adac9051d844f6fca9154f29cc7aa8b4095a",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_C1_v1_1.wav": "886fd6f490b64f7f2a597f45fe6af01e8c90da9e01d0bf8bdcaceb540a071283",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_C1_v3_1.wav": "ab9e142f880687083e8f6fa72d37a60f3d1a067065feb457028e7f254490d2b7",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_C3_v1_1.wav": "d96bc1821e46352e620fc0e3eaa9bbc415824e0f84f19aac6373c54c6aaa34da",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_C3_v3_1.wav": "75156ce041d9c60e4de0099b4c6d81cafffd34f45be7bca3e6fa7ebff0eadb80",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_D%231_v1_1.wav": "b5568812f0ed56900071c55cae86518d030b2eb23f9ee094b0706e47984b16d8",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_D%231_v3_1.wav": "cab9954a651d0aa23becff6910f149442f6bc29c05a1843b2389445822f124f8",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_D2_v1_1.wav": "c8a320cff7c6d19f7089c374e3041b1cbbc73718ba9de37149a82a1117866015",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_D2_v3_1.wav": "0ed065bfe87f9391c175850bb898132b7deb0e834ee10310819198382dacfd7b",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_D4_v1_1.wav": "2866520e737f3826ee9f53693f148109a9cc2d2e54235db0b92f78b2c100b8f7",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_F2_v1_1.wav": "d3dcfb6c90cb76954887eb56a85041d5e758bad21234ec0ed11e476d6f05352b",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_F2_v3_1.wav": "87351ffabbfb953553edb38d0f53c5f2a3f95a9085024461346ea977afb296bc",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_F4_v1_1.wav": "580b2e57aa42f5fd6e4ecb65dcb79f01dfe510e98ddc2bea0a77fca1cba8d424",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_G1_v1_1.wav": "f26c86c4ed934343c37291c33324c4797db1de62f5030dee1670d2d6e64dcb65",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Brass/F%20Horn/sus/MOHorn_sus_G1_v3_1.wav": "10bf965bc7ea2db883983e93bf52fa44590ec8dc812801b564863640ee3cedce"
+    },
+    "masters": {
+        "vsco-horn-small/A0.wav": {
+            "start": 316,
+            "loop": {
+                "start": 24663,
+                "end": 41577,
+                "error": 0.04869
+            },
+            "length": 41593,
+            "cents": -8
+        },
+        "vsco-horn-small/As1.wav": {
+            "start": 9,
+            "loop": {
+                "start": 29022,
+                "end": 42577,
+                "error": 0.01156
+            },
+            "length": 42593,
+            "cents": 6.3
+        },
+        "vsco-horn-small/C3.wav": {
+            "start": 3082,
+            "loop": {
+                "start": 29740,
+                "end": 43041,
+                "error": 0.08609
+            },
+            "length": 43057,
+            "cents": 2.4
+        },
+        "vsco-horn-small/Ds1.wav": {
+            "start": 125,
+            "loop": {
+                "start": 22509,
+                "end": 40668,
+                "error": 0.00463
+            },
+            "length": 40684,
+            "cents": -1.9
+        },
+        "vsco-horn-small/F2.wav": {
+            "start": 218,
+            "loop": {
+                "start": 26196,
+                "end": 39608,
+                "error": 0.01204
+            },
+            "length": 39624,
+            "cents": -3.1
+        },
+        "vsco-horn-small/F4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 22067,
+                "end": 42822,
+                "error": 0.00044
+            },
+            "length": 42838,
+            "cents": 1.6
+        },
+        "vsco-horn/A0-v1.wav": {
+            "start": 316,
+            "loop": {
+                "start": 40640,
+                "end": 54373,
+                "error": 0.00426
+            },
+            "length": 54389,
+            "cents": -9.3
+        },
+        "vsco-horn/A0-v3.wav": {
+            "start": 316,
+            "loop": {
+                "start": 40640,
+                "end": 54373,
+                "error": 0.00426
+            },
+            "length": 54389,
+            "cents": -9.3
+        },
+        "vsco-horn/A2-v1.wav": {
+            "start": 1540,
+            "loop": {
+                "start": 22081,
+                "end": 40204,
+                "error": 0.0016
+            },
+            "length": 40220,
+            "cents": -5.9
+        },
+        "vsco-horn/A2-v3.wav": {
+            "start": 3,
+            "loop": {
+                "start": 43418,
+                "end": 58263,
+                "error": 0.00262
+            },
+            "length": 58279,
+            "cents": -2.3
+        },
+        "vsco-horn/As1-v1.wav": {
+            "start": 9,
+            "loop": {
+                "start": 49192,
+                "end": 64285,
+                "error": 0.00499
+            },
+            "length": 64301,
+            "cents": 5.1
+        },
+        "vsco-horn/As1-v3.wav": {
+            "start": 3048,
+            "loop": {
+                "start": 40878,
+                "end": 58618,
+                "error": 0.00276
+            },
+            "length": 58634,
+            "cents": 2.2
+        },
+        "vsco-horn/C1-v1.wav": {
+            "start": 214,
+            "loop": {
+                "start": 40785,
+                "end": 56357,
+                "error": 0.00259
+            },
+            "length": 56373,
+            "cents": -4.1
+        },
+        "vsco-horn/C1-v3.wav": {
+            "start": 6,
+            "loop": {
+                "start": 41666,
+                "end": 61946,
+                "error": 0.00412
+            },
+            "length": 61962,
+            "cents": -5.2
+        },
+        "vsco-horn/C3-v1.wav": {
+            "start": 3082,
+            "loop": {
+                "start": 31430,
+                "end": 46072,
+                "error": 0.03492
+            },
+            "length": 46088,
+            "cents": 2.2
+        },
+        "vsco-horn/C3-v3.wav": {
+            "start": 0,
+            "loop": {
+                "start": 22092,
+                "end": 37268,
+                "error": 0.00062
+            },
+            "length": 37284,
+            "cents": -1.3
+        },
+        "vsco-horn/D2-v1.wav": {
+            "start": 6261,
+            "loop": {
+                "start": 27747,
+                "end": 49377,
+                "error": 0.00418
+            },
+            "length": 49393,
+            "cents": -0.9
+        },
+        "vsco-horn/D2-v3.wav": {
+            "start": 33,
+            "loop": {
+                "start": 36128,
+                "end": 55348,
+                "error": 0.00091
+            },
+            "length": 55364,
+            "cents": 0.3
+        },
+        "vsco-horn/D4-v1.wav": {
+            "start": 0,
+            "loop": {
+                "start": 26751,
+                "end": 40373,
+                "error": 0.0011
+            },
+            "length": 40389,
+            "cents": 2.3
+        },
+        "vsco-horn/D4-v3.wav": {
+            "start": 0,
+            "loop": {
+                "start": 26751,
+                "end": 40373,
+                "error": 0.0011
+            },
+            "length": 40389,
+            "cents": 2.3
+        },
+        "vsco-horn/Ds1-v1.wav": {
+            "start": 125,
+            "loop": {
+                "start": 30090,
+                "end": 58491,
+                "error": 0.00172
+            },
+            "length": 58507,
+            "cents": -2.1
+        },
+        "vsco-horn/Ds1-v3.wav": {
+            "start": 0,
+            "loop": {
+                "start": 26023,
+                "end": 40796,
+                "error": 0.00608
+            },
+            "length": 40812,
+            "cents": -0.2
+        },
+        "vsco-horn/F2-v1.wav": {
+            "start": 218,
+            "loop": {
+                "start": 26449,
+                "end": 39861,
+                "error": 0.01277
+            },
+            "length": 39877,
+            "cents": -1.9
+        },
+        "vsco-horn/F2-v3.wav": {
+            "start": 0,
+            "loop": {
+                "start": 39892,
+                "end": 62381,
+                "error": 0.00257
+            },
+            "length": 62397,
+            "cents": -2.1
+        },
+        "vsco-horn/F4-v1.wav": {
+            "start": 0,
+            "loop": {
+                "start": 44588,
+                "end": 61941,
+                "error": 0.00007
+            },
+            "length": 61957,
+            "cents": 1.3
+        },
+        "vsco-horn/F4-v3.wav": {
+            "start": 0,
+            "loop": {
+                "start": 44588,
+                "end": 61941,
+                "error": 0.00007
+            },
+            "length": 61957,
+            "cents": 1.3
+        },
+        "vsco-horn/G1-v1.wav": {
+            "start": 257,
+            "loop": {
+                "start": 30612,
+                "end": 49552,
+                "error": 0.01258
+            },
+            "length": 49568,
+            "cents": -2.5
+        },
+        "vsco-horn/G1-v3.wav": {
+            "start": 0,
+            "loop": {
+                "start": 34742,
+                "end": 52234,
+                "error": 0.00897
+            },
+            "length": 52250,
+            "cents": -1.5
+        }
+    }
+}

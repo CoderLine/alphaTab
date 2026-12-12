@@ -59,7 +59,7 @@ export const Pad2Warm: ManifestPart = {
             global: {
                 generators: {
                     [GeneratorType.SampleModes]: LoopMode.Loop,
-                    [GeneratorType.InitialAttenuation]: 150,
+                    [GeneratorType.InitialAttenuation]: 300,
                     [GeneratorType.AttackVolEnv]: timecents(0.7),
                     [GeneratorType.DecayVolEnv]: timecents(4),
                     [GeneratorType.SustainVolEnv]: 20,

@@ -1,4 +1,5 @@
-import type { KeyRange, OutputName, OutputSpec } from 'src/manifest/Model';
+import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { GeneratorAmounts, KeyRange, OutputName, OutputSpec } from 'src/manifest/Model';
 import { DefaultModulator, type ModulatorSpec, overrideDefaultModulator } from 'src/manifest/Modulators';
 import { loadPartData } from 'src/sources/Fetch';
 import type { MasterAnalysis, PartData } from 'src/sources/Model';
@@ -58,3 +59,32 @@ export function fineTuneFor(analysis: MasterAnalysis | undefined): number {
 }
 
 export const FullyOpenFilterFc: number = 13500;
+
+/** Longest decay the volume envelope can express (SF2 caps decay at 8000 timecents, about 100 s). */
+const MaxDecayTimecents = 8000;
+
+/**
+ * Zone-level volume envelope for a master prepared with `flattenLoop` and a loop crossfade of
+ * `crossfadeSeconds`: the recording carries the natural decay up to the flattened region, then the
+ * envelope continues it at the measured slope (decay spans 100 dB). Overrides any key scaling of hold
+ * and decay. Empty when the master has no stored loop or slope.
+ */
+export function loopEnvelope(
+    analysis: MasterAnalysis | undefined,
+    masterRate: number,
+    crossfadeSeconds: number
+): GeneratorAmounts {
+    const loop = analysis?.loop;
+    const slope = analysis?.loopSlopeDb;
+    if (loop === undefined || slope === undefined) {
+        return {};
+    }
+    const lead = Math.min(crossfadeSeconds, (loop.end - loop.start) / masterRate);
+    const decaySeconds = 100 / Math.max(0.01, -slope);
+    return {
+        [GeneratorType.HoldVolEnv]: Math.max(-12000, timecents(Math.max(0.001, loop.start / masterRate - lead))),
+        [GeneratorType.KeynumToVolEnvHold]: 0,
+        [GeneratorType.DecayVolEnv]: Math.min(MaxDecayTimecents, timecents(decaySeconds)),
+        [GeneratorType.KeynumToVolEnvDecay]: 0
+    };
+}

@@ -264,11 +264,13 @@ function expandInstrumentZones(
             result.push({ zone: z, shdr: indices[0] });
             continue;
         }
+        const pan = z.generators?.[GeneratorType.Pan] ?? inst.global?.generators?.[GeneratorType.Pan] ?? 0;
+        const width = z.stereoWidth ?? 500;
         indices.forEach((shdr, ch) => {
-            const generators = { ...z.generators };
-            if (generators[GeneratorType.Pan] === undefined) {
-                generators[GeneratorType.Pan] = ch === 0 ? -500 : 500;
-            }
+            const generators = {
+                ...z.generators,
+                [GeneratorType.Pan]: Math.max(-500, Math.min(500, pan + (ch === 0 ? -width : width)))
+            };
             result.push({ zone: { ...z, generators }, shdr });
         });
     }

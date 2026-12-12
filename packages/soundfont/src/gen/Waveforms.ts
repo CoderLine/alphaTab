@@ -1,4 +1,4 @@
-import type { WaveShape, WaveSpec, WaveStack } from 'src/manifest/Model';
+import type { Formant, WaveShape, WaveSpec, WaveStack } from 'src/manifest/Model';
 
 /** A generated wave with the pitch and loop that follow from its integer period. */
 export interface GeneratedWave {
@@ -21,6 +21,8 @@ const MinLoopFrames = 256;
 /** Upper limit of rendered partials relative to the playback rate, below the output Nyquist. */
 const AudibleLimitHz = 20000;
 const FadeSeconds = 0.01;
+/** Partials below this amplitude (about -120 dB of a unit partial) stay below 16-bit resolution and are skipped. */
+const PartialFloor = 1e-6;
 
 function keyToHz(key: number): number {
     return 440 * Math.pow(2, (key - 69) / 12);
@@ -39,7 +41,28 @@ function partial(shape: WaveShape, h: number, duty: number): number {
             return h % 2 === 1 ? ((((h - 1) / 2) % 2 === 0 ? 1 : -1) * 8) / (Math.PI * Math.PI * h * h) : 0;
         case 'pulse':
             return (2 / (Math.PI * h)) * Math.sin(Math.PI * h * duty);
+        case 'impulse':
+            return 2 / Math.PI;
     }
+}
+
+/** Scales the offset from a formant centre so `1 / (1 + x²)` is -3 dB at half the bandwidth. */
+const HalfPowerScale = Math.sqrt(Math.SQRT2 - 1);
+
+/**
+ * Summed amplitude response of `formants` at `hz`: each resonance is -3 dB at half its bandwidth
+ * from its centre and falls 12 dB per octave of distance far from it; 1 without formants.
+ */
+export function formantGain(formants: ReadonlyArray<Formant> | undefined, hz: number, scale: number = 1): number {
+    if (formants === undefined || formants.length === 0) {
+        return 1;
+    }
+    let sum = 0;
+    for (const f of formants) {
+        const x = ((hz - f.hz * scale) / (f.bandwidthHz * scale * 0.5)) * HalfPowerScale;
+        sum += Math.pow(10, f.gainDb / 20) / (1 + x * x);
+    }
+    return sum;
 }
 
 /**
@@ -72,8 +95,8 @@ export function generateWave(spec: WaveSpec, sampleRate: number): GeneratedWave 
     const signal = new Float64Array(frames);
     const step = (2 * Math.PI * cycles) / period;
     for (let h = 1; h <= harmonics; h++) {
-        const a = partial(spec.shape, h, duty);
-        if (a === 0) {
+        const a = partial(spec.shape, h, duty) * formantGain(spec.formants, h * actualHz);
+        if (Math.abs(a) < PartialFloor) {
             continue;
         }
         const w = step * h;
@@ -115,6 +138,78 @@ function rootOf(cycles: number, frames: number, sampleRate: number): { rootKey: 
     return { rootKey, pitchCorrection: Math.round((rootKey - exactKey) * 100) };
 }
 
+/** Deterministic uniform noise in [-1, 1) (mulberry32). */
+function noiseSource(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+        state = (state + 0x6d2b79f5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 2147483648 - 1;
+    };
+}
+
+/**
+ * Adds noise of period `period` through a parallel bank of band-pass resonators at `formants` (or
+ * white without), at `level` times the RMS of the periodic part of `signal`. The resonators run
+ * over the periodic noise three times so their state wraps around and the loop stays seamless.
+ */
+function addBreath(
+    signal: Float64Array,
+    period: number,
+    sampleRate: number,
+    formants: ReadonlyArray<Formant>,
+    level: number
+): void {
+    const random = noiseSource(period);
+    const white = new Float64Array(period);
+    for (let i = 0; i < period; i++) {
+        white[i] = random();
+    }
+    const noise = new Float64Array(period);
+    const bands = formants.filter(f => f.hz < 0.45 * sampleRate);
+    if (bands.length === 0) {
+        noise.set(white);
+    }
+    for (const f of bands) {
+        const w0 = (2 * Math.PI * f.hz) / sampleRate;
+        const alpha = Math.sin(w0) / (2 * (f.hz / f.bandwidthHz));
+        const a0 = 1 + alpha;
+        const b0 = alpha / a0;
+        const a1 = (-2 * Math.cos(w0)) / a0;
+        const a2 = (1 - alpha) / a0;
+        const gain = Math.pow(10, f.gainDb / 20);
+        let x1 = 0;
+        let x2 = 0;
+        let y1 = 0;
+        let y2 = 0;
+        for (let pass = 0; pass < 3; pass++) {
+            for (let i = 0; i < period; i++) {
+                const x = white[i];
+                const y = b0 * x - b0 * x2 - a1 * y1 - a2 * y2;
+                x2 = x1;
+                x1 = x;
+                y2 = y1;
+                y1 = y;
+                if (pass === 2) {
+                    noise[i] += gain * y;
+                }
+            }
+        }
+    }
+    let voiced = 0;
+    let noisy = 0;
+    for (let i = 0; i < period; i++) {
+        voiced += signal[LoopMargin + i] ** 2;
+        noisy += noise[i] ** 2;
+    }
+    const scale = level * Math.sqrt(voiced / (noisy || 1));
+    for (let n = 0; n < signal.length; n++) {
+        signal[n] += scale * noise[(((n - LoopMargin) % period) + period) % period];
+    }
+}
+
 function scaleToPcm(signal: Float64Array, peak: number): Int16Array {
     let max = 0;
     for (let n = 0; n < signal.length; n++) {
@@ -140,7 +235,7 @@ function generateStack(spec: WaveSpec, stack: WaveStack, sampleRate: number): Ge
     const period = Math.round(stack.loopSeconds * sampleRate);
     const baseCycles = Math.max(1, Math.round((period * keyToHz(spec.rootKey)) / sampleRate));
     const voices = [
-        { shape: spec.shape, duty: spec.duty, cycles: baseCycles, level: 1, phase: 0 },
+        { shape: spec.shape, duty: spec.duty, cycles: baseCycles, level: 1, phase: 0, formantScale: 1 },
         ...stack.voices.map(v => {
             let cycles = Math.round(baseCycles * Math.pow(2, v.cents / 1200));
             if (v.cents !== 0 && cycles === baseCycles) {
@@ -151,7 +246,8 @@ function generateStack(spec: WaveSpec, stack: WaveStack, sampleRate: number): Ge
                 duty: v.duty,
                 cycles: Math.max(1, cycles),
                 level: v.level ?? 1,
-                phase: v.phase ?? 0
+                phase: v.phase ?? 0,
+                formantScale: v.formantScale ?? 1
             };
         })
     ];
@@ -170,8 +266,9 @@ function generateStack(spec: WaveSpec, stack: WaveStack, sampleRate: number): Ge
         const harmonics = Math.max(1, Math.floor(limitHz / hz));
         baseHarmonics = baseHarmonics || harmonics;
         for (let h = 1; h <= harmonics; h++) {
-            const a = partial(v.shape, h, v.duty ?? 0.25) * v.level;
-            if (a === 0) {
+            const a =
+                partial(v.shape, h, v.duty ?? 0.25) * v.level * formantGain(spec.formants, h * hz, v.formantScale);
+            if (Math.abs(a) < PartialFloor) {
                 continue;
             }
             const bin = h * v.cycles;
@@ -187,6 +284,9 @@ function generateStack(spec: WaveSpec, stack: WaveStack, sampleRate: number): Ge
                 }
             }
         }
+    }
+    if (stack.breath !== undefined && stack.breath > 0) {
+        addBreath(signal, period, sampleRate, spec.formants ?? [], stack.breath);
     }
     const { rootKey, pitchCorrection } = rootOf(baseCycles, period, sampleRate);
     return {

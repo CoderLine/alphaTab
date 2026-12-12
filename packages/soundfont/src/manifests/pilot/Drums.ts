@@ -54,6 +54,8 @@ interface Piece {
     fadeSeconds: number;
     /** Hi-hats and cymbals keep more bandwidth in the small output. */
     bright?: boolean;
+    /** Medium keeps the overhead pair in stereo (small stores the mean); otherwise one mono mix. */
+    stereo?: boolean;
 }
 
 /** Big Rusty Drums mic mixes after the publisher's "basic" program defaults. */
@@ -65,7 +67,8 @@ function brd(
     layers: number,
     kept: number,
     fade: number,
-    bright?: boolean
+    bright?: boolean,
+    stereo?: boolean
 ): Piece {
     return {
         id,
@@ -74,7 +77,8 @@ function brd(
         layers,
         keptSeconds: kept,
         fadeSeconds: fade,
-        bright
+        bright,
+        stereo
     };
 }
 
@@ -106,15 +110,15 @@ const Pieces: ReadonlyArray<Piece> = [
     brd('tom18', 'tom_18/center', 't18', TomMics, 8, 2.1, 0.5),
     brd('tom15', 'tom_15/center', 't15', TomMics, 7, 1.9, 0.5),
     brd('tom14', 'tom_14/center', 't14', TomMics, 6, 1.8, 0.5),
-    brd('hhclosed', 'hihat_14/tc', 'ht_tc', HatMics, 8, 0.6, 0.15, true),
-    brd('hhpedal', 'hihat_14/chik', 'ht_chik', HatMics, 5, 0.6, 0.15, true),
-    brd('hhopen', 'hihat_14/open', 'ht_open', HatMics, 6, 2.5, 0.8, true),
-    brd('crash', 'crash_17/cr', 'cr', CymbalMics, 5, 6, 2, true),
-    brd('crashsizzle', 'crash_sizzle_17/cr', 'crs', CymbalMics, 6, 6, 2, true),
-    brd('china', 'china_18/cn', 'cn', CymbalMics, 5, 4, 1.5, true),
-    brd('ride', 'ride_22/rd', 'rd', CymbalMics, 10, 5, 1.5, true),
-    brd('ridebell', 'ride_22/bl', 'rd_bl', CymbalMics, 4, 4, 1.5, true),
-    brd('ridesizzle', 'ride_sizzle_19/rd', 'rds', CymbalMics, 10, 5, 1.5, true),
+    brd('hhclosed', 'hihat_14/tc', 'ht_tc', HatMics, 8, 0.6, 0.15, true, true),
+    brd('hhpedal', 'hihat_14/chik', 'ht_chik', HatMics, 5, 0.6, 0.15, true, true),
+    brd('hhopen', 'hihat_14/open', 'ht_open', HatMics, 6, 2.5, 0.8, true, true),
+    brd('crash', 'crash_17/cr', 'cr', CymbalMics, 5, 6, 2, true, true),
+    brd('crashsizzle', 'crash_sizzle_17/cr', 'crs', CymbalMics, 6, 6, 2, true, true),
+    brd('china', 'china_18/cn', 'cn', CymbalMics, 5, 4, 1.5, true, true),
+    brd('ride', 'ride_22/rd', 'rd', CymbalMics, 10, 5, 1.5, true, true),
+    brd('ridebell', 'ride_22/bl', 'rd_bl', CymbalMics, 4, 4, 1.5, true, true),
+    brd('ridesizzle', 'ride_sizzle_19/rd', 'rds', CymbalMics, 10, 5, 1.5, true, true),
     {
         id: 'clap',
         repo: Frankensnare,
@@ -176,17 +180,17 @@ const VelocitySplits: Readonly<Record<number, Array<KeyRange>>> = {
     ]
 };
 
-/** A drum key: the piece it plays and its programming (pan in 0.1 %, drummer's perspective). */
+/**
+ * A drum key: the piece it plays and its programming. Pan in 0.1 %, audience perspective, mirroring
+ * GeneralUser GS per key (hi-hat right, floor tom left).
+ */
 interface DrumKey {
     key: number;
     piece: string;
     medium: number;
     small: number;
     pan: number;
-    /**
-     * Level change per output (medium, small) that matches the reference kit, in dB. A gain above 0
-     * stacks identical zones (+6 dB each doubling), as the masters already peak near full scale.
-     */
+    /** Level change per output (medium, small) that meets the calibration target, in dB; at most 0. */
     gainDb: [number, number];
     coarseTune?: number;
     /** Fades the note out within this many seconds (volume envelope decay to silence). */
@@ -196,32 +200,38 @@ interface DrumKey {
 
 const HiHatClass = 1;
 
+/**
+ * Half the pan distance between the overhead channels of a stereo piece. Negative: Big Rusty's
+ * overheads are in drummer's perspective (floor tom right), so the channels are swapped.
+ */
+const OverheadWidth = -250;
+
 const Keys: ReadonlyArray<DrumKey> = [
-    { key: 35, piece: 'kickopen', medium: 4, small: 1, pan: 0, gainDb: [4, 7.5] },
-    { key: 36, piece: 'kick', medium: 4, small: 2, pan: 0, gainDb: [4.6, 6.5] },
-    { key: 37, piece: 'sidestick', medium: 2, small: 1, pan: 0, gainDb: [-2.3, -4] },
-    { key: 38, piece: 'snare', medium: 4, small: 2, pan: 0, gainDb: [0.2, 1] },
-    { key: 39, piece: 'clap', medium: 1, small: 1, pan: 90, gainDb: [2.7, 5.1] },
-    { key: 40, piece: 'rimshot', medium: 3, small: 1, pan: 0, gainDb: [0.6, 2.5] },
-    { key: 41, piece: 'tom22', medium: 3, small: 1, pan: 300, gainDb: [-0.9, 1.8] },
-    { key: 42, piece: 'hhclosed', medium: 4, small: 1, pan: -180, gainDb: [-7.6, -3.9], exclusiveClass: HiHatClass },
-    { key: 43, piece: 'tom18', medium: 3, small: 1, pan: 200, gainDb: [-4, -4.4] },
-    { key: 44, piece: 'hhpedal', medium: 4, small: 1, pan: -180, gainDb: [-16.8, -10.5], exclusiveClass: HiHatClass },
-    { key: 45, piece: 'tom15', medium: 3, small: 1, pan: 70, gainDb: [-3.8, -1.4], coarseTune: -2 },
-    { key: 46, piece: 'hhopen', medium: 4, small: 1, pan: -180, gainDb: [-9.2, -8.1], exclusiveClass: HiHatClass },
-    { key: 47, piece: 'tom15', medium: 3, small: 1, pan: -70, gainDb: [-2.4, -0.3] },
-    { key: 48, piece: 'tom14', medium: 3, small: 1, pan: -200, gainDb: [0.1, 1.9] },
-    { key: 49, piece: 'crash', medium: 3, small: 1, pan: -210, gainDb: [1.3, 4] },
-    { key: 50, piece: 'tom14', medium: 3, small: 1, pan: -300, gainDb: [-1.5, -0.1], coarseTune: 3 },
-    { key: 51, piece: 'ride', medium: 3, small: 1, pan: 210, gainDb: [-10.7, -7.2] },
-    { key: 52, piece: 'china', medium: 3, small: 1, pan: 200, gainDb: [-4.7, -1.1] },
-    { key: 53, piece: 'ridebell', medium: 3, small: 1, pan: 210, gainDb: [-4.7, -4.1] },
-    { key: 54, piece: 'tambourine', medium: 2, small: 1, pan: -100, gainDb: [-6, -0.2] },
-    { key: 55, piece: 'crash', medium: 3, small: 1, pan: -100, gainDb: [-2, 0], coarseTune: 7, chokeSeconds: 2.5 },
-    { key: 56, piece: 'cowbell', medium: 2, small: 1, pan: -180, gainDb: [-7.1, -5.3] },
-    { key: 57, piece: 'crashsizzle', medium: 3, small: 1, pan: 200, gainDb: [-3.9, -1.6] },
-    { key: 58, piece: 'vibraslap', medium: 1, small: 1, pan: 340, gainDb: [-4.8, -2.9] },
-    { key: 59, piece: 'ridesizzle', medium: 3, small: 1, pan: 210, gainDb: [-16.9, -11.7] }
+    { key: 35, piece: 'kickopen', medium: 4, small: 1, pan: 0, gainDb: [-2, 0] },
+    { key: 36, piece: 'kick', medium: 4, small: 2, pan: 0, gainDb: [-1.4, 0] },
+    { key: 37, piece: 'sidestick', medium: 2, small: 1, pan: 0, gainDb: [-8.6, -10] },
+    { key: 38, piece: 'snare', medium: 4, small: 2, pan: 0, gainDb: [-5.8, -5] },
+    { key: 39, piece: 'clap', medium: 1, small: 1, pan: -93, gainDb: [-3.3, -1.7] },
+    { key: 40, piece: 'rimshot', medium: 3, small: 1, pan: 0, gainDb: [-5.4, -3.5] },
+    { key: 41, piece: 'tom22', medium: 3, small: 1, pan: -300, gainDb: [-7.2, -4.5] },
+    { key: 42, piece: 'hhclosed', medium: 4, small: 1, pan: 176, gainDb: [-13.9, -9.8], exclusiveClass: HiHatClass },
+    { key: 43, piece: 'tom18', medium: 3, small: 1, pan: -200, gainDb: [-10.8, -10.4] },
+    { key: 44, piece: 'hhpedal', medium: 4, small: 1, pan: 176, gainDb: [-27.8, -16.6], exclusiveClass: HiHatClass },
+    { key: 45, piece: 'tom15', medium: 3, small: 1, pan: -70, gainDb: [-10.1, -7.6], coarseTune: -2 },
+    { key: 46, piece: 'hhopen', medium: 4, small: 1, pan: 176, gainDb: [-14.5, -13.6], exclusiveClass: HiHatClass },
+    { key: 47, piece: 'tom15', medium: 3, small: 1, pan: 70, gainDb: [-8.7, -6.6] },
+    { key: 48, piece: 'tom14', medium: 3, small: 1, pan: 200, gainDb: [-5.9, -4.1] },
+    { key: 49, piece: 'crash', medium: 3, small: 1, pan: 210, gainDb: [-4.4, -1.5] },
+    { key: 50, piece: 'tom14', medium: 3, small: 1, pan: 300, gainDb: [-8.2, -6.1], coarseTune: 3 },
+    { key: 51, piece: 'ride', medium: 3, small: 1, pan: -206, gainDb: [-20.6, -15.9] },
+    { key: 52, piece: 'china', medium: 3, small: 1, pan: -196, gainDb: [-11.5, -6.4] },
+    { key: 53, piece: 'ridebell', medium: 3, small: 1, pan: -206, gainDb: [-11.6, -10.3] },
+    { key: 54, piece: 'tambourine', medium: 2, small: 1, pan: 98, gainDb: [-12, -6.2] },
+    { key: 55, piece: 'crash', medium: 3, small: 1, pan: -104, gainDb: [-8, -5.5], coarseTune: 7, chokeSeconds: 2.5 },
+    { key: 56, piece: 'cowbell', medium: 2, small: 1, pan: 176, gainDb: [-13, -11.3] },
+    { key: 57, piece: 'crashsizzle', medium: 3, small: 1, pan: -200, gainDb: [-14, -7.4] },
+    { key: 58, piece: 'vibraslap', medium: 1, small: 1, pan: -343, gainDb: [-10.8, -8.9] },
+    { key: 59, piece: 'ridesizzle', medium: 3, small: 1, pan: -186, gainDb: [-25.8, -18.5] }
 ];
 
 /** Source take of a zone: the layer that holds three quarters into the zone's velocity range. */
@@ -230,10 +240,9 @@ export function sourceLayer(vel: KeyRange, layers: number): number {
     return Math.min(layers, Math.max(1, Math.ceil(((v + 1) * layers) / 128)));
 }
 
-/** Identical zones and `InitialAttenuation` (cB) that change the level of a key by `gainDb`. */
-export function stackedLevel(gainDb: number): { zones: number; attenuation: number } {
-    const zones = gainDb > 0 ? Math.ceil(10 ** (gainDb / 20) - 1e-9) : 1;
-    return { zones, attenuation: Math.round(((20 * Math.log10(zones) - gainDb) * 10) / AttenuationScale) };
+/** `InitialAttenuation` (cB) that changes the level of a key by `gainDb`; gains above 0 are not reachable and give 0. */
+export function keyAttenuation(gainDb: number): number {
+    return Math.max(0, Math.round((-gainDb * 10) / AttenuationScale));
 }
 
 const masters: Array<MasterSpec> = [];
@@ -253,7 +262,7 @@ function sampleFor(piece: Piece, vl: number, output: OutputName): string {
             file,
             from: main.from,
             mix: rest.map(m => ({ from: m.from, gainDb: m.gainDb - main.gainDb })),
-            mono: true,
+            mono: piece.stereo !== true,
             length: Math.round(piece.keptSeconds * MasterRate),
             fadeOutFrames: Math.round(piece.fadeSeconds * MasterRate),
             gainDb: main.gainDb,
@@ -273,6 +282,9 @@ function sampleFor(piece: Piece, vl: number, output: OutputName): string {
     }
     const options: SampleOutputOptions =
         output === 'small' && piece.bright ? { include: true, sampleRate: 32000, quality: 5 } : { include: true };
+    if (output === 'small' && piece.stereo) {
+        options.mono = true;
+    }
     sample.outputs![output] = options;
     return id;
 }
@@ -283,11 +295,10 @@ function zonesFor(output: OutputName): Array<InstrumentZoneSpec> {
         const piece = Pieces.find(p => p.id === k.piece)!;
         const count = output === 'medium' ? k.medium : k.small;
         const splits = VelocitySplits[count];
-        const level = stackedLevel(k.gainDb[output === 'medium' ? 0 : 1]);
         const generators: GeneratorAmounts = {
             [GeneratorType.OverridingRootKey]: k.key,
             [GeneratorType.Pan]: k.pan,
-            [GeneratorType.InitialAttenuation]: level.attenuation,
+            [GeneratorType.InitialAttenuation]: keyAttenuation(k.gainDb[output === 'medium' ? 0 : 1]),
             [GeneratorType.ReleaseVolEnv]: timecents(Math.min(8, piece.keptSeconds * 2))
         };
         if (k.coarseTune !== undefined) {
@@ -302,14 +313,13 @@ function zonesFor(output: OutputName): Array<InstrumentZoneSpec> {
             generators[GeneratorType.ReleaseVolEnv] = timecents(k.chokeSeconds);
         }
         for (const vel of splits) {
-            for (let i = 0; i < level.zones; i++) {
-                zones.push({
-                    keyRange: [k.key, k.key],
-                    velRange: vel,
-                    generators,
-                    sample: sampleFor(piece, sourceLayer(vel, piece.layers), output)
-                });
-            }
+            zones.push({
+                keyRange: [k.key, k.key],
+                velRange: vel,
+                generators,
+                stereoWidth: piece.stereo ? OverheadWidth : undefined,
+                sample: sampleFor(piece, sourceLayer(vel, piece.layers), output)
+            });
         }
     }
     return zones;
@@ -343,7 +353,8 @@ const instruments: Array<InstrumentSpec> = [
 
 /**
  * GM Standard Kit (128:0), keys 35-59, from Karoryfer Big Rusty Drums (one kit in one room; close
- * and overhead microphones mixed to mono per take). Gaps: hand clap and tambourine from Karoryfer
+ * and overhead microphones mixed per take: mono for drums, stereo overheads for hi-hats and cymbals
+ * in medium). Gaps: hand clap and tambourine from Karoryfer
  * Frankensnare, cowbell and vibraslap from Virtuosity Drums; electric snare is the Big Rusty rimshot,
  * splash the crash pitched up with a shortened decay; six toms from four drums by tuning. Closed,
  * pedal and open hi-hat share an exclusive class.

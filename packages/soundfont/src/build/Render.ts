@@ -65,13 +65,34 @@ export function renderSample(
             rootKey: spec.rootKey,
             pitchCorrection: spec.fineTune ?? 0,
             loop,
-            channels: decoded.channels.map(pcm => ({ pcm, ogg: null }))
+            channels: (options.mono ? [meanChannel(decoded.channels)] : decoded.channels).map(pcm => ({ pcm, ogg: null }))
         },
         spec,
         quality,
         masterSha256,
         masterPath: path
     };
+}
+
+/** The mean of a stereo pair, scaled so its peak equals the pair's peak (a mono master is returned as is). */
+function meanChannel(channels: Array<Int16Array>): Int16Array {
+    if (channels.length === 1) {
+        return channels[0];
+    }
+    const mean = new Float64Array(channels[0].length);
+    let pairPeak = 0;
+    let meanPeak = 0;
+    for (let i = 0; i < mean.length; i++) {
+        mean[i] = (channels[0][i] + channels[1][i]) / 2;
+        pairPeak = Math.max(pairPeak, Math.abs(channels[0][i]), Math.abs(channels[1][i]));
+        meanPeak = Math.max(meanPeak, Math.abs(mean[i]));
+    }
+    const gain = meanPeak > 0 ? pairPeak / meanPeak : 1;
+    const out = new Int16Array(mean.length);
+    for (let i = 0; i < out.length; i++) {
+        out[i] = Math.max(-32768, Math.min(32767, Math.round(mean[i] * gain)));
+    }
+    return out;
 }
 
 /**

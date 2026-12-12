@@ -215,3 +215,42 @@ describe('SF2 writer', () => {
         expect(raw.smplData.subarray(a.start, a.end)).toEqual(s.channels[0].pcm);
     });
 });
+
+describe('stereo zones', () => {
+    const stereoManifest = (zone: { pan?: number; width?: number }): BankManifest => ({
+        name: 'stereo',
+        outputs: { small: { sampleRate: 22050, quality: 3 }, medium: { sampleRate: 22050, quality: 3 } },
+        parts: [
+            {
+                samples: [{ id: 's', name: 's', source: 'own-work', wave: { shape: 'saw', rootKey: 60, maxKey: 72 } }],
+                instruments: [
+                    {
+                        id: 'i',
+                        name: 'i',
+                        zones: [
+                            {
+                                sample: 's',
+                                stereoWidth: zone.width,
+                                generators: zone.pan === undefined ? undefined : { [GeneratorType.Pan]: zone.pan }
+                            }
+                        ]
+                    }
+                ],
+                presets: [{ name: 'p', bank: 0, program: 0, zones: [{ instrument: 'i' }] }]
+            }
+        ]
+    });
+    const pans = (zone: { pan?: number; width?: number }): Array<number> => {
+        const mono = pooled('s', 'saw', 60);
+        const stereo: PooledSample = { ...mono, channels: [mono.channels[0], { pcm: mono.channels[0].pcm, ogg: null }] };
+        const built = buildBank(resolveManifest(stereoManifest(zone)), new Map([['s', stereo]]), false);
+        return built.hydra.instGens.filter(g => g.oper === GeneratorType.Pan).map(g => g.amount);
+    };
+
+    it('pans the left and right channel to either side of the zone pan, clamped to the SF2 range', () => {
+        expect(pans({})).toEqual([-500, 500]);
+        expect(pans({ pan: 200, width: 250 })).toEqual([-50, 450]);
+        expect(pans({ pan: 400, width: 250 })).toEqual([150, 500]);
+        expect(pans({ pan: 200, width: -250 })).toEqual([450, -50]);
+    });
+});

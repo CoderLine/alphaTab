@@ -1,7 +1,7 @@
 import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
 import { resolveManifest } from 'src/manifest/Resolve';
 import { PercussionBank } from 'src/manifest/Tiers';
-import { DrumsPart, sourceLayer, stackedLevel } from 'src/manifests/pilot/Drums';
+import { DrumsPart, keyAttenuation, sourceLayer } from 'src/manifests/pilot/Drums';
 import { PilotOutputs } from 'src/manifests/pilot/Shared';
 import { AttenuationScale } from 'src/measure/Calibrate';
 import { type Audio, limitPeaks, mixSources, peakDb } from 'src/sources/Prepare';
@@ -86,14 +86,28 @@ describe('pilot drum kit', () => {
         expect(classOf(38)).toEqual(new Set([undefined]));
     });
 
-    it('picks source takes inside each zone and stacks zones only for gains above unity', () => {
+    it('picks source takes inside each zone and plays each velocity range from one zone', () => {
         expect(sourceLayer([0, 127], 1)).toBe(1);
         expect(sourceLayer([109, 127], 14)).toBe(14);
         expect(sourceLayer([0, 55], 14)).toBe(5);
-        expect(stackedLevel(-4)).toEqual({ zones: 1, attenuation: Math.round(40 / AttenuationScale) });
-        expect(stackedLevel(0)).toEqual({ zones: 1, attenuation: 0 });
-        const up = stackedLevel(4.6);
-        expect(up.zones).toBe(2);
-        expect(20 * Math.log10(up.zones) - (up.attenuation * AttenuationScale) / 10).toBeCloseTo(4.6, 1);
+        expect(keyAttenuation(-4)).toBe(Math.round(40 / AttenuationScale));
+        expect(keyAttenuation(0)).toBe(0);
+        expect(keyAttenuation(4.6)).toBe(0);
+        for (const inst of preset.zones.map(z => resolved.instruments.get(z.instrument)!)) {
+            const seen = new Set<string>();
+            for (const z of inst.zones) {
+                const id = `${z.keyRange![0]}:${z.velRange![0]}`;
+                expect(seen.has(id), `${inst.id} ${id}`).toBe(false);
+                seen.add(id);
+            }
+        }
+    });
+
+    it('pans in audience perspective: hi-hat right, floor tom left', () => {
+        const inst = resolved.instruments.get('drums-medium')!;
+        const pan = (key: number): number => inst.zones.find(z => z.keyRange![0] === key)!.generators![GeneratorType.Pan]!;
+        expect(pan(42)).toBeGreaterThan(0);
+        expect(pan(41)).toBeLessThan(0);
+        expect(pan(50)).toBeGreaterThan(0);
     });
 });

@@ -17,7 +17,9 @@ npm test -w packages/soundfont
 
 `calibrate` also accepts the JSON that `measure --json` writes. It only prints suggestions: alphaSynth and FluidSynth scale `InitialAttenuation` by 0.4, so 25 cB change the level by 1 dB.
 
-`listen` renders every song with every bank through alphaSynth (`MidiSequencer`, GS reverb Hall 2 + chorus 1, 44.1 kHz). MIDI files are played as they are; Guitar Pro, MusicXML and other scores go through alphaTab's importer and MIDI generator. `--phrase <program,...>` adds a built-in solo phrase per program (chords for pianos, organs, guitars, strings and pads, a lead line otherwise). Each render gets one gain to −16 LUFS, lowered where the true peak would exceed −1 dBTP; no limiter is applied. The renders are written as Ogg Vorbis q6 (`<song>/<bank>.ogg`, or `<song>-<bank>.ogg` with `--flat`) with an `index.html` for A/B listening in a browser. `--original <song>=<recording>` copies a recording unchanged into the song's row. `a.sf3+b.sf3` loads a stack of banks in order: a later bank wins where two define the same bank and program, so `GeneralUser.sf3+pilot.sf3` plays a song's other programs from GeneralUser; the index names the stack. A run into an existing `--out` directory adds to its `renders.json` and index instead of replacing them.
+The loudness target of every program and drum key is the reference (GeneralUser GS) minus `ReferenceOffsetDb` (`src/measure/Calibrate.ts`), 6 dB: the smallest offset, capped at 6 dB, at which the loudest pilot sounds (the kicks) reach their target from a single zone with `InitialAttenuation` ≥ 0. The bank as a whole plays that much quieter than GeneralUser; the level relations between programs are GeneralUser's. `measure` and `calibrate` report deltas against this target; `calibrate` covers the melodic presets and the keys of kit 128:0, and counts only the instruments of the output the bank file is named after (`-small`/`-medium`, or `--output`).
+
+`listen` renders every song with every bank through alphaSynth (`MidiSequencer`, GS reverb Hall 2 + chorus 1, 44.1 kHz). MIDI files are played as they are; Guitar Pro, MusicXML and other scores go through alphaTab's importer and MIDI generator. `--phrase <program,...>` adds a built-in solo phrase per program (chords for pianos, organs, guitars, strings and pads, a lead line otherwise). Each render gets one gain to −16 LUFS, lowered where the true peak would exceed −1 dBTP; no limiter is applied. The renders are written as Ogg Vorbis q6 (`<song>/<bank>.ogg`, or `<song>-<bank>.ogg` with `--flat`) with an `index.html` for A/B listening in a browser: a static page (works from `file://`) that shows one song at a time with one transport (play/pause, seek bar, volume) and one button per bank (keys 1-9; space plays, arrow keys seek 5 s). All renders of a song play on one clock, so switching banks keeps the position; an original recording keeps the absolute time. A list of native players, one per bank, follows. `--original <song>=<recording>` copies a recording unchanged into the song's row. `a.sf3+b.sf3` loads a stack of banks in order: a later bank wins where two define the same bank and program, so `GeneralUser.sf3+pilot.sf3` plays a song's other programs from GeneralUser; the index names the stack. A run into an existing `--out` directory adds to its `renders.json` and index instead of replacing them.
 
 `--out` and `--register` resolve relative to the directory the command is run from. The source register defaults to `AT_SOUNDFONT_REGISTER`, or to the built-in path.
 
@@ -34,6 +36,12 @@ A build fails, and nothing is written, when any of these checks fails:
 - **Validation:** the bank must pass `Sf2Reader.parse` and `Sf2Reader.validate`, render audibly in alphaSynth, and load and render in fluidsynth without warnings.
 
 Every build writes NOTICE, `provenance.json` (per sample: source, licence, licence snapshot, sha256 of the master) and a budget report next to the banks.
+
+## Loops and stereo
+
+`flattenLoop` on a master makes its loop level-stationary: from the start of the loop crossfade on, the master is scaled by the inverse of its smoothed RMS envelope, so a loop on a decaying note repeats without a level jump; the decay rate of the late decay is stored in the part's data file, and `loopEnvelope` hands the decay to the SF2 volume envelope from there on.
+
+A stereo master becomes a linked left/right sample pair whose zones are panned `stereoWidth` (default 500) to either side of the zone's pan, clamped to ±500; a negative width swaps the channels. An output's `mono` sample option stores the mean of both channels instead, scaled to the pair's peak.
 
 ## Sample storage
 

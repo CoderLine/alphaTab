@@ -1,20 +1,33 @@
 import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
-import type { BankManifest } from 'src/manifest/Model';
+import type { BankManifest, OutputName } from 'src/manifest/Model';
 import { resolveManifest } from 'src/manifest/Resolve';
+import { PercussionBank } from 'src/manifest/Tiers';
 import type { LoudnessEntry } from 'src/measure/Loudness';
 
 /** alphaSynth and FluidSynth apply `InitialAttenuation` × 0.4 (EMU8000 convention): 25 cB of generator per dB. */
 export const AttenuationScale: number = 0.4;
+
+/**
+ * Bank-wide offset of the loudness target: every program and drum key targets the reference bank
+ * (GeneralUser GS) minus this many dB. It is the smallest offset, capped at 6 dB, at which every
+ * pilot program and drum key reaches its target from a single zone with `InitialAttenuation` ≥ 0 and
+ * a true peak at least 2 dB below full scale. The relations between programs stay those of the reference.
+ */
+export const ReferenceOffsetDb: number = 6;
 
 export interface CalibrationOptions {
     /** Accepted |delta| to the reference in LU. Default 1. */
     toleranceLu?: number;
     /** Minimum distance of the true peak below 0 dBTP after the change. Default 2. */
     headroomDb?: number;
+    /** The output the measured bank was built for; instruments of other outputs are ignored. Default: all. */
+    output?: OutputName;
 }
 
 /** Where one preset's `InitialAttenuation` is authored and what changing it by `changeCb` gives. */
 export interface AttenuationSuggestion {
+    kind: 'program' | 'drum';
+    /** Program number, or drum key of kit 128:0 for `drum`. */
     program: number;
     name: string;
     deltaLu: number;
@@ -31,9 +44,10 @@ export interface AttenuationSuggestion {
 }
 
 /**
- * Suggests per melodic preset of `manifest` the `InitialAttenuation` change that brings the measured
- * loudness onto the reference. Programs without a reference value or without a preset in the
- * manifest are skipped. The manifest stays the source of truth; nothing is written.
+ * Suggests per melodic preset and per drum key of kit 128:0 of `manifest` the `InitialAttenuation`
+ * change that brings the measured loudness onto its target (`LoudnessEntry.deltaLu`). Entries without
+ * a target or without a preset in the manifest are skipped; a drum key only counts the zones that
+ * play it. The manifest stays the source of truth; nothing is written.
  */
 export function suggestAttenuation(
     manifest: BankManifest,
@@ -45,30 +59,47 @@ export function suggestAttenuation(
     const resolved = resolveManifest(manifest);
     const result: Array<AttenuationSuggestion> = [];
     for (const m of measured) {
-        if (m.kind !== 'program' || m.deltaLu === undefined) {
+        if (m.deltaLu === undefined) {
             continue;
         }
-        const preset = resolved.presets.find(p => p.bank === 0 && p.program === m.n);
+        const drum = m.kind === 'drum';
+        const preset = resolved.presets.find(p =>
+            drum ? p.bank === PercussionBank && p.program === 0 : p.bank === 0 && p.program === m.n
+        );
         if (preset === undefined) {
             continue;
         }
+        const plays = (range: [number, number] | undefined): boolean =>
+            !drum || range === undefined || (range[0] <= m.n && m.n <= range[1]);
         const presetGlobal = preset.global?.generators?.[GeneratorType.InitialAttenuation] ?? 0;
         const values: Array<number> = [];
         const targets: Array<{ where: string; value: number }> = [];
         for (const pz of preset.zones) {
+            if (!plays(pz.keyRange)) {
+                continue;
+            }
             const presetValue = presetGlobal + (pz.generators?.[GeneratorType.InitialAttenuation] ?? 0);
             const inst = resolved.instruments.get(pz.instrument)!;
+            if (options.output !== undefined && inst.outputs !== undefined && !inst.outputs.includes(options.output)) {
+                continue;
+            }
             const instGlobal = inst.global?.generators?.[GeneratorType.InitialAttenuation];
             if (instGlobal !== undefined) {
                 targets.push({ where: `${inst.id} global`, value: instGlobal });
             }
             inst.zones.forEach((z, i) => {
+                if (!plays(z.keyRange)) {
+                    return;
+                }
                 const local = z.generators?.[GeneratorType.InitialAttenuation];
                 if (local !== undefined) {
                     targets.push({ where: `${inst.id} zone ${i}`, value: local });
                 }
                 values.push(presetValue + (local ?? instGlobal ?? 0));
             });
+        }
+        if (values.length === 0) {
+            continue;
         }
         const changeCb = Math.round((m.deltaLu * 10) / AttenuationScale);
         const predictedTruePeak = Number((m.truePeak - m.deltaLu).toFixed(1));
@@ -83,6 +114,7 @@ export function suggestAttenuation(
             warnings.push(`true peak ${predictedTruePeak} dBTP leaves less than ${headroom} dB headroom`);
         }
         result.push({
+            kind: m.kind,
             program: m.n,
             name: preset.name,
             deltaLu: m.deltaLu,
@@ -95,7 +127,7 @@ export function suggestAttenuation(
             warnings
         });
     }
-    return result.sort((a, b) => a.program - b.program);
+    return result.sort((a, b) => (a.kind === b.kind ? a.program - b.program : a.kind === 'program' ? -1 : 1));
 }
 
 /** One line per suggestion, as the calibrate command prints it. */
@@ -109,7 +141,7 @@ export function formatSuggestions(suggestions: Array<AttenuationSuggestion>, tol
                 : `${s.current[0] + s.changeCb}..${s.current[1] + s.changeCb}`;
         const edit = s.targets.map(t => `${t.where} ${t.value} -> ${t.value + s.changeCb}`).join('; ');
         lines.push(
-            `${String(s.program).padEnd(4)} ${s.name.padEnd(20)} ${(s.deltaLu > 0 ? '+' : '') + s.deltaLu.toFixed(1)}`.padEnd(
+            `${(s.kind === 'drum' ? `k${s.program}` : String(s.program)).padEnd(4)} ${s.name.padEnd(20)} ${(s.deltaLu > 0 ? '+' : '') + s.deltaLu.toFixed(1)}`.padEnd(
                 34
             ) +
                 `${s.withinTolerance ? 'ok' : 'adjust'}`.padEnd(8) +
@@ -122,6 +154,9 @@ export function formatSuggestions(suggestions: Array<AttenuationSuggestion>, tol
             lines.push(`     warning: ${w}`);
         }
     }
-    lines.push('', `Tolerance ±${toleranceLu} LU; ${1 / (AttenuationScale / 10)} cB of InitialAttenuation = 1 dB.`);
+    lines.push(
+        '',
+        `Target: reference − ${ReferenceOffsetDb} dB; tolerance ±${toleranceLu} LU; ${1 / (AttenuationScale / 10)} cB of InitialAttenuation = 1 dB.`
+    );
     return `${lines.join('\n')}\n`;
 }

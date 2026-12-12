@@ -2,10 +2,17 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { MidiParser } from '@coderline/alphasynth/player/MidiParser';
 import { buildOutput } from 'src/build/BuildBank';
-import { indexHtml, type ListeningRender } from 'src/listen/IndexPage';
+import {
+    indexHtml,
+    type ListeningRender,
+    OriginalLabel,
+    type OriginalRecording,
+    type PageSong,
+    pageSongs
+} from 'src/listen/IndexPage';
 import { parseBankArgument, renderListening } from 'src/listen/Listen';
 import { applyGain, normalization } from 'src/listen/Normalize';
-import { leadPhrase, padPhrase, phraseSong } from 'src/listen/Phrases';
+import { leadPhrase, padPhrase, phraseSong, voicePhrase } from 'src/listen/Phrases';
 import { loadSong } from 'src/listen/Song';
 import { DemoManifest } from 'src/manifests/Demo';
 import { wavFloat32, writeSmf } from 'src/measure/Phrase';
@@ -63,6 +70,9 @@ describe('listening phrases', () => {
         const pad = parse(padPhrase(89)).filter(e => e.type === 'noteOn');
         expect(pad.filter(e => e.ticks === 0).length).toBe(4);
         expect(phraseSong(89).name).toBe('89');
+        const voice = parse(voicePhrase(52)).filter(e => e.type === 'noteOn');
+        expect(voice.length).toBe(20 + 4 * 4);
+        expect(phraseSong(52).midi).toEqual(voicePhrase(52));
     });
 });
 
@@ -96,22 +106,81 @@ describe('index page', () => {
         nanSamples: 0
     });
 
-    it('lists every song × bank with a player, escapes names and marks bounds', () => {
-        const html = indexHtml(
+    const page = (songs: Array<string>, renders: Array<ListeningRender>, originals: Array<OriginalRecording> = []) =>
+        indexHtml(
             'T',
-            ['a<b'],
+            songs,
             [{ label: 'x' }, { label: 'y', layers: ['pilot', 'GeneralUser'] }, { label: 'z' }, { label: 'w' }],
+            renders,
+            originals
+        );
+    const pageData = (html: string): { songs: Array<PageSong> } =>
+        JSON.parse(/<script type="application\/json" id="ab-data">(.*?)<\/script>/s.exec(html)![1]);
+
+    it('offers one transport, one bank button per source and one native player per playable source', () => {
+        const html = page(
+            ['a<b', 'second'],
             [render('x', 'loudness'), render('y', 'truePeak'), render('z', 'silent')],
             [{ song: 'a<b', file: 'a_b/original.ogg', lufs: -14, truePeak: -0.5 }]
         );
-        expect(html).toContain('<th>a&#60;b</th>');
-        expect(html.match(/<audio /g)!.length).toBe(3);
+        expect(html.match(/id="play"/g)!.length).toBe(1);
+        expect(html.match(/id="seek"/g)!.length).toBe(1);
+        expect(html.match(/id="volume"/g)!.length).toBe(1);
+        expect(html).toContain('<label for="song">Song</label>');
+        expect(html.match(/<section class="fallback"/g)!.length).toBe(2);
+        expect(html.match(/<audio controls preload="none" /g)!.length).toBe(3);
         expect(html).toContain('src="a_b/original.ogg"');
-        expect(html).toContain('true-peak bound');
-        expect(html).toContain('silent: no preset');
-        expect(html).toContain('not rendered');
-        expect(html).toContain('<th>original recording</th>');
-        expect(html).toContain('pilot over GeneralUser');
+
+        const data = pageData(html);
+        expect(data.songs.map(s => s.name)).toEqual(['a<b', 'second']);
+        const [first, second] = data.songs;
+        expect(first.seconds).toBe(1);
+        expect(first.sources.map(s => s.label)).toEqual(['x', 'y', 'z', 'w', OriginalLabel]);
+        expect(first.sources.map(s => s.file)).toEqual(['a_b/x.ogg', 'a_b/y.ogg', null, null, 'a_b/original.ogg']);
+        expect(first.sources[1].meta).toContain('true-peak bounded');
+        expect(first.sources[1].short).toBe('-16.0 LUFS · true-peak bounded');
+        expect(first.sources[0].short).toBe('-16.0 LUFS');
+        expect(first.sources[1].meta).toContain('stack pilot over GeneralUser');
+        expect(first.sources[0].meta).toContain('-16.0 LUFS · -1.0 dBTP · gain +1.0 dB (raw -30.0 LUFS)');
+        expect(first.sources[2].note).toContain('silent: no preset');
+        expect(first.sources[3].note).toBe('not rendered');
+        expect(first.sources[4]).toMatchObject({ original: true });
+        expect(first.sources[4].meta).toContain('own timeline');
+        expect(second.sources.length).toBe(4);
+        expect(second.sources.every(s => s.file === null)).toBe(true);
+    });
+
+    it('names numbered phrase pages by program and lists sources like pageSongs', () => {
+        const renders = [{ ...render('x', 'loudness'), song: '52' }];
+        const html = page(['52'], renders);
+        expect(html).toContain('<label for="song">Program</label>');
+        expect(pageData(html).songs).toEqual(
+            pageSongs(
+                ['52'],
+                [{ label: 'x' }, { label: 'y', layers: ['pilot', 'GeneralUser'] }, { label: 'z' }, { label: 'w' }],
+                renders
+            )
+        );
+    });
+
+    it('escapes names in markup and keeps them intact in the page data', () => {
+        const name = `</script><img src=x onerror="alert(1)">&'`;
+        const html = page([name], [{ ...render('x', 'loudness'), song: name, file: 'a&b/x".ogg' }]);
+        expect(html).not.toContain('<img');
+        expect(html.match(/<\/script>/g)!.length).toBe(2);
+        expect(html).toContain('<h3>&#60;/script&#62;&#60;img src=x onerror=&#34;alert(1)&#34;&#62;&#38;&#39;</h3>');
+        expect(html).toContain('src="a&#38;b/x&#34;.ogg"');
+        const data = pageData(html);
+        expect(data.songs[0].name).toBe(name);
+        expect(data.songs[0].sources[0].file).toBe('a&b/x".ogg');
+    });
+
+    it('ships a script that parses and loads nothing from the network', () => {
+        const html = page(['s'], [{ ...render('x', 'loudness'), song: 's' }]);
+        const script = /<script>\n([\s\S]*?)\n<\/script>/.exec(html)![1];
+        expect(() => new Function(script)).not.toThrow();
+        expect(html).not.toMatch(/(src|href)="(https?:)?\/\//);
+        expect(html).toContain('prefers-color-scheme: dark');
     });
 
     it('parses bank arguments with and without label', () => {

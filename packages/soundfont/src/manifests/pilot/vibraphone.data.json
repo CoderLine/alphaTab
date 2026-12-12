@@ -1,0 +1,336 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_A2_v3_rr1_Main.wav": "43e689cf8b096d8414fe0d1a7dbf1623ed80b30b26fd5bf5774b0b0db2777729",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_A4_v3_rr1_Main.wav": "651d8210d3f83596380481c46726bbf82bd07c24c5048a815aa5db218d094ae4",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_B3_v3_rr1_Main.wav": "357065002fa8e4f1af51a4214ccff71e964393068f1229c7be20647d05e98dcd",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_C3_v3_rr1_Main.wav": "1e4c472f6630be1b0c4ff1e8a63ad61d2c1dc561bd764fedaf87e8e46bdd706d",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_C5_v3_rr1_Main.wav": "2aa1bde8ca38dcfccb07641d7d8514f3df6e8f523287055f7fdc4b54d8224bdb",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_D4_v3_rr1_Main.wav": "147cec54acf3a26fc985dcfb78d9593177369c9bd1a8cb3bc908f796616195e2",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_E3_v3_rr1_Main.wav": "beb8a14c7e63fa22927c6566562f1eabd9eb42982bf344ea886e38fd50808e1c",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_E5_v3_rr1_Main.wav": "4e9f3241020170f570b641410e317c7183bc5a567bfe91351711bbc7a21e79f5",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_F2_v3_rr1_Main.wav": "7bbacf51d62db2c76f56f4affd7a424e1184920c585df3726aa33c97ace76127",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_F4_v3_rr1_Main.wav": "b6bc7264f3cd0ed04487d4e9c6f7548d8a23f001f689ec5ec048d45c49e5941a",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Hard%20Mallets/Vibes_hard_G3_v3_rr1_Main.wav": "c61be2354eb3f2b46de310ccb5c431cb8582436991c99e939ad98e14c3dba2b5",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_A2_v2_rr1_Main.wav": "683d2b5a9ece5e5bcf421a9ae62d74e5004b40493e1b5893f125bb96fd52cb64",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_A4_v2_rr1_Main.wav": "fb507c5cb2f2023289fdf1384092f3c5e13f03a2b5b1c39f6792cc57aa77d58d",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_B3_v2_rr1_Main.wav": "9d2466c4d3375f2eb24c57f17e15736052a5492d6c84b876c1d0a4997eea99a0",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_C3_v2_rr1_Main.wav": "83950902ab4323f372bbf81b924fc05c6bd0ea42c9742db44464d562c20414bf",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_C5_v2_rr1_Main.wav": "129c5661e386f3c08a4f777c108815f174d96e02f5fb4b4026a9437905327847",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_D4_v2_rr1_Main.wav": "aa5626038a653de08057e1dae8a7160b12f2ce26c85a525bc545b8d14843ce80",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_E3_v2_rr1_Main.wav": "268f0a703ca5e394533913bce3760e8c06661a5d72841601ade887ea72a00312",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_E5_v2_rr1_Main.wav": "7e854b01269cd206cd863025c5b61416bba90362fa965597a7b174851d07648e",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_F2_v2_rr1_Main.wav": "14c3f7a2492f6a87aecd6463611bbbbfe2094383bfa267a2df67f94766e00df5",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_F4_v2_rr1_Main.wav": "76c2813ea1e87870dfbf3035360af46aee54214eda5e95b03bffb83f64a89b1c",
+        "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_G3_v2_rr1_Main.wav": "ecd350b0fec96ce465a185c44a9c3b2ee966d6b56784c27c17d42e9b5d887882"
+    },
+    "masters": {
+        "vcsl-vibes-small/A4.wav": {
+            "start": 262,
+            "loop": {
+                "start": 32926,
+                "end": 37336,
+                "error": 0.00191
+            },
+            "length": 37352,
+            "cents": 0,
+            "loopSlopeDb": -6.12
+        },
+        "vcsl-vibes-small/C3.wav": {
+            "start": 276,
+            "loop": {
+                "start": 27669,
+                "end": 32559,
+                "error": 0.00055
+            },
+            "length": 32575,
+            "cents": -0.5,
+            "loopSlopeDb": -2.72
+        },
+        "vcsl-vibes-small/D4.wav": {
+            "start": 267,
+            "loop": {
+                "start": 35568,
+                "end": 39998,
+                "error": 0.00111
+            },
+            "length": 40014,
+            "cents": 0,
+            "loopSlopeDb": -4.38
+        },
+        "vcsl-vibes-small/E5.wav": {
+            "start": 243,
+            "loop": {
+                "start": 23600,
+                "end": 28015,
+                "error": 0.00668
+            },
+            "length": 28031,
+            "cents": 0,
+            "loopSlopeDb": -10.21
+        },
+        "vcsl-vibes-small/F2.wav": {
+            "start": 255,
+            "loop": {
+                "start": 37722,
+                "end": 42514,
+                "error": 0.01555
+            },
+            "length": 42530,
+            "cents": -7.5,
+            "loopSlopeDb": -23.48
+        },
+        "vcsl-vibes-small/G3.wav": {
+            "start": 271,
+            "loop": {
+                "start": 35272,
+                "end": 39885,
+                "error": 0.00045
+            },
+            "length": 39901,
+            "cents": -0.2,
+            "loopSlopeDb": -2.68
+        },
+        "vcsl-vibes/A2-hard.wav": {
+            "start": 258,
+            "loop": {
+                "start": 59672,
+                "end": 64289,
+                "error": 0.00066
+            },
+            "length": 64305,
+            "cents": -24.9,
+            "loopSlopeDb": -5.08
+        },
+        "vcsl-vibes/A2-soft.wav": {
+            "start": 256,
+            "loop": {
+                "start": 57376,
+                "end": 62587,
+                "error": 0.00002
+            },
+            "length": 62603,
+            "cents": 0.2,
+            "loopSlopeDb": -4.36
+        },
+        "vcsl-vibes/A4-hard.wav": {
+            "start": 252,
+            "loop": {
+                "start": 35778,
+                "end": 40188,
+                "error": 0.00252
+            },
+            "length": 40204,
+            "cents": 0,
+            "loopSlopeDb": -5.98
+        },
+        "vcsl-vibes/A4-soft.wav": {
+            "start": 262,
+            "loop": {
+                "start": 46506,
+                "end": 50916,
+                "error": 0.00187
+            },
+            "length": 50932,
+            "cents": 0,
+            "loopSlopeDb": -5.72
+        },
+        "vcsl-vibes/B3-hard.wav": {
+            "start": 263,
+            "loop": {
+                "start": 57989,
+                "end": 62542,
+                "error": 0.00091
+            },
+            "length": 62558,
+            "cents": 0.3,
+            "loopSlopeDb": -3.97
+        },
+        "vcsl-vibes/B3-soft.wav": {
+            "start": 264,
+            "loop": {
+                "start": 41399,
+                "end": 45953,
+                "error": 0.00096
+            },
+            "length": 45969,
+            "cents": -0.1,
+            "loopSlopeDb": -4
+        },
+        "vcsl-vibes/C3-hard.wav": {
+            "start": 263,
+            "loop": {
+                "start": 41003,
+                "end": 45558,
+                "error": 0.00011
+            },
+            "length": 45574,
+            "cents": -1.2,
+            "loopSlopeDb": -2.7
+        },
+        "vcsl-vibes/C3-soft.wav": {
+            "start": 276,
+            "loop": {
+                "start": 47397,
+                "end": 51949,
+                "error": 0.00027
+            },
+            "length": 51965,
+            "cents": -0.4,
+            "loopSlopeDb": -2.94
+        },
+        "vcsl-vibes/C5-hard.wav": {
+            "start": 243,
+            "loop": {
+                "start": 35995,
+                "end": 40546,
+                "error": 0.00935
+            },
+            "length": 40562,
+            "cents": 0.1,
+            "loopSlopeDb": -11.68
+        },
+        "vcsl-vibes/C5-soft.wav": {
+            "start": 255,
+            "loop": {
+                "start": 48387,
+                "end": 52896,
+                "error": 0.00938
+            },
+            "length": 52912,
+            "cents": 0,
+            "loopSlopeDb": -11.82
+        },
+        "vcsl-vibes/D4-hard.wav": {
+            "start": 261,
+            "loop": {
+                "start": 35564,
+                "end": 39994,
+                "error": 0.00129
+            },
+            "length": 40010,
+            "cents": 0,
+            "loopSlopeDb": -4.35
+        },
+        "vcsl-vibes/D4-soft.wav": {
+            "start": 267,
+            "loop": {
+                "start": 35568,
+                "end": 39998,
+                "error": 0.00111
+            },
+            "length": 40014,
+            "cents": 0,
+            "loopSlopeDb": -4.15
+        },
+        "vcsl-vibes/E3-hard.wav": {
+            "start": 269,
+            "loop": {
+                "start": 62925,
+                "end": 67474,
+                "error": 0.00084
+            },
+            "length": 67490,
+            "cents": -0.2,
+            "loopSlopeDb": -3.76
+        },
+        "vcsl-vibes/E3-soft.wav": {
+            "start": 265,
+            "loop": {
+                "start": 51954,
+                "end": 56369,
+                "error": 0.00053
+            },
+            "length": 56385,
+            "cents": 0,
+            "loopSlopeDb": -2.97
+        },
+        "vcsl-vibes/E5-hard.wav": {
+            "start": 232,
+            "loop": {
+                "start": 42329,
+                "end": 46744,
+                "error": 0.00697
+            },
+            "length": 46760,
+            "cents": 0.1,
+            "loopSlopeDb": -10.16
+        },
+        "vcsl-vibes/E5-soft.wav": {
+            "start": 243,
+            "loop": {
+                "start": 55910,
+                "end": 60325,
+                "error": 0.00672
+            },
+            "length": 60341,
+            "cents": 0,
+            "loopSlopeDb": -10.3
+        },
+        "vcsl-vibes/F2-hard.wav": {
+            "start": 249,
+            "loop": {
+                "start": 54104,
+                "end": 61927,
+                "error": 0.00277
+            },
+            "length": 61943,
+            "cents": -4.2,
+            "loopSlopeDb": -5.49
+        },
+        "vcsl-vibes/F2-soft.wav": {
+            "start": 255,
+            "loop": {
+                "start": 63479,
+                "end": 68272,
+                "error": 0.00181
+            },
+            "length": 68288,
+            "cents": 11.8,
+            "loopSlopeDb": -5.12
+        },
+        "vcsl-vibes/F4-hard.wav": {
+            "start": 258,
+            "loop": {
+                "start": 36685,
+                "end": 41106,
+                "error": 0.00204
+            },
+            "length": 41122,
+            "cents": -0.5,
+            "loopSlopeDb": -5.8
+        },
+        "vcsl-vibes/F4-soft.wav": {
+            "start": 272,
+            "loop": {
+                "start": 36862,
+                "end": 41408,
+                "error": 0.0023
+            },
+            "length": 41424,
+            "cents": 0,
+            "loopSlopeDb": -5.72
+        },
+        "vcsl-vibes/G3-hard.wav": {
+            "start": 262,
+            "loop": {
+                "start": 58219,
+                "end": 62832,
+                "error": 0.00046
+            },
+            "length": 62848,
+            "cents": -0.1,
+            "loopSlopeDb": -2.88
+        },
+        "vcsl-vibes/G3-soft.wav": {
+            "start": 271,
+            "loop": {
+                "start": 44498,
+                "end": 49111,
+                "error": 0.00035
+            },
+            "length": 49127,
+            "cents": -0.1,
+            "loopSlopeDb": -2.84
+        }
+    }
+}

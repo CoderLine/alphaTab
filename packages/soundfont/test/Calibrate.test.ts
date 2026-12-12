@@ -47,7 +47,7 @@ const entry = (n: number, deltaLu: number, truePeak: number): LoudnessEntry => (
 describe('attenuation calibration', () => {
     it('suggests 25 cB of InitialAttenuation per dB and names where to edit', () => {
         const [a, b] = suggestAttenuation(manifest, [entry(89, 1.6, 0), entry(81, -2, -20), entry(5, 3, -9)]);
-        expect(a).toMatchObject({ program: 81, changeCb: -50, current: [100, 100], withinTolerance: false });
+        expect(a).toMatchObject({ kind: 'program', program: 81, changeCb: -50, current: [100, 100], withinTolerance: false });
         expect(a.targets).toEqual([{ where: 'a global', value: 100 }]);
         expect(a.predictedTruePeak).toBe(-18);
         expect(a.warnings).toEqual([]);
@@ -62,5 +62,33 @@ describe('attenuation calibration', () => {
         const [b] = suggestAttenuation(manifest, [entry(89, -2, -20)]);
         expect(b.warnings.some(w => w.includes('below 0'))).toBe(true);
         expect(formatSuggestions([a, b])).toContain('a global 100 -> 80');
+    });
+});
+
+describe('drum key calibration', () => {
+    const kit: BankManifest = {
+        ...manifest,
+        parts: [
+            {
+                ...manifest.parts[0],
+                instruments: [
+                    {
+                        id: 'kit',
+                        name: 'kit',
+                        zones: [
+                            { sample: 's', keyRange: [36, 36], generators: { [GeneratorType.InitialAttenuation]: 40 } },
+                            { sample: 's', keyRange: [38, 38], generators: { [GeneratorType.InitialAttenuation]: 90 } }
+                        ]
+                    }
+                ],
+                presets: [{ name: 'Kit', bank: 128, program: 0, zones: [{ instrument: 'kit' }] }]
+            }
+        ]
+    };
+
+    it('only counts the zones that play the key', () => {
+        const [k] = suggestAttenuation(kit, [{ ...entry(38, -1, -20), kind: 'drum' }]);
+        expect(k).toMatchObject({ kind: 'drum', program: 38, current: [90, 90], changeCb: -25 });
+        expect(k.targets).toEqual([{ where: 'kit zone 1', value: 90 }]);
     });
 });

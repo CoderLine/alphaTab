@@ -1,5 +1,5 @@
 import type { FileSampleSpec, InstrumentZoneSpec, KeyRange } from 'src/manifest/Model';
-import { fineTuneFor, noteKey, partData, splitKeyboard } from 'src/manifests/pilot/Shared';
+import { fineTuneFor, loopEnvelope, noteKey, partData, splitKeyboard } from 'src/manifests/pilot/Shared';
 import type { AnalysisSpec, LoopCrossfade, MasterSpec } from 'src/sources/Model';
 
 /** A FreePats FSBS electric guitar variant: one repository per amp treatment, all from the same takes. */
@@ -25,6 +25,8 @@ export interface FsbsTake {
     /** Loop search window and lengths in seconds, given the kept length. */
     loop: (kept: number) => NonNullable<AnalysisSpec['loop']>;
     loopCrossfade: LoopCrossfade;
+    /** Flattens each loop (`MasterSpec.flattenLoop`); every zone then carries the matching `loopEnvelope`. */
+    flattenLoop?: boolean;
 }
 
 interface FsbsRoot {
@@ -82,7 +84,7 @@ export function fsbsSet(variant: FsbsVariant, take: FsbsTake, singleTake: (zone:
     const smallRoots = Roots.filter((_, i) => i % 2 === 0);
     const smallRanges = splitKeyboard(smallRoots.map(r => noteKey(r.note)));
 
-    const add = (root: FsbsRoot, soft: boolean, small: boolean): string => {
+    const add = (root: FsbsRoot, soft: boolean, small: boolean): InstrumentZoneSpec => {
         const key = noteKey(root.note);
         const kept = take.seconds(key, small);
         const name = `${root.note}_s${root.string}${soft ? '_soft' : ''}_01.flac`;
@@ -99,6 +101,7 @@ export function fsbsSet(variant: FsbsVariant, take: FsbsTake, singleTake: (zone:
             fadeOutFrames: Math.round(0.02 * MasterRate),
             normalize: { group: `${small ? 'small ' : ''}${root.note}`, peakDb: -1 },
             loopCrossfade: take.loopCrossfade,
+            flattenLoop: take.flattenLoop,
             analysis: { loop: take.loop(kept), pitchHz: 440 * 2 ** ((key - 69) / 12) }
         });
         const analysis = data.masters[file];
@@ -112,20 +115,20 @@ export function fsbsSet(variant: FsbsVariant, take: FsbsTake, singleTake: (zone:
             fineTune: fineTuneFor(analysis),
             loop: analysis?.loop ? { start: analysis.loop.start, end: analysis.loop.end } : undefined
         });
-        return id;
+        return take.flattenLoop ? { sample: id, generators: loopEnvelope(analysis, MasterRate, take.loopCrossfade.seconds) } : { sample: id };
     };
 
     const mediumZones: Array<InstrumentZoneSpec> = [];
     Roots.forEach((root, i) => {
         if (root.soft) {
-            mediumZones.push({ keyRange: ranges[i], velRange: SoftVelocities, sample: add(root, true, false) });
-            mediumZones.push({ keyRange: ranges[i], velRange: NormalVelocities, sample: add(root, false, false) });
+            mediumZones.push({ keyRange: ranges[i], velRange: SoftVelocities, ...add(root, true, false) });
+            mediumZones.push({ keyRange: ranges[i], velRange: NormalVelocities, ...add(root, false, false) });
         } else {
-            const zone: InstrumentZoneSpec = { keyRange: ranges[i], sample: add(root, false, false) };
+            const zone: InstrumentZoneSpec = { keyRange: ranges[i], ...add(root, false, false) };
             singleTake(zone);
             mediumZones.push(zone);
         }
     });
-    const smallZones = smallRoots.map((root, i) => ({ keyRange: smallRanges[i], sample: add(root, false, true) }));
+    const smallZones = smallRoots.map((root, i) => ({ keyRange: smallRanges[i], ...add(root, false, true) }));
     return { masters, samples, mediumZones, smallZones };
 }

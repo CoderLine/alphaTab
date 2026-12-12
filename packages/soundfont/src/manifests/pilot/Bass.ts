@@ -19,6 +19,7 @@ import {
 import {
     fineTuneFor,
     gmSends,
+    loopEnvelope,
     noteKey,
     partData,
     splitKeyboard,
@@ -69,7 +70,7 @@ const samples: Array<FileSampleSpec> = [];
 const mediumZones: Array<InstrumentZoneSpec> = [];
 const smallZones: Array<InstrumentZoneSpec> = [];
 
-function addMaster(note: string, layer: string, small: boolean): string {
+function addMaster(note: string, layer: string, small: boolean): InstrumentZoneSpec {
     const key = noteKey(note, NameC4Key);
     const stem = `${note}_${layer}`;
     const file = `${small ? 'growlybass-small' : 'growlybass'}/${stem}.wav`;
@@ -79,6 +80,7 @@ function addMaster(note: string, layer: string, small: boolean): string {
         length: Math.round(KeptSeconds * MasterRate),
         fadeOutFrames: Math.round(0.02 * MasterRate),
         normalize: small ? { group: `small ${note}`, peakDb: -1 } : { group: note, peakDb: -0.5 },
+        flattenLoop: true,
         loopCrossfade: { seconds: 0.05, curve: 'auto' },
         analysis: {
             loop: { from: 1.3, to: KeptSeconds - 0.02, minSeconds: 0.1, maxSeconds: 0.35, trim: true },
@@ -96,21 +98,20 @@ function addMaster(note: string, layer: string, small: boolean): string {
         fineTune: fineTuneFor(analysis),
         loop: analysis?.loop ? { start: analysis.loop.start, end: analysis.loop.end } : undefined
     });
-    return id;
+    return { sample: id, generators: loopEnvelope(analysis, MasterRate, 0.05) };
 }
 
 Notes.forEach((note, i) => {
     for (const { layer, vel } of MediumLayers) {
-        mediumZones.push({ keyRange: ranges[i], velRange: vel, sample: addMaster(note, layer, false) });
+        mediumZones.push({ keyRange: ranges[i], velRange: vel, ...addMaster(note, layer, false) });
     }
 });
 smallNotes.forEach((note, i) => {
-    smallZones.push({ keyRange: smallRanges[i], sample: addMaster(note, SmallLayer, true) });
+    smallZones.push({ keyRange: smallRanges[i], ...addMaster(note, SmallLayer, true) });
 });
 
 const shared: GeneratorAmounts = {
     [GeneratorType.SampleModes]: LoopMode.Loop,
-    [GeneratorType.InitialAttenuation]: 0,
     [GeneratorType.HoldVolEnv]: timecents(2),
     [GeneratorType.DecayVolEnv]: timecents(10),
     [GeneratorType.SustainVolEnv]: 1000,
@@ -131,7 +132,7 @@ const velocityToModEnvFc: ModulatorSpec = {
 };
 
 const mediumGlobal: ZoneSpecBase = {
-    generators: shared,
+    generators: { ...shared, [GeneratorType.InitialAttenuation]: 140 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         velocityToModEnvFc,
@@ -141,7 +142,7 @@ const mediumGlobal: ZoneSpecBase = {
 };
 
 const smallGlobal: ZoneSpecBase = {
-    generators: shared,
+    generators: { ...shared, [GeneratorType.InitialAttenuation]: 150 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1800),
         velocityToModEnvFc,
