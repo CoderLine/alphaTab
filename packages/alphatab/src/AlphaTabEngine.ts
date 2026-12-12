@@ -1,5 +1,7 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
+import { type AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
+import { AlphaTabState } from '@coderline/alphatab/AlphaTabState';
 import {
     type ICursorHandler,
     NonAnimatingCursorHandler,
@@ -116,7 +118,7 @@ export class AlphaTabEngine<TSettings> {
     /** The resolved player mode whose preset the switches of {@link player} started from. */
     private _switchPresetMode: PlayerMode = PlayerMode.Disabled;
     private _useSyncPoints: boolean = true;
-    private _player!: AlphaSynthWrapper;
+    private readonly _player: AlphaSynthWrapper;
     private _renderer!: ScoreRendererWrapper;
     private _api!: AlphaTabApiBase<TSettings>;
 
@@ -181,9 +183,17 @@ export class AlphaTabEngine<TSettings> {
             return this._player.loadedMidiInfo ?? null;
         });
 
+        this._player = new AlphaSynthWrapper();
+        this.state = AlphaTabState.create(this);
         // before initialize: UI facades can subscribe to every event, the player events of the wrapper included
         this._setupPlayerWrapper();
     }
+
+    /**
+     * The observable state of this engine. It subscribes to the events first, so every other handler reads the
+     * state of the event it handles.
+     */
+    public readonly state: AlphaTabState;
 
     /**
      * Initializes the UI facade with `api` and sets up rendering, input handling and the player. Called once by
@@ -258,8 +268,7 @@ export class AlphaTabEngine<TSettings> {
     }
 
     private _setupPlayerWrapper() {
-        const player = new AlphaSynthWrapper();
-        this._player = player;
+        const player = this._player;
         player.ready.on(() => {
             this.loadMidiForScore();
         });
@@ -361,14 +370,56 @@ export class AlphaTabEngine<TSettings> {
     private _pendingLoadGeneration: number = -1;
 
     /**
-     * Whether a load started by {@link load} has not completed and no newer request superseded it.
+     * The generation of the newest request that changes the displayed score.
+     */
+    public get loadGeneration(): number {
+        return this._loadGeneration;
+    }
+
+    /**
+     * Whether a load started by {@link load} or {@link loadSource} has not completed and no newer request
+     * superseded it.
      */
     public get isLoadPending(): boolean {
         return this._pendingLoadGeneration === this._loadGeneration;
     }
 
     public load(scoreData: unknown, trackIndexes?: number[]): boolean {
-        return this._load(scoreData, _ => trackIndexes);
+        try {
+            return this._load(scoreData, _ => trackIndexes);
+        } catch (e) {
+            this.onError(e as Error);
+            return false;
+        }
+    }
+
+    /**
+     * Loads `source` like {@link load} or {@link tex}; the tracks to render are resolved once the score is loaded.
+     * Errors reach the error event. Does nothing once the engine is destroyed.
+     * @returns false if the platform does not support the source, and nothing was started.
+     */
+    public loadSource(source: AlphaTabSource, resolveTracks: (score: Score) => number[] | undefined): boolean {
+        if (this._isDestroyed) {
+            return true;
+        }
+        let data: unknown;
+        switch (source.kind) {
+            case AlphaTabSourceKind.Tex:
+                this._tex(source.value as string, resolveTracks);
+                return true;
+            case AlphaTabSourceKind.Asset:
+                data = source;
+                break;
+            default:
+                data = source.value;
+                break;
+        }
+        try {
+            return this._load(data, resolveTracks);
+        } catch (e) {
+            this.onError(e as Error);
+            return true;
+        }
     }
 
     private _load(scoreData: unknown, resolveTracks: (score: Score) => number[] | undefined): boolean {
@@ -406,8 +457,7 @@ export class AlphaTabEngine<TSettings> {
             if (generation === this._loadGeneration) {
                 this._pendingLoadGeneration = -1;
             }
-            this.onError(e as Error);
-            return false;
+            throw e;
         }
     }
 

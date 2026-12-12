@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * The public engine members the API object does not forward.
  */
-type EngineOnly = 'start' | 'isLoadPending';
+type EngineOnly = 'start' | 'isLoadPending' | 'loadGeneration' | 'loadSource' | 'state';
 
 /**
  * The internal API object members without engine counterpart.
