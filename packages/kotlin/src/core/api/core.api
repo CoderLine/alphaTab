@@ -1,5 +1,4 @@
 public class alphaTab/AlphaTabApiBase {
-	public field settings LalphaTab/Settings;
 	public fun <init> (LalphaTab/platform/IUiFacade;Ljava/lang/Object;)V
 	public final fun applyPlaybackRangeFromHighlight ()V
 	public final fun changeTrackMute (LalphaTab/collections/List;Z)V
