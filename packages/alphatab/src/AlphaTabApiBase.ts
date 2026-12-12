@@ -1322,6 +1322,10 @@ export class AlphaTabApiBase<TSettings> {
     public get cursorPlacement(): ICursorPlacement | null {
         return this._customCursorPlacement;
     }
+
+    /**
+     * @internal
+     */
     public set cursorPlacement(value: ICursorPlacement | null) {
         if (this._customCursorPlacement === value) {
             return;
