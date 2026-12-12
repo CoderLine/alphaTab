@@ -1,9 +1,22 @@
 import { join } from 'node:path';
 import type { BankManifest } from 'src/manifest/Model';
 import { curlDownloader, type Downloader, fetchSource, loadPartData, savePartData } from 'src/sources/Fetch';
-import { findLoop, measureCents } from 'src/sources/Loop';
+import { findLoop, measureCents, playedJunctionError } from 'src/sources/Loop';
 import { LoopTailFrames, type MasterAnalysis, type MasterSpec } from 'src/sources/Model';
-import { type Audio, decodeSource, deriveMaster, detectOnset, mixDown, peakDb, writeMaster } from 'src/sources/Prepare';
+import {
+    type Audio,
+    crossfadeFrames,
+    crossfadeLoop,
+    decodeSource,
+    deriveMaster,
+    detectOnset,
+    limitPeaks,
+    mixDown,
+    mixSources,
+    peakDb,
+    segmentCorrelation,
+    writeMaster
+} from 'src/sources/Prepare';
 
 export interface PrepareOptions {
     /** Directory of the fetched source files. */
@@ -23,6 +36,8 @@ export interface PreparedMaster {
     sampleRate: number;
     peakDb: number;
     analysis: MasterAnalysis | undefined;
+    /** `playedJunctionError` of the stored loop before and after `loopCrossfade`. */
+    junction?: { before: number; after: number; crossfadeFrames: number; correlation: number };
 }
 
 export class PrepareError extends Error {}
@@ -30,7 +45,8 @@ export class PrepareError extends Error {}
 /**
  * Fetches every source file of the manifest's parts and derives their masters. Masters without a
  * stored start, and all masters when `analyze` is set, get their searches run; data files are
- * rewritten with recorded sha256 values and analysis results.
+ * rewritten with recorded sha256 values and analysis results. Loop crossfades are applied to the
+ * stored loop after the searches, so the search always sees the unprocessed master.
  *
  * @throws FetchError on a sha256 mismatch; PrepareError when a master has neither a start nor an analysis spec.
  */
@@ -45,8 +61,15 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
         const pending: Array<{ spec: MasterSpec; master: Audio }> = [];
         try {
             for (const spec of set.masters) {
-                const fetched = fetchSource(spec.from, options.sourcesDir, data, options.download ?? curlDownloader);
-                const source = decodeSource(fetched.path);
+                const download = options.download ?? curlDownloader;
+                const fetched = fetchSource(spec.from, options.sourcesDir, data, download);
+                const source = mixSources([
+                    { audio: decodeSource(fetched.path), gainDb: 0 },
+                    ...(spec.mix ?? []).map(m => ({
+                        audio: decodeSource(fetchSource(m.from, options.sourcesDir, data, download).path),
+                        gainDb: m.gainDb ?? 0
+                    }))
+                ]);
                 const stored = data.masters[spec.file];
                 let analysis: MasterAnalysis | undefined = stored;
                 let start = spec.start ?? stored?.start;
@@ -90,6 +113,23 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
                     data.masters[spec.file] = analysis!;
                     master = deriveMaster(source, trimmed(spec, analysis), start!);
                 }
+                const loop = analysis?.loop;
+                let junction: PreparedMaster['junction'];
+                if (loop !== undefined) {
+                    const before = playedJunctionError(master.channels, loop.start, loop.end);
+                    const frames = spec.loopCrossfade
+                        ? crossfadeFrames(master, loop.start, loop.end, spec.loopCrossfade)
+                        : 0;
+                    const correlation = segmentCorrelation(master, loop.start, loop.end, frames);
+                    if (spec.loopCrossfade) {
+                        crossfadeLoop(master, loop.start, loop.end, spec.loopCrossfade);
+                    }
+                    const after = playedJunctionError(master.channels, loop.start, loop.end);
+                    junction = { before, after, crossfadeFrames: frames, correlation };
+                }
+                if (spec.limitDb !== undefined) {
+                    limitPeaks(master, spec.limitDb);
+                }
                 pending.push({ spec, master });
                 results.push({
                     file: spec.file,
@@ -99,7 +139,8 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
                     channels: master.channels.length,
                     sampleRate: master.sampleRate,
                     peakDb: 0,
-                    analysis
+                    analysis,
+                    junction
                 });
             }
             const groupPeak = new Map<string, number>();

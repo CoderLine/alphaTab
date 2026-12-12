@@ -44,6 +44,7 @@ Notes.forEach((note, i) => {
         length: Math.round(KeptSeconds * MasterRate),
         fadeOutFrames: Math.round(0.02 * MasterRate),
         normalize: { group: note, peakDb: -1.5 },
+        loopCrossfade: { seconds: 0.15, curve: 'auto' },
         analysis: {
             onsetDb: -45,
             loop: { from: 0.7, to: KeptSeconds - 0.02, minSeconds: 0.35, maxSeconds: 0.9, trim: true },

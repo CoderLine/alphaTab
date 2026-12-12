@@ -41,6 +41,8 @@ const MediumLayers: ReadonlyArray<{ layer: number; vel: KeyRange }> = [
     { layer: 15, vel: [101, 127] }
 ];
 const SmallLayer = 11;
+/** The piano is the most exposed program, so medium stores it above the output default (q6). */
+const MediumQuality = 8;
 
 /** Seconds of natural decay kept per key: 2.8 s at middle C, halving every four octaves up. */
 const DecaySecondsAt60 = 2.8;
@@ -72,6 +74,7 @@ function addMaster(note: string, layer: number, small: boolean): string {
         length: Math.round(seconds * MasterRate),
         fadeOutFrames: Math.round(0.02 * MasterRate),
         normalize: { group: small ? `small ${note}` : note, peakDb: -1 },
+        loopCrossfade: { seconds: 0.1, curve: 'auto' },
         analysis: {
             loop: {
                 from: seconds * 0.5,
@@ -89,6 +92,7 @@ function addMaster(note: string, layer: number, small: boolean): string {
         id,
         name: `Piano ${small ? 'S' : 'M'} ${stem}`,
         source: Source,
+        outputs: { medium: { quality: MediumQuality } },
         file,
         rootKey: key,
         loop: loop ? { start: loop.start, end: loop.end } : undefined

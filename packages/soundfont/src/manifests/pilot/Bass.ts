@@ -79,6 +79,7 @@ function addMaster(note: string, layer: string, small: boolean): string {
         length: Math.round(KeptSeconds * MasterRate),
         fadeOutFrames: Math.round(0.02 * MasterRate),
         normalize: small ? { group: `small ${note}`, peakDb: -1 } : { group: note, peakDb: -0.5 },
+        loopCrossfade: { seconds: 0.05, curve: 'auto' },
         analysis: {
             loop: { from: 1.3, to: KeptSeconds - 0.02, minSeconds: 0.1, maxSeconds: 0.35, trim: true },
             pitchHz: 440 * 2 ** ((key - 69) / 12)

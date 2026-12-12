@@ -38,6 +38,13 @@ const Script = `document.querySelectorAll('tr[data-song]').forEach(row => {
   });
 });`;
 
+/** One bank column of the index. */
+export interface IndexColumn {
+    label: string;
+    /** File names of a bank stack, the winning bank first; omitted for a single bank. */
+    layers?: Array<string>;
+}
+
 /** A recording of a song shown beside its renders, copied unchanged. */
 export interface OriginalRecording {
     song: string;
@@ -55,15 +62,22 @@ export interface OriginalRecording {
 export function indexHtml(
     title: string,
     songs: Array<string>,
-    banks: Array<string>,
+    banks: Array<IndexColumn>,
     renders: Array<ListeningRender>,
     originals: Array<OriginalRecording> = []
 ): string {
     const byKey = new Map(renders.map(r => [`${r.song}\u0000${r.bank}`, r]));
     const original = new Map(originals.map(o => [o.song, o]));
     const head =
-        banks.map(b => `<th>${escapeHtml(b)}</th>`).join('') +
-        (originals.length > 0 ? '<th>original recording</th>' : '');
+        banks
+            .map(b => {
+                const stack =
+                    b.layers === undefined
+                        ? ''
+                        : `<div class="meta">${b.layers.map(escapeHtml).join(' over ')}: programs a bank lacks play from the one below</div>`;
+                return `<th>${escapeHtml(b.label)}${stack}</th>`;
+            })
+            .join('') + (originals.length > 0 ? '<th>original recording</th>' : '');
     const originalCell = (song: string): string => {
         if (originals.length === 0) {
             return '';
@@ -74,8 +88,8 @@ export function indexHtml(
             : `<td><audio controls preload="none" src="${escapeHtml(o.file)}"></audio><div class="meta">${db(o.lufs)} LUFS, ${db(o.truePeak)} dBTP, unchanged (not normalized)</div></td>`;
     };
     const rows = songs.map(song => {
-        const cells = banks.map(bank => {
-            const r = byKey.get(`${song}\u0000${bank}`);
+        const cells = banks.map(({ label }) => {
+            const r = byKey.get(`${song}\u0000${label}`);
             if (r === undefined) {
                 return '<td class="missing">not rendered</td>';
             }

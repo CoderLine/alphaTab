@@ -2,9 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { noteKey, splitKeyboard } from 'src/manifests/pilot/Shared';
 import { FetchError, fetchSource, loadPartData, savePartData } from 'src/sources/Fetch';
-import { findLoop, measureCents } from 'src/sources/Loop';
+import { findLoop, measureCents, playedJunctionError } from 'src/sources/Loop';
 import type { MasterSpec, PartData } from 'src/sources/Model';
-import { deriveMaster, detectOnset, wav24 } from 'src/sources/Prepare';
+import { crossfadeLoop, deriveMaster, detectOnset, segmentCorrelation, wav24 } from 'src/sources/Prepare';
 import { removeDir, tempDir } from 'test/Fixtures';
 import { describe, expect, it } from 'vitest';
 
@@ -115,6 +115,36 @@ describe('findLoop', () => {
         const x = sine(123.4, 44100, 44100);
         const s = { from: 5000, to: 40000, minLength: 3000, maxLength: 9000 };
         expect(findLoop([x], s)).toEqual(findLoop([x], s));
+    });
+});
+
+describe('crossfadeLoop', () => {
+    it('makes a mismatched junction seamless and repeats the loop start after the end', () => {
+        const rate = 44100;
+        const x = sine(441, rate, 20000);
+        const start = 5000;
+        const end = 15050;
+        const audio = { sampleRate: rate, channels: [x] };
+        expect(playedJunctionError(audio.channels, start, end)).toBeGreaterThan(0.1);
+        expect(crossfadeLoop(audio, start, end, { seconds: 0.05 })).toBe(2205);
+        expect(playedJunctionError(audio.channels, start, end)).toBeLessThan(0.01);
+        expect(x[end - 1]).toBe(x[start - 1]);
+        expect(x[end + 7]).toBe(x[start + 7]);
+    });
+
+    it('clamps to the frames before the loop start and is deterministic', () => {
+        const make = () => ({ sampleRate: 1000, channels: [sine(10, 1000, 3000)] });
+        const a = make();
+        const b = make();
+        expect(crossfadeLoop(a, 100, 2000, { seconds: 1, curve: 'auto' })).toBe(100);
+        crossfadeLoop(b, 100, 2000, { seconds: 1, curve: 'auto' });
+        expect(a.channels[0]).toEqual(b.channels[0]);
+    });
+
+    it('measures the correlation of the crossfaded segments', () => {
+        const audio = { sampleRate: 1000, channels: [sine(10, 1000, 3000)] };
+        expect(segmentCorrelation(audio, 1000, 2000, 500)).toBeCloseTo(1, 5);
+        expect(segmentCorrelation(audio, 1000, 1050, 500)).toBeCloseTo(-1, 2);
     });
 });
 

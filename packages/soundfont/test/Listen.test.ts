@@ -100,7 +100,7 @@ describe('index page', () => {
         const html = indexHtml(
             'T',
             ['a<b'],
-            ['x', 'y', 'z', 'w'],
+            [{ label: 'x' }, { label: 'y', layers: ['pilot', 'GeneralUser'] }, { label: 'z' }, { label: 'w' }],
             [render('x', 'loudness'), render('y', 'truePeak'), render('z', 'silent')],
             [{ song: 'a<b', file: 'a_b/original.ogg', lufs: -14, truePeak: -0.5 }]
         );
@@ -111,11 +111,16 @@ describe('index page', () => {
         expect(html).toContain('silent: no preset');
         expect(html).toContain('not rendered');
         expect(html).toContain('<th>original recording</th>');
+        expect(html).toContain('pilot over GeneralUser');
     });
 
     it('parses bank arguments with and without label', () => {
-        expect(parseBankArgument('ref=/x/GeneralUser.sf3')).toEqual({ label: 'ref', path: '/x/GeneralUser.sf3' });
-        expect(parseBankArgument('/x/MS_Basic.sf3')).toEqual({ label: 'MS_Basic', path: '/x/MS_Basic.sf3' });
+        expect(parseBankArgument('ref=/x/GeneralUser.sf3')).toEqual({ label: 'ref', paths: ['/x/GeneralUser.sf3'] });
+        expect(parseBankArgument('/x/MS_Basic.sf3')).toEqual({ label: 'MS_Basic', paths: ['/x/MS_Basic.sf3'] });
+        expect(parseBankArgument('p=/x/GU.sf3+/x/pilot.sf3')).toEqual({
+            label: 'p',
+            paths: ['/x/GU.sf3', '/x/pilot.sf3']
+        });
     });
 });
 
@@ -134,7 +139,7 @@ describe('renderListening', () => {
             writeFileSync(original, wavFloat32(tone, 44100));
             const out = join(dir, 'ab');
             const result = await renderListening({
-                banks: [{ label: 'demo', path: bank }],
+                banks: [{ label: 'demo', paths: [bank] }],
                 songs: [phraseSong(81)],
                 originals: new Map([['81', original]]),
                 outDir: out,
@@ -150,6 +155,21 @@ describe('renderListening', () => {
             expect(result.originals[0].file).toBe('81-original.wav');
             expect(readFileSync(join(out, '81-original.wav'))).toEqual(readFileSync(original));
             expect(result.originals[0].lufs).toBeLessThan(-16);
+
+            await renderListening({
+                banks: [{ label: 'stack', paths: [bank, bank] }],
+                songs: [{ ...phraseSong(81), name: 'again' }],
+                outDir: out,
+                flat: true
+            });
+            const index = JSON.parse(readFileSync(join(out, 'renders.json'), 'utf8'));
+            expect(index.songs).toEqual(['81', 'again']);
+            expect(index.banks.map((b: { label: string }) => b.label)).toEqual(['demo', 'stack']);
+            expect(index.renders.map((r: ListeningRender) => r.file)).toEqual(['81-demo.ogg', 'again-stack.ogg']);
+            expect(index.originals.length).toBe(1);
+            const html = readFileSync(join(out, 'index.html'), 'utf8');
+            expect(html).toContain('src="81-demo.ogg"');
+            expect(html).toContain('src="again-stack.ogg"');
         } finally {
             removeDir(dir);
         }

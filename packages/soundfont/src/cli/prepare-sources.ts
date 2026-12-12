@@ -29,7 +29,7 @@ try {
         fetched += r.downloaded ? 1 : 0;
         const loop = r.analysis?.loop;
         console.log(
-            `${r.file.padEnd(28)} ${String(r.frames).padStart(7)} fr ${r.channels}ch ${r.sampleRate} Hz  peak ${r.peakDb.toFixed(1).padStart(6)} dB  ${loop ? `loop ${loop.start}-${loop.end} err ${loop.error}` : 'no loop'}${r.analysis?.cents !== undefined ? `  ${r.analysis.cents} ct` : ''}`
+            `${r.file.padEnd(28)} ${String(r.frames).padStart(7)} fr ${r.channels}ch ${r.sampleRate} Hz  peak ${r.peakDb.toFixed(1).padStart(6)} dB  ${loop ? `loop ${loop.start}-${loop.end} err ${loop.error}` : 'no loop'}${r.analysis?.cents !== undefined ? `  ${r.analysis.cents} ct` : ''}${r.junction ? `  junction ${r.junction.before.toFixed(4)} -> ${r.junction.after.toFixed(4)} (xfade ${r.junction.crossfadeFrames} fr, corr ${r.junction.correlation.toFixed(2)})` : ''}`
         );
     }
     console.log(

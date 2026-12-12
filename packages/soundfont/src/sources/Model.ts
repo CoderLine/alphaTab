@@ -6,6 +6,13 @@ export interface FetchSpec {
     path: string;
 }
 
+/** A further file summed into a master, sample-aligned with its `from` file (e.g. another microphone of the same take). */
+export interface MixSpec {
+    from: FetchSpec;
+    /** Gain of this file relative to `from`. Default 0. */
+    gainDb?: number;
+}
+
 /** Automatic searches run by `prepare-sources --analyze`; their results are stored in the part's data file. */
 export interface AnalysisSpec {
     /** Level in dBFS above which the onset is detected; the master starts `preRoll` frames earlier. Default -50. */
@@ -29,6 +36,8 @@ export interface MasterSpec {
     /** Written below the masters root; `FileSampleSpec.file` refers to it. */
     file: string;
     from: FetchSpec;
+    /** Files summed onto `from` before every other step (see `mixSources`). */
+    mix?: Array<MixSpec>;
     /** Downmix to one channel. Default: keep the source's channels. */
     mono?: boolean;
     /** First source frame of the master; omitted until `--analyze` detected the onset. */
@@ -44,7 +53,28 @@ export interface MasterSpec {
      * velocity layers of one note.
      */
     normalize?: { group: string; peakDb: number };
+    /** Lowers the master's peaks by this many dB with a look-ahead limiter (see `limitPeaks`); applied before `normalize`. */
+    limitDb?: number;
     analysis?: AnalysisSpec;
+    /** Crossfades the end of the stored loop into the audio before its start, so the junction is seamless. */
+    loopCrossfade?: LoopCrossfade;
+}
+
+/**
+ * Over the last `seconds` before the loop end, the master fades from its own audio into the audio
+ * that precedes the loop start; at the end it equals that audio, so the jump back continues the
+ * waveform. The frames after the loop end repeat the frames after the loop start. Clamped to the
+ * loop length and to the frames before the loop start.
+ */
+export interface LoopCrossfade {
+    seconds: number;
+    /**
+     * `linear` (default) keeps the level of correlated segments, as loop points chosen on matching
+     * waveforms are; `equalPower` keeps the energy of uncorrelated (noisy) segments. `auto` takes
+     * `equalPower` when the correlation of the two segments is below √2 − 1, where both curves miss
+     * the level at the midpoint by the same amount, and `linear` otherwise.
+     */
+    curve?: 'linear' | 'equalPower' | 'auto';
 }
 
 /** Frames a loop-trimmed master keeps after the loop end, faded out. */

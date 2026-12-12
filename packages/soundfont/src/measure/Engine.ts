@@ -24,21 +24,28 @@ export interface RenderResult {
 const BlockFrames = 128;
 
 /**
- * Renders phrases and songs through alphaSynth's `Synthesizer` with one bank loaded. With `decodeAll`
+ * Renders phrases and songs through alphaSynth's `Synthesizer` with one bank, or a stack of banks
+ * loaded in order (a later bank wins where two define the same bank and program). With `decodeAll`
  * every preset is decoded up front, as the A1 loudness measurement does; songs decode what they use.
  */
 export class AlphaSynthEngine {
     readonly sampleRate: number;
+    /** Every bank and program the loaded banks define, named after the bank that plays it. */
     readonly presets: Array<BankPreset>;
     private readonly _source: Synthesizer;
 
-    constructor(bank: Uint8Array, sampleRate: number = 44100, decodeAll: boolean = true) {
+    constructor(banks: Uint8Array | ReadonlyArray<Uint8Array>, sampleRate: number = 44100, decodeAll: boolean = true) {
         this.sampleRate = sampleRate;
-        const buffer = bank.slice().buffer as ArrayBuffer;
-        const raw = Sf2Reader.parse(buffer);
-        this.presets = raw.presetHeaders.slice(0, -1).map(p => ({ bank: p.bank, program: p.preset, name: p.name }));
         this._source = new Synthesizer(sampleRate);
-        this._source.loadSoundBank(buffer);
+        const presets = new Map<number, BankPreset>();
+        for (const bank of banks instanceof Uint8Array ? [banks] : banks) {
+            const buffer = bank.slice().buffer as ArrayBuffer;
+            for (const p of Sf2Reader.parse(buffer).presetHeaders.slice(0, -1)) {
+                presets.set(p.bank * 128 + p.preset, { bank: p.bank, program: p.preset, name: p.name });
+            }
+            this._source.loadSoundBank(buffer);
+        }
+        this.presets = [...presets.values()];
         if (!decodeAll) {
             return;
         }

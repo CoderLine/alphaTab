@@ -1,0 +1,436 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/A%235_s6_01.flac": "cfb750f1ab513fbedabce383cd5f7cde6825e58126665ba839fcb8d1aa535e40",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/A2_s2_01.flac": "c8daba82351b3ab772e76c9e22f9a980ac80ff599492790a7732245ccac7574e",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/A2_s2_soft_01.flac": "d5a13a6ebf8b9c3ac1e2f7b7381a3513032b3b4a46b1d9622578b1f72518c8b3",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/B3_s5_01.flac": "047f86b03f6cdc6313299a77ac66ac3b36d41bcf89b6063203f86ae8dcef87da",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/B3_s5_soft_01.flac": "6cac717bc21af51918b863b670657cafa1a29c69bc119047739cd4119f4a6cf4",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/B4_s6_01.flac": "8750f1105ae3326024db1c8f7592f87722d564e7099a8a0c6ab3155bbfd6e4c2",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/C%234_s5_01.flac": "20ee958866da33fa0e14d98505a46d9ae7f6626b5ecd8d7ba44b477978949e67",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/C%234_s5_soft_01.flac": "96e55dd1a1aa0e956052bcde7a2cee92246a32bbe98634131c2f86d89de849bd",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/C%236_s6_01.flac": "571f821beaa6ffd9897475c8344b28a94a56e3ebf893c664322b88b1d1a914b8",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/C2_s1_01.flac": "560492df7e2a9c9b4ad035f13b3498ad84c43aad1a6e28aca90bf89ccd939ee6",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/C2_s1_soft_01.flac": "604a52baef87af2c53b2649ef36a80a91f230b792e18eacc2598b2c06228a486",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/C3_s2_01.flac": "24b1923cba7bc1d3905a0e486ea1143486a4325206c6e9aa90698b91c8df1b6f",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/C3_s2_soft_01.flac": "4cfc56c4855d10022189dac14ae75c2411fc3f6a7722cdc71dd7f0e738c8c627",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/C5_s6_01.flac": "a0ba54246478a81f6c3d66f7149c6ff9d01be8ad88938689212cbfb855c672df",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/D3_s3_01.flac": "f0acdcabb29151675b13e75f7df6694a7353f423fed6a13c78e2b043bc4b4c3b",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/D3_s3_soft_01.flac": "8fe87a61c6ca112da3f9887778465706f09e4f8f41b8ce8266f89e420d383d40",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/D5_s6_01.flac": "1f640839e80a915e4c38a75d96cd0b9c6c756f9ecea626815dd335c17c0817bc",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/E2_s1_01.flac": "0b354f559b0e8065830d2c5f02c4fed33edab67d928adf5e6bc458a9dc1d97cf",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/E2_s1_soft_01.flac": "3092810e64297e65e9b85958ce66509a4b4c80f80d113b5ef9bd546dca1192f5",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/E3_s3_01.flac": "9e5faff6c9502df5a32a63c4ed5f08eca0c058b4e6456c8f2867b95680850915",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/E3_s3_soft_01.flac": "1aac54539404791163836aa7ef41e66cb2bc0394980c31368db88eb5da682ad1",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/E4_s6_01.flac": "113204726cc74223356e9d6773204a687e9ba57288057aa741f40ab719f54a86",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/E4_s6_soft_01.flac": "ad29c42900cf3fa5b5dcbca6253f55f4d9619cca557c7cff0d4d908775fd63bd",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/F2_s1_01.flac": "b00fd39749f8b819ff2552f134925c26a2b8caa3302e62515afc5df37bb488cc",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/F2_s1_soft_01.flac": "512a382324f3197f377c5578325640304bceedeac5d9483076e02b461db966ac",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/F5_s6_01.flac": "f96ac3ae399b17e0e1418dd440c271f0ed886c46c178d5931acce80a44f006c3",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/G%235_s6_01.flac": "925a65defc7683a2c3e282ee9f7be5e86c3e9fd457ce3c15822535b8de4e5d4f",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/G3_s4_01.flac": "2d9f6edeb90387b2ada70009c7b83c04cd2c03b464d6e1a6826577891d1be4b3",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/G3_s4_soft_01.flac": "47334e55a4bdf42d0304312d0f642225e825295883b0f9333d52bd5c36e666d4",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-clean/192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91/samples/bridge/G4_s6_01.flac": "a907b48090b4223b64f539b8a82d27940130a632705c72b4a548845a09fff946"
+    },
+    "masters": {
+        "fsbs-clean-small/B3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 68860,
+                "end": 74694,
+                "error": 0.05228
+            },
+            "length": 74710,
+            "cents": -1
+        },
+        "fsbs-clean-small/B4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 49123,
+                "end": 55244,
+                "error": 0.02895
+            },
+            "length": 55260,
+            "cents": -0.4
+        },
+        "fsbs-clean-small/C2f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 109492,
+                "end": 115365,
+                "error": 0.0039
+            },
+            "length": 115381,
+            "cents": -4.6
+        },
+        "fsbs-clean-small/C3f.wav": {
+            "start": 10,
+            "loop": {
+                "start": 76326,
+                "end": 82212,
+                "error": 0.00652
+            },
+            "length": 82228,
+            "cents": -3.4
+        },
+        "fsbs-clean-small/Cs6f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 32680,
+                "end": 39657,
+                "error": 0.01058
+            },
+            "length": 39673,
+            "cents": -1.6
+        },
+        "fsbs-clean-small/D5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 33380,
+                "end": 39414,
+                "error": 0.12614
+            },
+            "length": 39430,
+            "cents": 3.5
+        },
+        "fsbs-clean-small/E3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 73132,
+                "end": 78950,
+                "error": 0.01701
+            },
+            "length": 78966,
+            "cents": 4.2
+        },
+        "fsbs-clean-small/E4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 42014,
+                "end": 48279,
+                "error": 0.01805
+            },
+            "length": 48295,
+            "cents": -0.9
+        },
+        "fsbs-clean-small/F2f.wav": {
+            "start": 233,
+            "loop": {
+                "start": 89689,
+                "end": 95740,
+                "error": 0.02436
+            },
+            "length": 95756,
+            "cents": -0.4
+        },
+        "fsbs-clean-small/Gs5f.wav": {
+            "start": 13,
+            "loop": {
+                "start": 29157,
+                "end": 37419,
+                "error": 0.01626
+            },
+            "length": 37435,
+            "cents": 0.7
+        },
+        "fsbs-clean/A2f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 145885,
+                "end": 151990,
+                "error": 0.00533
+            },
+            "length": 152006,
+            "cents": 3.5
+        },
+        "fsbs-clean/A2p.wav": {
+            "start": 1697,
+            "loop": {
+                "start": 124087,
+                "end": 130265,
+                "error": 0.00385
+            },
+            "length": 130281,
+            "cents": -18.2
+        },
+        "fsbs-clean/As5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 58448,
+                "end": 64257,
+                "error": 0.02756
+            },
+            "length": 64273,
+            "cents": 3.4
+        },
+        "fsbs-clean/B3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 69005,
+                "end": 74838,
+                "error": 0.0681
+            },
+            "length": 74854,
+            "cents": -0.4
+        },
+        "fsbs-clean/B3p.wav": {
+            "start": 70,
+            "loop": {
+                "start": 113134,
+                "end": 118949,
+                "error": 0.04029
+            },
+            "length": 118965,
+            "cents": 4.3
+        },
+        "fsbs-clean/B4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 49220,
+                "end": 55244,
+                "error": 0.02667
+            },
+            "length": 55260,
+            "cents": 1.3
+        },
+        "fsbs-clean/C2f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 109492,
+                "end": 115365,
+                "error": 0.0039
+            },
+            "length": 115381,
+            "cents": -4.7
+        },
+        "fsbs-clean/C2p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 125908,
+                "end": 131786,
+                "error": 0.00206
+            },
+            "length": 131802,
+            "cents": -2.3
+        },
+        "fsbs-clean/C3f.wav": {
+            "start": 10,
+            "loop": {
+                "start": 101378,
+                "end": 107274,
+                "error": 0.01324
+            },
+            "length": 107290,
+            "cents": -5.7
+        },
+        "fsbs-clean/C3p.wav": {
+            "start": 463,
+            "loop": {
+                "start": 128416,
+                "end": 134659,
+                "error": 0.00013
+            },
+            "length": 134675,
+            "cents": -1.4
+        },
+        "fsbs-clean/C5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 75263,
+                "end": 82698,
+                "error": 0.0345
+            },
+            "length": 82714,
+            "cents": -0.2
+        },
+        "fsbs-clean/Cs4f.wav": {
+            "start": 127,
+            "loop": {
+                "start": 104564,
+                "end": 110459,
+                "error": 0.06163
+            },
+            "length": 110475,
+            "cents": -2.8
+        },
+        "fsbs-clean/Cs4p.wav": {
+            "start": 43,
+            "loop": {
+                "start": 109569,
+                "end": 120639,
+                "error": 0.00408
+            },
+            "length": 120655,
+            "cents": 2.7
+        },
+        "fsbs-clean/Cs6f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 36735,
+                "end": 46352,
+                "error": 0.00505
+            },
+            "length": 46368,
+            "cents": -1.5
+        },
+        "fsbs-clean/D3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 149983,
+                "end": 155878,
+                "error": 0.00317
+            },
+            "length": 155894,
+            "cents": -2
+        },
+        "fsbs-clean/D3p.wav": {
+            "start": 314,
+            "loop": {
+                "start": 96156,
+                "end": 102057,
+                "error": 0.00071
+            },
+            "length": 102073,
+            "cents": -4.5
+        },
+        "fsbs-clean/D5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 56714,
+                "end": 63808,
+                "error": 0.02957
+            },
+            "length": 63824,
+            "cents": 3.8
+        },
+        "fsbs-clean/E2f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 171180,
+                "end": 177002,
+                "error": 0.00496
+            },
+            "length": 177018,
+            "cents": 1.7
+        },
+        "fsbs-clean/E2p.wav": {
+            "start": 758,
+            "loop": {
+                "start": 119595,
+                "end": 126612,
+                "error": 0.00147
+            },
+            "length": 126628,
+            "cents": -7.2
+        },
+        "fsbs-clean/E3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 135390,
+                "end": 141209,
+                "error": 0.00239
+            },
+            "length": 141225,
+            "cents": 2.1
+        },
+        "fsbs-clean/E3p.wav": {
+            "start": 191,
+            "loop": {
+                "start": 127929,
+                "end": 139584,
+                "error": 0.00216
+            },
+            "length": 139600,
+            "cents": 0.4
+        },
+        "fsbs-clean/E4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 73334,
+                "end": 79308,
+                "error": 0.01374
+            },
+            "length": 79324,
+            "cents": -1.5
+        },
+        "fsbs-clean/E4p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 81325,
+                "end": 88610,
+                "error": 0.00184
+            },
+            "length": 88626,
+            "cents": -2
+        },
+        "fsbs-clean/F2f.wav": {
+            "start": 233,
+            "loop": {
+                "start": 178716,
+                "end": 190280,
+                "error": 0.01074
+            },
+            "length": 190296,
+            "cents": -2
+        },
+        "fsbs-clean/F2p.wav": {
+            "start": 329,
+            "loop": {
+                "start": 127553,
+                "end": 133606,
+                "error": 0.0028
+            },
+            "length": 133622,
+            "cents": 0.2
+        },
+        "fsbs-clean/F5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 74912,
+                "end": 81772,
+                "error": 0.01726
+            },
+            "length": 81788,
+            "cents": 3.2
+        },
+        "fsbs-clean/G3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 118249,
+                "end": 124144,
+                "error": 0.09514
+            },
+            "length": 124160,
+            "cents": -2.8
+        },
+        "fsbs-clean/G3p.wav": {
+            "start": 1172,
+            "loop": {
+                "start": 72696,
+                "end": 78588,
+                "error": 0.00419
+            },
+            "length": 78604,
+            "cents": -2.4
+        },
+        "fsbs-clean/G4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 95906,
+                "end": 102152,
+                "error": 0.01668
+            },
+            "length": 102168,
+            "cents": 0.7
+        },
+        "fsbs-clean/Gs5f.wav": {
+            "start": 13,
+            "loop": {
+                "start": 54698,
+                "end": 61166,
+                "error": 0.00474
+            },
+            "length": 61182,
+            "cents": -0.5
+        }
+    }
+}

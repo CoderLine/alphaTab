@@ -129,3 +129,31 @@ export function measureCents(x: Float32Array, sampleRate: number, from: number, 
     const hz = sampleRate / (bestLag + offset);
     return 1200 * Math.log2(hz / nominalHz);
 }
+
+/**
+ * Discontinuity of a loop as played: the frames around the jump (the `w` frames before `end`, then
+ * the `w` frames from `start`) against the waveform around `start` they replace, energy-normalised
+ * like `FoundLoop.error` (0 is seamless).
+ */
+export function playedJunctionError(
+    channels: Array<Float32Array>,
+    start: number,
+    end: number,
+    w: number = 256
+): number {
+    const n = Math.min(w, start, end - start);
+    let diff = 0;
+    let energy = 0;
+    for (const x of channels) {
+        for (let k = -n; k < 0; k++) {
+            const played = x[end + k];
+            const natural = x[start + k];
+            diff += (played - natural) * (played - natural);
+            energy += played * played + natural * natural;
+        }
+        for (let k = 0; k < n; k++) {
+            energy += 2 * x[start + k] * x[start + k];
+        }
+    }
+    return energy > 0 ? diff / energy : 0;
+}
