@@ -147,7 +147,7 @@ function showLarger() {
 </TabItem>
 <TabItem value="net" label=".NET (Avalonia)">
 
-`UpdateSettings` with a lambda runs the change on the settings of the engine, then calls `UpdateSettings()` and `Render()` once. The parameterless `UpdateSettings()` behaves as on the web and does not render.
+`UpdateSettings` with a lambda runs the change on the settings of the engine, then applies them and renders the loaded score once, through `ApplySettings`. The parameterless `UpdateSettings()` behaves as on the web and does not render.
 
 ```csharp
 using AlphaTab;

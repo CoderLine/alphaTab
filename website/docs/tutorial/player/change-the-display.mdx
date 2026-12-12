@@ -489,7 +489,7 @@ The zoom button and the layout buttons sit above the track list in the sheet. In
 
 <Platform only="net kotlin">
 
-`UpdateSettings(change)` is a convenience of the .NET and Kotlin packages. It is the same as changing `Api.Settings`, then calling `Api.UpdateSettings()` and `Api.Render()`, which is what the web version does in three lines.
+`UpdateSettings(change)` is a convenience of the .NET and Kotlin packages over `applySettings(change)` of the engine, which the web version has as well. It is the same as changing `Api.Settings`, then calling `Api.UpdateSettings()` and, while a song is loaded, `Api.Render()`, which is what the web version of this tutorial does in three lines.
 
 </Platform>
 

@@ -12,13 +12,13 @@ keywords:
   - extension
 ---
 
-alphaTab 1.10 does not support custom UI facades or custom hosts. The API object of every platform runs on an internal engine, and the layer through which the shipped controls attach to it stays internal until the public design of alphaTab 2.0 has settled. A facade written for alphaTab 1.9 does not work with 1.10.
+alphaTab 1.10 does not support custom UI facades or custom hosts. The layer through which the shipped controls attach to the API object stays internal until the public design of alphaTab 2.0 has settled. A facade written for alphaTab 1.9 does not work with 1.10.
 
 `IUiFacade` remains as a deprecated interface that keeps only the members app code calls. The members a facade had to implement are removed. The `AlphaTabApiBase` constructor still takes an `IUiFacade`, but only the facade the shipped `AlphaTabApi` classes and controls pass: any other implementation throws an error. On .NET, `ManagedUiFacade` is internal.
 
 ## What still works
 
-[`api.uiFacade`](/docs/reference/api/uifacade) returns the facade of the platform with the deprecated members:
+[`api.uiFacade`](/docs/reference/api/uifacade), deprecated as well, returns the facade of the platform with the deprecated members:
 
 - `getScrollContainer()`, `getOffset(scrollElement, container)`, `scrollToX(container, offset, speed)`, `scrollToY(container, offset, speed)` and `stopScrolling(container)`, which [custom scroll handlers](/docs/features/interact/custom-scroll-handler) use.
 - `rootContainer`, the same object as [`api.container`](/docs/reference/api/container).
