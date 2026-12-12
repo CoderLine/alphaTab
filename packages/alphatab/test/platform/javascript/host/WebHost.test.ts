@@ -711,7 +711,9 @@ describe('WebHost', () => {
         expect(f.surface.renderScale).toBe(2);
         expect(f.window.mediaQueries[1].media).toBe('(resolution: 2dppx)');
         expect(f.window.mediaQueries[0].listeners.length).toBe(0);
-        // the raster image is requested again, the stale one stays shown
+        // the stale image stays shown until the API object requests the raster image again
+        expect(f.requested).toEqual([]);
+        f.surface.renderSurface.requestVisible();
         expect(f.requested).toEqual(['p0']);
         expect(f.placeholder(0).children.length).toBe(1);
         expect(f.detachedCount).toBe(0);

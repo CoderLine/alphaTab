@@ -10,6 +10,7 @@ import alphaTab.platform.ICanvas
 import alphaTab.platform.TextAlign
 import alphaTab.platform.TextBaseline
 import alphaTab.platform.MeasuredText
+import alphaTab.platform.RenderScaleCanvas
 import android.content.Context
 import android.graphics.*
 
@@ -20,7 +21,7 @@ const val HangingAsPercentOfAscent = 80
 
 val CustomTypeFaces = HashMap<String, Typeface>()
 
-internal class AndroidCanvas : ICanvas {
+internal class AndroidCanvas : RenderScaleCanvas(), ICanvas {
     companion object {
         public fun initialize(context: Context) {
             MusicFont = Typeface.createFromAsset(context.assets, "Bravura.otf")
@@ -79,16 +80,17 @@ internal class AndroidCanvas : ICanvas {
     public override lateinit var settings: Settings
 
     override fun beginRender(width: Double, height: Double) {
+        val scale = if (renderScale > 0.0) renderScale else Environment.highDpiFactor
         val newImage = Bitmap.createBitmap(
-            (width * Environment.highDpiFactor).toInt(),
-            (height * Environment.highDpiFactor).toInt(),
+            (width * scale).toInt(),
+            (height * scale).toInt(),
             Bitmap.Config.ARGB_8888
         )
         newImage.isPremultiplied = true
 
         _surface = newImage
         _canvas = Canvas(_surface!!)
-        _canvas!!.scale(Environment.highDpiFactor.toFloat(), Environment.highDpiFactor.toFloat())
+        _canvas!!.scale(scale.toFloat(), scale.toFloat())
         _path?.close()
 
         textBaseline = TextBaseline.Top

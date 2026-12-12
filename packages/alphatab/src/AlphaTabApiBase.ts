@@ -138,6 +138,7 @@ export class AlphaTabApiBase<TSettings> {
     private _trackIndexLookup: Set<number> | null = null;
     private readonly _beatVisibilityChecker = new BoundsLookupVisibilityChecker();
     private _isDestroyed: boolean = false;
+    private _isRenderScaleChanged: boolean = false;
     private _score: Score | null = null;
     private _tracks: Track[] = [];
     private _actualPlayerMode: PlayerMode = PlayerMode.Disabled;
@@ -407,21 +408,15 @@ export class AlphaTabApiBase<TSettings> {
             this._useWorkerRenderer() ? platform.createWorkerRenderer() : new ScoreRenderer(this.settings)
         );
         surface.requestRenderResult = resultId => this._renderer.renderResult(resultId);
-        surface.renderScaleChanged.on(() => {
-            this._renderer.renderScale = surface.renderScale;
-        });
         surface.renderSurface.lazyLoading = this.settings.core.enableLazyLoading;
 
-        surface.rootResized.on(
-            platform.throttle(() => {
-                if (this._isDestroyed) {
-                    return;
-                }
-                if (surface.rootWidth !== this._renderer.width) {
-                    this.triggerResize();
-                }
-            }, platform.resizeThrottle)
-        );
+        const surfaceChanged = platform.throttle(() => this._onSurfaceChanged(), platform.resizeThrottle);
+        surface.rootResized.on(surfaceChanged);
+        surface.renderScaleChanged.on(() => {
+            this._renderer.renderScale = surface.renderScale;
+            this._isRenderScaleChanged = true;
+            surfaceChanged();
+        });
         const initialResizeEventInfo: ResizeEventArgs = new ResizeEventArgs();
         initialResizeEventInfo.oldWidth = this._renderer.width;
         initialResizeEventInfo.newWidth = surface.rootWidth | 0;
@@ -449,6 +444,31 @@ export class AlphaTabApiBase<TSettings> {
     public readonly state: AlphaTabState;
 
     /**
+     * Lays out again when the root width changed. After a render scale change the visible images are requested
+     * again, or without lazy loading the score is rendered again unless a resize of the same turn does it; a pure
+     * scale change fires no `resize` event.
+     */
+    private _onSurfaceChanged(): void {
+        if (this._isDestroyed) {
+            return;
+        }
+        const isResize = this.surface.rootWidth !== this._renderer.width;
+        if (isResize) {
+            this.triggerResize();
+        }
+        if (!this._isRenderScaleChanged) {
+            return;
+        }
+        this._isRenderScaleChanged = false;
+        const model = this.surface.renderSurface;
+        if (model.lazyLoading) {
+            model.requestVisible();
+        } else if (!isResize && model.isRenderScaleSensitive && this.score) {
+            this.render();
+        }
+    }
+
+    /**
      * Applies the results of the renderer to the surface on the UI thread, in the order the renderer produced them.
      * The handlers come before any other handler of the renderer events.
      */
@@ -460,6 +480,9 @@ export class AlphaTabApiBase<TSettings> {
             this._onUi(() => {
                 this._startTime = Date.now();
                 model.lazyLoading = this.settings.core.enableLazyLoading;
+                model.isRenderScaleSensitive = Environment.getRenderEngineFactory(
+                    this.settings.core.engine
+                ).isRenderScaleSensitive;
                 model.beginLayout(sessionId);
                 this._onRenderStarted(resize);
             });

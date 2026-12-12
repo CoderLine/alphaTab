@@ -444,7 +444,7 @@ describe('BoundsLookupWireWriter', () => {
         };
 
         const objects = new ScoreRenderer(settings);
-        send({ cmd: 'alphaTab.initialize', settings: JsonConverter.settingsToJsObject(settings) });
+        send({ cmd: 'alphaTab.initialize', settings: JsonConverter.settingsToJsObject(settings), renderScale: 0 });
         send({ cmd: 'alphaTab.setWidth', width: 1300 });
         send({
             cmd: 'alphaTab.renderScore',

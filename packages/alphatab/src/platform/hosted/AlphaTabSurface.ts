@@ -87,7 +87,8 @@ export class AlphaTabSurface {
     public readonly viewportResized: EventEmitter = new EventEmitter();
 
     /**
-     * Fired when an attach changed {@link renderScale}, before images are requested at the new scale.
+     * Fired when an attach changed {@link renderScale}. The shown images are stale from then on and are not
+     * requested again by the surface.
      */
     public readonly renderScaleChanged: EventEmitter = new EventEmitter();
 
@@ -231,8 +232,8 @@ export class AlphaTabSurface {
         this.cursors.setCoordinateScale(coordinateScale);
         if (renderScale !== this._renderScale) {
             this._renderScale = renderScale;
-            this.renderScaleChanged.trigger();
             this.renderSurface.setRenderScale(renderScale);
+            this.renderScaleChanged.trigger();
         }
         this.viewportChanged();
     }

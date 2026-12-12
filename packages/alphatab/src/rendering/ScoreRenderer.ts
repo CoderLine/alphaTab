@@ -10,6 +10,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
+import { RenderScaleCanvas } from '@coderline/alphatab/platform/RenderScaleCanvas';
 import { Profiler } from '@coderline/alphatab/profiling/Profiler';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { ScoreLayout } from '@coderline/alphatab/rendering/layout/ScoreLayout';
@@ -58,11 +59,25 @@ export class ScoreRenderer implements IScoreRenderer {
      */
     public renderSessionId: number = 0;
 
+    private _renderScale: number = 0;
+    private _layoutRenderScale: number = 0;
+
     /**
-     * The raster density the results are stamped with.
+     * The raster density of the built-in raster canvases, which the results are stamped with. Without a set
+     * density (0) it is `Environment.highDpiFactor`.
      * @internal
      */
-    public renderScale: number = 1;
+    public get renderScale(): number {
+        return this._renderScale > 0 ? this._renderScale : Environment.highDpiFactor;
+    }
+
+    /**
+     * @internal
+     */
+    public set renderScale(value: number) {
+        this._renderScale = value;
+        this._applyRenderScale();
+    }
 
     /**
      * Initializes a new instance of the {@link ScoreRenderer} class.
@@ -90,9 +105,17 @@ export class ScoreRenderer implements IScoreRenderer {
             this.canvas?.destroy();
             this.canvas = Environment.getRenderEngineFactory(this.settings.core.engine).createCanvas();
             this._currentRenderEngine = this.settings.core.engine;
+            this._applyRenderScale();
             return true;
         }
         return false;
+    }
+
+    private _applyRenderScale(): void {
+        const canvas: unknown = this.canvas;
+        if (canvas instanceof RenderScaleCanvas) {
+            canvas.renderScale = this._renderScale;
+        }
     }
 
     private _recreateLayout(): boolean {
@@ -229,7 +252,11 @@ export class ScoreRenderer implements IScoreRenderer {
             Profiler.begin('resize.layoutResize');
             this.layout!.resize();
             Profiler.end('resize.layoutResize');
+            this._layoutRenderScale = this.renderScale;
             finished = true;
+        } else if (!this.settings.core.enableLazyLoading && this._layoutRenderScale !== this.renderScale) {
+            Logger.debug('Rendering', 'Starting full rerendering due to a render scale change without lazy loading');
+            finished = this._renderProfiled();
         } else {
             Logger.debug('Rendering', 'Current layout does not support dynamic resizing, nothing was done');
         }
@@ -246,6 +273,7 @@ export class ScoreRenderer implements IScoreRenderer {
         this.layout!.layoutAndRender(renderHints);
         Profiler.end('render.layoutAndRender');
         this._renderedTracks = this.tracks;
+        this._layoutRenderScale = this.renderScale;
     }
 
     private _notifyRenderFinished() {

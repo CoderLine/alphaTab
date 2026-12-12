@@ -122,6 +122,13 @@ export class RenderEngineFactory {
     public readonly supportsWorkers: boolean;
     public readonly createCanvas: () => ICanvas;
 
+    /**
+     * Whether the images of the engine depend on the render scale, so a change of the device scale renders them
+     * again.
+     * @internal
+     */
+    public isRenderScaleSensitive: boolean = true;
+
     public constructor(supportsWorkers: boolean, canvas: () => ICanvas) {
         this.supportsWorkers = supportsWorkers;
         this.createCanvas = canvas;
@@ -403,13 +410,12 @@ export class Environment {
 
     private static _createDefaultRenderEngines(): Map<string, RenderEngineFactory> {
         const renderEngines = new Map<string, RenderEngineFactory>();
-        renderEngines.set(
-            'svg',
-            new RenderEngineFactory(true, () => {
-                return new CssFontSvgCanvas();
-            })
-        );
-        renderEngines.set('default', renderEngines.get('svg')!);
+        const svg = new RenderEngineFactory(true, () => {
+            return new CssFontSvgCanvas();
+        });
+        svg.isRenderScaleSensitive = false;
+        renderEngines.set('svg', svg);
+        renderEngines.set('default', svg);
 
         renderEngines.set(
             'skia',

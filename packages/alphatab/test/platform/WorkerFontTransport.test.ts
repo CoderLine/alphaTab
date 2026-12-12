@@ -159,7 +159,7 @@ describe('WorkerFontTransportTests', () => {
             new AlphaTabWebWorker(scope);
             const send = (message: unknown) => handler!({ data: message } as MessageEvent<IAlphaTabWorkerMessage>);
 
-            send({ cmd: 'alphaTab.initialize', settings: JsonConverter.settingsToJsObject(settings) });
+            send({ cmd: 'alphaTab.initialize', settings: JsonConverter.settingsToJsObject(settings), renderScale: 0 });
             send({ cmd: 'alphaTab.setWidth', width: 800 });
             const fonts: WorkerFontFace[] = [
                 { family: 'Gate Font', source: new ArrayBuffer(4), descriptors: { weight: 'bold' } }

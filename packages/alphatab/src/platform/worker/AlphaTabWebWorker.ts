@@ -68,6 +68,7 @@ export class AlphaTabWebWorker {
                 SettingsSerializer.read(settings, new MapObjectReader(data.settings));
                 Logger.logLevel = settings.core.logLevel;
                 this._renderer = new ScoreRenderer(settings);
+                this._renderer.renderScale = data.renderScale;
                 /*@target web*/
                 this._installBoundsWire();
                 this._renderer.partialRenderFinished.on(result => {

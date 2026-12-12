@@ -133,6 +133,7 @@ export class RenderSurfaceModel {
     private _sessionId: number = 0;
     private _coordinateScale: number = 1;
     private _renderScale: number = 1;
+    private _isRescalePending: boolean = false;
     private _totalWidth: number = 0;
     private _totalHeight: number = 0;
     private _overflowX: number = 0;
@@ -336,17 +337,23 @@ export class RenderSurfaceModel {
     }
 
     /**
-     * Sets the raster density of current images. Shown images become stale and visible placeholders are requested
-     * again; the stale images stay until their replacements arrive.
+     * Sets the raster density of current images. Shown images become stale and stay until their replacements
+     * arrive. Images whose only outdated part is the render scale are requested again by the next
+     * {@link requestVisible}, not by visibility changes or discarded results before it.
      */
     public setRenderScale(scale: number): void {
         if (scale === this._renderScale) {
             return;
         }
         this._renderScale = scale;
-        if (!this.isRenderScaleSensitive) {
-            return;
-        }
+        this._isRescalePending = true;
+    }
+
+    /**
+     * Requests the image of every visible placeholder whose image is missing or stale and not yet requested.
+     */
+    public requestVisible(): void {
+        this._isRescalePending = false;
         for (let i = 0; i < this._placeholders.length; i++) {
             this._ensureCurrent(i, this._placeholders[i]);
         }
@@ -400,7 +407,8 @@ export class RenderSurfaceModel {
 
     /**
      * Takes the rendered image of a placeholder (`partialRenderFinished`). Results of other sessions, unknown
-     * placeholders or an outdated render scale are discarded; an outdated scale is requested again while visible.
+     * placeholders or an outdated render scale are discarded; an outdated scale is requested again while visible
+     * (see {@link setRenderScale}).
      * A result for a placeholder that is no longer visible is retained while the retention budget allows it.
      */
     public fill(result: RenderFinishedEventArgs, sessionId: number, renderScale: number): void {
@@ -554,7 +562,8 @@ export class RenderSurfaceModel {
             this._notify(RenderSurfaceChange.Restored, index);
             this._reapplyHighlights(index);
         }
-        if (!this._isCurrent(p) && !p.isRequested) {
+        const isRescaleDeferred = this._isRescalePending && p.image !== null && p.imageResultId === p.resultId;
+        if (!this._isCurrent(p) && !p.isRequested && !isRescaleDeferred) {
             p.isRequested = true;
             this.requestRender(p.resultId);
         }

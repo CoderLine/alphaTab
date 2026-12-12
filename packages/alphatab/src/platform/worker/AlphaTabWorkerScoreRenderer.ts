@@ -36,7 +36,7 @@ export class AlphaTabWorkerScoreRenderer implements IScoreRenderer {
     private _width: number = 0;
     private _isResizeInFlight: boolean = false;
     private _isResizePending: boolean = false;
-    private _renderScale: number = 1;
+    private _renderScale: number;
 
     /**
      * The scores sent to the worker, by the id sent along. The worker handles messages in order,
@@ -60,11 +60,16 @@ export class AlphaTabWorkerScoreRenderer implements IScoreRenderer {
      */
     private _sentFontData: Set<object> = new Set<object>();
 
-    public constructor(settings: Settings, worker: IAlphaTabRenderingWorker) {
+    /**
+     * @param renderScale The initial {@link renderScale}; 0 renders at `Environment.highDpiFactor` of the worker.
+     */
+    public constructor(settings: Settings, worker: IAlphaTabRenderingWorker, renderScale: number = 0) {
         this._worker = worker;
+        this._renderScale = renderScale;
         this._worker.postMessage({
             cmd: 'alphaTab.initialize',
-            settings: this._serializeSettingsForWorker(settings)
+            settings: this._serializeSettingsForWorker(settings),
+            renderScale: renderScale
         });
         this._worker.addEventListener('message', e => this._handleWorkerMessage(e));
     }

@@ -353,14 +353,19 @@ describe('RenderSurfaceModelTests', () => {
 
         // the shown image stays until its replacement arrives; b is still requested
         const model = f.surface.renderSurface;
-        expect(f.requested.join(',')).toBe('a,b,a');
+        expect(f.requested.join(',')).toBe('a,b');
         expect(model.imageAt(0)).toBe('image-a');
         expect(model.isImageStale(0)).toBe(true);
         expect(f.images.released.join(',')).toBe('');
 
+        // a visibility change does not request the rescaled image, a placeholder without image is requested
+        f.scrollTo(0, 0);
         model.fill(SurfaceFixture.rendered('b'), model.sessionId, 2);
         expect(f.discarded.join(',')).toBe('b');
-        expect(f.requested.join(',')).toBe('a,b,a,b');
+        expect(f.requested.join(',')).toBe('a,b,b');
+
+        model.requestVisible();
+        expect(f.requested.join(',')).toBe('a,b,b,a');
 
         model.fill(SurfaceFixture.rendered('a'), model.sessionId, 3);
         model.fill(SurfaceFixture.rendered('b'), model.sessionId, 3);

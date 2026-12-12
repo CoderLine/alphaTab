@@ -11,7 +11,7 @@ export type IAlphaTabWorkerMessage =
     // main -> worker
     // settings: Map trees, plain-object trees (PlainObjectWriter) on web
     // score: a Map tree, on web a MessagePack Uint8Array (WorkerScoreEncoding) sent in the transfer list
-    | { cmd: 'alphaTab.initialize'; settings: unknown }
+    | { cmd: 'alphaTab.initialize'; settings: unknown; renderScale: number }
     | { cmd: 'alphaTab.updateSettings'; settings: unknown }
     | { cmd: 'alphaTab.render'; renderHints: RenderHints | undefined }
     | { cmd: 'alphaTab.resizeRender' }
