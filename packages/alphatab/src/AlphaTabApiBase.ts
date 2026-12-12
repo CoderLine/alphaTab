@@ -52,6 +52,7 @@ import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
+import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
@@ -102,39 +103,6 @@ import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayer
 interface SelectionInfo {
     beat: Beat;
     bounds?: BeatBounds;
-}
-
-/**
- * Holds information about the highlights shown for the playback range.
- * @public
- * @record
- */
-export interface PlaybackHighlightChangeEventArgs {
-    /**
-     * The beat where the selection starts. undefined if there is no selection.
-     */
-    startBeat?: Beat;
-
-    /**
-     * The bounds of the start beat to determine its location and size.
-     */
-    startBeatBounds?: BeatBounds;
-
-    /**
-     * The beat where the selection ends. undefined if there is no selection.
-     */
-    endBeat?: Beat;
-
-    /**
-     * The bounds of the end beat to determine its location and size.
-     */
-    endBeatBounds?: BeatBounds;
-
-    /**
-     * A list of the individual rectangular areas where highlight blocks are placed.
-     * If a selection spans multiple lines this array will hold all items.
-     */
-    highlightBlocks?: Bounds[];
 }
 
 /**
