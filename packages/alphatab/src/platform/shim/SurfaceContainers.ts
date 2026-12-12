@@ -311,6 +311,7 @@ export class SurfaceMouseEventArgs implements IMouseEventArgs {
 /**
  * A mouse event of a container raised for a pointer event of the surface. It listens to the surface only while it
  * has listeners itself, so the mouse events cost nothing until someone subscribes.
+ * @partial
  * @internal
  */
 export class SurfaceMouseEmitter implements IEventEmitterOfT<IMouseEventArgs> {

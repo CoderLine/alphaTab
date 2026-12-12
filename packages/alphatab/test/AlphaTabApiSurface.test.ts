@@ -335,7 +335,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         renderer.layout('b', 1, 200);
         renderer.finishLayout(1);
 
-        expect(log).toEqual([]);
+        expect(log.length).toBe(0);
         expect(model.count).toBe(0);
         expect(platform.uiThread.pending).toBe(4);
 
@@ -556,7 +556,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(renderer.renders).toBe(renders);
         platform.throttled.runAll();
         expect(renderer.renders).toBe(renders + 1);
-        expect(renderer.requested).toEqual([]);
+        expect(renderer.requested.length).toBe(0);
         expect(resizes).toBe(0);
 
         api.destroy();

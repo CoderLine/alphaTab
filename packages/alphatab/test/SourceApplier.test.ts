@@ -30,7 +30,7 @@ class ApplierFixture {
         this.settings = settings;
         this.facade.dispatcher = new ManualDispatcher();
         this.api = TestUiFacade.createTestApi(this.facade, settings);
-        this.applier = new SourceApplier(this.api);
+        this.applier = new SourceApplier<unknown>(this.api);
         this.api.scoreLoaded.on(_ => {
             this.scoresLoaded++;
         });

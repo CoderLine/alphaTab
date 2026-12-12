@@ -144,10 +144,14 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
 
     public release(_image: unknown): void {}
 
-    private readonly _onDetached: () => void = () => {
-        this.detachedCalls++;
-        this._detached();
-    };
+    private readonly _onDetached: () => void;
+
+    public constructor() {
+        this._onDetached = () => {
+            this.detachedCalls++;
+            this._detached();
+        };
+    }
 
     private _detached(): void {
         const unsubscribe = this._unsubscribe;

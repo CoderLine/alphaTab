@@ -345,6 +345,7 @@ export class AlphaTabApiBase<TSettings> {
      * @param settings The UI settings object to use for loading the settings.
      */
     public constructor(uiFacade: IUiFacade<TSettings>, settings: TSettings) {
+        this._resizeOnceVisible = () => this._onVisibleForResize();
         if (!(uiFacade instanceof PlatformBindingBase)) {
             throw new AlphaTabError(
                 AlphaTabErrorType.General,
@@ -1085,12 +1086,14 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * The one pending wait of {@link triggerResize} for the surface to become visible.
      */
-    private readonly _resizeOnceVisible: () => void = () => {
+    private readonly _resizeOnceVisible: () => void;
+
+    private _onVisibleForResize(): void {
         if (this.surface.rootWidth !== this._renderer.width) {
             Logger.debug('Rendering', 'AlphaTab container became visible, doing autosizing');
             this.triggerResize();
         }
-    };
+    }
 
     /**
      * Tells alphaTab to render the given alphaTex.
@@ -2951,24 +2954,24 @@ export class AlphaTabApiBase<TSettings> {
                 break;
             case ScrollMode.Continuous:
                 if (isVertical) {
-                    this._defaultScrollHandler = new VerticalContinuousScrollHandler(this);
+                    this._defaultScrollHandler = new VerticalContinuousScrollHandler<TSettings>(this);
                 } else {
-                    this._defaultScrollHandler = new HorizontalContinuousScrollHandler(this);
+                    this._defaultScrollHandler = new HorizontalContinuousScrollHandler<TSettings>(this);
                 }
                 break;
             case ScrollMode.OffScreen:
                 if (isVertical) {
-                    this._defaultScrollHandler = new VerticalOffScreenScrollHandler(this);
+                    this._defaultScrollHandler = new VerticalOffScreenScrollHandler<TSettings>(this);
                 } else {
-                    this._defaultScrollHandler = new HorizontalOffScreenScrollHandler(this);
+                    this._defaultScrollHandler = new HorizontalOffScreenScrollHandler<TSettings>(this);
                 }
                 break;
 
             case ScrollMode.Smooth:
                 if (isVertical) {
-                    this._defaultScrollHandler = new VerticalSmoothScrollHandler(this);
+                    this._defaultScrollHandler = new VerticalSmoothScrollHandler<TSettings>(this);
                 } else {
-                    this._defaultScrollHandler = new HorizontalSmoothScrollHandler(this);
+                    this._defaultScrollHandler = new HorizontalSmoothScrollHandler<TSettings>(this);
                 }
                 break;
         }
