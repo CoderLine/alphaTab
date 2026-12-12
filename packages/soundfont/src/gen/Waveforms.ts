@@ -1,4 +1,4 @@
-import type { WaveShape, WaveSpec } from 'src/manifest/Model';
+import type { WaveShape, WaveSpec, WaveStack } from 'src/manifest/Model';
 
 /** A generated wave with the pitch and loop that follow from its integer period. */
 export interface GeneratedWave {
@@ -8,7 +8,10 @@ export interface GeneratedWave {
     /** `shdr.chPitchCorrection`: cents to add so the wave plays at `rootKey`. */
     pitchCorrection: number;
     loop: { start: number; end: number } | null;
+    /** Partials of the base voice. */
     harmonics: number;
+    /** Realised detune of each stack voice in cents, in `WaveSpec.stack.voices` order; empty without a stack. */
+    voiceCents: Array<number>;
 }
 
 /** Frames before and after the loop: SF2 §7.10 asks for at least 8 valid points around it. */
@@ -46,6 +49,9 @@ function partial(shape: WaveShape, h: number, duty: number): number {
  * The result is scaled to `peak` of full scale.
  */
 export function generateWave(spec: WaveSpec, sampleRate: number): GeneratedWave {
+    if (spec.stack !== undefined) {
+        return generateStack(spec, spec.stack, sampleRate);
+    }
     const target = keyToHz(spec.rootKey);
     let cycles = 1;
     while (Math.round((cycles * sampleRate) / target) < MinLoopFrames) {
@@ -57,8 +63,7 @@ export function generateWave(spec: WaveSpec, sampleRate: number): GeneratedWave 
     const rootKey = Math.round(exactKey);
     const pitchCorrection = Math.round((rootKey - exactKey) * 100);
 
-    const ratio = Math.pow(2, (spec.maxKey - spec.rootKey) / 12);
-    const limitHz = Math.min(0.45 * sampleRate, AudibleLimitHz / Math.max(ratio, 1));
+    const limitHz = partialLimitHz(spec, sampleRate);
     const harmonics = Math.max(1, Math.floor(limitHz / actualHz));
     const duty = spec.duty ?? 0.25;
 
@@ -94,6 +99,103 @@ export function generateWave(spec: WaveSpec, sampleRate: number): GeneratedWave 
         rootKey,
         pitchCorrection,
         loop: looped ? { start: LoopMargin, end: LoopMargin + period } : null,
-        harmonics
+        harmonics,
+        voiceCents: []
+    };
+}
+
+function partialLimitHz(spec: WaveSpec, sampleRate: number): number {
+    const ratio = Math.pow(2, (spec.maxKey - spec.rootKey) / 12);
+    return Math.min(0.45 * sampleRate, AudibleLimitHz / Math.max(ratio, 1));
+}
+
+function rootOf(cycles: number, frames: number, sampleRate: number): { rootKey: number; pitchCorrection: number } {
+    const exactKey = 69 + 12 * Math.log2((cycles * sampleRate) / frames / 440);
+    const rootKey = Math.round(exactKey);
+    return { rootKey, pitchCorrection: Math.round((rootKey - exactKey) * 100) };
+}
+
+function scaleToPcm(signal: Float64Array, peak: number): Int16Array {
+    let max = 0;
+    for (let n = 0; n < signal.length; n++) {
+        max = Math.max(max, Math.abs(signal[n]));
+    }
+    const scale = (32767 * peak) / (max || 1);
+    const pcm = new Int16Array(signal.length);
+    for (let n = 0; n < signal.length; n++) {
+        pcm[n] = Math.round(signal[n] * scale);
+    }
+    return pcm;
+}
+
+/**
+ * A detuned stack as one loop of `L` frames: voice `i` runs `k_i` whole cycles per loop, so its
+ * partial `h` sits exactly on bin `h * k_i` of an `L`-point period and is read from one sine/cosine
+ * table without phase drift. Partials follow the band limit of `generateWave` per voice.
+ */
+function generateStack(spec: WaveSpec, stack: WaveStack, sampleRate: number): GeneratedWave {
+    if (spec.seconds !== undefined) {
+        throw new Error('a wave stack is always looped; omit seconds');
+    }
+    const period = Math.round(stack.loopSeconds * sampleRate);
+    const baseCycles = Math.max(1, Math.round((period * keyToHz(spec.rootKey)) / sampleRate));
+    const voices = [
+        { shape: spec.shape, duty: spec.duty, cycles: baseCycles, level: 1, phase: 0 },
+        ...stack.voices.map(v => {
+            let cycles = Math.round(baseCycles * Math.pow(2, v.cents / 1200));
+            if (v.cents !== 0 && cycles === baseCycles) {
+                cycles += Math.sign(v.cents);
+            }
+            return {
+                shape: v.shape,
+                duty: v.duty,
+                cycles: Math.max(1, cycles),
+                level: v.level ?? 1,
+                phase: v.phase ?? 0
+            };
+        })
+    ];
+    const limitHz = partialLimitHz(spec, sampleRate);
+    const sin = new Float64Array(period);
+    const cos = new Float64Array(period);
+    for (let i = 0; i < period; i++) {
+        sin[i] = Math.sin((2 * Math.PI * i) / period);
+        cos[i] = Math.cos((2 * Math.PI * i) / period);
+    }
+    const frames = period + 2 * LoopMargin;
+    const signal = new Float64Array(frames);
+    let baseHarmonics = 0;
+    for (const v of voices) {
+        const hz = (v.cycles * sampleRate) / period;
+        const harmonics = Math.max(1, Math.floor(limitHz / hz));
+        baseHarmonics = baseHarmonics || harmonics;
+        for (let h = 1; h <= harmonics; h++) {
+            const a = partial(v.shape, h, v.duty ?? 0.25) * v.level;
+            if (a === 0) {
+                continue;
+            }
+            const bin = h * v.cycles;
+            const phi = 2 * Math.PI * h * v.phase;
+            const s = a * Math.cos(phi);
+            const c = a * Math.sin(phi);
+            let idx = (((-bin * LoopMargin) % period) + period) % period;
+            for (let n = 0; n < frames; n++) {
+                signal[n] += s * sin[idx] + c * cos[idx];
+                idx += bin;
+                if (idx >= period) {
+                    idx -= period;
+                }
+            }
+        }
+    }
+    const { rootKey, pitchCorrection } = rootOf(baseCycles, period, sampleRate);
+    return {
+        pcm: scaleToPcm(signal, spec.peak ?? 0.9),
+        sampleRate,
+        rootKey,
+        pitchCorrection,
+        loop: { start: LoopMargin, end: LoopMargin + period },
+        harmonics: baseHarmonics,
+        voiceCents: voices.slice(1).map(v => Number((1200 * Math.log2(v.cycles / baseCycles)).toFixed(2)))
     };
 }

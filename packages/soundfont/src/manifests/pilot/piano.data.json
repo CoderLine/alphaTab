@@ -1,0 +1,1041 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v11.flac": "7548f8f0534fefc3ddb101993ba9ed70fad4e3c30adcdeae994068ebf78f28e8",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v15.flac": "666224330c8cd33be5bd19a176f92f9a90c97e30839dda9416e467877683a531",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A0v5.flac": "4b51dcd8e2573994744404235e64db98934a6f2543096bb469790321cfb8bbd9",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v11.flac": "5ae02b27ff67c4bcf156e068ef810426b40641c7e553a37c58937f86aeb3c069",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v15.flac": "cb7252caf4e3ecff1914504252585b41583569a5d72a70a49bfd82e4c547a10b",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A1v5.flac": "a1986ba0c45258f80b6014e4341def170f283b28a4905e10518c763254a9478f",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v11.flac": "753b226c3e81f4ef07afccccc323b238c2d72ae80d53d4e128525e2fad81d527",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v15.flac": "68e97d1f9eac5c870af9ef739703dc2d0b04df63f50e58b5a5c7d83947655465",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A2v5.flac": "b38348a7084e2842f6b5441f525877713031a85228c743bc5b55e6a28cadfc63",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v11.flac": "8f8f468a1c7825a98c279b131ea41f4444462b78c0757868f2d86f7b4c085de8",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v15.flac": "a6c94c76909716991b8aa40de975ad42908fbc0d009a76957158ad7e10e81964",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A3v5.flac": "5956e4b731456ad34443a7c8db99c0bbd742df7fe625b0e123f5dd008817f24c",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v11.flac": "2bf49b0d725034cfde6d1d1541d7b0f0310f7c33566974330ab964f0a5e49108",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v15.flac": "95d59b3f3b83066edf82bf9a882bc6c6684acdb30eb1ffe05ac90919ae60fe3e",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A4v5.flac": "1439c8af22d91f9ae76447aee6a5be11155299e3edad7ed143b5118f29c86e24",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v11.flac": "73e4b1fe1df0f1ea46b72fd7070fc01849de37a96552b68105154112de1faac0",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v15.flac": "1c50efcc77c254ddedfed82179f694a131c4bd0fda808310cceb21d1cb67c362",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A5v5.flac": "95a3c9d6bec09f30a814440a71e17755b65b0eb2ea4536b99693d1461db0e899",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v11.flac": "47ab9b0aafc9376654bc9002dc56320bbd8d70c07da9940af7137ab613130aa1",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v15.flac": "e834413ce277e809d6f531b8a315bc75f0d6bbd318b7e166970e688e3621addc",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A6v5.flac": "f3bb1202c924ac0c06d6208e4bf4228ea43f217ed0eabe8022f041526baf9ebe",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v11.flac": "99d0492afc3818bede6736386176eae2be2dddfbd7868f405d68f8420e27e504",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v15.flac": "5934d6f2a373ea26407939a1eb039efec2e31c07a6c79b9033ba7ea903fdd19f",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/A7v5.flac": "d2180f82dbab5944a7d2fa8c5698dc80087f1603fa2c7c37964c132a83b446b5",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v11.flac": "27e9ac256d3e389cf9ff367f1688c991559aae6f619785ac0f1a97a886a7b5a9",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v15.flac": "687db3ed5c96515f2845882f939ac33521acc9fd002fd417dd29df528498c91b",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C1v5.flac": "437ef6f1e8c35f062610b063cbcdf394180d344ce510d936a915f57a6fe4e19f",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v11.flac": "e5d2898eb48f7a453c06cbd97b24d2b8ce45019056b1b81ec87393aabbd17a17",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v15.flac": "47644732fa9cc745a02b57181a77116705079351f293e95c6cb8d066366ce25d",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C2v5.flac": "bb79dafec30facfec6dcbc24cab2b933af647fbf65d9a9216aaf7842e43daa6a",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v11.flac": "375af54b94d04d3890b286e71e43e5f38fc0ac7c6d8c614d212fa9d5724fc64a",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v15.flac": "6e2ca87d80efd57e4d9bc51e5ca4e333ecc6df86d26aacb4f20f30e2ce983c00",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C3v5.flac": "739ff6e06c830e0a252708bcca21d143babeb0cf1480ce4ebc58fa8ea67719ef",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v11.flac": "c76b4ce8cee0774abf8dc20a512b434093bf4000ce127337ab12e285c062be7a",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v15.flac": "da6cbd67e1f46aac037e4de1432326e0f4fec6b9e5d4a46037c1278e23ad61c3",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v5.flac": "2c0c641a32b4d0958c9b1e3a4049dad2c1aea01aa74844d5061ab59033ddc171",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v11.flac": "c1b19a5b7d6abdd65bed50584c8db20f382404dd93448c5f5e4fc2e79af6e73d",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v15.flac": "81b8e973199cf904390a912097aefc1c4818b7a101301bcc3148a3ad6ad015e2",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C5v5.flac": "89bc53b493aee1cacddd60d17057f811e10297b5a67203d302979102592ad25a",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v11.flac": "b0ec0c00e5563bcfa164a791c54bc15317267ccf6dd927e0f09cf7bc500b3450",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v15.flac": "84448c010442791f6cf2293c939aedf65ba0f3cfdb1e5e216d3fe3fb3289927c",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C6v5.flac": "2b9646f3956b7e9d50baf573fb5b45b64fee2e5ff6ec56bd9aa40cde914066bf",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v11.flac": "21c1aecc66fe785484fb9ffc91c85bf7068a82f1a21988ef4a2084d7d7371fba",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v15.flac": "b1e552bd9c032745f77bf89f8bde789eb99bdcd87a6f7852b31aa09238b451fa",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C7v5.flac": "ca222f236806a564b17f199843e7befb176a8a2c0194dcfc86153bee9adbb6c7",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v11.flac": "9073e161075954643214c07cf9b1ae0330981f0a453519026feb9d48fb98a66f",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v15.flac": "254ec33f3121e97c3e95b2b192611a7c3e2725b20700d7b041a35437b7548968",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C8v5.flac": "cd89fbbd6b4a3c71d5e84eeb3203a23b0b6643c1f500945e70557a5e96a203d0",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v11.flac": "4e243781026c7dc5de0c65dff0b9c6c8b5bb9cc56ab35a20faac623908593bb7",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v15.flac": "e0ed15d13112fecc57090cf15c02efd97094922d1401f7bb95df304920c33d43",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%231v5.flac": "d11f4f7010acdf403f48bd02aee092293c3daba7a2833bae460a75c9b76ea7e0",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v11.flac": "e23d96d7a2dffca93ad6446464f914e3f5de9b8628c755ee721d6f9a602c3e4c",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v15.flac": "6f4cd48f3c9ed37830cdb750bf0b6218a9c0c22d0b7e5d75ece4b40e9585c8b5",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%232v5.flac": "4ce2134deda2ee09aecfa04705310cd05113b0cfbae131e2c23727cdbb34ec1d",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v11.flac": "06c0d99fef5b2504bc1c8aa987889f4816087f69681466ed727225f223976de1",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v15.flac": "b37f56d740414320952c5ff301825d41c35381a6ba53ead0212323d8351cff05",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%233v5.flac": "2fef32f190a83ebd8d5dac184beeffbdc7f21a3b1b562e557db266e725dd60d1",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v11.flac": "1f68a1dcb3432166d66c65746c6decfca49b9ea994800b9961410bfa8b62fbbd",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v15.flac": "274b83e553143c82c84462574ca42b4014433e52b34a6e938d4dff9a32425b8e",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%234v5.flac": "fa9f6c69388ae6a3ddd690c0d9a4c81ef0f463911d87c5e8c3e401ea026e044a",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v11.flac": "8bb6900509476d8bd78180a325da1d18fb97ad8784fcf80e1c1360aeea8a17ea",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v15.flac": "3e63f6170545ba4fe4ffe232a74875b24297fb14b48508a0ac882a3557007826",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%235v5.flac": "068b7e54ff00df5f7dcf6f21da6e03b07b1931859272f23b4e6de01d81a2b95d",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v11.flac": "334cbb8f7568bfac4c7c478b9fad0f57f6f105a4778a7c5ab201731f17d625ee",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v15.flac": "588c9f060f2a4a4601a4ed4ff10d532c300acbc7eac1df026b01c916982757d5",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%236v5.flac": "feac0ed06c59a73fdcd0bd8b480330df94134b735a5651e645cdd8ab482f2c30",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v11.flac": "9adb91dda46a347a3143fa4f45292b4dfaf51ddecd2897749f069a6985f2a9d3",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v15.flac": "45cc7a1d90e046aac8bef2aa7f22a5ef16678b4dd3be09628e9d329420648fb0",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/D%237v5.flac": "f7b49b99ae72b26d100174efa707736597dcc1c474673924297a090bf1ce8f93",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v11.flac": "87747f9e8c6237e362ba33aa373c438f4b5a3498e44c622f64cb90d1e852a020",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v15.flac": "91d2181ccccd9a1e2f88f2782637622e110596f93811dbb9baa7b68808ab49f1",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%231v5.flac": "1a2b1ed554467a4efc9894784f5296deb34d422d8b2a2a36ad2eaeb779f0152b",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v11.flac": "d3b561e4cd3c51765f99cc38c37c75b37d81b449a6e8268b26f7d4e2133a43a7",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v15.flac": "0fbbb9ffd32e9cd6816a1327c3f75cff5349e8f0cae6e2bcaecbd967188e3700",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%232v5.flac": "9a1dcad208ada9743e0b31398bce0269d238e6658fa2bbcceb81f0564a86d3bc",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v11.flac": "cd4572ff911020359d51125562e160dbd6b749a1321440394387e8d667204804",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v15.flac": "94c0f3bb660529a73cf060b41b74b8a69d8d52afae81c66b7523f74512a87200",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%233v5.flac": "aa64b3c1bcbaff4bc6e0246038ffc7fa8bb047dc9d5bdf6f66746f7d03a487eb",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v11.flac": "fa5cb25f1c8444eed4c8fc8d06df199a58adb5300936cb974b57f29276b0bdbd",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v15.flac": "074bf6b3e46dd1c237410456a1712bff4814293457054db41acc78029cfdfac7",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%234v5.flac": "bcb9fed0973442b2ec681d06a3690676608e2b225e0a17a95cb8782ff0b0f0ff",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v11.flac": "6e86300405fd9357b57b1643ef817acb88c28083ff50046da3aabc83d44b9223",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v15.flac": "2084719dfc246f012462c2a6876843fd64898a85f2c1278e169c1a8b9fcbc7ef",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%235v5.flac": "2213a775a32eab348bf539be74c4ef9f8e89537315e60b51156c41208bc01754",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v11.flac": "b1f0f1f0b944006cb98f200e89773fa3dc4544cbf6633044c2fca79806c66210",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v15.flac": "218ee9d81c7f16f8e42965f46bec84e49fb7a65767c7dbd686547c2f23f1e63d",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%236v5.flac": "bdcf329fd64a40d7e6033cf2b82f97c25c439d495fc7415d9e26156e534dd28d",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v11.flac": "04817dc6943fde733d839068d2ad8267f1d4abbdb0f9e85deecd22c9b2425df7",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v15.flac": "9c5df08db6d334dc9b94be9f390842df8852a60ead5d84145a59d34b449bc50a",
+        "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/F%237v5.flac": "40319a1482e2b0132edb2fa0e82d281e78cff59ddaf254032a281d2e87f7e5d2"
+    },
+    "masters": {
+        "salamander-small/A0v11.wav": {
+            "start": 105,
+            "loop": {
+                "start": 158174,
+                "end": 167558,
+                "error": 0.05413
+            },
+            "length": 167574
+        },
+        "salamander-small/A1v11.wav": {
+            "start": 138,
+            "loop": {
+                "start": 157992,
+                "end": 165853,
+                "error": 0.06838
+            },
+            "length": 165869
+        },
+        "salamander-small/A2v11.wav": {
+            "start": 203,
+            "loop": {
+                "start": 157593,
+                "end": 165457,
+                "error": 0.02507
+            },
+            "length": 165473
+        },
+        "salamander-small/A3v11.wav": {
+            "start": 287,
+            "loop": {
+                "start": 126658,
+                "end": 135162,
+                "error": 0.02536
+            },
+            "length": 135178
+        },
+        "salamander-small/A4v11.wav": {
+            "start": 262,
+            "loop": {
+                "start": 79071,
+                "end": 93782,
+                "error": 0.07689
+            },
+            "length": 93798
+        },
+        "salamander-small/A5v11.wav": {
+            "start": 342,
+            "loop": {
+                "start": 52471,
+                "end": 68694,
+                "error": 0.00337
+            },
+            "length": 68710
+        },
+        "salamander-small/A6v11.wav": {
+            "start": 564,
+            "loop": {
+                "start": 42792,
+                "end": 53690,
+                "error": 0.01798
+            },
+            "length": 53706
+        },
+        "salamander-small/A7v11.wav": {
+            "start": 575,
+            "loop": {
+                "start": 41177,
+                "end": 52815,
+                "error": 0.0382
+            },
+            "length": 52831
+        },
+        "salamander-small/Ds1v11.wav": {
+            "start": 146,
+            "loop": {
+                "start": 190573,
+                "end": 200542,
+                "error": 0.04397
+            },
+            "length": 200558
+        },
+        "salamander-small/Ds2v11.wav": {
+            "start": 107,
+            "loop": {
+                "start": 144089,
+                "end": 151507,
+                "error": 0.03484
+            },
+            "length": 151523
+        },
+        "salamander-small/Ds3v11.wav": {
+            "start": 481,
+            "loop": {
+                "start": 124070,
+                "end": 132723,
+                "error": 0.05961
+            },
+            "length": 132739
+        },
+        "salamander-small/Ds4v11.wav": {
+            "start": 378,
+            "loop": {
+                "start": 116200,
+                "end": 123604,
+                "error": 0.01104
+            },
+            "length": 123620
+        },
+        "salamander-small/Ds5v11.wav": {
+            "start": 451,
+            "loop": {
+                "start": 65237,
+                "end": 79189,
+                "error": 0.00576
+            },
+            "length": 79205
+        },
+        "salamander-small/Ds6v11.wav": {
+            "start": 251,
+            "loop": {
+                "start": 53235,
+                "end": 80078,
+                "error": 0.04109
+            },
+            "length": 80094
+        },
+        "salamander-small/Ds7v11.wav": {
+            "start": 610,
+            "loop": {
+                "start": 44807,
+                "end": 60246,
+                "error": 0.02857
+            },
+            "length": 60262
+        },
+        "salamander/A0v11.wav": {
+            "start": 105,
+            "loop": {
+                "start": 156966,
+                "end": 169329,
+                "error": 0.07917
+            },
+            "length": 169345
+        },
+        "salamander/A0v15.wav": {
+            "start": 100,
+            "loop": {
+                "start": 198037,
+                "end": 210952,
+                "error": 0.07809
+            },
+            "length": 210968
+        },
+        "salamander/A0v5.wav": {
+            "start": 271,
+            "loop": {
+                "start": 121584,
+                "end": 132194,
+                "error": 0.07353
+            },
+            "length": 132210
+        },
+        "salamander/A1v11.wav": {
+            "start": 138,
+            "loop": {
+                "start": 168208,
+                "end": 176079,
+                "error": 0.10576
+            },
+            "length": 176095
+        },
+        "salamander/A1v15.wav": {
+            "start": 107,
+            "loop": {
+                "start": 176991,
+                "end": 184864,
+                "error": 0.10919
+            },
+            "length": 184880
+        },
+        "salamander/A1v5.wav": {
+            "start": 142,
+            "loop": {
+                "start": 146962,
+                "end": 154831,
+                "error": 0.09029
+            },
+            "length": 154847
+        },
+        "salamander/A2v11.wav": {
+            "start": 203,
+            "loop": {
+                "start": 157593,
+                "end": 165891,
+                "error": 0.057
+            },
+            "length": 165907
+        },
+        "salamander/A2v15.wav": {
+            "start": 176,
+            "loop": {
+                "start": 157576,
+                "end": 165002,
+                "error": 0.04886
+            },
+            "length": 165018
+        },
+        "salamander/A2v5.wav": {
+            "start": 332,
+            "loop": {
+                "start": 158284,
+                "end": 165710,
+                "error": 0.04131
+            },
+            "length": 165726
+        },
+        "salamander/A3v11.wav": {
+            "start": 287,
+            "loop": {
+                "start": 126658,
+                "end": 135162,
+                "error": 0.01781
+            },
+            "length": 135178
+        },
+        "salamander/A3v15.wav": {
+            "start": 331,
+            "loop": {
+                "start": 125943,
+                "end": 133357,
+                "error": 0.02088
+            },
+            "length": 133373
+        },
+        "salamander/A3v5.wav": {
+            "start": 569,
+            "loop": {
+                "start": 73073,
+                "end": 80703,
+                "error": 0.02002
+            },
+            "length": 80719
+        },
+        "salamander/A4v11.wav": {
+            "start": 262,
+            "loop": {
+                "start": 59621,
+                "end": 67465,
+                "error": 0.10903
+            },
+            "length": 67481
+        },
+        "salamander/A4v15.wav": {
+            "start": 374,
+            "loop": {
+                "start": 59308,
+                "end": 66606,
+                "error": 0.08757
+            },
+            "length": 66622
+        },
+        "salamander/A4v5.wav": {
+            "start": 583,
+            "loop": {
+                "start": 102593,
+                "end": 111421,
+                "error": 0.10596
+            },
+            "length": 111437
+        },
+        "salamander/A5v11.wav": {
+            "start": 342,
+            "loop": {
+                "start": 64674,
+                "end": 92483,
+                "error": 0.04068
+            },
+            "length": 92499
+        },
+        "salamander/A5v15.wav": {
+            "start": 157,
+            "loop": {
+                "start": 54372,
+                "end": 73041,
+                "error": 0.04273
+            },
+            "length": 73057
+        },
+        "salamander/A5v5.wav": {
+            "start": 685,
+            "loop": {
+                "start": 63684,
+                "end": 89534,
+                "error": 0.02721
+            },
+            "length": 89550
+        },
+        "salamander/A6v11.wav": {
+            "start": 564,
+            "loop": {
+                "start": 57269,
+                "end": 75516,
+                "error": 0.03114
+            },
+            "length": 75532
+        },
+        "salamander/A6v15.wav": {
+            "start": 450,
+            "loop": {
+                "start": 58736,
+                "end": 77850,
+                "error": 0.02591
+            },
+            "length": 77866
+        },
+        "salamander/A6v5.wav": {
+            "start": 482,
+            "loop": {
+                "start": 51910,
+                "end": 60666,
+                "error": 0.04311
+            },
+            "length": 60682
+        },
+        "salamander/A7v11.wav": {
+            "start": 575,
+            "loop": {
+                "start": 46283,
+                "end": 58761,
+                "error": 0.07084
+            },
+            "length": 58777
+        },
+        "salamander/A7v15.wav": {
+            "start": 322,
+            "loop": {
+                "start": 42778,
+                "end": 55778,
+                "error": 0.15354
+            },
+            "length": 55794
+        },
+        "salamander/A7v5.wav": {
+            "start": 585,
+            "loop": {
+                "start": 50922,
+                "end": 62526,
+                "error": 0.07241
+            },
+            "length": 62542
+        },
+        "salamander/C1v11.wav": {
+            "start": 727,
+            "loop": {
+                "start": 201244,
+                "end": 214630,
+                "error": 0.08118
+            },
+            "length": 214646
+        },
+        "salamander/C1v15.wav": {
+            "start": 742,
+            "loop": {
+                "start": 202513,
+                "end": 215901,
+                "error": 0.08935
+            },
+            "length": 215917
+        },
+        "salamander/C1v5.wav": {
+            "start": 973,
+            "loop": {
+                "start": 198108,
+                "end": 211491,
+                "error": 0.07803
+            },
+            "length": 211507
+        },
+        "salamander/C2v11.wav": {
+            "start": 278,
+            "loop": {
+                "start": 127050,
+                "end": 134403,
+                "error": 0.2251
+            },
+            "length": 134419
+        },
+        "salamander/C2v15.wav": {
+            "start": 133,
+            "loop": {
+                "start": 104950,
+                "end": 112297,
+                "error": 0.30414
+            },
+            "length": 112313
+        },
+        "salamander/C2v5.wav": {
+            "start": 247,
+            "loop": {
+                "start": 128412,
+                "end": 135767,
+                "error": 0.14637
+            },
+            "length": 135783
+        },
+        "salamander/C3v11.wav": {
+            "start": 499,
+            "loop": {
+                "start": 83062,
+                "end": 91881,
+                "error": 0.06474
+            },
+            "length": 91897
+        },
+        "salamander/C3v15.wav": {
+            "start": 426,
+            "loop": {
+                "start": 124196,
+                "end": 131543,
+                "error": 0.0765
+            },
+            "length": 131559
+        },
+        "salamander/C3v5.wav": {
+            "start": 529,
+            "loop": {
+                "start": 84865,
+                "end": 92216,
+                "error": 0.04133
+            },
+            "length": 92232
+        },
+        "salamander/C4v11.wav": {
+            "start": 320,
+            "loop": {
+                "start": 116441,
+                "end": 128369,
+                "error": 0.03975
+            },
+            "length": 128385
+        },
+        "salamander/C4v15.wav": {
+            "start": 423,
+            "loop": {
+                "start": 119213,
+                "end": 130408,
+                "error": 0.03302
+            },
+            "length": 130424
+        },
+        "salamander/C4v5.wav": {
+            "start": 244,
+            "loop": {
+                "start": 119530,
+                "end": 129441,
+                "error": 0.05709
+            },
+            "length": 129457
+        },
+        "salamander/C5v11.wav": {
+            "start": 556,
+            "loop": {
+                "start": 103691,
+                "end": 111288,
+                "error": 0.0095
+            },
+            "length": 111304
+        },
+        "salamander/C5v15.wav": {
+            "start": 207,
+            "loop": {
+                "start": 104039,
+                "end": 111453,
+                "error": 0.01078
+            },
+            "length": 111469
+        },
+        "salamander/C5v5.wav": {
+            "start": 502,
+            "loop": {
+                "start": 100318,
+                "end": 107824,
+                "error": 0.01096
+            },
+            "length": 107840
+        },
+        "salamander/C6v11.wav": {
+            "start": 420,
+            "loop": {
+                "start": 74367,
+                "end": 92606,
+                "error": 0.08281
+            },
+            "length": 92622
+        },
+        "salamander/C6v15.wav": {
+            "start": 328,
+            "loop": {
+                "start": 61367,
+                "end": 70875,
+                "error": 0.08321
+            },
+            "length": 70891
+        },
+        "salamander/C6v5.wav": {
+            "start": 317,
+            "loop": {
+                "start": 49165,
+                "end": 58808,
+                "error": 0.06283
+            },
+            "length": 58824
+        },
+        "salamander/C7v11.wav": {
+            "start": 459,
+            "loop": {
+                "start": 49291,
+                "end": 62796,
+                "error": 0.10547
+            },
+            "length": 62812
+        },
+        "salamander/C7v15.wav": {
+            "start": 368,
+            "loop": {
+                "start": 64610,
+                "end": 78206,
+                "error": 0.06841
+            },
+            "length": 78222
+        },
+        "salamander/C7v5.wav": {
+            "start": 435,
+            "loop": {
+                "start": 64307,
+                "end": 71880,
+                "error": 0.0548
+            },
+            "length": 71896
+        },
+        "salamander/C8v11.wav": {
+            "start": 366,
+            "loop": {
+                "start": 51043,
+                "end": 59663,
+                "error": 0.03408
+            },
+            "length": 59679
+        },
+        "salamander/C8v15.wav": {
+            "start": 175,
+            "loop": {
+                "start": 41551,
+                "end": 64543,
+                "error": 0.07882
+            },
+            "length": 64559
+        },
+        "salamander/C8v5.wav": {
+            "start": 468,
+            "loop": {
+                "start": 46875,
+                "end": 55605,
+                "error": 0.04955
+            },
+            "length": 55621
+        },
+        "salamander/Ds1v11.wav": {
+            "start": 146,
+            "loop": {
+                "start": 190573,
+                "end": 200542,
+                "error": 0.06942
+            },
+            "length": 200558
+        },
+        "salamander/Ds1v15.wav": {
+            "start": 170,
+            "loop": {
+                "start": 198123,
+                "end": 208090,
+                "error": 0.08817
+            },
+            "length": 208106
+        },
+        "salamander/Ds1v5.wav": {
+            "start": 353,
+            "loop": {
+                "start": 203985,
+                "end": 212703,
+                "error": 0.07363
+            },
+            "length": 212719
+        },
+        "salamander/Ds2v11.wav": {
+            "start": 107,
+            "loop": {
+                "start": 134689,
+                "end": 142112,
+                "error": 0.07348
+            },
+            "length": 142128
+        },
+        "salamander/Ds2v15.wav": {
+            "start": 202,
+            "loop": {
+                "start": 126060,
+                "end": 133481,
+                "error": 0.07946
+            },
+            "length": 133497
+        },
+        "salamander/Ds2v5.wav": {
+            "start": 94,
+            "loop": {
+                "start": 129497,
+                "end": 136918,
+                "error": 0.05146
+            },
+            "length": 136934
+        },
+        "salamander/Ds3v11.wav": {
+            "start": 481,
+            "loop": {
+                "start": 129019,
+                "end": 142310,
+                "error": 0.09005
+            },
+            "length": 142326
+        },
+        "salamander/Ds3v15.wav": {
+            "start": 390,
+            "loop": {
+                "start": 133194,
+                "end": 147102,
+                "error": 0.10123
+            },
+            "length": 147118
+        },
+        "salamander/Ds3v5.wav": {
+            "start": 442,
+            "loop": {
+                "start": 77883,
+                "end": 85301,
+                "error": 0.08679
+            },
+            "length": 85317
+        },
+        "salamander/Ds4v11.wav": {
+            "start": 378,
+            "loop": {
+                "start": 79710,
+                "end": 86959,
+                "error": 0.01257
+            },
+            "length": 86975
+        },
+        "salamander/Ds4v15.wav": {
+            "start": 399,
+            "loop": {
+                "start": 119204,
+                "end": 126917,
+                "error": 0.01259
+            },
+            "length": 126933
+        },
+        "salamander/Ds4v5.wav": {
+            "start": 571,
+            "loop": {
+                "start": 77526,
+                "end": 84775,
+                "error": 0.01206
+            },
+            "length": 84791
+        },
+        "salamander/Ds5v11.wav": {
+            "start": 451,
+            "loop": {
+                "start": 64158,
+                "end": 78188,
+                "error": 0.01997
+            },
+            "length": 78204
+        },
+        "salamander/Ds5v15.wav": {
+            "start": 131,
+            "loop": {
+                "start": 62686,
+                "end": 76409,
+                "error": 0.02226
+            },
+            "length": 76425
+        },
+        "salamander/Ds5v5.wav": {
+            "start": 643,
+            "loop": {
+                "start": 66431,
+                "end": 80076,
+                "error": 0.0218
+            },
+            "length": 80092
+        },
+        "salamander/Ds6v11.wav": {
+            "start": 251,
+            "loop": {
+                "start": 71304,
+                "end": 78511,
+                "error": 0.06802
+            },
+            "length": 78527
+        },
+        "salamander/Ds6v15.wav": {
+            "start": 145,
+            "loop": {
+                "start": 72604,
+                "end": 80271,
+                "error": 0.06514
+            },
+            "length": 80287
+        },
+        "salamander/Ds6v5.wav": {
+            "start": 344,
+            "loop": {
+                "start": 69526,
+                "end": 77232,
+                "error": 0.04774
+            },
+            "length": 77248
+        },
+        "salamander/Ds7v11.wav": {
+            "start": 610,
+            "loop": {
+                "start": 44807,
+                "end": 60264,
+                "error": 0.04094
+            },
+            "length": 60280
+        },
+        "salamander/Ds7v15.wav": {
+            "start": 372,
+            "loop": {
+                "start": 43928,
+                "end": 54887,
+                "error": 0.05958
+            },
+            "length": 54903
+        },
+        "salamander/Ds7v5.wav": {
+            "start": 500,
+            "loop": {
+                "start": 43458,
+                "end": 71339,
+                "error": 0.03913
+            },
+            "length": 71355
+        },
+        "salamander/Fs1v11.wav": {
+            "start": 403,
+            "loop": {
+                "start": 122210,
+                "end": 131618,
+                "error": 0.04635
+            },
+            "length": 131634
+        },
+        "salamander/Fs1v15.wav": {
+            "start": 519,
+            "loop": {
+                "start": 121177,
+                "end": 131620,
+                "error": 0.04388
+            },
+            "length": 131636
+        },
+        "salamander/Fs1v5.wav": {
+            "start": 470,
+            "loop": {
+                "start": 122074,
+                "end": 131481,
+                "error": 0.04105
+            },
+            "length": 131497
+        },
+        "salamander/Fs2v11.wav": {
+            "start": 317,
+            "loop": {
+                "start": 100490,
+                "end": 107764,
+                "error": 0.06839
+            },
+            "length": 107780
+        },
+        "salamander/Fs2v15.wav": {
+            "start": 271,
+            "loop": {
+                "start": 95695,
+                "end": 102966,
+                "error": 0.09274
+            },
+            "length": 102982
+        },
+        "salamander/Fs2v5.wav": {
+            "start": 372,
+            "loop": {
+                "start": 138463,
+                "end": 146257,
+                "error": 0.03797
+            },
+            "length": 146273
+        },
+        "salamander/Fs3v11.wav": {
+            "start": 332,
+            "loop": {
+                "start": 79596,
+                "end": 88698,
+                "error": 0.08621
+            },
+            "length": 88714
+        },
+        "salamander/Fs3v15.wav": {
+            "start": 262,
+            "loop": {
+                "start": 76782,
+                "end": 85885,
+                "error": 0.09153
+            },
+            "length": 85901
+        },
+        "salamander/Fs3v5.wav": {
+            "start": 527,
+            "loop": {
+                "start": 81576,
+                "end": 88859,
+                "error": 0.07215
+            },
+            "length": 88875
+        },
+        "salamander/Fs4v11.wav": {
+            "start": 522,
+            "loop": {
+                "start": 83126,
+                "end": 97677,
+                "error": 0.08496
+            },
+            "length": 97693
+        },
+        "salamander/Fs4v15.wav": {
+            "start": 225,
+            "loop": {
+                "start": 77467,
+                "end": 84741,
+                "error": 0.07795
+            },
+            "length": 84757
+        },
+        "salamander/Fs4v5.wav": {
+            "start": 514,
+            "loop": {
+                "start": 73489,
+                "end": 80764,
+                "error": 0.06076
+            },
+            "length": 80780
+        },
+        "salamander/Fs5v11.wav": {
+            "start": 669,
+            "loop": {
+                "start": 54880,
+                "end": 65047,
+                "error": 0.01737
+            },
+            "length": 65063
+        },
+        "salamander/Fs5v15.wav": {
+            "start": 364,
+            "loop": {
+                "start": 56552,
+                "end": 68855,
+                "error": 0.02411
+            },
+            "length": 68871
+        },
+        "salamander/Fs5v5.wav": {
+            "start": 555,
+            "loop": {
+                "start": 54161,
+                "end": 63811,
+                "error": 0.01228
+            },
+            "length": 63827
+        },
+        "salamander/Fs6v11.wav": {
+            "start": 365,
+            "loop": {
+                "start": 49125,
+                "end": 57329,
+                "error": 0.00235
+            },
+            "length": 57345
+        },
+        "salamander/Fs6v15.wav": {
+            "start": 277,
+            "loop": {
+                "start": 47167,
+                "end": 61098,
+                "error": 0.00265
+            },
+            "length": 61114
+        },
+        "salamander/Fs6v5.wav": {
+            "start": 364,
+            "loop": {
+                "start": 49642,
+                "end": 58875,
+                "error": 0.00774
+            },
+            "length": 58891
+        },
+        "salamander/Fs7v11.wav": {
+            "start": 494,
+            "loop": {
+                "start": 49317,
+                "end": 63723,
+                "error": 0.08504
+            },
+            "length": 63739
+        },
+        "salamander/Fs7v15.wav": {
+            "start": 324,
+            "loop": {
+                "start": 60091,
+                "end": 70176,
+                "error": 0.14094
+            },
+            "length": 70192
+        },
+        "salamander/Fs7v5.wav": {
+            "start": 350,
+            "loop": {
+                "start": 39792,
+                "end": 47362,
+                "error": 0.06184
+            },
+            "length": 47378
+        }
+    }
+}

@@ -1,5 +1,6 @@
 import type { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
 import type { ModulatorSpec } from 'src/manifest/Modulators';
+import type { SourceSet } from 'src/sources/Model';
 
 /** The two banks built from one set of manifests. */
 export type OutputName = 'small' | 'medium';
@@ -23,11 +24,36 @@ export interface LoopSpec {
 
 export type WaveShape = 'sine' | 'saw' | 'square' | 'pulse' | 'triangle';
 
-/** A band-limited waveform rendered in code (own work, no third-party samples). */
-export interface WaveSpec {
+/** One further oscillator of a detuned stack. */
+export interface WaveVoice {
     shape: WaveShape;
     /** Duty cycle of `pulse` in (0, 1). */
     duty?: number;
+    /** Detune against the base voice; rounded so the voice completes whole cycles per loop, and never 0 when non-zero. */
+    cents: number;
+    /** Amplitude relative to the base voice. Default 1. */
+    level?: number;
+    /** Start phase in cycles [0, 1). Default 0. */
+    phase?: number;
+}
+
+/**
+ * Detuned oscillators summed into one seamless loop of about `loopSeconds`: every voice completes a
+ * whole number of cycles in it, so the slowest beat between two voices is `1 / loopSeconds` Hz.
+ */
+export interface WaveStack {
+    voices: Array<WaveVoice>;
+    loopSeconds: number;
+}
+
+/** A band-limited waveform rendered in code (own work, no third-party samples). */
+export interface WaveSpec {
+    /** Shape of the base voice. */
+    shape: WaveShape;
+    /** Duty cycle of `pulse` in (0, 1). */
+    duty?: number;
+    /** Voices beside the base voice. A stack is always looped (`seconds` must be omitted). */
+    stack?: WaveStack;
     /** Nominal MIDI key of the wave; the exact pitch follows from the integer loop length. */
     rootKey: number;
     /** Highest key the wave is played at (pitch bend included); bounds its harmonics. */
@@ -90,6 +116,8 @@ export interface InstrumentSpec {
     name: string;
     global?: ZoneSpecBase;
     zones: Array<InstrumentZoneSpec>;
+    /** Outputs that carry this instrument. Default: all. */
+    outputs?: Array<OutputName>;
 }
 
 export interface PresetZoneSpec extends ZoneSpecBase {
@@ -126,6 +154,8 @@ export interface ManifestPart {
     samples?: Array<SampleSpec>;
     instruments?: Array<InstrumentSpec>;
     presets?: Array<PresetSpec>;
+    /** Third-party files fetched and prepared into the masters this part's samples play. */
+    sources?: SourceSet;
 }
 
 export interface BankManifest {

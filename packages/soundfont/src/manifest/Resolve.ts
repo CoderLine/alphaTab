@@ -154,6 +154,17 @@ export function presetTier(preset: PresetSpec): number {
     return preset.tier ?? programTier(preset.program);
 }
 
+/** The resolved manifest without the instruments `output` does not carry. */
+export function resolvedForOutput(resolved: ResolvedManifest, output: OutputName): ResolvedManifest {
+    const instruments = new Map<string, InstrumentSpec>();
+    for (const [id, inst] of resolved.instruments) {
+        if (inst.outputs === undefined || inst.outputs.includes(output)) {
+            instruments.set(id, inst);
+        }
+    }
+    return { ...resolved, instruments };
+}
+
 /** Whether `sample` is part of `output`. */
 export function sampleIncluded(sample: SampleSpec, output: OutputName): boolean {
     return sample.outputs?.[output]?.include !== false;

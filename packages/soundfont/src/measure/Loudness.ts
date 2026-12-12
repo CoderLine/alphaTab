@@ -26,14 +26,14 @@ export const DefaultReferencePath: string = join(
 /** Drum keys the A1 measurement covers. */
 const DrumKeys: [number, number] = [27, 87];
 
-/** Integrated loudness and true peak of a WAV with ffmpeg's EBU R128 filter. */
-export function ebur128(wav: Uint8Array): Promise<{ lufs: number; truePeak: number }> {
+/** Integrated loudness and true peak of a WAV (or another ffmpeg `format`) with ffmpeg's EBU R128 filter. */
+export function ebur128(wav: Uint8Array, format: string = 'wav'): Promise<{ lufs: number; truePeak: number }> {
     return new Promise((resolvePromise, reject) => {
         const p = spawn('ffmpeg', [
             '-hide_banner',
             '-nostats',
             '-f',
-            'wav',
+            format,
             '-i',
             'pipe:0',
             '-filter_complex',

@@ -6,7 +6,8 @@ import { join } from 'node:path';
 const TimeoutMs = 120_000;
 const MaxBuffer = 1 << 30;
 
-function run(tool: string, args: Array<string>, input?: Uint8Array): Buffer {
+/** Runs `tool` and returns its stdout; throws on a non-zero exit. */
+export function run(tool: string, args: Array<string>, input?: Uint8Array): Buffer {
     const r = spawnSync(tool, args, { input, maxBuffer: MaxBuffer, timeout: TimeoutMs });
     if (r.error) {
         throw new Error(`${tool} failed to run: ${r.error.message}`);
