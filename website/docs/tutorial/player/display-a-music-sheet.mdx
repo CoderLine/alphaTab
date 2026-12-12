@@ -486,7 +486,7 @@ openInput.addEventListener('change', async () => {
 
 <Platform only="net">
 
-`AlphaTabView` loads whatever you bind to its `Source`: an `AlphaTabSource` such as `AlphaTabSource.Uri` for a file, `AlphaTabSource.Bytes` for the content of a file, `AlphaTabSource.Tex` for alphaTex or `AlphaTabSource.Score` for a score built in code. Sources are compared by value: setting an equal source again loads nothing.
+`AlphaTabView` loads whatever you bind to its `Source`: an `AlphaTabSource` such as `AlphaTabSource.FromUri` for a file, `AlphaTabSource.Bytes` for the content of a file, `AlphaTabSource.Tex` for alphaTex or `AlphaTabSource.Score` for a score built in code. Sources are compared by value: setting an equal source again loads nothing.
 
 `AlphaTabView` displays the engine you bind to its `Api`, and loads the song you bind to its `Source`. Put the view into the `Panel` of the viewport:
 
@@ -503,7 +503,7 @@ public partial AlphaTabSource? Source { get; set; }
 
 public void OpenFile(Uri file)
 {
-    Source = new AlphaTabSource.Uri(file);
+    Source = AlphaTabSource.FromUri(file);
 }
 ```
 
@@ -842,7 +842,7 @@ The top bar shows the open button, the music sheet fills the space between the t
 - The window stays empty and no error appears: check that the view binds `Api="{Binding Api}"` and that the window gets the view model as `DataContext`.
 - Events never arrive or throw cross-thread exceptions: create the engine on the UI thread; alphaTab raises its events on the thread that created it.
 
-- The music sheet does not appear and no error shows, the overlay stays hidden: check that `Source="{Binding Source}"` is on the `AlphaTabView` and that `OpenFile` assigns a new `AlphaTabSource.Uri`.
+- The music sheet does not appear and no error shows, the overlay stays hidden: check that `Source="{Binding Source}"` is on the `AlphaTabView` and that `OpenFile` assigns a new `AlphaTabSource.FromUri`.
 - The file picker does not offer your file: pick the filter "All" in the dialog. The extensions in `MusicFiles` only filter the list; alphaTab detects the format from the content of the file.
 - The footer shows "No compatible importer found for file": the file is no music file alphaTab reads, or it is a format alphaTab does not support, such as the older binary Capella format `.cap`. alphaTab reads Capella files only as `.capx`.
 
@@ -875,7 +875,7 @@ alphaTab renders in a Web Worker and sends the finished chunks to the page, wher
 
 <Platform only="net">
 
-`AlphaTabSource.Uri` reads and parses the file on the thread pool; layout and drawing run on a background thread as well. The view draws the chunks that intersect the visible area of its scroll viewer.
+`AlphaTabSource.FromUri` reads and parses the file on the thread pool; layout and drawing run on a background thread as well. The view draws the chunks that intersect the visible area of its scroll viewer.
 
 </Platform>
 
@@ -1126,7 +1126,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     public void OpenFile(Uri file)
     {
-        Source = new AlphaTabSource.Uri(file);
+        Source = AlphaTabSource.FromUri(file);
     }
 
     public void Dispose()

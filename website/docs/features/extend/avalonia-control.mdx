@@ -82,7 +82,7 @@ public sealed class SongViewModel : IDisposable
     public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
 
     public AlphaTabSource Source { get; } =
-        new AlphaTabSource.Uri(new Uri("avares://ScoreViewer/Assets/song.gp"));
+        AlphaTabSource.FromUri(new Uri("avares://ScoreViewer/Assets/song.gp"));
 
     public void ZoomIn() => Engine.UpdateSettings(s => s.Display.Scale += 0.1);
 

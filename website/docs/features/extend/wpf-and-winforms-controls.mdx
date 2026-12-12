@@ -79,7 +79,7 @@ public sealed class SongViewModel : IDisposable
 
     public AlphaTabState State { get; }
 
-    public AlphaTabSource Source { get; } = new AlphaTabSource.Asset("song.gp");
+    public AlphaTabSource Source { get; } = AlphaTabSource.Asset("song.gp");
 
     public void ZoomIn() => Engine.UpdateSettings(s => s.Display.Scale += 0.1);
 
@@ -132,7 +132,7 @@ public sealed class MainForm : Form
         var score = new AlphaTabControl
         {
             Dock = DockStyle.Fill,
-            Source = new AlphaTabSource.Asset("song.gp"),
+            Source = AlphaTabSource.Asset("song.gp"),
             TrackSelection = TrackSelection.All
         };
         var playPause = new Button
@@ -148,7 +148,7 @@ public sealed class MainForm : Form
 }
 ```
 
-`AlphaTabSource.Asset` names a file relative to the directory of the app; `AlphaTabSource.Uri` takes `file:` and `http(s):` URIs and paths relative to the directory of the app. `Source`, `TrackSelection`, `Tracks` and `State` can be used before the control has a window handle: the control creates its engine on their first use.
+`AlphaTabSource.Asset` names a file relative to the directory of the app; `AlphaTabSource.FromUri` takes `file:` and `http(s):` URIs and paths relative to the directory of the app. `Source`, `TrackSelection`, `Tracks` and `State` can be used before the control has a window handle: the control creates its engine on their first use.
 
 ### With a presenter and data binding
 
@@ -209,7 +209,7 @@ public sealed class SongForm : Form
             using var dialog = new OpenFileDialog();
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                _presenter.Source = new AlphaTabSource.Uri(new Uri(dialog.FileName));
+                _presenter.Source = AlphaTabSource.FromUri(new Uri(dialog.FileName));
             }
         };
 

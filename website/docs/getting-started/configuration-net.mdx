@@ -67,7 +67,7 @@ using AlphaTab.WinForms;
 var score = new AlphaTabControl
 {
     Dock = DockStyle.Fill,
-    Source = new AlphaTabSource.Asset("song.gp"),
+    Source = AlphaTabSource.Asset("song.gp"),
     TrackSelection = TrackSelection.All
 };
 Controls.Add(score);
@@ -208,14 +208,15 @@ var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine 
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.Uri(uri)` | A file behind a URI, read and parsed on the thread pool. Every control reads `file:` and `http(s):`; see the tabs below for the other schemes. In XAML, a string converts to this source. |
+| `AlphaTabSource.FromUri(uri)` | A file behind a `System.Uri`, read and parsed on the thread pool. Every control reads `file:` and `http(s):`; see the tabs below for the other schemes. In XAML, a string converts to this source. |
+| `AlphaTabSource.Url(url)` | The same for a URI given as a string. |
 | `AlphaTabSource.Asset(path)` | A file shipped with the app, read and parsed on the thread pool. |
 | `AlphaTabSource.Bytes(bytes)` | The content of a file in any format alphaTab reads, parsed on the UI thread. Equal when the bytes are equal. |
-| `AlphaTabSource.Stream(open)` | The content of the stream `open` returns, for example an embedded resource, parsed on the UI thread; the stream is disposed afterwards. Equal when the delegate is the same instance. |
+| `AlphaTabSource.FromStream(open)` | The content of the stream `open` returns, for example an embedded resource, parsed on the UI thread; the stream is disposed afterwards. Equal when the delegate is the same instance. |
 | `AlphaTabSource.Score(score)` | A `Score` the app loaded or built itself, compared by identity. |
 | `AlphaTabSource.Tex(tex)` | alphaTex, parsed on the UI thread. |
 
-`TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(0, 2)` and `TrackSelection.Of(tracks)` select the tracks; indexes outside the score are ignored. `Of` takes tracks of `Score.Tracks`, for example the selection of a list, and selects their indexes. Selections are compared by value. In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`. Errors of loading go to the `Error` event of the engine and to `State.Error`; they are not thrown.
+`TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(0, 2)` and `TrackSelection.Tracks(tracks)` select the tracks; indexes outside the score are ignored. `Tracks` takes tracks of `Score.Tracks`, for example the selection of a list, and selects their indexes. Selections are compared by value. In XAML, `TrackSelection` takes `all` or comma-separated indexes such as `0,2`. Errors of loading go to the `Error` event of the engine and to `State.Error`; they are not thrown.
 
 <Tabs groupId="dotnet-host" queryString>
 <TabItem value="avalonia" label="Avalonia">
@@ -278,12 +279,11 @@ The controls draw images of the Skia engine, the default; the WPF and WinForms c
 |---|---|
 | `Score` | The loaded score, `null` before the first load. |
 | `PlayerState` | Playing or paused. |
-| `IsReadyForPlayback` | The SoundFont and the song are loaded, so `Play()` starts playback. |
+| `IsReadyForPlayback` | The SoundFont and the song are loaded, so `Play()` of the engine starts playback. |
 | `Position` | The latest playback position (`CurrentTime`, `EndTime`, `CurrentTick`, …). It changes many times per second while playing. |
 | `Error` | The latest error of loading, rendering or playback; `null` again after a score loads. |
-| `Play()`, `Pause()`, `PlayPause()`, `Stop()` | Playback control. |
-| `PlayCommand`, `PauseCommand`, `PlayPauseCommand`, `StopCommand` | The same as `ICommand`s; they can execute while `IsReadyForPlayback` is `true`. |
-| `UpdateSettings(change)` | Changes, applies and renders the settings, as `api.UpdateSettings`. |
+| `Changed` | Raised with an `AlphaTabStateProperty` after one of the values above changed. |
+| `PlayCommand`, `PauseCommand`, `PlayPauseCommand`, `StopCommand` | `Play()`, `Pause()`, `PlayPause()` and `Stop()` of the engine as `ICommand`s; they can execute while `IsReadyForPlayback` is `true`. |
 
 <Tabs groupId="dotnet-host" queryString>
 <TabItem value="avalonia" label="Avalonia">

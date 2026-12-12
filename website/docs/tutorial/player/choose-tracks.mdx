@@ -140,7 +140,7 @@ Changing the selection renders the song again with other tracks. It does not loa
 The names differ per platform:
 
 - Web: [`api.renderTracks(tracks)`](/docs/reference/api/rendertracks) renders the given tracks of the loaded score, and [`api.tracks`](/docs/reference/api/tracks) returns the tracks alphaTab currently renders.
-- .NET: the `TrackSelection` property of `AlphaTabView` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(…)` with track indexes or `TrackSelection.Of(…)` with tracks of the score.
+- .NET: the `TrackSelection` property of `AlphaTabView` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(…)` with track indexes or `TrackSelection.Tracks(…)` with tracks of the score.
 - Android: the `tracks` parameter of `AlphaTab` takes a `TrackSelection`: `TrackSelection.first` (the default), `TrackSelection.all`, `TrackSelection.indexes(…)` with track indexes or `TrackSelection.tracks(…)` with tracks.
 
 On .NET and Android the selection is a value, like the source: setting an equal selection again renders nothing. A new song starts with the first track again.
@@ -249,7 +249,7 @@ partial void OnSelectedTrackChanged(Track? value)
 {
     if (value != null)
     {
-        TrackSelection = TrackSelection.Of(value);
+        TrackSelection = TrackSelection.Tracks(value);
     }
 }
 ```
@@ -266,7 +266,7 @@ Api.ScoreLoaded.On(score => SelectedTrack = score.Tracks[0]);
 public void OpenFile(Uri file)
 {
     TrackSelection = TrackSelection.Indexes(0);
-    Source = new AlphaTabSource.Uri(file);
+    Source = AlphaTabSource.FromUri(file);
 }
 ```
 
@@ -555,7 +555,7 @@ SelectedTracks.CollectionChanged += (_, _) =>
 {
     if (SelectedTracks.Count > 0)
     {
-        TrackSelection = TrackSelection.Of(SelectedTracks.OrderBy(t => t.Index));
+        TrackSelection = TrackSelection.Tracks(SelectedTracks.OrderBy(t => t.Index));
     }
 };
 ```
@@ -690,7 +690,7 @@ alphaTab renders the selected tracks together in one system, in the order of the
 
 <Platform only="net">
 
-`TrackSelection.Of(track)` stores the index of the track, not the track itself. That is why the selection of the first track that `OpenFile` sets before the source is equal to the one `ScoreLoaded` sets afterwards, and alphaTab renders the new song once instead of twice.
+`TrackSelection.Tracks(track)` stores the index of the track, not the track itself. That is why the selection of the first track that `OpenFile` sets before the source is equal to the one `ScoreLoaded` sets afterwards, and alphaTab renders the new song once instead of twice.
 
 </Platform>
 
@@ -1042,14 +1042,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         if (value != null)
         {
-            TrackSelection = TrackSelection.Of(value);
+            TrackSelection = TrackSelection.Tracks(value);
         }
     }
 
     public void OpenFile(Uri file)
     {
         TrackSelection = TrackSelection.Indexes(0);
-        Source = new AlphaTabSource.Uri(file);
+        Source = AlphaTabSource.FromUri(file);
     }
 
     public void Dispose()

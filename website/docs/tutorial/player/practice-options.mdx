@@ -1331,7 +1331,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         if (value != null)
         {
-            TrackSelection = TrackSelection.Of(value);
+            TrackSelection = TrackSelection.Tracks(value);
         }
     }
 
@@ -1392,7 +1392,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public void OpenFile(Uri file)
     {
         TrackSelection = TrackSelection.Indexes(0);
-        Source = new AlphaTabSource.Uri(file);
+        Source = AlphaTabSource.FromUri(file);
     }
 
     public void Dispose()

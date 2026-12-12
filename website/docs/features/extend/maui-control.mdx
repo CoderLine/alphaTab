@@ -95,7 +95,7 @@ public sealed class SongViewModel : IDisposable
 
     public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
 
-    public AlphaTabSource Source { get; } = new AlphaTabSource.Asset("song.gp");
+    public AlphaTabSource Source { get; } = AlphaTabSource.Asset("song.gp");
 
     public ICommand ZoomInCommand { get; }
 
