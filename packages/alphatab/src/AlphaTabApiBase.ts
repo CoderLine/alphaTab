@@ -155,6 +155,8 @@ export class AlphaTabApiBase<TSettings> {
     private _customCursorHandler?: ICursorHandler;
     /** Whether the renderer was asked to lay out while the surface was visible, so at a real width. */
     private _hasRenderedWhileVisible: boolean = false;
+    /** Whether a render waits for the platform to be able to render (`canRenderChanged`). */
+    private _isRenderDeferred: boolean = false;
 
     /**
      * An indicator by how many midi-ticks the song contents are shifted.
@@ -539,7 +541,7 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * The first render once the surface is visible: the platform's own source if it has one, otherwise the loaded
-     * score unless it was already laid out at a visible size.
+     * score unless it was already laid out at a visible size or a render waits for the platform.
      */
     private _initialRender(): void {
         if (this._isDestroyed) {
@@ -553,7 +555,7 @@ export class AlphaTabApiBase<TSettings> {
         if (initial) {
             const trackIndexes = initial.trackIndexes;
             this.loadSource(initial.source, _ => trackIndexes);
-        } else if (this.score && !this._hasRenderedWhileVisible) {
+        } else if (this.score && !this._hasRenderedWhileVisible && !this._isRenderDeferred) {
             this.render();
         }
     }
@@ -1270,6 +1272,7 @@ export class AlphaTabApiBase<TSettings> {
      */
     public render(renderHints?: RenderHints): void {
         if (this.platform.canRender) {
+            this._isRenderDeferred = false;
             const score = this.score;
             if (this._tickCache && score) {
                 this._tickCache.multiBarRestInfo = this._buildMultiBarRestInfo(score);
@@ -1279,6 +1282,7 @@ export class AlphaTabApiBase<TSettings> {
             this._renderer.width = this.surface.rootWidth;
             this._renderer.renderScore(this.score, this._trackIndexes, renderHints);
         } else {
+            this._isRenderDeferred = true;
             this.platform.canRenderChanged.on(() => this.render(renderHints));
         }
     }

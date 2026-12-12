@@ -502,6 +502,39 @@ describe('AlphaTabApiSurfaceTests', () => {
         api.destroy();
     });
 
+    it('renders-a-score-loaded-before-the-platform-can-render-once', async () => {
+        const platform = new TestPlatformFacade();
+        platform.canRender = false;
+        platform.host.width = 800;
+        const settings = new Settings();
+        settings.core.engine = 'svg';
+        settings.player.playerMode = PlayerMode.Disabled;
+        const api = TestUiFacade.createTestApi(platform, settings);
+        let started = 0;
+        let finished = 0;
+        api.renderStarted.on(() => {
+            started++;
+        });
+        api.renderFinished.on(() => {
+            finished++;
+        });
+        api.tex('C4 D4 E4 F4');
+        await turn(platform);
+        expect(started).toBe(0);
+
+        const rendered = Promise.withResolvers<boolean>();
+        api.postRenderFinished.on(() => rendered.resolve(true));
+        api.error.on(e => rendered.reject(e));
+        platform.canRender = true;
+        (platform.canRenderChanged as EventEmitter).trigger();
+        await rendered.promise;
+        await turn(platform);
+        expect(started).toBe(1);
+        expect(finished).toBe(1);
+
+        api.destroy();
+    });
+
     it('drops-a-result-rendered-at-an-outdated-scale-and-requests-it-again', async () => {
         const platform = new ManualThrottlePlatform();
         const api = TestUiFacade.createTestApi(platform, rasterWorkerSettings());
