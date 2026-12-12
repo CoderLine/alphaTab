@@ -121,6 +121,8 @@ Two methods apply changed settings:
 - `updateSettings()` passes the settings to the renderer and the player. It creates or removes the player when the player mode changed and raises `settingsUpdated`. It does not draw the music sheet again.
 - `render()` lays out and draws the current song again with the current settings. It raises `renderStarted`, `renderFinished` and `postRenderFinished`.
 
+[`applySettings(change)`](/docs/reference/api/applysettings) combines them: it runs `change` on the settings, calls `updateSettings()` and renders once, the last only while a song is loaded.
+
 A change of a display or notation setting (zoom, layout, notation) needs both calls. A change of the player mode or the cursor takes effect with `updateSettings()` alone. Settings that change the generated sound, such as the [vibrato and slide fine-tuning](features/play-sync/vibrato-and-slide-fine-tuning), take effect after `loadMidiForScore()`, which generates the song for the player again and stops the playback.
 
 <Tabs groupId="platform">
