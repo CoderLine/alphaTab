@@ -136,6 +136,7 @@ Known limits:
 - CJK characters missing from the configured font are drawn with a fallback font that browsers choose by the language of the page. The measuring canvas can pick another one. Configure a font that contains these characters.
 - Rendering waits for the font files for about 3 seconds. Files that arrive later apply from the next render.
 - A style or weight that the browser has not loaded when rendering starts is not handed over. The worker measures it with the style synthesized from the regular face until the page is loaded again.
+- To hand the files over, alphaTab downloads them with `fetch()`. Chrome and Firefox answer this from the cache the page's own font loading filled. WebKit-based browsers such as Safari can download the files again, and every browser does for files sent with `Cache-Control: no-store`. With slow connections this delays the first render by about one more font download.
 
 To measure with the page's fonts directly, render on the main thread with `core.useWorkers` set to `false`, or use the [HTML5 Canvas engine](html5-canvas).
 
