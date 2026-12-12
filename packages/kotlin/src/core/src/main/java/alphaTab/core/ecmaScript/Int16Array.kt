@@ -6,9 +6,15 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
 
+private val EMPTY = ShortArray(0)
+
 /**
  * Typed array over either a private [ShortArray] or, when constructed from an [ArrayBuffer],
  * directly over the shared bytes of that buffer (little endian).
+ *
+ * Unlike [Float32Array], views are no subclass: every SoundFont load creates one over the `smpl`
+ * chunk, which would end the single implementation of the accessors. They branch on the view
+ * instead and stay within the 35 bytecode bytes up to which C1 inlines a call.
  */
 @Suppress("NOTHING_TO_INLINE")
 public class Int16Array : Iterable<Short> {
@@ -44,7 +50,10 @@ public class Int16Array : Iterable<Short> {
         return accumulator
     }
 
-    private val _array: ShortArray?
+    /** The elements unless this is a view of an [ArrayBuffer], then empty. */
+    private val _array: ShortArray
+
+    /** The elements of an [ArrayBuffer] view, `null` otherwise. */
     private val _view: ShortBuffer?
     private val _buffer: UByteArray?
     private val _offset: Int
@@ -60,7 +69,7 @@ public class Int16Array : Iterable<Short> {
     public val data: ShortArray
         get() {
             val array = _array
-            if (array != null && _offset == 0 && _length == array.size) {
+            if (_view == null && _offset == 0 && _length == array.size) {
                 return array
             }
             return toTypedArray()
@@ -73,7 +82,7 @@ public class Int16Array : Iterable<Short> {
                 return buffer
             }
             val bytes = ByteBuffer.allocate(_length * 2).order(ByteOrder.LITTLE_ENDIAN)
-            bytes.asShortBuffer().put(_array!!, _offset, _length)
+            bytes.asShortBuffer().put(_array, _offset, _length)
             return bytes.array().asUByteArray()
         }
 
@@ -123,7 +132,7 @@ public class Int16Array : Iterable<Short> {
             throw RangeError("Invalid typed array length: " + length.toInt())
         }
         _length = length.toInt()
-        _array = null
+        _array = EMPTY
         _buffer = buffer
         _offset = 0
         _offsetBytes = byteOffset.toInt()
@@ -143,7 +152,7 @@ public class Int16Array : Iterable<Short> {
     }
 
     private constructor(buffer: UByteArray, byteOffset: Int, length: Int, view: ShortBuffer) {
-        _array = null
+        _array = EMPTY
         _buffer = buffer
         _offset = 0
         _offsetBytes = byteOffset
@@ -157,17 +166,15 @@ public class Int16Array : Iterable<Short> {
 
     /** The element at `idx` in its own type; used by transpiled code with an `Int` index. */
     internal fun getAt(idx: Int): Short {
-        val array = _array
-        return if (array != null) array[_offset + idx] else _view!!.get(idx)
+        return if (_view == null) _array[_offset + idx] else _view.get(idx)
     }
 
     /** Stores `value` at `idx`; used by transpiled code, which converts the value as JavaScript does on store. */
     internal fun setAt(idx: Int, value: Short) {
-        val array = _array
-        if (array != null) {
-            array[_offset + idx] = value
+        if (_view == null) {
+            _array[_offset + idx] = value
         } else {
-            _view!!.put(idx, value)
+            viewSet(idx, value)
         }
     }
 
@@ -180,26 +187,29 @@ public class Int16Array : Iterable<Short> {
     }
 
     public operator fun get(idx: Int): Double {
-        val array = _array
-        return if (array != null) array[_offset + idx].toDouble() else _view!!.get(idx).toDouble()
+        return if (_view == null) _array[_offset + idx].toDouble() else _view.get(idx).toDouble()
     }
 
     public operator fun set(idx: Int, value: Double) {
-        val array = _array
-        if (array != null) {
-            array[_offset + idx] = value.toLong().toShort()
+        if (_view == null) {
+            _array[_offset + idx] = value.toLong().toShort()
         } else {
-            _view!!.put(idx, value.toLong().toShort())
+            viewSet(idx, value.toLong().toShort())
         }
+    }
+
+    /** Out of line, keeping the store accessors small. */
+    private fun viewSet(idx: Int, value: Short) {
+        _view!!.put(idx, value)
     }
 
     private fun toTypedArray(): ShortArray {
         val result = ShortArray(_length)
-        val array = _array
-        if (array != null) {
-            array.copyInto(result, 0, _offset, _offset + _length)
+        val source = _view
+        if (source == null) {
+            _array.copyInto(result, 0, _offset, _offset + _length)
         } else {
-            val view = _view!!.duplicate()
+            val view = source.duplicate()
             (view as java.nio.Buffer).position(0)
             view.get(result, 0, _length)
         }
@@ -212,9 +222,7 @@ public class Int16Array : Iterable<Short> {
             private var index = 0
             override fun hasNext() = index < self._length
             override fun nextShort(): Short {
-                val i = index++
-                val array = self._array
-                return if (array != null) array[self._offset + i] else self._view!!.get(i)
+                return self.getAt(index++)
             }
         }
     }
@@ -234,11 +242,8 @@ public class Int16Array : Iterable<Short> {
         val s = resolve(begin)
         val e = resolve(end)
         val count = maxOf(e - s, 0)
-        val array = _array
-        if (array != null) {
-            return Int16Array(array, _offset + s, count)
-        }
-        val view = _view!!.duplicate()
+        val source = _view ?: return Int16Array(_array, _offset + s, count)
+        val view = source.duplicate()
         (view as java.nio.Buffer).position(s)
         (view as java.nio.Buffer).limit(s + count)
         return Int16Array(_buffer!!, _offsetBytes + s * 2, count, view.slice())
@@ -268,17 +273,16 @@ public class Int16Array : Iterable<Short> {
         if (start < 0 || start + source._length > _length) {
             throw RangeError("offset is out of bounds")
         }
-        val array = _array
-        val sourceArray = source._array
-        if (array != null && sourceArray != null) {
-            sourceArray.copyInto(array, _offset + start, source._offset, source._offset + source._length)
+        val target = _view
+        if (target == null && source._view == null) {
+            source._array.copyInto(_array, _offset + start, source._offset, source._offset + source._length)
             return
         }
         val values = source.toTypedArray()
-        if (array != null) {
-            values.copyInto(array, _offset + start)
+        if (target == null) {
+            values.copyInto(_array, _offset + start)
         } else {
-            val view = _view!!.duplicate()
+            val view = target.duplicate()
             (view as java.nio.Buffer).position(start)
             view.put(values)
         }
@@ -288,12 +292,12 @@ public class Int16Array : Iterable<Short> {
         val s = resolve(start)
         val e = resolve(end)
         val typed = value.toLong().toShort()
-        val array = _array
-        if (array != null) {
-            array.fill(typed, _offset + s, _offset + maxOf(e, s))
+        val view = _view
+        if (view == null) {
+            _array.fill(typed, _offset + s, _offset + maxOf(e, s))
         } else {
             for (i in s until e) {
-                _view!!.put(i, typed)
+                view.put(i, typed)
             }
         }
         return this
