@@ -1,7 +1,14 @@
 import { join } from 'node:path';
 import type { BankManifest } from 'src/manifest/Model';
 import { curlDownloader, type Downloader, fetchSource, loadPartData, savePartData } from 'src/sources/Fetch';
-import { findLoop, measureCents, playedJunctionError } from 'src/sources/Loop';
+import {
+    findLoop,
+    flattenLoop,
+    loopLevelJumpDb,
+    measureCents,
+    measureLevelSlope,
+    playedJunctionError
+} from 'src/sources/Loop';
 import { LoopTailFrames, type MasterAnalysis, type MasterSpec } from 'src/sources/Model';
 import {
     type Audio,
@@ -36,8 +43,15 @@ export interface PreparedMaster {
     sampleRate: number;
     peakDb: number;
     analysis: MasterAnalysis | undefined;
-    /** `playedJunctionError` of the stored loop before and after `loopCrossfade`. */
-    junction?: { before: number; after: number; crossfadeFrames: number; correlation: number };
+    /** `playedJunctionError` and `loopLevelJumpDb` of the stored loop before and after `flattenLoop` and `loopCrossfade`. */
+    junction?: {
+        before: number;
+        after: number;
+        crossfadeFrames: number;
+        correlation: number;
+        levelJumpBefore: number;
+        levelJumpAfter: number;
+    };
 }
 
 export class PrepareError extends Error {}
@@ -117,6 +131,17 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
                 let junction: PreparedMaster['junction'];
                 if (loop !== undefined) {
                     const before = playedJunctionError(master.channels, loop.start, loop.end);
+                    const levelJumpBefore = loopLevelJumpDb(master.channels, master.sampleRate, loop.start, loop.end);
+                    if (spec.flattenLoop) {
+                        const from = Math.min(loop.start, Math.round((spec.analysis?.loop?.from ?? 0) * master.sampleRate));
+                        const slope = measureLevelSlope(master.channels, master.sampleRate, from, loop.end);
+                        analysis!.loopSlopeDb = Number(slope.toFixed(2));
+                        data.masters[spec.file] = analysis!;
+                        const lead = spec.loopCrossfade
+                            ? crossfadeFrames(master, loop.start, loop.end, spec.loopCrossfade)
+                            : 0;
+                        flattenLoop(master.channels, master.sampleRate, loop.start - lead, loop.end);
+                    }
                     const frames = spec.loopCrossfade
                         ? crossfadeFrames(master, loop.start, loop.end, spec.loopCrossfade)
                         : 0;
@@ -125,7 +150,14 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
                         crossfadeLoop(master, loop.start, loop.end, spec.loopCrossfade);
                     }
                     const after = playedJunctionError(master.channels, loop.start, loop.end);
-                    junction = { before, after, crossfadeFrames: frames, correlation };
+                    junction = {
+                        before,
+                        after,
+                        crossfadeFrames: frames,
+                        correlation,
+                        levelJumpBefore,
+                        levelJumpAfter: loopLevelJumpDb(master.channels, master.sampleRate, loop.start, loop.end)
+                    };
                 }
                 if (spec.limitDb !== undefined) {
                     limitPeaks(master, spec.limitDb);

@@ -14,6 +14,8 @@ export interface SampleOutputOptions {
     sampleRate?: number;
     /** libvorbis quality (`-q:a`), used when the sample is stored compressed. */
     quality?: number;
+    /** Stores a stereo master as one channel: the mean of left and right, scaled to the pair's peak. */
+    mono?: boolean;
 }
 
 /** Loop points in frames of the master file. */
@@ -22,7 +24,8 @@ export interface LoopSpec {
     end: number;
 }
 
-export type WaveShape = 'sine' | 'saw' | 'square' | 'pulse' | 'triangle';
+/** `impulse`: a band-limited pulse train, every harmonic at the level of the saw's fundamental (a flat source for `WaveSpec.formants`). */
+export type WaveShape = 'sine' | 'saw' | 'square' | 'pulse' | 'triangle' | 'impulse';
 
 /** One further oscillator of a detuned stack. */
 export interface WaveVoice {
@@ -35,6 +38,16 @@ export interface WaveVoice {
     level?: number;
     /** Start phase in cycles [0, 1). Default 0. */
     phase?: number;
+    /** Factor on the frequencies of `WaveSpec.formants` for this voice, as for a singer with a longer or shorter vocal tract. Default 1. */
+    formantScale?: number;
+}
+
+/** One resonance of a spectral envelope (`WaveSpec.formants`). */
+export interface Formant {
+    hz: number;
+    /** Width between the -3 dB points. */
+    bandwidthHz: number;
+    gainDb: number;
 }
 
 /**
@@ -44,6 +57,8 @@ export interface WaveVoice {
 export interface WaveStack {
     voices: Array<WaveVoice>;
     loopSeconds: number;
+    /** Level of noise through `WaveSpec.formants` relative to the RMS of the voices (0.1 = -20 dB), repeating with the loop. Default 0. */
+    breath?: number;
 }
 
 /** A band-limited waveform rendered in code (own work, no third-party samples). */
@@ -58,6 +73,11 @@ export interface WaveSpec {
     rootKey: number;
     /** Highest key the wave is played at (pitch bend included); bounds its harmonics. */
     maxKey: number;
+    /**
+     * Parallel resonances that weight every partial by their summed response at the partial's
+     * frequency at the root pitch (a vowel-like spectral envelope). Omitted: the shape's own spectrum.
+     */
+    formants?: Array<Formant>;
     /** Peak level in (0, 1]. Default 0.9. */
     peak?: number;
     /** Omitted: a looped periodic wave. Set: an unlooped tone of this length with a short fade-out. */
@@ -106,8 +126,13 @@ export interface ZoneSpecBase {
 }
 
 export interface InstrumentZoneSpec extends ZoneSpecBase {
-    /** Sample id. A stereo sample expands into a left and a right zone panned hard unless `Pan` is set. */
+    /**
+     * Sample id. A stereo sample expands into a left and a right zone, panned `stereoWidth` to either
+     * side of the zone's `Pan` (default 0) and clamped to ±500.
+     */
     sample: string;
+    /** Half the distance between the left and right channel's pan of a stereo sample, in 0.1 %. Default 500. */
+    stereoWidth?: number;
 }
 
 export interface InstrumentSpec {

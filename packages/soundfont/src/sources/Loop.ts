@@ -157,3 +157,112 @@ export function playedJunctionError(
     }
     return energy > 0 ? diff / energy : 0;
 }
+
+function rmsDb(channels: Array<Float32Array>, from: number, to: number): number {
+    let sum = 0;
+    for (const x of channels) {
+        for (let i = from; i < to; i++) {
+            sum += x[i] * x[i];
+        }
+    }
+    const n = (to - from) * channels.length;
+    return n > 0 && sum > 0 ? 10 * Math.log10(sum / n) : Number.NEGATIVE_INFINITY;
+}
+
+/**
+ * Least-squares slope in dB per second of the RMS level over `[start, end)`, measured in windows of
+ * `windowSeconds` (at least four windows). Negative while the level decays.
+ */
+export function measureLevelSlope(
+    channels: Array<Float32Array>,
+    sampleRate: number,
+    start: number,
+    end: number,
+    windowSeconds: number = 0.05
+): number {
+    const w = Math.max(1, Math.min(Math.round(windowSeconds * sampleRate), Math.floor((end - start) / 4)));
+    const points: Array<[number, number]> = [];
+    for (let at = start; at + w <= end; at += w) {
+        const db = rmsDb(channels, at, at + w);
+        if (Number.isFinite(db)) {
+            points.push([(at + w / 2 - start) / sampleRate, db]);
+        }
+    }
+    if (points.length < 2) {
+        return 0;
+    }
+    const mt = points.reduce((s, p) => s + p[0], 0) / points.length;
+    const md = points.reduce((s, p) => s + p[1], 0) / points.length;
+    let num = 0;
+    let den = 0;
+    for (const [t, d] of points) {
+        num += (t - mt) * (d - md);
+        den += (t - mt) * (t - mt);
+    }
+    return den > 0 ? num / den : 0;
+}
+
+/**
+ * Makes the level of `[start, end)` stationary, in place: from `start` on every frame is scaled by the
+ * inverse of the smoothed RMS envelope (windows of `windowSeconds`, half overlapping, interpolated
+ * linearly between their centres), relative to the level at `start`. Frames before `start` are kept,
+ * so the gain is continuous there; frames after `end` take the gain at `end`.
+ */
+export function flattenLoop(
+    channels: Array<Float32Array>,
+    sampleRate: number,
+    start: number,
+    end: number,
+    windowSeconds: number = 0.05
+): void {
+    const w = Math.max(2, Math.min(Math.round(windowSeconds * sampleRate), end - start));
+    const hop = Math.max(1, w >> 1);
+    const centres: Array<number> = [];
+    const levels: Array<number> = [];
+    for (let at = Math.max(0, start - (w >> 1)); at + w <= Math.min(channels[0].length, end + (w >> 1)); at += hop) {
+        const db = rmsDb(channels, at, at + w);
+        centres.push(at + w / 2);
+        levels.push(Number.isFinite(db) ? db : -200);
+    }
+    if (centres.length === 0) {
+        return;
+    }
+    const levelAt = (i: number): number => {
+        if (i <= centres[0]) {
+            return levels[0];
+        }
+        for (let k = 1; k < centres.length; k++) {
+            if (i <= centres[k]) {
+                const t = (i - centres[k - 1]) / (centres[k] - centres[k - 1]);
+                return levels[k - 1] + t * (levels[k] - levels[k - 1]);
+            }
+        }
+        return levels[levels.length - 1];
+    };
+    const ref = levelAt(start);
+    const frames = channels[0].length;
+    const gains = new Float32Array(frames - start);
+    for (let i = start; i < frames; i++) {
+        gains[i - start] = 10 ** ((ref - levelAt(Math.min(i, end))) / 20);
+    }
+    for (const x of channels) {
+        for (let i = start; i < frames; i++) {
+            x[i] *= gains[i - start];
+        }
+    }
+}
+
+/**
+ * Level jump in dB as the loop repeats: RMS of the `windowSeconds` after `start` against the
+ * `windowSeconds` before `end` (positive when the repeat is louder).
+ */
+export function loopLevelJumpDb(
+    channels: Array<Float32Array>,
+    sampleRate: number,
+    start: number,
+    end: number,
+    windowSeconds: number = 0.05
+): number {
+    const w = Math.max(1, Math.min(Math.round(windowSeconds * sampleRate), Math.floor((end - start) / 2)));
+    return rmsDb(channels, start, start + w) - rmsDb(channels, end - w, end);
+}

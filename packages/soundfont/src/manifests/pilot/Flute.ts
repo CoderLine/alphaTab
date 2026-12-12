@@ -78,7 +78,7 @@ export const FlutePart: ManifestPart = {
             global: {
                 generators: {
                     [GeneratorType.SampleModes]: LoopMode.Loop,
-                    [GeneratorType.InitialAttenuation]: 65,
+                    [GeneratorType.InitialAttenuation]: 215,
                     [GeneratorType.InitialFilterFc]: 12000,
                     [GeneratorType.ReleaseVolEnv]: timecents(0.15)
                 },

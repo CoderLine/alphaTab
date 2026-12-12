@@ -13,6 +13,7 @@ import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } fr
 import {
     FullyOpenFilterFc,
     gmSends,
+    loopEnvelope,
     noteKey,
     partData,
     splitKeyboard,
@@ -62,7 +63,7 @@ const samples: Array<FileSampleSpec> = [];
 const mediumZones: Array<InstrumentZoneSpec> = [];
 const smallZones: Array<InstrumentZoneSpec> = [];
 
-function addMaster(note: string, layer: number, small: boolean): string {
+function addMaster(note: string, layer: number, small: boolean): InstrumentZoneSpec {
     const key = noteKey(note);
     const seconds = keptSeconds(key);
     const stem = `${note.replace('#', 's')}v${layer}`;
@@ -74,6 +75,7 @@ function addMaster(note: string, layer: number, small: boolean): string {
         length: Math.round(seconds * MasterRate),
         fadeOutFrames: Math.round(0.02 * MasterRate),
         normalize: { group: small ? `small ${note}` : note, peakDb: -1 },
+        flattenLoop: true,
         loopCrossfade: { seconds: 0.1, curve: 'auto' },
         analysis: {
             loop: {
@@ -97,16 +99,16 @@ function addMaster(note: string, layer: number, small: boolean): string {
         rootKey: key,
         loop: loop ? { start: loop.start, end: loop.end } : undefined
     });
-    return id;
+    return { sample: id, generators: loopEnvelope(data.masters[file], MasterRate, 0.1) };
 }
 
 Notes.forEach((note, i) => {
     for (const l of MediumLayers) {
-        mediumZones.push({ keyRange: ranges[i], velRange: l.vel, sample: addMaster(note, l.layer, false) });
+        mediumZones.push({ keyRange: ranges[i], velRange: l.vel, ...addMaster(note, l.layer, false) });
     }
 });
 smallNotes.forEach((note, i) => {
-    smallZones.push({ keyRange: smallRanges[i], sample: addMaster(note, SmallLayer, true) });
+    smallZones.push({ keyRange: smallRanges[i], ...addMaster(note, SmallLayer, true) });
 });
 
 const keyScale = Math.round(1200 / DecayHalvingKeys);
@@ -122,7 +124,7 @@ const envelope: GeneratorAmounts = {
 
 /** Medium: three recorded layers carry the timbre, so velocity only scales the level. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 188 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 341 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(480),
@@ -134,7 +136,7 @@ const mediumGlobal: ZoneSpecBase = {
 const smallGlobal: ZoneSpecBase = {
     generators: {
         ...envelope,
-        [GeneratorType.InitialAttenuation]: 128,
+        [GeneratorType.InitialAttenuation]: 280,
         [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
     },
     modulators: [
@@ -152,8 +154,8 @@ const instruments: Array<InstrumentSpec> = [
 /**
  * Acoustic Grand Piano (0) from the Salamander Grand Piano (Yamaha C5): medium stereo, 30 zones in
  * minor thirds, three velocity layers; small mono, 15 zones, one layer with its own masters (mono mix,
- * normalised per note). The natural decay is kept for
- * a key-dependent time, then a loop in the late decay continues under the volume envelope.
+ * normalised per note). The natural decay is kept for a key-dependent time, then a level-flattened
+ * loop in the late decay continues under a volume envelope that decays at the loop's measured rate.
  */
 export const PianoPart: ManifestPart = {
     samples,

@@ -56,6 +56,12 @@ export interface MasterSpec {
     /** Lowers the master's peaks by this many dB with a look-ahead limiter (see `limitPeaks`); applied before `normalize`. */
     limitDb?: number;
     analysis?: AnalysisSpec;
+    /**
+     * Makes the stored loop and the crossfade source before it level-stationary (`flattenLoop` from
+     * the crossfade start), so every pass plays at one level, and stores the decay rate of the late decay (the loop search window up to the loop end)
+     * as `MasterAnalysis.loopSlopeDb` for the volume envelope. Applied before `loopCrossfade`.
+     */
+    flattenLoop?: boolean;
     /** Crossfades the end of the stored loop into the audio before its start, so the junction is seamless. */
     loopCrossfade?: LoopCrossfade;
 }
@@ -88,6 +94,8 @@ export interface MasterAnalysis {
     loop?: { start: number; end: number; error: number };
     /** Measured deviation of the sustain pitch from `pitchHz` in cents. */
     cents?: number;
+    /** Level change of the late decay in dB per second (negative while decaying), with `flattenLoop`. */
+    loopSlopeDb?: number;
 }
 
 /**

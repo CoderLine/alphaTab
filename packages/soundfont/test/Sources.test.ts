@@ -1,8 +1,16 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { noteKey, splitKeyboard } from 'src/manifests/pilot/Shared';
+import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
+import { loopEnvelope, noteKey, splitKeyboard, timecents } from 'src/manifests/pilot/Shared';
 import { FetchError, fetchSource, loadPartData, savePartData } from 'src/sources/Fetch';
-import { findLoop, measureCents, playedJunctionError } from 'src/sources/Loop';
+import {
+    findLoop,
+    flattenLoop,
+    loopLevelJumpDb,
+    measureCents,
+    measureLevelSlope,
+    playedJunctionError
+} from 'src/sources/Loop';
 import type { MasterSpec, PartData } from 'src/sources/Model';
 import { crossfadeLoop, deriveMaster, detectOnset, segmentCorrelation, wav24 } from 'src/sources/Prepare';
 import { removeDir, tempDir } from 'test/Fixtures';
@@ -167,5 +175,44 @@ describe('pilot helpers', () => {
             [23, 25],
             [26, 127]
         ]);
+    });
+});
+
+describe('flattenLoop', () => {
+    const rate = 8000;
+    /** A 400 Hz tone decaying at 10 dB/s. */
+    const decaying = (): Float32Array => {
+        const x = sine(400, rate, 2 * rate);
+        for (let i = 0; i < x.length; i++) {
+            x[i] *= 10 ** ((-10 * i) / rate / 20);
+        }
+        return x;
+    };
+
+    it('measures the decay rate and removes the level jump at the repeat', () => {
+        const x = decaying();
+        expect(measureLevelSlope([x], rate, 0, x.length)).toBeCloseTo(-10, 0);
+        const start = rate / 2;
+        const end = rate + rate / 2;
+        expect(loopLevelJumpDb([x], rate, start, end)).toBeCloseTo(10, 0);
+        flattenLoop([x], rate, start, end);
+        expect(Math.abs(loopLevelJumpDb([x], rate, start, end))).toBeLessThan(0.3);
+    });
+
+    it('keeps the frames before the flattened region', () => {
+        const x = decaying();
+        const y = x.slice();
+        flattenLoop([y], rate, rate / 2, rate);
+        for (let i = 0; i < rate / 2; i++) {
+            expect(y[i]).toBe(x[i]);
+        }
+    });
+
+    it('hands the decay to the volume envelope from the start of the flattened region', () => {
+        const env = loopEnvelope({ start: 0, loop: { start: 48000, end: 60000, error: 0 }, loopSlopeDb: -5 }, 48000, 0.1);
+        expect(env[GeneratorType.HoldVolEnv]).toBe(timecents(0.9));
+        expect(env[GeneratorType.DecayVolEnv]).toBe(timecents(20));
+        expect(env[GeneratorType.KeynumToVolEnvDecay]).toBe(0);
+        expect(loopEnvelope({ start: 0 }, 48000, 0.1)).toEqual({});
     });
 });

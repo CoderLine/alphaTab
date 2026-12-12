@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { PercussionBank } from 'src/manifest/Tiers';
+import { ReferenceOffsetDb } from 'src/measure/Calibrate';
 import type { AlphaSynthEngine } from 'src/measure/Engine';
 import { drumPhrase, melodicPhrase, wavFloat32 } from 'src/measure/Phrase';
 
@@ -13,8 +14,9 @@ export interface LoudnessEntry {
     lufs: number;
     truePeak: number;
     nanSamples: number;
-    /** Reference LUFS (GeneralUser by default) and our delta to it, when the reference has the entry. */
+    /** Reference LUFS (GeneralUser by default), when the reference has the entry. */
     referenceLufs?: number;
+    /** Distance to the target, the reference lowered by the measurement's offset. */
     deltaLu?: number;
 }
 
@@ -91,12 +93,13 @@ function loadReference(path: string | null): Map<string, number> {
 
 /**
  * Measures the A1 phrase per melodic program of bank 0 and per drum key of kit 128:0 present in the
- * engine's bank, at most four ffmpeg processes at a time.
+ * engine's bank, at most four ffmpeg processes at a time. Deltas refer to the reference minus `offsetDb`.
  */
 export async function measureLoudness(
     engine: AlphaSynthEngine,
     effects: boolean,
-    referencePath: string | null
+    referencePath: string | null,
+    offsetDb: number = ReferenceOffsetDb
 ): Promise<Array<LoudnessEntry>> {
     const reference = loadReference(referencePath);
     const jobs: Array<{ kind: 'program' | 'drum'; n: number; bank: number; program: number; key: number }> = [];
@@ -131,7 +134,7 @@ export async function measureLoudness(
                 const ref = reference.get(`${j.kind}:${j.n}`);
                 if (ref !== undefined && Number.isFinite(m.lufs)) {
                     entry.referenceLufs = ref;
-                    entry.deltaLu = Number((m.lufs - ref).toFixed(2));
+                    entry.deltaLu = Number((m.lufs - ref + offsetDb).toFixed(2));
                 }
             })
             .finally(() => inflight.delete(p));

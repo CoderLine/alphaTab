@@ -99,7 +99,8 @@
                 "end": 167558,
                 "error": 0.05413
             },
-            "length": 167574
+            "length": 167574,
+            "loopSlopeDb": -2.91
         },
         "salamander-small/A1v11.wav": {
             "start": 138,
@@ -108,7 +109,8 @@
                 "end": 165853,
                 "error": 0.06838
             },
-            "length": 165869
+            "length": 165869,
+            "loopSlopeDb": -3.11
         },
         "salamander-small/A2v11.wav": {
             "start": 203,
@@ -117,7 +119,8 @@
                 "end": 165457,
                 "error": 0.02507
             },
-            "length": 165473
+            "length": 165473,
+            "loopSlopeDb": -1.1
         },
         "salamander-small/A3v11.wav": {
             "start": 287,
@@ -126,7 +129,8 @@
                 "end": 135162,
                 "error": 0.02536
             },
-            "length": 135178
+            "length": 135178,
+            "loopSlopeDb": -5.29
         },
         "salamander-small/A4v11.wav": {
             "start": 262,
@@ -135,7 +139,8 @@
                 "end": 93782,
                 "error": 0.07689
             },
-            "length": 93798
+            "length": 93798,
+            "loopSlopeDb": -0.53
         },
         "salamander-small/A5v11.wav": {
             "start": 342,
@@ -144,7 +149,8 @@
                 "end": 68694,
                 "error": 0.00337
             },
-            "length": 68710
+            "length": 68710,
+            "loopSlopeDb": -10.01
         },
         "salamander-small/A6v11.wav": {
             "start": 564,
@@ -153,7 +159,8 @@
                 "end": 53690,
                 "error": 0.01798
             },
-            "length": 53706
+            "length": 53706,
+            "loopSlopeDb": 1.06
         },
         "salamander-small/A7v11.wav": {
             "start": 575,
@@ -162,7 +169,8 @@
                 "end": 52815,
                 "error": 0.0382
             },
-            "length": 52831
+            "length": 52831,
+            "loopSlopeDb": -15.25
         },
         "salamander-small/Ds1v11.wav": {
             "start": 146,
@@ -171,7 +179,8 @@
                 "end": 200542,
                 "error": 0.04397
             },
-            "length": 200558
+            "length": 200558,
+            "loopSlopeDb": -2.46
         },
         "salamander-small/Ds2v11.wav": {
             "start": 107,
@@ -180,7 +189,8 @@
                 "end": 151507,
                 "error": 0.03484
             },
-            "length": 151523
+            "length": 151523,
+            "loopSlopeDb": -1.9
         },
         "salamander-small/Ds3v11.wav": {
             "start": 481,
@@ -189,7 +199,8 @@
                 "end": 132723,
                 "error": 0.05961
             },
-            "length": 132739
+            "length": 132739,
+            "loopSlopeDb": -7.01
         },
         "salamander-small/Ds4v11.wav": {
             "start": 378,
@@ -198,7 +209,8 @@
                 "end": 123604,
                 "error": 0.01104
             },
-            "length": 123620
+            "length": 123620,
+            "loopSlopeDb": -5.35
         },
         "salamander-small/Ds5v11.wav": {
             "start": 451,
@@ -207,7 +219,8 @@
                 "end": 79189,
                 "error": 0.00576
             },
-            "length": 79205
+            "length": 79205,
+            "loopSlopeDb": -10.08
         },
         "salamander-small/Ds6v11.wav": {
             "start": 251,
@@ -216,7 +229,8 @@
                 "end": 80078,
                 "error": 0.04109
             },
-            "length": 80094
+            "length": 80094,
+            "loopSlopeDb": -15.63
         },
         "salamander-small/Ds7v11.wav": {
             "start": 610,
@@ -225,7 +239,8 @@
                 "end": 60246,
                 "error": 0.02857
             },
-            "length": 60262
+            "length": 60262,
+            "loopSlopeDb": -5.95
         },
         "salamander/A0v11.wav": {
             "start": 105,
@@ -234,7 +249,8 @@
                 "end": 169329,
                 "error": 0.07917
             },
-            "length": 169345
+            "length": 169345,
+            "loopSlopeDb": -3.13
         },
         "salamander/A0v15.wav": {
             "start": 100,
@@ -243,7 +259,8 @@
                 "end": 210952,
                 "error": 0.07809
             },
-            "length": 210968
+            "length": 210968,
+            "loopSlopeDb": -3.03
         },
         "salamander/A0v5.wav": {
             "start": 271,
@@ -252,7 +269,8 @@
                 "end": 132194,
                 "error": 0.07353
             },
-            "length": 132210
+            "length": 132210,
+            "loopSlopeDb": -2.16
         },
         "salamander/A1v11.wav": {
             "start": 138,
@@ -261,7 +279,8 @@
                 "end": 176079,
                 "error": 0.10576
             },
-            "length": 176095
+            "length": 176095,
+            "loopSlopeDb": -2.33
         },
         "salamander/A1v15.wav": {
             "start": 107,
@@ -270,7 +289,8 @@
                 "end": 184864,
                 "error": 0.10919
             },
-            "length": 184880
+            "length": 184880,
+            "loopSlopeDb": -2.59
         },
         "salamander/A1v5.wav": {
             "start": 142,
@@ -279,7 +299,8 @@
                 "end": 154831,
                 "error": 0.09029
             },
-            "length": 154847
+            "length": 154847,
+            "loopSlopeDb": -2.36
         },
         "salamander/A2v11.wav": {
             "start": 203,
@@ -288,7 +309,8 @@
                 "end": 165891,
                 "error": 0.057
             },
-            "length": 165907
+            "length": 165907,
+            "loopSlopeDb": -1.09
         },
         "salamander/A2v15.wav": {
             "start": 176,
@@ -297,7 +319,8 @@
                 "end": 165002,
                 "error": 0.04886
             },
-            "length": 165018
+            "length": 165018,
+            "loopSlopeDb": -0.8
         },
         "salamander/A2v5.wav": {
             "start": 332,
@@ -306,7 +329,8 @@
                 "end": 165710,
                 "error": 0.04131
             },
-            "length": 165726
+            "length": 165726,
+            "loopSlopeDb": -1.12
         },
         "salamander/A3v11.wav": {
             "start": 287,
@@ -315,7 +339,8 @@
                 "end": 135162,
                 "error": 0.01781
             },
-            "length": 135178
+            "length": 135178,
+            "loopSlopeDb": -6.1
         },
         "salamander/A3v15.wav": {
             "start": 331,
@@ -324,7 +349,8 @@
                 "end": 133357,
                 "error": 0.02088
             },
-            "length": 133373
+            "length": 133373,
+            "loopSlopeDb": -6.36
         },
         "salamander/A3v5.wav": {
             "start": 569,
@@ -333,7 +359,8 @@
                 "end": 80703,
                 "error": 0.02002
             },
-            "length": 80719
+            "length": 80719,
+            "loopSlopeDb": -6.76
         },
         "salamander/A4v11.wav": {
             "start": 262,
@@ -342,7 +369,8 @@
                 "end": 67465,
                 "error": 0.10903
             },
-            "length": 67481
+            "length": 67481,
+            "loopSlopeDb": -12.65
         },
         "salamander/A4v15.wav": {
             "start": 374,
@@ -351,7 +379,8 @@
                 "end": 66606,
                 "error": 0.08757
             },
-            "length": 66622
+            "length": 66622,
+            "loopSlopeDb": -11.13
         },
         "salamander/A4v5.wav": {
             "start": 583,
@@ -360,7 +389,8 @@
                 "end": 111421,
                 "error": 0.10596
             },
-            "length": 111437
+            "length": 111437,
+            "loopSlopeDb": -6.13
         },
         "salamander/A5v11.wav": {
             "start": 342,
@@ -369,7 +399,8 @@
                 "end": 92483,
                 "error": 0.04068
             },
-            "length": 92499
+            "length": 92499,
+            "loopSlopeDb": -7.59
         },
         "salamander/A5v15.wav": {
             "start": 157,
@@ -378,7 +409,8 @@
                 "end": 73041,
                 "error": 0.04273
             },
-            "length": 73057
+            "length": 73057,
+            "loopSlopeDb": -5.12
         },
         "salamander/A5v5.wav": {
             "start": 685,
@@ -387,7 +419,8 @@
                 "end": 89534,
                 "error": 0.02721
             },
-            "length": 89550
+            "length": 89550,
+            "loopSlopeDb": -8.58
         },
         "salamander/A6v11.wav": {
             "start": 564,
@@ -396,7 +429,8 @@
                 "end": 75516,
                 "error": 0.03114
             },
-            "length": 75532
+            "length": 75532,
+            "loopSlopeDb": -20.97
         },
         "salamander/A6v15.wav": {
             "start": 450,
@@ -405,7 +439,8 @@
                 "end": 77850,
                 "error": 0.02591
             },
-            "length": 77866
+            "length": 77866,
+            "loopSlopeDb": -18.04
         },
         "salamander/A6v5.wav": {
             "start": 482,
@@ -414,7 +449,8 @@
                 "end": 60666,
                 "error": 0.04311
             },
-            "length": 60682
+            "length": 60682,
+            "loopSlopeDb": -17.55
         },
         "salamander/A7v11.wav": {
             "start": 575,
@@ -423,7 +459,8 @@
                 "end": 58761,
                 "error": 0.07084
             },
-            "length": 58777
+            "length": 58777,
+            "loopSlopeDb": -10.07
         },
         "salamander/A7v15.wav": {
             "start": 322,
@@ -432,7 +469,8 @@
                 "end": 55778,
                 "error": 0.15354
             },
-            "length": 55794
+            "length": 55794,
+            "loopSlopeDb": -14.8
         },
         "salamander/A7v5.wav": {
             "start": 585,
@@ -441,7 +479,8 @@
                 "end": 62526,
                 "error": 0.07241
             },
-            "length": 62542
+            "length": 62542,
+            "loopSlopeDb": -9.65
         },
         "salamander/C1v11.wav": {
             "start": 727,
@@ -450,7 +489,8 @@
                 "end": 214630,
                 "error": 0.08118
             },
-            "length": 214646
+            "length": 214646,
+            "loopSlopeDb": -2.42
         },
         "salamander/C1v15.wav": {
             "start": 742,
@@ -459,7 +499,8 @@
                 "end": 215901,
                 "error": 0.08935
             },
-            "length": 215917
+            "length": 215917,
+            "loopSlopeDb": -2.45
         },
         "salamander/C1v5.wav": {
             "start": 973,
@@ -468,7 +509,8 @@
                 "end": 211491,
                 "error": 0.07803
             },
-            "length": 211507
+            "length": 211507,
+            "loopSlopeDb": -2.39
         },
         "salamander/C2v11.wav": {
             "start": 278,
@@ -477,7 +519,8 @@
                 "end": 134403,
                 "error": 0.2251
             },
-            "length": 134419
+            "length": 134419,
+            "loopSlopeDb": -0.46
         },
         "salamander/C2v15.wav": {
             "start": 133,
@@ -486,7 +529,8 @@
                 "end": 112297,
                 "error": 0.30414
             },
-            "length": 112313
+            "length": 112313,
+            "loopSlopeDb": 2.33
         },
         "salamander/C2v5.wav": {
             "start": 247,
@@ -495,7 +539,8 @@
                 "end": 135767,
                 "error": 0.14637
             },
-            "length": 135783
+            "length": 135783,
+            "loopSlopeDb": -0.95
         },
         "salamander/C3v11.wav": {
             "start": 499,
@@ -504,7 +549,8 @@
                 "end": 91881,
                 "error": 0.06474
             },
-            "length": 91897
+            "length": 91897,
+            "loopSlopeDb": -5.87
         },
         "salamander/C3v15.wav": {
             "start": 426,
@@ -513,7 +559,8 @@
                 "end": 131543,
                 "error": 0.0765
             },
-            "length": 131559
+            "length": 131559,
+            "loopSlopeDb": -5.21
         },
         "salamander/C3v5.wav": {
             "start": 529,
@@ -522,7 +569,8 @@
                 "end": 92216,
                 "error": 0.04133
             },
-            "length": 92232
+            "length": 92232,
+            "loopSlopeDb": -5.63
         },
         "salamander/C4v11.wav": {
             "start": 320,
@@ -531,7 +579,8 @@
                 "end": 128369,
                 "error": 0.03975
             },
-            "length": 128385
+            "length": 128385,
+            "loopSlopeDb": 0.6
         },
         "salamander/C4v15.wav": {
             "start": 423,
@@ -540,7 +589,8 @@
                 "end": 130408,
                 "error": 0.03302
             },
-            "length": 130424
+            "length": 130424,
+            "loopSlopeDb": 0.44
         },
         "salamander/C4v5.wav": {
             "start": 244,
@@ -549,7 +599,8 @@
                 "end": 129441,
                 "error": 0.05709
             },
-            "length": 129457
+            "length": 129457,
+            "loopSlopeDb": 0.61
         },
         "salamander/C5v11.wav": {
             "start": 556,
@@ -558,7 +609,8 @@
                 "end": 111288,
                 "error": 0.0095
             },
-            "length": 111304
+            "length": 111304,
+            "loopSlopeDb": -2.81
         },
         "salamander/C5v15.wav": {
             "start": 207,
@@ -567,7 +619,8 @@
                 "end": 111453,
                 "error": 0.01078
             },
-            "length": 111469
+            "length": 111469,
+            "loopSlopeDb": -2.97
         },
         "salamander/C5v5.wav": {
             "start": 502,
@@ -576,7 +629,8 @@
                 "end": 107824,
                 "error": 0.01096
             },
-            "length": 107840
+            "length": 107840,
+            "loopSlopeDb": -2.28
         },
         "salamander/C6v11.wav": {
             "start": 420,
@@ -585,7 +639,8 @@
                 "end": 92606,
                 "error": 0.08281
             },
-            "length": 92622
+            "length": 92622,
+            "loopSlopeDb": -8.7
         },
         "salamander/C6v15.wav": {
             "start": 328,
@@ -594,7 +649,8 @@
                 "end": 70875,
                 "error": 0.08321
             },
-            "length": 70891
+            "length": 70891,
+            "loopSlopeDb": -17.31
         },
         "salamander/C6v5.wav": {
             "start": 317,
@@ -603,7 +659,8 @@
                 "end": 58808,
                 "error": 0.06283
             },
-            "length": 58824
+            "length": 58824,
+            "loopSlopeDb": -12.74
         },
         "salamander/C7v11.wav": {
             "start": 459,
@@ -612,7 +669,8 @@
                 "end": 62796,
                 "error": 0.10547
             },
-            "length": 62812
+            "length": 62812,
+            "loopSlopeDb": -16.36
         },
         "salamander/C7v15.wav": {
             "start": 368,
@@ -621,7 +679,8 @@
                 "end": 78206,
                 "error": 0.06841
             },
-            "length": 78222
+            "length": 78222,
+            "loopSlopeDb": -10.45
         },
         "salamander/C7v5.wav": {
             "start": 435,
@@ -630,7 +689,8 @@
                 "end": 71880,
                 "error": 0.0548
             },
-            "length": 71896
+            "length": 71896,
+            "loopSlopeDb": -5.81
         },
         "salamander/C8v11.wav": {
             "start": 366,
@@ -639,7 +699,8 @@
                 "end": 59663,
                 "error": 0.03408
             },
-            "length": 59679
+            "length": 59679,
+            "loopSlopeDb": -1.46
         },
         "salamander/C8v15.wav": {
             "start": 175,
@@ -648,7 +709,8 @@
                 "end": 64543,
                 "error": 0.07882
             },
-            "length": 64559
+            "length": 64559,
+            "loopSlopeDb": -5.75
         },
         "salamander/C8v5.wav": {
             "start": 468,
@@ -657,7 +719,8 @@
                 "end": 55605,
                 "error": 0.04955
             },
-            "length": 55621
+            "length": 55621,
+            "loopSlopeDb": -2.55
         },
         "salamander/Ds1v11.wav": {
             "start": 146,
@@ -666,7 +729,8 @@
                 "end": 200542,
                 "error": 0.06942
             },
-            "length": 200558
+            "length": 200558,
+            "loopSlopeDb": -2.49
         },
         "salamander/Ds1v15.wav": {
             "start": 170,
@@ -675,7 +739,8 @@
                 "end": 208090,
                 "error": 0.08817
             },
-            "length": 208106
+            "length": 208106,
+            "loopSlopeDb": -2.43
         },
         "salamander/Ds1v5.wav": {
             "start": 353,
@@ -684,7 +749,8 @@
                 "end": 212703,
                 "error": 0.07363
             },
-            "length": 212719
+            "length": 212719,
+            "loopSlopeDb": -2.41
         },
         "salamander/Ds2v11.wav": {
             "start": 107,
@@ -693,7 +759,8 @@
                 "end": 142112,
                 "error": 0.07348
             },
-            "length": 142128
+            "length": 142128,
+            "loopSlopeDb": -1.74
         },
         "salamander/Ds2v15.wav": {
             "start": 202,
@@ -702,7 +769,8 @@
                 "end": 133481,
                 "error": 0.07946
             },
-            "length": 133497
+            "length": 133497,
+            "loopSlopeDb": -2.26
         },
         "salamander/Ds2v5.wav": {
             "start": 94,
@@ -711,7 +779,8 @@
                 "end": 136918,
                 "error": 0.05146
             },
-            "length": 136934
+            "length": 136934,
+            "loopSlopeDb": -1.53
         },
         "salamander/Ds3v11.wav": {
             "start": 481,
@@ -720,7 +789,8 @@
                 "end": 142310,
                 "error": 0.09005
             },
-            "length": 142326
+            "length": 142326,
+            "loopSlopeDb": -6.45
         },
         "salamander/Ds3v15.wav": {
             "start": 390,
@@ -729,7 +799,8 @@
                 "end": 147102,
                 "error": 0.10123
             },
-            "length": 147118
+            "length": 147118,
+            "loopSlopeDb": -6.62
         },
         "salamander/Ds3v5.wav": {
             "start": 442,
@@ -738,7 +809,8 @@
                 "end": 85301,
                 "error": 0.08679
             },
-            "length": 85317
+            "length": 85317,
+            "loopSlopeDb": -7.73
         },
         "salamander/Ds4v11.wav": {
             "start": 378,
@@ -747,7 +819,8 @@
                 "end": 86959,
                 "error": 0.01257
             },
-            "length": 86975
+            "length": 86975,
+            "loopSlopeDb": -3.46
         },
         "salamander/Ds4v15.wav": {
             "start": 399,
@@ -756,7 +829,8 @@
                 "end": 126917,
                 "error": 0.01259
             },
-            "length": 126933
+            "length": 126933,
+            "loopSlopeDb": -5.75
         },
         "salamander/Ds4v5.wav": {
             "start": 571,
@@ -765,7 +839,8 @@
                 "end": 84775,
                 "error": 0.01206
             },
-            "length": 84791
+            "length": 84791,
+            "loopSlopeDb": -3.38
         },
         "salamander/Ds5v11.wav": {
             "start": 451,
@@ -774,7 +849,8 @@
                 "end": 78188,
                 "error": 0.01997
             },
-            "length": 78204
+            "length": 78204,
+            "loopSlopeDb": -11.17
         },
         "salamander/Ds5v15.wav": {
             "start": 131,
@@ -783,7 +859,8 @@
                 "end": 76409,
                 "error": 0.02226
             },
-            "length": 76425
+            "length": 76425,
+            "loopSlopeDb": -11.17
         },
         "salamander/Ds5v5.wav": {
             "start": 643,
@@ -792,7 +869,8 @@
                 "end": 80076,
                 "error": 0.0218
             },
-            "length": 80092
+            "length": 80092,
+            "loopSlopeDb": -12.21
         },
         "salamander/Ds6v11.wav": {
             "start": 251,
@@ -801,7 +879,8 @@
                 "end": 78511,
                 "error": 0.06802
             },
-            "length": 78527
+            "length": 78527,
+            "loopSlopeDb": -12.03
         },
         "salamander/Ds6v15.wav": {
             "start": 145,
@@ -810,7 +889,8 @@
                 "end": 80271,
                 "error": 0.06514
             },
-            "length": 80287
+            "length": 80287,
+            "loopSlopeDb": -12.23
         },
         "salamander/Ds6v5.wav": {
             "start": 344,
@@ -819,7 +899,8 @@
                 "end": 77232,
                 "error": 0.04774
             },
-            "length": 77248
+            "length": 77248,
+            "loopSlopeDb": -9.86
         },
         "salamander/Ds7v11.wav": {
             "start": 610,
@@ -828,7 +909,8 @@
                 "end": 60264,
                 "error": 0.04094
             },
-            "length": 60280
+            "length": 60280,
+            "loopSlopeDb": -1.45
         },
         "salamander/Ds7v15.wav": {
             "start": 372,
@@ -837,7 +919,8 @@
                 "end": 54887,
                 "error": 0.05958
             },
-            "length": 54903
+            "length": 54903,
+            "loopSlopeDb": -15.55
         },
         "salamander/Ds7v5.wav": {
             "start": 500,
@@ -846,7 +929,8 @@
                 "end": 71339,
                 "error": 0.03913
             },
-            "length": 71355
+            "length": 71355,
+            "loopSlopeDb": -6.48
         },
         "salamander/Fs1v11.wav": {
             "start": 403,
@@ -855,7 +939,8 @@
                 "end": 131618,
                 "error": 0.04635
             },
-            "length": 131634
+            "length": 131634,
+            "loopSlopeDb": -3.19
         },
         "salamander/Fs1v15.wav": {
             "start": 519,
@@ -864,7 +949,8 @@
                 "end": 131620,
                 "error": 0.04388
             },
-            "length": 131636
+            "length": 131636,
+            "loopSlopeDb": -3.12
         },
         "salamander/Fs1v5.wav": {
             "start": 470,
@@ -873,7 +959,8 @@
                 "end": 131481,
                 "error": 0.04105
             },
-            "length": 131497
+            "length": 131497,
+            "loopSlopeDb": -3.23
         },
         "salamander/Fs2v11.wav": {
             "start": 317,
@@ -882,7 +969,8 @@
                 "end": 107764,
                 "error": 0.06839
             },
-            "length": 107780
+            "length": 107780,
+            "loopSlopeDb": -5.92
         },
         "salamander/Fs2v15.wav": {
             "start": 271,
@@ -891,7 +979,8 @@
                 "end": 102966,
                 "error": 0.09274
             },
-            "length": 102982
+            "length": 102982,
+            "loopSlopeDb": -6.44
         },
         "salamander/Fs2v5.wav": {
             "start": 372,
@@ -900,7 +989,8 @@
                 "end": 146257,
                 "error": 0.03797
             },
-            "length": 146273
+            "length": 146273,
+            "loopSlopeDb": -6.92
         },
         "salamander/Fs3v11.wav": {
             "start": 332,
@@ -909,7 +999,8 @@
                 "end": 88698,
                 "error": 0.08621
             },
-            "length": 88714
+            "length": 88714,
+            "loopSlopeDb": -8.56
         },
         "salamander/Fs3v15.wav": {
             "start": 262,
@@ -918,7 +1009,8 @@
                 "end": 85885,
                 "error": 0.09153
             },
-            "length": 85901
+            "length": 85901,
+            "loopSlopeDb": -8.75
         },
         "salamander/Fs3v5.wav": {
             "start": 527,
@@ -927,7 +1019,8 @@
                 "end": 88859,
                 "error": 0.07215
             },
-            "length": 88875
+            "length": 88875,
+            "loopSlopeDb": -8.4
         },
         "salamander/Fs4v11.wav": {
             "start": 522,
@@ -936,7 +1029,8 @@
                 "end": 97677,
                 "error": 0.08496
             },
-            "length": 97693
+            "length": 97693,
+            "loopSlopeDb": -3.5
         },
         "salamander/Fs4v15.wav": {
             "start": 225,
@@ -945,7 +1039,8 @@
                 "end": 84741,
                 "error": 0.07795
             },
-            "length": 84757
+            "length": 84757,
+            "loopSlopeDb": -3.07
         },
         "salamander/Fs4v5.wav": {
             "start": 514,
@@ -954,7 +1049,8 @@
                 "end": 80764,
                 "error": 0.06076
             },
-            "length": 80780
+            "length": 80780,
+            "loopSlopeDb": -4.71
         },
         "salamander/Fs5v11.wav": {
             "start": 669,
@@ -963,7 +1059,8 @@
                 "end": 65047,
                 "error": 0.01737
             },
-            "length": 65063
+            "length": 65063,
+            "loopSlopeDb": 8.11
         },
         "salamander/Fs5v15.wav": {
             "start": 364,
@@ -972,7 +1069,8 @@
                 "end": 68855,
                 "error": 0.02411
             },
-            "length": 68871
+            "length": 68871,
+            "loopSlopeDb": 5.23
         },
         "salamander/Fs5v5.wav": {
             "start": 555,
@@ -981,7 +1079,8 @@
                 "end": 63811,
                 "error": 0.01228
             },
-            "length": 63827
+            "length": 63827,
+            "loopSlopeDb": 6.05
         },
         "salamander/Fs6v11.wav": {
             "start": 365,
@@ -990,7 +1089,8 @@
                 "end": 57329,
                 "error": 0.00235
             },
-            "length": 57345
+            "length": 57345,
+            "loopSlopeDb": 9.29
         },
         "salamander/Fs6v15.wav": {
             "start": 277,
@@ -999,7 +1099,8 @@
                 "end": 61098,
                 "error": 0.00265
             },
-            "length": 61114
+            "length": 61114,
+            "loopSlopeDb": 3.54
         },
         "salamander/Fs6v5.wav": {
             "start": 364,
@@ -1008,7 +1109,8 @@
                 "end": 58875,
                 "error": 0.00774
             },
-            "length": 58891
+            "length": 58891,
+            "loopSlopeDb": 11.24
         },
         "salamander/Fs7v11.wav": {
             "start": 494,
@@ -1017,7 +1119,8 @@
                 "end": 63723,
                 "error": 0.08504
             },
-            "length": 63739
+            "length": 63739,
+            "loopSlopeDb": -11.43
         },
         "salamander/Fs7v15.wav": {
             "start": 324,
@@ -1026,7 +1129,8 @@
                 "end": 70176,
                 "error": 0.14094
             },
-            "length": 70192
+            "length": 70192,
+            "loopSlopeDb": -10.58
         },
         "salamander/Fs7v5.wav": {
             "start": 350,
@@ -1035,7 +1139,8 @@
                 "end": 47362,
                 "error": 0.06184
             },
-            "length": 47378
+            "length": 47378,
+            "loopSlopeDb": -41.24
         }
     }
 }

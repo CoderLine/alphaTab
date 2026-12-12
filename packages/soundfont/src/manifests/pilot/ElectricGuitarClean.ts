@@ -36,7 +36,8 @@ const set = fsbsSet(
             trim: true,
             starts: 128
         }),
-        loopCrossfade: { seconds: 0.08, curve: 'auto' }
+        loopCrossfade: { seconds: 0.08, curve: 'auto' },
+        flattenLoop: true
     },
     zone => {
         zone.modulators = overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1200);
@@ -56,7 +57,7 @@ const envelope: GeneratorAmounts = {
 
 /** Medium: soft and normal takes carry the timbre up to E4; the single-take zones above get a mild velocity filter. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 213 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 361 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(600),
@@ -66,7 +67,7 @@ const mediumGlobal: ZoneSpecBase = {
 
 /** Small: the normal take only, so velocity darkens soft notes. */
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 183 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 330 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -2000),
         ...velocityToAttenuation(700),

@@ -1,0 +1,62 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/1B_v5_rr1.flac": "bf596283e4ae80ae24368f2781333ba35217dc0e9dfd684e7c740613216b9eb4",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/1C_v5_rr1.flac": "53bec1cea5c22377b8e0b9ef05a55037c6d3e28f0ac066cb964796d08539804a",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/1D_v5_rr1.flac": "caff03801e2016331066c9ed46f6d671e983fae72e9e3333f44f1163b77320ba",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/2A_v5_rr1.flac": "eca5d99aab62b8af279d58631d46d73dd1771f4521c6a914d847faf484307016",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/2B_v5_rr1.flac": "442193f3225b3ec876b2d6d0d2d9ab9d795eff3fd0af9d833084b0435e3dfd72",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/3A_v5_rr1.flac": "d4cafe9addc47000cf0e16edb539f02f4e95e9c56b2b9269662752f4b67755c6",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/3B_v5_rr1.flac": "e4a1a82bf941e8086e3cd19481c3eaa08d7a3f0c6c3e27552f6de88aa9daa27f",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/3C_v5_rr1.flac": "ec608918d092ab23f2cb5a737f38d7cf1006b73db9e68e6424ec3e971c480d9a",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/4A_v5_rr1.flac": "ad9a12e187c0a20811a9147debcc1ea52f8e67b696a9fe6c7000bee47fb54c45",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/5A_v5_rr1.flac": "d087dac2b635d4fa64e23329be80f621f92b892d33799dd323946c357e29dcd1",
+        "https://raw.githubusercontent.com/freepats/timpani/21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0/samples/5B_v5_rr1.flac": "072bcfe8bf31f6b5527e541f7379376dfc01602937b2adc3ce8c8332833f2263"
+    },
+    "masters": {
+        "timpani-small/1B.wav": {
+            "start": 1
+        },
+        "timpani-small/2A.wav": {
+            "start": 0
+        },
+        "timpani-small/3B.wav": {
+            "start": 0
+        },
+        "timpani-small/5A.wav": {
+            "start": 0
+        },
+        "timpani/1B-v5.wav": {
+            "start": 1
+        },
+        "timpani/1C-v5.wav": {
+            "start": 0
+        },
+        "timpani/1D-v5.wav": {
+            "start": 0
+        },
+        "timpani/2A-v5.wav": {
+            "start": 0
+        },
+        "timpani/2B-v5.wav": {
+            "start": 0
+        },
+        "timpani/3A-v5.wav": {
+            "start": 0
+        },
+        "timpani/3B-v5.wav": {
+            "start": 0
+        },
+        "timpani/3C-v5.wav": {
+            "start": 0
+        },
+        "timpani/4A-v5.wav": {
+            "start": 0
+        },
+        "timpani/5A-v5.wav": {
+            "start": 0
+        },
+        "timpani/5B-v5.wav": {
+            "start": 0
+        }
+    }
+}

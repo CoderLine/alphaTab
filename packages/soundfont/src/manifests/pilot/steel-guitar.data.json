@@ -1,0 +1,486 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a2_vl2_rr1_1.wav": "3c4ab62e46dd49ecac42367019d1d32b87db7a77864ba9ef50f43e723cf4d38c",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a2_vl3_rr1_1.wav": "2eec9cdc43a79058401158c6fe29362c2ec10208c8a8c52bb321de980eb6eba9",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a2_vl4_rr1_1.wav": "9c99ffc7051083d40141ed1b677f1b387329e98f2be646ea21918b162c10b3bb",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl2_rr1_1.wav": "741db64b4c52ed7b11d1d8cd5e177785ddfe32db67fc23e829cef2428edccdc8",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl3_rr1_1.wav": "19f33205cacc60b262a7effbd89fce37b2b03069e9c80f7c60a068a53df226d0",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl4_rr1_1.wav": "ec9ecefdc840a5225ee1fde884c2316fdb92acd024f8f8e543e9d3ad2a3c23aa",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl2_rr1_1.wav": "d6303b4169046808deb79a311372a267246547abeee1f8546da77d6be605664a",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl3_rr1_1.wav": "faeda4085d3f5a8b3a890b1c8fa9185faa3133acbc3a58423432161861f9b693",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl4_rr1_1.wav": "75f3e9b262b2cd1de4123cff88314c31cd752dab5ef2e166c1376387dfba016d",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl2_rr1_1.wav": "614cc221f46054cb38e960faacdbd97662d46a8dfd94a447aab0300f544fa5ea",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl3_rr1_1.wav": "7f0a594904f09e0b267be4ed2d524c8c0c561f6b6ca00f6a3cff118067e37e5e",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl4_rr1_1.wav": "82ab5fa9c26b4625e6a5cc32d0526f7a7cc203bd8f898bb287ba996deb10e23d",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c3_vl2_rr1_1.wav": "8cd5e5abce0542de03502f58e987281b94151e638f96b66be69c28ad8a83a9dc",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c3_vl4_rr1_1.wav": "e8a8b01b6d9fb465f32cbfa4627383bc870f89111537a2bd7370796453c30b51",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c4_vl2_rr1_1.wav": "6b3d07ff68144d4f5d5ac42350e5c4250f625c4a2e909fc19ae9d4e944d80eb1",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c4_vl4_rr1_1.wav": "713db2d000c5adb612b6e7898112f1f1f83f961842f01fe4382fef9810d36c8d",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c5_vl2_rr1_1.wav": "84051ad0042396b83a72f2341c58238f46ba2c28b9ea4ec1cd8db45e1e132a53",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c5_vl4_rr1_1.wav": "6865f50da674c7ca0fabf04c26ff4f5358fa17e6fcef8878dbe416e9cae3fd5f",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c6_vl2_rr1_1.wav": "c6742d02a90cbc3f51672dd46a5f1e32fd52725a8887dcdb6f050975963c174c",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c6_vl4_rr1_1.wav": "a6b4553b1080c2dd3a5d3d15858d4aa24df7341afa6b2fff3451d639b49360fb",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/e2_vl2_rr1_1.wav": "b354f29d6813e5cb3b3e35b5643b0dce22ae984109aafe821a0e04847747c7a2",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/e2_vl3_rr1_1.wav": "47c975087b22897c3da370ec715d5bec1d4b27b791ba1c001531fbb28ba57e03",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/e2_vl4_rr1_1.wav": "49e491307f5c9fde6629766d37b6e926e43f149053193dd0ea8b675a1d00ab64",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl2_rr1_1.wav": "bc56fe9bf9f981dca8538f39e40c71f502edd9099ab314ed2b45b918ce44c566",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl3_rr1_1.wav": "d7e6c674bb26169e838b9caa343ec2e5b6b01355789eb4e34aa9c3ac2f075e24",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl4_rr1_1.wav": "8e9a74f82f4256591b4aaa49a4bb3bda6ae91d198f69c4ad8be428d03ed6fe4d",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb4_vl2_rr1_1.wav": "21e8973f550525084e3995839f9490eda34036efbe1597a18157e0cbb07839be",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb4_vl3_rr1_1.wav": "d9bfb23d3fbe40915843e4cdfe8c5341214b1ee602589dac6b18fa1d56d0457f",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb4_vl4_rr1_1.wav": "f6965dfec30193a74168641dbee4e0624b9ce0afd8b727f4826cb750000fc3bf",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl2_rr1_1.wav": "22e442f6203bb326c22748f2332d0ac41dcade554ad4b2916cdfc9c7c529b456",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl3_rr1_1.wav": "9c405ad2d5a4859a8cbb66526d70bc277a1682bd17cd7296cfa81f0610c208de",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl4_rr1_1.wav": "e8becce8a87abef591baed4f8e07379e40ee6f0c4fee8361fe298f54c1ccaada",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb2_vl2_rr1_1.wav": "9522cbb09acd8d71ad123d0ba061fc9dbd1100fceb3718e7317fa50cb17282b7",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb2_vl4_rr1_1.wav": "f4508f07fc7aa77d0bb8d2edde88a55b5d07acfdeb36cc54f6b1c05af6615785",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb3_vl2_rr1_1.wav": "43194873c7eddc291b93e2c15453996cc27994bd7b2a68181dabea08812d6193",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb3_vl4_rr1_1.wav": "1895a1d27b5144868b8cb305fe68cdbef057e38d599e9d2e64d6672d3648423b",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb4_vl2_rr1_1.wav": "55b558cf9f2a29a7a48ba4d93c98000dab4f7af8168940942bf811c92eb39195",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb4_vl4_rr1_1.wav": "8888486aeb89d2ac0a92d6a8184a837fd5b48b10f0cd8ff9e0b8b1c3fc7c7803",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb5_vl2_rr1_1.wav": "476739ec0bef18f293e428d8839666cd9300df251d3b8925dd9d12fda2532bd9",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb5_vl4_rr1_1.wav": "bd9ecf9b46b13ae9ccabfb4e5ed0c3ee89cd919a16cbfe2ff8cf828bbbc38b0c"
+    },
+    "masters": {
+        "shiny-small/a2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 60183,
+                "end": 65813,
+                "error": 0.01503
+            },
+            "length": 65829,
+            "cents": -2.8,
+            "loopSlopeDb": -9.63
+        },
+        "shiny-small/a3.wav": {
+            "start": 0,
+            "loop": {
+                "start": 44295,
+                "end": 49718,
+                "error": 0.00766
+            },
+            "length": 49734,
+            "cents": -2.9,
+            "loopSlopeDb": -5.93
+        },
+        "shiny-small/a4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 29781,
+                "end": 35098,
+                "error": 0.08581
+            },
+            "length": 35114,
+            "cents": -0.8,
+            "loopSlopeDb": -21.96
+        },
+        "shiny-small/a5.wav": {
+            "start": 0,
+            "loop": {
+                "start": 22881,
+                "end": 28192,
+                "error": 0.07418
+            },
+            "length": 28208,
+            "cents": 1,
+            "loopSlopeDb": -23.29
+        },
+        "shiny-small/e2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 68914,
+                "end": 74275,
+                "error": 0.02908
+            },
+            "length": 74291,
+            "cents": 0.2,
+            "loopSlopeDb": -9.09
+        },
+        "shiny-small/eb3.wav": {
+            "start": 0,
+            "loop": {
+                "start": 45635,
+                "end": 51025,
+                "error": 0.01223
+            },
+            "length": 51041,
+            "cents": -0.9,
+            "loopSlopeDb": -5.14
+        },
+        "shiny-small/eb4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 22757,
+                "end": 28142,
+                "error": 0.29742
+            },
+            "length": 28158,
+            "cents": 1.8,
+            "loopSlopeDb": -17.15
+        },
+        "shiny-small/eb5.wav": {
+            "start": 0,
+            "loop": {
+                "start": 21278,
+                "end": 26585,
+                "error": 0.19994
+            },
+            "length": 26601,
+            "cents": 4.4,
+            "loopSlopeDb": -17.93
+        },
+        "shiny/a2-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 75324,
+                "end": 80960,
+                "error": 0.00879
+            },
+            "length": 80976,
+            "cents": -7,
+            "loopSlopeDb": -9.43
+        },
+        "shiny/a2-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 120883,
+                "end": 126513,
+                "error": 0.00429
+            },
+            "length": 126529,
+            "cents": -6.1,
+            "loopSlopeDb": -8.58
+        },
+        "shiny/a3-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 91820,
+                "end": 97246,
+                "error": 0.00256
+            },
+            "length": 97262,
+            "cents": -4.2,
+            "loopSlopeDb": -5.14
+        },
+        "shiny/a3-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 106747,
+                "end": 112177,
+                "error": 0.00725
+            },
+            "length": 112193,
+            "cents": -5.5,
+            "loopSlopeDb": -7.05
+        },
+        "shiny/a4-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 77786,
+                "end": 83106,
+                "error": 0.02579
+            },
+            "length": 83122,
+            "cents": -2.3,
+            "loopSlopeDb": -13.82
+        },
+        "shiny/a4-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 79095,
+                "end": 84510,
+                "error": 0.03045
+            },
+            "length": 84526,
+            "cents": 0.8,
+            "loopSlopeDb": -8.12
+        },
+        "shiny/a5-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 33608,
+                "end": 38920,
+                "error": 0.05096
+            },
+            "length": 38936,
+            "cents": 0.2,
+            "loopSlopeDb": -17.98
+        },
+        "shiny/a5-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 55871,
+                "end": 61185,
+                "error": 0.06476
+            },
+            "length": 61201,
+            "cents": -0.2,
+            "loopSlopeDb": -21.45
+        },
+        "shiny/c3-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 88451,
+                "end": 93866,
+                "error": 0.06411
+            },
+            "length": 93882,
+            "cents": -7,
+            "loopSlopeDb": -10.47
+        },
+        "shiny/c3-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 112587,
+                "end": 117994,
+                "error": 0.01636
+            },
+            "length": 118010,
+            "cents": -4.6,
+            "loopSlopeDb": -9.85
+        },
+        "shiny/c4-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 77814,
+                "end": 83217,
+                "error": 0.02485
+            },
+            "length": 83233,
+            "cents": -2.7,
+            "loopSlopeDb": -11.06
+        },
+        "shiny/c4-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 86987,
+                "end": 92390,
+                "error": 0.03953
+            },
+            "length": 92406,
+            "cents": -2.1,
+            "loopSlopeDb": -11.51
+        },
+        "shiny/c5-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 70888,
+                "end": 76213,
+                "error": 0.01461
+            },
+            "length": 76229,
+            "cents": -4.1,
+            "loopSlopeDb": -11.9
+        },
+        "shiny/c5-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 65091,
+                "end": 78376,
+                "error": 0.04209
+            },
+            "length": 78392,
+            "cents": -1.1,
+            "loopSlopeDb": -30.05
+        },
+        "shiny/c6-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 31524,
+                "end": 36840,
+                "error": 0.15844
+            },
+            "length": 36856,
+            "cents": -1.7,
+            "loopSlopeDb": -25.18
+        },
+        "shiny/c6-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 30420,
+                "end": 35737,
+                "error": 0.21663
+            },
+            "length": 35753,
+            "cents": -2.2,
+            "loopSlopeDb": -31.46
+        },
+        "shiny/e2-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 127452,
+                "end": 132811,
+                "error": 0.01118
+            },
+            "length": 132827,
+            "cents": -3.5,
+            "loopSlopeDb": -9.06
+        },
+        "shiny/e2-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 91191,
+                "end": 96540,
+                "error": 0.00033
+            },
+            "length": 96556,
+            "cents": 0.7,
+            "loopSlopeDb": 4.17
+        },
+        "shiny/eb3-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 92196,
+                "end": 97592,
+                "error": 0.0156
+            },
+            "length": 97608,
+            "cents": -2.9,
+            "loopSlopeDb": -5.06
+        },
+        "shiny/eb3-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 115034,
+                "end": 120453,
+                "error": 0.01632
+            },
+            "length": 120469,
+            "cents": -10.1,
+            "loopSlopeDb": -4.66
+        },
+        "shiny/eb4-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 85972,
+                "end": 96046,
+                "error": 0.15696
+            },
+            "length": 96062,
+            "cents": 0.1,
+            "loopSlopeDb": -14.2
+        },
+        "shiny/eb4-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 89160,
+                "end": 97260,
+                "error": 0.14767
+            },
+            "length": 97276,
+            "cents": -0.4,
+            "loopSlopeDb": -13.37
+        },
+        "shiny/eb5-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 67949,
+                "end": 73261,
+                "error": 0.0712
+            },
+            "length": 73277,
+            "cents": 1.8,
+            "loopSlopeDb": -13.17
+        },
+        "shiny/eb5-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 67899,
+                "end": 73209,
+                "error": 0.0604
+            },
+            "length": 73225,
+            "cents": 2.9,
+            "loopSlopeDb": -5.31
+        },
+        "shiny/gb2-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 152131,
+                "end": 157892,
+                "error": 0.07763
+            },
+            "length": 157908,
+            "cents": -6.8,
+            "loopSlopeDb": -9.4
+        },
+        "shiny/gb2-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 86015,
+                "end": 91744,
+                "error": 0.02896
+            },
+            "length": 91760,
+            "cents": -2.4,
+            "loopSlopeDb": -13.11
+        },
+        "shiny/gb3-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 112829,
+                "end": 118305,
+                "error": 0.00982
+            },
+            "length": 118321,
+            "cents": 1.8,
+            "loopSlopeDb": -8.05
+        },
+        "shiny/gb3-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 106782,
+                "end": 112258,
+                "error": 0.00932
+            },
+            "length": 112274,
+            "cents": 1.9,
+            "loopSlopeDb": -8.35
+        },
+        "shiny/gb4-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 85182,
+                "end": 90536,
+                "error": 0.01138
+            },
+            "length": 90552,
+            "cents": 3.6,
+            "loopSlopeDb": -7.47
+        },
+        "shiny/gb4-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 84908,
+                "end": 90266,
+                "error": 0.01106
+            },
+            "length": 90282,
+            "cents": 2.8,
+            "loopSlopeDb": -7.28
+        },
+        "shiny/gb5-vl2.wav": {
+            "start": 0,
+            "loop": {
+                "start": 62736,
+                "end": 68039,
+                "error": 0.01579
+            },
+            "length": 68055,
+            "cents": 0.6,
+            "loopSlopeDb": -9.31
+        },
+        "shiny/gb5-vl4.wav": {
+            "start": 0,
+            "loop": {
+                "start": 63227,
+                "end": 68591,
+                "error": 0.02853
+            },
+            "length": 68607,
+            "cents": 0.5,
+            "loopSlopeDb": -9.85
+        }
+    }
+}

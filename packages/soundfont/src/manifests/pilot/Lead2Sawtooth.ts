@@ -38,7 +38,7 @@ export const Lead2Sawtooth: ManifestPart = {
             global: {
                 generators: {
                     [GeneratorType.SampleModes]: LoopMode.Loop,
-                    [GeneratorType.InitialAttenuation]: 164,
+                    [GeneratorType.InitialAttenuation]: 314,
                     [GeneratorType.AttackVolEnv]: timecents(0.004),
                     [GeneratorType.DecayVolEnv]: timecents(1.2),
                     [GeneratorType.SustainVolEnv]: 30,
