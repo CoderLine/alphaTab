@@ -315,7 +315,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         api.destroy();
     });
 
-    it('reports-an-engine-the-host-cannot-draw-once-per-layout', () => {
+    it('reports-an-engine-the-host-cannot-draw-once-until-the-engine-changes', () => {
         const platform = new ManualRendererPlatform();
         platform.host.canDraw = false;
         const api = TestUiFacade.createTestApi(platform, workerSettings());
@@ -338,6 +338,35 @@ describe('AlphaTabApiSurfaceTests', () => {
         model.setVisible('a', false);
         model.setVisible('a', true);
         expect(renderer.requested).toEqual(['a', 'b']);
+
+        // a relayout, e.g. after a resize or with another score
+        renderer.startLayout();
+        renderer.layout('a', 2, 0);
+        renderer.layout('b', 2, 200);
+        renderer.finishLayout(2);
+        expect(renderer.requested).toEqual(['a', 'b']);
+        expect(errors.length).toBe(1);
+
+        api.applySettings(s => {
+            s.core.engine = 'skia';
+        });
+        renderer.startLayout();
+        renderer.layout('a', 3, 0);
+        renderer.finishLayout(3);
+        renderer.rendered('a', 3, 0);
+        expect(renderer.requested).toEqual(['a', 'b', 'a']);
+        expect(errors.length).toBe(2);
+        expect(errors[1].message).toContain('"skia"');
+
+        api.applySettings(s => {
+            s.core.engine = 'svg';
+        });
+        renderer.startLayout();
+        renderer.layout('a', 4, 0);
+        renderer.finishLayout(4);
+        renderer.rendered('a', 4, 0);
+        expect(errors.length).toBe(3);
+        expect(errors[2].message).toContain('"svg"');
 
         api.destroy();
     });

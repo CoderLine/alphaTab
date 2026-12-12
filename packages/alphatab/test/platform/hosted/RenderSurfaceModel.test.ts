@@ -297,7 +297,7 @@ describe('RenderSurfaceModelTests', () => {
         expect(model.imageAt(0)).toBeNull();
     });
 
-    it('an-undrawable-result-is-reported-once-and-stops-the-requests-of-its-layout', () => {
+    it('an-undrawable-result-is-reported-once-per-engine-and-stops-the-requests', () => {
         const f = new SurfaceFixture(400, 150);
         const model = f.surface.renderSurface;
         let reports = 0;
@@ -305,6 +305,7 @@ describe('RenderSurfaceModelTests', () => {
             reports++;
         };
         f.images.canDraw = false;
+        model.setEngine('svg');
         f.addColumn();
         f.attach(2);
         f.fill('a');
@@ -317,7 +318,13 @@ describe('RenderSurfaceModelTests', () => {
         f.scrollTo(0, 0);
         expect(f.requested.join(',')).toBe('a,b');
 
+        model.setEngine('svg');
         model.beginLayout(1);
+        f.add('a', 0, 0);
+        expect(f.requested.join(',')).toBe('a,b');
+
+        model.setEngine('gdi');
+        model.beginLayout(2);
         f.add('a', 0, 0);
         expect(f.requested.join(',')).toBe('a,b,a');
         f.fill('a');

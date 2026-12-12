@@ -488,10 +488,10 @@ export class AlphaTabApiBase<TSettings> {
             const sessionId = renderer.renderSessionId;
             this._onUi(() => {
                 this._startTime = Date.now();
+                const engine = this.settings.core.engine;
                 model.lazyLoading = this.settings.core.enableLazyLoading;
-                model.isRenderScaleSensitive = Environment.getRenderEngineFactory(
-                    this.settings.core.engine
-                ).isRenderScaleSensitive;
+                model.isRenderScaleSensitive = Environment.getRenderEngineFactory(engine).isRenderScaleSensitive;
+                model.setEngine(engine);
                 model.beginLayout(sessionId);
                 this._onRenderStarted(resize);
             });

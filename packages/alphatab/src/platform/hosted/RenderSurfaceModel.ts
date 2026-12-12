@@ -144,6 +144,7 @@ export class RenderSurfaceModel {
     private _overflowY: number = 0;
     private _isDestroyed: boolean = false;
     private _isUndrawable: boolean = false;
+    private _engine: string = '';
 
     /**
      * Asks for the image of the placeholder with the given result id.
@@ -152,7 +153,7 @@ export class RenderSurfaceModel {
 
     /**
      * Called when the image adapter cannot draw a result, e.g. SVG markup on a host drawing raster images, at most
-     * once per layout. Nothing more of that layout is requested.
+     * once per render engine (see {@link setEngine}). From then on nothing is requested until the engine changes.
      */
     public cannotDraw: () => void = () => {};
 
@@ -385,12 +386,22 @@ export class RenderSurfaceModel {
     }
 
     /**
+     * Sets the render engine whose results the next layouts bring (`core.engine`). Another engine than before
+     * re-arms {@link cannotDraw}.
+     */
+    public setEngine(engine: string): void {
+        if (engine !== this._engine) {
+            this._engine = engine;
+            this._isUndrawable = false;
+        }
+    }
+
+    /**
      * Starts a layout (`preRender`). Results of other sessions are discarded from now on; the placeholders of the
      * previous layout are reused by index.
      */
     public beginLayout(sessionId: number): void {
         this._sessionId = sessionId;
-        this._isUndrawable = false;
         this._layoutCount = 0;
         this._resultIdToIndex.clear();
         this._masterBarToIndex.clear();
