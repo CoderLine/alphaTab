@@ -73,7 +73,7 @@ public class Uint8Array : Iterable<UByte> {
     }
 
     public inline operator fun get(idx: Int): Double {
-        return this.buffer[this.intByteOffset + idx].toDouble()
+        return this.buffer[this.intByteOffset + idx].toInt().toDouble()
     }
 
     public inline operator fun get(idx: Double): Double {
