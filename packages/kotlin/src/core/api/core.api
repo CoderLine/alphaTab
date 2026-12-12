@@ -2,6 +2,7 @@ public class alphaTab/AlphaTabApiBase {
 	public field settings LalphaTab/Settings;
 	public fun <init> (LalphaTab/platform/IUiFacade;Ljava/lang/Object;)V
 	public final fun applyPlaybackRangeFromHighlight ()V
+	public final fun applySettings (Lkotlin/jvm/functions/Function1;)V
 	public final fun changeTrackMute (LalphaTab/collections/List;Z)V
 	public final fun changeTrackSolo (LalphaTab/collections/List;Z)V
 	public final fun changeTrackTranspositionPitch (LalphaTab/collections/List;D)V
@@ -159,6 +160,87 @@ public final class alphaTab/AlphaTabErrorType$Companion : alphaTab/core/IAlphaTa
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
+public final class alphaTab/AlphaTabSource {
+	public static final field Companion LalphaTab/AlphaTabSource$Companion;
+	public static final fun asset (Ljava/lang/String;)LalphaTab/AlphaTabSource;
+	public static final fun bytes (LalphaTab/core/ecmaScript/Uint8Array;)LalphaTab/AlphaTabSource;
+	public final fun getKind ()LalphaTab/AlphaTabSourceKind;
+	public final fun getValue ()Ljava/lang/Object;
+	public final fun isSameAs (LalphaTab/AlphaTabSource;)Z
+	public static final fun platform (Ljava/lang/Object;)LalphaTab/AlphaTabSource;
+	public static final fun score (LalphaTab/model/Score;)LalphaTab/AlphaTabSource;
+	public final fun setKind (LalphaTab/AlphaTabSourceKind;)V
+	public final fun setValue (Ljava/lang/Object;)V
+	public static final fun tex (Ljava/lang/String;)LalphaTab/AlphaTabSource;
+	public fun toString ()Ljava/lang/String;
+	public static final fun url (Ljava/lang/String;)LalphaTab/AlphaTabSource;
+}
+
+public final class alphaTab/AlphaTabSource$Companion {
+	public final fun asset (Ljava/lang/String;)LalphaTab/AlphaTabSource;
+	public final fun bytes (LalphaTab/core/ecmaScript/Uint8Array;)LalphaTab/AlphaTabSource;
+	public final fun platform (Ljava/lang/Object;)LalphaTab/AlphaTabSource;
+	public final fun score (LalphaTab/model/Score;)LalphaTab/AlphaTabSource;
+	public final fun tex (Ljava/lang/String;)LalphaTab/AlphaTabSource;
+	public final fun url (Ljava/lang/String;)LalphaTab/AlphaTabSource;
+}
+
+public final class alphaTab/AlphaTabSourceKind : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
+	public static final field Asset LalphaTab/AlphaTabSourceKind;
+	public static final field Bytes LalphaTab/AlphaTabSourceKind;
+	public static final field Companion LalphaTab/AlphaTabSourceKind$Companion;
+	public static final field Platform LalphaTab/AlphaTabSourceKind;
+	public static final field Score LalphaTab/AlphaTabSourceKind;
+	public static final field Tex LalphaTab/AlphaTabSourceKind;
+	public static final field Url LalphaTab/AlphaTabSourceKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)LalphaTab/AlphaTabSourceKind;
+	public static fun values ()[LalphaTab/AlphaTabSourceKind;
+}
+
+public final class alphaTab/AlphaTabSourceKind$Companion : alphaTab/core/IAlphaTabEnumCompanion {
+	public fun fromValue (D)LalphaTab/AlphaTabSourceKind;
+	public synthetic fun fromValue (D)Ljava/lang/Object;
+	public fun getValues ()[LalphaTab/AlphaTabSourceKind;
+	public synthetic fun getValues ()[Ljava/lang/Object;
+}
+
+public final class alphaTab/AlphaTabState {
+	public static final field Companion LalphaTab/AlphaTabState$Companion;
+	public static final fun create$alphaTab_core (LalphaTab/AlphaTabApiBase;)LalphaTab/AlphaTabState;
+	public final fun getChanged ()LalphaTab/IEventEmitterOfT;
+	public final fun getError ()Ljava/lang/Throwable;
+	public final fun getPlayerState ()LalphaTab/synth/PlayerState;
+	public final fun getPosition ()LalphaTab/synth/PositionChangedEventArgs;
+	public final fun getScore ()LalphaTab/model/Score;
+	public final fun isReadyForPlayback ()Z
+	public final fun setChanged (LalphaTab/IEventEmitterOfT;)V
+}
+
+public final class alphaTab/AlphaTabState$Companion {
+}
+
+public final class alphaTab/AlphaTabStateProperty : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
+	public static final field Companion LalphaTab/AlphaTabStateProperty$Companion;
+	public static final field Error LalphaTab/AlphaTabStateProperty;
+	public static final field IsReadyForPlayback LalphaTab/AlphaTabStateProperty;
+	public static final field PlayerState LalphaTab/AlphaTabStateProperty;
+	public static final field Position LalphaTab/AlphaTabStateProperty;
+	public static final field Score LalphaTab/AlphaTabStateProperty;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)LalphaTab/AlphaTabStateProperty;
+	public static fun values ()[LalphaTab/AlphaTabStateProperty;
+}
+
+public final class alphaTab/AlphaTabStateProperty$Companion : alphaTab/core/IAlphaTabEnumCompanion {
+	public fun fromValue (D)LalphaTab/AlphaTabStateProperty;
+	public synthetic fun fromValue (D)Ljava/lang/Object;
+	public fun getValues ()[LalphaTab/AlphaTabStateProperty;
+	public synthetic fun getValues ()[Ljava/lang/Object;
+}
+
 public final class alphaTab/ConsoleLogger : alphaTab/ILogger {
 	public static final field Companion LalphaTab/ConsoleLogger$Companion;
 	public fun <init> ()V
@@ -173,6 +255,16 @@ public final class alphaTab/ConsoleLogger : alphaTab/ILogger {
 public final class alphaTab/ConsoleLogger$Companion {
 	public final fun getLogLevel ()LalphaTab/LogLevel;
 	public final fun setLogLevel (LalphaTab/LogLevel;)V
+}
+
+public final class alphaTab/ControlDefaults {
+	public static final field Companion LalphaTab/ControlDefaults$Companion;
+	public fun <init> ()V
+	public static final fun createSettings ()LalphaTab/Settings;
+}
+
+public final class alphaTab/ControlDefaults$Companion {
+	public final fun createSettings ()LalphaTab/Settings;
 }
 
 public final class alphaTab/CoreSettings {
@@ -1198,6 +1290,32 @@ public final class alphaTab/ToNextBeatAnimatingCursorHandler : alphaTab/ICursorH
 	public fun placeBarCursor (LalphaTab/platform/IContainer;LalphaTab/rendering/utils/BeatBounds;)V
 	public fun placeBeatCursor (LalphaTab/platform/IContainer;LalphaTab/rendering/utils/BeatBounds;D)V
 	public fun transitionBeatCursor (LalphaTab/platform/IContainer;LalphaTab/rendering/utils/BeatBounds;DDDLalphaTab/midi/MidiTickLookupFindBeatResultCursorMode;)V
+}
+
+public final class alphaTab/TrackSelection {
+	public static final field Companion LalphaTab/TrackSelection$Companion;
+	public static final fun getAll ()LalphaTab/TrackSelection;
+	public static final fun getFirst ()LalphaTab/TrackSelection;
+	public final fun getTrackIndexes ()LalphaTab/collections/DoubleList;
+	public static final fun indexes (LalphaTab/collections/DoubleList;)LalphaTab/TrackSelection;
+	public final fun isAll ()Z
+	public final fun isSameAs (LalphaTab/TrackSelection;)Z
+	public final fun resolve (LalphaTab/model/Score;)LalphaTab/collections/DoubleList;
+	public static final fun setAll (LalphaTab/TrackSelection;)V
+	public final fun setAll (Z)V
+	public static final fun setFirst (LalphaTab/TrackSelection;)V
+	public final fun setTrackIndexes (LalphaTab/collections/DoubleList;)V
+	public fun toString ()Ljava/lang/String;
+	public static final fun tracks (LalphaTab/collections/List;)LalphaTab/TrackSelection;
+}
+
+public final class alphaTab/TrackSelection$Companion {
+	public final fun getAll ()LalphaTab/TrackSelection;
+	public final fun getFirst ()LalphaTab/TrackSelection;
+	public final fun indexes (LalphaTab/collections/DoubleList;)LalphaTab/TrackSelection;
+	public final fun setAll (LalphaTab/TrackSelection;)V
+	public final fun setFirst (LalphaTab/TrackSelection;)V
+	public final fun tracks (LalphaTab/collections/List;)LalphaTab/TrackSelection;
 }
 
 public final class alphaTab/VibratoPlaybackSettings {
@@ -6698,19 +6816,7 @@ public abstract interface class alphaTab/platform/ITextMeasurer {
 }
 
 public abstract interface class alphaTab/platform/IUiFacade {
-	public abstract fun beginAppendRenderResults (LalphaTab/rendering/RenderFinishedEventArgs;)V
 	public abstract fun beginInvoke (Lkotlin/jvm/functions/Function0;)V
-	public abstract fun beginUpdateRenderResults (LalphaTab/rendering/RenderFinishedEventArgs;)V
-	public abstract fun createBackingTrackPlayer ()LalphaTab/synth/IAlphaSynth;
-	public abstract fun createCanvasElement ()LalphaTab/platform/IContainer;
-	public abstract fun createCursors ()LalphaTab/platform/Cursors;
-	public abstract fun createExternalMediaPlayer ()LalphaTab/synth/IAlphaSynth;
-	public abstract fun createSelectionElement ()LalphaTab/platform/IContainer;
-	public abstract fun createWorkerAudioExporter (LalphaTab/synth/IAlphaSynth;)LalphaTab/synth/IAudioExporterWorker;
-	public abstract fun createWorkerPlayer ()LalphaTab/synth/IAlphaSynth;
-	public abstract fun createWorkerRenderer ()LalphaTab/rendering/IScoreRenderer;
-	public abstract fun destroy ()V
-	public abstract fun destroyCursors ()V
 	public abstract fun getAreWorkersSupported ()Z
 	public abstract fun getCanRender ()Z
 	public abstract fun getCanRenderChanged ()LalphaTab/IEventEmitter;
@@ -6719,23 +6825,10 @@ public abstract interface class alphaTab/platform/IUiFacade {
 	public abstract fun getRootContainer ()LalphaTab/platform/IContainer;
 	public abstract fun getRootContainerBecameVisible ()LalphaTab/IEventEmitter;
 	public abstract fun getScrollContainer ()LalphaTab/platform/IContainer;
-	public abstract fun highlightElements (Ljava/lang/String;D)V
-	public abstract fun initialRender ()V
-	public abstract fun initialize (LalphaTab/AlphaTabApiBase;Ljava/lang/Object;)V
-	public abstract fun load (Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Z
-	public abstract fun loadSoundFont (Ljava/lang/Object;Z)Z
-	public abstract fun removeHighlights ()V
 	public abstract fun scrollToX (LalphaTab/platform/IContainer;DD)V
 	public abstract fun scrollToY (LalphaTab/platform/IContainer;DD)V
-	public abstract fun setCanvasOverflow (LalphaTab/platform/IContainer;DZ)V
 	public abstract fun stopScrolling (LalphaTab/platform/IContainer;)V
 	public abstract fun throttle (Lkotlin/jvm/functions/Function0;D)Lkotlin/jvm/functions/Function0;
-	public abstract fun triggerEvent (LalphaTab/platform/IContainer;Ljava/lang/String;Ljava/lang/Object;LalphaTab/platform/IMouseEventArgs;)V
-	public static synthetic fun triggerEvent$default (LalphaTab/platform/IUiFacade;LalphaTab/platform/IContainer;Ljava/lang/String;Ljava/lang/Object;LalphaTab/platform/IMouseEventArgs;ILjava/lang/Object;)V
-}
-
-public final class alphaTab/platform/IUiFacade$DefaultImpls {
-	public static synthetic fun triggerEvent$default (LalphaTab/platform/IUiFacade;LalphaTab/platform/IContainer;Ljava/lang/String;Ljava/lang/Object;LalphaTab/platform/IMouseEventArgs;ILjava/lang/Object;)V
 }
 
 public final class alphaTab/platform/MeasuredText {
