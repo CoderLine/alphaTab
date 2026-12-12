@@ -82,7 +82,7 @@ public open class Map<TKey, TValue>:
         val i = findEntryInternal(key as Any?,
             { entry, k -> sameValueZero(entry.key, k) })
         if (i >= 0) {
-            return entries[i].value
+            return entries[i]!!.value
         }
         return null
     }
@@ -117,20 +117,9 @@ public open class Map<TKey, TValue>:
         return _keys!!
     }
 
-    override fun createEntries(size: Int): Array<MapEntryInternal<TKey, TValue>> {
-        return Array(size) {
-            MapEntryInternal()
-        }
-    }
+    override fun createEntries(size: Int): Array<MapEntryInternal<TKey, TValue>?> = arrayOfNulls(size)
 
-    override fun createEntries(
-        size: Int,
-        old: Array<MapEntryInternal<TKey, TValue>>
-    ): Array<MapEntryInternal<TKey, TValue>> {
-        return Array(size) {
-            if (it < old.size) old[it] else MapEntryInternal()
-        }
-    }
+    override fun createEntry(): MapEntryInternal<TKey, TValue> = MapEntryInternal()
 
     private class ValueCollection<TKey, TValue>(private val map: Map<TKey, TValue>) :
         Iterable<TValue> {

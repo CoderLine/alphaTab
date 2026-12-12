@@ -440,7 +440,7 @@ function lookupMembers(key: Slot, value: Slot, unchecked: string): string {
 ${unchecked}    public fun get(key: ${key.type}): ${value.type}? {
         val i = findEntryInternal(key as Any?, { entry, k -> sameValueZero(entry.key, k) })
         if (i >= 0) {
-            return entries[i].value
+            return entries[i]!!.value
         }
         return null
     }
@@ -472,7 +472,7 @@ ${normalize}        return findEntryHashed(${k}.hashCode()) { entry -> ${equals}
     public fun get(key: ${key.type}): ${value.type}? {
 ${normalize}        val i = findEntryHashed(${k}.hashCode()) { entry -> ${equals} }
         if (i >= 0) {
-            return entries[i].value
+            return entries[i]!!.value
         }
         return null
     }
@@ -633,17 +633,9 @@ ${lookupMembers(key, value, unchecked)}
         return this.map { ${tupleType(key, value, false)}(it.key, it.value) }
     }
 
-    override fun createEntries(size: Int): Array<${entryInternal}> {
-        return Array(size) {
-            ${map}EntryInternal()
-        }
-    }
+    override fun createEntries(size: Int): Array<${entryInternal}?> = arrayOfNulls(size)
 
-    override fun createEntries(size: Int, old: Array<${entryInternal}>): Array<${entryInternal}> {
-        return Array(size) {
-            if (it < old.size) old[it] else ${map}EntryInternal()
-        }
-    }
+    override fun createEntry(): ${entryInternal} = ${map}EntryInternal()
 ${collectionClass(map, generics, entry, value, 'Value')}${collectionClass(map, generics, entry, key, 'Key')}}
 `;
 }
@@ -690,11 +682,11 @@ internal inline fun <TEntryType, TInternalEntryType : IMapEntryInternal>
         val hashCode = keyHashCode and 0x7FFFFFFF
         var i = buckets[hashCode % buckets.size]
         while (i >= 0) {
-            if (entries[i].hashCode == hashCode && keyEquals(entries[i])) {
+            if (entries[i]!!.hashCode == hashCode && keyEquals(entries[i]!!)) {
                 return i
             }
 
-            i = entries[i].next
+            i = entries[i]!!.next
         }
     }
     return -1
@@ -720,18 +712,20 @@ internal inline fun <TEntryType, TInternalEntryType : IMapEntryInternal>
 
     var i = buckets[targetBucket]
     while (i >= 0) {
-        if (entries[i].hashCode == hashCode && keyEquals(entries[i])) {
-            setValue(entries[i])
+        if (entries[i]!!.hashCode == hashCode && keyEquals(entries[i]!!)) {
+            setValue(entries[i]!!)
             return
         }
 
-        i = entries[i].next
+        i = entries[i]!!.next
     }
 
     val index: Int
+    val entry: TInternalEntryType
     if (_freeCount > 0) {
         index = _freeList
-        _freeList = entries[index].next
+        entry = entries[index]!!
+        _freeList = entry.next
         _freeCount--
     } else {
         if (_count == entries.size) {
@@ -739,10 +733,11 @@ internal inline fun <TEntryType, TInternalEntryType : IMapEntryInternal>
             targetBucket = hashCode % buckets.size
         }
         index = _count
+        entry = createEntry()
+        entries[index] = entry
         _count++
     }
 
-    val entry = entries[index]
     entry.hashCode = hashCode
     entry.next = buckets[targetBucket]
     setKey(entry)
@@ -765,12 +760,12 @@ internal inline fun <TEntryType, TInternalEntryType : IMapEntryInternal>
     var last = -1
     var i = buckets[bucket]
     while (i >= 0) {
-        val entry = entries[i]
+        val entry = entries[i]!!
         if (entry.hashCode == hashCode && keyEquals(entry)) {
             if (last < 0) {
                 buckets[bucket] = entry.next
             } else {
-                entries[last].next = entry.next
+                entries[last]!!.next = entry.next
             }
             entry.hashCode = -1
             entry.next = _freeList
