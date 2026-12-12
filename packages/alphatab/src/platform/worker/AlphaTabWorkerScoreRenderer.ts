@@ -1,4 +1,3 @@
-import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { Environment } from '@coderline/alphatab/Environment';
 import {
     EventEmitter,
@@ -26,7 +25,7 @@ import type { Settings } from '@coderline/alphatab/Settings';
 /**
  * @internal
  */
-export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
+export class AlphaTabWorkerScoreRenderer implements IScoreRenderer {
     private _worker!: IAlphaTabRenderingWorker;
     /**
      * The buffer size for the next binary score: the size of the last one plus headroom, because the writer grows the
@@ -60,11 +59,11 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
      */
     private _sentFontData: Set<object> = new Set<object>();
 
-    public constructor(api: AlphaTabApiBase<T>, worker: IAlphaTabRenderingWorker) {
+    public constructor(settings: Settings, worker: IAlphaTabRenderingWorker) {
         this._worker = worker;
         this._worker.postMessage({
             cmd: 'alphaTab.initialize',
-            settings: this._serializeSettingsForWorker(api.settings)
+            settings: this._serializeSettingsForWorker(settings)
         });
         this._worker.addEventListener('message', e => this._handleWorkerMessage(e));
     }

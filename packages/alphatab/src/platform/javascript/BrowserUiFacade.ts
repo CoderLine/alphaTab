@@ -25,6 +25,7 @@ import { HtmlElementContainer } from '@coderline/alphatab/platform/javascript/Ht
 import { ScalableHtmlElementContainer } from '@coderline/alphatab/platform/javascript/ScalableHtmlElementContainer';
 import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
+import { WebWorkerFactories } from '@coderline/alphatab/platform/javascript/WebWorkerFactories';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import type { IAlphaTabRenderingWorker } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
@@ -331,8 +332,8 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     public createWorkerRenderer(): IScoreRenderer {
         let worker: IAlphaTabRenderingWorker | undefined;
         try {
-            worker = BrowserUiFacade.createAlphaTabWebWorker(this._api.settings);
-            const renderer = new AlphaTabWorkerScoreRenderer<unknown>(this._api, worker);
+            worker = WebWorkerFactories.createAlphaTabWebWorker(this._api.settings);
+            const renderer = new AlphaTabWorkerScoreRenderer(this._api.settings, worker);
             if (this._isWorkerTextMeasurement(this._api.settings)) {
                 this._prepareFontCollection(false);
                 renderer.fontCollector = this._fontCollector;
@@ -970,8 +971,8 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     private _synthOutputs(): WebSynthOutputFactory {
         return new WebSynthOutputFactory(
             this._api.settings,
-            BrowserUiFacade.createAlphaSynthWebWorker,
-            BrowserUiFacade.createAlphaSynthAudioWorklet
+            WebWorkerFactories.createAlphaSynthWebWorker,
+            WebWorkerFactories.createAlphaSynthAudioWorklet
         );
     }
 
@@ -1298,20 +1299,4 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
             timeoutId = Environment.globalThis.setTimeout(action, delay);
         };
     }
-
-    /**
-     * @internal
-     */
-    public static createAlphaTabWebWorker: (settings: Settings) => IAlphaTabRenderingWorker;
-
-    /**
-     * @internal
-     */
-    public static createAlphaSynthWebWorker: (settings: Settings) => Worker;
-
-    /**
-     * @target web
-     * @internal
-     */
-    public static createAlphaSynthAudioWorklet: (context: AudioContext, settings: Settings) => Promise<void>;
 }

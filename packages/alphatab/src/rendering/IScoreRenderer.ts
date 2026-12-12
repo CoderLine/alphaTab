@@ -1,6 +1,5 @@
 import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { Score } from '@coderline/alphatab/model/Score';
-import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import type { Settings } from '@coderline/alphatab/Settings';
@@ -44,7 +43,7 @@ export interface IScoreRenderer {
      * @remarks
      * For layouts that grow from top to bottom (like `page`), it is required to specify a width for the renderer.
      * The renderer will fit then the bars into this area for rendering. The alphaTab API object uses a link to the
-     * graphical user interface via a {@link IUiFacade} to get the available width for rendering. When using the low-level APIs
+     * graphical user interface via a `IUiFacade` to get the available width for rendering. When using the low-level APIs
      * this width must be specified manually.
      *
      * For layouts that grow from left to right the width and height are usually calculated automatically based on

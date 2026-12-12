@@ -19,11 +19,10 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
-import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
-import { JQueryAlphaTab } from '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
+import { WebWorkerFactories } from '@coderline/alphatab/platform/javascript/WebWorkerFactories';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCanvas';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
@@ -344,32 +343,6 @@ export class Environment {
         return null;
     }
 
-    /**
-     * @target web
-     */
-    private static _registerJQueryPlugin(): void {
-        if (!Environment.isRunningInWorker && Environment.globalThis && 'jQuery' in Environment.globalThis) {
-            const jquery: any = Environment.globalThis.jQuery;
-            const api: JQueryAlphaTab = new JQueryAlphaTab();
-            jquery.fn.alphaTab = function (this: any, method: string) {
-                // biome-ignore lint/complexity/noArguments: Legacy jQuery plugin argument forwarding
-                const args = Array.prototype.slice.call(arguments, 1);
-                // if only a single element is affected, we use this
-                if (this.length === 1) {
-                    return api.exec(this[0], method, args);
-                }
-                // if multiple elements are affected we provide chaining
-                return this.each((_i: number, e: HTMLElement) => {
-                    api.exec(e, method, args);
-                });
-            };
-            jquery.alphaTab = {
-                restore: JQueryAlphaTab.restore
-            };
-            jquery.fn.alphaTab.fn = api;
-        }
-    }
-
     public static readonly renderEngines: Map<string, RenderEngineFactory> = Environment._createDefaultRenderEngines();
 
     /**
@@ -688,13 +661,12 @@ export class Environment {
 
         // browser polyfills
         if (Environment.webPlatform === WebPlatform.Browser || Environment.webPlatform === WebPlatform.BrowserModule) {
-            Environment._registerJQueryPlugin();
             Environment.highDpiFactor = window.devicePixelRatio;
         }
 
-        BrowserUiFacade.createAlphaTabWebWorker = s => createWebWorker(s, 'alphaTab Renderer');
-        BrowserUiFacade.createAlphaSynthWebWorker = s => createWebWorker(s, 'alphaSynth Worker');
-        BrowserUiFacade.createAlphaSynthAudioWorklet = createAudioWorklet;
+        WebWorkerFactories.createAlphaTabWebWorker = s => createWebWorker(s, 'alphaTab Renderer');
+        WebWorkerFactories.createAlphaSynthWebWorker = s => createWebWorker(s, 'alphaSynth Worker');
+        WebWorkerFactories.createAlphaSynthAudioWorklet = createAudioWorklet;
     }
 
     /**

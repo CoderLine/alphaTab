@@ -75,7 +75,7 @@ describe('WorkerScoreRendererTests', () => {
         main.other = worker;
         worker.other = main;
         new AlphaTabWebWorker(worker);
-        const renderer = new AlphaTabWorkerScoreRenderer<unknown>(api, main);
+        const renderer = new AlphaTabWorkerScoreRenderer(settings, main);
 
         const first = ScoreLoader.loadAlphaTex('C4 D4 E4 F4 | G4 A4 B4 C5 | C4 D4 E4 F4 | G4 A4 B4 C5', settings);
         const second = ScoreLoader.loadAlphaTex('C4.1', settings);

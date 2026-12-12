@@ -45,6 +45,8 @@ export { Environment, RenderEngineFactory } from '@coderline/alphatab/Environmen
 export type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 
 export { AlphaTabApi } from '@coderline/alphatab/platform/javascript/AlphaTabApi';
+/** @internal */
+export { registerJQueryPlugin } from '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 export { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 export type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 export type { IScrollHandler } from '@coderline/alphatab/ScrollHandlers';

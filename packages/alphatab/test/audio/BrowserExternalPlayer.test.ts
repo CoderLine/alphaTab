@@ -10,6 +10,7 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import { WebWorkerFactories } from '@coderline/alphatab/platform/javascript/WebWorkerFactories';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
@@ -29,9 +30,9 @@ describe('BrowserExternalPlayerTests', () => {
     let workers: number;
 
     beforeEach(() => {
-        previousCreateWorker = BrowserUiFacade.createAlphaSynthWebWorker;
+        previousCreateWorker = WebWorkerFactories.createAlphaSynthWebWorker;
         workers = 0;
-        BrowserUiFacade.createAlphaSynthWebWorker = () => {
+        WebWorkerFactories.createAlphaSynthWebWorker = () => {
             workers++;
             return {
                 addEventListener: () => {},
@@ -50,7 +51,7 @@ describe('BrowserExternalPlayerTests', () => {
     });
 
     afterEach(() => {
-        BrowserUiFacade.createAlphaSynthWebWorker = previousCreateWorker;
+        WebWorkerFactories.createAlphaSynthWebWorker = previousCreateWorker;
         vi.unstubAllGlobals();
     });
 

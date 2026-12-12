@@ -4,7 +4,6 @@
  * @target web
  */
 
-import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
@@ -27,15 +26,14 @@ describe('WorkerFontTransportTests', () => {
         transfer: unknown[] | undefined;
     }
 
-    function createRenderer(settings: Settings, posted: Posted[]): AlphaTabWorkerScoreRenderer<unknown> {
+    function createRenderer(settings: Settings, posted: Posted[]): AlphaTabWorkerScoreRenderer {
         const worker = {
             postMessage: (message: IAlphaTabWorkerMessage, transfer?: unknown[]) => posted.push({ message, transfer }),
             addEventListener: () => {},
             removeEventListener: () => {},
             terminate: () => {}
         };
-        const api = { settings } as unknown as AlphaTabApiBase<unknown>;
-        return new AlphaTabWorkerScoreRenderer(api, worker as unknown as IAlphaTabRenderingWorker);
+        return new AlphaTabWorkerScoreRenderer(settings, worker as unknown as IAlphaTabRenderingWorker);
     }
 
     function fontsOf(posted: Posted[]): (WorkerFontFace[] | null)[] {
