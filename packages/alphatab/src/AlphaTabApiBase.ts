@@ -352,6 +352,43 @@ export class AlphaTabApiBase<TSettings> {
     }
 
     /**
+     * Changes the settings and applies them: runs `change` on the {@link settings}, applies them like
+     * {@link updateSettings} and renders the loaded score again, once.
+     * @param change Changes the settings object, which is passed to it.
+     * @remarks
+     * Without a loaded score, the settings are applied without rendering; the next score renders with them.
+     * @category Methods - Core
+     * @since 1.10.0
+     * @example
+     * JavaScript
+     * ```js
+     * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
+     * api.applySettings(settings => {
+     *     settings.display.scale = 2.0;
+     * });
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var api = new AlphaTabApi<MyControl>(...);
+     * api.ApplySettings(settings => settings.Display.Scale = 2.0);
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val api = AlphaTabApi<MyControl>(...)
+     * api.applySettings { settings ->
+     *     settings.display.scale = 2.0
+     * }
+     * ```
+     */
+    public applySettings(change: (settings: Settings) => void): void {
+        this._engine.applySettings(change);
+    }
+
+    /**
      * Initiates a load of the score using the given data.
      * @returns true if the data object is supported and a load was initiated, otherwise false
      * @param scoreData The data container supported by {@link IUiFacade}.  The supported types is depending on the platform:

@@ -324,6 +324,14 @@ export class AlphaTabEngine<TSettings> {
         this._onSettingsUpdated();
     }
 
+    public applySettings(change: (settings: Settings) => void): void {
+        change(this.settings);
+        this.updateSettings();
+        if (this.score) {
+            this.render();
+        }
+    }
+
     private _updateRenderer() {
         const renderer = this._renderer;
         if (
