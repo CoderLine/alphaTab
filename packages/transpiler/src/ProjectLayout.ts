@@ -93,6 +93,12 @@ export class ProjectLayout {
         return folders.filter(f => f !== '' && f !== '.');
     }
 
+    /** Whether `fileName` lies in the project's own `src` or `test` folder, the files the project transpiles. */
+    public isProjectSource(fileName: string): boolean {
+        const topFolder = path.relative(this.projectDir, path.resolve(fileName)).split(path.sep)[0];
+        return topFolder === 'src' || topFolder === 'test';
+    }
+
     /** The `.ts` files of all source roots (declaration files excluded), sorted per root. */
     public sourceRootFiles(): string[] {
         const files: string[] = [];

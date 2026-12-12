@@ -1,10 +1,10 @@
 /** biome-ignore-all lint/style/useTemplate: String concatenation is more efficient */
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle } from '@coderline/alphatab/model/Font';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
-import { SvgBuffer } from '@coderline/alphatab/platform/svg/SvgBuffer';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -12,7 +12,7 @@ import type { Settings } from '@coderline/alphatab/Settings';
  * @internal
  */
 export abstract class SvgCanvas implements ICanvas {
-    protected readonly buffer: SvgBuffer = new SvgBuffer();
+    protected readonly buffer: StringBuilder = new StringBuilder();
 
     private _currentPath: string = '';
     private _currentPathIsEmpty: boolean = true;
@@ -38,7 +38,8 @@ export abstract class SvgCanvas implements ICanvas {
 
     public beginRender(width: number, height: number): void {
         this.scale = this.settings.display.scale;
-        this.buffer.reset(
+        this.buffer.clear();
+        this.buffer.append(
             `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${width | 0}px" height="${
                 height | 0
             }px" class="at-surface-svg">`
@@ -58,7 +59,7 @@ export abstract class SvgCanvas implements ICanvas {
 
     public endRender(): unknown {
         this.buffer.append('</svg>');
-        return this.buffer.build();
+        return this.buffer.toString();
     }
 
     public fillRect(x: number, y: number, w: number, h: number): void {
@@ -128,8 +129,7 @@ export abstract class SvgCanvas implements ICanvas {
         this._currentPathIsEmpty = false;
         const s = this.scale;
         if (s === 1) {
-            this._currentPath +=
-                ' C' + cp1X + ',' + cp1Y + ',' + cp2X + ',' + cp2Y + ',' + x + ',' + y;
+            this._currentPath += ' C' + cp1X + ',' + cp1Y + ',' + cp2X + ',' + cp2Y + ',' + x + ',' + y;
         } else {
             this._currentPath += ` C${cp1X * s},${cp1Y * s},${cp2X * s},${cp2Y * s},${x * s},${y * s}`;
         }
@@ -273,13 +273,7 @@ export abstract class SvgCanvas implements ICanvas {
         if (!text) {
             return new MeasuredText(0, 0);
         }
-        return FontSizes.measureString(
-            text,
-            this.font.families,
-            this.font.size,
-            this.font.style,
-            this.font.weight
-        );
+        return FontSizes.measureString(text, this.font.families, this.font.size, this.font.style, this.font.weight);
     }
 
     public abstract fillMusicFontSymbol(

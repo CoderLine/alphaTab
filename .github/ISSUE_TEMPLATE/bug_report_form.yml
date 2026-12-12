@@ -119,7 +119,6 @@ body:
     - .net (WinForms)
     - .net (Avalonia)
     - .net (MAUI Android)
-    - .net (MAUI Windows)
     - .net (Other)
     - Android (WebView)
     - Android (Native)

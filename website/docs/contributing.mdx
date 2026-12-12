@@ -71,6 +71,19 @@ alphaTab uses a GitFlow-style layout:
 6. Address review feedback. Style, structure, or scope adjustments may come back — this is normal.
 7. Once approved and green, a maintainer merges the change into `develop`. Contributors are credited in the release notes when the change ships.
 
+### Continuous integration
+
+CI is the `Build` workflow in [.github/workflows/build.yml](https://github.com/CoderLine/alphaTab/blob/develop/.github/workflows/build.yml). It derives the affected npm workspaces from the changed files: the workspaces containing them, and every workspace that depends on those, directly or indirectly, through the `dependencies` or `devDependencies` of its `package.json`. A change to a global file — the root `package.json`, `package-lock.json`, `tsconfig.base.json` and `biome.jsonc`, `packages/tooling`, `scripts/` or `.github/` — affects every workspace. Each job runs if a workspace it builds or tests is affected:
+
+- **Linting** — Biome and the type check of the affected workspaces.
+- **Web** — the web build, the type check of the packed npm packages, the test suites, and the website build.
+- **C#** — one transpile job, then one job per package and target OS: the core and Avalonia packages on Linux, WPF/WinForms with their device tests on Windows, and MAUI on Linux with its unit tests and the build of the Android head and its device-test app.
+- **Kotlin** — the core and Android build with its tests.
+
+A change to a library therefore runs the jobs of everything built on it. When a workspace starts to import another workspace, declare it in the `package.json` of the importing workspace (as a `devDependencies` entry `"*"` if its consumers do not need it); a test in `scripts/changes.test.mts` fails on undeclared imports. The required check is `ci_ok`; it passes once every affected job succeeded.
+
+The nightly `Publish` workflow runs the same jobs for the workspaces affected since the last successful nightly, then publishes the packages those jobs built: the `alpha` tag on npm, pre-release packages on NuGet, and snapshots on Maven Central.
+
 ### License and contributor ownership
 
 alphaTab is released under [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/). You keep the copyright of your change and grant a license that also allows other terms, for example a commercial license or a product built on alphaTab. Versions already released under an open source license stay available under it. Should the license of alphaTab itself ever change, this will be discussed publicly first. Keeping alphaTab a free and open library for anyone to integrate is a primary goal.
@@ -135,6 +148,7 @@ npm run test-csharp    # run the .NET unit tests via dotnet test
 ```bash
 npm run build-kotlin   # transpile TypeScript to Kotlin, then build the core JAR and the Android AAR with gradle
 npm run test-kotlin    # run the unit tests and the Android API check of the core on the JVM
+npm run build-test-kotlin  # both in one gradle run, as CI does
 ```
 
 **Bundler plugins in isolation**

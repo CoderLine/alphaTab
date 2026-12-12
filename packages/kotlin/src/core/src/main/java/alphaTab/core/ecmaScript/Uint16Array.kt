@@ -39,7 +39,7 @@ internal class Uint16Array : Iterable<UShort> {
     }
 
     public inline operator fun get(index: Int): Double {
-        return _data[_offset + index].toDouble()
+        return _data[_offset + index].toInt().toDouble()
     }
 
     public inline operator fun set(index: Int, value: Double) {

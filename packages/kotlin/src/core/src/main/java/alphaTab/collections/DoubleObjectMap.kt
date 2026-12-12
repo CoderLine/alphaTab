@@ -68,7 +68,7 @@ public class DoubleObjectMap<TValue> :
         val i = findEntryInternal(key,
             { entry, k -> sameValueZero(entry.key, k) })
         if (i >= 0) {
-            return entries[i].value
+            return entries[i]!!.value
         }
         return null
     }
@@ -107,20 +107,9 @@ public class DoubleObjectMap<TValue> :
         return this.map { DoubleObjectArrayTuple(it.key, it.value) }
     }
 
-    override fun createEntries(size: Int): Array<DoubleObjectMapEntryInternal<TValue>> {
-        return Array(size) {
-            DoubleObjectMapEntryInternal()
-        }
-    }
+    override fun createEntries(size: Int): Array<DoubleObjectMapEntryInternal<TValue>?> = arrayOfNulls(size)
 
-    override fun createEntries(
-        size: Int,
-        old: Array<DoubleObjectMapEntryInternal<TValue>>
-    ): Array<DoubleObjectMapEntryInternal<TValue>> {
-        return Array(size) {
-            if (it < old.size) old[it] else DoubleObjectMapEntryInternal()
-        }
-    }
+    override fun createEntry(): DoubleObjectMapEntryInternal<TValue> = DoubleObjectMapEntryInternal()
 
 
     private class ValueCollection<TValue>(private val map: DoubleObjectMap<TValue>) :

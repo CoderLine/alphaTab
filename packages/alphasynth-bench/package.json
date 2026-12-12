@@ -20,6 +20,7 @@
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.3",
+        "@coderline/alphatab": "*",
         "@types/node": "^26.6.5",
         "esbuild": "^0.28.2",
         "playwright": "1.65.2",

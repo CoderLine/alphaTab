@@ -73,13 +73,7 @@ public class AlphaTabView : View, IAlphaTabView
 
     /// <summary>The bindable property of <see cref="PauseOnBackground"/>.</summary>
     public static readonly BindableProperty PauseOnBackgroundProperty = BindableProperty.Create(
-        nameof(PauseOnBackground), typeof(bool), typeof(AlphaTabView),
-#if ANDROID
-        true
-#else
-        false
-#endif
-    );
+        nameof(PauseOnBackground), typeof(bool), typeof(AlphaTabView), true);
 
     /// <summary>The bindable property of <see cref="HandleAudioFocus"/>.</summary>
     public static readonly BindableProperty HandleAudioFocusProperty = BindableProperty.Create(
@@ -161,7 +155,7 @@ public class AlphaTabView : View, IAlphaTabView
 
     /// <summary>
     /// Whether playback pauses when the window of the view stops (the app goes to the background);
-    /// <c>true</c> on Android and <c>false</c> on Windows by default.
+    /// <c>true</c> by default.
     /// </summary>
     public bool PauseOnBackground
     {

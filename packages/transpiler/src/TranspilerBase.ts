@@ -89,9 +89,7 @@ function transpile(api: API, emitters: Emitter[], handleErrors: boolean, pretty:
 
     const layout = new ProjectLayout(path.dirname(parsedCommandLine.options.configFilePath!), sourceRoots);
     const rootFiles: string[] = [
-        ...parsedCommandLine.fileNames.filter(
-            f => (!f.includes('playground') && f.includes('src/')) || f.includes('test/')
-        ),
+        ...parsedCommandLine.fileNames.filter(f => layout.isProjectSource(f)),
         ...layout.sourceRootFiles()
     ];
     if (!rootFiles.some(f => path.resolve(f) === numericTypesFile)) {

@@ -23,7 +23,7 @@ alphaTab ships for three ecosystems from one TypeScript source. This page lists 
 | [`@coderline/alphatab`](https://www.npmjs.com/package/@coderline/alphatab) | Evergreen browsers, Node.js | `AlphaTabApi` on any DOM element | SVG, HTML5 Canvas; alphaSkia in Node.js | Web Audio (browser) |
 | [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) | .NET Standard 2.0, .NET 8, .NET 10 | — | Skia, GDI+ (Windows), SVG | WASAPI (Windows), ALSA (Linux) through NAudio 3 on .NET 10, with the NAudio package added by the app |
 | [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) | .NET 10 on Windows, Linux, macOS | Avalonia `AlphaTabView` | Skia | WASAPI (Windows), ALSA (Linux) through NAudio 3 |
-| [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) | .NET 11 on Android 8.0+ (API 26), Windows 10 1809+ | .NET MAUI `AlphaTabView` | Skia | Android `AudioTrack`, WASAPI (Windows) |
+| [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) | .NET 11 on Android 8.0+ (API 26) | .NET MAUI `AlphaTabView` | Skia | Android `AudioTrack` |
 | [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) | .NET 8 on Windows | WPF and WinForms controls | Skia, GDI+ | DirectSound through NAudio 2 |
 | [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) | JVM 17+ | — | Skia, SVG | — |
 | [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) | Android 8.0+ (API 26) | `AlphaTabView` | Skia, Android Canvas, SVG | Android `AudioTrack` |
@@ -44,7 +44,7 @@ Start with [Installation (Web)](/docs/getting-started/installation-web).
 
 - [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) targets .NET Standard 2.0, .NET 8.0 and .NET 10.0 for console tools, servers and headless rendering. Apps on .NET 8 and 9 get the .NET 8.0 build, apps on .NET 10 and later the .NET 10.0 build. The .NET 10.0 build contains the WASAPI and ALSA devices of the player; they play through NAudio 3, which apps without a UI package add themselves, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control).
 - [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) targets .NET 10.0 and adds the Avalonia control for Windows, Linux and macOS, with WASAPI and ALSA playback through NAudio 3. macOS has no built-in audio device.
-- [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) targets .NET 11.0 on Android and Windows and adds the .NET MAUI control, with `AudioTrack` playback on Android and WASAPI on Windows.
+- [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) targets .NET 11.0 on Android and adds the .NET MAUI control, with `AudioTrack` playback. The Windows head of MAUI is not supported; Windows apps use `AlphaTab.Windows` or `AlphaTab.Avalonia`.
 - [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) targets .NET 8.0 on Windows and adds the WPF and WinForms controls and DirectSound playback through NAudio.
 - `AlphaSkia.Native.Windows`, `AlphaSkia.Native.Linux`, `AlphaSkia.Native.MacOs` and `AlphaSkia.Native.Android` provide the native Skia library per operating system. The UI packages bring the ones they need; console apps add the one of their operating system.
 

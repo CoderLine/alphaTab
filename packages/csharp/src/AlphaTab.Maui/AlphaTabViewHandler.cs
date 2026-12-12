@@ -3,8 +3,6 @@ using Microsoft.Maui;
 using Microsoft.Maui.Handlers;
 #if ANDROID
 using PlatformView = AlphaTab.Maui.Platforms.Android.AlphaTabAndroidView;
-#elif WINDOWS
-using PlatformView = AlphaTab.Maui.Platforms.Windows.AlphaTabWinUIView;
 #else
 using PlatformView = System.Object;
 #endif
@@ -12,8 +10,8 @@ using PlatformView = System.Object;
 namespace AlphaTab.Maui;
 
 /// <summary>
-/// Maps an <see cref="IAlphaTabView"/> to the platform view: a scrolling view drawing the engine's
-/// partials and cursors on Android, a WinUI 3 control on Windows.
+/// Maps an <see cref="IAlphaTabView"/> to the platform view: on Android, a scrolling view drawing the
+/// engine's partials and cursors.
 /// </summary>
 /// <since>1.10.0</since>
 public partial class AlphaTabViewHandler : ViewHandler<IAlphaTabView, PlatformView>

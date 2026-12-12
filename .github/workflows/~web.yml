@@ -1,0 +1,299 @@
+# Builds and tests the web packages and builds the website from source, each job only if a workspace it builds or
+# tests is affected. With pack, uploads the npm tarballs it type checked (artifact npm-packages).
+on:
+  workflow_call:
+    inputs:
+      affected:
+        description: JSON array of the affected workspace directories (scripts/changes.mts)
+        type: string
+        required: true
+      version:
+        description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
+        type: string
+        default: ''
+      pack:
+        description: Whether to upload the npm tarballs (artifact npm-packages)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # web-dist artifact and cache content; the artifact root is packages/
+  WEB_DIST_PATHS: |
+    packages/alphatab/dist
+    packages/lsp/dist
+    packages/monaco/dist
+    packages/webpack/dist
+    packages/vite/dist
+    packages/react/dist
+
+jobs:
+  build_web:
+    name: Build Web
+    if: >-
+      contains(fromJSON(inputs.affected), 'packages/alphatab')
+      || contains(fromJSON(inputs.affected), 'packages/lsp')
+      || contains(fromJSON(inputs.affected), 'packages/monaco')
+      || contains(fromJSON(inputs.affected), 'packages/vite')
+      || contains(fromJSON(inputs.affected), 'packages/webpack')
+      || contains(fromJSON(inputs.affected), 'packages/react')
+      || contains(fromJSON(inputs.affected), 'website')
+    runs-on: ubuntu-latest
+    outputs:
+      dist_cache_hit: ${{ steps.dist-cache.outputs.cache-hit }}
+      dist_cache_key: ${{ steps.dist-cache.outputs.cache-primary-key }}
+    steps:
+      - uses: actions/checkout@v7
+      # keyed on the checked-out sources, before anything is generated or installed; a cached dist
+      # passed the published types check of the script version in its key (check_published_types saves it).
+      # A dist with a stamped version never comes from or goes to the cache.
+      - id: dist-cache
+        if: inputs.version == ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.WEB_DIST_PATHS }}
+          # one indentation level throughout, so the folded scalar joins the lines with spaces
+          key: >-
+            web-dist-${{ runner.os }}-${{ hashFiles(
+            'packages/alphatab/src/**', 'packages/lsp/src/**', 'packages/monaco/src/**',
+            'packages/webpack/src/**', 'packages/vite/src/**', 'packages/react/src/**',
+            'packages/alphatex/src/**', 'packages/tooling/src/**', 'packages/transpiler/src/**',
+            'scripts/check-published-types.mts',
+            'packages/alphatab/font/**', 'packages/alphatab/bundler/**', 'packages/alphatab/scripts/**',
+            'packages/*/vite.config.ts', 'packages/*/package.json', 'packages/*/tsconfig.json',
+            'tsconfig.base.json', 'package.json', 'package-lock.json',
+            '!**/node_modules/**', '!**/test-data/**', '!**/test/**'
+            ) }}
+      - if: steps.dist-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: >-
+            -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+            -w packages/lsp -w packages/monaco -w packages/webpack -w packages/vite -w packages/react
+      - if: steps.dist-cache.outputs.cache-hit != 'true'
+        run: npm run build-web
+      - if: steps.dist-cache.outputs.cache-hit != 'true'
+        run: npm run build-language-server
+      - if: steps.dist-cache.outputs.cache-hit != 'true'
+        run: npm run build-monaco
+      - if: steps.dist-cache.outputs.cache-hit != 'true'
+        run: npm run build -w packages/react
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: ${{ env.WEB_DIST_PATHS }}
+          if-no-files-found: error
+          retention-days: 1
+
+  # a separate job, so the jobs consuming web-dist do not wait for this check
+  check_published_types:
+    name: Check Published Types
+    needs: build_web
+    if: >-
+      (contains(fromJSON(inputs.affected), 'packages/alphatab')
+      || contains(fromJSON(inputs.affected), 'packages/lsp')
+      || contains(fromJSON(inputs.affected), 'packages/monaco')
+      || contains(fromJSON(inputs.affected), 'packages/vite')
+      || contains(fromJSON(inputs.affected), 'packages/webpack')
+      || contains(fromJSON(inputs.affected), 'packages/react'))
+      && (needs.build_web.outputs.dist_cache_hit != 'true' || inputs.pack)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # packing runs the prepack scripts of the workspaces
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: >-
+            -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+            -w packages/lsp -w packages/monaco -w packages/webpack -w packages/vite -w packages/react
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: packages
+      # keeps the tarballs it packed and type checked
+      - run: node scripts/check-published-types.mts --work-dir "$RUNNER_TEMP/published-types"
+      - uses: actions/upload-artifact@v7
+        if: inputs.pack
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/published-types/tarballs/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request' && inputs.version == ''
+        with:
+          path: ${{ env.WEB_DIST_PATHS }}
+          key: ${{ needs.build_web.outputs.dist_cache_key }}
+
+  # the test jobs test the sources through the tsconfig path aliases, the bundlers test the packages of build_web
+  test_alphatab:
+    name: Test Web (alphaTab)
+    # the bundler shim test of alphatab imports @coderline/alphatab-vite and -webpack
+    if: >-
+      contains(fromJSON(inputs.affected), 'packages/alphatab')
+      || contains(fromJSON(inputs.affected), 'packages/alphatex')
+      || contains(fromJSON(inputs.affected), 'packages/transpiler')
+      || contains(fromJSON(inputs.affected), 'packages/tooling')
+      || contains(fromJSON(inputs.affected), 'packages/vite')
+      || contains(fromJSON(inputs.affected), 'packages/webpack')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: >-
+            -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+            -w packages/vite -w packages/webpack
+          generate: 'true'
+      - run: npm run build -w packages/vite -w packages/webpack
+      - id: test
+        run: npm run test-web -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-web-alphatab
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  test_alphasynth:
+    name: Test Web (alphaSynth)
+    if: contains(fromJSON(inputs.affected), 'packages/alphasynth')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/alphasynth
+          generate: 'true'
+      - id: test
+        run: npm run test-web -w packages/alphasynth
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-web-alphasynth
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  test_editor:
+    name: Test Web (Editor and Player)
+    if: >-
+      contains(fromJSON(inputs.affected), 'packages/lsp')
+      || contains(fromJSON(inputs.affected), 'packages/monaco')
+      || contains(fromJSON(inputs.affected), 'packages/react')
+      || contains(fromJSON(inputs.affected), 'packages/ui')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: >-
+            -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+            -w packages/lsp -w packages/monaco -w packages/react -w packages/ui
+          generate: 'true'
+      - id: test
+        run: npm run test-web -w packages/lsp -w packages/monaco -w packages/react -w packages/ui
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-web-editor
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  test_bundlers:
+    name: Test Web (Bundlers)
+    needs: build_web
+    if: contains(fromJSON(inputs.affected), 'packages/vite') || contains(fromJSON(inputs.affected), 'packages/webpack')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: >-
+            -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/vite -w packages/webpack
+          generate: 'true'
+      # the test projects bundle the built @coderline/alphatab
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: packages
+      - id: test
+        run: npm run test-web -w packages/vite -w packages/webpack
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-web-bundlers
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  website:
+    name: Build Website
+    needs: build_web
+    if: contains(fromJSON(inputs.affected), 'website')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+      # own key: the core jobs' npm cache holds no Docusaurus packages
+      - id: npm-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.npm
+          key: npm-website-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-website-${{ runner.os }}-
+      - run: npm ci --include-workspace-root -w website -w packages/ui
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: packages
+      # npm ci recreates node_modules, so the build caches are restored after it
+      - id: docusaurus-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            website/.docusaurus
+            website/node_modules/.cache
+          key: docusaurus-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: docusaurus-${{ runner.os }}-
+      - id: generate
+        run: npm run generate-alphatabdoc -w website
+      - run: npm run lint -w website
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+      - run: npm run typecheck -w website
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+      # the reference docs are generated above; --ignore-scripts skips the prebuild generation
+      - id: build
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        run: npm run build -w website --ignore-scripts
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.npm-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' }}
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm-cache.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v6
+        if: ${{ steps.build.outcome == 'success' && steps.docusaurus-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' }}
+        with:
+          path: |
+            website/.docusaurus
+            website/node_modules/.cache
+          key: ${{ steps.docusaurus-cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v7
+        if: steps.build.outcome == 'success'
+        with:
+          name: website
+          path: website/build
+          if-no-files-found: error
+          retention-days: 3

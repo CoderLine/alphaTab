@@ -49,7 +49,7 @@ updates:
         patterns:
           - "Avalonia*"
       # one group for both lines: NAudio 2.x in AlphaTab.Windows and AlphaTab.Test, NAudio 3.x in
-      # AlphaTab.Avalonia and AlphaTab.Maui
+      # AlphaTab and AlphaTab.Avalonia
       naudio:
         patterns:
           - "NAudio*"

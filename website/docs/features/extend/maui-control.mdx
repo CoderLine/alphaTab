@@ -1,6 +1,6 @@
 ---
 title: ".NET MAUI control"
-description: "Embed in .NET MAUI apps on Android and Windows with AlphaTabView."
+description: "Embed in .NET MAUI apps on Android with AlphaTabView."
 sidebar_custom_props:
   feature_chapter: hosting
   feature_order: 17
@@ -11,7 +11,6 @@ keywords:
   - MAUI
   - AlphaTabView
   - Android
-  - Windows
   - C#
   - MVVM
 ---
@@ -19,15 +18,15 @@ keywords:
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
-`AlphaTab.Maui` is the .NET MAUI control of alphaTab for Android and Windows. `AlphaTabView` displays an engine, `AlphaTab.Maui.AlphaTabApi`, which a view model can own. The engine is the same one the web, Android and the other .NET controls use: every score format, every setting and every event is available through `Api`.
+`AlphaTab.Maui` is the .NET MAUI control of alphaTab for Android. `AlphaTabView` displays an engine, `AlphaTab.Maui.AlphaTabApi`, which a view model can own. The engine is the same one the web, Android and the other .NET controls use: every score format, every setting and every event is available through `Api`.
 
 <AlphaTab tex={true}>{Riffs.STEADY_PULSE}</AlphaTab>
 
-Rendered here on the Web backend. In a MAUI app, `AlphaTabView` shows the same output through Skia on both platforms.
+Rendered here on the Web backend. In a MAUI app, `AlphaTabView` shows the same output through Skia.
 
 ## Install
 
-The package targets `net11.0-android` (Android 8.0, API 26, and later) and `net11.0-windows10.0.19041.0` (Windows 10 1809 and later, packaged and unpackaged apps). It brings the native Skia library of each platform and, for Windows, NAudio 3 for the WASAPI device of `AlphaTab`. iOS and Mac Catalyst are not supported.
+The package targets `net11.0-android` (Android 8.0, API 26, and later) and brings the native Skia library for Android. The Windows, iOS and Mac Catalyst heads of MAUI are not supported. For Windows desktop apps, use the [WPF and WinForms controls](wpf-and-winforms-controls) or the [Avalonia control](avalonia-control).
 
 ```bash
 dotnet add package AlphaTab.Maui
@@ -74,7 +73,7 @@ public static class MauiProgram
 
 `Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score and the source applied last. Properties set together, as in XAML, reach the engine as one combination.
 
-In XAML, `Source` is a URI. A relative path such as `song.gp` names a file of the app package (`Resources/Raw`, build action `MauiAsset`). `file:` and `http(s):` work on both platforms; on Android, `content:` URIs (for example from the file picker), `android.resource:` and `file:///android_asset/` work as well. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
+In XAML, `Source` is a URI. A relative path such as `song.gp` names a file of the app package (`Resources/Raw`, build action `MauiAsset`). `file:`, `http(s):`, `content:` URIs (for example from the file picker), `android.resource:` and `file:///android_asset/` work as well. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
 
 ## In a view model
 
@@ -161,22 +160,19 @@ On Android, MAUI handles rotation, dark mode and density changes without recreat
 
 ## Playback in the background and audio focus
 
-`PauseOnBackground` pauses playback when the window of the view stops, which on Android means the app goes to the background. It is `true` on Android and `false` on Windows, where desktop apps keep playing when minimized.
+`PauseOnBackground` pauses playback when the window of the view stops, which on Android means the app goes to the background. It is `true` by default.
 
-On Android, the engine holds the audio focus while it plays. It pauses when another app takes the focus, resumes after a transient loss such as a notification sound, and pauses when the headphones are unplugged. A denied focus request pauses playback without an error. Apps that manage the focus themselves, for example through a media session for background playback, set `HandleAudioFocus="False"` on the view or `HandleAudioFocus = false` on the engine, and `PauseOnBackground="False"`.
+The engine holds the audio focus while it plays. It pauses when another app takes the focus, resumes after a transient loss such as a notification sound, and pauses when the headphones are unplugged. A denied focus request pauses playback without an error. Apps that manage the focus themselves, for example through a media session for background playback, set `HandleAudioFocus="False"` on the view or `HandleAudioFocus = false` on the engine, and `PauseOnBackground="False"`.
 
 ## Audio
 
-| Platform | Synthesizer | Backing tracks |
-|---|---|---|
-| Android | `AudioTrack` with float samples and the usage media (`AudioTrackSynthDevice`) | `MediaPlayer`, in the formats Android decodes |
-| Windows | WASAPI in shared mode (`WasapiSynthDevice`). Without a selected device, the output follows the default device of the system. | Media Foundation (MP3, AAC, WAV, WMA, FLAC and the other formats Windows has codecs for) and Ogg Vorbis |
+The synthesizer plays through `AudioTrack` with float samples and the usage media (`AudioTrackSynthDevice`). Backing tracks play through `MediaPlayer`, in the formats Android decodes.
 
-[`Api.EnumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) lists the output devices of the platform, and [`Api.SetOutputDevice`](/docs/reference/api/setoutputdevice) moves playback to one of them. The cursor and the position follow the audio you hear. Without an audio device on Windows, the player runs without sound.
+[`Api.EnumerateOutputDevices`](/docs/reference/api/enumerateoutputdevices) lists the output devices of the platform, and [`Api.SetOutputDevice`](/docs/reference/api/setoutputdevice) moves playback to one of them. The cursor and the position follow the audio you hear.
 
 ## Scrolling, input and colors
 
-The score scrolls horizontally and vertically at once. On Android, it flings and cooperates with nested scrolling parents; on Windows, it scrolls with the mouse wheel, the scrollbars, touch and the arrow and page keys. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says, and scrolling by the user stops a running scroll animation. Only the parts of the score in and around the viewport, up to one viewport size beyond each edge, are rendered and kept in memory, so parts scrolled into view are ready.
+The score scrolls horizontally and vertically at once. It flings and cooperates with nested scrolling parents. While playing, alphaTab scrolls the cursor into view as [`player.scrollMode`](/docs/reference/settings/player/scrollmode) says, and scrolling by the user stops a running scroll animation. Only the parts of the score in and around the viewport, up to one viewport size beyond each edge, are rendered and kept in memory, so parts scrolled into view are ready.
 
 A tap or click seeks to the beat. A long press followed by a drag, with touch or a pen, or a drag with the mouse selects a playback range. Both depend on [`player.enableSeekToClick`](/docs/reference/settings/player/enableseektoclick) and [`player.enablePlaybackRangeSelection`](/docs/reference/settings/player/enableplaybackrangeselection). The view raises `BeatClicked` and `NoteClicked` for a tap or click, not for the long press that starts a selection; notes are found only with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds).
 
@@ -186,7 +182,7 @@ score.BeatClicked += (_, beat) => score.Api!.PlayBeat(beat);
 
 `BarCursorColor`, `BeatCursorColor` and `SelectionColor` color the cursors and the selection, which are drawn below the notation; they take `AppThemeBinding` for light and dark themes. Screen readers read the title and artist of the score from `SemanticProperties.Description`, unless the app sets a description itself.
 
-The view renders at the density of its display and renders again when it changes. alphaTab keeps one display scale per process: two windows on monitors with different scaling at the same time share the scale of the last one that changed.
+The view renders at the density of its display and renders again when it changes. alphaTab keeps one display scale per process: two windows on displays with different densities at the same time share the scale of the last one that changed.
 
 ## Where next
 
