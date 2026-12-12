@@ -39,7 +39,7 @@ Or add the reference to your `.csproj`:
 |---|---|---|
 | [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) | `netstandard2.0`, `net8.0`, `net10.0` | The importers and exporters, the renderer and the synthesizer, used through the [low-level APIs](/docs/guides/lowlevel-apis). No UI control and no audio output. |
 | [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) | `net10.0` | The Avalonia control `AlphaTabView` for Windows, Linux and macOS. |
-| [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) | `net11.0-android`, `net11.0-windows10.0.19041.0` | The .NET MAUI control `AlphaTabView` for Android and Windows. |
+| [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) | `net11.0-android` | The .NET MAUI control `AlphaTabView` for Android. |
 | [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) | `net8.0-windows` | The WPF control `AlphaTab` and the WinForms control `AlphaTabControl`. |
 
 The UI packages bring in `AlphaTab` in the same version. Apps on .NET 8 and 9 get the `net8.0` build of `AlphaTab`, apps on .NET 10 and later the `net10.0` build; .NET Framework, Mono and Unity use the `netstandard2.0` build.
@@ -51,9 +51,9 @@ Every control loads a score from its `Source` property, renders the tracks of `T
 | | `AlphaTab.Avalonia` | `AlphaTab.Maui` | `AlphaTab.Windows` |
 |---|---|---|---|
 | UI framework | Avalonia 12 | .NET MAUI 11 | WPF, WinForms |
-| Operating systems | Windows, Linux, macOS | Android 8.0 (API 26) and later, Windows 10 1809 and later | Windows |
-| Synthesizer audio | WASAPI on Windows, ALSA on Linux, none on macOS | `AudioTrack` on Android, WASAPI on Windows | DirectSound |
-| Backing tracks | Windows: the Media Foundation formats and Ogg Vorbis. Linux: WAV and Ogg Vorbis. macOS: none | Android: the `MediaPlayer` formats. Windows: the Media Foundation formats and Ogg Vorbis | The Media Foundation formats and Ogg Vorbis |
+| Operating systems | Windows, Linux, macOS | Android 8.0 (API 26) and later | Windows |
+| Synthesizer audio | WASAPI on Windows, ALSA on Linux, none on macOS | `AudioTrack` | DirectSound |
+| Backing tracks | Windows: the Media Foundation formats and Ogg Vorbis. Linux: WAV and Ogg Vorbis. macOS: none | The `MediaPlayer` formats | The Media Foundation formats and Ogg Vorbis |
 | Default SoundFont | `sonivox.sf3`, embedded | `sonivox.sf3`, embedded | `sonivox.sf3`, embedded |
 
 - On macOS, the Avalonia control renders, and the player runs without sound and reports an error until you give the engine an audio device of your own, see [Audio](/docs/features/extend/avalonia-control#audio).
@@ -63,7 +63,7 @@ Every control loads a score from its `Source` property, renders the tracks of `T
 Each framework has its own page with a first app:
 
 - [Avalonia](installation-net-avalonia): desktop apps for Windows, Linux and macOS.
-- [.NET MAUI](installation-net-maui): apps for Android and Windows.
+- [.NET MAUI](installation-net-maui): apps for Android. The Windows head of MAUI is not supported.
 - [WPF](installation-net-wpf): Windows desktop apps with XAML.
 - [WinForms](installation-net-winforms): Windows Forms apps.
 
@@ -127,8 +127,8 @@ The [low-level API guide](/docs/guides/lowlevel-apis) shows MIDI generation, aud
 
 ## Dependencies
 
-- **Rendering.** [alphaSkia](https://github.com/CoderLine/alphaSkia) (BSD-3-Clause) wraps the Skia engine used by Chrome. The UI packages bring the native libraries they need: the Windows library in `AlphaTab.Windows`, the Windows, Linux and macOS libraries in `AlphaTab.Avalonia`, and the Android and Windows libraries in `AlphaTab.Maui`. On Windows, the GDI+ engine (`"gdi"`) of System.Drawing.Common is available as well.
-- **Audio.** [NAudio](https://github.com/naudio/NAudio) (MIT): version 2.4 in `AlphaTab.Windows` for DirectSound, version 3 in `AlphaTab.Avalonia` for WASAPI and ALSA and in the Windows head of `AlphaTab.Maui` for WASAPI. The WASAPI and ALSA devices themselves are part of `AlphaTab` on .NET 10; console apps that play through them add `NAudio.Wasapi` or `NAudio.Alsa` 3.x. The Android head of `AlphaTab.Maui` plays through the Android `AudioTrack` and needs no extra library.
+- **Rendering.** [alphaSkia](https://github.com/CoderLine/alphaSkia) (BSD-3-Clause) wraps the Skia engine used by Chrome. The UI packages bring the native libraries they need: the Windows library in `AlphaTab.Windows`, the Windows, Linux and macOS libraries in `AlphaTab.Avalonia`, and the Android library in `AlphaTab.Maui`. On Windows, the GDI+ engine (`"gdi"`) of System.Drawing.Common is available as well.
+- **Audio.** [NAudio](https://github.com/naudio/NAudio) (MIT): version 2.4 in `AlphaTab.Windows` for DirectSound, version 3 in `AlphaTab.Avalonia` for WASAPI and ALSA. The WASAPI and ALSA devices themselves are part of `AlphaTab` on .NET 10; console apps that play through them add `NAudio.Wasapi` or `NAudio.Alsa` 3.x. `AlphaTab.Maui` plays through the Android `AudioTrack` and needs no extra library.
 - **UI.** `AlphaTab.Avalonia` depends on Avalonia 12 (MIT), `AlphaTab.Maui` on `Microsoft.Maui.Controls` 11.
 
 Reach out on GitHub if you need alphaTab wired to a different UI framework or audio backend. For a framework without a control, [Custom UI facade](/docs/features/extend/custom-ui-facade) describes the host layer the shipped controls are built on.
