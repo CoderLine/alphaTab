@@ -7,6 +7,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 import { SourceApplier } from '@coderline/alphatab/SourceApplier';
 import { TrackSelection } from '@coderline/alphatab/TrackSelection';
 import { DeferredLoadPlatformFacade } from 'test/DeferredLoadPlatformFacade';
+import { ManualDispatcher } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -27,6 +28,7 @@ class ApplierFixture {
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.Disabled;
         this.settings = settings;
+        this.facade.dispatcher = new ManualDispatcher();
         this.api = TestUiFacade.createTestApi(this.facade, settings);
         this.applier = new SourceApplier(this.api);
         this.api.scoreLoaded.on(_ => {
@@ -40,13 +42,9 @@ class ApplierFixture {
         });
     }
 
-    /** Lets the deferred UI work queued so far run, the pending apply included. */
+    /** Runs the deferred UI work, the pending apply included. */
     public async turn(): Promise<void> {
-        const done = Promise.withResolvers<boolean>();
-        this.facade.beginInvoke(() => {
-            done.resolve(true);
-        });
-        await done.promise;
+        this.facade.dispatcher!.runAll();
     }
 
     public async apply(source: AlphaTabSource | null, tracks: TrackSelection): Promise<void> {
