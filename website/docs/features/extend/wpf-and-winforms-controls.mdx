@@ -253,7 +253,7 @@ score.Api.UpdateSettings(s =>
 
 Assigning a new object to `Settings` applies it and renders again. Changing single properties of `Settings` and then calling `Api.UpdateSettings()` and `Api.Render()` still works. `CreateApi(settings)` uses the settings it gets as they are.
 
-The controls draw the images of the Skia engine (the default) and of the GDI+ engine (`"gdi"`). Like every alphaTab control, they cannot draw the SVG engine (`"svg"`): with it, the first render of a layout reports an error through the `Error` event and `State.Error`, and the control shows nothing of that layout.
+The controls draw the images of the Skia engine (the default) and of the GDI+ engine (`"gdi"`). Like every alphaTab control, they cannot draw the SVG engine (`"svg"`): with it, the first render reports one error through the `Error` event and `State.Error`, and the control shows nothing. Later layouts, resizes and scores report no further error; changing `Settings.Core.Engine` to another engine reports again if that engine cannot be drawn either.
 
 ## Playback and state
 
