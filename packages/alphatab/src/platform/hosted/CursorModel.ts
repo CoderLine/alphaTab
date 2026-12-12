@@ -1,0 +1,261 @@
+import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
+
+/**
+ * The playback cursors and the playback range selection of an engine, as hosts draw them.
+ * @remarks
+ * Values are stored in alphaTab units and read in port units (`coordinateScale`). The beat cursor moves linearly
+ * from {@link beatCursorStartX} to {@link beatCursorTargetX} over {@link beatCursorTransitionDuration} milliseconds,
+ * starting at {@link beatCursorTransitionStart} on the clock of {@link currentTime}. The visual width of the beat
+ * cursor is up to the painter.
+ *
+ * All members are used on the UI thread; listeners are notified synchronously after every change.
+ * @internal
+ */
+export class CursorModel {
+    private readonly _clock: () => number;
+    private _listeners: (() => void)[] = [];
+    private _coordinateScale: number = 1;
+
+    private _isVisible: boolean = false;
+    private _hasBarCursor: boolean = false;
+    private _bar: Bounds = new Bounds();
+    private _hasBeatCursor: boolean = false;
+    private _beat: Bounds = new Bounds();
+    private _beatStartX: number = 0;
+    private _beatTargetX: number = 0;
+    private _transitionStart: number = 0;
+    private _transitionDuration: number = 0;
+    private _selection: Bounds[] = [];
+
+    /**
+     * @param clock The monotonic time in milliseconds.
+     */
+    public constructor(clock: () => number) {
+        this._clock = clock;
+    }
+
+    /**
+     * The current time on the clock of {@link beatCursorTransitionStart}, in milliseconds.
+     */
+    public get currentTime(): number {
+        return this._clock();
+    }
+
+    /**
+     * Port units per alphaTab unit.
+     */
+    public get coordinateScale(): number {
+        return this._coordinateScale;
+    }
+
+    /**
+     * Whether the engine shows cursors.
+     */
+    public get isVisible(): boolean {
+        return this._isVisible;
+    }
+
+    /**
+     * The bounds of the bar cursor (port units), or `null` before its first placement.
+     */
+    public get barCursor(): Bounds | null {
+        return this._hasBarCursor ? this._project(this._bar) : null;
+    }
+
+    /**
+     * Whether the beat cursor was placed since the cursors were shown.
+     */
+    public get hasBeatCursor(): boolean {
+        return this._hasBeatCursor;
+    }
+
+    /**
+     * The bounds the beat cursor was placed with (port units); `x` is its position without a transition.
+     */
+    public get beatCursor(): Bounds | null {
+        return this._hasBeatCursor ? this._project(this._beat) : null;
+    }
+
+    /**
+     * The x position (port units) where the current beat cursor transition starts.
+     */
+    public get beatCursorStartX(): number {
+        return this._beatStartX * this._coordinateScale;
+    }
+
+    /**
+     * The x position (port units) where the current beat cursor transition ends.
+     */
+    public get beatCursorTargetX(): number {
+        return this._beatTargetX * this._coordinateScale;
+    }
+
+    /**
+     * The start time of the current beat cursor transition, see {@link currentTime}.
+     */
+    public get beatCursorTransitionStart(): number {
+        return this._transitionStart;
+    }
+
+    /**
+     * The duration of the current beat cursor transition in milliseconds; 0 without animation.
+     */
+    public get beatCursorTransitionDuration(): number {
+        return this._transitionDuration;
+    }
+
+    /**
+     * The highlighted blocks of the playback range selection (port units).
+     */
+    public get selection(): Bounds[] {
+        const result: Bounds[] = [];
+        for (const b of this._selection) {
+            result.push(this._project(b));
+        }
+        return result;
+    }
+
+    /**
+     * The x position (port units) of the beat cursor at `timeMs`.
+     */
+    public beatCursorX(timeMs: number): number {
+        return this._beatXAt(timeMs) * this._coordinateScale;
+    }
+
+    /**
+     * Whether the beat cursor still moves at `timeMs`.
+     */
+    public isBeatCursorAnimating(timeMs: number): boolean {
+        return this._transitionDuration > 0 && timeMs - this._transitionStart < this._transitionDuration;
+    }
+
+    /**
+     * @returns A function removing the listener again.
+     */
+    public addChangeListener(listener: () => void): () => void {
+        this._listeners.push(listener);
+        return () => {
+            this._listeners = this._listeners.filter(l => l !== listener);
+        };
+    }
+
+    public setCoordinateScale(scale: number): void {
+        if (scale !== this._coordinateScale) {
+            this._coordinateScale = scale;
+            this._notify();
+        }
+    }
+
+    public show(): void {
+        this._isVisible = true;
+        this._hasBarCursor = false;
+        this._hasBeatCursor = false;
+        this._transitionDuration = 0;
+        this._selection = [];
+        this._notify();
+    }
+
+    public hide(): void {
+        this._isVisible = false;
+        this._hasBarCursor = false;
+        this._hasBeatCursor = false;
+        this._selection = [];
+        this._notify();
+    }
+
+    /**
+     * Places the bar cursor (alphaTab units); NaN keeps the previous value.
+     */
+    public setBarCursorBounds(x: number, y: number, w: number, h: number): void {
+        CursorModel._assign(this._bar, x, y, w, h);
+        this._hasBarCursor = true;
+        this._notify();
+    }
+
+    /**
+     * Places the beat cursor (alphaTab units) and stops its transition; NaN keeps the previous value.
+     */
+    public setBeatCursorBounds(x: number, y: number, w: number, h: number): void {
+        CursorModel._assign(this._beat, x, y, w, h);
+        this._beatStartX = this._beat.x;
+        this._beatTargetX = this._beat.x;
+        this._transitionDuration = 0;
+        this._hasBeatCursor = true;
+        this._notify();
+    }
+
+    /**
+     * Moves the beat cursor from its current position to `x` (alphaTab units) in `durationMs`.
+     */
+    public transitionToX(durationMs: number, x: number): void {
+        const now = this._clock();
+        this._beatStartX = this._beatXAt(now);
+        this._beatTargetX = x;
+        this._transitionStart = now;
+        this._transitionDuration = Number.isNaN(durationMs) || durationMs <= 0 ? 0 : durationMs;
+        this._notify();
+    }
+
+    /**
+     * Stops the beat cursor at its current position.
+     */
+    public stopAnimation(): void {
+        if (this._transitionDuration > 0) {
+            const x = this._beatXAt(this._clock());
+            this._beatStartX = x;
+            this._beatTargetX = x;
+            this._transitionDuration = 0;
+            this._notify();
+        }
+    }
+
+    public clearSelection(): void {
+        if (this._selection.length > 0) {
+            this._selection = [];
+            this._notify();
+        }
+    }
+
+    /**
+     * Adds a block (alphaTab units) to the playback range selection. The values are copied.
+     */
+    public addSelection(rect: Bounds): void {
+        this._selection.push(new Bounds(rect.x, rect.y, rect.w, rect.h));
+        this._notify();
+    }
+
+    private _beatXAt(timeMs: number): number {
+        const duration = this._transitionDuration;
+        if (duration <= 0) {
+            return this._beatTargetX;
+        }
+        const progress = Math.min(Math.max((timeMs - this._transitionStart) / duration, 0), 1);
+        return this._beatStartX + (this._beatTargetX - this._beatStartX) * progress;
+    }
+
+    private _project(b: Bounds): Bounds {
+        const s = this._coordinateScale;
+        return new Bounds(b.x * s, b.y * s, b.w * s, b.h * s);
+    }
+
+    private static _assign(target: Bounds, x: number, y: number, w: number, h: number): void {
+        if (!Number.isNaN(x)) {
+            target.x = x;
+        }
+        if (!Number.isNaN(y)) {
+            target.y = y;
+        }
+        if (!Number.isNaN(w)) {
+            target.w = w;
+        }
+        if (!Number.isNaN(h)) {
+            target.h = h;
+        }
+    }
+
+    private _notify(): void {
+        for (const l of this._listeners.slice()) {
+            l();
+        }
+    }
+}
