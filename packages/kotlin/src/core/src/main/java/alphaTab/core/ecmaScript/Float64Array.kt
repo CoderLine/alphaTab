@@ -6,15 +6,56 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.DoubleBuffer
 
+private val EMPTY = DoubleArray(0)
+
 /**
  * Typed array over either a private [DoubleArray] or, when constructed from an [ArrayBuffer],
  * directly over the shared bytes of that buffer (little endian).
+ *
+ * The element accessors of this class only read the array: a view of an [ArrayBuffer] is a
+ * [View], which overrides them. While a process has created no [View], the JIT sees a single
+ * implementation of each accessor and inlines it without a type check.
  */
 @Suppress("NOTHING_TO_INLINE")
-public class Float64Array : Iterable<Double> {
+public open class Float64Array : Iterable<Double> {
     public companion object {
         public fun from(values: Iterable<Double>): Float64Array {
             return Float64Array(values)
+        }
+
+        public operator fun invoke(buffer: UByteArray): Float64Array =
+            invoke(buffer, 0.0, (buffer.size / 8).toDouble())
+
+        public operator fun invoke(buffer: UByteArray, byteOffset: Double): Float64Array =
+            invoke(buffer, byteOffset, ((buffer.size - byteOffset.toInt()) / 8).toDouble())
+
+        public operator fun invoke(buffer: UByteArray, byteOffset: Double, length: Double): Float64Array {
+            if (byteOffset < 0 || byteOffset.toInt() % 8 != 0) {
+                throw RangeError("start offset of Float64Array should be a multiple of 8")
+            }
+            if (length < 0 || byteOffset.toInt() + length.toInt() * 8 > buffer.size) {
+                throw RangeError("Invalid typed array length: " + length.toInt())
+            }
+            val elements = ByteBuffer.wrap(buffer.asByteArray(), byteOffset.toInt(), length.toInt() * 8)
+                .slice()
+                .order(ByteOrder.LITTLE_ENDIAN)
+                .asDoubleBuffer()
+            return View(buffer, byteOffset.toInt(), length.toInt(), elements)
+        }
+    }
+
+    private class View(buffer: UByteArray, byteOffset: Int, length: Int, private val elements: DoubleBuffer) :
+        Float64Array(buffer, byteOffset, length, elements) {
+        override fun getAt(idx: Int): Double = elements.get(idx)
+
+        override fun setAt(idx: Int, value: Double) {
+            elements.put(idx, value)
+        }
+
+        override operator fun get(idx: Int): Double = elements.get(idx).toDouble()
+
+        override operator fun set(idx: Int, value: Double) {
+            elements.put(idx, value)
         }
     }
 
@@ -44,7 +85,10 @@ public class Float64Array : Iterable<Double> {
         return accumulator
     }
 
-    private val _array: DoubleArray?
+    /** The elements unless this is a view of an [ArrayBuffer], then empty. */
+    private val _array: DoubleArray
+
+    /** The elements of an [ArrayBuffer] view, `null` otherwise. */
     private val _view: DoubleBuffer?
     private val _buffer: UByteArray?
     private val _offset: Int
@@ -60,7 +104,7 @@ public class Float64Array : Iterable<Double> {
     public val data: DoubleArray
         get() {
             val array = _array
-            if (array != null && _offset == 0 && _length == array.size) {
+            if (_view == null && _offset == 0 && _length == array.size) {
                 return array
             }
             return toTypedArray()
@@ -73,7 +117,7 @@ public class Float64Array : Iterable<Double> {
                 return buffer
             }
             val bytes = ByteBuffer.allocate(_length * 8).order(ByteOrder.LITTLE_ENDIAN)
-            bytes.asDoubleBuffer().put(_array!!, _offset, _length)
+            bytes.asDoubleBuffer().put(_array, _offset, _length)
             return bytes.array().asUByteArray()
         }
 
@@ -110,29 +154,6 @@ public class Float64Array : Iterable<Double> {
         _offsetBytes = 0
     }
 
-    public constructor(buffer: UByteArray) : this(buffer, 0.0, (buffer.size / 8).toDouble())
-
-    public constructor(buffer: UByteArray, byteOffset: Double) :
-        this(buffer, byteOffset, ((buffer.size - byteOffset.toInt()) / 8).toDouble())
-
-    public constructor(buffer: UByteArray, byteOffset: Double, length: Double) {
-        if (byteOffset < 0 || byteOffset.toInt() % 8 != 0) {
-            throw RangeError("start offset of Float64Array should be a multiple of 8")
-        }
-        if (length < 0 || byteOffset.toInt() + length.toInt() * 8 > buffer.size) {
-            throw RangeError("Invalid typed array length: " + length.toInt())
-        }
-        _length = length.toInt()
-        _array = null
-        _buffer = buffer
-        _offset = 0
-        _offsetBytes = byteOffset.toInt()
-        _view = ByteBuffer.wrap(buffer.asByteArray(), byteOffset.toInt(), _length * 8)
-            .slice()
-            .order(ByteOrder.LITTLE_ENDIAN)
-            .asDoubleBuffer()
-    }
-
     private constructor(array: DoubleArray, offset: Int, length: Int) {
         _array = array
         _offset = offset
@@ -143,7 +164,7 @@ public class Float64Array : Iterable<Double> {
     }
 
     private constructor(buffer: UByteArray, byteOffset: Int, length: Int, view: DoubleBuffer) {
-        _array = null
+        _array = EMPTY
         _buffer = buffer
         _offset = 0
         _offsetBytes = byteOffset
@@ -156,19 +177,11 @@ public class Float64Array : Iterable<Double> {
         get() = _length
 
     /** The element at `idx` in its own type; used by transpiled code with an `Int` index. */
-    internal fun getAt(idx: Int): Double {
-        val array = _array
-        return if (array != null) array[_offset + idx] else _view!!.get(idx)
-    }
+    internal open fun getAt(idx: Int): Double = _array[_offset + idx]
 
     /** Stores `value` at `idx`; used by transpiled code, which converts the value as JavaScript does on store. */
-    internal fun setAt(idx: Int, value: Double) {
-        val array = _array
-        if (array != null) {
-            array[_offset + idx] = value
-        } else {
-            _view!!.put(idx, value)
-        }
+    internal open fun setAt(idx: Int, value: Double) {
+        _array[_offset + idx] = value
     }
 
     public inline operator fun get(idx: Double): Double {
@@ -179,27 +192,19 @@ public class Float64Array : Iterable<Double> {
         set(idx.toInt(), value)
     }
 
-    public operator fun get(idx: Int): Double {
-        val array = _array
-        return if (array != null) array[_offset + idx].toDouble() else _view!!.get(idx).toDouble()
-    }
+    public open operator fun get(idx: Int): Double = _array[_offset + idx].toDouble()
 
-    public operator fun set(idx: Int, value: Double) {
-        val array = _array
-        if (array != null) {
-            array[_offset + idx] = value
-        } else {
-            _view!!.put(idx, value)
-        }
+    public open operator fun set(idx: Int, value: Double) {
+        _array[_offset + idx] = value
     }
 
     private fun toTypedArray(): DoubleArray {
         val result = DoubleArray(_length)
-        val array = _array
-        if (array != null) {
-            array.copyInto(result, 0, _offset, _offset + _length)
+        val source = _view
+        if (source == null) {
+            _array.copyInto(result, 0, _offset, _offset + _length)
         } else {
-            val view = _view!!.duplicate()
+            val view = source.duplicate()
             (view as java.nio.Buffer).position(0)
             view.get(result, 0, _length)
         }
@@ -212,9 +217,7 @@ public class Float64Array : Iterable<Double> {
             private var index = 0
             override fun hasNext() = index < self._length
             override fun nextDouble(): Double {
-                val i = index++
-                val array = self._array
-                return if (array != null) array[self._offset + i] else self._view!!.get(i)
+                return self.getAt(index++)
             }
         }
     }
@@ -234,14 +237,11 @@ public class Float64Array : Iterable<Double> {
         val s = resolve(begin)
         val e = resolve(end)
         val count = maxOf(e - s, 0)
-        val array = _array
-        if (array != null) {
-            return Float64Array(array, _offset + s, count)
-        }
-        val view = _view!!.duplicate()
+        val source = _view ?: return Float64Array(_array, _offset + s, count)
+        val view = source.duplicate()
         (view as java.nio.Buffer).position(s)
         (view as java.nio.Buffer).limit(s + count)
-        return Float64Array(_buffer!!, _offsetBytes + s * 8, count, view.slice())
+        return View(_buffer!!, _offsetBytes + s * 8, count, view.slice())
     }
 
     public fun subarray(begin: Double): Float64Array {
@@ -268,17 +268,16 @@ public class Float64Array : Iterable<Double> {
         if (start < 0 || start + source._length > _length) {
             throw RangeError("offset is out of bounds")
         }
-        val array = _array
-        val sourceArray = source._array
-        if (array != null && sourceArray != null) {
-            sourceArray.copyInto(array, _offset + start, source._offset, source._offset + source._length)
+        val target = _view
+        if (target == null && source._view == null) {
+            source._array.copyInto(_array, _offset + start, source._offset, source._offset + source._length)
             return
         }
         val values = source.toTypedArray()
-        if (array != null) {
-            values.copyInto(array, _offset + start)
+        if (target == null) {
+            values.copyInto(_array, _offset + start)
         } else {
-            val view = _view!!.duplicate()
+            val view = target.duplicate()
             (view as java.nio.Buffer).position(start)
             view.put(values)
         }
@@ -288,12 +287,12 @@ public class Float64Array : Iterable<Double> {
         val s = resolve(start)
         val e = resolve(end)
         val typed = value
-        val array = _array
-        if (array != null) {
-            array.fill(typed, _offset + s, _offset + maxOf(e, s))
+        val view = _view
+        if (view == null) {
+            _array.fill(typed, _offset + s, _offset + maxOf(e, s))
         } else {
             for (i in s until e) {
-                _view!!.put(i, typed)
+                view.put(i, typed)
             }
         }
         return this

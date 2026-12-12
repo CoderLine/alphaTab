@@ -32,11 +32,11 @@ internal inline fun
         val hashCode = key.hashCode() and 0x7FFFFFFF
         var i = buckets[hashCode % buckets.size]
         while (i >= 0) {
-            if (entries[i].hashCode == hashCode && keyEquals(entries[i], key)) {
+            if (entries[i]!!.hashCode == hashCode && keyEquals(entries[i]!!, key)) {
                 return i
             }
 
-            i = entries[i].next
+            i = entries[i]!!.next
         }
     }
     return -1
@@ -61,18 +61,20 @@ internal inline fun
 
     var i = buckets[targetBucket]
     while (i >= 0) {
-        if (entries[i].hashCode == hashCode && keyEquals(entries[i], key)) {
-            setValue(entries[i], value)
+        if (entries[i]!!.hashCode == hashCode && keyEquals(entries[i]!!, key)) {
+            setValue(entries[i]!!, value)
             return
         }
 
-        i = entries[i].next
+        i = entries[i]!!.next
     }
 
     val index: Int
+    val entry: TInternalEntryType
     if (_freeCount > 0) {
         index = _freeList
-        _freeList = entries[index].next
+        entry = entries[index]!!
+        _freeList = entry.next
         _freeCount--
     } else {
         if (_count == entries.size) {
@@ -80,10 +82,11 @@ internal inline fun
             targetBucket = hashCode % buckets.size
         }
         index = _count
+        entry = createEntry()
+        entries[index] = entry
         _count++
     }
 
-    val entry = entries[index]
     entry.hashCode = hashCode
     entry.next = buckets[targetBucket]
     setKey(entry, key)
@@ -104,12 +107,12 @@ internal inline fun
     var last = -1
     var i = buckets[bucket]
     while (i >= 0) {
-        val entry = entries[i]
+        val entry = entries[i]!!
         if (entry.hashCode == hashCode && keyEquals(entry, key)) {
             if (last < 0) {
                 buckets[bucket] = entry.next
             } else {
-                entries[last].next = entry.next
+                entries[last]!!.next = entry.next
             }
             entry.hashCode = -1
             entry.next = _freeList
@@ -131,7 +134,8 @@ public abstract class MapBase<TEntryType, TInternalEntryType : IMapEntryInternal
     internal var _buckets: IntArray? = null
     internal var _freeList: Int = 0
 
-    internal var entries: Array<TInternalEntryType> = createEntries(0)
+    /** The entries by insertion slot; slots from `_count` on are `null` until an insert takes them. */
+    internal var entries: Array<TInternalEntryType?> = createEntries(0)
     internal fun initialize(capacity: Int): IntArray {
         val size = HashHelpers.getPrime(capacity)
         _buckets = IntArray(size) {
@@ -142,11 +146,8 @@ public abstract class MapBase<TEntryType, TInternalEntryType : IMapEntryInternal
         return _buckets!!
     }
 
-    internal abstract fun createEntries(size: Int): Array<TInternalEntryType>
-    internal abstract fun createEntries(
-        size: Int,
-        old: Array<TInternalEntryType>
-    ): Array<TInternalEntryType>
+    internal abstract fun createEntries(size: Int): Array<TInternalEntryType?>
+    internal abstract fun createEntry(): TInternalEntryType
 
     public val size: Double
         get() = (_count - _freeCount).toDouble()
@@ -159,12 +160,13 @@ public abstract class MapBase<TEntryType, TInternalEntryType : IMapEntryInternal
         val newBuckets = IntArray(newSize) {
             -1
         }
-        val newEntries = createEntries(newSize, entries)
+        val newEntries = entries.copyOf(newSize)
         var i = 0
         while (i < _count) {
-            if (newEntries[i].hashCode >= 0) {
-                val bucket = newEntries[i].hashCode % newSize
-                newEntries[i].next = newBuckets[bucket]
+            val entry = newEntries[i]!!
+            if (entry.hashCode >= 0) {
+                val bucket = entry.hashCode % newSize
+                entry.next = newBuckets[bucket]
                 newBuckets[bucket] = i
             }
             i++
@@ -193,7 +195,7 @@ public abstract class MapBase<TEntryType, TInternalEntryType : IMapEntryInternal
         private var _entryIndex = 0
 
         override fun hasNext(): Boolean {
-            while (_entryIndex < map._count && map.entries[_entryIndex].hashCode < 0) {
+            while (_entryIndex < map._count && map.entries[_entryIndex]!!.hashCode < 0) {
                 _entryIndex++
             }
             return _entryIndex < map._count

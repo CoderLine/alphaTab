@@ -1,0 +1,177 @@
+# Builds and tests the C# packages, one job per package and target OS. The jobs build the generated C# sources of
+# the transpile job; with pack, each uploads the package of its build (nuget-packages-*).
+on:
+  workflow_call:
+    inputs:
+      affected:
+        description: JSON array of the affected workspace directories (scripts/changes.mts)
+        type: string
+        required: true
+      version:
+        description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
+        type: string
+        default: ''
+      pack:
+        description: Whether the jobs upload their packages (nuget-packages-*)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CSHARP_SRC: packages/csharp/src
+
+jobs:
+  transpile:
+    name: Transpile C#
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/csharp
+          generate: 'true'
+      - run: npm run transpile -w packages/csharp
+      - uses: actions/upload-artifact@v7
+        with:
+          name: csharp-generated
+          path: |
+            packages/csharp/src/AlphaTab/Generated
+            packages/csharp/src/AlphaTab.Test/Generated
+          if-no-files-found: error
+          retention-days: 1
+
+  core:
+    name: Build and Test C# (Core)
+    needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          version: ${{ inputs.version }}
+          # the SDK 11 builds the net10.0 target; the tests run on the .NET 8 runtime
+          dotnet-version: |
+            8
+            11
+      # every target framework, and the package; through the test project's reference only net8.0 would build
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab/AlphaTab.csproj -c Release
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release
+      - id: test
+        run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-core
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-csharp
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  avalonia:
+    name: Build and Test C# (Avalonia)
+    needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          version: ${{ inputs.version }}
+          # the SDK 11 builds the net10.0 targets; the headless tests run on the .NET 10 runtime
+          dotnet-version: |
+            10
+            11
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia.Test/AlphaTab.Avalonia.Test.csproj -c Release
+      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia.Test/AlphaTab.Avalonia.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-avalonia
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab.Avalonia/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    name: Build and Test C# (WPF and WinForms, Windows)
+    needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
+    runs-on: windows-latest
+    env:
+      ALPHATAB_TEST_OUT: ${{ github.workspace }}/windows-test-results
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          version: ${{ inputs.version }}
+          # the SDK 11 builds the net10.0 target of the core package; the tests run on the .NET 8 runtime
+          dotnet-version: |
+            8
+            11
+      # WPF and WinForms: rendering tests draw offscreen, interactive tests use the runner's desktop
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Windows.Test/AlphaTab.Windows.Test.csproj -c Release
+      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Windows.Test/AlphaTab.Windows.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal" --results-directory windows-test-results
+        id: test
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-windows
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab.Windows/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab.Windows/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-csharp-windows
+          path: windows-test-results
+
+  # the device tests need an emulator: the job builds their APK but does not run it
+  maui_android:
+    name: Build and Test C# (MAUI, Android)
+    needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-csharp
+        with:
+          version: ${{ inputs.version }}
+          dotnet-version: 11
+      # .NET for Android builds with JDK 17
+      - uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - run: dotnet workload install maui-android
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      # the device-test APK in Release (trimmed), as the emulator tests install it
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests/AlphaTab.Maui.DeviceTests.csproj -c Release -p:RuntimeIdentifier=android-x64 -p:AndroidSdkDirectory="$ANDROID_HOME"
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release
+      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
+      - if: inputs.pack
+        run: dotnet pack ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-maui
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab.Maui/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab.Maui/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1

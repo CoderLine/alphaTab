@@ -55,7 +55,9 @@ export function createNamedImport(name: string, module: string): ts.ImportDeclar
     );
 }
 
-function print(api: API, source: GeneratedSource, fileName: string): string {
+function print(api: API, source: GeneratedSource, targetFileName: string): string {
+    // the TypeScript API only accepts file names with forward slashes
+    const fileName = targetFileName.split(path.sep).join('/');
     if (typeof source !== 'string') {
         const sourceFile = factory.createSourceFile(
             source.statements,

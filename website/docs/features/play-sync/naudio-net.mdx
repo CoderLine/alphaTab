@@ -1,6 +1,6 @@
 ---
 title: "NAudio (.NET)"
-description: "On .NET, alphaTab plays synthesized samples through NAudio: DirectSound in WPF and WinForms, WASAPI and ALSA in Avalonia, WASAPI in MAUI on Windows, with device selection and a hook for custom audio devices."
+description: "On .NET, alphaTab plays synthesized samples through NAudio: DirectSound in WPF and WinForms, WASAPI and ALSA in Avalonia, with device selection and a hook for custom audio devices."
 sidebar_custom_props:
   feature_chapter: backends
   feature_order: 20
@@ -32,10 +32,9 @@ On .NET, the synthesizer renders 44.1 kHz stereo float samples on a thread of it
 | `AlphaTab.Avalonia` | Windows | WASAPI in shared mode, NAudio 3 | `WasapiSynthDevice.Open` |
 | `AlphaTab.Avalonia` | Linux | ALSA, NAudio 3 | `AlsaSynthDevice.Open` |
 | `AlphaTab.Avalonia` | macOS | none, see [macOS](#macos) | — |
-| `AlphaTab.Maui` | Windows | WASAPI in shared mode, NAudio 3 | `WasapiSynthDevice.Open` |
 | `AlphaTab.Maui` | Android | `AudioTrack` | `AudioTrackSynthDevice.Open` |
 
-`WasapiSynthDevice` and `AlsaSynthDevice` belong to the core package `AlphaTab` (its .NET 10 build), so console players and servers play through them without a UI package, see [Without a control](#without-a-control). `DirectSoundSynthDevice` belongs to `AlphaTab.Windows`, `AudioTrackSynthDevice` to the Android head of `AlphaTab.Maui`.
+`WasapiSynthDevice` and `AlsaSynthDevice` belong to the core package `AlphaTab` (its .NET 10 build), so console players and servers play through them without a UI package, see [Without a control](#without-a-control). `DirectSoundSynthDevice` belongs to `AlphaTab.Windows`, `AudioTrackSynthDevice` to `AlphaTab.Maui`.
 
 <TransportControls
   tex={Riffs.AMAZING_GRACE}
@@ -251,9 +250,9 @@ Bind or set the engine as `Api` of the `AlphaTabView`, see [Avalonia control](/d
 
 ## Without a control {#without-a-control}
 
-The shipped devices and your own devices also play a player without an API object. [`AlphaSynth.CreateWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player) takes the function that opens the device: `WasapiSynthDevice.Open` (Windows) and `AlsaSynthDevice.Open` (Linux) from `AlphaTab` on .NET 10 and later, `DirectSoundSynthDevice.Open` from `AlphaTab.Windows`, `AudioTrackSynthDevice.Open` (namespace `AlphaTab.Maui.Platforms.Android`) from `AlphaTab.Maui` on Android, or one that returns your `ISynthAudioDevice`. The player synthesizes on its own thread, exactly as in the controls.
+The shipped devices and your own devices also play a player without an API object. [`AlphaSynth.CreateWithAudioDevice`](/docs/guides/lowlevel-apis#platform-player) takes the function that opens the device: `WasapiSynthDevice.Open` (Windows) and `AlsaSynthDevice.Open` (Linux) from `AlphaTab` on .NET 10 and later, `DirectSoundSynthDevice.Open` from `AlphaTab.Windows`, `AudioTrackSynthDevice.Open` (namespace `AlphaTab.Maui.Platforms.Android`) from `AlphaTab.Maui`, or one that returns your `ISynthAudioDevice`. The player synthesizes on its own thread, exactly as in the controls.
 
-The devices of `AlphaTab` play through NAudio 3, which the package does not bring in, so apps that only render or export do not ship it. An app without a UI package adds the NAudio package of its platform; `AlphaTab.Avalonia` and `AlphaTab.Maui` bring them:
+The devices of `AlphaTab` play through NAudio 3, which the package does not bring in, so apps that only render or export do not ship it. An app without a UI package adds the NAudio package of its platform; `AlphaTab.Avalonia` brings them:
 
 ```xml
 <PackageReference Include="AlphaTab" Version="1.10.*" />

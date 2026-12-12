@@ -1,8 +1,8 @@
 // Central configuration for the contribution-triage workflows.
 //
 // Consumed by:
-//   * .github/scripts/triage.mjs             (event-triggered rule check)
-//   * .github/scripts/close-unaddressed.mjs  (scheduled auto-close)
+//   * scripts/triage.mjs             (event-triggered rule check)
+//   * scripts/close-unaddressed.mjs  (scheduled auto-close)
 //
 // Edit here to change the deadline, label metadata, the template registry,
 // or the close-message texts. Rule detection lives in triage.mjs; the warning-comment framing

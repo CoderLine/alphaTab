@@ -8,6 +8,11 @@
         "clean": "node -e \"for(const d of ['src/core/src/main-generated','src/core/src/test-generated'])fs.rmSync(d,{recursive:true,force:true})\"",
         "transpile": "tsx scripts/transpile.ts",
         "build": "npm run transpile && node scripts/gradlew.mjs assemble",
-        "test": "node scripts/gradlew.mjs :core:check :android:testDebugUnitTest :compose:testDebugUnitTest --info"
+        "test": "node scripts/gradlew.mjs :core:check :android:testDebugUnitTest :compose:testDebugUnitTest --info",
+        "build-test": "npm run transpile && node scripts/gradlew.mjs assemble :core:check :android:testDebugUnitTest :compose:testDebugUnitTest --continue --info"
+    },
+    "devDependencies": {
+        "@coderline/alphatab": "*",
+        "@coderline/alphatab-transpiler": "*"
     }
 }

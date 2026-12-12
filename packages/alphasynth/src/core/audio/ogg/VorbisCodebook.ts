@@ -42,13 +42,13 @@ export class VorbisCodebook {
     // Fast decode table: entries with codeword length ≤ `_fastBits`, indexed by the next `_fastBits` stream bits.
     // Each slot stores (entryIndex << 5) | length, or -1 if unused.
     private _fast: Int32Array = new Int32Array(0);
-    private _fastBits: number = 0;
+    private _fastBits: int32 = 0;
 
     // Overflow table for codewords longer than `_fastBits`.
     private _overflowCodes: Int32Array = new Int32Array(0);
     private _overflowLengths: Uint8Array = new Uint8Array(0);
     private _overflowEntries: Int32Array = new Int32Array(0);
-    private _overflowCount: number = 0;
+    private _overflowCount: int32 = 0;
 
     // VQ vector table: _vqTable[e * _dimensions + d] = float value for entry e dimension d.
     private _vqTable: Float32Array = new Float32Array(0);
@@ -155,27 +155,28 @@ export class VorbisCodebook {
      * @param reader Bit reader positioned within an audio packet.
      * @returns The decoded entry index.
      */
-    decodeScalar(reader: VorbisBitReader): number {
+    decodeScalar(reader: VorbisBitReader): int32 {
         // Peek without consuming; the fast table tells us the true codeword length.
-        const fastBits = this._fastBits;
-        const peek = reader.peekBits(fastBits);
-        const fastVal = this._fast[peek];
+        const fastBits: int32 = this._fastBits;
+        const peek: int32 = reader.peekBits(fastBits);
+        const fastVal: int32 = this._fast[peek];
         if (fastVal >= 0) {
-            const fastLen = fastVal & 0x1f;
+            const fastLen: int32 = fastVal & 0x1f;
             reader.consumeBits(fastLen);
-            return fastVal >>> 5;
+            // non-negative, so the signed shift is the unsigned one
+            return fastVal >> 5;
         }
 
         // Overflow: codeword longer than the table's index width. Consume the peeked bits,
         // then read additional bits one length at a time.
         reader.consumeBits(fastBits);
-        let code = peek;
-        let len = fastBits;
+        let code: int32 = peek;
+        let len: int32 = fastBits;
         for (let i = 0; i < this._overflowCount; i++) {
-            const olen = this._overflowLengths[i];
-            const extraBits = olen - len;
+            const olen: int32 = this._overflowLengths[i];
+            const extraBits: int32 = olen - len;
             if (extraBits > 0) {
-                code |= reader.readBits(extraBits) << len;
+                code = code | (reader.readBits(extraBits) << len);
                 len = olen;
             }
             if (code === this._overflowCodes[i]) {
@@ -297,7 +298,7 @@ export class VorbisCodebook {
 
         // Build fast table (for lengths ≤ _maxFastBits) and overflow list.
         const fastBits = maxLength < VorbisCodebook._maxFastBits ? maxLength : VorbisCodebook._maxFastBits;
-        this._fastBits = fastBits;
+        this._fastBits = fastBits | 0;
         this._fast = new Int32Array(1 << fastBits).fill(-1);
         const overflowList: Array<CodebookOverflowEntry> = [];
 
@@ -377,10 +378,12 @@ export class VorbisCodebook {
      * Reversing the code lets us compare directly against bits read from the stream.
      */
     private _reverseBits(code: number, len: number): number {
-        let r = 0;
-        for (let i = 0; i < len; i++) {
-            r = (r << 1) | (code & 1);
-            code = code >>> 1;
+        let c: int32 = code | 0;
+        const n: int32 = len | 0;
+        let r: int32 = 0;
+        for (let i = 0; i < n; i++) {
+            r = (r << 1) | (c & 1);
+            c = (c >>> 1) | 0;
         }
         return r;
     }

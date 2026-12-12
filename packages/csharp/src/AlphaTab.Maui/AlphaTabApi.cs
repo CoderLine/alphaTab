@@ -46,7 +46,7 @@ public sealed class AlphaTabApi : AlphaTabApiBase<Settings>
     /// <summary>
     /// Whether the engine requests the audio focus while it plays and pauses when the focus is lost or
     /// the audio output becomes noisy (Android); <c>true</c> by default. Setting it to <c>false</c>
-    /// releases a held focus at once. Without effect on Windows.
+    /// releases a held focus at once.
     /// </summary>
     public bool HandleAudioFocus
     {

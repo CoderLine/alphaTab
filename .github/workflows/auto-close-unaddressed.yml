@@ -1,8 +1,8 @@
 name: Auto-close unaddressed rule violations
 
 # Daily scan for issues/PRs that still carry `state-needs-updates` after the
-# grace period defined in .github/scripts/triage-config.mjs. Logic lives in
-# .github/scripts/close-unaddressed.mjs; this file only wires it up.
+# grace period defined in scripts/triage-config.mjs. Logic lives in
+# scripts/close-unaddressed.mjs; this file only wires it up.
 #
 # `workflow_dispatch` supports a `dry-run` input (default: true) so the very
 # first manual run reports what would close without acting on it.
@@ -28,11 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: scripts
           sparse-checkout-cone-mode: false
 
       - uses: actions/github-script@v9
         with:
           script: |
-            const { default: closeUnaddressed } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/close-unaddressed.mjs`);
+            const { default: closeUnaddressed } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/close-unaddressed.mjs`);
             await closeUnaddressed({ github, context, core, dryRun: ${{ inputs.dry-run || false }} });

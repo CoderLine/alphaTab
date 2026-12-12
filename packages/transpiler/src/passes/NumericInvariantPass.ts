@@ -26,14 +26,15 @@ export class NumericInvariantPass implements IrPass {
     public readonly name = 'numeric-invariants';
 
     public run(files: readonly cs.SourceFile[], context: EmitterContextBase): void {
+        // shared across files: `TypeReference.reference` links into declarations of other files
+        const seen = new Set<cs.Node>();
         for (const file of files) {
-            this._walk(file, context);
+            this._walk(file, context, seen);
         }
     }
 
-    private _walk(root: cs.Node, context: EmitterContextBase): void {
+    private _walk(root: cs.Node, context: EmitterContextBase, seen: Set<cs.Node>): void {
         const stack: cs.Node[] = [root];
-        const seen = new Set<cs.Node>();
         while (stack.length > 0) {
             const node = stack.pop()!;
             if (seen.has(node)) {

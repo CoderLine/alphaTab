@@ -31,7 +31,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 
 - [Installation (.NET)](https://alphatab.net/docs/getting-started/installation-net): install alphaTab from NuGet, pick the package for your UI framework, and render a score to PNG files from a console app.
 - [Avalonia](https://alphatab.net/docs/getting-started/installation-net-avalonia): install AlphaTab.Avalonia, include its theme and show a playable score with AlphaTabView in an Avalonia desktop app.
-- [.NET MAUI](https://alphatab.net/docs/getting-started/installation-net-maui): install AlphaTab.Maui, register it with UseAlphaTab and show a playable score with AlphaTabView on Android and Windows.
+- [.NET MAUI](https://alphatab.net/docs/getting-started/installation-net-maui): install AlphaTab.Maui, register it with UseAlphaTab and show a playable score with AlphaTabView on Android.
 - [WPF](https://alphatab.net/docs/getting-started/installation-net-wpf): install AlphaTab.Windows and show a playable score with the WPF AlphaTab control.
 - [WinForms](https://alphatab.net/docs/getting-started/installation-net-winforms): install AlphaTab.Windows and show a playable score with the WinForms AlphaTabControl.
 - [Configuration (.NET)](https://alphatab.net/docs/getting-started/configuration-net): configure alphaTab on .NET — controls and engines, engine ownership in view models, sources and tracks, settings, observable state, events and the API.
@@ -124,7 +124,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Audio buffer size](https://alphatab.net/docs/features/play-sync/audio-buffer-size): Latency vs stability trade-off.
 - [Selecting an output device (Web)](https://alphatab.net/docs/features/play-sync/selecting-an-output-device): `enumerateOutputDevices` and `setOutputDevice` on the web platform.
 - [Web Audio and AudioWorklet](https://alphatab.net/docs/features/play-sync/web-audio-and-audioworklet): How alphaTab drives Web Audio in the browser, with AudioWorklet as the primary output and ScriptProcessor as the fallback.
-- [NAudio (.NET)](https://alphatab.net/docs/features/play-sync/naudio-net): On .NET, alphaTab plays synthesized samples through NAudio: DirectSound in WPF and WinForms, WASAPI and ALSA in Avalonia, WASAPI in MAUI on Windows, with device selection and a hook for custom audio devices.
+- [NAudio (.NET)](https://alphatab.net/docs/features/play-sync/naudio-net): On .NET, alphaTab plays synthesized samples through NAudio: DirectSound in WPF and WinForms, WASAPI and ALSA in Avalonia, with device selection and a hook for custom audio devices.
 - [AudioTrack (Android)](https://alphatab.net/docs/features/play-sync/audiotrack-android): On Android, alphaTab feeds synthesized samples into an AudioTrack via a background worker, with device selection through AudioManager.
 - [Backing-track audio](https://alphatab.net/docs/features/play-sync/backing-track-audio): Drive the alphaTab playback cursor from an embedded or external audio track instead of the synth.
 - [Video sync](https://alphatab.net/docs/features/play-sync/video-sync): Drive the alphaTab cursor from a YouTube iframe or an HTML5 video element via IExternalMediaHandler.
@@ -161,7 +161,7 @@ alphaTab is not a drop-in widget — it exposes an API you build your own score 
 - [Jetpack Compose on Android](https://alphatab.net/docs/features/extend/compose-android): Embed in Compose UIs with rememberAlphaTabState and AlphaTab.
 - [AlphaTabView on Android](https://alphatab.net/docs/features/extend/alphatabview-android): Embed in Android layouts (Views).
 - [Avalonia control](https://alphatab.net/docs/features/extend/avalonia-control): Embed in Avalonia apps on Windows, Linux and macOS with AlphaTabView.
-- [.NET MAUI control](https://alphatab.net/docs/features/extend/maui-control): Embed in .NET MAUI apps on Android and Windows with AlphaTabView.
+- [.NET MAUI control](https://alphatab.net/docs/features/extend/maui-control): Embed in .NET MAUI apps on Android with AlphaTabView.
 - [WPF and WinForms controls](https://alphatab.net/docs/features/extend/wpf-and-winforms-controls): Embed in WPF and Windows Forms apps with the controls of AlphaTab.Windows.
 - [Custom UI facade](https://alphatab.net/docs/features/extend/custom-ui-facade): Implement `IUiFacade` for a host alphaTab does not know about.
 

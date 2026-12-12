@@ -69,7 +69,7 @@ The .NET and Kotlin libraries are transpiled from the same TypeScript source, so
 | Evergreen browsers and Node.js | [`@coderline/alphatab`](https://www.npmjs.com/package/@coderline/alphatab) | `npm install @coderline/alphatab` | [Web](https://alphatab.net/docs/getting-started/installation-web) |
 | .NET Standard 2.0, .NET 8 and .NET 10 | [`AlphaTab`](https://www.nuget.org/packages/AlphaTab) | `dotnet add package AlphaTab` | [.NET](https://alphatab.net/docs/getting-started/installation-net) |
 | Avalonia (.NET 10; Windows, Linux, macOS) | [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia) | `dotnet add package AlphaTab.Avalonia` | [Avalonia](https://alphatab.net/docs/getting-started/installation-net-avalonia) |
-| .NET MAUI (.NET 11; Android, Windows) | [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui) | `dotnet add package AlphaTab.Maui` | [.NET MAUI](https://alphatab.net/docs/getting-started/installation-net-maui) |
+| .NET MAUI (.NET 11; Android) | [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui) | `dotnet add package AlphaTab.Maui` | [.NET MAUI](https://alphatab.net/docs/getting-started/installation-net-maui) |
 | WPF and WinForms (.NET 8) | [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows) | `dotnet add package AlphaTab.Windows` | [WPF](https://alphatab.net/docs/getting-started/installation-net-wpf), [WinForms](https://alphatab.net/docs/getting-started/installation-net-winforms) |
 | Android (Kotlin, API 26+) | [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) | `implementation("net.alphatab:alphaTab:<version>")` | [Android](https://alphatab.net/docs/getting-started/installation-android) |
 

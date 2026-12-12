@@ -74,7 +74,7 @@ public class ObjectDoubleMap<TKey> :
         val i = findEntryInternal(key as Any,
             { entry, k -> sameValueZero(entry.key, k) })
         if (i >= 0) {
-            return entries[i].value
+            return entries[i]!!.value
         }
         return null
     }
@@ -109,20 +109,9 @@ public class ObjectDoubleMap<TKey> :
         return _keys!!
     }
 
-    override fun createEntries(size: Int): Array<ObjectDoubleMapEntryInternal<TKey>> {
-        return Array(size) {
-            ObjectDoubleMapEntryInternal()
-        }
-    }
+    override fun createEntries(size: Int): Array<ObjectDoubleMapEntryInternal<TKey>?> = arrayOfNulls(size)
 
-    override fun createEntries(
-        size: Int,
-        old: Array<ObjectDoubleMapEntryInternal<TKey>>
-    ): Array<ObjectDoubleMapEntryInternal<TKey>> {
-        return Array(size) {
-            if (it < old.size) old[it] else ObjectDoubleMapEntryInternal()
-        }
-    }
+    override fun createEntry(): ObjectDoubleMapEntryInternal<TKey> = ObjectDoubleMapEntryInternal()
 
     private class ValueCollection<TKey>(private val map: ObjectDoubleMap<TKey>) :
         IDoubleIterable {

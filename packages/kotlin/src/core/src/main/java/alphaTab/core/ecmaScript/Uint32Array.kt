@@ -15,7 +15,7 @@ internal class Uint32Array : Iterable<UInt> {
     }
 
     public operator fun get(index: Double): Double {
-        return _data[index.toInt()].toDouble()
+        return _data[index.toInt()].toLong().toDouble()
     }
 
     public operator fun set(index: Double, value: Double) {
@@ -23,7 +23,7 @@ internal class Uint32Array : Iterable<UInt> {
     }
 
     public operator fun get(index: Int): Double {
-        return _data[index].toDouble()
+        return _data[index].toLong().toDouble()
     }
 
     public operator fun set(index: Int, value: Double) {

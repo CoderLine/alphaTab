@@ -1,6 +1,6 @@
 /** biome-ignore-all lint/style/useTemplate: String concatenation is more efficient */
-
 import { Environment } from '@coderline/alphatab/Environment';
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle } from '@coderline/alphatab/model/Font';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
@@ -10,7 +10,6 @@ import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Ca
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
-import { SvgBuffer } from '@coderline/alphatab/platform/svg/SvgBuffer';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -18,7 +17,7 @@ import type { Settings } from '@coderline/alphatab/Settings';
  * @internal
  */
 export abstract class SvgCanvas implements ICanvas {
-    protected readonly buffer: SvgBuffer = new SvgBuffer();
+    protected readonly buffer: StringBuilder = new StringBuilder();
 
     private _currentPath: string = '';
     private _currentPathIsEmpty: boolean = true;
@@ -59,7 +58,8 @@ export abstract class SvgCanvas implements ICanvas {
 
     public beginRender(width: number, height: number): void {
         this.scale = this.settings.display.scale;
-        this.buffer.reset(
+        this.buffer.clear();
+        this.buffer.append(
             `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${width | 0}px" height="${
                 height | 0
             }px" class="at-surface-svg">`
@@ -79,7 +79,7 @@ export abstract class SvgCanvas implements ICanvas {
 
     public endRender(): unknown {
         this.buffer.append('</svg>');
-        return this.buffer.build();
+        return this.buffer.toString();
     }
 
     public fillRect(x: number, y: number, w: number, h: number): void {

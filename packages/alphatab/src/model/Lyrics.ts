@@ -1,3 +1,4 @@
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import type { Staff } from '@coderline/alphatab/model/Staff';
@@ -647,7 +648,7 @@ export class Lyrics {
     }
 
     private _encode(): string {
-        let result = '';
+        const result = new StringBuilder();
         // after a hyphen the parser skips spaces
         let afterHyphen = false;
         const count = this._syllables.length;
@@ -656,25 +657,25 @@ export class Lyrics {
             const connector = this._connectors[i] as LyricsConnector;
             if (text.length === 0 && connector === LyricsConnector.None) {
                 if (afterHyphen) {
-                    result += '[]';
+                    result.append('[]');
                     afterHyphen = false;
                 }
-                result += ' ';
+                result.append(' ');
                 continue;
             }
 
             const token = Lyrics._encodeSyllable(text, connector);
             if (afterHyphen && token.charCodeAt(0) === Lyrics._charCodeDash) {
-                result += ' ';
+                result.append(' ');
             }
-            result += token;
+            result.append(token);
 
             afterHyphen = connector === LyricsConnector.Hyphen;
             if (!afterHyphen && i < count - 1) {
-                result += ' ';
+                result.append(' ');
             }
         }
-        return result;
+        return result.toString();
     }
 
     private static _encodeSyllable(text: string, connector: LyricsConnector): string {
