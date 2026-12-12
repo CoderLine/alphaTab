@@ -1039,11 +1039,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 ```kotlin title="MainActivity.kt"
 package net.alphatab.tutorial.android
 
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
 import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
-import alphaTab.compose.TrackSelection
+import alphaTab.compose.Saver
+import alphaTab.compose.indexes
 import alphaTab.compose.rememberAlphaTabState
+import alphaTab.compose.uri
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -1117,7 +1120,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            source = AlphaTabSource.Uri(uri)
+            source = AlphaTabSource.uri(uri)
             viewModel.selectTrack(0)
         }
     }
@@ -1176,7 +1179,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
                 state = alphaTab,
                 modifier = Modifier.fillMaxSize(),
                 source = source,
-                tracks = TrackSelection.Indexes(controls.selectedTrack)
+                tracks = TrackSelection.indexes(controls.selectedTrack)
             )
             if (isLoading) {
                 Box(

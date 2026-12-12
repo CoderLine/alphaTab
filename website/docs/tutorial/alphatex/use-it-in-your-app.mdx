@@ -105,7 +105,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Score.Source = new AlphaTabSource.Tex(Tex);
+        Score.Source = AlphaTabSource.Tex(Tex);
         Score.TrackSelection = TrackSelection.All;
     }
 }
@@ -116,12 +116,12 @@ A raw string literal (`"""`) keeps the backslashes of alphaTex as they are. The 
 </TabItem>
 <TabItem value="kotlin" label="Android (Compose)">
 
-`AlphaTabSource.Tex(text)` is a source for the `AlphaTab` composable, like an asset. `TrackSelection.All` renders every track.
+`AlphaTabSource.tex(text)` is a source for the `AlphaTab` composable, like an asset. `TrackSelection.all` renders every track.
 
 ```kotlin title="SongScreen.kt"
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
-import alphaTab.compose.TrackSelection
 import alphaTab.compose.rememberAlphaTabState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -150,13 +150,13 @@ fun SongScreen() {
     AlphaTab(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        source = AlphaTabSource.Tex(TEX),
-        tracks = TrackSelection.All,
+        source = AlphaTabSource.tex(TEX),
+        tracks = TrackSelection.all,
     )
 }
 ```
 
-A raw string (`"""`) keeps the backslashes of alphaTex as they are. A new `AlphaTabSource.Tex` with other text loads it, so a text field bound to the source gives you a live preview like the editors on these pages.
+A raw string (`"""`) keeps the backslashes of alphaTex as they are. A new `AlphaTabSource.tex` with other text loads it, so a text field bound to the source gives you a live preview like the editors on these pages.
 
 </TabItem>
 </Tabs>

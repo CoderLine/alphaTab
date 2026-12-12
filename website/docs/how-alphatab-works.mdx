@@ -85,8 +85,8 @@ An `AlphaTabView` without a bound engine creates its own when it is first shown 
 `rememberAlphaTabState()` creates the engine and keeps it in a `ViewModel` of the activity, fragment or navigation destination. A rotation or another configuration change re-creates the UI, not the engine: the song, the layout, the scroll position and the playback survive. The engine is destroyed when that `ViewModel` is cleared; you do not call `destroy()` yourself. `state.api` is the full `AlphaTabApi`.
 
 ```kotlin
+import alphaTab.AlphaTabSource
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
 import alphaTab.compose.rememberAlphaTabState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -98,7 +98,7 @@ fun ScoreScreen() {
     AlphaTab(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        source = AlphaTabSource.Asset("scores/song.gp")
+        source = AlphaTabSource.asset("scores/song.gp")
     )
 }
 ```
@@ -171,7 +171,7 @@ public sealed class SongViewModel
 </TabItem>
 <TabItem value="kotlin" label="Android (Compose)">
 
-`updateSettings { … }` runs the block on the settings of the engine, then calls `updateSettings()` and `render()` once. The parameterless `api.updateSettings()` behaves as on the web and does not render.
+`updateSettings { … }` runs the block on the settings of the engine, then applies them and renders the loaded score once, through `api.applySettings`. The parameterless `api.updateSettings()` behaves as on the web and does not render.
 
 ```kotlin
 import alphaTab.LayoutMode

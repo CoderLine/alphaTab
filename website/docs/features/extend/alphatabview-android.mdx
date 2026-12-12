@@ -65,7 +65,6 @@ Resolve the view, reach for its `api` property, and use the same API surface the
 ```kotlin
 import alphaTab.AlphaTabView
 import alphaTab.asFlow
-import alphaTab.updateSettings
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
@@ -89,15 +88,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun zoom(scale: Double) {
-        findViewById<AlphaTabView>(R.id.alphatab_view).api.updateSettings {
-            display.scale = scale
+        findViewById<AlphaTabView>(R.id.alphatab_view).api.applySettings {
+            it.display.scale = scale
         }
     }
 }
 ```
 
 * `api.load` accepts a `Score`, a `ByteArray`, `Uint8Array` or `InputStream`, an `android.net.Uri` and URI strings (`content:`, `file:`, `file:///android_asset/…`, `android.resource:`, `http(s):`, the latter needing the `INTERNET` permission). Files are read and parsed off the main thread; the score renders, or [`error`](/docs/reference/api/error) fires, on the main thread. An `InputStream` is read completely before `load` returns, so the caller can close it right after. `api.loadSoundFont` accepts the same inputs.
-* `api.updateSettings { … }` changes the settings, applies them and re-renders once.
+* `api.applySettings { … }` changes the settings, applies them and renders the loaded score once.
 * `asFlow()` turns any event into a Kotlin `Flow`; collecting it subscribes, cancelling the collection unsubscribes. Events that replay their last value, like `scoreLoaded`, emit it first. Collect on the main thread, and use `conflate()` for frequent events like `playerPositionChanged`.
 
 ## Lifetime
