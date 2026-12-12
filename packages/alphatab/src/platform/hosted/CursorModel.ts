@@ -1,6 +1,46 @@
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
 /**
+ * The mutation reported to the listeners of {@link CursorModel.addChangeListener}: one per mutator call, also when
+ * the call leaves the values as they were.
+ * @internal
+ */
+export enum CursorModelChange {
+    /**
+     * The cursors were shown or hidden; showing resets the cursors and the selection.
+     */
+    Visibility = 0,
+    /**
+     * The coordinate scale changed; every projected value changed with it.
+     */
+    CoordinateScale = 1,
+    /**
+     * The bar cursor was placed.
+     */
+    BarCursorPlaced = 2,
+    /**
+     * The beat cursor was placed; a running transition ended.
+     */
+    BeatCursorPlaced = 3,
+    /**
+     * A beat cursor transition started.
+     */
+    BeatCursorTransition = 4,
+    /**
+     * The beat cursor transition was stopped where the cursor is.
+     */
+    BeatCursorStopped = 5,
+    /**
+     * The selection was cleared.
+     */
+    SelectionCleared = 6,
+    /**
+     * A block was added at the end of the selection.
+     */
+    SelectionAdded = 7
+}
+
+/**
  * The playback cursors and the playback range selection of an API object, as hosts draw them.
  * @remarks
  * Values are stored in alphaTab units and read in port units (`coordinateScale`). The beat cursor moves linearly
@@ -8,12 +48,12 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
  * starting at {@link beatCursorTransitionStart} on the clock of {@link currentTime}. The visual width of the beat
  * cursor is up to the painter.
  *
- * All members are used on the UI thread; listeners are notified synchronously after every change.
+ * All members are used on the UI thread; listeners are notified synchronously after every mutator call.
  * @internal
  */
 export class CursorModel {
     private readonly _clock: () => number;
-    private _listeners: (() => void)[] = [];
+    private _listeners: ((change: CursorModelChange) => void)[] = [];
     private _coordinateScale: number = 1;
 
     private _isVisible: boolean = false;
@@ -70,7 +110,8 @@ export class CursorModel {
     }
 
     /**
-     * The bounds the beat cursor was placed with (port units); `x` is its position without a transition.
+     * The bounds the beat cursor was placed with (port units); `x` is the target of the last transition if one
+     * started since.
      */
     public get beatCursor(): Bounds | null {
         return this._hasBeatCursor ? this._project(this._beat) : null;
@@ -132,7 +173,7 @@ export class CursorModel {
     /**
      * @returns A function removing the listener again.
      */
-    public addChangeListener(listener: () => void): () => void {
+    public addChangeListener(listener: (change: CursorModelChange) => void): () => void {
         this._listeners.push(listener);
         return () => {
             this._listeners = this._listeners.filter(l => l !== listener);
@@ -142,7 +183,7 @@ export class CursorModel {
     public setCoordinateScale(scale: number): void {
         if (scale !== this._coordinateScale) {
             this._coordinateScale = scale;
-            this._notify();
+            this._notify(CursorModelChange.CoordinateScale);
         }
     }
 
@@ -152,7 +193,7 @@ export class CursorModel {
         this._hasBeatCursor = false;
         this._transitionDuration = 0;
         this._selection = [];
-        this._notify();
+        this._notify(CursorModelChange.Visibility);
     }
 
     public hide(): void {
@@ -160,7 +201,7 @@ export class CursorModel {
         this._hasBarCursor = false;
         this._hasBeatCursor = false;
         this._selection = [];
-        this._notify();
+        this._notify(CursorModelChange.Visibility);
     }
 
     /**
@@ -169,7 +210,7 @@ export class CursorModel {
     public setBarCursorBounds(x: number, y: number, w: number, h: number): void {
         CursorModel._assign(this._bar, x, y, w, h);
         this._hasBarCursor = true;
-        this._notify();
+        this._notify(CursorModelChange.BarCursorPlaced);
     }
 
     /**
@@ -181,7 +222,7 @@ export class CursorModel {
         this._beatTargetX = this._beat.x;
         this._transitionDuration = 0;
         this._hasBeatCursor = true;
-        this._notify();
+        this._notify(CursorModelChange.BeatCursorPlaced);
     }
 
     /**
@@ -191,9 +232,10 @@ export class CursorModel {
         const now = this._clock();
         this._beatStartX = this._beatXAt(now);
         this._beatTargetX = x;
+        this._beat.x = x;
         this._transitionStart = now;
         this._transitionDuration = Number.isNaN(durationMs) || durationMs <= 0 ? 0 : durationMs;
-        this._notify();
+        this._notify(CursorModelChange.BeatCursorTransition);
     }
 
     /**
@@ -205,15 +247,13 @@ export class CursorModel {
             this._beatStartX = x;
             this._beatTargetX = x;
             this._transitionDuration = 0;
-            this._notify();
         }
+        this._notify(CursorModelChange.BeatCursorStopped);
     }
 
     public clearSelection(): void {
-        if (this._selection.length > 0) {
-            this._selection = [];
-            this._notify();
-        }
+        this._selection = [];
+        this._notify(CursorModelChange.SelectionCleared);
     }
 
     /**
@@ -221,7 +261,7 @@ export class CursorModel {
      */
     public addSelection(rect: Bounds): void {
         this._selection.push(new Bounds(rect.x, rect.y, rect.w, rect.h));
-        this._notify();
+        this._notify(CursorModelChange.SelectionAdded);
     }
 
     private _beatXAt(timeMs: number): number {
@@ -253,9 +293,9 @@ export class CursorModel {
         }
     }
 
-    private _notify(): void {
+    private _notify(change: CursorModelChange): void {
         for (const l of this._listeners.slice()) {
-            l();
+            l(change);
         }
     }
 }

@@ -11,7 +11,7 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
  *
  * Scrolling is a `requestAnimationFrame` tween, or the browser's smooth scrolling when
  * `player.nativeBrowserSmoothScroll` is on outside of {@link ScrollMode.Smooth}. Starting a scroll or
- * {@link stopScrolling} cancels the running tween.
+ * {@link stopScrolling} cancels the running tween of the element.
  * @target web
  * @internal
  */
@@ -24,7 +24,7 @@ export class WebScrollPort implements IScrollPort {
     private _offset: Bounds | null = null;
     private _resizeObserver: ResizeObserver | null = null;
     private _animationId: number = 0;
-    private _activeAnimationId: number = -1;
+    private _activeAnimations: Map<HTMLElement, number> = new Map<HTMLElement, number>();
 
     /**
      * @param root The alphaTab element.
@@ -87,7 +87,7 @@ export class WebScrollPort implements IScrollPort {
     }
 
     public stop(): void {
-        this.stopScrolling();
+        this._activeAnimations.clear();
         this._resizeObserver?.disconnect();
         this._resizeObserver = null;
         this._root.ownerDocument.removeEventListener('scroll', this._onScroll, { capture: true });
@@ -102,29 +102,51 @@ export class WebScrollPort implements IScrollPort {
     }
 
     public scrollToX(offset: number, durationMs: number): void {
-        const element = this.element;
+        this.scrollElementToX(this.element, offset, durationMs);
+    }
+
+    public scrollToY(offset: number, durationMs: number): void {
+        this.scrollElementToY(this.element, offset, durationMs);
+    }
+
+    public stopScrolling(): void {
+        const element = this._element;
+        if (element !== null) {
+            this.stopScrollingElement(element);
+        }
+    }
+
+    /**
+     * Scrolls `element` horizontally like the scroll element; each element has its own running tween.
+     */
+    public scrollElementToX(element: HTMLElement, offset: number, durationMs: number): void {
         if (this._isNativeSmoothScroll) {
             element.scrollTo({ left: offset, behavior: 'smooth' });
         } else {
-            this._scrollTo(element.scrollLeft, offset, durationMs, scroll => {
+            this._scrollTo(element, element.scrollLeft, offset, durationMs, scroll => {
                 element.scrollLeft = scroll;
             });
         }
     }
 
-    public scrollToY(offset: number, durationMs: number): void {
-        const element = this.element;
+    /**
+     * Scrolls `element` vertically, see {@link scrollElementToX}.
+     */
+    public scrollElementToY(element: HTMLElement, offset: number, durationMs: number): void {
         if (this._isNativeSmoothScroll) {
             element.scrollTo({ top: offset, behavior: 'smooth' });
         } else {
-            this._scrollTo(element.scrollTop, offset, durationMs, scroll => {
+            this._scrollTo(element, element.scrollTop, offset, durationMs, scroll => {
                 element.scrollTop = scroll;
             });
         }
     }
 
-    public stopScrolling(): void {
-        this._activeAnimationId = -1;
+    /**
+     * Cancels the running tween of `element`.
+     */
+    public stopScrollingElement(element: HTMLElement): void {
+        this._activeAnimations.delete(element);
     }
 
     /**
@@ -188,24 +210,26 @@ export class WebScrollPort implements IScrollPort {
     }
 
     private _scrollTo(
+        element: HTMLElement,
         startScroll: number,
         endScroll: number,
         durationMs: number,
         setValue: (scroll: number) => void
     ): void {
-        this._activeAnimationId = -1;
+        const animations = this._activeAnimations;
+        animations.delete(element);
         if (durationMs === 0) {
             setValue(endScroll);
             return;
         }
 
         const animationId = this._animationId++;
-        this._activeAnimationId = animationId;
+        animations.set(element, animationId);
         const diff: number = endScroll - startScroll;
         const window = this._window;
         let start: number = 0;
         const step = (time: number) => {
-            if (this._activeAnimationId !== animationId) {
+            if (animations.get(element) !== animationId) {
                 return;
             }
             if (start === 0) {
@@ -217,7 +241,7 @@ export class WebScrollPort implements IScrollPort {
             if (elapsed < durationMs) {
                 window.requestAnimationFrame(step);
             } else {
-                this._activeAnimationId = -1;
+                animations.delete(element);
             }
         };
         window.requestAnimationFrame(step);

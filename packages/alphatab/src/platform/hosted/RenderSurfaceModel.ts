@@ -61,7 +61,11 @@ export enum RenderSurfaceChange {
     /**
      * The content size changed; the index is -1.
      */
-    ContentSize = 7
+    ContentSize = 7,
+    /**
+     * A layout finished: every placeholder of it was added and the total size is set; the index is -1.
+     */
+    LayoutFinished = 8
 }
 
 /**
@@ -210,6 +214,20 @@ export class RenderSurfaceModel {
      */
     public get contentHeight(): number {
         return Math.ceil((this._totalHeight + this._overflowY) * this._coordinateScale);
+    }
+
+    /**
+     * The horizontal overflow beyond the score some scroll modes need, in alphaTab units.
+     */
+    public get overflowX(): number {
+        return this._overflowX;
+    }
+
+    /**
+     * The vertical overflow beyond the score some scroll modes need, in alphaTab units.
+     */
+    public get overflowY(): number {
+        return this._overflowY;
     }
 
     public resultIdAt(index: number): string {
@@ -465,6 +483,7 @@ export class RenderSurfaceModel {
         }
         this._removeFrom(this._layoutCount);
         this._setTotalSize(totalWidth, totalHeight);
+        this._notify(RenderSurfaceChange.LayoutFinished, -1);
     }
 
     /**

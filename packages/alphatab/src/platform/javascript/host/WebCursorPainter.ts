@@ -1,4 +1,4 @@
-import type { CursorModel } from '@coderline/alphatab/platform/hosted/CursorModel';
+import { type CursorModel, CursorModelChange } from '@coderline/alphatab/platform/hosted/CursorModel';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
 /**
@@ -74,11 +74,8 @@ class ScaledCursorElement {
  * cursor and the playback range selection.
  * @remarks
  * The elements exist while the model is visible; showing the cursors creates new ones. Every model change is
- * written synchronously, with the style writes of the matching container call, so a jump of the beat cursor and the
+ * written synchronously with the style writes of the matching container call, so a jump of the beat cursor and the
  * transition started on the next frame stay two separate style changes.
- *
- * The model reports changes without their kind; the beat cursor change is derived from its state: new bounds are a
- * placement, a new transition start time or a start apart from the target is a transition, otherwise a stop.
  * @target web
  * @internal
  */
@@ -91,14 +88,6 @@ export class WebCursorPainter {
     private _selectionWrapper: HTMLElement | null = null;
     private _barCursor: ScaledCursorElement | null = null;
     private _beatCursor: ScaledCursorElement | null = null;
-
-    private _bar: Bounds | null = null;
-    private _beat: Bounds | null = null;
-    private _beatStartX: number = 0;
-    private _beatTargetX: number = 0;
-    private _transitionStart: number = 0;
-    private _transitionDuration: number = 0;
-    private _selectionCount: number = 0;
 
     public constructor(root: HTMLElement) {
         this._root = root;
@@ -138,8 +127,8 @@ export class WebCursorPainter {
     public attach(model: CursorModel): void {
         this.detach();
         this._model = model;
-        this._unsubscribe = model.addChangeListener(() => this._paint());
-        this._paint();
+        this._unsubscribe = model.addChangeListener(change => this._onChange(change));
+        this._paintAll();
     }
 
     /**
@@ -162,7 +151,43 @@ export class WebCursorPainter {
         }
     }
 
-    private _paint(): void {
+    private _onChange(change: CursorModelChange): void {
+        const model = this._model!;
+        if (change === CursorModelChange.Visibility || change === CursorModelChange.CoordinateScale) {
+            this._paintAll();
+            return;
+        }
+        if (this._cursorWrapper === null) {
+            return;
+        }
+        switch (change) {
+            case CursorModelChange.BarCursorPlaced:
+                this._placeBar(model);
+                break;
+            case CursorModelChange.BeatCursorPlaced:
+                this._placeBeat(model);
+                break;
+            case CursorModelChange.BeatCursorTransition:
+                this._beatCursor!.transitionToX(model.beatCursorTransitionDuration, model.beatCursorTargetX);
+                break;
+            case CursorModelChange.BeatCursorStopped:
+                this._beatCursor!.stopAnimation();
+                break;
+            case CursorModelChange.SelectionCleared:
+                this._selectionWrapper!.textContent = '';
+                break;
+            case CursorModelChange.SelectionAdded: {
+                const selection = model.selection;
+                this._addSelectionBlock(selection[selection.length - 1]);
+                break;
+            }
+        }
+    }
+
+    /**
+     * Shows or removes the elements for the visibility of the model and writes its whole state.
+     */
+    private _paintAll(): void {
         const model = this._model!;
         if (!model.isVisible) {
             this._removeElements();
@@ -171,9 +196,12 @@ export class WebCursorPainter {
         if (this._cursorWrapper === null) {
             this._createElements();
         }
-        this._paintBar(model);
-        this._paintBeat(model);
-        this._paintSelection(model);
+        this._placeBar(model);
+        this._placeBeat(model);
+        this._selectionWrapper!.textContent = '';
+        for (const b of model.selection) {
+            this._addSelectionBlock(b);
+        }
     }
 
     private _createElements(): void {
@@ -226,14 +254,6 @@ export class WebCursorPainter {
         this._selectionWrapper = selectionWrapper;
         this._barCursor = barCursor;
         this._beatCursor = beatCursor;
-        this._bar = null;
-        this._beat = null;
-        const model = this._model!;
-        this._beatStartX = model.beatCursorStartX;
-        this._beatTargetX = model.beatCursorTargetX;
-        this._transitionStart = model.beatCursorTransitionStart;
-        this._transitionDuration = model.beatCursorTransitionDuration;
-        this._selectionCount = 0;
     }
 
     private _removeElements(): void {
@@ -248,68 +268,24 @@ export class WebCursorPainter {
         this._beatCursor = null;
     }
 
-    private _paintBar(model: CursorModel): void {
+    private _placeBar(model: CursorModel): void {
         const bounds = model.barCursor;
-        if (bounds === null || WebCursorPainter._isSame(bounds, this._bar)) {
-            return;
+        if (bounds !== null) {
+            this._barCursor!.setBounds(bounds.x, bounds.y, bounds.w, bounds.h);
         }
-        this._bar = bounds;
-        this._barCursor!.setBounds(bounds.x, bounds.y, bounds.w, bounds.h);
     }
 
-    private _paintBeat(model: CursorModel): void {
+    private _placeBeat(model: CursorModel): void {
         const bounds = model.beatCursor;
-        const startX = model.beatCursorStartX;
-        const targetX = model.beatCursorTargetX;
-        const transitionStart = model.beatCursorTransitionStart;
-        const duration = model.beatCursorTransitionDuration;
-        const isPlaced = bounds !== null && !WebCursorPainter._isSame(bounds, this._beat);
-        const isNewTransitionStart = transitionStart !== this._transitionStart;
-        if (
-            !isPlaced &&
-            !isNewTransitionStart &&
-            startX === this._beatStartX &&
-            targetX === this._beatTargetX &&
-            duration === this._transitionDuration
-        ) {
-            return;
-        }
-        this._beat = bounds;
-        this._beatStartX = startX;
-        this._beatTargetX = targetX;
-        this._transitionStart = transitionStart;
-        this._transitionDuration = duration;
-
-        const cursor = this._beatCursor!;
-        if (isPlaced) {
-            cursor.setBounds(bounds!.x, bounds!.y, bounds!.w, bounds!.h);
-        } else if (isNewTransitionStart || startX !== targetX) {
-            cursor.transitionToX(duration, targetX);
-        } else if (bounds === null || targetX !== bounds.x) {
-            cursor.stopAnimation();
-        } else {
-            cursor.setBounds(bounds.x, bounds.y, bounds.w, bounds.h);
+        if (bounds !== null) {
+            this._beatCursor!.setBounds(bounds.x, bounds.y, bounds.w, bounds.h);
         }
     }
 
-    private _paintSelection(model: CursorModel): void {
-        const selection = model.selection;
+    private _addSelectionBlock(b: Bounds): void {
         const wrapper = this._selectionWrapper!;
-        if (selection.length < this._selectionCount) {
-            wrapper.textContent = '';
-            this._selectionCount = 0;
-        }
-        const document = wrapper.ownerDocument;
-        for (let i = this._selectionCount; i < selection.length; i++) {
-            const b = selection[i];
-            const block = new ScaledCursorElement(document);
-            block.setBounds(b.x, b.y, b.w, b.h);
-            wrapper.appendChild(block.element);
-        }
-        this._selectionCount = selection.length;
-    }
-
-    private static _isSame(a: Bounds, b: Bounds | null): boolean {
-        return b !== null && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+        const block = new ScaledCursorElement(wrapper.ownerDocument);
+        block.setBounds(b.x, b.y, b.w, b.h);
+        wrapper.appendChild(block.element);
     }
 }

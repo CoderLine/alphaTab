@@ -280,7 +280,7 @@ describe('RenderSurfaceModelTests', () => {
         model.endLayout(1, 200, 50);
         expect(model.count).toBe(1);
         expect(f.images.released.join(',')).toBe('image-a,image-b');
-        expect(f.changes.join(',')).toBe('cleared:2,cleared:1,size:-1');
+        expect(f.changes.join(',')).toBe('cleared:2,cleared:1,size:-1,layout:-1');
     });
 
     it('layout-without-viewport-reuse-drops-the-stale-image-at-once', () => {

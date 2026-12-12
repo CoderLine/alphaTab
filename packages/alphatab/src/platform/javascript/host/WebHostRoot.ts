@@ -3,8 +3,9 @@ import type { IHostRoot } from '@coderline/alphatab/platform/hosted/IHostRoot';
 /**
  * The alphaTab element as the layout box of the web host (CSS pixels).
  * @remarks
- * Changes are reported from a `ResizeObserver`, and from an `IntersectionObserver` the first time the element
- * intersects the viewport after {@link start}, the moment a hidden element became visible.
+ * Size changes are reported from a `ResizeObserver`. An element seen without a layout box (e.g. `display: none`)
+ * counts as visible again only once it intersects the viewport, so a hidden element shown outside of the viewport
+ * stays invisible until it is scrolled into view.
  * @target web
  * @internal
  */
@@ -16,6 +17,7 @@ export class WebHostRoot implements IHostRoot {
     private readonly _changed: () => void;
     private _resizeObserver: ResizeObserver | null = null;
     private _intersectionObserver: IntersectionObserver | null = null;
+    private _awaitsIntersection: boolean = false;
 
     /**
      * @param changed Called when the size or the visibility of the element changed.
@@ -35,21 +37,26 @@ export class WebHostRoot implements IHostRoot {
     }
 
     public get isVisible(): boolean {
-        const element = this.element;
-        return !!element.offsetWidth || !!element.offsetHeight || !!element.getClientRects().length;
+        return this._hasLayoutBox() && !this._awaitsIntersection;
     }
 
     public start(): void {
         this.stop();
         const element = this.element;
-        this._resizeObserver = new this._window.ResizeObserver(() => this._changed());
+        this._awaitsIntersection = !this._hasLayoutBox();
+        this._resizeObserver = new this._window.ResizeObserver(() => {
+            if (!this._hasLayoutBox()) {
+                this._awaitsIntersection = true;
+            }
+            this._changed();
+        });
         this._resizeObserver.observe(element);
 
         const intersectionObserver = new this._window.IntersectionObserver(
             entries => {
                 for (const e of entries) {
-                    if (e.isIntersecting) {
-                        intersectionObserver.unobserve(element);
+                    if (e.isIntersecting && this._awaitsIntersection) {
+                        this._awaitsIntersection = false;
                         this._changed();
                         return;
                     }
@@ -66,5 +73,10 @@ export class WebHostRoot implements IHostRoot {
         this._resizeObserver = null;
         this._intersectionObserver?.disconnect();
         this._intersectionObserver = null;
+    }
+
+    private _hasLayoutBox(): boolean {
+        const element = this.element;
+        return !!element.offsetWidth || !!element.offsetHeight || !!element.getClientRects().length;
     }
 }

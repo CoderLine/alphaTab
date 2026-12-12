@@ -9,7 +9,7 @@ import {
  * per layout index, showing the nodes of the image the model holds for it.
  * @remarks
  * The size of the surface element is written only by {@link layoutFinished}, so it changes once per layout as the
- * placeholders are complete. The overflow padding of the scroll modes follows the model at once.
+ * placeholders are complete. The overflow padding of the scroll modes follows the model at once, per axis.
  * @target web
  * @internal
  */
@@ -164,29 +164,27 @@ export class WebSurfacePainter implements IRenderSurfaceHighlightListener {
         placeholder.remove();
     }
 
-    /**
-     * The model exposes the overflow only inside the content size (rounded up to whole port units), so the padding
-     * is derived as the whole units beyond the score.
-     */
     private _paintOverflow(): void {
         const model = this._model!;
         const scale = model.coordinateScale;
-        const overflowX = Math.floor(model.contentWidth / scale - model.totalWidth);
-        const overflowY = Math.floor(model.contentHeight / scale - model.totalHeight);
-        if (overflowX === this._overflowX && overflowY === this._overflowY) {
-            return;
-        }
+        const overflowX = model.overflowX * scale;
+        const overflowY = model.overflowY * scale;
         const style = this._element.style;
-        if (overflowX <= 0 && overflowY <= 0) {
-            style.boxSizing = '';
-            style.paddingRight = '';
-            style.paddingBottom = '';
-        } else if (overflowY !== this._overflowY) {
-            style.boxSizing = 'content-box';
-            style.paddingBottom = `${overflowY}px`;
+        if (overflowX === 0 && overflowY === 0) {
+            if (this._overflowX !== 0 || this._overflowY !== 0) {
+                style.boxSizing = '';
+                style.paddingRight = '';
+                style.paddingBottom = '';
+            }
         } else {
-            style.boxSizing = 'content-box';
-            style.paddingRight = `${overflowX}px`;
+            if (overflowY !== this._overflowY) {
+                style.boxSizing = 'content-box';
+                style.paddingBottom = `${overflowY}px`;
+            }
+            if (overflowX !== this._overflowX) {
+                style.boxSizing = 'content-box';
+                style.paddingRight = `${overflowX}px`;
+            }
         }
         this._overflowX = overflowX;
         this._overflowY = overflowY;

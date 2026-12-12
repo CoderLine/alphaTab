@@ -167,6 +167,8 @@ export class SurfaceFixture {
                 return 'rescaled';
             case RenderSurfaceChange.Cleared:
                 return 'cleared';
+            case RenderSurfaceChange.LayoutFinished:
+                return 'layout';
             default:
                 return 'size';
         }

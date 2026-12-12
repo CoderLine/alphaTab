@@ -1,5 +1,5 @@
 /**
- * Pins the DOM the web host paints from the hosted models against the DOM of the browser UI facade, and the
+ * Pins the DOM the web host paints from the hosted models, as the browser UI of alphaTab 1.9 wrote it, and the
  * behaviour of its observers, scroll port and mouse input.
  *
  * @target web
@@ -7,15 +7,12 @@
 import { PlayerSettings, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { AlphaTabSurface, type SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
 import { RenderPlaceholderState } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
-import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
-import { DetachedPartialCache } from '@coderline/alphatab/platform/javascript/DetachedPartialCache';
-import type { HtmlElementContainer } from '@coderline/alphatab/platform/javascript/HtmlElementContainer';
 import { WebHost } from '@coderline/alphatab/platform/javascript/host/WebHost';
 import { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebScrollPort';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { describe, expect, it } from 'vitest';
-import { describeDom, type FakeElement, FakeWindow, withGlobals } from './FakeDom';
+import { describeDom, type FakeElement, FakeWindow } from './FakeDom';
 
 const partialWidth = 1000;
 const partialHeight = 250;
@@ -100,7 +97,6 @@ class HostFixture {
     public finishLayout(results: RenderFinishedEventArgs[]): void {
         const last = results[results.length - 1];
         this.surface.renderSurface.endLayout(this._session, last.totalWidth, last.totalHeight);
-        this.host.layoutFinished();
     }
 
     public visibility(index: number, isIntersecting: boolean, rootWidth: number = 1000, rootHeight: number = 500) {
@@ -114,119 +110,73 @@ class HostFixture {
 }
 
 /**
- * Drives the browser UI facade with the members the engine calls for render results and cursors.
+ * The DOM of the alphaTab element with the given placeholders, as alphaTab 1.9 wrote it.
  */
-class LegacyFixture {
-    public readonly window: FakeWindow;
-    public readonly root: FakeElement;
-    public readonly facade: BrowserUiFacade;
-    public readonly canvas: HtmlElementContainer;
-    public readonly requested: string[] = [];
-    private readonly _internals: Record<string, unknown>;
+function surfaceDom(height: number, placeholders: string[]): string {
+    return `div
+  div.at-surface.at [fontSize:0;overflow:hidden;lineHeight:0;position:relative;width:1000px;height:${height}px]
+${placeholders.join('')}`;
+}
 
-    public constructor(window: FakeWindow) {
-        this.window = window;
-        this.root = window.document.createElement('div');
-        window.document.body.appendChild(this.root);
-        // the constructor requires a browser; the members under test only need these fields
-        const facade = Object.create(BrowserUiFacade.prototype) as BrowserUiFacade;
-        const internals = facade as unknown as Record<string, unknown>;
-        internals._webFont = { fontSuffix: '' };
-        this.canvas = withGlobals(window, () => facade.createCanvasElement()) as HtmlElementContainer;
-        this.root.appendChild(this.canvas.element as unknown as FakeElement);
-        internals._api = {
-            settings: { core: { enableLazyLoading: true } },
-            renderer: { renderResult: (id: string) => this.requested.push(id) },
-            canvasElement: this.canvas,
-            container: { element: this.root }
-        };
-        internals.rootContainer = { element: this.root };
-        internals._totalResultCount = 0;
-        internals._resultIdToElementLookup = new Map();
-        internals._barToElementLookup = new Map();
-        internals._highlightedElements = [];
-        internals._highlightedGroupIds = [];
-        internals._highlightedMasterBarIndexes = [];
-        internals._intersectionObserver = { observe() {}, unobserve() {} };
-        internals._detachedPartials = new DetachedPartialCache<unknown>(
-            2 * 1920 * 1080,
-            2,
-            (BrowserUiFacade as unknown as Record<string, (p: unknown) => void>)._releaseDetachedPartial
-        );
-        this.facade = facade;
-        this._internals = internals;
+function placeholderDom(index: number, top: number, height: number, filled: boolean, highlighted: boolean = false) {
+    let dom = `    div [zIndex:1;position:absolute;left:0px;top:${top}px;width:1000px;height:${height}px;display:inline-block]\n`;
+    if (filled) {
+        const id = `p${index}`;
+        dom += `      svg <svg id="${id}"><g class="b${id}"></g><g class="b${id}-other"></g></svg>
+        g.b${id}${highlighted ? '.at-highlight' : ''}
+        g.b${id}-other
+`;
     }
-
-    public layout(results: RenderFinishedEventArgs[]): void {
-        withGlobals(this.window, () => {
-            // the preRender handler of the facade
-            const internals = this._internals;
-            internals._totalResultCount = 0;
-            (internals._resultIdToElementLookup as Map<string, unknown>).clear();
-            (internals._barToElementLookup as Map<number, unknown>).clear();
-            (internals._detachedPartials as DetachedPartialCache<unknown>).clear();
-            for (const r of results) {
-                this.facade.beginAppendRenderResults(r);
-            }
-            const last = results[results.length - 1];
-            this.canvas.width = last.totalWidth;
-            this.canvas.height = last.totalHeight;
-            this.facade.beginAppendRenderResults(null);
-        });
-    }
-
-    public placeholder(index: number): FakeElement {
-        return (this.canvas.element as unknown as FakeElement).children[index];
-    }
-
-    public visibility(index: number, isIntersecting: boolean) {
-        (this._internals._onElementVisibilityChanged as (e: unknown[]) => void).call(this.facade, [
-            { target: this.placeholder(index), isIntersecting, rootBounds: { width: 1000, height: 500 } }
-        ]);
-    }
-
-    public fill(layout: RenderFinishedEventArgs): void {
-        this.facade.beginUpdateRenderResults(rendered(layout));
-    }
+    return dom;
 }
 
 describe('WebSurfacePainter', () => {
-    it('paints-the-dom-of-the-browser-facade', () => {
-        const window = new FakeWindow();
-        const f = new HostFixture(window);
-        const legacy = new LegacyFixture(window);
+    it('paints-the-dom-of-alphatab-1-9', () => {
+        const f = new HostFixture();
         const results = partials(3);
 
         f.layout(results);
-        legacy.layout(results);
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
+        expect(describeDom(f.root)).toBe(
+            surfaceDom(750, [
+                placeholderDom(0, 0, 250, false),
+                placeholderDom(1, 250, 250, false),
+                placeholderDom(2, 500, 250, false)
+            ])
+        );
 
         for (let i = 0; i < 3; i++) {
             f.visibility(i, true);
-            legacy.visibility(i, true);
         }
-        expect(f.requested).toEqual(legacy.requested);
+        expect(f.requested).toEqual(['p0', 'p1', 'p2']);
         for (const r of results) {
             f.fill(r);
-            legacy.fill(r);
         }
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
+        const filled = surfaceDom(750, [
+            placeholderDom(0, 0, 250, true),
+            placeholderDom(1, 250, 250, true),
+            placeholderDom(2, 500, 250, true)
+        ]);
+        expect(describeDom(f.root)).toBe(filled);
 
         f.surface.renderSurface.highlight('bp1', 1);
-        legacy.facade.highlightElements('bp1', 1);
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
-        expect(describeDom(f.root)).toContain('g.bp1.at-highlight');
+        expect(describeDom(f.root)).toBe(
+            surfaceDom(750, [
+                placeholderDom(0, 0, 250, true),
+                placeholderDom(1, 250, 250, true, true),
+                placeholderDom(2, 500, 250, true)
+            ])
+        );
 
         f.surface.renderSurface.removeHighlights();
-        legacy.facade.removeHighlights();
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
+        expect(describeDom(f.root)).toBe(filled);
 
         // a shorter re-layout reuses the placeholders by index and removes the rest
         const relayout = partials(2);
         relayout[1].height = 300;
         f.layout(relayout);
-        legacy.layout(relayout);
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
+        expect(describeDom(f.root)).toBe(
+            surfaceDom(500, [placeholderDom(0, 0, 250, true), placeholderDom(1, 250, 300, true)])
+        );
     });
 
     it('reuses-placeholders-by-index', () => {
@@ -286,6 +236,11 @@ describe('WebSurfacePainter', () => {
         expect(style.paddingRight).toBe('');
         f.surface.renderSurface.setOverflow(300, false);
         expect(style.paddingRight).toBe('300px');
+        expect(style.paddingBottom).toBe('');
+        // both axes are kept as alphaTab 1.9 kept them, with fractional values
+        f.surface.renderSurface.setOverflow(120.5, true);
+        expect(style.paddingRight).toBe('300px');
+        expect(style.paddingBottom).toBe('120.5px');
     });
 
     it('reapplies-highlights-on-restore', () => {
@@ -372,35 +327,171 @@ describe('WebVisibilityFeeder', () => {
     });
 });
 
+describe('WebHostRetention', () => {
+    function scrollThrough(f: HostFixture, count: number): RenderFinishedEventArgs[] {
+        const results = partials(count);
+        f.layout(results);
+        for (let i = 0; i < count; i++) {
+            f.visibility(i, true);
+            f.fill(results[i]);
+            if (i > 0) {
+                f.visibility(i - 1, false);
+            }
+        }
+        return results;
+    }
+
+    function isHighlighted(p: FakeElement, groupId: string): boolean {
+        const elements = p.getElementsByClassName(groupId);
+        return elements.length > 0 && elements.item(0).classes.includes('at-highlight');
+    }
+
+    it('restores-recent-partials-and-requests-released-ones-again', () => {
+        const f = new HostFixture();
+        const results = scrollThrough(f, 8);
+        expect(f.requested.length).toBe(8);
+
+        // scroll back by one: restored from the kept DOM without a render request
+        f.visibility(6, true);
+        expect(f.requested.length).toBe(8);
+        expect(f.placeholder(6).children.length).toBe(1);
+
+        // a released partial is requested again and filled when the result arrives
+        expect(f.placeholder(1).children.length).toBe(0);
+        f.visibility(1, true);
+        expect(f.requested).toEqual([...results.map(r => r.id), results[1].id]);
+        f.fill(results[1]);
+        expect(f.placeholder(1).children.length).toBe(1);
+    });
+
+    it('keeps-results-arriving-for-off-screen-partials', () => {
+        const f = new HostFixture();
+        const results = partials(1);
+        f.layout(results);
+        f.visibility(0, true);
+        expect(f.requested.length).toBe(1);
+        f.visibility(0, false);
+        f.fill(results[0]);
+        expect(f.placeholder(0).children.length).toBe(0);
+        expect(f.surface.renderSurface.stateAt(0)).toBe(RenderPlaceholderState.Retained);
+
+        f.visibility(0, true);
+        expect(f.requested.length).toBe(1);
+        expect(f.placeholder(0).children.length).toBe(1);
+    });
+
+    it('reapplies-highlights-to-repainted-partials', () => {
+        const f = new HostFixture();
+        const results = scrollThrough(f, 8);
+        const model = f.surface.renderSurface;
+        model.highlight('bp1', 1);
+
+        // partial 1 was released: its result is requested again and arrives with fresh elements
+        f.visibility(1, true);
+        expect(f.requested[f.requested.length - 1]).toBe(results[1].id);
+        f.fill(results[1]);
+        expect(isHighlighted(f.placeholder(1), 'bp1')).toBe(true);
+        expect(isHighlighted(f.placeholder(1), 'bp1-other')).toBe(false);
+
+        // re-applied elements are cleared like the others
+        model.removeHighlights();
+        expect(isHighlighted(f.placeholder(1), 'bp1')).toBe(false);
+    });
+
+    it('does-not-reapply-removed-highlights', () => {
+        const f = new HostFixture();
+        const results = scrollThrough(f, 8);
+        const model = f.surface.renderSurface;
+        model.highlight('bp1', 1);
+        model.removeHighlights();
+
+        f.visibility(1, true);
+        f.fill(results[1]);
+        expect(isHighlighted(f.placeholder(1), 'bp1')).toBe(false);
+    });
+
+    it('highlights-results-arriving-while-a-highlight-is-active', () => {
+        const f = new HostFixture();
+        const results = partials(2);
+        f.layout(results);
+        f.surface.renderSurface.highlight('bp1', 1);
+
+        f.visibility(0, true);
+        f.visibility(1, true);
+        f.fill(results[0]);
+        f.fill(results[1]);
+        expect(isHighlighted(f.placeholder(1), 'bp1')).toBe(true);
+        expect(isHighlighted(f.placeholder(0), 'bp0')).toBe(false);
+    });
+});
+
 describe('WebCursorPainter', () => {
-    function createBoth() {
-        const window = new FakeWindow();
-        const f = new HostFixture(window);
-        const legacy = new LegacyFixture(window);
-        const cursors = withGlobals(window, () => legacy.facade.createCursors()!);
+    /**
+     * The style writes of alphaTab 1.9 creating the bar and the beat cursor.
+     */
+    const createdBar: string[] = [
+        'position=absolute',
+        'width=100px',
+        'height=100px',
+        'transform=translate(0px, 0px) scale(0.01, 0.01)',
+        'transformOrigin=top left',
+        'position=absolute',
+        'left=0',
+        'top=0',
+        'willChange=transform',
+        'width=100px',
+        'height=100px',
+        'transform=translate(0px, 0px) scale(0.01, 0.01)',
+        'transformOrigin=top left'
+    ];
+    const createdBeat: string[] = [
+        'position=absolute',
+        'width=100px',
+        'height=100px',
+        'transform=translate(0px, 0px) scale(0.01, 0.01)',
+        'transformOrigin=top left',
+        'position=absolute',
+        'transition=all 0s linear',
+        'left=0',
+        'top=0',
+        'willChange=transform',
+        'width=300px',
+        'height=100px',
+        'transform=translate(0px, 0px) scale(0.01, 0.01) translateX(-50%)',
+        'transformOrigin=top left'
+    ];
+
+    function create() {
+        const f = new HostFixture();
         f.surface.cursors.show();
-        const painted = f.host.cursors;
-        return { f, legacy, cursors, painted };
+        return { f, model: f.surface.cursors, painted: f.host.cursors };
     }
 
-    function logOf(e: HTMLElement | null | { element: HTMLElement }): string[] {
-        const element = (e !== null && 'element' in e ? e.element : e) as unknown as FakeElement;
-        return element.styleLog;
+    function logOf(e: HTMLElement | null): string[] {
+        return (e as unknown as FakeElement).styleLog;
     }
 
-    it('creates-the-cursor-elements-of-the-browser-facade', () => {
-        const { f, legacy, cursors, painted } = createBoth();
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
-        expect(logOf(painted.barCursor)).toEqual(logOf(cursors.barCursor as HtmlElementContainer));
-        expect(logOf(painted.beatCursor)).toEqual(logOf(cursors.beatCursor as HtmlElementContainer));
-        expect(logOf(painted.beatCursor)).toContain('transition=all 0s linear');
-        expect(f.root.styleLog).toEqual(legacy.root.styleLog);
+    function cursorsDom(selection: string): string {
+        return `div [position:relative;textAlign:left]
+  div.at-cursors [position:absolute;zIndex:1000;display:inline;pointerEvents:none]
+    div.at-selection [position:absolute]
+${selection}    div.at-cursor-bar [position:absolute;width:100px;height:100px;transform:translate(0px, 0px) scale(0.01, 0.01);transformOrigin:top left;left:0;top:0;willChange:transform]
+    div.at-cursor-beat [position:absolute;width:300px;height:100px;transform:translate(0px, 0px) scale(0.01, 0.01) translateX(-50%);transformOrigin:top left;transition:all 0s linear;left:0;top:0;willChange:transform]
+  div.at-surface.at [fontSize:0;overflow:hidden;lineHeight:0;position:relative]
+`;
+    }
+
+    it('creates-the-cursor-elements-of-alphatab-1-9', () => {
+        const { f, painted } = create();
+        expect(describeDom(f.root)).toBe(cursorsDom(''));
+        expect(logOf(painted.barCursor)).toEqual(createdBar);
+        expect(logOf(painted.beatCursor)).toEqual(createdBeat);
+        expect(f.root.styleLog).toEqual(['position=relative', 'textAlign=left']);
         expect(f.root.children[0]).toBe(painted.cursorWrapper);
     });
 
     it('writes-the-jump-and-the-transition-as-two-style-changes', () => {
-        const { f, cursors, painted } = createBoth();
-        const model = f.surface.cursors;
+        const { f, model, painted } = create();
         const beat = logOf(painted.beatCursor);
         const created = beat.length;
 
@@ -408,8 +499,6 @@ describe('WebCursorPainter', () => {
         f.clock.now += 16;
         model.transitionToX(0, 50);
         model.setBeatCursorBounds(50, 10, 1, 80);
-        cursors.beatCursor.transitionToX(0, 50);
-        cursors.beatCursor.setBounds(50, 10, 1, 80);
         expect(beat.slice(created)).toEqual([
             'transition=transform 0ms linear',
             'transform=translate(50px, 0px) scale(0.01, 0.01) translateX(-50%)',
@@ -422,7 +511,6 @@ describe('WebCursorPainter', () => {
         // next frame: transitionBeatCursor
         f.clock.now += 16;
         model.transitionToX(400, 120);
-        cursors.beatCursor.transitionToX(400, 120);
         expect(beat.slice(jumped)).toEqual([
             'transition=transform 400ms linear',
             'transform=translate(120px, 10px) scale(0.01, 0.8) translateX(-50%)',
@@ -432,72 +520,114 @@ describe('WebCursorPainter', () => {
         // stopped while transitioning, then a jump at a line wrap
         f.clock.now += 100;
         model.stopAnimation();
-        cursors.beatCursor.stopAnimation();
         expect(beat[beat.length - 1]).toBe('transition=none');
 
         f.clock.now += 50;
         model.transitionToX(0, 10);
         model.setBeatCursorBounds(10, 200, 1, 80);
-        cursors.beatCursor.transitionToX(0, 10);
-        cursors.beatCursor.setBounds(10, 200, 1, 80);
         f.clock.now += 16;
         model.transitionToX(300, 90);
-        cursors.beatCursor.transitionToX(300, 90);
 
-        expect(logOf(painted.beatCursor)).toEqual(logOf(cursors.beatCursor as HtmlElementContainer));
+        expect(beat.slice(created)).toEqual([
+            'transition=transform 0ms linear',
+            'transform=translate(50px, 0px) scale(0.01, 0.01) translateX(-50%)',
+            'transformOrigin=top left',
+            'transform=translate(50px, 10px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left',
+            'transition=transform 400ms linear',
+            'transform=translate(120px, 10px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left',
+            'transition=none',
+            'transition=transform 0ms linear',
+            'transform=translate(10px, 10px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left',
+            'transform=translate(10px, 200px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left',
+            'transition=transform 300ms linear',
+            'transform=translate(90px, 200px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left'
+        ]);
+    });
+
+    it('writes-every-container-call-like-alphatab-1-9', () => {
+        const { f, model, painted } = create();
+        const beat = logOf(painted.beatCursor);
+        const created = beat.length;
+
+        // a stop without a running transition, and the same placement twice
+        model.stopAnimation();
+        model.setBeatCursorBounds(30, 10, 1, 80);
+        model.setBeatCursorBounds(30, 10, 1, 80);
+        expect(beat.slice(created)).toEqual([
+            'transition=none',
+            'transform=translate(30px, 10px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left',
+            'transform=translate(30px, 10px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left'
+        ]);
+
+        // a placement keeping x after a transition keeps the target of the transition
+        const placed = beat.length;
+        f.clock.now += 16;
+        model.transitionToX(200, 70);
+        model.setBeatCursorBounds(Number.NaN, 90, Number.NaN, Number.NaN);
+        expect(beat.slice(placed)).toEqual([
+            'transition=transform 200ms linear',
+            'transform=translate(70px, 10px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left',
+            'transform=translate(70px, 90px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left'
+        ]);
     });
 
     it('places-the-bar-cursor-and-keeps-nan-values', () => {
-        const { f, cursors, painted } = createBoth();
-        const model = f.surface.cursors;
+        const { model, painted } = create();
         model.setBarCursorBounds(40, 10, 200, 80);
-        cursors.barCursor.setBounds(40, 10, 200, 80);
         model.setBarCursorBounds(Number.NaN, 300, Number.NaN, Number.NaN);
-        cursors.barCursor.setBounds(Number.NaN, 300, Number.NaN, Number.NaN);
-        expect(logOf(painted.barCursor)).toEqual(logOf(cursors.barCursor as HtmlElementContainer));
+        expect(logOf(painted.barCursor)).toEqual([
+            ...createdBar,
+            'transform=translate(40px, 10px) scale(2, 0.8)',
+            'transformOrigin=top left',
+            'transform=translate(40px, 300px) scale(2, 0.8)',
+            'transformOrigin=top left'
+        ]);
         expect((painted.barCursor as unknown as FakeElement).style.transform).toBe(
             'translate(40px, 300px) scale(2, 0.8)'
         );
 
-        // the engine places the beat cursor fully; the model keeps NaN values like the container
         model.setBeatCursorBounds(30, 10, 1, 80);
-        cursors.beatCursor.setBounds(30, 10, 1, 80);
         model.setBeatCursorBounds(Number.NaN, 90, Number.NaN, Number.NaN);
-        cursors.beatCursor.setBounds(Number.NaN, 90, Number.NaN, Number.NaN);
-        expect(logOf(painted.beatCursor)).toEqual(logOf(cursors.beatCursor as HtmlElementContainer));
+        expect(logOf(painted.beatCursor)).toEqual([
+            ...createdBeat,
+            'transform=translate(30px, 10px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left',
+            'transform=translate(30px, 90px) scale(0.01, 0.8) translateX(-50%)',
+            'transformOrigin=top left'
+        ]);
     });
 
-    it('paints-the-selection-like-the-engine', () => {
-        const { f, legacy, cursors } = createBoth();
-        const model = f.surface.cursors;
+    it('paints-the-selection-like-alphatab-1-9', () => {
+        const { f, model } = create();
         const blocks = [new Bounds(20, 10, 300, 80), new Bounds(0, 100, 500, 80)];
-
-        const paintLegacy = (list: Bounds[]) => {
-            cursors.selectionWrapper.clear();
-            for (const b of list) {
-                const s = withGlobals(legacy.window, () => legacy.facade.createSelectionElement()!);
-                s.setBounds(b.x, b.y, b.w, b.h);
-                cursors.selectionWrapper.appendChild(s);
-            }
-        };
-        const paintModel = (list: Bounds[]) => {
+        const paint = (list: Bounds[]) => {
             model.clearSelection();
             for (const b of list) {
                 model.addSelection(b);
             }
         };
+        const block1 =
+            '      div [position:absolute;width:100px;height:100px;transform:translate(20px, 10px) scale(3, 0.8);transformOrigin:top left]\n';
+        const block2 =
+            '      div [position:absolute;width:100px;height:100px;transform:translate(0px, 100px) scale(5, 0.8);transformOrigin:top left]\n';
 
-        paintLegacy(blocks);
-        paintModel(blocks);
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
+        paint(blocks);
+        expect(describeDom(f.root)).toBe(cursorsDom(block1 + block2));
 
-        paintLegacy([blocks[1]]);
-        paintModel([blocks[1]]);
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
+        paint([blocks[1]]);
+        expect(describeDom(f.root)).toBe(cursorsDom(block2));
 
-        paintLegacy([]);
-        paintModel([]);
-        expect(describeDom(f.root)).toBe(describeDom(legacy.root));
+        paint([]);
+        expect(describeDom(f.root)).toBe(cursorsDom(''));
     });
 
     it('removes-the-elements-while-hidden-and-creates-new-ones-on-show', () => {
@@ -732,14 +862,41 @@ describe('WebHost', () => {
         let shown = 0;
         f.surface.whenVisible(() => shown++);
 
+        // shown again: visible once it intersects the viewport, not when its size is back
         f.root.offsetWidth = 800;
         f.root.offsetHeight = 600;
+        f.window.resizeObserverOf(f.root).callback();
+        expect(f.surface.rootWidth).toBe(800);
+        expect(f.surface.isVisible).toBe(false);
+        expect(shown).toBe(0);
         const observer = f.window.intersectionObserverOf(f.root);
         observer.report(f.root, true);
         expect(shown).toBe(1);
-        expect(f.surface.rootWidth).toBe(800);
+        expect(f.surface.isVisible).toBe(true);
         expect(resized).toBe(2);
-        expect(observer.targets.includes(f.root)).toBe(false);
+
+        // a second hide and show waits for the intersection again
+        f.root.offsetWidth = 0;
+        f.root.offsetHeight = 0;
+        f.window.resizeObserverOf(f.root).callback();
+        f.surface.whenVisible(() => shown++);
+        f.root.offsetWidth = 800;
+        f.root.offsetHeight = 600;
+        f.window.resizeObserverOf(f.root).callback();
+        expect(shown).toBe(1);
+        observer.report(f.root, true);
+        expect(shown).toBe(2);
+    });
+
+    it('starts-visible-when-the-element-has-a-layout-box', () => {
+        const f = new HostFixture();
+        // outside of the viewport but laid out: visible without an intersection
+        expect(f.surface.isVisible).toBe(true);
+        let shown = 0;
+        f.surface.whenVisible(() => shown++);
+        expect(shown).toBe(1);
+        f.window.intersectionObserverOf(f.root).report(f.root, false);
+        expect(f.surface.isVisible).toBe(true);
     });
 
     it('stops-when-another-host-takes-the-surface', () => {

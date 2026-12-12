@@ -1,5 +1,6 @@
 import type { PlayerSettings } from '@coderline/alphatab/PlayerSettings';
 import type { AlphaTabSurface } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
+import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
 import { WebCursorPainter } from '@coderline/alphatab/platform/javascript/host/WebCursorPainter';
 import { WebHostRoot } from '@coderline/alphatab/platform/javascript/host/WebHostRoot';
 import { WebPointerInput } from '@coderline/alphatab/platform/javascript/host/WebPointerInput';
@@ -33,6 +34,7 @@ export class WebHost {
     private _surface: AlphaTabSurface | null = null;
     private _feeder: WebVisibilityFeeder | null = null;
     private _renderScaleQuery: MediaQueryList | null = null;
+    private _unsubscribeLayout: (() => void) | null = null;
 
     /**
      * Called after another host took the surface or the API object was destroyed; this host stopped by then.
@@ -94,6 +96,11 @@ export class WebHost {
         this.painter.placeholderLaidOut = (element, index) => feeder.observe(element, index);
         this.painter.placeholderRemoved = element => feeder.unobserve(element);
         this.painter.attach(surface.renderSurface);
+        this._unsubscribeLayout = surface.renderSurface.addChangeListener(change => {
+            if (change === RenderSurfaceChange.LayoutFinished) {
+                this._layoutFinished();
+            }
+        });
         this.cursors.attach(surface.cursors);
         this._input.attach(surface);
         this.root.start();
@@ -116,10 +123,10 @@ export class WebHost {
     }
 
     /**
-     * Applies the size of the finished layout to `.at-surface` and `.at-cursors`. Called once the render finished,
-     * after the app's `renderFinished` handlers, as today's DOM timing has it.
+     * Applies the size of the finished layout to `.at-surface` and `.at-cursors`. The API object finishes the layout
+     * after the app's `renderFinished` handlers ran, as the DOM timing has it.
      */
-    public layoutFinished(): void {
+    private _layoutFinished(): void {
         const surface = this._surface;
         if (surface === null) {
             return;
@@ -174,6 +181,8 @@ export class WebHost {
         this.port.stop();
         this.root.stop();
         this.cursors.detach();
+        this._unsubscribeLayout?.();
+        this._unsubscribeLayout = null;
         this.painter.detach();
         this.painter.placeholderLaidOut = () => {};
         this.painter.placeholderRemoved = () => {};
