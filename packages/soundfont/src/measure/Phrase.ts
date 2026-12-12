@@ -1,0 +1,194 @@
+import { PercussionBank } from 'src/manifest/Tiers';
+
+/** One step of a test phrase: keys pressed together, held, then released. */
+export interface PhraseNote {
+    keys: Array<number>;
+    velocity: number;
+}
+
+/** A sequence of notes, each held for `holdSeconds` and followed by `releaseSeconds` of release. */
+export interface Phrase {
+    notes: Array<PhraseNote>;
+    holdSeconds: number;
+    releaseSeconds: number;
+}
+
+/** The A1 loudness phrase for melodic programs: C3/C4/C5 at velocities 40/80/110, then a C major triad at 100. */
+export function melodicPhrase(): Phrase {
+    const notes: Array<PhraseNote> = [];
+    for (const k of [48, 60, 72]) {
+        for (const v of [40, 80, 110]) {
+            notes.push({ keys: [k], velocity: v });
+        }
+    }
+    notes.push({ keys: [60, 64, 67], velocity: 100 });
+    return { notes, holdSeconds: 1, releaseSeconds: 1 };
+}
+
+/** The A1 loudness phrase for one drum key at velocities 40/80/110. */
+export function drumPhrase(key: number): Phrase {
+    return { notes: [40, 80, 110].map(v => ({ keys: [key], velocity: v })), holdSeconds: 1, releaseSeconds: 1 };
+}
+
+/** A short audibility check: three octaves at velocity 100. */
+export function checkPhrase(): Phrase {
+    return {
+        notes: [48, 60, 72].map(k => ({ keys: [k], velocity: 100 })),
+        holdSeconds: 0.5,
+        releaseSeconds: 0.25
+    };
+}
+
+/** MIDI channel a preset is played on: 10 (index 9) for percussion kits, 1 otherwise. */
+export function channelFor(bank: number): number {
+    return bank === PercussionBank ? 9 : 0;
+}
+
+/**
+ * A format-0 Standard MIDI File playing `phrase` with the preset `bank:program`
+ * (120 bpm, 480 ticks per quarter, so one second is 960 ticks).
+ */
+export function phraseToMidi(phrase: Phrase, bank: number, program: number): Uint8Array {
+    const ticksPerSecond = 960;
+    const events: Array<number> = [];
+    const varLen = (v: number): void => {
+        const stack: Array<number> = [v & 0x7f];
+        v >>>= 7;
+        while (v > 0) {
+            stack.push((v & 0x7f) | 0x80);
+            v >>>= 7;
+        }
+        for (let i = stack.length - 1; i >= 0; i--) {
+            events.push(stack[i]);
+        }
+    };
+    const ch = channelFor(bank);
+    varLen(0);
+    events.push(0xff, 0x51, 0x03, 0x07, 0xa1, 0x20);
+    if (bank !== PercussionBank) {
+        varLen(0);
+        events.push(0xb0 | ch, 0x00, bank & 0x7f);
+    }
+    varLen(0);
+    events.push(0xc0 | ch, program & 0x7f);
+    for (const n of phrase.notes) {
+        n.keys.forEach((k, i) => {
+            varLen(0);
+            if (i === 0) {
+                events.push(0x90 | ch, k, n.velocity);
+            } else {
+                events.push(k, n.velocity);
+            }
+        });
+        n.keys.forEach((k, i) => {
+            varLen(i === 0 ? Math.round(phrase.holdSeconds * ticksPerSecond) : 0);
+            events.push(0x80 | ch, k, 0);
+        });
+        varLen(Math.round(phrase.releaseSeconds * ticksPerSecond));
+        events.push(0xb0 | ch, 0x7b, 0x00);
+    }
+    varLen(0);
+    events.push(0xff, 0x2f, 0x00);
+
+    const out = new Uint8Array(14 + 8 + events.length);
+    const v = new DataView(out.buffer);
+    out.set([0x4d, 0x54, 0x68, 0x64], 0);
+    v.setUint32(4, 6);
+    v.setUint16(8, 0);
+    v.setUint16(10, 1);
+    v.setUint16(12, 480);
+    out.set([0x4d, 0x54, 0x72, 0x6b], 14);
+    v.setUint32(18, events.length);
+    out.set(events, 22);
+    return out;
+}
+
+/** Interleaved float32 stereo as a 32-bit float WAV. */
+export function wavFloat32(samples: Float32Array, sampleRate: number): Uint8Array {
+    const dataBytes = samples.length * 4;
+    const out = new Uint8Array(44 + dataBytes);
+    const v = new DataView(out.buffer);
+    const tag = (s: string, at: number): void => {
+        for (let i = 0; i < 4; i++) {
+            out[at + i] = s.charCodeAt(i);
+        }
+    };
+    tag('RIFF', 0);
+    v.setUint32(4, 36 + dataBytes, true);
+    tag('WAVE', 8);
+    tag('fmt ', 12);
+    v.setUint32(16, 16, true);
+    v.setUint16(20, 3, true);
+    v.setUint16(22, 2, true);
+    v.setUint32(24, sampleRate, true);
+    v.setUint32(28, sampleRate * 8, true);
+    v.setUint16(32, 8, true);
+    v.setUint16(34, 32, true);
+    tag('data', 36);
+    v.setUint32(40, dataBytes, true);
+    out.set(new Uint8Array(samples.buffer, samples.byteOffset, dataBytes), 44);
+    return out;
+}
+
+/** Reads a 16-bit PCM or 32-bit float WAV into float samples (interleaved as stored). */
+export function readWav(bytes: Uint8Array): Float32Array {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let format = 1;
+    let bits = 16;
+    let offset = 12;
+    while (offset + 8 <= bytes.length) {
+        const id = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+        const size = v.getUint32(offset + 4, true);
+        const body = offset + 8;
+        if (id === 'fmt ') {
+            format = v.getUint16(body, true);
+            bits = v.getUint16(body + 14, true);
+        } else if (id === 'data') {
+            const end = Math.min(bytes.length, body + size);
+            if (format === 3 && bits === 32) {
+                const out = new Float32Array((end - body) >> 2);
+                for (let i = 0; i < out.length; i++) {
+                    out[i] = v.getFloat32(body + i * 4, true);
+                }
+                return out;
+            }
+            if (format === 1 && bits === 16) {
+                const out = new Float32Array((end - body) >> 1);
+                for (let i = 0; i < out.length; i++) {
+                    out[i] = v.getInt16(body + i * 2, true) / 32768;
+                }
+                return out;
+            }
+            throw new Error(`WAV format ${format}/${bits} bit not supported`);
+        }
+        offset = body + size + (size & 1);
+    }
+    throw new Error('WAV without data chunk');
+}
+
+export interface SignalStats {
+    rmsDb: number;
+    peakDb: number;
+    nanSamples: number;
+}
+
+export function signalStats(samples: Float32Array): SignalStats {
+    let sum = 0;
+    let peak = 0;
+    let nan = 0;
+    for (let i = 0; i < samples.length; i++) {
+        const s = samples[i];
+        if (Number.isNaN(s)) {
+            nan++;
+            continue;
+        }
+        sum += s * s;
+        peak = Math.max(peak, Math.abs(s));
+    }
+    const rms = Math.sqrt(sum / Math.max(1, samples.length));
+    return {
+        rmsDb: rms > 0 ? 20 * Math.log10(rms) : Number.NEGATIVE_INFINITY,
+        peakDb: peak > 0 ? 20 * Math.log10(peak) : Number.NEGATIVE_INFINITY,
+        nanSamples: nan
+    };
+}
