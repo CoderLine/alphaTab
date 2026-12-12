@@ -43,13 +43,13 @@ export class LyricsGlyph extends EffectGlyph {
     public override doLayout(): void {
         super.doLayout();
         const renderer = this.renderer;
-        const layout = renderer.scoreRenderer.layout!;
-        const canvas = this._measureCanvas();
+        const scoreRenderer = renderer.scoreRenderer;
+        const layout = scoreRenderer.layout!;
         const staff = renderer.bar.staff;
         let rows = layout.lyricsRows.get(staff);
         if (!rows) {
             const spacing = renderer.settings.display.lyricLinesPaddingBetween;
-            rows = LyricsRows.measure(staff, canvas, spacing);
+            rows = LyricsRows.measure(staff, this._measureCanvas(), scoreRenderer.textMeasures, spacing);
             layout.lyricsRows.set(staff, rows);
         }
         this._rows = rows;
@@ -70,7 +70,7 @@ export class LyricsGlyph extends EffectGlyph {
             const index = verse.getSyllableIndex(beat);
             const syllable = verse.getSyllable(index);
             if (syllable.length > 0) {
-                const width = LyricsRows.measureSyllable(syllable, canvas).width;
+                const width = rows.syllableWidth(verse, index);
                 const connector = verse.getConnector(index);
                 if (connector === LyricsConnector.Extender) {
                     this._heldLeft = 0;
@@ -149,7 +149,7 @@ export class LyricsGlyph extends EffectGlyph {
             const syllable = verse.getSyllable(index);
             if (syllable.length > 0) {
                 const held = verse.getConnector(index) === LyricsConnector.Extender;
-                this._paintSyllable(canvas, syllable, held, cx + this.x, cy + this.y + baselines[rank]);
+                this._paintSyllable(canvas, verse, index, syllable, held, cx + this.x, cy + this.y + baselines[rank]);
             }
             rank++;
         }
@@ -159,13 +159,21 @@ export class LyricsGlyph extends EffectGlyph {
         canvas.textBaseline = oldBaseline;
     }
 
-    private _paintSyllable(canvas: ICanvas, syllable: string, held: boolean, x: number, baseline: number): void {
+    private _paintSyllable(
+        canvas: ICanvas,
+        verse: Lyrics,
+        index: number,
+        syllable: string,
+        held: boolean,
+        x: number,
+        baseline: number
+    ): void {
         if (LyricsRows.isElided(syllable)) {
+            const scoreRenderer = this.renderer.scoreRenderer;
+            const left = held ? this._heldOffset : -this._rows!.syllableWidth(verse, index) / 2;
+            const cps = scoreRenderer.layout!.tiePaintControlPoints;
             const measureCanvas = this._measureCanvas();
-            const layout = this.renderer.scoreRenderer.layout!;
-            const left = held ? this._heldOffset : -LyricsRows.measureSyllable(syllable, measureCanvas).width / 2;
-            const cps = layout.tiePaintControlPoints;
-            LyricsRows.fillElided(syllable, measureCanvas, canvas, cps, x + left, baseline);
+            LyricsRows.fillElided(syllable, measureCanvas, scoreRenderer.textMeasures, canvas, cps, x + left, baseline);
         } else {
             canvas.textAlign = held ? TextAlign.Left : TextAlign.Center;
             canvas.fillText(syllable, x + (held ? this._heldOffset : 0), baseline);
@@ -218,7 +226,7 @@ export class LyricsGlyph extends EffectGlyph {
         const syllable = verse.getSyllable(index);
         let start: number;
         if (syllable.length > 0) {
-            const width = this._measureSyllable(syllable);
+            const width = this._rows!.syllableWidth(verse, index);
             start = this.x + (isExtender ? this._heldOffset + width : width / 2) + pad;
         } else if (continues) {
             start = renderer.beatGlyphsStart;
@@ -346,11 +354,6 @@ export class LyricsGlyph extends EffectGlyph {
         return next;
     }
 
-    private _measureSyllable(syllable: string): number {
-        const size = LyricsRows.measureSyllable(syllable, this._measureCanvas());
-        return size.width;
-    }
-
     /**
      * The left edge of a syllable as its glyph draws it, relative to the renderer of its beat.
      */
@@ -360,7 +363,7 @@ export class LyricsGlyph extends EffectGlyph {
         }
         const container = renderer.getBeatContainer(beat)!;
         const anchor = renderer.beatGlyphsStart + container.x + container.onTimeX;
-        return anchor - this._measureSyllable(verse.getSyllable(index)) / 2;
+        return anchor - this._rows!.syllableWidth(verse, index) / 2;
     }
 
     /**

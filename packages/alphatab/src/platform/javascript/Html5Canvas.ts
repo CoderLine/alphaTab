@@ -4,7 +4,6 @@ import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
-import { MeasuredTextCache } from '@coderline/alphatab/platform/MeasuredTextCache';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -14,7 +13,6 @@ import type { Settings } from '@coderline/alphatab/Settings';
  */
 export class Html5Canvas implements ICanvas {
     private readonly _measurer: Canvas2dTextMeasurer = Canvas2dTextMeasurer.create()!;
-    private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
     private readonly _measured: MeasuredText = new MeasuredText(0, 0);
     private _canvas: HTMLCanvasElement | null = null;
     private _context!: CanvasRenderingContext2D;
@@ -26,7 +24,7 @@ export class Html5Canvas implements ICanvas {
     public settings!: Settings;
 
     public destroy() {
-        this._measuredTexts.clear();
+        // nothing to do
     }
 
     public onRenderFinished(): unknown {
@@ -252,14 +250,8 @@ export class Html5Canvas implements ICanvas {
     }
 
     public measureText(text: string): MeasuredText {
-        const font = this._font;
-        const cached = this._measuredTexts.get(font, text);
-        if (cached !== undefined) {
-            return cached;
-        }
         const result = this._measured;
-        this._measurer.measureText(text, font, result);
-        this._measuredTexts.set(font, text, result);
+        this._measurer.measureText(text, this._font, result);
         return result;
     }
 

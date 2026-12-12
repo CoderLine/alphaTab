@@ -233,6 +233,7 @@ export abstract class ScoreLayout {
     }
 
     public resize(): void {
+        this.renderer.textMeasures.beginLayout();
         this._showAttribution = this._resolveShowAttribution();
         this._lazyPartials.clear();
         this.slurRegistry.clear();
@@ -247,6 +248,7 @@ export abstract class ScoreLayout {
     public abstract doUpdateForBars(renderHints: RenderHints): boolean;
 
     public layoutAndRender(renderHints?: RenderHints): void {
+        this.renderer.textMeasures.beginLayout();
         this._showAttribution = this._resolveShowAttribution();
         this.slurRegistry.clear();
         this._compressedBars.clear();

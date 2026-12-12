@@ -123,7 +123,17 @@ export abstract class ScoreHelperNotesBaseGlyph extends GlyphGroup implements IT
     ): void {
         const slurHeight = this.renderer.smuflMetrics.tieHeight;
         if (!this._isMeasuring) {
-            TieGlyph.drawBendSlur(canvas, x1, y1, x2, y2, down, slurHeight, slurText);
+            TieGlyph.drawBendSlur(
+                canvas,
+                this.renderer.scoreRenderer.textMeasures,
+                x1,
+                y1,
+                x2,
+                y2,
+                down,
+                slurHeight,
+                slurText
+            );
             return;
         }
 
@@ -140,7 +150,7 @@ export abstract class ScoreHelperNotesBaseGlyph extends GlyphGroup implements IT
         }
         if (slurText) {
             // text placement of TieGlyph.drawBendSlur
-            const size = canvas.measureText(slurText);
+            const size = this.renderer.scoreRenderer.textMeasures.measure(canvas, slurText);
             const textTop = down ? cp1Y : cp1Y - canvas.font.size;
             this._measureBox(centerX - size.width / 2, textTop, centerX + size.width / 2, textTop + size.height);
         }

@@ -208,22 +208,24 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
             return a.realValue - b.realValue;
         });
 
-        const canvas = this.renderer.scoreRenderer.canvas!;
+        const scoreRenderer = this.renderer.scoreRenderer;
+        const canvas = scoreRenderer.canvas!;
+        const measures = scoreRenderer.textMeasures;
         canvas.font = this.renderer.resources.tablatureFont;
         for (const note of this._notes) {
             for (const point of this._renderPoints.get(note.id)!) {
                 const label = TabBendGlyph._valueLabel(point.value);
                 point.label = label;
                 if (label.length > 0) {
-                    const size = canvas.measureText(label);
+                    const size = measures.measure(canvas, label);
                     point.labelWidth = size.width;
                     point.labelHeight = size.height;
                 }
             }
         }
-        const layout = this.renderer.scoreRenderer.layout!;
+        const layout = scoreRenderer.layout!;
         if (layout.tabBendLabelHeight < 0) {
-            layout.tabBendLabelHeight = canvas.measureText('full').height;
+            layout.tabBendLabelHeight = measures.measure(canvas, 'full').height;
         }
         const labelHeight = layout.tabBendLabelHeight;
         const labelTop = this._arrangeLabels(labelHeight);
@@ -759,7 +761,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
     ) {
         if (note.bendStyle === BendStyle.Gradual) {
             const slurText = 'grad.';
-            const size = canvas.measureText(slurText);
+            const size = this.renderer.scoreRenderer.textMeasures.measure(canvas, slurText);
             canvas.font = font;
 
             let y: number = 0;

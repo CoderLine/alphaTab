@@ -112,7 +112,7 @@ export class TabWhammyBarGlyph extends EffectGlyph {
 
         const c = this.renderer.scoreRenderer.canvas!;
         c.font = this.renderer.resources.tablatureFont;
-        const labelMeasure = c.measureText('-1');
+        const labelMeasure = this.renderer.scoreRenderer.textMeasures.measure(c, '-1');
 
         const labelSize = labelMeasure.height + this.renderer.smuflMetrics.tabWhammyTextPadding;
 

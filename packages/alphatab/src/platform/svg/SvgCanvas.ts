@@ -7,7 +7,6 @@ import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol'
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
-import { MeasuredTextCache } from '@coderline/alphatab/platform/MeasuredTextCache';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
@@ -49,11 +48,9 @@ export abstract class SvgCanvas implements ICanvas {
     private _isBuiltInMeasurerResolved: boolean = false;
     private _skiaMeasurer: SkiaTextMeasurer | null = null;
 
-    private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
     private readonly _measured: MeasuredText = new MeasuredText(0, 0);
 
     public destroy() {
-        this._measuredTexts.clear();
         this._skiaMeasurer?.destroy();
         this._skiaMeasurer = null;
         this._builtInMeasurer = null;
@@ -306,24 +303,15 @@ export abstract class SvgCanvas implements ICanvas {
             return result;
         }
         const font = this.font;
-        const cached = this._measuredTexts.get(font, text);
-        if (cached !== undefined) {
-            return cached;
-        }
-        this._measureUncached(text, font, result);
-        this._measuredTexts.set(font, text, result);
-        return result;
-    }
-
-    private _measureUncached(text: string, font: Font, result: MeasuredText): void {
         const custom = Environment.textMeasurer;
         if (custom !== null && custom.measureText(text, font, result)) {
-            return;
+            return result;
         }
         const builtIn = this._getBuiltInMeasurer();
         if (builtIn === null || !builtIn.measureText(text, font, result)) {
             FontSizes.measureString(text, font.families, font.size, font.style, font.weight, result);
         }
+        return result;
     }
 
     private _getBuiltInMeasurer(): ITextMeasurer | null {

@@ -55,7 +55,7 @@ The SVG engine writes text as `<text>` elements and leaves drawing the glyphs to
    - alphaSkia, on .NET and Kotlin, and in Node.js once you call `Environment.enableAlphaSkia`. For a font it does not know by name, it measures with its default face. See [Text measurement in Node.js](nodejs-headless-rendering#text-measurement).
 3. Size tables that the browser's main thread measures once per font. They ignore kerning and estimate bold and italic text. The worker uses them only in browsers without `OffscreenCanvas`, such as Safari before 16.4. Without any table, alphaTab estimates a fixed width per character.
 
-Each measurement is reused across resizes, re-renders and newly loaded files. alphaTab measures again once fonts are registered or loaded, or another `Environment.textMeasurer` is assigned.
+Within a layout, alphaTab measures each text once. Short texts of up to four characters, such as fret and bar numbers, are reused across resizes, re-renders and newly loaded files. alphaTab measures again once fonts are registered or loaded, or another `Environment.textMeasurer` is assigned.
 
 For the displayed text to match the measurement, alphaTab resets `letter-spacing`, `word-spacing`, `font-kerning` (to `normal`), `text-transform`, `text-rendering`, `font-feature-settings` and `font-variation-settings` on the SVG text inside its container, so page styles cannot widen or narrow it. Apply the same reset where you embed SVG files rendered elsewhere.
 

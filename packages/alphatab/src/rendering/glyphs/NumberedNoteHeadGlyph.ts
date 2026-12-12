@@ -187,7 +187,7 @@ export class NumberedNoteHeadGlyph extends Glyph {
         const font = this._isGrace ? res.numberedNotationGraceFont : res.numberedNotationFont;
         const c = this.renderer.scoreRenderer.canvas!;
         c.font = font;
-        const size = c.measureText(this._number);
+        const size = this.renderer.scoreRenderer.textMeasures.measure(c, this._number);
         this.height = size.height;
         this.width = size.width;
 

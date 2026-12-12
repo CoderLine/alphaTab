@@ -378,8 +378,8 @@ export class Environment {
      * the text with the first built-in text engine available (a canvas in browsers, else alphaSkia when enabled),
      * or else with font size tables.
      * Other render engines measure with the engine they draw with and ignore it.
-     * The SVG engine keeps the measurements of a text and font across renders and scores; assigning another
-     * measurer drops them.
+     * A renderer measures each text and font once per layout and keeps short texts, such as fret and bar numbers,
+     * across renders and scores; assigning another measurer drops all measurements.
      * @since 1.10.0
      */
     public static textMeasurer: ITextMeasurer | null = null;
