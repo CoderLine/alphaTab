@@ -1,7 +1,7 @@
 package alphaTab.compose
 
-import alphaTab.platform.android.AlphaTabSurface
-import alphaTab.platform.android.ScrollPort
+import alphaTab.platform.hosted.IHostRoot
+import alphaTab.platform.hosted.IScrollPort
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -22,20 +22,24 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The scroll position of an [AlphaTab] and the [ScrollPort] the engine sees: the offsets and the
- * viewport are snapshot state, so the host redraws when they change.
+ * The scroll position of an [AlphaTab] and the root and scroll port its surface sees: the offsets
+ * and the viewport are snapshot state, so the host redraws when they change. Values are pixels.
  *
  * Deltas follow the convention of `scrollable2D`: positive values move the content right or
  * down, which decreases the scroll offsets.
+ *
+ * @param onViewportChanged Called when the viewport size, the padding or the reported scroll
+ *   offsets changed.
  */
-internal class AlphaTabScroller : ScrollPort, Scrollable2DState {
+internal class AlphaTabScroller(
+    private val onViewportChanged: () -> Unit = {}
+) : IHostRoot, IScrollPort, Scrollable2DState {
     private val _mutex = MutatorMutex()
     private var _x by mutableFloatStateOf(0f)
     private var _y by mutableFloatStateOf(0f)
     private var _isScrolling by mutableStateOf(false)
     private var _animation: Job? = null
     private var _scope: CoroutineScope? = null
-    private var _surface: AlphaTabSurface? = null
     private var _host: Any? = null
 
     private var _pendingX = -1
@@ -54,7 +58,7 @@ internal class AlphaTabScroller : ScrollPort, Scrollable2DState {
     var paddingBottom by mutableIntStateOf(0)
         private set
 
-    /** The size of the score in device pixels, without the padding. */
+    /** The size of the score, without the padding. */
     var contentWidth by mutableIntStateOf(0)
         private set
     var contentHeight by mutableIntStateOf(0)
@@ -67,31 +71,33 @@ internal class AlphaTabScroller : ScrollPort, Scrollable2DState {
         get() = max(0, contentHeight + paddingTop + paddingBottom - viewportHeightState)
 
     // the padding scrolls with the score: the score is laid out to fit between it
-    override val viewportWidth: Int get() = max(0, viewportWidthState - paddingLeft - paddingRight)
-    override val viewportHeight: Int get() = max(0, viewportHeightState - paddingTop - paddingBottom)
-    override val scrollX: Int get() = _x.roundToInt()
-    override val scrollY: Int get() = _y.roundToInt()
-    override val contentLeft: Int get() = paddingLeft
-    override val contentTop: Int get() = paddingTop
+    override val viewportWidth: Double get() = max(0, viewportWidthState - paddingLeft - paddingRight).toDouble()
+    override val viewportHeight: Double get() = max(0, viewportHeightState - paddingTop - paddingBottom).toDouble()
+    override val scrollX: Double get() = _x.roundToInt().toDouble()
+    override val scrollY: Double get() = _y.roundToInt().toDouble()
+    override val contentLeft: Double get() = paddingLeft.toDouble()
+    override val contentTop: Double get() = paddingTop.toDouble()
 
-    /**
-     * Starts reporting to [surface] for [host], replacing a previous host; scroll animations run
-     * in [scope].
-     */
-    fun attach(surface: AlphaTabSurface, scope: CoroutineScope, host: Any) {
+    override val width: Double get() = viewportWidth
+    override val height: Double get() = viewportHeight
+    override val isVisible: Boolean get() = viewportWidth > 0
+
+    /** Makes [host] the composable scrolling, replacing a previous one; scroll animations run in [scope]. */
+    fun attach(scope: CoroutineScope, host: Any) {
         stopScrolling()
-        _surface = surface
         _scope = scope
         _host = host
     }
 
-    /** Stops reporting for [host]; returns `false` if another host took over in the meantime. */
+    /** Whether [host] is the composable scrolling. */
+    fun isHost(host: Any): Boolean = _host === host
+
+    /** Ends the scrolling of [host]; returns `false` if another composable took over in the meantime. */
     fun detach(host: Any): Boolean {
         if (_host !== host) {
             return false
         }
         stopScrolling()
-        _surface = null
         _scope = null
         _host = null
         return true
@@ -104,7 +110,7 @@ internal class AlphaTabScroller : ScrollPort, Scrollable2DState {
         viewportWidthState = width
         viewportHeightState = height
         clamp()
-        _surface?.viewportChanged()
+        onViewportChanged()
     }
 
     fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
@@ -116,7 +122,7 @@ internal class AlphaTabScroller : ScrollPort, Scrollable2DState {
         paddingRight = right
         paddingBottom = bottom
         clamp()
-        _surface?.viewportChanged()
+        onViewportChanged()
     }
 
     fun setContentSize(width: Int, height: Int) {
@@ -155,11 +161,11 @@ internal class AlphaTabScroller : ScrollPort, Scrollable2DState {
         val cx = x.coerceIn(0f, maxScrollX.toFloat())
         val cy = y.coerceIn(0f, maxScrollY.toFloat())
         if (cx != _x || cy != _y) {
-            val reports = cx.roundToInt() != scrollX || cy.roundToInt() != scrollY
+            val reports = cx.roundToInt() != _x.roundToInt() || cy.roundToInt() != _y.roundToInt()
             _x = cx
             _y = cy
             if (reports) {
-                _surface?.viewportChanged()
+                onViewportChanged()
             }
         }
     }
@@ -203,12 +209,12 @@ internal class AlphaTabScroller : ScrollPort, Scrollable2DState {
         (offset.x < 0 && _x < maxScrollX) || (offset.x > 0 && _x > 0) ||
             (offset.y < 0 && _y < maxScrollY) || (offset.y > 0 && _y > 0)
 
-    override fun scrollToX(offset: Int, durationMillis: Int) {
-        animateTo(offset.toFloat(), durationMillis, horizontal = true)
+    override fun scrollToX(offset: Double, durationMs: Double) {
+        animateTo(offset.roundToInt().toFloat(), durationMs.toInt(), horizontal = true)
     }
 
-    override fun scrollToY(offset: Int, durationMillis: Int) {
-        animateTo(offset.toFloat(), durationMillis, horizontal = false)
+    override fun scrollToY(offset: Double, durationMs: Double) {
+        animateTo(offset.roundToInt().toFloat(), durationMs.toInt(), horizontal = false)
     }
 
     private fun animateTo(target: Float, durationMillis: Int, horizontal: Boolean) {

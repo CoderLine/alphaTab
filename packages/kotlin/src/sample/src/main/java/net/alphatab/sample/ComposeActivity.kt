@@ -1,8 +1,11 @@
 package net.alphatab.sample
 
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
-import alphaTab.compose.TrackSelection
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
+import alphaTab.compose.Saver
+import alphaTab.compose.indexes
+import alphaTab.compose.uri
 import alphaTab.compose.rememberAlphaTabState
 import alphaTab.synth.PlayerState
 import android.content.Intent
@@ -55,11 +58,11 @@ class ComposeActivity : ComponentActivity() {
 }
 
 private val TracksSaver: Saver<TrackSelection, Any> = Saver(
-    save = { (it as? TrackSelection.Indexes)?.indexes?.let(::ArrayList) ?: arrayListOf<Int>() },
+    save = { selection -> selection.trackIndexes.mapTo(ArrayList()) { it.toInt() } },
     restore = { saved ->
         @Suppress("UNCHECKED_CAST")
         val indexes = saved as List<Int>
-        if (indexes.isEmpty()) TrackSelection.First else TrackSelection.Indexes(indexes)
+        TrackSelection.indexes(indexes)
     }
 )
 
@@ -68,9 +71,9 @@ private val TracksSaver: Saver<TrackSelection, Any> = Saver(
 private fun ComposeScreen() {
     val state = rememberAlphaTabState()
     var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
-        mutableStateOf<AlphaTabSource?>(AlphaTabSource.Asset(DEMO_SCORE))
+        mutableStateOf<AlphaTabSource?>(AlphaTabSource.asset(DEMO_SCORE))
     }
-    var tracks by rememberSaveable(stateSaver = TracksSaver) { mutableStateOf<TrackSelection>(TrackSelection.First) }
+    var tracks by rememberSaveable(stateSaver = TracksSaver) { mutableStateOf(TrackSelection.first) }
 
     val context = LocalContext.current
     val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -79,8 +82,8 @@ private fun ComposeScreen() {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            source = AlphaTabSource.Uri(uri)
-            tracks = TrackSelection.First
+            source = AlphaTabSource.uri(uri)
+            tracks = TrackSelection.first
         }
     }
 
@@ -118,7 +121,7 @@ private fun ComposeScreen() {
                                     onClick = {
                                         val next = if (index in selected) selected - index else selected + index
                                         if (next.isNotEmpty()) {
-                                            tracks = TrackSelection.Indexes(next.sorted())
+                                            tracks = TrackSelection.indexes(next.sorted())
                                         }
                                         showTracks = false
                                     }

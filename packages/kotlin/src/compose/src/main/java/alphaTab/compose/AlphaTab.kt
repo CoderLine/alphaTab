@@ -1,14 +1,16 @@
 package alphaTab.compose
 
 import alphaTab.AlphaTabApi
-import alphaTab.collections.DoubleList
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
 import alphaTab.model.Beat
 import alphaTab.model.Note
+import alphaTab.platform.android.AndroidRenderImages
+import alphaTab.platform.hosted.IRenderImageAdapter
+import alphaTab.rendering.RenderFinishedEventArgs
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.graphics.RectF
-import android.net.Uri
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,7 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -94,7 +96,7 @@ public fun AlphaTab(
     state: AlphaTabState,
     modifier: Modifier = Modifier,
     source: AlphaTabSource? = null,
-    tracks: TrackSelection = TrackSelection.First,
+    tracks: TrackSelection = TrackSelection.first,
     colors: AlphaTabColors = AlphaTabDefaults.colors(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
     pauseOnStop: Boolean = true,
@@ -118,18 +120,19 @@ public fun AlphaTab(
         scroller.setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom)
     }
 
-    DisposableEffect(state, density.density) {
-        scroller.attach(surface, scope, host)
-        surface.attach(scroller, density.density)
+    DisposableEffect(state) {
+        scroller.attach(scope, host)
+        host.attach(density.density)
         onDispose {
-            if (scroller.detach(host)) {
-                surface.detach(scroller)
-            }
+            host.detach()
         }
+    }
+    SideEffect {
+        host.applyDensity(density.density)
     }
 
     LaunchedEffect(state, source, tracks) {
-        applySource(state, source, tracks)
+        state.sources.apply(source, tracks)
     }
 
     val currentOnBeatClick by rememberUpdatedState(onBeatClick)
@@ -154,14 +157,15 @@ public fun AlphaTab(
         }
     }
 
-    var frameNanos by remember { mutableLongStateOf(0L) }
+    var frameTime by remember { mutableDoubleStateOf(0.0) }
     LaunchedEffect(state) {
         val cursors = surface.cursors
         snapshotFlow { state.cursorVersion }.collectLatest {
-            while (cursors.isBeatCursorAnimating(System.nanoTime())) {
-                frameNanos = withFrameNanos { it }
+            while (cursors.isBeatCursorAnimating(cursors.currentTime)) {
+                withFrameNanos { }
+                frameTime = cursors.currentTime
             }
-            frameNanos = System.nanoTime()
+            frameTime = cursors.currentTime
         }
     }
 
@@ -171,7 +175,6 @@ public fun AlphaTab(
     }
 
     val overscroll = rememberOverscrollEffect()
-    val dest = remember { RectF() }
 
     Layout(
         modifier = modifier
@@ -214,13 +217,15 @@ public fun AlphaTab(
                 // read for invalidation: the models are no snapshot state themselves
                 state.contentVersion
                 state.cursorVersion
-                val frame = frameNanos
-                translate(
-                    left = (scroller.paddingLeft - scroller.scrollX).toFloat(),
-                    top = (scroller.paddingTop - scroller.scrollY).toFloat()
-                ) {
-                    drawScore(api, dest)
-                    drawCursors(api, colors, frame)
+                frameTime
+                if (host.isAttached) {
+                    translate(
+                        left = (scroller.paddingLeft - scroller.scrollX).toFloat(),
+                        top = (scroller.paddingTop - scroller.scrollY).toFloat()
+                    ) {
+                        drawScore(api)
+                        drawCursors(api, colors)
+                    }
                 }
             }
     ) { _, constraints ->
@@ -238,51 +243,112 @@ public fun AlphaTab(
     }
 }
 
-private fun DrawScope.drawScore(api: AlphaTabApi, dest: RectF) {
+/** The images of the Compose host: bitmaps, none kept for hidden partials. */
+private object ComposeImageAdapter : IRenderImageAdapter {
+    override fun create(result: RenderFinishedEventArgs): Any? = AndroidRenderImages.create(result)
+
+    override fun release(image: Any?) {
+        AndroidRenderImages.release(image)
+    }
+
+    override val retentionBudget: Double
+        get() = 0.0
+}
+
+private fun DrawScope.drawScore(api: AlphaTabApi) {
+    val model = api.surface.renderSurface
+    val coordinateScale = model.coordinateScale.toFloat()
     drawIntoCanvas { canvas ->
         val native = canvas.nativeCanvas
-        api.surface.renderSurface.forEachVisibleBitmap { bitmap, bounds ->
-            dest.set(bounds.left, bounds.top, bounds.right, bounds.bottom)
-            native.drawBitmap(bitmap, null, dest, null)
+        for (i in 0 until model.count.toInt()) {
+            val index = i.toDouble()
+            val image = model.imageAt(index) ?: continue
+            val b = model.boundsAt(index)
+            AndroidRenderImages.draw(
+                native, image, b.x.toFloat(), b.y.toFloat(), b.w.toFloat(), b.h.toFloat(), coordinateScale
+            )
         }
     }
 }
 
-private fun DrawScope.drawCursors(api: AlphaTabApi, colors: AlphaTabColors, frameNanos: Long) {
+/** The drawn width of the beat cursor per unit of the width the cursor placement gives it. */
+private const val BEAT_CURSOR_WIDTH = 3.0
+
+private fun DrawScope.drawCursors(api: AlphaTabApi, colors: AlphaTabColors) {
     val cursors = api.surface.cursors
     if (!cursors.isVisible) {
         return
     }
     for (s in cursors.selection) {
-        drawRect(colors.selection, Offset(s.left, s.top), Size(s.width, s.height))
+        drawRect(colors.selection, Offset(s.x.toFloat(), s.y.toFloat()), Size(s.w.toFloat(), s.h.toFloat()))
     }
     val bar = cursors.barCursor
     if (bar != null) {
-        drawRect(colors.barCursor, Offset(bar.left, bar.top), Size(bar.width, bar.height))
+        drawRect(colors.barCursor, Offset(bar.x.toFloat(), bar.y.toFloat()), Size(bar.w.toFloat(), bar.h.toFloat()))
     }
-    if (cursors.hasBeatCursor) {
-        val x = cursors.beatCursorX(frameNanos)
-        val half = cursors.beatCursorWidth / 2
+    val beat = cursors.beatCursor
+    if (beat != null) {
+        val x = cursors.beatCursorX(cursors.currentTime)
+        val width = beat.w * BEAT_CURSOR_WIDTH
         drawRect(
             colors.beatCursor,
-            Offset(x - half, cursors.beatCursorTop),
-            Size(cursors.beatCursorWidth, cursors.beatCursorBottom - cursors.beatCursorTop)
+            Offset((x - width / 2).toFloat(), beat.y.toFloat()),
+            Size(width.toFloat(), beat.h.toFloat())
         )
     }
 }
 
-/** Translates the gestures of a host into the pointer input of the engine. */
+/**
+ * The attachment of one [AlphaTab] to the surface of its state and its gestures as the pointer
+ * input of the surface.
+ */
 private class HostInput(private val state: AlphaTabState) {
-    /** Whether the engine handles the pointer down of a tap; mouse-down events then count as clicks. */
+    private var _density = 0f
+    private var _isAttached = false
+
+    /** Whether this composable is the host of the surface; a later one showing the same state takes over. */
+    val isAttached: Boolean
+        get() = _isAttached && state.scroller.isHost(this)
+
+    /** Whether the surface handles the pointer down of a tap; mouse-down events then count as clicks. */
     var isTapping = false
         private set
 
     private var _last = Offset.Zero
 
+    private val _onDetached: () -> Unit = {
+        _isAttached = false
+        state.scroller.detach(this)
+    }
+
+    fun attach(density: Float) {
+        _density = density
+        val d = density.toDouble()
+        state.api.surface.attach(state.scroller, state.scroller, ComposeImageAdapter, d, d, _onDetached)
+        _isAttached = true
+    }
+
+    /** Applies a new density to the attached surface; the shown images stay until their replacements arrive. */
+    fun applyDensity(density: Float) {
+        if (isAttached && density != _density) {
+            attach(density)
+        }
+    }
+
+    fun detach() {
+        if (state.scroller.detach(this) && _isAttached) {
+            _isAttached = false
+            state.api.surface.detach(state.scroller)
+        }
+    }
+
     private fun contentX(position: Offset) = position.x + state.scroller.scrollX - state.scroller.paddingLeft
     private fun contentY(position: Offset) = position.y + state.scroller.scrollY - state.scroller.paddingTop
 
     fun tap(position: Offset) {
+        if (!isAttached) {
+            return
+        }
         val surface = state.api.surface
         isTapping = true
         try {
@@ -294,42 +360,28 @@ private class HostInput(private val state: AlphaTabState) {
     }
 
     fun selectionStart(position: Offset) {
+        if (!isAttached) {
+            return
+        }
         _last = position
         state.api.surface.pointerDown(contentX(position), contentY(position))
     }
 
     fun selectionMove(position: Offset) {
+        if (!isAttached) {
+            return
+        }
         _last = position
         state.api.surface.pointerMove(contentX(position), contentY(position))
     }
 
     fun selectionEnd() {
+        if (!isAttached) {
+            return
+        }
         state.api.surface.pointerUp(contentX(_last), contentY(_last))
     }
 }
-
-private fun applySource(state: AlphaTabState, source: AlphaTabSource?, tracks: TrackSelection) {
-    val api = state.api
-    when (val action = state.sources.next(source, tracks, api.score != null)) {
-        SourceAction.None -> {}
-        is SourceAction.RenderTracks -> api.score?.let { api.renderScore(it, action.tracks.toTrackIndexes()) }
-        is SourceAction.Load -> load(api, action.source, action.tracks.toTrackIndexes())
-    }
-}
-
-private fun load(api: AlphaTabApi, source: AlphaTabSource, tracks: DoubleList?) {
-    when (source) {
-        is AlphaTabSource.Uri -> api.load(source.uri, tracks)
-        is AlphaTabSource.Asset -> api.load(assetUri(source.path), tracks)
-        is AlphaTabSource.Bytes -> api.load(source.bytes, tracks)
-        is AlphaTabSource.Score -> api.load(source.score, tracks)
-        is AlphaTabSource.Tex -> api.tex(source.tex, tracks)
-    }
-}
-
-/** The `file:///android_asset/…` URI `api.load` reads an asset from. */
-internal fun assetUri(path: String): Uri =
-    Uri.Builder().scheme("file").path("/android_asset/" + path.trimStart('/')).build()
 
 private fun Context.findActivity(): Activity? {
     var c: Context? = this

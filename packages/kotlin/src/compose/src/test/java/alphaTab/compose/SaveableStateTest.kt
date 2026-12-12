@@ -1,10 +1,13 @@
 package alphaTab.compose
 
+import alphaTab.AlphaTabSource
+import alphaTab.core.ecmaScript.Uint8Array
 import android.net.Uri
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -37,24 +40,22 @@ class SaveableStateTest {
         assertEquals(AlphaTabViewState(), roundTrip(AlphaTabViewState.Saver, AlphaTabViewState()))
     }
 
+    private fun assertSameSource(expected: AlphaTabSource, actual: AlphaTabSource?) {
+        assertTrue("$expected != $actual", expected.isSameAs(actual))
+    }
+
     @Test
     fun uriAssetAndTexSourcesRoundTrip() {
-        val uri = AlphaTabSource.Uri(Uri.parse("content://media/documents/song%201.gp"))
-        assertEquals(uri, roundTrip(AlphaTabSource.Saver, uri))
-        assertEquals(AlphaTabSource.Asset("a/b.gp"), roundTrip(AlphaTabSource.Saver, AlphaTabSource.Asset("a/b.gp")))
-        assertEquals(AlphaTabSource.Tex("C4.4"), roundTrip(AlphaTabSource.Saver, AlphaTabSource.Tex("C4.4")))
+        val uri = AlphaTabSource.uri(Uri.parse("content://media/documents/song%201.gp"))
+        assertSameSource(uri, roundTrip(AlphaTabSource.Saver, uri))
+        assertEquals("content://media/documents/song%201.gp", roundTrip(AlphaTabSource.Saver, uri)!!.value)
+        assertSameSource(AlphaTabSource.asset("a/b.gp"), roundTrip(AlphaTabSource.Saver, AlphaTabSource.asset("a/b.gp")))
+        assertSameSource(AlphaTabSource.tex("C4.4"), roundTrip(AlphaTabSource.Saver, AlphaTabSource.tex("C4.4")))
     }
 
     @Test
     fun bytesAndMissingSourcesAreNotSaved() {
-        assertNull(with(AlphaTabSource.Saver) { scope.save(AlphaTabSource.Bytes(byteArrayOf(1))) })
+        assertNull(with(AlphaTabSource.Saver) { scope.save(AlphaTabSource.bytes(Uint8Array(byteArrayOf(1)))) })
         assertNull(with(AlphaTabSource.Saver) { scope.save(null) })
-    }
-
-    @Test
-    fun assetUriPointsIntoTheAssets() {
-        val uri = assetUri("scores/my song#1.gp")
-        assertEquals("file", uri.scheme)
-        assertEquals("/android_asset/scores/my song#1.gp", uri.path)
     }
 }

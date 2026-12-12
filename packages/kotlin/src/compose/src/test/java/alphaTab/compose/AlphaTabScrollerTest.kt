@@ -16,12 +16,12 @@ class AlphaTabScrollerTest {
     fun dragDeltasScrollAgainstTheFingerWithinTheContent() {
         val s = scroller()
         assertEquals(Offset(-100f, -50f), s.dispatchRawDelta(Offset(-100f, -50f)))
-        assertEquals(100, s.scrollX)
-        assertEquals(50, s.scrollY)
+        assertEquals(100.0, s.scrollX, 0.0)
+        assertEquals(50.0, s.scrollY, 0.0)
 
         // only the part up to the edge is consumed
         assertEquals(Offset(100f, 0f), s.dispatchRawDelta(Offset(500f, 0f)))
-        assertEquals(0, s.scrollX)
+        assertEquals(0.0, s.scrollX, 0.0)
         assertEquals(Offset(-600f, 0f), s.dispatchRawDelta(Offset(-5000f, 0f)))
         assertEquals(600, s.maxScrollX)
         assertEquals(1700, s.maxScrollY)
@@ -44,8 +44,8 @@ class AlphaTabScrollerTest {
         s.setPadding(10, 20, 30, 40)
         assertEquals(1000 + 40 - 400, s.maxScrollX)
         assertEquals(2000 + 60 - 300, s.maxScrollY)
-        assertEquals(10, s.contentLeft)
-        assertEquals(20, s.contentTop)
+        assertEquals(10.0, s.contentLeft, 0.0)
+        assertEquals(20.0, s.contentTop, 0.0)
     }
 
     @Test
@@ -53,11 +53,11 @@ class AlphaTabScrollerTest {
         val s = AlphaTabScroller()
         s.setViewport(400, 300)
         s.setPadding(10, 20, 30, 40)
-        assertEquals(360, s.viewportWidth)
-        assertEquals(240, s.viewportHeight)
+        assertEquals(360.0, s.viewportWidth, 0.0)
+        assertEquals(240.0, s.viewportHeight, 0.0)
 
         // a score laid out for the viewport the engine sees fits without horizontal scrolling
-        s.setContentSize(s.viewportWidth, 2000)
+        s.setContentSize(s.viewportWidth.toInt(), 2000)
         assertEquals(0, s.maxScrollX)
         assertFalse(s.canScroll(Offset(-1f, 0f)))
     }
@@ -67,8 +67,8 @@ class AlphaTabScrollerTest {
         val s = scroller()
         s.dispatchRawDelta(Offset(-500f, -1500f))
         s.setContentSize(600, 500)
-        assertEquals(200, s.scrollX)
-        assertEquals(200, s.scrollY)
+        assertEquals(200.0, s.scrollX, 0.0)
+        assertEquals(200.0, s.scrollY, 0.0)
     }
 
     @Test
@@ -76,24 +76,24 @@ class AlphaTabScrollerTest {
         val s = AlphaTabScroller()
         s.setViewport(400, 300)
         s.restoreScroll(500, 900)
-        assertEquals(0, s.scrollX)
+        assertEquals(0.0, s.scrollX, 0.0)
         s.setContentSize(700, 600)
-        assertEquals(300, s.scrollX)
-        assertEquals(300, s.scrollY)
+        assertEquals(300.0, s.scrollX, 0.0)
+        assertEquals(300.0, s.scrollY, 0.0)
         s.setContentSize(1000, 2000)
-        assertEquals(500, s.scrollX)
-        assertEquals(900, s.scrollY)
+        assertEquals(500.0, s.scrollX, 0.0)
+        assertEquals(900.0, s.scrollY, 0.0)
         // applied once: later content changes keep the position
         s.setContentSize(1000, 2500)
-        assertEquals(900, s.scrollY)
+        assertEquals(900.0, s.scrollY, 0.0)
     }
 
     @Test
     fun scrollToWithoutHostOrDurationJumps() {
         val s = scroller()
-        s.scrollToX(250, 300)
-        s.scrollToY(1000, 0)
-        assertEquals(250, s.scrollX)
-        assertEquals(1000, s.scrollY)
+        s.scrollToX(250.0, 300.0)
+        s.scrollToY(1000.4, 0.0)
+        assertEquals(250.0, s.scrollX, 0.0)
+        assertEquals(1000.0, s.scrollY, 0.0)
     }
 }

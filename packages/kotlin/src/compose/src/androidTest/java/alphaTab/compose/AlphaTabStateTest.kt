@@ -1,5 +1,7 @@
 package alphaTab.compose
 
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,8 +43,8 @@ class AlphaTabTestActivity : ComponentActivity() {
             AlphaTab(
                 state,
                 Modifier.fillMaxSize(),
-                source = AlphaTabSource.Tex(TEX),
-                tracks = TrackSelection.Indexes(1)
+                source = AlphaTabSource.tex(TEX),
+                tracks = TrackSelection.indexes(1)
             )
         }
     }
@@ -86,8 +88,8 @@ class AlphaTabSourceTest {
 
     @Test
     fun sourceChangeLoadsOnceAndTracksChangeOnlyRenders() {
-        var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.Tex(TEX))
-        var tracks by mutableStateOf<TrackSelection>(TrackSelection.First)
+        var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.tex(TEX))
+        var tracks by mutableStateOf<TrackSelection>(TrackSelection.first)
         var otherState by mutableStateOf(0)
         lateinit var state: AlphaTabState
         rule.setContent {
@@ -112,7 +114,7 @@ class AlphaTabSourceTest {
         rule.waitForIdle()
         assertEquals(loadsBefore, scoresLoaded)
 
-        tracks = TrackSelection.Indexes(1)
+        tracks = TrackSelection.indexes(1)
         rule.waitForIdle()
         rule.runOnUiThread {
             assertSame(firstScore, state.api.score)
@@ -121,12 +123,12 @@ class AlphaTabSourceTest {
         assertEquals(loadsBefore, scoresLoaded)
         assertTrue(rendersStarted > 0)
 
-        tracks = TrackSelection.Indexes(1)
-        source = AlphaTabSource.Tex(TEX)
+        tracks = TrackSelection.indexes(1)
+        source = AlphaTabSource.tex(TEX)
         rule.waitForIdle()
         assertEquals(loadsBefore, scoresLoaded)
 
-        source = AlphaTabSource.Tex(TEX.replace("Compose", "Changed"))
+        source = AlphaTabSource.tex(TEX.replace("Compose", "Changed"))
         rule.waitForIdle()
         rule.waitUntil(30_000) { state.api.score?.title == "Changed" }
         assertEquals(loadsBefore + 1, scoresLoaded)
@@ -156,7 +158,7 @@ class AlphaTabStateRestorationTest {
             val owner = remember { Owner().also { owners.add(it) } }
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 state = rememberAlphaTabState()
-                AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.Tex(LONG_TEX))
+                AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.tex(LONG_TEX))
             }
         }
         try {
