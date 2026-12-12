@@ -11,9 +11,8 @@ export class TestUiFacade extends PlatformBinding<unknown> {
     public readonly testPlatform: TestPlatformFacade;
 
     public constructor(platform: TestPlatformFacade | null = null) {
-        const testPlatform = platform ?? new TestPlatformFacade();
-        super(testPlatform, raw => (raw instanceof Settings ? raw : new Settings()));
-        this.testPlatform = testPlatform;
+        super(platform ?? new TestPlatformFacade(), raw => (raw instanceof Settings ? raw : new Settings()));
+        this.testPlatform = this.platform as TestPlatformFacade;
     }
 
     /**
