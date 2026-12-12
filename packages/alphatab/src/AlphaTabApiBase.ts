@@ -1,4 +1,5 @@
 import { AlphaTabEngine } from '@coderline/alphatab/AlphaTabEngine';
+import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { CoreSettings } from '@coderline/alphatab/CoreSettings';
 import type { ICursorHandler } from '@coderline/alphatab/CursorHandler';
 import type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
@@ -35,6 +36,8 @@ import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/Playb
 import type { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
 import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
+import { CursorHandlerPlacement } from '@coderline/alphatab/platform/shim/CursorHandlerPlacement';
+import { type PlatformBinding, PlatformBindingBase } from '@coderline/alphatab/platform/shim/PlatformBinding';
 import type { ResizeEventArgs } from '@coderline/alphatab/ResizeEventArgs';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
@@ -58,13 +61,15 @@ import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/Positio
  * @public
  */
 export class AlphaTabApiBase<TSettings> {
-    private readonly _engine: AlphaTabEngine<TSettings>;
+    private readonly _engine: AlphaTabEngine;
+    private readonly _binding: PlatformBinding<TSettings>;
+    private _customCursorHandler?: ICursorHandler;
 
     /**
      * The engine this object forwards to, for the hosts and controls built into alphaTab.
      * @internal
      */
-    public get engine(): AlphaTabEngine<TSettings> {
+    public get engine(): AlphaTabEngine {
         return this._engine;
     }
 
@@ -125,7 +130,9 @@ export class AlphaTabApiBase<TSettings> {
      * val container = api.container;
      * ```
      */
-    public readonly container: IContainer;
+    public get container(): IContainer {
+        return this._binding.rootContainer;
+    }
 
     /**
      * The score renderer used for rendering the music sheet.
@@ -240,7 +247,9 @@ export class AlphaTabApiBase<TSettings> {
      * @since 0.9.4
      * @category Properties - Core
      */
-    public readonly canvasElement: IContainer;
+    public get canvasElement(): IContainer {
+        return this._binding.canvasContainer;
+    }
 
     /**
      * Initializes a new instance of the {@link AlphaTabApiBase} class.
@@ -248,10 +257,18 @@ export class AlphaTabApiBase<TSettings> {
      * @param settings The UI settings object to use for loading the settings.
      */
     public constructor(uiFacade: IUiFacade<TSettings>, settings: TSettings) {
-        const engine = new AlphaTabEngine<TSettings>(uiFacade);
+        if (!(uiFacade instanceof PlatformBindingBase)) {
+            throw new AlphaTabError(
+                AlphaTabErrorType.General,
+                'Custom UI facades are not supported: create the API object with the UI facade of an alphaTab control.'
+            );
+        }
+        const binding = uiFacade as unknown as PlatformBinding<TSettings>;
+        const engine = new AlphaTabEngine(binding.platform, binding.convertSettings(settings));
+        binding.bind(engine);
         this._engine = engine;
+        this._binding = binding;
         this.uiFacade = uiFacade;
-        this.container = engine.container;
         this.playedBeatChanged = engine.playedBeatChanged;
         this.activeBeatsChanged = engine.activeBeatsChanged;
         this.beatMouseDown = engine.beatMouseDown;
@@ -270,9 +287,8 @@ export class AlphaTabApiBase<TSettings> {
         this.midiLoad = engine.midiLoad;
         this.midiLoaded = engine.midiLoaded;
         this.settingsUpdated = engine.settingsUpdated;
-        // the UI facade receives this object in start and subscribes to the events assigned above
-        engine.start(this, settings);
-        this.canvasElement = engine.canvasElement;
+        // the platform receives the engine in start and subscribes to the events assigned above
+        engine.start();
     }
 
     /**
@@ -722,11 +738,15 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public get customCursorHandler(): ICursorHandler | undefined {
-        return this._engine.customCursorHandler;
+        return this._customCursorHandler;
     }
 
     public set customCursorHandler(value: ICursorHandler | undefined) {
-        this._engine.customCursorHandler = value;
+        if (this._customCursorHandler === value) {
+            return;
+        }
+        this._customCursorHandler = value;
+        this._engine.cursorPlacement = value ? new CursorHandlerPlacement(value, this._binding.cursors) : null;
     }
 
     /**

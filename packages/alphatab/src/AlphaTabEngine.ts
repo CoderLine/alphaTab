@@ -1,12 +1,6 @@
-import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { type AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
 import { AlphaTabState } from '@coderline/alphatab/AlphaTabState';
-import {
-    type ICursorHandler,
-    NonAnimatingCursorHandler,
-    ToNextBeatAnimatingCursorHandler
-} from '@coderline/alphatab/CursorHandler';
 import { Environment } from '@coderline/alphatab/Environment';
 import {
     EventEmitter,
@@ -34,10 +28,13 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
 import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
-import { Cursors } from '@coderline/alphatab/platform/Cursors';
-import type { IContainer } from '@coderline/alphatab/platform/IContainer';
-import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
-import type { IUiFacade } from '@coderline/alphatab/platform/IUiFacade';
+import { AlphaTabSurface, type SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
+import {
+    type ICursorPlacement,
+    NonAnimatingCursorPlacement,
+    ToNextBeatAnimatingCursorPlacement
+} from '@coderline/alphatab/platform/hosted/CursorPlacement';
+import type { IPlatformFacade } from '@coderline/alphatab/platform/IPlatformFacade';
 import { ResizeEventArgs } from '@coderline/alphatab/ResizeEventArgs';
 import { BeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
@@ -102,11 +99,11 @@ class BoundsLookupVisibilityChecker implements IBeatVisibilityChecker {
 }
 
 /**
- * The logic behind {@link AlphaTabApiBase}, which forwards its members to this engine and documents them.
- * @param <TSettings> The UI object holding the settings.
+ * The logic behind the API object, which forwards its members to this engine and documents them. The engine talks
+ * to its platform through {@link IPlatformFacade} and to its view through {@link surface}, which hosts attach to.
  * @internal
  */
-export class AlphaTabEngine<TSettings> {
+export class AlphaTabEngine {
     private _startTime: number = 0;
     private _trackIndexes: number[] | null = null;
     private _trackIndexLookup: Set<number> | null = null;
@@ -120,11 +117,12 @@ export class AlphaTabEngine<TSettings> {
     private _useSyncPoints: boolean = true;
     private readonly _player: AlphaSynthWrapper;
     private _renderer!: ScoreRendererWrapper;
-    private _api!: AlphaTabApiBase<TSettings>;
 
     private _defaultScrollHandler?: IScrollHandler;
-    private _defaultCursorHandler?: ICursorHandler;
-    private _customCursorHandler?: ICursorHandler;
+    private _defaultCursorPlacement: ICursorPlacement | null = null;
+    private _customCursorPlacement: ICursorPlacement | null = null;
+    /** Whether the renderer was asked to lay out while the surface was visible, so at a real width. */
+    private _hasRenderedWhileVisible: boolean = false;
 
     public get midiTickShift() {
         return this._player.midiTickShift;
@@ -134,9 +132,15 @@ export class AlphaTabEngine<TSettings> {
         return this._actualPlayerMode;
     }
 
-    public readonly uiFacade: IUiFacade<TSettings>;
+    /**
+     * The services of the platform this engine runs on.
+     */
+    public readonly platform: IPlatformFacade;
 
-    public readonly container: IContainer;
+    /**
+     * The view of this engine, which hosts attach to: the rendered partials, the cursors and the input.
+     */
+    public readonly surface: AlphaTabSurface;
 
     public get renderer(): IScoreRenderer {
         return this._renderer;
@@ -146,17 +150,19 @@ export class AlphaTabEngine<TSettings> {
         return this._score;
     }
 
-    public settings!: Settings;
+    public settings: Settings;
 
     public get tracks(): Track[] {
         return this._tracks;
     }
 
-    public canvasElement!: IContainer;
-
-    public constructor(uiFacade: IUiFacade<TSettings>) {
-        this.uiFacade = uiFacade;
-        this.container = uiFacade.rootContainer;
+    public constructor(platform: IPlatformFacade, settings: Settings) {
+        this.platform = platform;
+        this.settings = settings;
+        this.surface = new AlphaTabSurface(
+            () => platform.now(),
+            result => platform.discardRenderResult(result)
+        );
 
         this.activeBeatsChanged = new EventEmitterOfT<ActiveBeatsChangedEventArgs>(() => {
             const currentBeat = this._currentBeat;
@@ -185,7 +191,7 @@ export class AlphaTabEngine<TSettings> {
 
         this._player = new AlphaSynthWrapper();
         this.state = AlphaTabState.create(this);
-        // before initialize: UI facades can subscribe to every event, the player events of the wrapper included
+        // before initialize: platforms can subscribe to every event, the player events of the wrapper included
         this._setupPlayerWrapper();
     }
 
@@ -196,75 +202,152 @@ export class AlphaTabEngine<TSettings> {
     public readonly state: AlphaTabState;
 
     /**
-     * Initializes the UI facade with `api` and sets up rendering, input handling and the player. Called once by
-     * `api` after it exposes the events of this engine, because the UI facade subscribes to them.
+     * Initializes the platform with this engine and sets up rendering, input handling and the player. Called once
+     * by the API object after it exposes the events of this engine, because the platform subscribes to them.
      */
-    public start(api: AlphaTabApiBase<TSettings>, settings: TSettings): void {
-        this._api = api;
-        this.uiFacade.initialize(api, settings);
+    public start(): void {
+        this.platform.initialize(this);
         Logger.logLevel = this.settings.core.logLevel;
 
         this.settings.handleBackwardsCompatibility();
 
         Environment.printEnvironmentInfo(false);
 
-        this.canvasElement = this.uiFacade.createCanvasElement();
-        this.container.appendChild(this.canvasElement);
+        const surface = this.surface;
         this._renderer = new ScoreRendererWrapper();
-        if (
-            this.settings.core.useWorkers &&
-            this.uiFacade.areWorkersSupported &&
-            Environment.getRenderEngineFactory(this.settings.core.engine).supportsWorkers
-        ) {
-            this._renderer.instance = this.uiFacade.createWorkerRenderer();
-        } else {
-            this._renderer.instance = new ScoreRenderer(this.settings);
-        }
+        this._renderer.renderScale = surface.renderScale;
+        this._setRendererInstance(
+            this._useWorkerRenderer() ? this.platform.createWorkerRenderer() : new ScoreRenderer(this.settings)
+        );
+        surface.requestRenderResult = resultId => this._renderer.renderResult(resultId);
+        surface.renderScaleChanged.on(() => {
+            this._renderer.renderScale = surface.renderScale;
+        });
+        surface.renderSurface.lazyLoading = this.settings.core.enableLazyLoading;
 
-        this.container.resize.on(
-            this.uiFacade.throttle(() => {
+        surface.rootResized.on(
+            this.platform.throttle(() => {
                 if (this._isDestroyed) {
                     return;
                 }
-                if (this.container.width !== this._renderer.width) {
+                if (surface.rootWidth !== this._renderer.width) {
                     this.triggerResize();
                 }
-            }, this.uiFacade.resizeThrottle)
+            }, this.platform.resizeThrottle)
         );
         const initialResizeEventInfo: ResizeEventArgs = new ResizeEventArgs();
         initialResizeEventInfo.oldWidth = this._renderer.width;
-        initialResizeEventInfo.newWidth = this.container.width | 0;
+        initialResizeEventInfo.newWidth = surface.rootWidth | 0;
         initialResizeEventInfo.settings = this.settings;
         this._onResize(initialResizeEventInfo);
-        this._renderer.preRender.on(this._onRenderStarted.bind(this));
-        this._renderer.renderFinished.on(renderingResult => {
-            this._onRenderFinished(renderingResult);
-        });
-        this._renderer.postRenderFinished.on(() => {
-            const duration: number = Date.now() - this._startTime;
-            Logger.debug('rendering', `Rendering completed in ${duration}ms`);
-            this._onPostRenderFinished();
-        });
-        this._renderer.preRender.on(_ => {
-            this._startTime = Date.now();
-        });
-        this._renderer.partialLayoutFinished.on(r => this._appendRenderResult(r, false));
-        this._renderer.partialRenderFinished.on(this._updateRenderResult.bind(this));
-        this._renderer.renderFinished.on(r => {
-            this._appendRenderResult(r, true);
-        });
-        this._renderer.error.on(this.onError.bind(this));
+        this._setupRenderResultDelivery();
         if (this.settings.player.playerMode !== PlayerMode.Disabled) {
             this._setupOrDestroyPlayer();
         }
         this._setupClickHandling();
         // delay rendering to allow ui to hook up with events first.
-        this.uiFacade.beginInvoke(() => {
+        this.platform.beginInvoke(() => {
             if (this._isDestroyed) {
                 return;
             }
-            this.uiFacade.initialRender();
+            surface.whenVisible(() => this._initialRender());
         });
+    }
+
+    /**
+     * Applies the results of the renderer to the surface on the UI thread, in the order the renderer produced them.
+     * The handlers come before any other handler of the renderer events.
+     */
+    private _setupRenderResultDelivery(): void {
+        const renderer = this._renderer;
+        const model = this.surface.renderSurface;
+        renderer.preRender.on(resize => {
+            const sessionId = renderer.renderSessionId;
+            this._onUi(() => {
+                this._startTime = Date.now();
+                model.lazyLoading = this.settings.core.enableLazyLoading;
+                model.beginLayout(sessionId);
+                this._onRenderStarted(resize);
+            });
+        });
+        renderer.partialLayoutFinished.on(result => {
+            this._onUi(() => {
+                if (result.width > 0 || result.height > 0) {
+                    model.add(result, result.renderSessionId);
+                }
+            });
+        });
+        renderer.partialRenderFinished.on(result => {
+            this._onUi(() => {
+                model.fill(result, result.renderSessionId, result.renderScale);
+            });
+        });
+        renderer.renderFinished.on(result => {
+            this._onUi(() => {
+                this._onRenderFinished(result);
+                model.endLayout(result.renderSessionId, result.totalWidth, result.totalHeight);
+            });
+        });
+        renderer.postRenderFinished.on(() => {
+            this._onUi(() => {
+                const duration: number = Date.now() - this._startTime;
+                Logger.debug('rendering', `Rendering completed in ${duration}ms`);
+                this._onPostRenderFinished();
+            });
+        });
+        renderer.error.on(e => {
+            this._onUi(() => this.onError(e));
+        });
+    }
+
+    /**
+     * Runs `action` now on the UI thread, otherwise posts it there in order.
+     */
+    private _onUi(action: () => void): void {
+        if (this.platform.isUiThread) {
+            action();
+        } else {
+            this.platform.postToUi(action);
+        }
+    }
+
+    /**
+     * The first render once the surface is visible: the platform's own source if it has one, otherwise the loaded
+     * score unless it was already laid out at a visible size.
+     */
+    private _initialRender(): void {
+        if (this._isDestroyed) {
+            return;
+        }
+        // rendering was possibly delayed due to invisible element
+        // in this case we need the correct width for autosize
+        this._renderer.width = this.surface.rootWidth;
+        this._renderer.updateSettings(this.settings);
+        const initial = this.platform.initialSource();
+        if (initial) {
+            const trackIndexes = initial.trackIndexes;
+            this.loadSource(initial.source, _ => trackIndexes);
+        } else if (this.score && !this._hasRenderedWhileVisible) {
+            this.render();
+        }
+    }
+
+    private _useWorkerRenderer(): boolean {
+        return (
+            this.settings.core.useWorkers &&
+            this.platform.areWorkersSupported &&
+            Environment.getRenderEngineFactory(this.settings.core.engine).supportsWorkers
+        );
+    }
+
+    /**
+     * Renders with `instance`. Render requests of a renderer on the UI thread are collected and sent once per turn,
+     * so no partial renders run inside the layout pass of a host.
+     */
+    private _setRendererInstance(instance: IScoreRenderer): void {
+        this._renderer.instance = instance;
+        this.surface.requestScheduler =
+            instance instanceof ScoreRenderer ? flush => this.platform.beginInvoke(flush) : null;
     }
 
     private _setupPlayerWrapper() {
@@ -301,7 +384,8 @@ export class AlphaTabEngine<TSettings> {
         this._isDestroyed = true;
         this._loadGeneration++;
         this._player.destroy();
-        this.uiFacade.destroy();
+        this.platform.destroy();
+        this.surface.destroy();
         this._renderer.destroy();
 
         this._score = null;
@@ -343,21 +427,17 @@ export class AlphaTabEngine<TSettings> {
 
     private _updateRenderer() {
         const renderer = this._renderer;
-        if (
-            this.settings.core.useWorkers &&
-            this.uiFacade.areWorkersSupported &&
-            Environment.getRenderEngineFactory(this.settings.core.engine).supportsWorkers
-        ) {
+        if (this._useWorkerRenderer()) {
             // switch from non-worker to worker renderer
             if (renderer.instance instanceof ScoreRenderer) {
                 renderer.destroy();
-                renderer.instance = this.uiFacade.createWorkerRenderer();
+                this._setRendererInstance(this.platform.createWorkerRenderer());
             }
         } else {
             // switch from worker to non-worker renderer
             if (!(renderer.instance instanceof ScoreRenderer)) {
                 renderer.destroy();
-                renderer.instance = new ScoreRenderer(this.settings);
+                this._setRendererInstance(new ScoreRenderer(this.settings));
             }
         }
     }
@@ -428,7 +508,7 @@ export class AlphaTabEngine<TSettings> {
         const generation = this._loadGeneration;
         this._pendingLoadGeneration = generation;
         try {
-            const accepted = this.uiFacade.load(
+            const accepted = this.platform.load(
                 scoreData,
                 score => {
                     if (generation === this._loadGeneration) {
@@ -555,54 +635,32 @@ export class AlphaTabEngine<TSettings> {
     }
 
     public triggerResize(): void {
-        if (!this.container.isVisible) {
+        if (!this.surface.isVisible) {
             Logger.warning(
                 'Rendering',
                 'AlphaTab container was invisible while autosizing, waiting for element to become visible'
             );
-            this.uiFacade.rootContainerBecameVisible.on(() => {
-                Logger.debug('Rendering', 'AlphaTab container became visible, doing autosizing');
-                this.triggerResize();
-            });
+            this.surface.whenVisible(this._resizeOnceVisible);
         } else {
             const resizeEventInfo: ResizeEventArgs = new ResizeEventArgs();
             resizeEventInfo.oldWidth = this._renderer.width;
-            resizeEventInfo.newWidth = this.container.width;
+            resizeEventInfo.newWidth = this.surface.rootWidth;
             resizeEventInfo.settings = this.settings;
             this._onResize(resizeEventInfo);
+            this._hasRenderedWhileVisible = true;
             this._renderer.updateSettings(this.settings);
-            this._renderer.width = this.container.width;
+            this._renderer.width = this.surface.rootWidth;
             this._renderer.resizeRender();
         }
     }
 
-    private _appendRenderResult(result: RenderFinishedEventArgs, isLast: boolean): void {
-        // resizing the canvas and wrapper elements at the end is enough
-        // it avoids flickering on resizes and re-renders.
-        // the individual partials are anyhow sized correctly
-        if (isLast) {
-            this.canvasElement.width = result.totalWidth;
-            this.canvasElement.height = result.totalHeight;
-            if (this._cursorWrapper) {
-                this._cursorWrapper.width = result.totalWidth;
-                this._cursorWrapper.height = result.totalHeight;
-            }
-        }
-
-        if (result.width > 0 || result.height > 0) {
-            this.uiFacade.beginAppendRenderResults(result);
-        }
-
-        if (isLast) {
-            this.uiFacade.beginAppendRenderResults(null);
-        }
-    }
-
-    private _updateRenderResult(result: RenderFinishedEventArgs | null): void {
-        if (result && result.renderResult) {
-            this.uiFacade.beginUpdateRenderResults(result);
-        }
-    }
+    /**
+     * The one pending wait of {@link triggerResize} for the surface to become visible.
+     */
+    private readonly _resizeOnceVisible: () => void = () => {
+        Logger.debug('Rendering', 'AlphaTab container became visible, doing autosizing');
+        this.triggerResize();
+    };
 
     public tex(tex: string, tracks?: number[]): void {
         this._tex(tex, _ => tracks);
@@ -622,7 +680,7 @@ export class AlphaTabEngine<TSettings> {
     }
 
     public loadSoundFont(data: unknown, append: boolean = false): boolean {
-        return this.uiFacade.loadSoundFont(data, append);
+        return this.platform.loadSoundFont(data, append);
     }
 
     public resetSoundFonts(): void {
@@ -630,42 +688,42 @@ export class AlphaTabEngine<TSettings> {
     }
 
     public render(renderHints?: RenderHints): void {
-        if (this.uiFacade.canRender) {
+        if (this.platform.canRender) {
             const score = this.score;
             if (this._tickCache && score) {
                 this._tickCache.multiBarRestInfo = this._buildMultiBarRestInfo(score);
             }
             // when font is finally loaded, start rendering
-            this._renderer.width = this.container.width;
+            this._hasRenderedWhileVisible = this._hasRenderedWhileVisible || this.surface.isVisible;
+            this._renderer.width = this.surface.rootWidth;
             this._renderer.renderScore(this.score, this._trackIndexes, renderHints);
         } else {
-            this.uiFacade.canRenderChanged.on(() => this.render(renderHints));
+            this.platform.canRenderChanged.on(() => this.render(renderHints));
         }
     }
 
-    public get customCursorHandler(): ICursorHandler | undefined {
-        return this._customCursorHandler;
+    /**
+     * The placement of the cursors in place of the built-in one; `null` uses the built-in placement of
+     * `player.enableAnimatedBeatCursor`. While the cursors are shown, the active placement is detached and the new
+     * one attached.
+     */
+    public get cursorPlacement(): ICursorPlacement | null {
+        return this._customCursorPlacement;
     }
-    public set customCursorHandler(value: ICursorHandler | undefined) {
-        if (this._customCursorHandler === value) {
+    public set cursorPlacement(value: ICursorPlacement | null) {
+        if (this._customCursorPlacement === value) {
             return;
         }
-        const currentHandler = this._customCursorHandler ?? this._defaultCursorHandler;
+        const currentPlacement = this._customCursorPlacement ?? this._defaultCursorPlacement;
 
-        this._customCursorHandler = value;
-        if (this._cursorWrapper) {
-            const cursors = new Cursors(
-                this._cursorWrapper,
-                this._barCursor!,
-                this._beatCursor!,
-                this._selectionWrapper!
-            );
-
-            currentHandler?.onDetach(cursors);
+        this._customCursorPlacement = value;
+        const cursors = this.surface.cursors;
+        if (cursors.isVisible) {
+            currentPlacement?.onDetach(cursors);
             if (value) {
                 value.onAttach(cursors);
-            } else if (this._defaultCursorHandler) {
-                this._defaultCursorHandler!.onAttach(cursors);
+            } else if (this._defaultCursorPlacement) {
+                this._defaultCursorPlacement.onAttach(cursors);
             }
         }
     }
@@ -903,15 +961,15 @@ export class AlphaTabEngine<TSettings> {
                     newPlayer = null;
                     break;
                 case PlayerMode.EnabledSynthesizer:
-                    newPlayer = this.uiFacade.createWorkerPlayer();
+                    newPlayer = this.platform.createWorkerPlayer();
                     break;
                 case PlayerMode.EnabledBackingTrack:
                 case PlayerMode.EnabledBackingTrackWithSynthesizer:
-                    newPlayer = this.uiFacade.createBackingTrackPlayer();
+                    newPlayer = this.platform.createBackingTrackPlayer();
                     break;
                 case PlayerMode.EnabledExternalMedia:
                 case PlayerMode.EnabledExternalMediaWithSynthesizer:
-                    newPlayer = this.uiFacade.createExternalMediaPlayer();
+                    newPlayer = this.platform.createExternalMediaPlayer();
                     break;
             }
         } else {
@@ -1092,7 +1150,7 @@ export class AlphaTabEngine<TSettings> {
         const delay = Math.max(timeout, 10000);
         if (!this._oneTimeRelease || this._oneTimeReleaseDelay !== delay) {
             this._oneTimeReleaseDelay = delay;
-            this._oneTimeRelease = this.uiFacade.throttle(() => {
+            this._oneTimeRelease = this.platform.throttle(() => {
                 // a throttle armed before a setting change does not release
                 if (!this._isDestroyed && this._oneTimeReleaseDelay === delay) {
                     this.releaseOneTimeSynthesizer();
@@ -1102,10 +1160,6 @@ export class AlphaTabEngine<TSettings> {
         this._oneTimeRelease();
     }
 
-    private _cursorWrapper: IContainer | null = null;
-    private _barCursor: IContainer | null = null;
-    private _beatCursor: IContainer | null = null;
-    private _selectionWrapper: IContainer | null = null;
     private _previousTick: number = 0;
     private _currentBeat: MidiTickLookupFindBeatResult | null = null;
     private _currentBeatBounds: BeatBounds | null = null;
@@ -1114,36 +1168,25 @@ export class AlphaTabEngine<TSettings> {
     private _previousCursorCache: BoundsLookup | null = null;
 
     private _destroyCursors(): void {
-        if (!this._cursorWrapper) {
+        const cursors = this.surface.cursors;
+        if (!cursors.isVisible) {
             return;
         }
-        const cursorHandler = this.customCursorHandler ?? this._defaultCursorHandler!;
-        cursorHandler?.onDetach(
-            new Cursors(this._cursorWrapper, this._barCursor!, this._beatCursor!, this._selectionWrapper!)
-        );
-        this.uiFacade.destroyCursors();
-        this._cursorWrapper = null;
-        this._barCursor = null;
-        this._beatCursor = null;
-        this._selectionWrapper = null;
+        const placement = this._customCursorPlacement ?? this._defaultCursorPlacement;
+        placement?.onDetach(cursors);
+        cursors.hide();
     }
 
     private _createCursors() {
-        if (this._cursorWrapper) {
+        const cursors = this.surface.cursors;
+        if (cursors.isVisible) {
             return;
         }
-        const cursors = this.uiFacade.createCursors();
-        if (cursors) {
-            // store options and created elements for fast access
-            this._cursorWrapper = cursors.cursorWrapper;
-            this._barCursor = cursors.barCursor;
-            this._beatCursor = cursors.beatCursor;
-            this._selectionWrapper = cursors.selectionWrapper;
-            const cursorHandler = this.customCursorHandler ?? this._defaultCursorHandler!;
-            cursorHandler?.onAttach(cursors);
+        cursors.show();
+        const placement = this._customCursorPlacement ?? this._defaultCursorPlacement;
+        placement?.onAttach(cursors);
+        this._isInitialBeatCursorUpdate = true;
 
-            this._isInitialBeatCursorUpdate = true;
-        }
         const currentBeat = this._currentBeat;
         if (currentBeat) {
             this._cursorUpdateBeat(currentBeat, false, this._previousTick > 10, 1, true);
@@ -1157,25 +1200,25 @@ export class AlphaTabEngine<TSettings> {
         const enable = this._hasCursor;
         if (enable) {
             this._createCursors();
-        } else if (!enable && this._cursorWrapper) {
+        } else {
             this._destroyCursors();
         }
     }
 
     private _cursorHandlerMode = false;
     private _updateCursorHandler() {
-        const currentHandler = this._defaultCursorHandler;
+        const currentPlacement = this._defaultCursorPlacement;
 
         const cursorHandlerMode = this.settings.player.enableAnimatedBeatCursor;
         // no change
-        if (currentHandler !== undefined && this._cursorHandlerMode === cursorHandlerMode) {
+        if (currentPlacement !== null && this._cursorHandlerMode === cursorHandlerMode) {
             return;
         }
 
         if (cursorHandlerMode) {
-            this._defaultCursorHandler = new ToNextBeatAnimatingCursorHandler();
+            this._defaultCursorPlacement = new ToNextBeatAnimatingCursorPlacement();
         } else {
-            this._defaultCursorHandler = new NonAnimatingCursorHandler();
+            this._defaultCursorPlacement = new NonAnimatingCursorPlacement();
         }
         this._cursorHandlerMode = cursorHandlerMode;
     }
@@ -1195,8 +1238,7 @@ export class AlphaTabEngine<TSettings> {
         // destroy current handler in favor of new one
         if (currentHandler) {
             currentHandler[Symbol.dispose]();
-            const scroll = this.uiFacade.getScrollContainer();
-            this.uiFacade.stopScrolling(scroll);
+            this.surface.stopScrolling();
         }
         this._scrollHandlerMode = scrollMode;
         this._scrollHandlerVertical = isVertical;
@@ -1207,24 +1249,24 @@ export class AlphaTabEngine<TSettings> {
                 break;
             case ScrollMode.Continuous:
                 if (isVertical) {
-                    this._defaultScrollHandler = new VerticalContinuousScrollHandler<TSettings>(this._api);
+                    this._defaultScrollHandler = new VerticalContinuousScrollHandler(this);
                 } else {
-                    this._defaultScrollHandler = new HorizontalContinuousScrollHandler<TSettings>(this._api);
+                    this._defaultScrollHandler = new HorizontalContinuousScrollHandler(this);
                 }
                 break;
             case ScrollMode.OffScreen:
                 if (isVertical) {
-                    this._defaultScrollHandler = new VerticalOffScreenScrollHandler<TSettings>(this._api);
+                    this._defaultScrollHandler = new VerticalOffScreenScrollHandler(this);
                 } else {
-                    this._defaultScrollHandler = new HorizontalOffScreenScrollHandler<TSettings>(this._api);
+                    this._defaultScrollHandler = new HorizontalOffScreenScrollHandler(this);
                 }
                 break;
 
             case ScrollMode.Smooth:
                 if (isVertical) {
-                    this._defaultScrollHandler = new VerticalSmoothScrollHandler<TSettings>(this._api);
+                    this._defaultScrollHandler = new VerticalSmoothScrollHandler(this);
                 } else {
-                    this._defaultScrollHandler = new HorizontalSmoothScrollHandler<TSettings>(this._api);
+                    this._defaultScrollHandler = new HorizontalSmoothScrollHandler(this);
                 }
                 break;
         }
@@ -1307,7 +1349,7 @@ export class AlphaTabEngine<TSettings> {
         this._previousCursorCache = cache;
         this._previousStateForCursor = this._player.state;
 
-        this.uiFacade.beginInvoke(() => {
+        this.platform.beginInvoke(() => {
             this._internalCursorUpdateBeat(
                 lookupResult,
                 stop,
@@ -1344,10 +1386,9 @@ export class AlphaTabEngine<TSettings> {
         let duration = lookupResult.duration;
         const beatsToHighlight = lookupResult.beatLookup.highlightedBeats;
         const cursorMode = lookupResult.cursorMode;
-        const cursorHandler = this.customCursorHandler ?? this._defaultCursorHandler!;
-
-        const beatCursor = this._beatCursor;
-        const barCursor = this._barCursor;
+        const placement = this._customCursorPlacement ?? this._defaultCursorPlacement!;
+        const cursors = this.surface.cursors;
+        const hasCursors = cursors.isVisible;
 
         const barBoundings: MasterBarBounds = beatBoundings.barBounds.masterBarBounds;
         const barBounds: Bounds = barBoundings.visualBounds;
@@ -1355,8 +1396,8 @@ export class AlphaTabEngine<TSettings> {
         const previousBeatBounds = this._currentBeatBounds;
         this._currentBeatBounds = beatBoundings;
 
-        if (barCursor) {
-            cursorHandler.placeBarCursor(barCursor, beatBoundings);
+        if (hasCursors) {
+            placement.placeBarCursor(cursors, beatBoundings);
         }
 
         const isPlayingUpdate = this._player.state === PlayerState.Playing && !stop;
@@ -1377,7 +1418,7 @@ export class AlphaTabEngine<TSettings> {
         }
 
         let startBeatX = beatBoundings.onNotesX;
-        if (beatCursor) {
+        if (hasCursors) {
             const animationWidth = nextBeatX - beatBoundings.onNotesX;
             const relativePosition = this._previousTick - lookupResult!.start;
             let ratioPosition = lookupResult.tickDuration > 0 ? relativePosition / lookupResult.tickDuration : 0;
@@ -1403,22 +1444,15 @@ export class AlphaTabEngine<TSettings> {
                     barBounds.h !== previousBeatBounds.barBounds.masterBarBounds.visualBounds.h;
 
                 if (jumpCursor) {
-                    cursorHandler.placeBeatCursor(beatCursor, beatBoundings, startBeatX);
+                    placement.placeBeatCursor(cursors, beatBoundings, startBeatX);
                 }
 
-                this.uiFacade.beginInvoke(() => {
-                    cursorHandler.transitionBeatCursor(
-                        beatCursor,
-                        beatBoundings,
-                        startBeatX,
-                        nextBeatX,
-                        duration,
-                        cursorMode
-                    );
+                this.platform.beginInvoke(() => {
+                    placement.transitionBeatCursor(cursors, beatBoundings, startBeatX, nextBeatX, duration, cursorMode);
                 });
             } else {
                 duration = 0;
-                cursorHandler.placeBeatCursor(beatCursor, beatBoundings, startBeatX);
+                placement.placeBeatCursor(cursors, beatBoundings, startBeatX);
             }
 
             this._isInitialBeatCursorUpdate = false;
@@ -1427,7 +1461,7 @@ export class AlphaTabEngine<TSettings> {
         }
 
         // if playing, animate the cursor to the next beat
-        this.uiFacade.removeHighlights();
+        this.surface.renderSurface.removeHighlights();
 
         // actively playing? -> animate cursor and highlight items
         let shouldNotifyBeatChange = false;
@@ -1435,7 +1469,7 @@ export class AlphaTabEngine<TSettings> {
             if (this.settings.player.enableElementHighlighting) {
                 for (const highlight of beatsToHighlight) {
                     const className: string = BeatContainerGlyph.getGroupId(highlight.beat);
-                    this.uiFacade.highlightElements(className, beat.voice.bar.index);
+                    this.surface.renderSurface.highlight(className, beat.voice.bar.index);
                 }
             }
 
@@ -1468,7 +1502,7 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
         (this.playedBeatChanged as EventEmitterOfT<Beat>).trigger(beat);
-        this.uiFacade.triggerEvent(this.container, 'playedBeatChanged', beat);
+        this.platform.triggerEvent('playedBeatChanged', beat);
     }
 
     public readonly activeBeatsChanged: IEventEmitterOfT<ActiveBeatsChangedEventArgs>;
@@ -1478,7 +1512,7 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
         (this.activeBeatsChanged as EventEmitterOfT<ActiveBeatsChangedEventArgs>).trigger(e);
-        this.uiFacade.triggerEvent(this.container, 'activeBeatsChanged', e);
+        this.platform.triggerEvent('activeBeatsChanged', e);
     }
 
     private _isBeatMouseDown: boolean = false;
@@ -1502,7 +1536,7 @@ export class AlphaTabEngine<TSettings> {
         return this.settings.player.playerMode !== PlayerMode.Disabled && this.settings.player.enableCursor;
     }
 
-    private _onBeatMouseDown(originalEvent: IMouseEventArgs, beat: Beat): void {
+    private _onBeatMouseDown(originalEvent: SurfacePointerEventArgs, beat: Beat): void {
         if (this._isDestroyed) {
             return;
         }
@@ -1513,20 +1547,20 @@ export class AlphaTabEngine<TSettings> {
         }
         this._isBeatMouseDown = true;
         (this.beatMouseDown as EventEmitterOfT<Beat>).trigger(beat);
-        this.uiFacade.triggerEvent(this.container, 'beatMouseDown', beat, originalEvent);
+        this.platform.triggerEvent('beatMouseDown', beat, originalEvent.nativeEvent);
     }
 
-    private _onNoteMouseDown(originalEvent: IMouseEventArgs, note: Note): void {
+    private _onNoteMouseDown(originalEvent: SurfacePointerEventArgs, note: Note): void {
         if (this._isDestroyed) {
             return;
         }
 
         this._isNoteMouseDown = true;
         (this.noteMouseDown as EventEmitterOfT<Note>).trigger(note);
-        this.uiFacade.triggerEvent(this.container, 'noteMouseDown', note, originalEvent);
+        this.platform.triggerEvent('noteMouseDown', note, originalEvent.nativeEvent);
     }
 
-    private _onBeatMouseMove(originalEvent: IMouseEventArgs, beat: Beat): void {
+    private _onBeatMouseMove(originalEvent: SurfacePointerEventArgs, beat: Beat): void {
         if (this._isDestroyed) {
             return;
         }
@@ -1542,19 +1576,19 @@ export class AlphaTabEngine<TSettings> {
             }
         }
         (this.beatMouseMove as EventEmitterOfT<Beat>).trigger(beat);
-        this.uiFacade.triggerEvent(this.container, 'beatMouseMove', beat, originalEvent);
+        this.platform.triggerEvent('beatMouseMove', beat, originalEvent.nativeEvent);
     }
 
-    private _onNoteMouseMove(originalEvent: IMouseEventArgs, note: Note): void {
+    private _onNoteMouseMove(originalEvent: SurfacePointerEventArgs, note: Note): void {
         if (this._isDestroyed) {
             return;
         }
 
         (this.noteMouseMove as EventEmitterOfT<Note>).trigger(note);
-        this.uiFacade.triggerEvent(this.container, 'noteMouseMove', note, originalEvent);
+        this.platform.triggerEvent('noteMouseMove', note, originalEvent.nativeEvent);
     }
 
-    private _onBeatMouseUp(originalEvent: IMouseEventArgs, beat: Beat | null): void {
+    private _onBeatMouseUp(originalEvent: SurfacePointerEventArgs, beat: Beat | null): void {
         if (this._isDestroyed) {
             return;
         }
@@ -1573,7 +1607,7 @@ export class AlphaTabEngine<TSettings> {
         }
 
         (this.beatMouseUp as EventEmitterOfT<Beat | null>).trigger(beat);
-        this.uiFacade.triggerEvent(this.container, 'beatMouseUp', beat, originalEvent);
+        this.platform.triggerEvent('beatMouseUp', beat, originalEvent.nativeEvent);
     }
 
     private _seekToBeat(beat: Beat) {
@@ -1604,13 +1638,13 @@ export class AlphaTabEngine<TSettings> {
         this.tickPosition = beatTick;
     }
 
-    private _onNoteMouseUp(originalEvent: IMouseEventArgs, note: Note | null): void {
+    private _onNoteMouseUp(originalEvent: SurfacePointerEventArgs, note: Note | null): void {
         if (this._isDestroyed) {
             return;
         }
 
         (this.noteMouseUp as EventEmitterOfT<Note | null>).trigger(note);
-        this.uiFacade.triggerEvent(this.container, 'noteMouseUp', note, originalEvent);
+        this.platform.triggerEvent('noteMouseUp', note, originalEvent.nativeEvent);
     }
 
     private _updateSelectionCursor(range: PlaybackRange | null) {
@@ -1631,63 +1665,55 @@ export class AlphaTabEngine<TSettings> {
     }
 
     private _setupClickHandling(): void {
-        this.canvasElement.mouseDown.on(e => {
-            if (!e.isLeftMouseButton) {
-                return;
-            }
+        const surface = this.surface;
+        surface.pointerPressed.on(e => {
             if (this.settings.player.enablePlaybackRangeSelection || this.settings.player.enableSeekToClick) {
                 e.preventDefault();
             }
             this._isBeatMouseDown = false;
             this._isNoteMouseDown = false;
-            const relX: number = e.getX(this.canvasElement);
-            const relY: number = e.getY(this.canvasElement);
-            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(relX, relY) ?? null;
+            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
             if (beat) {
                 this._onBeatMouseDown(e, beat);
 
                 if (this.settings.core.includeNoteBounds) {
-                    const note = this._renderer.boundsLookup?.getNoteAtPos(beat, relX, relY);
+                    const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y);
                     if (note) {
                         this._onNoteMouseDown(e, note);
                     }
                 }
             }
         });
-        this.canvasElement.mouseMove.on(e => {
+        surface.pointerMoved.on(e => {
             if (!this._isBeatMouseDown) {
                 return;
             }
-            const relX: number = e.getX(this.canvasElement);
-            const relY: number = e.getY(this.canvasElement);
-            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(relX, relY) ?? null;
+            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
             if (beat) {
                 this._onBeatMouseMove(e, beat);
 
                 if (this._isNoteMouseDown) {
-                    const note = this._renderer.boundsLookup?.getNoteAtPos(beat, relX, relY);
+                    const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y);
                     if (note) {
                         this._onNoteMouseMove(e, note);
                     }
                 }
             }
         });
-        this.canvasElement.mouseUp.on(e => {
+        surface.pointerReleased.on(e => {
             if (!this._isBeatMouseDown) {
                 return;
             }
             if (this.settings.player.enablePlaybackRangeSelection || this.settings.player.enableSeekToClick) {
                 e.preventDefault();
             }
-            const relX: number = e.getX(this.canvasElement);
-            const relY: number = e.getY(this.canvasElement);
-            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(relX, relY) ?? null;
+            const beat: Beat | null = this._renderer.boundsLookup?.getBeatAtPos(e.x, e.y) ?? null;
             try {
                 this._onBeatMouseUp(e, beat);
 
                 if (this._isNoteMouseDown) {
                     if (beat) {
-                        const note = this._renderer.boundsLookup?.getNoteAtPos(beat, relX, relY) ?? null;
+                        const note = this._renderer.boundsLookup?.getNoteAtPos(beat, e.x, e.y) ?? null;
                         this._onNoteMouseUp(e, note);
                     } else {
                         this._onNoteMouseUp(e, null);
@@ -1798,13 +1824,13 @@ export class AlphaTabEngine<TSettings> {
             (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
             return;
         }
-        const selectionWrapper: IContainer | null = this._selectionWrapper;
-        if (!selectionWrapper) {
+        const cursors = this.surface.cursors;
+        if (!cursors.isVisible) {
             (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
             return;
         }
 
-        selectionWrapper.clear();
+        cursors.clearSelection();
         if (!startBeat || !endBeat || startBeat.beat === endBeat.beat) {
             (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger({});
             return;
@@ -1856,27 +1882,19 @@ export class AlphaTabEngine<TSettings> {
             const staffEndX: number =
                 startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.x +
                 startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.visualBounds.w;
-            const startSelection: IContainer = this.uiFacade.createSelectionElement()!;
             const startSelectionBounds = new Bounds(
                 startX,
                 startBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
                 staffEndX - startX,
                 startBeat.bounds!.barBounds.masterBarBounds.visualBounds.h
             );
-            startSelection.setBounds(
-                startSelectionBounds.x,
-                startSelectionBounds.y,
-                startSelectionBounds.w,
-                startSelectionBounds.h
-            );
+            cursors.addSelection(startSelectionBounds);
             eventArgs.highlightBlocks!.push(startSelectionBounds);
 
-            selectionWrapper.appendChild(startSelection);
             const staffStartIndex: number = startBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index + 1;
             const staffEndIndex: number = endBeat.bounds!.barBounds.masterBarBounds.staffSystemBounds!.index;
             for (let staffIndex = staffStartIndex; staffIndex < staffEndIndex; staffIndex++) {
                 const staffBounds: StaffSystemBounds = cache.staffSystems[staffIndex];
-                const middleSelection: IContainer = this.uiFacade.createSelectionElement()!;
                 const middleSelectionBounds = new Bounds(
                     staffStartX,
                     staffBounds.visualBounds.y,
@@ -1885,15 +1903,8 @@ export class AlphaTabEngine<TSettings> {
                 );
                 eventArgs.highlightBlocks!.push(middleSelectionBounds);
 
-                middleSelection.setBounds(
-                    middleSelectionBounds.x,
-                    middleSelectionBounds.y,
-                    middleSelectionBounds.w,
-                    middleSelectionBounds.h
-                );
-                selectionWrapper.appendChild(middleSelection);
+                cursors.addSelection(middleSelectionBounds);
             }
-            const endSelection: IContainer = this.uiFacade.createSelectionElement()!;
             const endSelectionBounds = new Bounds(
                 staffStartX,
                 endBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
@@ -1902,16 +1913,9 @@ export class AlphaTabEngine<TSettings> {
             );
             eventArgs.highlightBlocks!.push(endSelectionBounds);
 
-            endSelection.setBounds(
-                endSelectionBounds.x,
-                endSelectionBounds.y,
-                endSelectionBounds.w,
-                endSelectionBounds.h
-            );
-            selectionWrapper.appendChild(endSelection);
+            cursors.addSelection(endSelectionBounds);
         } else {
             // if the beats are on the same staff, we simply highlight from the startbeat to endbeat
-            const selection: IContainer = this.uiFacade.createSelectionElement()!;
             const selectionBounds = new Bounds(
                 startX,
                 startBeat.bounds!.barBounds.masterBarBounds.visualBounds.y,
@@ -1919,10 +1923,8 @@ export class AlphaTabEngine<TSettings> {
                 startBeat.bounds!.barBounds.masterBarBounds.visualBounds.h
             );
 
-            selection.setBounds(selectionBounds.x, selectionBounds.y, selectionBounds.w, selectionBounds.h);
+            cursors.addSelection(selectionBounds);
             eventArgs.highlightBlocks!.push(selectionBounds);
-
-            selectionWrapper.appendChild(selection);
         }
 
         (this.playbackRangeHighlightChanged as EventEmitterOfT<PlaybackHighlightChangeEventArgs>).trigger(eventArgs);
@@ -1938,7 +1940,7 @@ export class AlphaTabEngine<TSettings> {
             return false;
         }
         (this.scoreLoaded as EventEmitterOfT<Score>).trigger(score);
-        this.uiFacade.triggerEvent(this.container, 'scoreLoaded', score);
+        this.platform.triggerEvent('scoreLoaded', score);
         return !this._setupOrDestroyPlayer();
     }
 
@@ -1972,7 +1974,7 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
         (this.resize as EventEmitterOfT<ResizeEventArgs>).trigger(e);
-        this.uiFacade.triggerEvent(this.container, 'resize', e);
+        this.platform.triggerEvent('resize', e);
     }
 
     public readonly renderStarted: IEventEmitterOfT<boolean> = new EventEmitterOfT<boolean>();
@@ -1981,7 +1983,7 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
         (this.renderStarted as EventEmitterOfT<boolean>).trigger(resize);
-        this.uiFacade.triggerEvent(this.container, 'renderStarted', resize);
+        this.platform.triggerEvent('renderStarted', resize);
     }
 
     public readonly renderFinished: IEventEmitterOfT<RenderFinishedEventArgs> =
@@ -1991,7 +1993,7 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
         (this.renderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(renderingResult);
-        this.uiFacade.triggerEvent(this.container, 'renderFinished', renderingResult);
+        this.platform.triggerEvent('renderFinished', renderingResult);
     }
 
     public readonly postRenderFinished: IEventEmitter = new EventEmitter();
@@ -2007,7 +2009,7 @@ export class AlphaTabEngine<TSettings> {
         this._refreshSelectionHighlight();
 
         (this.postRenderFinished as EventEmitter).trigger();
-        this.uiFacade.triggerEvent(this.container, 'postRenderFinished', null);
+        this.platform.triggerEvent('postRenderFinished', null);
     }
 
     public readonly error: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
@@ -2018,7 +2020,7 @@ export class AlphaTabEngine<TSettings> {
         }
         Logger.error('API', 'An unexpected error occurred', error);
         (this.error as EventEmitterOfT<Error>).trigger(error);
-        this.uiFacade.triggerEvent(this.container, 'error', error);
+        this.platform.triggerEvent('error', error);
     }
 
     public get playerReady(): IEventEmitter {
@@ -2029,7 +2031,7 @@ export class AlphaTabEngine<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'playerReady', null);
+        this.platform.triggerEvent('playerReady', null);
     }
 
     public get playerFinished(): IEventEmitter {
@@ -2039,7 +2041,7 @@ export class AlphaTabEngine<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'playerFinished', null);
+        this.platform.triggerEvent('playerFinished', null);
     }
 
     public get soundFontLoaded(): IEventEmitter {
@@ -2049,7 +2051,7 @@ export class AlphaTabEngine<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'soundFontLoaded', null);
+        this.platform.triggerEvent('soundFontLoaded', null);
     }
 
     public readonly midiLoad: IEventEmitterOfT<MidiFile> = new EventEmitterOfT<MidiFile>();
@@ -2058,7 +2060,7 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
         (this.midiLoad as EventEmitterOfT<MidiFile>).trigger(e);
-        this.uiFacade.triggerEvent(this.container, 'midiLoad', e);
+        this.platform.triggerEvent('midiLoad', e);
     }
 
     public readonly midiLoaded: IEventEmitterOfT<PositionChangedEventArgs>;
@@ -2067,7 +2069,7 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
         (this.midiLoaded as EventEmitterOfT<PositionChangedEventArgs>).trigger(e);
-        this.uiFacade.triggerEvent(this.container, 'midiFileLoaded', e);
+        this.platform.triggerEvent('midiFileLoaded', e);
     }
 
     public get playerStateChanged(): IEventEmitterOfT<PlayerStateChangedEventArgs> {
@@ -2088,7 +2090,7 @@ export class AlphaTabEngine<TSettings> {
             }
         }
 
-        this.uiFacade.triggerEvent(this.container, 'playerStateChanged', e);
+        this.platform.triggerEvent('playerStateChanged', e);
     }
 
     public get playerPositionChanged(): IEventEmitterOfT<PositionChangedEventArgs> {
@@ -2100,12 +2102,12 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
 
-        this.uiFacade.beginInvoke(() => {
+        this.platform.beginInvoke(() => {
             const cursorSpeed = e.modifiedTempo / e.originalTempo;
             this._cursorUpdateTick(e.currentTick, false, cursorSpeed, false, e.isSeek);
         });
 
-        this.uiFacade.triggerEvent(this.container, 'playerPositionChanged', e);
+        this.platform.triggerEvent('playerPositionChanged', e);
     }
 
     public get midiEventsPlayed(): IEventEmitterOfT<MidiEventsPlayedEventArgs> {
@@ -2116,7 +2118,7 @@ export class AlphaTabEngine<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'midiEventsPlayed', e);
+        this.platform.triggerEvent('midiEventsPlayed', e);
     }
 
     public get playbackRangeChanged(): IEventEmitterOfT<PlaybackRangeChangedEventArgs> {
@@ -2126,7 +2128,7 @@ export class AlphaTabEngine<TSettings> {
         if (this._isDestroyed) {
             return;
         }
-        this.uiFacade.triggerEvent(this.container, 'playbackRangeChanged', e);
+        this.platform.triggerEvent('playbackRangeChanged', e);
     }
 
     public readonly settingsUpdated: IEventEmitter = new EventEmitter();
@@ -2135,7 +2137,7 @@ export class AlphaTabEngine<TSettings> {
             return;
         }
         (this.settingsUpdated as EventEmitter).trigger();
-        this.uiFacade.triggerEvent(this.container, 'settingsUpdated', null);
+        this.platform.triggerEvent('settingsUpdated', null);
     }
 
     public async enumerateOutputDevices(): Promise<ISynthOutputDevice[]> {
@@ -2162,7 +2164,7 @@ export class AlphaTabEngine<TSettings> {
             if (!options.soundFonts && this._actualPlayerMode !== PlayerMode.EnabledSynthesizer) {
                 Logger.warning('AudioExport', 'The audio export is silent: no sound font is loaded');
             }
-            exporter = this.uiFacade.createWorkerAudioExporter(null);
+            exporter = this.platform.createWorkerAudioExporter(null);
         }
 
         const score = this.score!;

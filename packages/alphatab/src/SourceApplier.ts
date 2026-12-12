@@ -14,8 +14,8 @@ import { TrackSelection } from '@coderline/alphatab/TrackSelection';
  * other request superseded it. Errors reach the error event of the engine.
  * @internal
  */
-export class SourceApplier<TSettings> {
-    private readonly _engine: AlphaTabEngine<TSettings>;
+export class SourceApplier {
+    private readonly _engine: AlphaTabEngine;
     private _hasApplied: boolean = false;
     private _source: AlphaTabSource | null = null;
     private _tracks: TrackSelection = TrackSelection.first;
@@ -24,7 +24,7 @@ export class SourceApplier<TSettings> {
     private _isApplyPending: boolean = false;
     private _sourceLoadGeneration: number = -1;
 
-    public constructor(engine: AlphaTabEngine<TSettings>) {
+    public constructor(engine: AlphaTabEngine) {
         this._engine = engine;
     }
 
@@ -51,7 +51,7 @@ export class SourceApplier<TSettings> {
             return;
         }
         this._isApplyPending = true;
-        this._engine.uiFacade.beginInvoke(() => {
+        this._engine.platform.beginInvoke(() => {
             this._applyPending();
         });
     }

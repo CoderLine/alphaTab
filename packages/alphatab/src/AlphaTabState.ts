@@ -65,7 +65,7 @@ export class AlphaTabState {
      * subscribes to them.
      * @internal
      */
-    public static create<TSettings>(engine: AlphaTabEngine<TSettings>): AlphaTabState {
+    public static create(engine: AlphaTabEngine): AlphaTabState {
         const state = new AlphaTabState(engine.score, engine.playerState, engine.isReadyForPlayback);
         engine.scoreLoaded.on(score => {
             state._setScore(score);

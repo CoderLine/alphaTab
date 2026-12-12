@@ -66,6 +66,8 @@ export class AlphaTabSurface {
     private _coordinateScale: number = 1;
     private _rootWidth: number = 0;
     private _rootHeight: number = 0;
+    private _viewportWidth: number = 0;
+    private _viewportHeight: number = 0;
     private _visibleWaits: (() => void)[] = [];
     private _pendingRequests: string[] = [];
     private _isFlushScheduled: boolean = false;
@@ -78,6 +80,11 @@ export class AlphaTabSurface {
      * Fired when the root size in alphaTab units changed.
      */
     public readonly rootResized: EventEmitter = new EventEmitter();
+
+    /**
+     * Fired when the viewport size in alphaTab units changed.
+     */
+    public readonly viewportResized: EventEmitter = new EventEmitter();
 
     /**
      * Fired when an attach changed {@link renderScale}, before images are requested at the new scale.
@@ -270,6 +277,13 @@ export class AlphaTabSurface {
      */
     public viewportChanged(): void {
         this.rootChanged();
+        const width = this.viewportWidth;
+        const height = this.viewportHeight;
+        if (width !== this._viewportWidth || height !== this._viewportHeight) {
+            this._viewportWidth = width;
+            this._viewportHeight = height;
+            this.viewportResized.trigger();
+        }
         const area = this._renderArea();
         if (area === null) {
             return;
@@ -320,9 +334,12 @@ export class AlphaTabSurface {
 
     /**
      * The pointer of the current gesture went up at the given score position (port units).
+     * @returns Whether a handler took the gesture, so the host prevents its default.
      */
-    public pointerUp(x: number, y: number, nativeEvent: unknown = null): void {
-        this.pointerReleased.trigger(this._pointerArgs(x, y, nativeEvent));
+    public pointerUp(x: number, y: number, nativeEvent: unknown = null): boolean {
+        const args = this._pointerArgs(x, y, nativeEvent);
+        this.pointerReleased.trigger(args);
+        return args.defaultPrevented;
     }
 
     /**
