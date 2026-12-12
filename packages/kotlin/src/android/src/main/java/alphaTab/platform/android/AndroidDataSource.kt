@@ -2,6 +2,8 @@
 
 package alphaTab.platform.android
 
+import alphaTab.AlphaTabSource
+import alphaTab.AlphaTabSourceKind
 import alphaTab.core.ecmaScript.Uint8Array
 import android.content.ContentResolver
 import android.content.Context
@@ -13,7 +15,7 @@ import java.net.URL
 
 /**
  * The binary data sources `load` and `loadSoundFont` accept on Android: byte arrays, input
- * streams, [Uri]s and URI strings.
+ * streams, [Uri]s, URI strings and asset sources.
  */
 internal object AndroidDataSource {
     private const val ASSET_PREFIX = "/android_asset/"
@@ -57,11 +59,28 @@ internal object AndroidDataSource {
             }
         }
 
+        is AlphaTabSource -> if (data.kind == AlphaTabSourceKind.Asset) {
+            reader(context, assetUri(data.value as String))
+        } else {
+            null
+        }
+
         else -> null
     }
 
-    /** Whether reading [data] needs I/O (files, content providers, network). */
-    fun isDeferred(data: Any?): Boolean = data is Uri || data is String
+    /** Whether reading [data] needs I/O (files, content providers, network, assets). */
+    fun isDeferred(data: Any?): Boolean = data is Uri || data is String || data is AlphaTabSource
+
+    /** The URI string a view can load [data] from again after a process death, if [data] is deferred. */
+    fun restorableSource(data: Any?): String? = when (data) {
+        is AlphaTabSource -> if (data.kind == AlphaTabSourceKind.Asset) assetUri(data.value as String).toString() else null
+        is Uri, is String -> data.toString()
+        else -> null
+    }
+
+    /** The `file:///android_asset/…` URI of the asset at [path]. */
+    fun assetUri(path: String): Uri =
+        Uri.Builder().scheme(ContentResolver.SCHEME_FILE).path(ASSET_PREFIX + path.trimStart('/')).build()
 
     private fun isSupported(uri: Uri): Boolean = when (uri.scheme?.lowercase()) {
         ContentResolver.SCHEME_CONTENT,

@@ -6,7 +6,8 @@ import alphaTab.model.Track
 import alphaTab.platform.android.AlphaTabEngineHolder
 import alphaTab.platform.android.AlphaTabScrollSurface
 import alphaTab.platform.android.AndroidEnvironment
-import alphaTab.platform.android.AndroidUiFacade
+import alphaTab.platform.android.AndroidPlatformFacade
+import alphaTab.platform.shim.PlatformBinding
 import alphaTab.synth.PlaybackRange
 import android.app.Activity
 import android.content.Context
@@ -73,11 +74,11 @@ public class AlphaTabView : RelativeLayout {
             renderTracks()
         }
 
-    private var _settings: Settings = defaultSettings()
+    private var _settings: Settings = ControlDefaults.createSettings()
 
     /**
      * The settings of the engine. Setting a new object applies it and re-renders the score. To
-     * change single settings, prefer `api.updateSettings { … }`.
+     * change single settings, prefer `api.applySettings { … }`.
      */
     public var settings: Settings
         get() = _api?.settings ?: _settings
@@ -240,10 +241,10 @@ public class AlphaTabView : RelativeLayout {
     }
 
     private fun createOwnApi(): AlphaTabApiBase<AlphaTabView> =
-        AlphaTabApiBase(AndroidUiFacade<AlphaTabView>(context) { it._settings }, this)
+        AlphaTabApiBase(PlatformBinding(AndroidPlatformFacade<AlphaTabView>(context)) { it._settings }, this)
 
     private fun bind(api: AlphaTabApiBase<AlphaTabView>) {
-        _scrollSurface.bind(facadeOf(api).surface)
+        _scrollSurface.bind(api.surface)
     }
 
     /** Applies the sources and the saved state to an engine created by this view. */
@@ -480,28 +481,26 @@ public class AlphaTabView : RelativeLayout {
          */
         @JvmStatic
         @JvmOverloads
-        public fun createApi(context: Context, settings: Settings = defaultSettings()): AlphaTabApiBase<AlphaTabView> {
+        public fun createApi(
+            context: Context,
+            settings: Settings = ControlDefaults.createSettings()
+        ): AlphaTabApiBase<AlphaTabView> {
             AndroidEnvironment.initializeAndroid(context)
-            return AlphaTabApiBase(AndroidUiFacade<AlphaTabView>(context) { settings }, noSettingsContainer())
-        }
-
-        private fun defaultSettings(): Settings = Settings().apply {
-            this.player.enableCursor = true
-            this.player.playerMode = PlayerMode.EnabledAutomatic
-            this.player.enableSeekToClick = true
-            this.player.enablePlaybackRangeSelection = true
-            this.player.resetPlaybackRangeOnClick = true
+            return AlphaTabApiBase(
+                PlatformBinding(AndroidPlatformFacade<AlphaTabView>(context)) { settings },
+                noSettingsContainer()
+            )
         }
 
         /**
          * The settings container of an engine without a view: `AlphaTabApiBase` only hands it to
-         * the facade, whose `settingsOf` ignores it.
+         * the settings conversion of the binding, which ignores it.
          */
         @Suppress("UNCHECKED_CAST")
         private fun <T> noSettingsContainer(): T = null as T
 
-        private fun facadeOf(api: AlphaTabApiBase<*>): AndroidUiFacade<*> =
-            api.uiFacade as? AndroidUiFacade<*>
+        private fun facadeOf(api: AlphaTabApiBase<*>): AndroidPlatformFacade<*> =
+            api.platform as? AndroidPlatformFacade<*>
                 ?: throw IllegalArgumentException("The engine was not created for Android, use AlphaTabView.createApi")
 
         private fun parseTracks(value: String?): DoubleList? {

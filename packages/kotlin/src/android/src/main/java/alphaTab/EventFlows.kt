@@ -29,21 +29,3 @@ public fun IEventEmitter.asFlow(): Flow<Unit> = callbackFlow {
     val off = on { trySend(Unit) }
     awaitClose { off() }
 }.buffer(Channel.UNLIMITED)
-
-/**
- * Changes the settings and applies them: runs [block] on [AlphaTabApiBase.settings], then calls
- * [AlphaTabApiBase.updateSettings] and [AlphaTabApiBase.render] once.
- *
- * ```kotlin
- * api.updateSettings {
- *     display.scale = 1.2
- *     display.layoutMode = LayoutMode.Horizontal
- * }
- * ```
- * @since 1.10.0
- */
-public fun AlphaTabApiBase<*>.updateSettings(block: Settings.() -> Unit) {
-    settings.block()
-    updateSettings()
-    render()
-}

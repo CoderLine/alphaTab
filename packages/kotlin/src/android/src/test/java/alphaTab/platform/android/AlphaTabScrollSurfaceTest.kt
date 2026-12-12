@@ -1,9 +1,15 @@
 package alphaTab.platform.android
 
 import alphaTab.AlphaTabApiBase
+import alphaTab.Environment
 import alphaTab.LayoutMode
 import alphaTab.PlayerMode
+import alphaTab.RenderEngineFactory
 import alphaTab.Settings
+import alphaTab.platform.hosted.IRenderImageAdapter
+import alphaTab.platform.shim.PlatformBinding
+import alphaTab.platform.svg.CssFontSvgCanvas
+import alphaTab.rendering.RenderFinishedEventArgs
 import android.app.Activity
 import android.os.Looper
 import android.view.ViewGroup
@@ -19,14 +25,32 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The view host of an engine in a window, with the SVG engine rendering on the main thread. */
+/** Keeps the SVG results as images, so the models show what a host would draw. */
+private class RecordingImages : IRenderImageAdapter {
+    var released = 0
+
+    override fun create(result: RenderFinishedEventArgs): Any? = result.renderResult
+
+    override fun release(image: Any?) {
+        released++
+    }
+
+    override val retentionBudget: Double
+        get() = 0.0
+}
+
+/**
+ * The view host of an API object in a window. The SVG canvas renders on the main thread without
+ * native libraries; registered as a raster engine, its results follow the render scale.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AlphaTabScrollSurfaceTest {
-    private lateinit var facade: AndroidUiFacade<Settings>
+    private lateinit var facade: AndroidPlatformFacade<Settings>
     private lateinit var api: AlphaTabApiBase<Settings>
     private lateinit var activity: Activity
     private lateinit var root: LinearLayout
@@ -35,15 +59,16 @@ class AlphaTabScrollSurfaceTest {
 
     @Before
     fun setUp() {
+        Environment.renderEngines.set(RASTER_ENGINE, RenderEngineFactory(true) { CssFontSvgCanvas() })
         val settings = Settings().apply {
-            core.engine = "svg"
+            core.engine = RASTER_ENGINE
             core.useWorkers = false
             player.playerMode = PlayerMode.Disabled
             display.layoutMode = LayoutMode.Page
         }
-        facade = AndroidUiFacade(ApplicationProvider.getApplicationContext()) { it }
+        facade = AndroidPlatformFacade(ApplicationProvider.getApplicationContext())
         facade.ioDispatcher = Dispatchers.Unconfined
-        api = AlphaTabApiBase(facade, settings)
+        api = AlphaTabApiBase(PlatformBinding(facade) { it }, settings)
         activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(root, ViewGroup.LayoutParams(800, 1200))
@@ -59,16 +84,29 @@ class AlphaTabScrollSurfaceTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    /** Lets the resize throttle (a coroutine delay) elapse. */
+    /** Lets the resize throttle (a coroutine delay) and the deferred render requests elapse. */
     private fun idleThrottle() {
         Thread.sleep(150)
         idle()
     }
 
-    private fun show(width: Int, height: Int, configure: AlphaTabScrollSurface.() -> Unit = {}): AlphaTabScrollSurface {
-        val view = AlphaTabScrollSurface(activity)
+    private val model get() = api.surface.renderSurface
+
+    private fun shownImages(): Int = (0 until model.count.toInt()).count { model.imageAt(it.toDouble()) != null }
+
+    /** The placeholders in the render area of the host which have no image. */
+    private fun blankVisiblePartials(): List<Int> =
+        (0 until model.count.toInt()).filter { model.isVisibleAt(it.toDouble()) && model.imageAt(it.toDouble()) == null }
+
+    private fun show(
+        width: Int,
+        height: Int,
+        images: IRenderImageAdapter = RecordingImages(),
+        configure: AlphaTabScrollSurface.() -> Unit = {}
+    ): AlphaTabScrollSurface {
+        val view = AlphaTabScrollSurface(activity, images)
         view.configure()
-        view.bind(facade.surface)
+        view.bind(api.surface)
         root.addView(view, LinearLayout.LayoutParams(width, height))
         idle()
         idleThrottle()
@@ -81,7 +119,7 @@ class AlphaTabScrollSurfaceTest {
     fun theScoreIsLaidOutBetweenThePadding() {
         api.tex(tex)
         val view = show(800, 600) { setPadding(10, 10, 10, 10) }
-        assertTrue(facade.surface.renderSurface.renderedResultIds.isNotEmpty())
+        assertTrue(model.renderedResultIds.length > 0)
 
         assertEquals((800 - 20) / density.toDouble(), api.renderer.width, 0.5)
         assertFalse("no horizontal scrolling", view.canScrollHorizontally(1))
@@ -89,27 +127,28 @@ class AlphaTabScrollSurfaceTest {
     }
 
     @Test
-    fun aViewThatLostItsEngineDoesNotDetachIt() {
+    fun aViewThatLostTheSurfaceDoesNotDetachIt() {
         api.tex(tex)
-        val first = show(800, 500)
+        val firstImages = RecordingImages()
+        val first = show(800, 500, firstImages)
         val second = show(800, 500)
-        assertTrue(facade.surface.isAttached)
-        val visible = facade.surface.renderSurface.renderedResultIds
-        assertTrue(visible.isNotEmpty())
+        assertTrue(api.surface.isAttached)
+        assertTrue("the images of the previous host are released through its adapter", firstImages.released > 0)
+        val shown = model.renderedResultIds.length
+        assertTrue(shown > 0)
 
         root.removeView(first)
         idle()
-        assertTrue(facade.surface.isAttached)
-        assertTrue(api.container.isVisible)
-        assertEquals(visible, facade.surface.renderSurface.renderedResultIds)
+        assertTrue(api.surface.isAttached)
+        assertEquals(shown, model.renderedResultIds.length, 0.0)
 
         root.removeView(second)
         idle()
-        assertFalse(facade.surface.isAttached)
+        assertFalse(api.surface.isAttached)
     }
 
     @Test
-    fun aViewThatLostItsEngineStopsObservingIt() {
+    fun aViewThatLostTheSurfaceStopsObservingIt() {
         api.tex(tex)
         val first = show(800, 500)
         val second = show(800, 500)
@@ -122,5 +161,59 @@ class AlphaTabScrollSurfaceTest {
         idleThrottle()
         assertTrue(shadowOf(second).wasInvalidated())
         assertFalse(shadowOf(first).wasInvalidated())
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun theLegacyScrollContainerScrollsTheViewInDevicePixels() {
+        api.tex(tex)
+        val view = show(800, 300)
+        val uiFacade = api.uiFacade
+        val scroll = uiFacade.getScrollContainer()
+        uiFacade.scrollToY(scroll, 100.0, 0.0)
+        assertEquals((100 * density).toInt(), view.scrollY)
+        assertEquals(100.0, scroll.scrollTop, 0.5)
+        uiFacade.scrollToX(scroll, 10.0, 0.0)
+        assertEquals("the score fits the width", 0, view.scrollX)
+    }
+
+    @Test
+    fun aDensityChangeReattachesWithoutBlankPartials() {
+        api.tex(tex)
+        val view = show(800, 600)
+        val oldScale = api.surface.renderScale
+        assertTrue(shownImages() > 0)
+
+        RuntimeEnvironment.setQualifiers("+xhdpi")
+        view.dispatchConfigurationChanged(RuntimeEnvironment.getApplication().resources.configuration)
+        assertEquals(2.0, api.surface.renderScale, 0.0)
+        assertTrue(oldScale != api.surface.renderScale)
+        assertTrue(api.surface.isAttached)
+        assertTrue(shownImages() > 0)
+        assertEquals("stale images stay until their replacements arrive", emptyList<Int>(), blankVisiblePartials())
+
+        idleThrottle()
+        idleThrottle()
+        assertEquals(emptyList<Int>(), blankVisiblePartials())
+        for (i in 0 until model.count.toInt()) {
+            if (model.imageAt(i.toDouble()) != null) {
+                assertFalse("partial $i is rendered at the new density", model.isImageStale(i.toDouble()))
+            }
+        }
+    }
+
+    @Test
+    fun aDestroyedApiObjectDetachesTheView() {
+        api.tex(tex)
+        val view = show(800, 600)
+        assertTrue(view.canScrollVertically(1))
+        api.destroy()
+        idle()
+        assertFalse(api.surface.isAttached)
+        assertFalse("the view no longer shows the surface", view.canScrollVertically(1))
+    }
+
+    private companion object {
+        const val RASTER_ENGINE = "svg-raster-test"
     }
 }

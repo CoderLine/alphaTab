@@ -5,7 +5,6 @@ import alphaTab.AlphaTabApiBase
 import alphaTab.AlphaTabView
 import alphaTab.Settings
 import alphaTab.asFlow
-import alphaTab.updateSettings
 import android.content.Context
 import kotlinx.coroutines.flow.Flow
 import alphaTab.core.ecmaScript.Uint8Array
@@ -39,7 +38,7 @@ class PublicApiNeedsNoOptInTest {
         api.settings.display.scale = 1.2
         api.renderScore(score)
         api.playPause()
-        api.updateSettings { display.scale = 1.5 }
+        api.applySettings { it.display.scale = 1.5 }
         val scores: Flow<Score> = api.scoreLoaded.asFlow()
         view.attachApi(AlphaTabView.createApi(view.context))
     }
@@ -49,7 +48,6 @@ class PublicApiNeedsNoOptInTest {
         val api = AlphaTabApi(context)
         api.handleAudioFocus = false
         api.load(data)
-        api.surface.renderSurface.forEachVisibleBitmap { _, _ -> }
         api.destroy()
     }
 }
