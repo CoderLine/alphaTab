@@ -1,7 +1,9 @@
+/** @target web */
+import { Environment } from '@coderline/alphatab/Environment';
+
 /**
  * A minimal DOM for the web host tests: elements with logged inline styles, child lists, classes, listeners and
  * geometry, and a window with hand-driven observers, animation frames and media queries.
- * @target web
  */
 
 /**
@@ -497,7 +499,7 @@ export function describeDom(node: FakeNode, indent: string = ''): string {
  * Runs `action` with `document` and `window` set to the fake globals, for code that reads the globals.
  */
 export function withGlobals<T>(window: FakeWindow, action: () => T): T {
-    const g = globalThis as unknown as Record<string, unknown>;
+    const g = Environment.globalThis as Record<string, unknown>;
     const previousDocument = g.document;
     const previousWindow = g.window;
     g.document = window.document;
