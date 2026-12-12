@@ -2,6 +2,7 @@ import { type IEventEmitterOfT, EventEmitterOfT } from '@coderline/alphatab/Even
 import { Logger } from '@coderline/alphatab/Logger';
 import { Environment } from '@coderline/alphatab/Environment';
 import { FontParser } from '@coderline/alphatab/model/Font';
+import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 
 /**
  * This small utility helps to detect whether a particular font is already loaded.
@@ -15,27 +16,35 @@ export class FontLoadingChecker {
      */
     public static readonly sampleText: string = 'AZaz09 ÄÖÜß ĀŁőŽ ƒȘ';
 
-    private _originalFamilies: string[];
-    private _families: string[];
-    private _variants: string[];
+    private readonly _document: Document;
+    private readonly _originalFamilies: string[];
+    private readonly _families: string[];
+    private readonly _variants: string[];
 
     private _isStarted: boolean = false;
     public isFontLoaded: boolean = false;
 
     /**
-     * Fired once with the family of the list which is available in all variants.
+     * Fired once with the family of the list whose regular face is available.
      */
     public fontLoaded: IEventEmitterOfT<string> = new EventEmitterOfT<string>();
 
     /**
+     * @param document The document whose fonts are checked.
      * @param families The family list in order of preference.
-     * @param variants The CSS `font-style` and `font-weight` values of every face in use, like `italic bold`.
-     * The font counts as loaded once the loads of all variants of one family settled, trying the families in order.
+     * @param variants The CSS `font-style` and `font-weight` values of every face in use, like `italic bold`. The
+     * regular face is `normal normal` if listed, otherwise the first variant. A family counts as loaded once its
+     * regular face is loaded and the other variants settled, waiting at most {@link WebFontCollector.budgetMillis}
+     * for them. Only a regular face which fails or is not loaded within 5 seconds switches to the next family.
      */
-    public constructor(families: string[], variants: string[] = ['normal normal']) {
+    public constructor(document: Document, families: string[], variants: string[] = ['normal normal']) {
+        this._document = document;
         this._originalFamilies = families.slice();
         this._families = families.slice();
-        this._variants = variants.length > 0 ? variants.slice() : ['normal normal'];
+        const listed = variants.length > 0 ? variants : ['normal normal'];
+        this._variants = listed.includes('normal normal')
+            ? ['normal normal', ...listed.filter(v => v !== 'normal normal')]
+            : listed.slice();
     }
 
     public checkForFontAvailability(): void {
@@ -50,34 +59,38 @@ export class FontLoadingChecker {
         }
 
         this._isStarted = true;
-        let failCounter: number = 0;
-        const failCounterId: number = window.setInterval(() => {
-            Logger.warning(
-                'Rendering',
-                `Could not load font '${this._families[0]}' within ${(failCounter + 1) * 5} seconds`
-            );
-
-            // try loading next font if there are more than 1 left
-            if (this._families.length > 1) {
-                this._families.shift();
-                failCounter = 0;
-            } else {
+        const fonts = (this._document as any).fonts;
+        let isWaitingForRegular: boolean = true;
+        let failCounterId: number = 0;
+        const startFailCounter = () => {
+            window.clearInterval(failCounterId);
+            let failCounter: number = 0;
+            failCounterId = window.setInterval(() => {
                 failCounter++;
-            }
-        }, 5000);
+                Logger.warning(
+                    'Rendering',
+                    `Could not load font '${this._families[0]}' within ${failCounter * 5} seconds`
+                );
+                if (isWaitingForRegular && this._families.length > 1) {
+                    errorHandler(this._families[0], 'Timeout');
+                }
+            }, 5000);
+        };
+        startFailCounter();
 
         Logger.debug('Font', `Start checking for font availablility: ${this._families.join(', ')}`);
 
-        const errorHandler = (e: unknown) => {
-            if (this.isFontLoaded) {
+        const errorHandler = (family: string, e: unknown) => {
+            if (this.isFontLoaded || family !== this._families[0]) {
                 return;
             }
             if (this._families.length > 1) {
-                Logger.debug('Font', `[${this._families[0]}] Loading Failed, switching to ${this._families[1]}`, e);
+                Logger.debug('Font', `[${family}] Loading Failed, switching to ${this._families[1]}`, e);
                 this._families.shift();
+                startFailCounter();
                 window.setTimeout(() => {
                     // tslint:disable-next-line: no-floating-promises
-                    checkFont();
+                    checkFont(this._families[0]);
                 }, 0);
             } else {
                 Logger.error('Font', `[${this._originalFamilies.join(',')}] Loading Failed, rendering cannot start`, e);
@@ -95,33 +108,69 @@ export class FontLoadingChecker {
             (this.fontLoaded as EventEmitterOfT<string>).trigger(family);
         };
 
-        const checkFont = async () => {
+        const checkFont = async (family: string) => {
             // `fonts.check()` cannot replace the loads: Chromium reports unloaded web faces as available when a
             // local font has the same family name.
-            const family = this._families[0];
-            const results = await Promise.allSettled(
-                this._fontStrings(family).map(
-                    f => (document as any).fonts.load(f, FontLoadingChecker.sampleText) as Promise<FontFace[]>
+            const fontStrings = this._fontStrings(family);
+            const states: ('pending' | 'loaded' | 'failed')[] = fontStrings.map(() => 'pending');
+            const loads = fontStrings.map((f, i) =>
+                (fonts.load(f, FontLoadingChecker.sampleText) as Promise<FontFace[]>).then(
+                    () => {
+                        states[i] = 'loaded';
+                    },
+                    (e: unknown) => {
+                        states[i] = 'failed';
+                        if (i === 0) {
+                            errorHandler(family, e);
+                        } else if (states[0] !== 'failed' && family === this._families[0]) {
+                            Logger.warning(
+                                'Font',
+                                `[${family}] Could not load the face '${this._variants[i]}', the browser synthesizes it`,
+                                e
+                            );
+                        }
+                    }
                 )
             );
-            for (const r of results) {
-                if (r.status === 'rejected') {
-                    errorHandler(r.reason);
-                    return;
-                }
+            isWaitingForRegular = true;
+            await loads[0];
+            if (states[0] !== 'loaded' || this.isFontLoaded || family !== this._families[0]) {
+                return;
+            }
+            isWaitingForRegular = false;
+
+            let timeoutId: number = 0;
+            await Promise.race([
+                Promise.all(loads),
+                new Promise<void>(resolve => {
+                    timeoutId = window.setTimeout(resolve, WebFontCollector.budgetMillis);
+                })
+            ]);
+            window.clearTimeout(timeoutId);
+            const pending = this._variants.filter((_, i) => states[i] === 'pending');
+            if (pending.length > 0) {
+                Logger.warning(
+                    'Font',
+                    `[${family}] Rendering starts without the faces ${pending.map(v => `'${v}'`).join(', ')}, which did not load within ${WebFontCollector.budgetMillis / 1000} seconds`
+                );
             }
 
             Logger.debug('Font', `[${family}] Font API signaled loaded`);
-            if (await this._isFontAvailable(family, true)) {
+            if (
+                await this._isFontAvailable(
+                    family,
+                    fontStrings.filter((_, i) => states[i] === 'loaded')
+                )
+            ) {
                 successHandler(family);
             } else {
-                errorHandler('Font not available');
+                errorHandler(family, 'Font not available');
             }
         };
 
-        (document as any).fonts.ready.then(() => {
+        fonts.ready.then(() => {
             // tslint:disable-next-line: no-floating-promises
-            checkFont();
+            checkFont(this._families[0]);
         });
     }
 
@@ -130,43 +179,41 @@ export class FontLoadingChecker {
         return this._variants.map(v => `${v} 1em ${quoted}`);
     }
 
-    private static _areAllAvailable(fontStrings: string[]): boolean {
+    private _areAllAvailable(fontStrings: string[]): boolean {
         for (const f of fontStrings) {
-            if (!(document as any).fonts.check(f)) {
+            if (!(this._document as any).fonts.check(f)) {
                 return false;
             }
         }
         return true;
     }
 
-    private _isFontAvailable(family: string, advancedCheck: boolean): Promise<boolean> {
+    private _isFontAvailable(family: string, fontStrings: string[]): Promise<boolean> {
         return new Promise<boolean>(resolve => {
-            const fontStrings = this._fontStrings(family);
-            if (FontLoadingChecker._areAllAvailable(fontStrings)) {
+            if (this._areAllAvailable(fontStrings)) {
                 resolve(true);
-            } else if (advancedCheck) {
-                // In some very rare occasions Chrome reports false for the font.
-                // in this case we try to force some refresh and reload by creating an element with this font.
-                Logger.debug('Font', `Font ${family} not available, creating test element to trigger load`);
-                const testElement = document.createElement('div');
-                testElement.style.opacity = '0';
-                testElement.style.position = 'absolute';
-                testElement.style.top = '0';
-                testElement.style.left = '0';
-                for (const fontString of fontStrings) {
-                    const variantElement = document.createElement('span');
-                    variantElement.style.font = fontString;
-                    variantElement.textContent = `Trigger ${family} load`;
-                    testElement.appendChild(variantElement);
-                }
-                document.body.appendChild(testElement);
-                setTimeout(() => {
-                    document.body.removeChild(testElement);
-                    resolve(FontLoadingChecker._areAllAvailable(fontStrings));
-                }, 200);
-            } else {
-                resolve(false);
+                return;
             }
+            // In some very rare occasions Chrome reports false for the font.
+            // in this case we try to force some refresh and reload by creating an element with this font.
+            Logger.debug('Font', `Font ${family} not available, creating test element to trigger load`);
+            const doc = this._document;
+            const testElement = doc.createElement('div');
+            testElement.style.opacity = '0';
+            testElement.style.position = 'absolute';
+            testElement.style.top = '0';
+            testElement.style.left = '0';
+            for (const fontString of fontStrings) {
+                const variantElement = doc.createElement('span');
+                variantElement.style.font = fontString;
+                variantElement.textContent = `Trigger ${family} load`;
+                testElement.appendChild(variantElement);
+            }
+            doc.body.appendChild(testElement);
+            window.setTimeout(() => {
+                doc.body.removeChild(testElement);
+                resolve(this._areAllAvailable(fontStrings));
+            }, 200);
         });
     }
 }

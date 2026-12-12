@@ -87,7 +87,7 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a `<div>` on Web, an `AlphaTab` control on .NET, or an `AlphaTabView` on Android. Every other line runs unchanged on all three runtimes.
 
-Ensure the fonts you reference are actually available: declared as web fonts on the page on the Web, registered with alphaSkia on .NET / Kotlin. alphaTab does not add text fonts to the page for you. Before the first render, it waits until the browser has loaded every style and weight of the text fonts it uses.
+Ensure the fonts you reference are actually available: declared as web fonts on the page on the Web, registered with alphaSkia on .NET / Kotlin. alphaTab does not add text fonts to the page for you. Before the first render, it waits until the browser has loaded the regular face of the text fonts it uses, and up to 3 seconds longer for their other styles and weights. A bold or italic face that fails to load or takes longer is drawn as the browser synthesizes it from the regular face, and alphaTab logs a warning. If the regular face fails to load or takes longer than 5 seconds, alphaTab uses the next family of the font's family list.
 
 ## Web fonts and the SVG engine {#web-fonts-svg}
 
@@ -135,6 +135,7 @@ Known limits:
 - Fonts you change with `updateSettings()` after creating the `AlphaTabApi` are not handed over; the worker measures them with a fallback font.
 - CJK characters missing from the configured font are drawn with a fallback font that browsers choose by the language of the page. The measuring canvas can pick another one. Configure a font that contains these characters.
 - Rendering waits for the font files for about 3 seconds. Files that arrive later apply from the next render.
+- A style or weight that the browser has not loaded when rendering starts is not handed over. The worker measures it with the style synthesized from the regular face until the page is loaded again.
 
 To measure with the page's fonts directly, render on the main thread with `core.useWorkers` set to `false`, or use the [HTML5 Canvas engine](html5-canvas).
 

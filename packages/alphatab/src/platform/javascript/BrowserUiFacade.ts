@@ -381,9 +381,10 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
     }
 
     /**
-     * Registers one checker per family list, which waits for every style and weight used with the list.
+     * Registers one checker per family list, which waits for the styles and weights used with the list.
      */
     private _setupFontCheckers(settings: Settings): void {
+        const root = (this._api.container as HtmlElementContainer).element.ownerDocument;
         const variants = new Map<string, { families: string[]; variants: Set<string> }>();
         for (const font of BrowserUiFacade._textFonts(settings.display.resources)) {
             const key = font.families.join(', ');
@@ -399,7 +400,11 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
 
         for (const [key, entry] of variants) {
             if (!this._fontCheckers.has(key)) {
-                const checker: FontLoadingChecker = new FontLoadingChecker(entry.families, Array.from(entry.variants));
+                const checker: FontLoadingChecker = new FontLoadingChecker(
+                    root,
+                    entry.families,
+                    Array.from(entry.variants)
+                );
                 this._fontCheckers.set(key, checker);
                 checker.fontLoaded.on(this._onTextFontLoaded.bind(this));
                 checker.checkForFontAvailability();
@@ -626,7 +631,7 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
                 overflow: visible !important;
             }`;
 
-        const checker = new FontLoadingChecker([familyName]);
+        const checker = new FontLoadingChecker(root, [familyName]);
         this._unsubscribeMusicFont = checker.fontLoaded.on(() => this._updateCanRender());
         this._fontCheckers.set(familyName, checker);
         checker.checkForFontAvailability();
