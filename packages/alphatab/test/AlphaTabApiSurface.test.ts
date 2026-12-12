@@ -432,7 +432,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         await turn(platform);
         expect(platform.initialSourceCalls).toBe(0);
 
-        platform.host.setVisible(true);
+        platform.host.changeVisibility(true);
         expect(platform.initialSourceCalls).toBe(1);
         expect(platform.loads.length).toBe(1);
         expect(platform.loads[0].data).toBe('deferred:initial');
@@ -465,7 +465,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(renderer.requested).toEqual(['a', 'b']);
 
         // b is in flight while the host moves to a display of other scaling
-        platform.host.setRenderScale(2);
+        platform.host.changeRenderScale(2);
         expect(renderer.requested).toEqual(['a', 'b']);
         expect(model.isImageStale(0)).toBe(true);
 
@@ -499,7 +499,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         renderer.finishLayout(1);
         renderer.rendered('a', 1, 0);
 
-        platform.host.setRenderScale(2);
+        platform.host.changeRenderScale(2);
         platform.throttled.runAll();
         expect(renderer.requested).toEqual(['a']);
         expect(model.isImageStale(0)).toBe(false);
@@ -523,7 +523,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         renderer.rendered('a', 1, 0);
 
         // browser zoom: the device scale and the root width change together
-        platform.host.setRenderScale(2);
+        platform.host.changeRenderScale(2);
         platform.host.width = 600;
         platform.throttled.runAll();
         expect(resizes).toBe(1);
@@ -552,7 +552,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         renderer.finishLayout(1);
         const renders = renderer.renders;
 
-        platform.host.setRenderScale(2);
+        platform.host.changeRenderScale(2);
         expect(renderer.renders).toBe(renders);
         platform.throttled.runAll();
         expect(renderer.renders).toBe(renders + 1);

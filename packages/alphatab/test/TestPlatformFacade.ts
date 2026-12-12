@@ -94,7 +94,7 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
     /**
      * Attaches again with another raster density, like a host moved to a display of other scaling.
      */
-    public setRenderScale(scale: number): void {
+    public changeRenderScale(scale: number): void {
         this.renderScale = scale;
         this.surface.attach(this, this, this, scale, 1, this._onDetached);
     }
@@ -110,7 +110,7 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
     /**
      * Changes the visibility of the root.
      */
-    public setVisible(visible: boolean): void {
+    public changeVisibility(visible: boolean): void {
         this.isVisible = visible;
         this._surface?.rootChanged();
     }
