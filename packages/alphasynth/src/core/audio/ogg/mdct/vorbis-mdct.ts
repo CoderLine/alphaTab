@@ -5,11 +5,11 @@
  * @internal
  */
 export class VorbisMdct {
-    private readonly _n: number;
-    private readonly _n2: number;
-    private readonly _n4: number;
-    private readonly _n8: number;
-    private readonly _ld: number;
+    private readonly _n: int32;
+    private readonly _n2: int32;
+    private readonly _n4: int32;
+    private readonly _n8: int32;
+    private readonly _ld: int32;
     private readonly _a: Float32Array;
     private readonly _b: Float32Array;
     private readonly _c: Float32Array;
@@ -21,11 +21,11 @@ export class VorbisMdct {
         if (n < 64 || (n & (n - 1)) !== 0) {
             throw new Error(`VorbisMdct: n must be a power of 2 >= 64, got ${n}`);
         }
-        this._n = n;
-        this._n2 = n >> 1;
+        this._n = n | 0;
+        this._n2 = this._n >> 1;
         this._n4 = this._n2 >> 1;
         this._n8 = this._n4 >> 1;
-        this._ld = VorbisMdct._ilog(n) - 1;
+        this._ld = (VorbisMdct._ilog(n) - 1) | 0;
 
         this._a = new Float32Array(this._n2);
         this._b = new Float32Array(this._n2);
@@ -66,11 +66,11 @@ export class VorbisMdct {
     }
 
     private _calcReverse(buffer: Float32Array, buf2: Float32Array): void {
-        const _n = this._n;
-        const _n2 = this._n2;
-        const _n4 = this._n4;
-        const _n8 = this._n8;
-        const _ld = this._ld;
+        const _n: int32 = this._n;
+        const _n2: int32 = this._n2;
+        const _n4: int32 = this._n4;
+        const _n8: int32 = this._n8;
+        const _ld: int32 = this._ld;
         const _a = this._a;
         const _b = this._b;
         const _c = this._c;
@@ -78,10 +78,10 @@ export class VorbisMdct {
 
         // Step 0+1: copy/reflect spectral data + pre-twiddle into buf2
         {
-            let d = _n2 - 2;
-            let Aa = 0;
-            let e = 0;
-            const eStop = _n2;
+            let d: int32 = _n2 - 2;
+            let Aa: int32 = 0;
+            let e: int32 = 0;
+            const eStop: int32 = _n2;
             while (e !== eStop) {
                 buf2[d + 1] = buffer[e] * _a[Aa] - buffer[e + 2] * _a[Aa + 1];
                 buf2[d] = buffer[e] * _a[Aa + 1] + buffer[e + 2] * _a[Aa];
@@ -105,11 +105,11 @@ export class VorbisMdct {
 
         // Step 2
         {
-            let Aa = _n2 - 8;
-            let e0 = _n4;
-            let e1 = 0;
-            let d0 = _n4;
-            let d1 = 0;
+            let Aa: int32 = _n2 - 8;
+            let e0: int32 = _n4;
+            let e1: int32 = 0;
+            let d0: int32 = _n4;
+            let d1: int32 = 0;
 
             while (Aa >= 0) {
                 let v4121: number, v4020: number;
@@ -145,24 +145,24 @@ export class VorbisMdct {
         this._step3InnerRLoop(_n >> 5, u, _n2 - 1 - _n8 * 2, -(_n >> 4), 16);
         this._step3InnerRLoop(_n >> 5, u, _n2 - 1 - _n8 * 3, -(_n >> 4), 16);
 
-        let l = 2;
+        let l: int32 = 2;
         for (; l < (_ld - 3) >> 1; ++l) {
-            const k0 = _n >> (l + 2);
-            const k02 = k0 >> 1;
-            const lim = 1 << (l + 1);
+            const k0: int32 = _n >> (l + 2);
+            const k02: int32 = k0 >> 1;
+            const lim: int32 = 1 << (l + 1);
             for (let i = 0; i < lim; ++i) {
                 this._step3InnerRLoop(_n >> (l + 4), u, _n2 - 1 - k0 * i, -k02, 1 << (l + 3));
             }
         }
 
         for (; l < _ld - 6; ++l) {
-            const k0 = _n >> (l + 2);
-            const k1 = 1 << (l + 3);
-            const k02 = k0 >> 1;
-            const rlim = _n >> (l + 6);
-            const lim = 1 << (l + 1);
-            let iOff = _n2 - 1;
-            let A0 = 0;
+            const k0: int32 = _n >> (l + 2);
+            const k1: int32 = 1 << (l + 3);
+            const k02: int32 = k0 >> 1;
+            const rlim: int32 = _n >> (l + 6);
+            const lim: int32 = 1 << (l + 1);
+            let iOff: int32 = _n2 - 1;
+            let A0: int32 = 0;
 
             for (let r = rlim; r > 0; --r) {
                 this._step3InnerSLoop(lim, u, iOff, -k02, A0, k1, k0);
@@ -176,8 +176,8 @@ export class VorbisMdct {
         // Steps 4, 5, 6: bit-reverse + unshuffle
         {
             let bit = 0;
-            let d0 = _n4 - 4;
-            let d1 = _n2 - 4;
+            let d0: int32 = _n4 - 4;
+            let d1: int32 = _n2 - 4;
             while (d0 >= 0) {
                 let k4: number;
 
@@ -201,9 +201,9 @@ export class VorbisMdct {
 
         // Step 7
         {
-            let ci = 0;
-            let d = 0;
-            let e = _n2 - 4;
+            let ci: int32 = 0;
+            let d: int32 = 0;
+            let e: int32 = _n2 - 4;
 
             while (d < e) {
                 let a02: number, a11: number, b0: number, b1: number, b2: number, b3: number;
@@ -238,12 +238,12 @@ export class VorbisMdct {
 
         // Step 8: final output with B twiddles
         {
-            let bi = _n2 - 8;
-            let e = _n2 - 8;
-            let d0 = 0;
-            let d1 = _n2 - 4;
-            let d2 = _n2;
-            let d3 = _n - 4;
+            let bi: int32 = _n2 - 8;
+            let e: int32 = _n2 - 8;
+            let d0: int32 = 0;
+            let d1: int32 = _n2 - 4;
+            let d2: int32 = _n2;
+            let d3: int32 = _n - 4;
 
             while (e >= 0) {
                 let p0: number, p1: number, p2: number, p3: number;
@@ -286,11 +286,11 @@ export class VorbisMdct {
         }
     }
 
-    private _step3Iter0Loop(n: number, e: Float32Array, iOff: number, kOff: number): void {
+    private _step3Iter0Loop(n: int32, e: Float32Array, iOff: int32, kOff: int32): void {
         const a = this._a;
-        let ee0 = iOff;
-        let ee2 = ee0 + kOff;
-        let ai = 0;
+        let ee0: int32 = iOff;
+        let ee2: int32 = ee0 + kOff;
+        let ai: int32 = 0;
 
         for (let i = n >> 2; i > 0; --i) {
             let k0020: number, k0121: number;
@@ -332,11 +332,11 @@ export class VorbisMdct {
         }
     }
 
-    private _step3InnerRLoop(lim: number, e: Float32Array, d0: number, kOff: number, k1: number): void {
+    private _step3InnerRLoop(lim: int32, e: Float32Array, d0: int32, kOff: int32, k1: int32): void {
         const a = this._a;
-        let e0 = d0;
-        let e2 = e0 + kOff;
-        let ai = 0;
+        let e0: int32 = d0;
+        let e2: int32 = e0 + kOff;
+        let ai: int32 = 0;
 
         for (let i = lim >> 2; i > 0; --i) {
             let k0020: number, k0121: number;
@@ -379,13 +379,13 @@ export class VorbisMdct {
     }
 
     private _step3InnerSLoop(
-        n: number,
+        n: int32,
         e: Float32Array,
-        iOff: number,
-        kOff: number,
-        ai: number,
-        aOff: number,
-        k0: number
+        iOff: int32,
+        kOff: int32,
+        ai: int32,
+        aOff: int32,
+        k0: int32
     ): void {
         const a = this._a;
         const A0 = a[ai];
@@ -397,8 +397,8 @@ export class VorbisMdct {
         const A6 = a[ai + aOff * 3];
         const A7 = a[ai + aOff * 3 + 1];
 
-        let ee0 = iOff;
-        let ee2 = ee0 + kOff;
+        let ee0: int32 = iOff;
+        let ee2: int32 = ee0 + kOff;
 
         for (let i = n; i > 0; --i) {
             let k00: number, k11: number;
@@ -436,11 +436,11 @@ export class VorbisMdct {
         }
     }
 
-    private _step3InnerSLoopLd654(n: number, e: Float32Array, iOff: number, baseN: number): void {
-        const aOff = baseN >> 3;
+    private _step3InnerSLoopLd654(n: int32, e: Float32Array, iOff: int32, baseN: int32): void {
+        const aOff: int32 = baseN >> 3;
         const A2 = this._a[aOff];
-        let z = iOff;
-        const base = z - 16 * n;
+        let z: int32 = iOff;
+        const base: int32 = z - 16 * n;
 
         while (z > base) {
             let k00: number, k11: number;

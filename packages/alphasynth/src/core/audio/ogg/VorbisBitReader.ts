@@ -14,9 +14,10 @@
  */
 export class VorbisBitReader {
     private readonly _data: Uint8Array;
-    private _bytePos: number;
-    private _bitBuf: number;
-    private _bitsInBuf: number;
+    private _bytePos: int32;
+    /** The buffered bits as signed 32-bit integer, bit 0 is the next one. */
+    private _bitBuf: int32;
+    private _bitsInBuf: int32;
 
     constructor(data: Uint8Array) {
         this._data = data;
@@ -54,16 +55,17 @@ export class VorbisBitReader {
         if (n === 0) {
             return 0;
         }
-        this._refill(n);
-        if (n === 32) {
+        const bits: int32 = n | 0;
+        this._refill(bits);
+        if (bits === 32) {
             const fullWord = this._bitBuf >>> 0;
             this._bitBuf = 0;
             this._bitsInBuf -= 32;
             return fullWord;
         }
-        const val = this._bitBuf & ((1 << n) - 1);
-        this._bitBuf = this._bitBuf >>> n;
-        this._bitsInBuf -= n;
+        const val: int32 = this._bitBuf & ((1 << bits) - 1);
+        this._bitBuf = (this._bitBuf >>> bits) | 0;
+        this._bitsInBuf -= bits;
         return val;
     }
 
@@ -74,7 +76,7 @@ export class VorbisBitReader {
      * @param n Number of bits to peek (must be in [1, 15]).
      * @returns The next n bits as an unsigned integer (LSB-first).
      */
-    peekBits(n: number): number {
+    peekBits(n: int32): int32 {
         this._refill(n);
         return this._bitBuf & ((1 << n) - 1);
     }
@@ -85,8 +87,8 @@ export class VorbisBitReader {
      *
      * @param n Number of bits to consume (must not exceed bits in buffer).
      */
-    consumeBits(n: number): void {
-        this._bitBuf = this._bitBuf >>> n;
+    consumeBits(n: int32): void {
+        this._bitBuf = (this._bitBuf >>> n) | 0;
         this._bitsInBuf -= n;
     }
 
@@ -117,9 +119,9 @@ export class VorbisBitReader {
      * Used after reading fixed-size packet headers (e.g. the 7-byte Vorbis header prefix).
      */
     alignToByte(): void {
-        const rem = this._bitsInBuf % 8;
+        const rem: int32 = this._bitsInBuf % 8;
         if (rem !== 0) {
-            this._bitBuf = this._bitBuf >>> rem;
+            this._bitBuf = (this._bitBuf >>> rem) | 0;
             this._bitsInBuf -= rem;
         }
     }
@@ -135,9 +137,10 @@ export class VorbisBitReader {
     }
 
     /** Refills `_bitBuf` until it holds at least `n` bits (max 24). */
-    private _refill(n: number): void {
-        while (this._bitsInBuf < n && this._bytePos < this._data.length) {
-            this._bitBuf |= this._data[this._bytePos++] << this._bitsInBuf;
+    private _refill(n: int32): void {
+        const length: int32 = this._data.length;
+        while (this._bitsInBuf < n && this._bytePos < length) {
+            this._bitBuf = this._bitBuf | (this._data[this._bytePos++] << this._bitsInBuf);
             this._bitsInBuf += 8;
         }
     }
