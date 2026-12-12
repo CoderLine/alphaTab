@@ -4,7 +4,7 @@ import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds'
 import type { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
 /**
- * Places the playback cursors of an engine in its {@link CursorModel} as the playback progresses.
+ * Places the playback cursors of an API object in its {@link CursorModel} as the playback progresses.
  * @internal
  */
 export interface ICursorPlacement {

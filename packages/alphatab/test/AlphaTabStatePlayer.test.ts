@@ -27,7 +27,7 @@ describe('AlphaTabStatePlayerTests', () => {
         const facade = new TestPlatformFacade();
         facade.host.width = 800;
         const api = TestUiFacade.createTestApi(facade, settings);
-        const state = api.engine.state;
+        const state = api.state;
         const readiness: boolean[] = [];
         state.changed.on(p => {
             if (p === AlphaTabStateProperty.IsReadyForPlayback) {

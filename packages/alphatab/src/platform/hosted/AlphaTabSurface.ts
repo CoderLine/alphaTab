@@ -48,9 +48,9 @@ export class SurfacePointerEventArgs {
 }
 
 /**
- * The part of an engine a host displays: the models to draw, the attachment of the host and its input.
+ * The part of an API object a host displays: the models to draw, the attachment of the host and its input.
  * @remarks
- * An engine outlives its hosts. One host is attached at a time and the last one wins: attaching another host
+ * An API object outlives its hosts. One host is attached at a time and the last one wins: attaching another host
  * releases the images of the previous one through its adapter and calls its `onDetached`. While no host is attached
  * the last root size is kept, the surface is not visible and render results are discarded.
  *
@@ -205,7 +205,7 @@ export class AlphaTabSurface {
     /**
      * Attaches a host. Attaching the attached port again applies new scales and objects without releasing images,
      * unless the image adapter changed.
-     * @param onDetached Called synchronously when another host takes the engine or the engine is destroyed.
+     * @param onDetached Called synchronously when another host takes the surface or the API object is destroyed.
      */
     public attach(
         root: IHostRoot,
@@ -239,7 +239,7 @@ export class AlphaTabSurface {
 
     /**
      * Detaches the host owning `port`: stops its scrolling and releases its images; the layout is kept. Does nothing
-     * when another host took the engine in the meantime.
+     * when another host took the surface in the meantime.
      */
     public detach(port: IScrollPort): void {
         if (this._port !== null && this._port === port) {

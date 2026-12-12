@@ -35,7 +35,7 @@ export class WebHost {
     private _renderScaleQuery: MediaQueryList | null = null;
 
     /**
-     * Called after another host took the engine or the engine was destroyed; this host stopped by then.
+     * Called after another host took the surface or the API object was destroyed; this host stopped by then.
      */
     public onDetached: (() => void) | null = null;
 

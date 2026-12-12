@@ -101,7 +101,6 @@
             // legacy view types (the shim layer); the import-graph test in test/EngineDependencyRule.test.ts also
             // checks the transitive imports
             "includes": [
-                "src/AlphaTabEngine.ts",
                 "src/AlphaTabState.ts",
                 "src/ScrollHandlers.ts",
                 "src/SourceApplier.ts",
@@ -118,7 +117,6 @@
                                 "patterns": [
                                     {
                                         "group": [
-                                            "@coderline/alphatab/AlphaTabApiBase",
                                             "@coderline/alphatab/CursorHandler",
                                             "@coderline/alphatab/platform/IUiFacade",
                                             "@coderline/alphatab/platform/IContainer",

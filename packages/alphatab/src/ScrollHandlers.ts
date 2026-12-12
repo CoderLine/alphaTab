@@ -1,4 +1,4 @@
-import type { AlphaTabEngine } from '@coderline/alphatab/AlphaTabEngine';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { MidiTickLookupFindBeatResultCursorMode } from '@coderline/alphatab/midi/MidiTickLookup';
 import { ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
@@ -57,12 +57,12 @@ export interface IScrollHandler extends Disposable {
  * Some basic scroll handler checking for changed offsets and scroll if changed.
  * @internal
  */
-export abstract class BasicScrollHandler implements IScrollHandler {
-    protected engine: AlphaTabEngine;
+export abstract class BasicScrollHandler<TSettings> implements IScrollHandler {
+    protected api: AlphaTabApiBase<TSettings>;
     protected lastScroll = -1;
 
-    public constructor(engine: AlphaTabEngine) {
-        this.engine = engine;
+    public constructor(api: AlphaTabApiBase<TSettings>) {
+        this.api = api;
     }
 
     [Symbol.dispose]() {
@@ -105,14 +105,14 @@ export abstract class BasicScrollHandler implements IScrollHandler {
  * Whenever the system changes, we scroll to the new system position vertically.
  * @internal
  */
-export class VerticalContinuousScrollHandler extends BasicScrollHandler {
+export class VerticalContinuousScrollHandler<TSettings> extends BasicScrollHandler<TSettings> {
     protected override calculateLastScroll(currentBeatBounds: BeatBounds): number {
         return currentBeatBounds.barBounds.masterBarBounds.realBounds.y;
     }
 
     protected override doScroll(currentBeatBounds: BeatBounds): void {
-        const surface = this.engine.surface;
-        const settings = this.engine.settings;
+        const surface = this.api.surface;
+        const settings = this.api.settings;
 
         const y = currentBeatBounds.barBounds.masterBarBounds.realBounds.y + settings.player.scrollOffsetY;
         surface.scrollToY(surface.contentTop + y, settings.player.scrollSpeed);
@@ -124,15 +124,15 @@ export class VerticalContinuousScrollHandler extends BasicScrollHandler {
  * Whenever the system changes, we check if the new system bounds are out-of-screen and if yes, we scroll.
  * @internal
  */
-export class VerticalOffScreenScrollHandler extends BasicScrollHandler {
+export class VerticalOffScreenScrollHandler<TSettings> extends BasicScrollHandler<TSettings> {
     protected override calculateLastScroll(currentBeatBounds: BeatBounds): number {
         // check for system change
         return currentBeatBounds.barBounds.masterBarBounds.realBounds.y;
     }
 
     protected override doScroll(currentBeatBounds: BeatBounds): void {
-        const surface = this.engine.surface;
-        const settings = this.engine.settings;
+        const surface = this.api.surface;
+        const settings = this.api.settings;
 
         const elementBottom: number = surface.scrollTop + surface.viewportHeight;
         const barBoundings = currentBeatBounds.barBounds.masterBarBounds;
@@ -155,38 +155,38 @@ export class VerticalOffScreenScrollHandler extends BasicScrollHandler {
  * when the system completes.
  * @internal
  */
-export class VerticalSmoothScrollHandler implements IScrollHandler {
-    private _engine: AlphaTabEngine;
+export class VerticalSmoothScrollHandler<TSettings> implements IScrollHandler {
+    private _api: AlphaTabApiBase<TSettings>;
     private _lastScroll = -1;
     private _viewportResizeUnregister: () => void;
 
-    public constructor(engine: AlphaTabEngine) {
-        this._engine = engine;
+    public constructor(api: AlphaTabApiBase<TSettings>) {
+        this._api = api;
         // we need a resize listener for the overflow calculation
-        this._viewportResizeUnregister = engine.surface.viewportResized.on(() => {
-            const overflowNeeded = engine.settings.player.scrollOffsetY;
-            const viewPortSize = engine.surface.viewportHeight;
+        this._viewportResizeUnregister = api.surface.viewportResized.on(() => {
+            const overflowNeeded = api.settings.player.scrollOffsetY;
+            const viewPortSize = api.surface.viewportHeight;
 
             // the content needs to shift out of screen (and back into screen with the offset)
             // that's why we need the whole height as additional overflow
             const overflowNeededAbsolute = viewPortSize + overflowNeeded;
 
-            engine.surface.renderSurface.setOverflow(overflowNeededAbsolute, true);
+            api.surface.renderSurface.setOverflow(overflowNeededAbsolute, true);
         });
     }
 
     [Symbol.dispose]() {
-        this._engine.surface.renderSurface.setOverflow(0, true);
+        this._api.surface.renderSurface.setOverflow(0, true);
         this._viewportResizeUnregister();
     }
 
     public forceScrollTo(currentBeatBounds: BeatBounds): void {
-        const settings = this._engine.settings;
+        const settings = this._api.settings;
 
         const systemTop: number =
             currentBeatBounds.barBounds.masterBarBounds.realBounds.y + settings.player.scrollOffsetY;
 
-        this._engine.surface.scrollToY(systemTop, 0);
+        this._api.surface.scrollToY(systemTop, 0);
         this._lastScroll = -1;
     }
 
@@ -198,8 +198,8 @@ export class VerticalSmoothScrollHandler implements IScrollHandler {
         _actualBeatCursorEndX: number,
         actualBeatCursorTransitionDuration: number
     ): void {
-        const surface = this._engine.surface;
-        const settings = this._engine.settings;
+        const surface = this._api.surface;
+        const settings = this._api.settings;
 
         const barBoundings = startBeat.barBounds.masterBarBounds;
         const systemTop: number = barBoundings.realBounds.y + settings.player.scrollOffsetY;
@@ -231,11 +231,11 @@ export class VerticalSmoothScrollHandler implements IScrollHandler {
 
     private _calculateSystemDuration(barBoundings: MasterBarBounds) {
         const systemBars = barBoundings.staffSystemBounds!.bars;
-        const tickCache = this._engine.tickCache!;
+        const tickCache = this._api.tickCache!;
 
         let duration = 0;
 
-        const masterBars = this._engine.score!.masterBars;
+        const masterBars = this._api.score!.masterBars;
         for (const bar of systemBars) {
             const mbInfo = tickCache.getMasterBar(masterBars[bar.index]);
             duration += mbInfo.endTime - mbInfo.startTime;
@@ -250,17 +250,17 @@ export class VerticalSmoothScrollHandler implements IScrollHandler {
  * Whenever the master bar changes, we scroll to the position horizontally.
  * @internal
  */
-export class HorizontalContinuousScrollHandler extends BasicScrollHandler {
+export class HorizontalContinuousScrollHandler<TSettings> extends BasicScrollHandler<TSettings> {
     protected override calculateLastScroll(currentBeatBounds: BeatBounds): number {
         return currentBeatBounds.barBounds.masterBarBounds.visualBounds.x;
     }
 
     protected override doScroll(currentBeatBounds: BeatBounds): void {
-        const settings = this.engine.settings;
+        const settings = this.api.settings;
 
         const barBoundings = currentBeatBounds.barBounds.masterBarBounds;
         const scrollLeftContinuous: number = barBoundings.realBounds.x + settings.player.scrollOffsetX;
-        this.engine.surface.scrollToX(scrollLeftContinuous, settings.player.scrollSpeed);
+        this.api.surface.scrollToX(scrollLeftContinuous, settings.player.scrollSpeed);
     }
 }
 
@@ -269,14 +269,14 @@ export class HorizontalContinuousScrollHandler extends BasicScrollHandler {
  * Whenever the system changes, we check if the new system bounds are out-of-screen and if yes, we scroll.
  * @internal
  */
-export class HorizontalOffScreenScrollHandler extends BasicScrollHandler {
+export class HorizontalOffScreenScrollHandler<TSettings> extends BasicScrollHandler<TSettings> {
     protected override calculateLastScroll(currentBeatBounds: BeatBounds): number {
         return currentBeatBounds.barBounds.masterBarBounds.visualBounds.x;
     }
 
     protected override doScroll(currentBeatBounds: BeatBounds): void {
-        const surface = this.engine.surface;
-        const settings = this.engine.settings;
+        const surface = this.api.surface;
+        const settings = this.api.settings;
 
         const elementRight: number = surface.scrollLeft + surface.viewportWidth;
         const barBoundings = currentBeatBounds.barBounds.masterBarBounds;
@@ -302,37 +302,37 @@ export class HorizontalOffScreenScrollHandler extends BasicScrollHandler {
  * `scrollOffsetX` by the integrator.
  * @internal
  */
-export class HorizontalSmoothScrollHandler implements IScrollHandler {
-    private _engine: AlphaTabEngine;
+export class HorizontalSmoothScrollHandler<TSettings> implements IScrollHandler {
+    private _api: AlphaTabApiBase<TSettings>;
     private _lastScroll = -1;
     private _viewportResizeUnregister: () => void;
 
-    public constructor(engine: AlphaTabEngine) {
-        this._engine = engine;
+    public constructor(api: AlphaTabApiBase<TSettings>) {
+        this._api = api;
         // we need a resize listener for the overflow calculation
-        this._viewportResizeUnregister = engine.surface.viewportResized.on(() => {
-            const overflowNeeded = engine.settings.player.scrollOffsetX;
-            const viewPortSize = engine.surface.viewportWidth;
+        this._viewportResizeUnregister = api.surface.viewportResized.on(() => {
+            const overflowNeeded = api.settings.player.scrollOffsetX;
+            const viewPortSize = api.surface.viewportWidth;
 
             // the content needs to shift out of screen (and back into screen with the offset)
             // that's why we need the whole width as additional overflow
             const overflowNeededAbsolute = viewPortSize + overflowNeeded;
 
-            engine.surface.renderSurface.setOverflow(overflowNeededAbsolute, false);
+            api.surface.renderSurface.setOverflow(overflowNeededAbsolute, false);
         });
     }
 
     [Symbol.dispose]() {
         this._viewportResizeUnregister();
-        this._engine.surface.renderSurface.setOverflow(0, false);
+        this._api.surface.renderSurface.setOverflow(0, false);
     }
 
     public forceScrollTo(currentBeatBounds: BeatBounds): void {
-        const settings = this._engine.settings;
+        const settings = this._api.settings;
 
         const beatX: number = currentBeatBounds.onNotesX + settings.player.scrollOffsetX;
 
-        this._engine.surface.scrollToX(beatX, 0);
+        this._api.surface.scrollToX(beatX, 0);
         this._lastScroll = -1;
     }
 
@@ -349,8 +349,8 @@ export class HorizontalSmoothScrollHandler implements IScrollHandler {
         }
 
         // jump to start of new system
-        const surface = this._engine.surface;
-        const settings = this._engine.settings;
+        const surface = this._api.surface;
+        const settings = this._api.settings;
         surface.scrollToX(actualBeatCursorStartX + settings.player.scrollOffsetX, 0);
 
         // instant scroll

@@ -1,8 +1,7 @@
-import type { AlphaTabEngine } from '@coderline/alphatab/AlphaTabEngine';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import { Cursors } from '@coderline/alphatab/platform/Cursors';
-import type { SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
+import type { AlphaTabSurface, SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
 import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
 import type { IPlatformFacade } from '@coderline/alphatab/platform/IPlatformFacade';
@@ -20,46 +19,40 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
- * The part of {@link PlatformBinding} which does not depend on the settings type: the platform services, the engine
- * and the legacy view members over its surface.
+ * The part of {@link PlatformBinding} which does not depend on the settings type: the legacy view members over the
+ * surface of the API object.
  * @remarks
  * The containers are created on first use. Platforms with elements of their own (the web) override the `create*`
  * methods and the scroll members to return and handle their elements.
  * @internal
  */
 export abstract class PlatformBindingBase {
-    private _engine: AlphaTabEngine | null = null;
+    private _surface: AlphaTabSurface | null = null;
     private _rootContainer: IContainer | null = null;
     private _canvasContainer: IContainer | null = null;
     private _scrollContainer: IContainer | null = null;
     private _cursors: Cursors | null = null;
     private _rootContainerBecameVisible: IEventEmitter | null = null;
 
-    public readonly platform: IPlatformFacade;
-
-    public constructor(platform: IPlatformFacade) {
-        this.platform = platform;
-    }
-
     /**
-     * The engine of the API object; bound once by the API object before the engine starts.
+     * The surface of the API object; bound once by the API object while it is constructed.
      */
-    public get engine(): AlphaTabEngine {
-        const engine = this._engine;
-        if (engine === null) {
+    public get surface(): AlphaTabSurface {
+        const surface = this._surface;
+        if (surface === null) {
             throw new AlphaTabError(AlphaTabErrorType.General, 'The UI facade is not bound to an alphaTab API object.');
         }
-        return engine;
+        return surface;
     }
 
-    public bind(engine: AlphaTabEngine): void {
-        if (this._engine !== null) {
+    public bind(surface: AlphaTabSurface): void {
+        if (this._surface !== null) {
             throw new AlphaTabError(
                 AlphaTabErrorType.General,
                 'The UI facade is bound to another alphaTab API object.'
             );
         }
-        this._engine = engine;
+        this._surface = surface;
     }
 
     /**
@@ -128,7 +121,7 @@ export abstract class PlatformBindingBase {
      * the scroll container (alphaTab units). Other containers have no offset.
      */
     public getOffset(_scrollElement: IContainer | null, container: IContainer): Bounds {
-        const surface = this.engine.surface;
+        const surface = this.surface;
         if (container === this._scrollContainer) {
             return new Bounds(0, 0, surface.viewportWidth, surface.viewportHeight);
         }
@@ -151,7 +144,7 @@ export abstract class PlatformBindingBase {
      */
     public scrollToY(scrollElement: IContainer, offset: number, speed: number): void {
         if (scrollElement === this._scrollContainer) {
-            this.engine.surface.scrollToY(offset, speed);
+            this.surface.scrollToY(offset, speed);
         }
     }
 
@@ -160,7 +153,7 @@ export abstract class PlatformBindingBase {
      */
     public scrollToX(scrollElement: IContainer, offset: number, speed: number): void {
         if (scrollElement === this._scrollContainer) {
-            this.engine.surface.scrollToX(offset, speed);
+            this.surface.scrollToX(offset, speed);
         }
     }
 
@@ -169,32 +162,8 @@ export abstract class PlatformBindingBase {
      */
     public stopScrolling(scrollElement: IContainer): void {
         if (scrollElement === this._scrollContainer) {
-            this.engine.surface.stopScrolling();
+            this.surface.stopScrolling();
         }
-    }
-
-    public beginInvoke(action: () => void): void {
-        this.platform.beginInvoke(action);
-    }
-
-    public throttle(action: () => void, delay: number): () => void {
-        return this.platform.throttle(action, delay);
-    }
-
-    public get resizeThrottle(): number {
-        return this.platform.resizeThrottle;
-    }
-
-    public get areWorkersSupported(): boolean {
-        return this.platform.areWorkersSupported;
-    }
-
-    public get canRender(): boolean {
-        return this.platform.canRender;
-    }
-
-    public get canRenderChanged(): IEventEmitter {
-        return this.platform.canRenderChanged;
     }
 
     /**
@@ -228,22 +197,50 @@ export abstract class PlatformBindingBase {
 
 /**
  * The UI facade the shipped API objects are created with: the platform services plus the conversion of the
- * settings the API object receives. It implements the deprecated members of {@link IUiFacade} over the engine.
+ * settings the API object receives. It implements the deprecated members of {@link IUiFacade} over the platform
+ * and the surface.
  * @internal
  */
 export class PlatformBinding<TSettings> extends PlatformBindingBase implements IUiFacade<TSettings> {
     private readonly _convertSettings: (settings: TSettings) => Settings;
 
+    public readonly platform: IPlatformFacade<TSettings>;
+
     /**
-     * @param convertSettings Creates the settings of the engine from the settings the API object receives; it has no
-     * side effects.
+     * @param convertSettings Creates the settings of the API object from the settings it receives; it has no side
+     * effects.
      */
-    public constructor(platform: IPlatformFacade, convertSettings: (settings: TSettings) => Settings) {
-        super(platform);
+    public constructor(platform: IPlatformFacade<TSettings>, convertSettings: (settings: TSettings) => Settings) {
+        super();
+        this.platform = platform;
         this._convertSettings = convertSettings;
     }
 
     public convertSettings(settings: TSettings): Settings {
         return this._convertSettings(settings);
+    }
+
+    public beginInvoke(action: () => void): void {
+        this.platform.beginInvoke(action);
+    }
+
+    public throttle(action: () => void, delay: number): () => void {
+        return this.platform.throttle(action, delay);
+    }
+
+    public get resizeThrottle(): number {
+        return this.platform.resizeThrottle;
+    }
+
+    public get areWorkersSupported(): boolean {
+        return this.platform.areWorkersSupported;
+    }
+
+    public get canRender(): boolean {
+        return this.platform.canRender;
+    }
+
+    public get canRenderChanged(): IEventEmitter {
+        return this.platform.canRenderChanged;
     }
 }

@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 class ApplierFixture {
     public readonly facade: DeferredLoadPlatformFacade = new DeferredLoadPlatformFacade();
     public readonly api: AlphaTabApiBase<unknown>;
-    public readonly applier: SourceApplier;
+    public readonly applier: SourceApplier<unknown>;
     public readonly settings: Settings;
     public scoresLoaded: number = 0;
     public renders: number = 0;
@@ -28,7 +28,7 @@ class ApplierFixture {
         settings.player.playerMode = PlayerMode.Disabled;
         this.settings = settings;
         this.api = TestUiFacade.createTestApi(this.facade, settings);
-        this.applier = new SourceApplier(this.api.engine);
+        this.applier = new SourceApplier(this.api);
         this.api.scoreLoaded.on(_ => {
             this.scoresLoaded++;
         });
@@ -175,7 +175,7 @@ describe('SourceApplierTests', () => {
         // the applier's load is gone: its tracks apply to the displayed score at once
         await f.apply(source, TrackSelection.all);
         expect(f.trackIndexes()).toEqual([0, 1, 2]);
-        expect(f.api.engine.isLoadPending).toBe(true);
+        expect(f.api.isLoadPending).toBe(true);
 
         f.facade.loads[1].success(ScoreLoader.loadAlphaTex('\\title "App" C4.4', f.settings));
         expect(f.api.score!.title).toBe('App');

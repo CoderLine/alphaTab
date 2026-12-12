@@ -20,7 +20,7 @@ describe('AlphaTabStateTests', () => {
 
     it('starts-empty', () => {
         const api = createApi();
-        const state = api.engine.state;
+        const state = api.state;
         expect(state.score).toBe(null);
         expect(state.playerState).toBe(PlayerState.Paused);
         expect(state.isReadyForPlayback).toBe(false);
@@ -31,7 +31,7 @@ describe('AlphaTabStateTests', () => {
 
     it('follows-scores-and-errors', () => {
         const api = createApi();
-        const state = api.engine.state;
+        const state = api.state;
         const changed: AlphaTabStateProperty[] = [];
         state.changed.on(p => {
             changed.push(p);
@@ -56,7 +56,7 @@ describe('AlphaTabStateTests', () => {
 
     it('handlers-of-the-app-read-the-state-of-the-event-they-handle', () => {
         const api = createApi();
-        const state = api.engine.state;
+        const state = api.state;
         const loadedScores: Score[] = [];
         const stateScores: (Score | null)[] = [];
         const raisedErrors: Error[] = [];

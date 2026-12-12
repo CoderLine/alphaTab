@@ -67,15 +67,15 @@ describe('AlphaTabApiMouseTests', () => {
     }
 
     function mouseDown(api: AlphaTabApiBase<unknown>, args: TestPointer) {
-        api.engine.surface.pointerDown(args.x, args.y);
+        api.surface.pointerDown(args.x, args.y);
     }
 
     function mouseMove(api: AlphaTabApiBase<unknown>, args: TestPointer) {
-        api.engine.surface.pointerMove(args.x, args.y);
+        api.surface.pointerMove(args.x, args.y);
     }
 
     function mouseUp(api: AlphaTabApiBase<unknown>, args: TestPointer) {
-        api.engine.surface.pointerUp(args.x, args.y);
+        api.surface.pointerUp(args.x, args.y);
     }
 
     async function click(api: AlphaTabApiBase<unknown>, beat: Beat): Promise<void> {

@@ -136,7 +136,7 @@ class MidiLoadTestPlatform extends TestPlatformFacade {
     }
 
     public override createWorkerRenderer(): IScoreRenderer {
-        this.workerRenderer = new DeferredTestRenderer(this.engine.settings, this.log);
+        this.workerRenderer = new DeferredTestRenderer(this.api.settings, this.log);
         return this.workerRenderer;
     }
 

@@ -7,13 +7,7 @@ import { describe, expect, it } from 'vitest';
  * The modules of the engine layer: the engine, its hosted view models and the platform facades.
  */
 function engineModules(): string[] {
-    const modules = [
-        'AlphaTabEngine.ts',
-        'AlphaTabState.ts',
-        'ScrollHandlers.ts',
-        'SourceApplier.ts',
-        'platform/IPlatformFacade.ts'
-    ];
+    const modules = ['AlphaTabState.ts', 'ScrollHandlers.ts', 'SourceApplier.ts', 'platform/IPlatformFacade.ts'];
     for (const file of fs.readdirSync('src/platform/hosted')) {
         if (file.endsWith('.ts')) {
             modules.push(`platform/hosted/${file}`);
@@ -29,10 +23,9 @@ function engineModules(): string[] {
 }
 
 /**
- * The API object and the legacy view types (the shim layer) the engine layer must not reach.
+ * The legacy view types and the shim layer, which the engine layer must not reach.
  */
 const forbidden: string[] = [
-    'AlphaTabApiBase.ts',
     'CursorHandler.ts',
     'platform/IUiFacade.ts',
     'platform/IContainer.ts',
@@ -43,6 +36,12 @@ const forbidden: string[] = [
     'platform/javascript/HtmlElementContainer.ts',
     'platform/javascript/JQueryAlphaTab.ts'
 ];
+
+/**
+ * The API object, where the engine layer and the legacy members meet: the engine layer may reference it, the walk
+ * does not follow its imports.
+ */
+const meetingPoint = 'AlphaTabApiBase.ts';
 
 function isForbidden(module: string): boolean {
     return forbidden.includes(module) || module.startsWith('platform/shim/');
@@ -91,7 +90,7 @@ describe('EngineDependencyRuleTests', () => {
                 chains.set(imported, importedChain);
                 if (isForbidden(imported)) {
                     violations.push(importedChain.join(' -> '));
-                } else {
+                } else if (imported !== meetingPoint) {
                     queue.push(imported);
                 }
             }

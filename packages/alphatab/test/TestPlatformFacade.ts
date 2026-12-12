@@ -1,4 +1,4 @@
-import type { AlphaTabEngine } from '@coderline/alphatab/AlphaTabEngine';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { EventEmitter, type IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Score } from '@coderline/alphatab/model/Score';
@@ -37,7 +37,7 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
     public readonly retentionBudget: number = 0;
     /** The number of images created from render results. */
     public imagesCreated: number = 0;
-    /** The number of times another host took the surface or the engine was destroyed. */
+    /** The number of times another host took the surface or the API object was destroyed. */
     public detachedCalls: number = 0;
 
     public get width(): number {
@@ -177,10 +177,10 @@ export class ManualDispatcher {
 
 /**
  * The platform services of the tests: no DOM, players and audio exporters synthesize in process
- * ({@link InProcessSynthOutputFactory}), and its {@link host} attaches when the engine starts.
+ * ({@link InProcessSynthOutputFactory}), and its {@link host} attaches when the API object is constructed.
  * @internal
  */
-export class TestPlatformFacade implements IPlatformFacade {
+export class TestPlatformFacade implements IPlatformFacade<unknown> {
     public readonly host: TestHost = new TestHost();
     /** Creates the synthesis workers of the players and exporters of this platform. */
     public readonly synthOutputs: InProcessSynthOutputFactory = new InProcessSynthOutputFactory();
@@ -199,19 +199,19 @@ export class TestPlatformFacade implements IPlatformFacade {
     public readonly uiThread: ManualDispatcher = new ManualDispatcher();
     /** Runs the deferred UI work when set; otherwise it runs on `setImmediate`. */
     public dispatcher: ManualDispatcher | null = null;
-    /** The number of times the engine asked for its initial source. */
+    /** The number of times the API object asked for its initial source. */
     public initialSourceCalls: number = 0;
     public initial: InitialSource | null = null;
 
-    private _engine: AlphaTabEngine | null = null;
+    private _api: AlphaTabApiBase<unknown> | null = null;
 
-    public get engine(): AlphaTabEngine {
-        return this._engine!;
+    public get api(): AlphaTabApiBase<unknown> {
+        return this._api!;
     }
 
-    public initialize(engine: AlphaTabEngine): void {
-        this._engine = engine;
-        this.host.attach(engine.surface);
+    public initialize(api: AlphaTabApiBase<unknown>): void {
+        this._api = api;
+        this.host.attach(api.surface);
     }
 
     public destroy(): void {}
@@ -230,12 +230,12 @@ export class TestPlatformFacade implements IPlatformFacade {
         if (createCustomPlayer) {
             return createCustomPlayer();
         }
-        return SynthPlayerFactory.createPlayer(this.synthOutputs, this.engine.settings);
+        return SynthPlayerFactory.createPlayer(this.synthOutputs, this.api.settings);
     }
 
     public createBackingTrackPlayer(): IAlphaSynth | null {
         const output = this.backingTrackOutput;
-        return output ? SynthPlayerFactory.createExternalPlayer(this.synthOutputs, output, this.engine.settings) : null;
+        return output ? SynthPlayerFactory.createExternalPlayer(this.synthOutputs, output, this.api.settings) : null;
     }
 
     public createExternalMediaPlayer(): IAlphaSynth | null {
@@ -246,7 +246,7 @@ export class TestPlatformFacade implements IPlatformFacade {
         return SynthPlayerFactory.createExternalPlayer(
             this.synthOutputs,
             new ExternalMediaSynthOutput(),
-            this.engine.settings
+            this.api.settings
         );
     }
 
@@ -257,11 +257,11 @@ export class TestPlatformFacade implements IPlatformFacade {
         }
         if (data instanceof ArrayBuffer) {
             const byteArray: Uint8Array = new Uint8Array(data as ArrayBuffer);
-            success(ScoreLoader.loadScoreFromBytes(byteArray, this.engine.settings));
+            success(ScoreLoader.loadScoreFromBytes(byteArray, this.api.settings));
             return true;
         }
         if (data instanceof Uint8Array) {
-            success(ScoreLoader.loadScoreFromBytes(data, this.engine.settings));
+            success(ScoreLoader.loadScoreFromBytes(data, this.api.settings));
             return true;
         }
         if (typeof data === 'string') {
@@ -277,7 +277,7 @@ export class TestPlatformFacade implements IPlatformFacade {
     }
 
     public loadSoundFont(data: unknown, append: boolean): boolean {
-        const player = this.engine.player;
+        const player = this.api.player;
         if (!player) {
             return false;
         }
@@ -296,7 +296,7 @@ export class TestPlatformFacade implements IPlatformFacade {
                     player.loadSoundFont(x, append);
                 })
                 .catch(e => {
-                    this.engine.onError(e);
+                    this.api.onError(e);
                 });
             return true;
         }

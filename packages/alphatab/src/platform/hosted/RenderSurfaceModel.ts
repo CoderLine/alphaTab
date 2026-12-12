@@ -104,7 +104,7 @@ export class RenderPlaceholder {
 }
 
 /**
- * The rendered partials of an engine, as hosts display them.
+ * The rendered partials of an API object, as hosts display them.
  * @remarks
  * Placeholders are kept per layout index: a later layout reuses them, and a shown image stays until its
  * replacement arrives. Bounds and sizes are stored in alphaTab units and read in port units (`coordinateScale`).

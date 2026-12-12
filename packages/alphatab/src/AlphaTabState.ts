@@ -1,4 +1,4 @@
-import type { AlphaTabEngine } from '@coderline/alphatab/AlphaTabEngine';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { EventEmitterOfT, type IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { PlayerState } from '@coderline/alphatab/synth/PlayerState';
@@ -33,10 +33,10 @@ export enum AlphaTabStateProperty {
 }
 
 /**
- * The observable state of an alphaTab engine, for data binding in UI frameworks: the loaded score, the player state
- * and position, the readiness for playback and the latest error.
+ * The observable state of an alphaTab API object, for data binding in UI frameworks: the loaded score, the player
+ * state and position, the readiness for playback and the latest error.
  * @remarks
- * The values follow the events of the engine. The engine creates its state before anyone else can subscribe to its
+ * The values follow the events of the API object, which creates its state before anyone else can subscribe to its
  * events, so the handlers of an app read the state of the event they handle. Everything not covered here is
  * available on the API object.
  * @since 1.10.0
@@ -61,36 +61,36 @@ export class AlphaTabState {
     }
 
     /**
-     * Creates the state of `engine` and subscribes it to the events of the engine. Called before anything else
+     * Creates the state of `api` and subscribes it to the events of the API object. Called before anything else
      * subscribes to them.
      * @internal
      */
-    public static create(engine: AlphaTabEngine): AlphaTabState {
-        const state = new AlphaTabState(engine.score, engine.playerState, engine.isReadyForPlayback);
-        engine.scoreLoaded.on(score => {
+    public static create<TSettings>(api: AlphaTabApiBase<TSettings>): AlphaTabState {
+        const state = new AlphaTabState(api.score, api.playerState, api.isReadyForPlayback);
+        api.scoreLoaded.on(score => {
             state._setScore(score);
             state._setError(null);
         });
-        engine.playerStateChanged.on(e => {
+        api.playerStateChanged.on(e => {
             state._setPlayerState(e.state);
         });
-        engine.playerPositionChanged.on(e => {
+        api.playerPositionChanged.on(e => {
             state._setPosition(e);
         });
-        engine.error.on(e => {
+        api.error.on(e => {
             state._setError(e);
         });
-        engine.midiLoad.on(_ => {
-            state._setReadyForPlayback(engine.isReadyForPlayback);
+        api.midiLoad.on(_ => {
+            state._setReadyForPlayback(api.isReadyForPlayback);
         });
-        engine.midiLoaded.on(_ => {
-            state._setReadyForPlayback(engine.isReadyForPlayback);
+        api.midiLoaded.on(_ => {
+            state._setReadyForPlayback(api.isReadyForPlayback);
         });
-        engine.soundFontLoaded.on(() => {
-            state._setReadyForPlayback(engine.isReadyForPlayback);
+        api.soundFontLoaded.on(() => {
+            state._setReadyForPlayback(api.isReadyForPlayback);
         });
-        engine.playerReady.on(() => {
-            state._setReadyForPlayback(engine.isReadyForPlayback);
+        api.playerReady.on(() => {
+            state._setReadyForPlayback(api.isReadyForPlayback);
         });
         return state;
     }
@@ -117,7 +117,7 @@ export class AlphaTabState {
     }
 
     /**
-     * The latest playback position the player reported, starting with its position when the engine was created.
+     * The latest playback position the player reported, starting with its position when the API object was created.
      * It changes many times per second while playing.
      */
     public get position(): PositionChangedEventArgs | null {

@@ -293,7 +293,7 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
             Logger.trace('AlphaSynth', `Soundfont downloading: ${e.loaded}/${e.total} bytes`);
             const args = new ProgressEventArgs(e.loaded, e.total);
             (this.soundFontLoad as EventEmitterOfT<ProgressEventArgs>).trigger(args);
-            this.engine.platform.triggerEvent('soundFontLoad', args);
+            this.platform.triggerEvent('soundFontLoad', args);
         };
         request.send();
     }

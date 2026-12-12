@@ -48,17 +48,17 @@ describe('AlphaTabApiLoadSupersessionTests', () => {
         f.facade.loads[0].success(f.score('First'));
         expect(f.api.score!.title).toBe('Second');
         expect(f.scoresLoaded).toBe(1);
-        expect(f.api.engine.isLoadPending).toBe(false);
+        expect(f.api.isLoadPending).toBe(false);
         f.api.destroy();
     });
 
     it('rendering-another-score-supersedes-a-pending-load', () => {
         const f = new SupersessionFixture();
         f.api.load('deferred:late');
-        expect(f.api.engine.isLoadPending).toBe(true);
+        expect(f.api.isLoadPending).toBe(true);
         const other = f.score('Other');
         f.api.renderTracks([other.tracks[1]]);
-        expect(f.api.engine.isLoadPending).toBe(false);
+        expect(f.api.isLoadPending).toBe(false);
 
         f.facade.loads[0].success(f.score('Late'));
         expect(f.api.score).toBe(other);
@@ -74,7 +74,7 @@ describe('AlphaTabApiLoadSupersessionTests', () => {
         f.api.renderScore(displayed);
         f.api.load('deferred:late', [1]);
         f.api.renderScore(displayed, [1]);
-        expect(f.api.engine.isLoadPending).toBe(true);
+        expect(f.api.isLoadPending).toBe(true);
         expect(f.api.tracks[0].index).toBe(1);
 
         f.facade.loads[0].success(f.score('Late'));
@@ -98,7 +98,7 @@ describe('AlphaTabApiLoadSupersessionTests', () => {
         const f = new SupersessionFixture();
         f.api.load('deferred:pending');
         expect(f.api.load('unsupported')).toBe(false);
-        expect(f.api.engine.isLoadPending).toBe(true);
+        expect(f.api.isLoadPending).toBe(true);
 
         f.facade.loads[0].success(f.score('Pending'));
         expect(f.api.score!.title).toBe('Pending');
@@ -112,7 +112,7 @@ describe('AlphaTabApiLoadSupersessionTests', () => {
         const score = f.score('Score');
         expect(f.api.load(score)).toBe(true);
         expect(f.api.score).toBe(score);
-        expect(f.api.engine.isLoadPending).toBe(false);
+        expect(f.api.isLoadPending).toBe(false);
 
         f.facade.loads[0].success(f.score('Late'));
         expect(f.api.score).toBe(score);
@@ -125,12 +125,12 @@ describe('AlphaTabApiLoadSupersessionTests', () => {
         f.api.load('deferred:current');
         f.facade.loads[0].error(new Error('stale'));
         expect(f.errors.length).toBe(0);
-        expect(f.api.engine.isLoadPending).toBe(true);
+        expect(f.api.isLoadPending).toBe(true);
 
         f.facade.loads[1].error(new Error('current'));
         expect(f.errors.length).toBe(1);
         expect(f.errors[0].message).toBe('current');
-        expect(f.api.engine.isLoadPending).toBe(false);
+        expect(f.api.isLoadPending).toBe(false);
         f.api.destroy();
     });
 
@@ -138,7 +138,7 @@ describe('AlphaTabApiLoadSupersessionTests', () => {
         const f = new SupersessionFixture();
         f.api.load('deferred:late');
         f.api.destroy();
-        expect(f.api.engine.isLoadPending).toBe(false);
+        expect(f.api.isLoadPending).toBe(false);
 
         f.facade.loads[0].success(f.score('Late'));
         expect(f.api.score).toBe(null);

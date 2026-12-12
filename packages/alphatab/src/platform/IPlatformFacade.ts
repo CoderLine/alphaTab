@@ -1,4 +1,4 @@
-import type { AlphaTabEngine } from '@coderline/alphatab/AlphaTabEngine';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { AlphaTabSource } from '@coderline/alphatab/AlphaTabSource';
 import type { IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -8,7 +8,7 @@ import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 
 /**
- * The score a platform displays on its own once the engine is first visible, such as the `core.file` or
+ * The score a platform displays on its own once the API object is first visible, such as the `core.file` or
  * `core.tex` content of the web.
  * @internal
  */
@@ -27,16 +27,17 @@ export class InitialSource {
 }
 
 /**
- * The services an engine needs from its platform: workers, players, loading, UI-thread dispatch and timing.
- * The view is not part of it: hosts attach to `engine.surface`.
+ * The services the API object needs from its platform: workers, players, loading, UI-thread dispatch and timing.
+ * The view is not part of it: hosts attach to `api.surface`.
+ * @param <TSettings> The settings type of the API object.
  * @internal
  */
-export interface IPlatformFacade {
+export interface IPlatformFacade<TSettings> {
     /**
-     * Called once by the engine while it starts, before its first resize: platforms subscribe to the engine here
-     * and hosts created with the platform attach to the surface.
+     * Called once by the API object while it is constructed, before its first resize: platforms subscribe to the
+     * API object here and hosts created with the platform attach to its surface.
      */
-    initialize(engine: AlphaTabEngine): void;
+    initialize(api: AlphaTabApiBase<TSettings>): void;
 
     destroy(): void;
 
@@ -45,17 +46,17 @@ export interface IPlatformFacade {
     createWorkerRenderer(): IScoreRenderer;
 
     /**
-     * The player of `PlayerMode.EnabledSynthesizer`; the engine applies its switches and volumes after creation.
+     * The player of `PlayerMode.EnabledSynthesizer`; the API object applies its switches and volumes after creation.
      */
     createWorkerPlayer(): IAlphaSynth | null;
 
     /**
-     * The player of the backing-track modes, which the engine keeps when the mode changes between them.
+     * The player of the backing-track modes, which the API object keeps when the mode changes between them.
      */
     createBackingTrackPlayer(): IAlphaSynth | null;
 
     /**
-     * The player of the external-media modes, which the engine keeps when the mode changes between them.
+     * The player of the external-media modes, which the API object keeps when the mode changes between them.
      */
     createExternalMediaPlayer(): IAlphaSynth | null;
 
@@ -124,8 +125,8 @@ export interface IPlatformFacade {
     initialSource(): InitialSource | null;
 
     /**
-     * Raises an engine event on the platform side (the web: DOM and jQuery events on the root element).
-     * @param nativeEvent The platform input event the engine event originates from, if any.
+     * Raises an event of the API object on the platform side (the web: DOM and jQuery events on the root element).
+     * @param nativeEvent The platform input event the event originates from, if any.
      */
     triggerEvent(name: string, details: unknown, nativeEvent?: unknown): void;
 }

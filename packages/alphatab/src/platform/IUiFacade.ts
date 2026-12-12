@@ -15,7 +15,7 @@ import type { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 export interface IUiFacade<TSettings> {
     /**
      * Gets the root UI element that holds the whole alphaTab control.
-     * @deprecated Use `AlphaTabApiBase.container`.
+     * @deprecated The same object as `AlphaTabApiBase.container`; both will be removed in 2.0.
      */
     readonly rootContainer: IContainer;
 

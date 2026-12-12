@@ -2,13 +2,13 @@ import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 
 /**
- * The defaults the alphaTab controls apply to the engines they create.
+ * The defaults the alphaTab controls apply to the API objects they create.
  * @since 1.10.0
  * @public
  */
 export class ControlDefaults {
     /**
-     * The settings of an engine a control creates when none are given: the player in
+     * The settings of an API object a control creates when none are given: the player in
      * {@link PlayerMode.EnabledAutomatic}, with cursors, seek by click and playback range selection (reset by a
      * click) enabled.
      */

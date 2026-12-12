@@ -12,8 +12,8 @@ import type { PlatformBindingBase } from '@coderline/alphatab/platform/shim/Plat
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
 /**
- * A container of the legacy view members without an element of its own: it reads and writes the surface of the
- * engine. Members without a meaning for it do nothing.
+ * A container of the legacy view members without an element of its own: it reads and writes the surface of the API
+ * object. Members without a meaning for it do nothing.
  * @internal
  */
 export class SurfaceContainer implements IContainer {
@@ -29,7 +29,7 @@ export class SurfaceContainer implements IContainer {
     }
 
     protected get surface(): AlphaTabSurface {
-        return this.binding.engine.surface;
+        return this.binding.surface;
     }
 
     public get width(): number {
@@ -179,7 +179,7 @@ export enum CursorModelContainerKind {
 }
 
 /**
- * A cursor container of {@link Cursors} for custom cursor handlers, writing the cursor model of the engine.
+ * A cursor container of {@link Cursors} for custom cursor handlers, writing the cursor model of the surface.
  * @internal
  */
 export class CursorModelContainer extends SurfaceContainer {
@@ -288,7 +288,7 @@ export class SurfaceMouseEventArgs implements IMouseEventArgs {
     public getX(relativeTo: IContainer): number {
         const x = this.pointer.x;
         if (this._binding.isRootContainer(relativeTo)) {
-            const surface = this._binding.engine.surface;
+            const surface = this._binding.surface;
             return x + surface.contentLeft - surface.scrollLeft;
         }
         return x;
@@ -297,7 +297,7 @@ export class SurfaceMouseEventArgs implements IMouseEventArgs {
     public getY(relativeTo: IContainer): number {
         const y = this.pointer.y;
         if (this._binding.isRootContainer(relativeTo)) {
-            const surface = this._binding.engine.surface;
+            const surface = this._binding.surface;
             return y + surface.contentTop - surface.scrollTop;
         }
         return y;
@@ -373,7 +373,7 @@ export class SurfaceVisibleEmitter implements IEventEmitter {
     public on(value: () => void): () => void {
         const wait = new SurfaceVisibleWait(value);
         this._waits.push(wait);
-        wait.cancel = this._binding.engine.surface.whenVisible(() => {
+        wait.cancel = this._binding.surface.whenVisible(() => {
             this._waits = this._waits.filter(w => w !== wait);
             value();
         });

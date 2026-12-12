@@ -63,8 +63,8 @@ describe('AlphaTabApiScrollAxisTests', () => {
         const bounds = targetBeatBounds(api).realBounds;
         const x = bounds.x + bounds.w / 2;
         const y = bounds.y + bounds.h / 2;
-        api.engine.surface.pointerDown(x, y);
-        api.engine.surface.pointerUp(x, y);
+        api.surface.pointerDown(x, y);
+        api.surface.pointerUp(x, y);
 
         // the cursor is placed in an invoke queued by the click
         const cursorPlaced = Promise.withResolvers<boolean>();
@@ -202,13 +202,13 @@ describe('AlphaTabApiScrollAxisTests', () => {
 
     /** The scrollable width beyond the score, from the content size of the surface. */
     function overflowX(api: AlphaTabApiBase<unknown>): number {
-        const model = api.engine.surface.renderSurface;
+        const model = api.surface.renderSurface;
         return model.contentWidth - Math.ceil(model.totalWidth);
     }
 
     /** The scrollable height beyond the score, from the content size of the surface. */
     function overflowY(api: AlphaTabApiBase<unknown>): number {
-        const model = api.engine.surface.renderSurface;
+        const model = api.surface.renderSurface;
         return model.contentHeight - Math.ceil(model.totalHeight);
     }
 

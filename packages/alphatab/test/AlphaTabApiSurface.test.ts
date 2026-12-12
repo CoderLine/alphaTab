@@ -245,7 +245,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         const platform = new ManualRendererPlatform();
         const api = TestUiFacade.createTestApi(platform, workerSettings());
         const renderer = platform.renderer;
-        const model = api.engine.surface.renderSurface;
+        const model = api.surface.renderSurface;
 
         renderer.startLayout();
         renderer.layout('a', 1, 0);
@@ -276,7 +276,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         const platform = new ManualRendererPlatform();
         const api = TestUiFacade.createTestApi(platform, workerSettings());
         const renderer = platform.renderer;
-        const model = api.engine.surface.renderSurface;
+        const model = api.surface.renderSurface;
         const log: string[] = [];
         api.renderStarted.on(() => log.push('renderStarted'));
         api.renderFinished.on(() => log.push(`renderFinished:${model.count}`));
@@ -333,7 +333,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         api.customCursorHandler = handler;
 
         await click(api, platform, beatInSystem(api, 3));
-        const cursors = api.engine.surface.cursors;
+        const cursors = api.surface.cursors;
         const bar = cursors.barCursor!;
         const beat = cursors.beatCursor!;
         const values = [bar.x, bar.y, bar.w, bar.h, beat.x, beat.y, beat.w, beat.h, cursors.beatCursorTargetX];
@@ -348,19 +348,18 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(await cursorsWith(new NonAnimatingCursorHandler())).toEqual(builtIn);
     });
 
-    it('creates-the-legacy-view-objects-only-when-used', async () => {
+    it('creates-the-legacy-view-objects-other-than-the-api-fields-only-when-used', async () => {
         const platform = new TestPlatformFacade();
         platform.host.width = 600;
         const facade = new CountingUiFacade(platform);
         const api = new AlphaTabApiBase<unknown>(facade, cursorSettings());
         await renderScore(api, platform);
         await click(api, platform, beatInSystem(api, 1));
-        expect(facade.created).toEqual([]);
+        expect(facade.created).toEqual(['root', 'canvas']);
         expect(facade.mouseEventArgsCreated).toBe(0);
 
         expect(api.container.width).toBe(600);
-        expect(api.canvasElement.width).toBe(api.engine.surface.renderSurface.totalWidth);
-        expect(facade.created).toEqual(['root', 'canvas']);
+        expect(api.canvasElement.width).toBe(api.surface.renderSurface.totalWidth);
 
         const positions: number[] = [];
         const unsubscribe = api.canvasElement.mouseDown.on(e => {
@@ -382,7 +381,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         api.destroy();
     });
 
-    it('loads-the-initial-source-of-the-platform-through-the-engine-once-visible', async () => {
+    it('loads-the-initial-source-of-the-platform-once-visible', async () => {
         const platform = new DeferredLoadPlatformFacade();
         platform.host.isVisible = false;
         platform.initial = new InitialSource(AlphaTabSource.url('deferred:initial'), [1]);
@@ -394,10 +393,10 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(platform.initialSourceCalls).toBe(1);
         expect(platform.loads.length).toBe(1);
         expect(platform.loads[0].data).toBe('deferred:initial');
-        expect(api.engine.isLoadPending).toBe(true);
+        expect(api.isLoadPending).toBe(true);
 
         platform.loads[0].success(ScoreLoader.loadAlphaTex('\\track "A" C4 \\track "B" D4', api.settings));
-        expect(api.engine.isLoadPending).toBe(false);
+        expect(api.isLoadPending).toBe(false);
         expect(api.tracks.length).toBe(1);
         expect(api.tracks[0].index).toBe(1);
 

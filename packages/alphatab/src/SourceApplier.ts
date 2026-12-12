@@ -1,21 +1,22 @@
-import type { AlphaTabEngine } from '@coderline/alphatab/AlphaTabEngine';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { AlphaTabSource } from '@coderline/alphatab/AlphaTabSource';
 import { TrackSelection } from '@coderline/alphatab/TrackSelection';
 
 /**
- * Applies the source and the track selection of a control to an engine: a new source loads, a change of the tracks
- * only renders the displayed score again (also one the app loaded through the engine), and an unchanged combination
- * does nothing. `null` keeps the displayed score and the source applied last, so passing that source again later
- * loads nothing.
+ * Applies the source and the track selection of a control to an API object: a new source loads, a change of the
+ * tracks only renders the displayed score again (also one the app loaded through the API object), and an unchanged
+ * combination does nothing. `null` keeps the displayed score and the source applied last, so passing that source
+ * again later loads nothing.
  * @remarks
- * The calls of one UI turn apply together once the engine runs its deferred UI work: the tracks of the last call
+ * The calls of one UI turn apply together once the platform runs its deferred UI work: the tracks of the last call
  * and the last source other than `null`. A load renders the tracks applied last once it completes, as long as no
- * other request superseded it. Errors reach the error event of the engine.
+ * other request superseded it. Errors reach the error event of the API object.
+ * @param <TSettings> The settings type of the API object.
  * @internal
  */
-export class SourceApplier {
-    private readonly _engine: AlphaTabEngine;
+export class SourceApplier<TSettings> {
+    private readonly _api: AlphaTabApiBase<TSettings>;
     private _hasApplied: boolean = false;
     private _source: AlphaTabSource | null = null;
     private _tracks: TrackSelection = TrackSelection.first;
@@ -24,8 +25,8 @@ export class SourceApplier {
     private _isApplyPending: boolean = false;
     private _sourceLoadGeneration: number = -1;
 
-    public constructor(engine: AlphaTabEngine) {
-        this._engine = engine;
+    public constructor(api: AlphaTabApiBase<TSettings>) {
+        this._api = api;
     }
 
     /**
@@ -51,7 +52,7 @@ export class SourceApplier {
             return;
         }
         this._isApplyPending = true;
-        this._engine.platform.beginInvoke(() => {
+        this._api.platform.beginInvoke(() => {
             this._applyPending();
         });
     }
@@ -77,24 +78,24 @@ export class SourceApplier {
             return;
         }
 
-        const score = this._engine.score;
+        const score = this._api.score;
         if (tracksChanged && score && !this._isOwnLoadPending()) {
-            this._engine.renderScore(score, tracks.resolve(score));
+            this._api.renderScore(score, tracks.resolve(score));
         }
     }
 
     private _isOwnLoadPending(): boolean {
-        return this._engine.isLoadPending && this._engine.loadGeneration === this._sourceLoadGeneration;
+        return this._api.isLoadPending && this._api.loadGeneration === this._sourceLoadGeneration;
     }
 
     private _load(source: AlphaTabSource): void {
-        const accepted = this._engine.loadSource(source, score => this._tracks.resolve(score));
+        const accepted = this._api.loadSource(source, score => this._tracks.resolve(score));
         if (!accepted) {
-            this._engine.onError(
+            this._api.onError(
                 new AlphaTabError(AlphaTabErrorType.General, `The source ${source.toString()} is not supported here.`)
             );
-        } else if (this._engine.isLoadPending) {
-            this._sourceLoadGeneration = this._engine.loadGeneration;
+        } else if (this._api.isLoadPending) {
+            this._sourceLoadGeneration = this._api.loadGeneration;
         }
     }
 }

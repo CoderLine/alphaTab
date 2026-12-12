@@ -1,7 +1,7 @@
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
 /**
- * The playback cursors and the playback range selection of an engine, as hosts draw them.
+ * The playback cursors and the playback range selection of an API object, as hosts draw them.
  * @remarks
  * Values are stored in alphaTab units and read in port units (`coordinateScale`). The beat cursor moves linearly
  * from {@link beatCursorStartX} to {@link beatCursorTargetX} over {@link beatCursorTransitionDuration} milliseconds,
@@ -49,7 +49,7 @@ export class CursorModel {
     }
 
     /**
-     * Whether the engine shows cursors.
+     * Whether the API object shows cursors.
      */
     public get isVisible(): boolean {
         return this._isVisible;
