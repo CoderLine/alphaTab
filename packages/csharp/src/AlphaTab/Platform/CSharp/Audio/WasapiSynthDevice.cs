@@ -21,11 +21,11 @@ namespace AlphaTab
     /// buffer is the ring's output latency, so reported positions follow the audible audio. Without a
     /// selected device it follows the system default: when the user picks another default playback
     /// device, the output moves there. When the selected device disappears, the output falls back to
-    /// the default device. The Avalonia and MAUI controls play through it on Windows; <see cref="Open"/>
+    /// the default device. The Avalonia control plays through it on Windows; <see cref="Open"/>
     /// gives it to <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/>.
     ///
     /// Available in the .NET 10 build of <c>AlphaTab</c>. It plays through NAudio 3, which the package
-    /// does not bring in: apps without the Avalonia or MAUI package reference <c>NAudio.Wasapi</c> 3.
+    /// does not bring in: apps without the Avalonia package reference <c>NAudio.Wasapi</c> 3.
     /// </remarks>
     [SupportedOSPlatform("windows")]
     public sealed class WasapiSynthDevice : ISynthAudioDevice

@@ -1,12 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-    <!-- An app hosting the MSTest tests of the platform heads in-process, through Microsoft.Testing.Platform.
-         Android: TestInstrumentation runs them on the device
+    <!-- An app hosting the MSTest tests of the Android head in-process, through Microsoft.Testing.Platform:
+         TestInstrumentation runs them on the device
          (adb shell am instrument -w net.alphatab.maui.devicetests/net.alphatab.maui.devicetests.TestInstrumentation),
-         results in logcat. Windows (built on Windows only): the unpackaged app runs them when started with
-         run-tests <results directory> in an interactive session and writes a TRX report there. -->
+         results in logcat. -->
     <PropertyGroup>
-        <TargetFrameworks>net11.0-android</TargetFrameworks>
-        <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+        <TargetFramework>net11.0-android</TargetFramework>
         <OutputType>Exe</OutputType>
         <UseMaui>true</UseMaui>
         <SingleProject>true</SingleProject>
@@ -15,12 +13,7 @@
         <ApplicationId>net.alphatab.maui.devicetests</ApplicationId>
         <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
         <ApplicationVersion>1</ApplicationVersion>
-        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
-        <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
-        <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
-        <WindowsPackageType Condition="'$(WindowsPackageType)' == ''">None</WindowsPackageType>
-        <RuntimeIdentifier Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">win-x64</RuntimeIdentifier>
-        <WindowsAppSDKSelfContained Condition="'$(WindowsPackageType)' == 'None'">true</WindowsAppSDKSelfContained>
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
         <IsTestProject>false</IsTestProject>
@@ -39,9 +32,8 @@
 
     <ItemGroup>
         <MauiIcon Include="Resources\AppIcon\appicon.svg" />
-        <!-- Windows places app package files at their link path, Android at their logical name -->
-        <MauiAsset Include="..\..\..\alphatab\test-data\guitarpro5\canon.gp5" Link="canon.gp5" LogicalName="canon.gp5" />
-        <MauiAsset Include="..\..\..\alphatab\font\sonivox\sonivox.sf2" Link="sonivox.sf2" LogicalName="sonivox.sf2" Condition="'$(TargetPlatformIdentifier)' == 'android'" />
+        <MauiAsset Include="..\..\..\alphatab\test-data\guitarpro5\canon.gp5" LogicalName="canon.gp5" />
+        <MauiAsset Include="..\..\..\alphatab\font\sonivox\sonivox.sf2" LogicalName="sonivox.sf2" />
     </ItemGroup>
 
     <ItemGroup>
