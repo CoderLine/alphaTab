@@ -15,7 +15,7 @@ export class Json {
         product.append('\u0022');
 
         // 2.
-        for (const c of IOHelper.iterateCodepoints(text)) {
+        for (const c of IOHelper.toCodepoints(text)) {
             // 2a.
             if (Json._jsonSingleCharacterEscapeSequences.has(c)) {
                 // 2ai.

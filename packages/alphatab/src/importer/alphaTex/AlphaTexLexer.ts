@@ -55,7 +55,7 @@ export class AlphaTexLexer {
     public readonly lexerDiagnostics = new AlphaTexDiagnosticBag();
 
     public constructor(input: string) {
-        this._codepoints = [...IOHelper.iterateCodepoints(input)];
+        this._codepoints = IOHelper.toCodepoints(input);
         this._offset = 0;
         this._line = 1;
         this._col = 1;
