@@ -269,7 +269,7 @@ settings.Display.LayoutMode = LayoutMode.Horizontal;
 settings.Player.ScrollMode = ScrollMode.Continuous;
 ```
 
-The controls draw images of the Skia engine, the default; the WPF and WinForms controls also draw the images of the GDI+ engine (`"gdi"`). Every control rejects the SVG engine (`"svg"`): settings with it throw a `NotSupportedException` when a control or `CreateApi` gets them, and switching to it later through `UpdateSettings` reports an error through the `Error` event. The [Settings reference](/docs/reference/settings) documents every option.
+The controls draw images of the Skia engine, the default; the WPF and WinForms controls also draw the images of the GDI+ engine (`"gdi"`). No control draws the SVG engine (`"svg"`): with it, the first render of a layout reports an error through the `Error` event and `State.Error`, and the control shows nothing of that layout. The [Settings reference](/docs/reference/settings) documents every option.
 
 ## State and commands
 
