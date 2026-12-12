@@ -1,4 +1,5 @@
 import type { FontSizeDefinition } from '@coderline/alphatab/platform/_barrel';
+import type { WorkerFontFace } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 
@@ -22,8 +23,12 @@ export type IAlphaTabWorkerMessage =
           score: unknown;
           trackIndexes: number[] | null;
           fontSizes: Map<string, FontSizeDefinition>;
-          // web only: a WorkerFontData with the fonts the worker has not received yet
-          fonts?: unknown;
+          /**
+           * The font faces for measuring text which this worker has not received yet. The worker registers them
+           * before it renders the score; `undefined` if there are none.
+           * @target web
+           */
+          fonts?: WorkerFontFace[];
           renderHints: RenderHints | undefined;
       }
     // worker -> main

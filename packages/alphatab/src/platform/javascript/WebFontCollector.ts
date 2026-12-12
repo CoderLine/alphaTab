@@ -14,15 +14,6 @@ export interface WorkerFontFace {
 }
 
 /**
- * The font data sent to a rendering worker along with a score.
- * @target web
- * @internal
- */
-export interface WorkerFontData {
-    faces: WorkerFontFace[];
-}
-
-/**
  * A face to send. Its sources are tried in order: font data or URLs to fetch. Registered faces may also hold a
  * relative URL or a CSS `src` value, resolved when collecting.
  * @target web
@@ -198,10 +189,10 @@ export class WebFontCollector {
     }
 
     /**
-     * The collected data which is not in `sent` yet. Adds it to `sent`.
-     * @returns The data, or `null` if everything was sent already.
+     * The collected faces which are not in `sent` yet. Adds them to `sent`.
+     * @returns The faces, or `null` if all were sent already.
      */
-    public takeUnsent(sent: Set<object>): WorkerFontData | null {
+    public takeUnsent(sent: Set<object>): WorkerFontFace[] | null {
         const faces = this._faces.filter(f => !sent.has(f));
         if (faces.length === 0) {
             return null;
@@ -209,7 +200,7 @@ export class WebFontCollector {
         for (const face of faces) {
             sent.add(face);
         }
-        return { faces };
+        return faces;
     }
 
     private async _collectFamily(family: string, normalized: string, pageFaces: FontFace[]): Promise<WorkerFontFace[]> {

@@ -149,7 +149,7 @@ describe('WebFontCollectorTests', () => {
         ]);
         const sent = new Set<object>();
         const data = collector.takeUnsent(sent)!;
-        expect(data.faces.map(f => [f.family, f.descriptors, decode(f.source)])).toEqual([
+        expect(data.map(f => [f.family, f.descriptors, decode(f.source)])).toEqual([
             [
                 'Detected Font',
                 { style: 'normal', weight: 'normal', stretch: 'normal', unicodeRange: 'U+0-10FFFF' },
@@ -167,7 +167,7 @@ describe('WebFontCollectorTests', () => {
             ]
         ]);
         expect(collector.takeUnsent(sent)).toBeNull();
-        expect(collector.takeUnsent(new Set<object>())!.faces.length).toBe(3);
+        expect(collector.takeUnsent(new Set<object>())!.length).toBe(3);
     });
 
     it('tries-the-next-url-when-a-file-does-not-load', async () => {
@@ -186,7 +186,7 @@ describe('WebFontCollectorTests', () => {
             'https://example.com/css/missing.eot',
             'https://example.com/css/good.woff'
         ]);
-        expect(collector.takeUnsent(new Set<object>())!.faces.map(f => decode(f.source))).toEqual([
+        expect(collector.takeUnsent(new Set<object>())!.map(f => decode(f.source))).toEqual([
             'https://example.com/css/good.woff'
         ]);
     });
@@ -207,10 +207,10 @@ describe('WebFontCollectorTests', () => {
 
         expect(fetched).toEqual([]);
         const data = collector.takeUnsent(new Set<object>())!;
-        expect(data.faces.length).toBe(1);
-        expect(data.faces[0].family).toBe('Registered Font');
-        expect(data.faces[0].descriptors).toEqual({ weight: 'bold' });
-        expect(Array.from(new Uint8Array(data.faces[0].source))).toEqual([2, 3, 4]);
+        expect(data.length).toBe(1);
+        expect(data[0].family).toBe('Registered Font');
+        expect(data[0].descriptors).toEqual({ weight: 'bold' });
+        expect(Array.from(new Uint8Array(data[0].source))).toEqual([2, 3, 4]);
     });
 
     it('fetches-registered-urls-against-the-page', async () => {
@@ -227,7 +227,7 @@ describe('WebFontCollectorTests', () => {
             'https://example.com/brand-italic.woff2',
             'https://example.com/page/fonts/brand.woff2'
         ]);
-        expect(collector.takeUnsent(new Set<object>())!.faces.length).toBe(2);
+        expect(collector.takeUnsent(new Set<object>())!.length).toBe(2);
     });
 
     it('skips-system-fonts-without-page-faces', async () => {
@@ -260,6 +260,6 @@ describe('WebFontCollectorTests', () => {
         await collector.collect(['Large Font']);
 
         expect(fetched.length).toBe(3);
-        expect(collector.takeUnsent(new Set<object>())!.faces.map(f => f.descriptors.weight)).toEqual(['400', '500']);
+        expect(collector.takeUnsent(new Set<object>())!.map(f => f.descriptors.weight)).toEqual(['400', '500']);
     });
 });

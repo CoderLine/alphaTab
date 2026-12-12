@@ -219,11 +219,8 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
             this._sentScores.set(scoreId, score);
         }
         const unwrapped = score == null ? null : Environment.prepareForPostMessage(score);
-        let fonts: unknown = null;
         /*@target web*/
-        fonts = this.fontCollector?.takeUnsent(this._sentFontData) ?? null;
-        /*@target web*/
-        if (this._postBinaryScore(scoreId, unwrapped, trackIndexes, fonts, renderHints)) {
+        if (this._postBinaryScore(scoreId, unwrapped, trackIndexes, renderHints)) {
             return;
         }
         this._worker.postMessage({
@@ -232,13 +229,13 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
             score: unwrapped == null ? null : JsonConverter.scoreToJsObject(unwrapped),
             trackIndexes: Environment.prepareForPostMessage(trackIndexes),
             fontSizes: FontSizes.fontSizeLookupTables,
-            fonts,
             renderHints
         });
     }
 
     /**
-     * Posts a score as one transferred MessagePack buffer; a null score is left to the caller.
+     * Posts a score as one transferred MessagePack buffer, along with the font faces this worker has not received
+     * yet; a null score is left to the caller, the fonts then wait for the next score.
      * The font data is copied, the worker of another renderer might still need it.
      * @target web
      */
@@ -246,7 +243,6 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
         scoreId: number,
         score: Score | null,
         trackIndexes: number[] | null,
-        fonts: unknown,
         renderHints: RenderHints | undefined
     ): boolean {
         if (!score) {
@@ -261,9 +257,9 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
                 score: data,
                 trackIndexes: Environment.prepareForPostMessage(trackIndexes),
                 fontSizes: FontSizes.fontSizeLookupTables,
-                fonts,
+                fonts: this.fontCollector?.takeUnsent(this._sentFontData) ?? undefined,
                 renderHints
-            },
+            } satisfies IAlphaTabWorkerMessage,
             [data.buffer]
         );
         return true;

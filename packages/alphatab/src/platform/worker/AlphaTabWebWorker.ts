@@ -5,7 +5,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
-import type { WorkerFontData } from '@coderline/alphatab/platform/javascript/WebFontCollector';
+import type { WorkerFontFace } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { type FontSizeDefinition, FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import type {
@@ -176,7 +176,7 @@ export class AlphaTabWebWorker {
      * @returns The pending registration, or `null` if nothing is pending.
      * @target web
      */
-    private _registerFonts(fonts: unknown): Promise<void> | null {
+    private _registerFonts(fonts: WorkerFontFace[]): Promise<void> | null {
         const fontSet = (Environment.globalThis as { fonts?: FontFaceSet }).fonts;
         if (this._canRegisterFonts === null) {
             this._canRegisterFonts =
@@ -189,9 +189,8 @@ export class AlphaTabWebWorker {
             return null;
         }
 
-        const data = fonts as WorkerFontData;
         const loads: Promise<FontFace>[] = [];
-        for (const face of data.faces) {
+        for (const face of fonts) {
             try {
                 const fontFace = new FontFace(face.family, face.source, face.descriptors as FontFaceDescriptors);
                 fontSet!.add(fontFace);
