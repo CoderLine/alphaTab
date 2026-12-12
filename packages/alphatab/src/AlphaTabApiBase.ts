@@ -1086,8 +1086,10 @@ export class AlphaTabApiBase<TSettings> {
      * The one pending wait of {@link triggerResize} for the surface to become visible.
      */
     private readonly _resizeOnceVisible: () => void = () => {
-        Logger.debug('Rendering', 'AlphaTab container became visible, doing autosizing');
-        this.triggerResize();
+        if (this.surface.rootWidth !== this._renderer.width) {
+            Logger.debug('Rendering', 'AlphaTab container became visible, doing autosizing');
+            this.triggerResize();
+        }
     };
 
     /**
