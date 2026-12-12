@@ -309,25 +309,6 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
-    public void SvgEngineIsRejected()
-    {
-        var settings = TestSettings();
-        settings.Core.Engine = "svg";
-        var error = Assert.ThrowsExactly<NotSupportedException>(() => new AlphaTabApi(settings));
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
-
-        var view = View();
-        Assert.ThrowsExactly<NotSupportedException>(() => view.Settings = settings);
-
-        var api = Engine();
-        var errors = new List<Exception>();
-        api.Error.On(e => errors.Add(e));
-        api.UpdateSettings(s => s.Core.Engine = "svg");
-        Assert.AreEqual(1, errors.Count);
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
-    }
-
-    [TestMethod]
     public void TheStateOfAnEngineIsTheStateOfItsViews()
     {
         var api = Engine();

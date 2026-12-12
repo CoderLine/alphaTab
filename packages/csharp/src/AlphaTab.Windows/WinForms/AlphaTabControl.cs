@@ -243,8 +243,6 @@ namespace AlphaTab.WinForms
         /// settings, use <c>Api.UpdateSettings(s => …)</c>.
         /// </summary>
         /// <remarks>With an engine set through <see cref="Api"/>, these are the settings of that engine.</remarks>
-        /// <exception cref="NotSupportedException">The settings select the SVG engine, which the control
-        /// cannot draw.</exception>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Settings Settings
@@ -257,7 +255,6 @@ namespace AlphaTab.WinForms
                     return;
                 }
 
-                ControlDefaults.RejectUnsupportedEngine(value);
                 _settings = value;
                 var api = _api;
                 if (api != null && !ReferenceEquals(api.Settings, value))
@@ -421,7 +418,6 @@ namespace AlphaTab.WinForms
         /// <param name="settings">The settings of the engine, e.g. from
         /// <see cref="ControlDefaults.CreateSettings"/>.</param>
         /// <exception cref="InvalidOperationException">Called on a thread that is no UI (STA) thread.</exception>
-        /// <exception cref="NotSupportedException">The settings select the SVG engine.</exception>
         /// <since>1.10.0</since>
         public static AlphaTabApiBase<AlphaTabControl> CreateApi(Settings settings)
         {

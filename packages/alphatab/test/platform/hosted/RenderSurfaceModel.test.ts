@@ -297,6 +297,33 @@ describe('RenderSurfaceModelTests', () => {
         expect(model.imageAt(0)).toBeNull();
     });
 
+    it('an-undrawable-result-is-reported-once-and-stops-the-requests-of-its-layout', () => {
+        const f = new SurfaceFixture(400, 150);
+        const model = f.surface.renderSurface;
+        let reports = 0;
+        model.cannotDraw = () => {
+            reports++;
+        };
+        f.images.canDraw = false;
+        f.addColumn();
+        f.attach(2);
+        f.fill('a');
+        f.fill('b');
+        expect(reports).toBe(1);
+        expect(model.imageAt(0)).toBeNull();
+        expect(model.stateAt(0)).toBe(RenderPlaceholderState.LayoutDone);
+
+        f.scrollTo(0, 380);
+        f.scrollTo(0, 0);
+        expect(f.requested.join(',')).toBe('a,b');
+
+        model.beginLayout(1);
+        f.add('a', 0, 0);
+        expect(f.requested.join(',')).toBe('a,b,a');
+        f.fill('a');
+        expect(reports).toBe(2);
+    });
+
     it('lazy-loading-off-accepts-every-result-and-releases-nothing', () => {
         const f = new SurfaceFixture(400, 150);
         const model = f.surface.renderSurface;

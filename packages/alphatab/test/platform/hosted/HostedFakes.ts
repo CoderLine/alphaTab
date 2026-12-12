@@ -26,6 +26,7 @@ export class FakeImageAdapter implements IRenderImageAdapter {
     public created: string[] = [];
     public released: string[] = [];
     public retentionBudget: number = 0;
+    public canDraw: boolean = true;
 
     public constructor(name: string, log: string[]) {
         this._name = name;
@@ -35,7 +36,7 @@ export class FakeImageAdapter implements IRenderImageAdapter {
     public create(result: RenderFinishedEventArgs): unknown | null {
         const raw = result.renderResult as string;
         this.created.push(raw);
-        return `image-${raw}`;
+        return this.canDraw ? `image-${raw}` : null;
     }
 
     public release(image: unknown): void {

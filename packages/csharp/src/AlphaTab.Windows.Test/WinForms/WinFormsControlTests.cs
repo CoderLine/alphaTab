@@ -310,23 +310,26 @@ public class WinFormsControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
-    public void SvgEngineIsRejected()
+    public void SvgEngineReportsOneError()
     {
-        var settings = new Settings();
+        var settings = ControlDefaults.CreateSettings();
         settings.Core.Engine = "svg";
-        var error = Assert.ThrowsExactly<NotSupportedException>(() => AlphaTabControl.CreateApi(settings));
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
-
-        var control = new AlphaTabControl();
-        Show(control);
-        Assert.ThrowsExactly<NotSupportedException>(() => control.Settings = settings);
-
-        var errors = new List<Exception>();
-        control.Api.Error.On(e => errors.Add(e));
-        control.Api.UpdateSettings(s => s.Core.Engine = "svg");
-        Ui.PumpFormsFor(50);
-        Assert.AreEqual(1, errors.Count);
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
+        var api = AlphaTabControl.CreateApi(settings);
+        try
+        {
+            var errors = new List<Exception>();
+            api.Error.On(e => errors.Add(e));
+            Show(new AlphaTabControl { Api = api, Source = AlphaTabSource.Tex(TestScores.Tex) });
+            Ui.PumpForms(() => errors.Count > 0, "the error of the SVG engine");
+            Ui.PumpFormsFor(200);
+            Assert.AreEqual(1, errors.Count);
+            StringAssert.Contains(errors[0].Message, "\"svg\"");
+            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds.Count);
+        }
+        finally
+        {
+            api.Destroy();
+        }
     }
 
     [STATestMethod]

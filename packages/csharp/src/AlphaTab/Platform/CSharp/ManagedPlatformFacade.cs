@@ -46,31 +46,11 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
     /// <summary>Applies the source and the track selection of the controls displaying the API object.</summary>
     internal SourceApplier<TSettings> Sources { get; private set; } = null!;
 
-    /// <summary>
-    /// Whether the hosts of the API object draw images only, as every alphaTab control does: the API object then
-    /// rejects the SVG engine on creation and reports a later switch to it through the <c>Error</c> event.
-    /// </summary>
-    internal virtual bool DrawsImagesOnly => false;
-
     /// <summary>The scheduler reading and parsing URI and asset loads; replaced by tests.</summary>
     internal TaskScheduler LoadScheduler { get; set; } = TaskScheduler.Default;
 
-    /// <exception cref="NotSupportedException"><see cref="DrawsImagesOnly"/> is set and the settings select the
-    /// SVG engine.</exception>
     public virtual void Initialize(AlphaTabApiBase<TSettings> api)
     {
-        if (DrawsImagesOnly)
-        {
-            ControlDefaults.RejectUnsupportedEngine(api.Settings);
-            api.SettingsUpdated.On(() =>
-            {
-                if (!ControlDefaults.IsSupportedEngine(api.Settings))
-                {
-                    api.OnError(new AlphaTabError(AlphaTabErrorType.General, ControlDefaults.SvgEngineMessage));
-                }
-            });
-        }
-
         Api = api;
         Sources = new SourceApplier<TSettings>(api);
         api.State.BindPlayer(api);

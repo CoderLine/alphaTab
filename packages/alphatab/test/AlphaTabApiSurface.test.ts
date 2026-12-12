@@ -315,6 +315,33 @@ describe('AlphaTabApiSurfaceTests', () => {
         api.destroy();
     });
 
+    it('reports-an-engine-the-host-cannot-draw-once-per-layout', () => {
+        const platform = new ManualRendererPlatform();
+        platform.host.canDraw = false;
+        const api = TestUiFacade.createTestApi(platform, workerSettings());
+        const renderer = platform.renderer;
+        const model = api.surface.renderSurface;
+        const errors: Error[] = [];
+        api.error.on(e => {
+            errors.push(e);
+        });
+
+        renderer.startLayout();
+        renderer.layout('a', 1, 0);
+        renderer.layout('b', 1, 200);
+        renderer.finishLayout(1);
+        renderer.rendered('a', 1, 0);
+        renderer.rendered('b', 1, 200);
+        expect(errors.length).toBe(1);
+        expect(errors[0].message).toContain('"svg"');
+
+        model.setVisible('a', false);
+        model.setVisible('a', true);
+        expect(renderer.requested).toEqual(['a', 'b']);
+
+        api.destroy();
+    });
+
     it('applies-results-from-another-thread-in-order-on-the-ui-thread', () => {
         const platform = new ManualRendererPlatform();
         const api = TestUiFacade.createTestApi(platform, workerSettings());

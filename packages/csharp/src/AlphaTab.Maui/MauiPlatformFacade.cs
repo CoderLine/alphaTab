@@ -21,8 +21,6 @@ internal sealed partial class MauiPlatformFacade : ManagedPlatformFacade<Setting
     {
     }
 
-    internal override bool DrawsImagesOnly => true;
-
     internal bool IsDestroyed { get; private set; }
 
     public bool HandleAudioFocus

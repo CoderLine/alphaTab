@@ -39,6 +39,8 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
     public renderScale: number = 1;
     /** The number of images created from render results. */
     public imagesCreated: number = 0;
+    /** Whether the host draws the render results; otherwise `create` returns `null` for them. */
+    public canDraw: boolean = true;
     /** The number of times another host took the surface or the API object was destroyed. */
     public detachedCalls: number = 0;
 
@@ -138,6 +140,9 @@ export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
     public stopScrolling(): void {}
 
     public create(result: RenderFinishedEventArgs): unknown | null {
+        if (!this.canDraw) {
+            return null;
+        }
         this.imagesCreated++;
         return result;
     }

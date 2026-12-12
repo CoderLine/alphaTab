@@ -410,6 +410,14 @@ export class AlphaTabApiBase<TSettings> {
         );
         surface.requestRenderResult = resultId => this._renderer.renderResult(resultId);
         surface.renderSurface.lazyLoading = this.settings.core.enableLazyLoading;
+        surface.renderSurface.cannotDraw = () => {
+            this.onError(
+                new AlphaTabError(
+                    AlphaTabErrorType.General,
+                    `The host cannot draw the results of the render engine "${this.settings.core.engine}" (core.engine), so nothing is shown. Use an engine the host draws, e.g. "skia" in the native controls.`
+                )
+            );
+        };
 
         const surfaceChanged = platform.throttle(() => this._onSurfaceChanged(), platform.resizeThrottle);
         surface.rootResized.on(surfaceChanged);

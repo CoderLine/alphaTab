@@ -213,6 +213,24 @@ class AlphaTabScrollSurfaceTest {
         assertFalse("the view no longer shows the surface", view.canScrollVertically(1))
     }
 
+    @Test
+    fun anEngineTheViewCannotDrawReportsOneError() {
+        val errors = ArrayList<Throwable>()
+        api.error.on { errors.add(it) }
+        api.tex(tex)
+        val view = show(800, 600, AndroidImageAdapter)
+        assertEquals(1, errors.size)
+        assertTrue(errors[0].message!!.contains("\"$RASTER_ENGINE\""))
+
+        view.scrollTo(0, 2000)
+        idle()
+        view.scrollTo(0, 0)
+        idle()
+        idleThrottle()
+        assertEquals("visibility changes request nothing of the layout again", 1, errors.size)
+        assertEquals(0, shownImages())
+    }
+
     private companion object {
         const val RASTER_ENGINE = "svg-raster-test"
     }

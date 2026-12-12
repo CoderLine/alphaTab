@@ -143,11 +143,18 @@ export class RenderSurfaceModel {
     private _overflowX: number = 0;
     private _overflowY: number = 0;
     private _isDestroyed: boolean = false;
+    private _isUndrawable: boolean = false;
 
     /**
      * Asks for the image of the placeholder with the given result id.
      */
     public requestRender: (resultId: string) => void = (_resultId: string) => {};
+
+    /**
+     * Called when the image adapter cannot draw a result, e.g. SVG markup on a host drawing raster images, at most
+     * once per layout. Nothing more of that layout is requested.
+     */
+    public cannotDraw: () => void = () => {};
 
     /**
      * Whether placeholders are rendered only while visible (`core.enableLazyLoading`).
@@ -383,6 +390,7 @@ export class RenderSurfaceModel {
      */
     public beginLayout(sessionId: number): void {
         this._sessionId = sessionId;
+        this._isUndrawable = false;
         this._layoutCount = 0;
         this._resultIdToIndex.clear();
         this._masterBarToIndex.clear();
@@ -427,7 +435,8 @@ export class RenderSurfaceModel {
      * Takes the rendered image of a placeholder (`partialRenderFinished`). Results of other sessions, unknown
      * placeholders or an outdated render scale are discarded; an outdated scale is requested again while visible
      * (see {@link setRenderScale}).
-     * A result for a placeholder that is no longer visible is retained while the retention budget allows it.
+     * A result for a placeholder that is no longer visible is retained while the retention budget allows it. A result
+     * with content the adapter cannot draw is reported through {@link cannotDraw}.
      */
     public fill(result: RenderFinishedEventArgs, sessionId: number, renderScale: number): void {
         if (this._isDestroyed || sessionId !== this._sessionId || !this._resultIdToIndex.has(result.id)) {
@@ -449,6 +458,7 @@ export class RenderSurfaceModel {
             return;
         }
 
+        const hasContent = result.renderResult !== null && result.width > 0 && result.height > 0;
         const image = images.create(result);
         const previous = p.image;
         if (previous !== null) {
@@ -461,6 +471,10 @@ export class RenderSurfaceModel {
         if (image === null) {
             if (previous !== null) {
                 this._notify(RenderSurfaceChange.Released, index);
+            }
+            if (hasContent && !this._isUndrawable) {
+                this._isUndrawable = true;
+                this.cannotDraw();
             }
             return;
         }
@@ -582,7 +596,7 @@ export class RenderSurfaceModel {
             this._reapplyHighlights(index);
         }
         const isRescaleDeferred = this._isRescalePending && p.image !== null && p.imageResultId === p.resultId;
-        if (!this._isCurrent(p) && !p.isRequested && !isRescaleDeferred) {
+        if (!this._isCurrent(p) && !p.isRequested && !isRescaleDeferred && !this._isUndrawable) {
             p.isRequested = true;
             this.requestRender(p.resultId);
         }

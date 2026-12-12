@@ -141,16 +141,6 @@ internal sealed class SoundFontTestPlatform : ManagedPlatformFacade<Settings>
     }
 }
 
-/// <summary>The platform of hosts drawing images only, as every alphaTab control does.</summary>
-internal sealed class ImageHostPlatform : ManagedPlatformFacade<Settings>
-{
-    public ImageHostPlatform(Action<Action> post) : base(post)
-    {
-    }
-
-    internal override bool DrawsImagesOnly => true;
-}
-
 internal static class ManagedApi
 {
     public static AlphaTabApiBase<Settings> Create(ManagedPlatformFacade<Settings> platform, Settings settings)
@@ -171,8 +161,8 @@ internal static class ManagedApi
 }
 
 /// <summary>
-/// The .NET platform services: loading of the .NET source types, the read of URIs on the load scheduler, the
-/// rejection of the SVG engine by image hosts and the legacy scroll members through the UI facade.
+/// The .NET platform services: loading of the .NET source types, the read of URIs on the load scheduler and the
+/// legacy scroll members through the UI facade.
 /// </summary>
 [TestClass]
 public class ManagedPlatformFacadeTests
@@ -442,31 +432,6 @@ public class ManagedPlatformFacadeTests
         Idle();
         Assert.AreEqual(2, _errors.Count);
         Assert.AreEqual(0, _scoresLoaded);
-    }
-
-    [TestMethod]
-    public void HostsDrawingImagesRejectTheSvgEngine()
-    {
-        var error = Assert.ThrowsExactly<NotSupportedException>(() =>
-            ManagedApi.Create(new ImageHostPlatform(_loop.Post), ManagedApi.TestSettings()));
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
-
-        var settings = ManagedApi.TestSettings();
-        settings.Core.Engine = "skia";
-        var api = ManagedApi.Create(new ImageHostPlatform(_loop.Post), settings);
-        try
-        {
-            var errors = new List<Exception>();
-            api.Error.On(e => errors.Add(e));
-            api.UpdateSettings(s => s.Core.Engine = "SVG");
-            Idle();
-            Assert.AreEqual(1, errors.Count);
-            Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
-        }
-        finally
-        {
-            api.Destroy();
-        }
     }
 
     [TestMethod]

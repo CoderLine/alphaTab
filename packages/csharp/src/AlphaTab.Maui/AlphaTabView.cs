@@ -55,7 +55,6 @@ public class AlphaTabView : View, IAlphaTabView
     public static readonly BindableProperty SettingsProperty = BindableProperty.Create(nameof(Settings),
         typeof(Settings), typeof(AlphaTabView),
         validateValue: (_, v) => v != null,
-        propertyChanging: (_, _, n) => ControlDefaults.RejectUnsupportedEngine((Settings)n),
         propertyChanged: (b, _, n) => ((AlphaTabView)b).OnSettingsChanged((Settings)n),
         defaultValueCreator: _ => ControlDefaults.CreateSettings());
 

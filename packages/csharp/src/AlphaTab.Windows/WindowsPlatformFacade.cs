@@ -19,8 +19,6 @@ namespace AlphaTab
         {
         }
 
-        internal override bool DrawsImagesOnly => true;
-
         protected override Stream? OpenDefaultSoundFont()
         {
             return typeof(DirectSoundSynthDevice).Assembly.GetManifestResourceStream(

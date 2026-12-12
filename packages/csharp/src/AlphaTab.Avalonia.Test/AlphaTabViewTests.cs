@@ -166,25 +166,23 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
-    public void SvgEngineIsRejected()
+    public void SvgEngineReportsOneError()
     {
         HeadlessSession.Run(() =>
         {
-            var settings = new Settings();
+            var settings = SilentSettings();
             settings.Core.Engine = "svg";
-            var error = Assert.ThrowsExactly<NotSupportedException>(() => new AlphaTabApi(settings));
-            Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
-
-            var view = new AlphaTabView();
-            Assert.ThrowsExactly<NotSupportedException>(() => view.Settings = settings);
-
-            var api = new AlphaTabApi(SilentSettings());
+            var api = new AlphaTabApi(settings);
             var errors = new List<Exception>();
             api.Error.On(e => errors.Add(e));
-            api.UpdateSettings(s => s.Core.Engine = "svg");
-            HeadlessSession.PumpFor(50);
+            var view = new AlphaTabView { Api = api, Source = AlphaTabSource.Tex(ShortTex) };
+            var window = ShowWindow(view);
+            HeadlessSession.PumpUntil(() => errors.Count > 0, "the error of the SVG engine");
+            HeadlessSession.PumpFor(200);
             Assert.AreEqual(1, errors.Count);
-            Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
+            StringAssert.Contains(errors[0].Message, "\"svg\"");
+            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds.Count);
+            window.Close();
             api.Destroy();
         });
     }

@@ -6,7 +6,8 @@ import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/Rend
  */
 export interface IRenderImageAdapter {
     /**
-     * Creates the image for a rendered partial, or `null` when the host cannot draw this kind of result.
+     * Creates the image for a rendered partial, or `null` when the host cannot draw this kind of result. The API
+     * object reports a `null` for a result with content through its `error` event.
      * Takes ownership of `result.renderResult`: it is disposed here unless it becomes the image.
      */
     create(result: RenderFinishedEventArgs): unknown | null;
