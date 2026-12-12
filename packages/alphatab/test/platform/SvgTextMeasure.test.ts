@@ -159,22 +159,10 @@ describe('SvgTextMeasureTests', () => {
                 measureSvg(aliased, 'Hello World'),
                 measureSkia(new Font('Noto Sans', 20, FontStyle.Plain), 'Hello World')
             );
-
-            const measurer = new SkiaTextMeasurer();
-            try {
-                const result = new MeasuredText(0, 0);
-                expect(measurer.measureText('Hello', aliased, result)).toBe(true);
-                expect(measurer.measureText('Hello', new Font('alphaTab-test-brand', 20), result)).toBe(false);
-                expect(
-                    measurer.measureText('Hello', Font.withFamilyList(['alphaTab-test-brand', 'serif'], 20), result)
-                ).toBe(true);
-            } finally {
-                measurer.destroy();
-            }
         });
     });
 
-    it('measured-table-beats-best-effort', async () => {
+    it('built-in-engine-beats-measured-table', async () => {
         const family = 'alphaTab-test-svg-table';
         const count = 255 - FontSizes.ControlChars;
         const widths = new Uint8Array(count);
@@ -188,10 +176,8 @@ describe('SvgTextMeasureTests', () => {
         FontSizes.fontSizeLookupTables.set(family, new FontSizeDefinition(widths, ascents, descents, 7, 1));
         try {
             await withTextMeasurer(null, () => {
-                const size = measureSvg(new Font(family, FontSizes.measureSize, FontStyle.Plain), 'abcd');
-                expect(size.width).toBeCloseTo(4 * 5 * 1.07, 5);
-                expect(size.ascent).toBeCloseTo(7, 5);
-                expect(size.descent).toBeCloseTo(1, 5);
+                const font = new Font(family, FontSizes.measureSize, FontStyle.Plain);
+                expectSameMeasure(measureSvg(font, 'abcd'), measureSkia(font, 'abcd'));
             });
         } finally {
             FontSizes.fontSizeLookupTables.delete(family);
@@ -211,7 +197,7 @@ describe('SvgTextMeasureTests', () => {
 
                 font.size = 20;
                 const large = new MeasuredText(0, 0);
-                measurer.measureBestEffort('Hello', font, large);
+                expect(measurer.measureText('Hello', font, large)).toBe(true);
                 expect(large.width / small.width).toBeCloseTo(2, 1);
             } finally {
                 measurer.destroy();
@@ -226,11 +212,11 @@ describe('SvgTextMeasureTests', () => {
             try {
                 const font = new Font('Noto Sans', 10, FontStyle.Plain);
                 canvas.font = font;
-                const small = canvas.measureText('Hello');
+                const small = canvas.measureText('Hello').width;
                 font.size = 20;
                 canvas.font = font;
-                const large = canvas.measureText('Hello');
-                expect(large.width / small.width).toBeCloseTo(2, 1);
+                const large = canvas.measureText('Hello').width;
+                expect(large / small).toBeCloseTo(2, 1);
             } finally {
                 canvas.destroy();
             }

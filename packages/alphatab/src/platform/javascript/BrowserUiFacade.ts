@@ -178,7 +178,6 @@ export class BrowserUiFacade implements IUiFacade<unknown> {
         const collector = this._fontCollector;
         if (collector && !this._isFontCollectionStarted && this._areAllFontsLoaded()) {
             this._isFontCollectionStarted = true;
-            collector.calibrate(BrowserUiFacade._textFonts(this._api.settings.display.resources));
             this._runFontCollection(collector);
         }
         if (!this._isCanRenderSignaled && this.canRender) {

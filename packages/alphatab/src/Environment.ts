@@ -375,7 +375,8 @@ export class Environment {
     /**
      * A custom text measurer for the SVG render engine, which cannot measure text on its own.
      * When set, it is asked first for every text the SVG engine measures. If it returns `false`, alphaTab measures
-     * the text with the built-in text engines (a canvas in browsers, alphaSkia when enabled).
+     * the text with the first built-in text engine available (a canvas in browsers, else alphaSkia when enabled),
+     * or else with font size tables.
      * Other render engines measure with the engine they draw with and ignore it.
      * The SVG engine keeps the measurements of a text and font across renders and scores; assigning another
      * measurer drops them.

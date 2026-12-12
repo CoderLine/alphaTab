@@ -1,7 +1,5 @@
 /** @target web */
 import { Logger } from '@coderline/alphatab/Logger';
-import { type Font, FontParser } from '@coderline/alphatab/model/Font';
-import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCalibration';
 
 /**
  * One font file for the rendering worker. The worker registers it under the page's CSS family with the
@@ -16,23 +14,12 @@ export interface WorkerFontFace {
 }
 
 /**
- * The {@link FontCalibration.probeText} width the main thread measured for a {@link FontCalibration.key}.
- * @target web
- * @internal
- */
-export interface WorkerFontCalibration {
-    key: string;
-    width: number;
-}
-
-/**
  * The font data sent to a rendering worker along with a score.
  * @target web
  * @internal
  */
 export interface WorkerFontData {
     faces: WorkerFontFace[];
-    calibrations: WorkerFontCalibration[];
 }
 
 /**
@@ -157,8 +144,6 @@ export class WebFontCollector {
     private _rules: Promise<FontFaceRule[]> | null = null;
     private readonly _faces: WorkerFontFace[] = [];
     private _bytes: number = 0;
-    private readonly _calibrations: WorkerFontCalibration[] = [];
-    private readonly _calibratedKeys: Set<string> = new Set<string>();
 
     public constructor(document: Document) {
         this._document = document;
@@ -168,7 +153,7 @@ export class WebFontCollector {
     }
 
     /**
-     * Collects the faces of the given families; generic families are skipped. Resolves when done, never rejects.
+     * Collects the faces of the given families. Resolves when done, never rejects.
      * Of a family that is not registered, the faces the page has loaded are sent: the browser chose them for the
      * text fonts and the scripts the page displays. A family without loaded faces is a system font and skipped.
      * Must run once the text fonts are loaded.
@@ -187,7 +172,7 @@ export class WebFontCollector {
         const tasks: Promise<WorkerFontFace[]>[] = [];
         for (const family of families) {
             const normalized = WebFontCollector.normalizeFamily(family);
-            if (normalized.length > 0 && !seen.has(normalized) && !FontParser.isGenericFamily(normalized)) {
+            if (normalized.length > 0 && !seen.has(normalized)) {
                 seen.add(normalized);
                 tasks.push(
                     this._collectFamily(family, normalized, pageFaces).catch(e => {
@@ -213,37 +198,18 @@ export class WebFontCollector {
     }
 
     /**
-     * Measures the calibration widths of the given fonts. Must run once they are loaded.
-     */
-    public calibrate(fonts: Font[]): void {
-        const context = FontCalibration.createContext();
-        if (!context) {
-            return;
-        }
-        for (const font of fonts) {
-            const key = FontCalibration.keyOf(font);
-            if (!this._calibratedKeys.has(key)) {
-                this._calibratedKeys.add(key);
-                const width = FontCalibration.measureProbe(context, font.families, font.style, font.weight);
-                this._calibrations.push({ key, width });
-            }
-        }
-    }
-
-    /**
      * The collected data which is not in `sent` yet. Adds it to `sent`.
      * @returns The data, or `null` if everything was sent already.
      */
     public takeUnsent(sent: Set<object>): WorkerFontData | null {
         const faces = this._faces.filter(f => !sent.has(f));
-        const calibrations = this._calibrations.filter(c => !sent.has(c));
-        if (faces.length === 0 && calibrations.length === 0) {
+        if (faces.length === 0) {
             return null;
         }
-        for (const item of [...faces, ...calibrations]) {
-            sent.add(item);
+        for (const face of faces) {
+            sent.add(face);
         }
-        return { faces, calibrations };
+        return { faces };
     }
 
     private async _collectFamily(family: string, normalized: string, pageFaces: FontFace[]): Promise<WorkerFontFace[]> {

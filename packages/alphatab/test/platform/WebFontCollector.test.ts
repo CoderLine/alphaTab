@@ -149,7 +149,6 @@ describe('WebFontCollectorTests', () => {
         ]);
         const sent = new Set<object>();
         const data = collector.takeUnsent(sent)!;
-        expect(data.calibrations).toEqual([]);
         expect(data.faces.map(f => [f.family, f.descriptors, decode(f.source)])).toEqual([
             [
                 'Detected Font',

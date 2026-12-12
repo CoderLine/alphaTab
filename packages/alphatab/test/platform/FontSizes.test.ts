@@ -87,9 +87,6 @@ describe('FontSizesTests', () => {
         registerTable();
         FontSizes.fontSizeLookupTables.set(fallbackFamily, FontSizes.createFallbackDefinition());
         try {
-            expect(FontSizes.hasMeasuredTable([fallbackFamily])).toBe(false);
-            expect(FontSizes.hasMeasuredTable([fallbackFamily, family])).toBe(true);
-
             const size = new MeasuredText(0, 0);
             FontSizes.measureString(
                 'g',
@@ -104,12 +101,6 @@ describe('FontSizesTests', () => {
             FontSizes.fontSizeLookupTables.delete(family);
             FontSizes.fontSizeLookupTables.delete(fallbackFamily);
         }
-    });
-
-    it('measured-table-check-does-not-generate', () => {
-        const unknownFamily = 'alphaTab-test-font-sizes-unknown';
-        expect(FontSizes.hasMeasuredTable([unknownFamily])).toBe(false);
-        expect(FontSizes.fontSizeLookupTables.has(unknownFamily)).toBe(false);
     });
 
     it('measured-text-derives-ascent-descent-from-height', () => {

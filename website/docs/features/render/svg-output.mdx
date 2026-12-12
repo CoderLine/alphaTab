@@ -47,14 +47,13 @@ const api = new alphaTab.AlphaTabApi(container, {
 
 ## How SVG measures text {#text-measurement}
 
-The SVG engine writes text as `<text>` elements and leaves drawing the glyphs to whatever displays the SVG. To lay out the score, alphaTab still needs the size of every title, lyric syllable and chord name. Since 1.10 it asks real text engines in this order and takes the first one that can measure the font as it will be displayed:
+The SVG engine writes text as `<text>` elements and leaves drawing the glyphs to whatever displays the SVG. To lay out the score, alphaTab still needs the size of every title, lyric syllable and chord name. Since 1.10 it measures with real text engines in this order:
 
-1. Your own measurer in [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer), if you set one.
-2. A canvas in the browser. On the main thread, the browser that displays the SVG also measures it. In the background worker ([`core.useWorkers`](/docs/reference/settings/core/useworkers)), alphaTab hands the page's web-font files to the worker and uses its canvas only for fonts that measure a probe text exactly like the main thread. See [Web fonts and the SVG engine](custom-text-fonts#web-fonts-svg).
-3. alphaSkia, on .NET and Kotlin, and in Node.js once you call `Environment.enableAlphaSkia`. A font counts when alphaSkia knows one of its families by name. See [Text measurement in Node.js](nodejs-headless-rendering#text-measurement).
-4. Size tables that the browser's main thread measures once per font. They ignore kerning and estimate bold and italic text, so the worker uses them only for fonts its canvas could not confirm.
-
-When none of them accepts a font, the first available text engine measures it anyway with its default font, for example alphaSkia's default face. Without any text engine, alphaTab estimates a fixed width per character.
+1. Your own measurer in [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer), if you set one. It can return `false` to leave a font to alphaTab.
+2. The first text engine alphaTab ships with that is available:
+   - A canvas in the browser. On the main thread, the browser that displays the SVG also measures it. In the background worker ([`core.useWorkers`](/docs/reference/settings/core/useworkers)), alphaTab hands the page's web-font files to the worker and measures with the worker's canvas. See [Web fonts and the SVG engine](custom-text-fonts#web-fonts-svg).
+   - alphaSkia, on .NET and Kotlin, and in Node.js once you call `Environment.enableAlphaSkia`. For a font it does not know by name, it measures with its default face. See [Text measurement in Node.js](nodejs-headless-rendering#text-measurement).
+3. Size tables that the browser's main thread measures once per font. They ignore kerning and estimate bold and italic text. The worker uses them only in browsers without `OffscreenCanvas`, such as Safari before 16.4. Without any table, alphaTab estimates a fixed width per character.
 
 Each measurement is reused across resizes, re-renders and newly loaded files. alphaTab measures again once fonts are registered or loaded, or another `Environment.textMeasurer` is assigned.
 

@@ -118,8 +118,8 @@ export interface ICanvas {
 
     /**
      * Measures the given text in the current {@link font}.
-     * The result must not be modified: canvases may return the same instance for every measurement of a text in
-     * the same font, the canvases of alphaTab do.
+     * The returned object is only valid until the next `measureText` call on this canvas, and callers must not
+     * modify it: canvases may reuse it for the next measurement.
      */
     measureText(text: string): MeasuredText;
 

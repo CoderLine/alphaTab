@@ -4,8 +4,8 @@ import { Environment } from '@coderline/alphatab/Environment';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle } from '@coderline/alphatab/model/Font';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
-import type { IBuiltInTextMeasurer } from '@coderline/alphatab/platform/IBuiltInTextMeasurer';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
 import { MeasuredTextCache } from '@coderline/alphatab/platform/MeasuredTextCache';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
@@ -42,21 +42,22 @@ export abstract class SvgCanvas implements ICanvas {
     public settings!: Settings;
 
     /**
-     * The text engines alphaTab ships with which are available here, created on the first measurement.
+     * The first text engine alphaTab ships with which is available here, `null` if none is. Resolved on the first
+     * measurement which needs it.
      */
-    private _builtInMeasurers: IBuiltInTextMeasurer[] | null = null;
+    private _builtInMeasurer: ITextMeasurer | null = null;
+    private _isBuiltInMeasurerResolved: boolean = false;
+    private _skiaMeasurer: SkiaTextMeasurer | null = null;
 
     private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
+    private readonly _measured: MeasuredText = new MeasuredText(0, 0);
 
     public destroy() {
         this._measuredTexts.clear();
-        const measurers = this._builtInMeasurers;
-        if (measurers !== null) {
-            for (const measurer of measurers) {
-                measurer.destroy();
-            }
-            this._builtInMeasurers = null;
-        }
+        this._skiaMeasurer?.destroy();
+        this._skiaMeasurer = null;
+        this._builtInMeasurer = null;
+        this._isBuiltInMeasurerResolved = false;
     }
 
     public beginRender(width: number, height: number): void {
@@ -292,68 +293,50 @@ export abstract class SvgCanvas implements ICanvas {
     }
 
     /**
-     * Measures with the first text engine which can measure the font the way it is displayed: the
-     * {@link Environment.textMeasurer}, the built-in engines, or a font size table measured from the font.
-     * If none can, the first built-in engine measures with its fallback face, and without one the fallback
-     * font size definition applies.
+     * Measures with the {@link Environment.textMeasurer}, unless it hands the font back, else with the first
+     * built-in text engine available here, else with the font size tables.
      */
     public measureText(text: string): MeasuredText {
+        const result = this._measured;
         if (!text) {
-            return new MeasuredText(0, 0);
-        }
-        const font = this.font;
-        let result = this._measuredTexts.get(font, text);
-        if (result === undefined) {
-            result = this._measureUncached(text, font);
-            this._measuredTexts.set(font, text, result);
-        }
-        return result;
-    }
-
-    private _measureUncached(text: string, font: Font): MeasuredText {
-        const result = new MeasuredText(0, 0);
-        const custom = Environment.textMeasurer;
-        if (custom !== null && custom.measureText(text, font, result)) {
+            result.width = 0;
+            result.height = 0;
+            result.ascent = 0;
+            result.descent = 0;
             return result;
         }
-
-        const builtIn = this._getBuiltInMeasurers();
-        for (const measurer of builtIn) {
-            if (measurer.measureText(text, font, result)) {
-                return result;
-            }
+        const font = this.font;
+        const cached = this._measuredTexts.get(font, text);
+        if (cached !== undefined) {
+            return cached;
         }
-
-        if (!FontSizes.hasMeasuredTable(font.families) && builtIn.length > 0) {
-            builtIn[0].measureBestEffort(text, font, result);
-        } else {
-            FontSizes.measureString(text, font.families, font.size, font.style, font.weight, result);
-        }
+        this._measureUncached(text, font, result);
+        this._measuredTexts.set(font, text, result);
         return result;
     }
 
-    private _getBuiltInMeasurers(): IBuiltInTextMeasurer[] {
-        let measurers = this._builtInMeasurers;
-        if (measurers === null) {
-            measurers = [];
-            /*@target web*/
-            SvgCanvas._addCanvas2dMeasurer(measurers);
-            if (SkiaCanvas.isAvailable()) {
-                measurers.push(new SkiaTextMeasurer());
-            }
-            this._builtInMeasurers = measurers;
+    private _measureUncached(text: string, font: Font, result: MeasuredText): void {
+        const custom = Environment.textMeasurer;
+        if (custom !== null && custom.measureText(text, font, result)) {
+            return;
         }
-        return measurers;
+        const builtIn = this._getBuiltInMeasurer();
+        if (builtIn === null || !builtIn.measureText(text, font, result)) {
+            FontSizes.measureString(text, font.families, font.size, font.style, font.weight, result);
+        }
     }
 
-    /**
-     * @target web
-     */
-    private static _addCanvas2dMeasurer(measurers: IBuiltInTextMeasurer[]): void {
-        const canvas2d = Canvas2dTextMeasurer.create();
-        if (canvas2d !== null) {
-            measurers.push(canvas2d);
+    private _getBuiltInMeasurer(): ITextMeasurer | null {
+        if (!this._isBuiltInMeasurerResolved) {
+            this._isBuiltInMeasurerResolved = true;
+            /*@target web*/
+            this._builtInMeasurer = Canvas2dTextMeasurer.create();
+            if (this._builtInMeasurer === null && SkiaCanvas.isAvailable()) {
+                this._skiaMeasurer = new SkiaTextMeasurer();
+                this._builtInMeasurer = this._skiaMeasurer;
+            }
         }
+        return this._builtInMeasurer;
     }
 
     public abstract fillMusicFontSymbol(

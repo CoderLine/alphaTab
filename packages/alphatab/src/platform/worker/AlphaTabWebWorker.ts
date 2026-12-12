@@ -4,7 +4,7 @@ import { MapObjectReader } from '@coderline/alphatab/io/MapObjectReader';
 import { Logger } from '@coderline/alphatab/Logger';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
-import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCalibration';
+import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
 import type { WorkerFontData } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { type FontSizeDefinition, FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
@@ -171,7 +171,7 @@ export class AlphaTabWebWorker {
     }
 
     /**
-     * Adds the sent faces to the worker's fonts and records the calibration widths for the canvas text measurer.
+     * Adds the sent faces to the worker's fonts, which the canvas text measurer measures with.
      * Without `FontFace` support or a 2D `OffscreenCanvas` the data is ignored, the canvas cannot measure then.
      * @returns The pending registration, or `null` if nothing is pending.
      * @target web
@@ -183,7 +183,7 @@ export class AlphaTabWebWorker {
                 !!fontSet &&
                 typeof FontFace !== 'undefined' &&
                 typeof OffscreenCanvas !== 'undefined' &&
-                FontCalibration.createContext() !== null;
+                Canvas2dTextMeasurer.createContext() !== null;
         }
         if (!this._canRegisterFonts) {
             return null;
@@ -201,17 +201,12 @@ export class AlphaTabWebWorker {
             }
         }
 
-        const apply = () => {
-            for (const c of data.calibrations) {
-                FontCalibration.expectedWidths.set(c.key, c.width);
-            }
-            TextFontsVersion.increment();
-        };
         if (loads.length === 0) {
-            apply();
             return null;
         }
-        return Promise.allSettled(loads).then(apply);
+        return Promise.allSettled(loads).then(() => {
+            TextFontsVersion.increment();
+        });
     }
 
     private _deserializeScore(data: unknown): Score {

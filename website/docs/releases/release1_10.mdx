@@ -165,13 +165,13 @@ https://github.com/CoderLine/alphaTab/issues/2407
 
 The SVG engine measures titles, lyrics, chord names and every other text with a real text engine instead of size tables. Text gets the space it takes when displayed, with kerning and the real bold and italic faces.
 
-* Browsers: the SVG engine measures with a canvas, also in the background worker. alphaTab hands the files of the page's `@font-face` fonts to the worker and uses the worker's canvas for every font that measures there exactly as on the main thread. Fonts that alphaTab cannot read from the page, such as a `FontFace` created in JavaScript or a font blocked by a Content Security Policy, can be handed over with the new [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface). Details: [Web fonts and the SVG engine](/docs/features/render/custom-text-fonts#web-fonts-svg).
-* Node.js, .NET and Kotlin: with alphaSkia, the SVG engine measures text like the Skia engine, for every font alphaSkia knows by name. Details: [Text measurement in Node.js](/docs/features/render/nodejs-headless-rendering#text-measurement).
+* Browsers: the SVG engine measures with a canvas, also in the background worker. alphaTab hands the files of the page's `@font-face` fonts to the worker, whose canvas measures with them. Fonts that alphaTab cannot read from the page, such as a `FontFace` created in JavaScript or a font blocked by a Content Security Policy, can be handed over with the new [`Environment.registerFontFace`](/docs/reference/types/environment#registerfontface). Details: [Web fonts and the SVG engine](/docs/features/render/custom-text-fonts#web-fonts-svg).
+* Node.js, .NET and Kotlin: with alphaSkia, the SVG engine measures text like the Skia engine. Details: [Text measurement in Node.js](/docs/features/render/nodejs-headless-rendering#text-measurement).
 * The new [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer) plugs in your own text engine, for example a canvas package for Node.js.
 
-The size tables remain as the last resort. Details: [How SVG measures text](/docs/features/render/svg-output#text-measurement).
+The size tables remain as the last resort, for environments without a text engine and in the worker of browsers without `OffscreenCanvas`. Details: [How SVG measures text](/docs/features/render/svg-output#text-measurement).
 
-The SVG, HTML5 and Skia engines keep measured texts and reuse them across resizes, re-renders and newly loaded files, until fonts are registered or loaded or `Environment.textMeasurer` changes. alphaTab no longer keeps measurements on top of the canvas: a custom [`ICanvas`](/docs/reference/types/platform/icanvas) should cache costly measurements itself, and it may return the same `MeasuredText` for the same text and font, as alphaTab never modifies the result.
+The SVG, HTML5 and Skia engines keep measured texts and reuse them across resizes, re-renders and newly loaded files, until fonts are registered or loaded or `Environment.textMeasurer` changes. alphaTab no longer keeps measurements on top of the canvas: a custom [`ICanvas`](/docs/reference/types/platform/icanvas) should cache costly measurements itself. alphaTab never modifies the `MeasuredText` that `measureText` returns and reads it only until the next `measureText` call, so a canvas may reuse one object for all measurements.
 
 ### Player
 

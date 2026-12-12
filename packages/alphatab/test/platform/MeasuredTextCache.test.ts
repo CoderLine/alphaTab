@@ -112,9 +112,9 @@ describe('MeasuredTextCacheTests', () => {
 
     it('shares-entries-of-equal-fonts', () => {
         withSvgCanvas((canvas, measurer) => {
-            const first = canvas.measureText('12');
+            const width = canvas.measureText('12').width;
             canvas.font = new Font('Arial', 10, FontStyle.Plain);
-            expect(canvas.measureText('12')).toBe(first);
+            expect(canvas.measureText('12').width).toBe(width);
             expect(measurer.calls).toBe(1);
 
             canvas.font = new Font('Arial', 11, FontStyle.Plain);
@@ -127,11 +127,11 @@ describe('MeasuredTextCacheTests', () => {
 
     it('separates-a-font-changed-in-place', () => {
         withSvgCanvas((canvas, measurer) => {
-            const small = canvas.measureText('12');
+            const small = canvas.measureText('12').width;
             canvas.font.size = 20;
-            const large = canvas.measureText('12');
+            const large = canvas.measureText('12').width;
             expect(measurer.calls).toBe(2);
-            expect(large.width).toBeGreaterThan(small.width);
+            expect(large).toBeGreaterThan(small);
         });
     });
 
@@ -181,6 +181,20 @@ describe('MeasuredTextCacheTests', () => {
             canvas.measureText('12');
             expect(measurer.calls).toBe(2);
         });
+    });
+
+    it('owns-its-entries', () => {
+        const cache = new MeasuredTextCache();
+        const font = new Font('Arial', 10, FontStyle.Plain);
+        const measured = new MeasuredText(10, 5, 4, 1);
+        cache.set(font, '12', measured);
+        measured.width = 20;
+        const entry = cache.get(font, '12')!;
+        expect(entry).not.toBe(measured);
+        expect(entry.width).toBe(10);
+        expect(entry.height).toBe(5);
+        expect(entry.ascent).toBe(4);
+        expect(entry.descent).toBe(1);
     });
 
     it('drops-entries-on-a-new-fonts-version', () => {

@@ -34,6 +34,7 @@ export class SkiaCanvas implements ICanvas {
      * @target web
      * @delegated csharp
      * @delegated kotlin
+     * @internal
      */
     public static alphaSkia: AlphaSkiaModule;
 
@@ -55,21 +56,6 @@ export class SkiaCanvas implements ICanvas {
      */
     public static isAvailable(): boolean {
         return SkiaCanvas.alphaSkia !== undefined;
-    }
-
-    /**
-     * Whether alphaSkia finds a typeface of the given family, rather than falling back to another face.
-     * @target web
-     * @partial
-     */
-    public static resolvesFamily(family: string, isBold: boolean, isItalic: boolean): boolean {
-        const typeface = SkiaCanvas.alphaSkia.AlphaSkiaTypeface.create(family, isBold, isItalic);
-        if (!typeface) {
-            return false;
-        }
-        const resolved = typeface.familyName;
-        typeface[Symbol.dispose]();
-        return resolved.toLowerCase() === family.toLowerCase();
     }
 
     public static initializeMusicFont(musicFont: alphaSkia.AlphaSkiaTypeface) {
@@ -106,6 +92,7 @@ export class SkiaCanvas implements ICanvas {
     >();
     private readonly _measurer: SkiaTextMeasurer;
     private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
+    private readonly _measured: MeasuredText = new MeasuredText(0, 0);
     private _font: Font = new Font('Arial', 10, FontStyle.Plain);
     private _musicTextStyle: alphaSkia.AlphaSkiaTextStyle | null = null;
 
@@ -310,12 +297,13 @@ export class SkiaCanvas implements ICanvas {
 
     public measureText(text: string): MeasuredText {
         const font = this._font;
-        let result = this._measuredTexts.get(font, text);
-        if (result === undefined) {
-            result = new MeasuredText(0, 0);
-            this._measurer.measureBestEffort(text, font, result);
-            this._measuredTexts.set(font, text, result);
+        const cached = this._measuredTexts.get(font, text);
+        if (cached !== undefined) {
+            return cached;
         }
+        const result = this._measured;
+        this._measurer.measureText(text, font, result);
+        this._measuredTexts.set(font, text, result);
         return result;
     }
 

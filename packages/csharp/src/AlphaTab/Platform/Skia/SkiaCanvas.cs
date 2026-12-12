@@ -26,11 +26,4 @@ internal partial class SkiaCanvas
     {
         return true;
     }
-
-    internal static bool ResolvesFamily(string family, bool isBold, bool isItalic)
-    {
-        using var typeface = AlphaSkiaTypeface.Create(family, isBold ? 700 : 400, isItalic);
-        return typeface != null &&
-               string.Equals(typeface.FamilyName, family, System.StringComparison.OrdinalIgnoreCase);
-    }
 }

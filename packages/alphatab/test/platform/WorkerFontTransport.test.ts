@@ -9,7 +9,6 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
-import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCalibration';
 import { WebFontCollector, type WorkerFontData } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
@@ -116,7 +115,6 @@ describe('WorkerFontTransportTests', () => {
             }
         }
 
-        const key = FontCalibration.key(['Gate Font'], 0, 0);
         const fontsVersion = TextFontsVersion.current;
         const previousLogLevel = Logger.logLevel;
         vi.stubGlobal('fonts', { add: (f: unknown) => added.push(f) });
@@ -138,8 +136,7 @@ describe('WorkerFontTransportTests', () => {
             send({ cmd: 'alphaTab.initialize', settings: JsonConverter.settingsToJsObject(settings) });
             send({ cmd: 'alphaTab.setWidth', width: 800 });
             const fonts: WorkerFontData = {
-                faces: [{ family: 'Gate Font', source: new ArrayBuffer(4), descriptors: { weight: 'bold' } }],
-                calibrations: [{ key, width: 42 }]
+                faces: [{ family: 'Gate Font', source: new ArrayBuffer(4), descriptors: { weight: 'bold' } }]
             };
             send({
                 cmd: 'alphaTab.renderScore',
@@ -154,14 +151,13 @@ describe('WorkerFontTransportTests', () => {
 
             expect(added.length).toBe(1);
             expect(received.length).toBe(0);
-            expect(FontCalibration.expectedWidths.has(key)).toBe(false);
+            expect(TextFontsVersion.current).toBe(fontsVersion);
 
             finishLoad();
             await vi.waitFor(() => {
                 expect(received.some(m => m.cmd === 'alphaTab.resizeRenderFinished')).toBe(true);
             });
 
-            expect(FontCalibration.expectedWidths.get(key)).toBe(42);
             expect(TextFontsVersion.current).toBe(fontsVersion + 1);
             const renderFinished = received.findIndex(m => m.cmd === 'alphaTab.renderFinished');
             const resizeFinished = received.findIndex(m => m.cmd === 'alphaTab.resizeRenderFinished');
@@ -175,7 +171,6 @@ describe('WorkerFontTransportTests', () => {
             expect(received.length).toBeGreaterThan(count);
         } finally {
             vi.unstubAllGlobals();
-            FontCalibration.expectedWidths.delete(key);
             Logger.logLevel = previousLogLevel;
         }
     });

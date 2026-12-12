@@ -1,6 +1,6 @@
 import { Environment } from '@coderline/alphatab/Environment';
 import { type Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
-import type { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
+import { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
 import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 
@@ -51,6 +51,9 @@ export class MeasuredTextCache {
         return this._textsOf(font).get(text);
     }
 
+    /**
+     * Stores a copy of the measurement, the cache owns its entries.
+     */
     public set(font: Font, text: string, measured: MeasuredText): void {
         if (this._count >= MeasuredTextCache.maxEntries) {
             this.clear();
@@ -59,7 +62,7 @@ export class MeasuredTextCache {
         if (!texts.has(text)) {
             this._count++;
         }
-        texts.set(text, measured);
+        texts.set(text, new MeasuredText(measured.width, measured.height, measured.ascent, measured.descent));
     }
 
     private _textsOf(font: Font): Map<string, MeasuredText> {

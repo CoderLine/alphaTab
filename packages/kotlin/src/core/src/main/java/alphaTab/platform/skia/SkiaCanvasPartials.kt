@@ -12,10 +12,5 @@ internal class SkiaCanvasPartials {
         fun isAvailable(): Boolean {
             return alphaTab.alphaSkia.AlphaSkiaPlatform.isNativeLibLoaded()
         }
-
-        fun resolvesFamily(family: String, isBold: Boolean, isItalic: Boolean): Boolean {
-            val typeface = AlphaSkiaTypeface.create(family, isBold, isItalic) ?: return false
-            return typeface.use { it.familyName.equals(family, ignoreCase = true) }
-        }
     }
 }

@@ -151,14 +151,6 @@ export class FontSizes {
         return false;
     }
 
-    /**
-     * Whether a table measured from a font, rather than the fallback definition, is stored for one of the families.
-     * Does not generate tables.
-     */
-    public static hasMeasuredTable(families: string[]): boolean {
-        return FontSizes._findMeasuredTable(families) !== null;
-    }
-
     private static _findMeasuredTable(families: string[]): FontSizeDefinition | null {
         for (const family of families) {
             const data = FontSizes.fontSizeLookupTables.get(family);

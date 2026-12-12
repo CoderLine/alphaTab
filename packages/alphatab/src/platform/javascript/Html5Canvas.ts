@@ -4,7 +4,6 @@ import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
-import { FontCalibration } from '@coderline/alphatab/platform/javascript/FontCalibration';
 import { MeasuredTextCache } from '@coderline/alphatab/platform/MeasuredTextCache';
 import type { Settings } from '@coderline/alphatab/Settings';
 
@@ -14,8 +13,9 @@ import type { Settings } from '@coderline/alphatab/Settings';
  * @internal
  */
 export class Html5Canvas implements ICanvas {
-    private readonly _measurer: Canvas2dTextMeasurer = new Canvas2dTextMeasurer(FontCalibration.createContext()!);
+    private readonly _measurer: Canvas2dTextMeasurer = Canvas2dTextMeasurer.create()!;
     private readonly _measuredTexts: MeasuredTextCache = new MeasuredTextCache();
+    private readonly _measured: MeasuredText = new MeasuredText(0, 0);
     private _canvas: HTMLCanvasElement | null = null;
     private _context!: CanvasRenderingContext2D;
     private _color: Color = new Color(0, 0, 0, 0xff);
@@ -27,7 +27,6 @@ export class Html5Canvas implements ICanvas {
 
     public destroy() {
         this._measuredTexts.clear();
-        this._measurer.destroy();
     }
 
     public onRenderFinished(): unknown {
@@ -51,7 +50,7 @@ export class Html5Canvas implements ICanvas {
         this._canvas.style.height = `${height}px`;
         this._context = this._canvas.getContext('2d')!;
         this._context.textBaseline = 'hanging';
-        // kerns like the measuring context of FontCalibration.createContext
+        // kerns like the measuring context of Canvas2dTextMeasurer.createContext
         this._context.fontKerning = 'normal';
         this._context.scale(Environment.highDpiFactor * scale, Environment.highDpiFactor * scale);
         this._context.lineWidth = this._lineWidth;
@@ -254,12 +253,13 @@ export class Html5Canvas implements ICanvas {
 
     public measureText(text: string): MeasuredText {
         const font = this._font;
-        let result = this._measuredTexts.get(font, text);
-        if (result === undefined) {
-            result = new MeasuredText(0, 0);
-            this._measurer.measureBestEffort(text, font, result);
-            this._measuredTexts.set(font, text, result);
+        const cached = this._measuredTexts.get(font, text);
+        if (cached !== undefined) {
+            return cached;
         }
+        const result = this._measured;
+        this._measurer.measureText(text, font, result);
+        this._measuredTexts.set(font, text, result);
         return result;
     }
 

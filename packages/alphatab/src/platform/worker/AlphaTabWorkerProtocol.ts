@@ -22,7 +22,7 @@ export type IAlphaTabWorkerMessage =
           score: unknown;
           trackIndexes: number[] | null;
           fontSizes: Map<string, FontSizeDefinition>;
-          // web only: a WorkerFontData with the fonts and calibrations the worker has not received yet
+          // web only: a WorkerFontData with the fonts the worker has not received yet
           fonts?: unknown;
           renderHints: RenderHints | undefined;
       }

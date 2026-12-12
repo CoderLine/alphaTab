@@ -1,24 +1,20 @@
 import type * as alphaSkia from '@coderline/alphaskia';
-import { type Font, FontParser, FontWeight } from '@coderline/alphatab/model/Font';
-import type { IBuiltInTextMeasurer } from '@coderline/alphatab/platform/IBuiltInTextMeasurer';
+import { type Font, FontWeight } from '@coderline/alphatab/model/Font';
 import type { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
+import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
-import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 
 /**
- * Measures text with alphaSkia.
- * A font counts as measurable if alphaSkia finds a typeface for one of its families.
+ * Measures text with alphaSkia. Families alphaSkia does not find are measured with the face it falls back to.
  * @internal
  */
-export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
+export class SkiaTextMeasurer implements ITextMeasurer {
     private readonly _canvas: alphaSkia.AlphaSkiaCanvas;
     private readonly _ownsCanvas: boolean;
     private readonly _textStyles: Map<string, alphaSkia.AlphaSkiaTextStyle> = new Map<
         string,
         alphaSkia.AlphaSkiaTextStyle
     >();
-    private readonly _resolvedFamilies: Map<string, boolean> = new Map<string, boolean>();
-    private _resolvedFontsVersion: number = TextFontsVersion.current;
 
     /**
      * @param canvas The alphaSkia canvas to measure on, which stays owned by the caller. alphaSkia caches the
@@ -36,14 +32,6 @@ export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
     }
 
     public measureText(text: string, font: Font, result: MeasuredText): boolean {
-        if (!this._resolvesFont(font)) {
-            return false;
-        }
-        this.measureBestEffort(text, font, result);
-        return true;
-    }
-
-    public measureBestEffort(text: string, font: Font, result: MeasuredText): void {
         using metrics = this._canvas.measureText(
             text,
             this.textStyle(font),
@@ -70,6 +58,7 @@ export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
         result.height = ascent + descent;
         result.ascent = ascent;
         result.descent = descent;
+        return true;
     }
 
     /**
@@ -97,30 +86,5 @@ export class SkiaTextMeasurer implements IBuiltInTextMeasurer {
             textStyle[Symbol.dispose]();
         }
         this._textStyles.clear();
-    }
-
-    private _resolvesFont(font: Font): boolean {
-        if (this._resolvedFontsVersion !== TextFontsVersion.current) {
-            this._resolvedFamilies.clear();
-            this._resolvedFontsVersion = TextFontsVersion.current;
-        }
-        const isBold = font.weight === FontWeight.Bold;
-        const isItalic = font.isItalic;
-        for (const family of font.families) {
-            const name = family.toLowerCase();
-            if (FontParser.isGenericFamily(name)) {
-                return true;
-            }
-            const key = `${name}|${isBold}|${isItalic}`;
-            let resolved = this._resolvedFamilies.get(key);
-            if (resolved === undefined) {
-                resolved = SkiaCanvas.resolvesFamily(family, isBold, isItalic);
-                this._resolvedFamilies.set(key, resolved);
-            }
-            if (resolved) {
-                return true;
-            }
-        }
-        return false;
     }
 }

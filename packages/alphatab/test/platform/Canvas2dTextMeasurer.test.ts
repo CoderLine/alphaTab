@@ -6,10 +6,11 @@
 
 import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
-import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
-import { FontCalibration, type TextMeasureContext } from '@coderline/alphatab/platform/javascript/FontCalibration';
-import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
-import { describe, expect, it, vi } from 'vitest';
+import {
+    Canvas2dTextMeasurer,
+    type TextMeasureContext
+} from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
+import { describe, expect, it } from 'vitest';
 
 /**
  * Every character is as wide as the font size, plus 1 for bold fonts.
@@ -47,19 +48,6 @@ describe('Canvas2dTextMeasurerTests', () => {
         };
     }
 
-    function inWorker(test: () => void): void {
-        vi.stubGlobal('WorkerGlobalScope', class {});
-        try {
-            test();
-        } finally {
-            vi.unstubAllGlobals();
-        }
-    }
-
-    function regularProbeWidth(): number {
-        return FontCalibration.probeText.length * FontCalibration.probeSize;
-    }
-
     it('fills-result-and-follows-size', () => {
         const { measurer, context } = createMeasurer();
         const font = new Font('Test', 10, FontStyle.Plain);
@@ -72,7 +60,7 @@ describe('Canvas2dTextMeasurerTests', () => {
 
         font.size = 20;
         const large = new MeasuredText(0, 0);
-        measurer.measureBestEffort('abc', font, large);
+        expect(measurer.measureText('abc', font, large)).toBe(true);
         expect(large.width).toBe(60);
         expect(context.assignedFonts.length).toBe(2);
     });
@@ -80,56 +68,11 @@ describe('Canvas2dTextMeasurerTests', () => {
     it('assigns-font-only-on-change', () => {
         const { measurer, context } = createMeasurer();
         const result = new MeasuredText(0, 0);
-        measurer.measureBestEffort('a', new Font('Test', 10, FontStyle.Plain), result);
-        measurer.measureBestEffort('b', new Font('Test', 10, FontStyle.Plain), result);
+        measurer.measureText('a', new Font('Test', 10, FontStyle.Plain), result);
+        measurer.measureText('b', new Font('Test', 10, FontStyle.Plain), result);
         expect(context.assignedFonts.length).toBe(1);
 
-        measurer.measureBestEffort('c', new Font('Test', 10, FontStyle.Plain, FontWeight.Bold), result);
+        measurer.measureText('c', new Font('Test', 10, FontStyle.Plain, FontWeight.Bold), result);
         expect(context.assignedFonts.length).toBe(2);
-    });
-
-    it('worker-measures-only-calibrated-fonts', () => {
-        const calibrated = new Font('Calibrated', 10, FontStyle.Plain);
-        const mismatching = new Font('Mismatching', 10, FontStyle.Plain);
-        const uncalibrated = new Font('Uncalibrated', 10, FontStyle.Plain);
-        FontCalibration.expectedWidths.set(FontCalibration.keyOf(calibrated), regularProbeWidth());
-        FontCalibration.expectedWidths.set(FontCalibration.keyOf(mismatching), regularProbeWidth() + 1);
-        TextFontsVersion.increment();
-        try {
-            inWorker(() => {
-                const { measurer, context } = createMeasurer();
-                const result = new MeasuredText(0, 0);
-                expect(measurer.measureText('abc', calibrated, result)).toBe(true);
-                // the probe changed the font of the context, so measuring assigns the font again
-                expect(result.width).toBe(30);
-                expect(context.assignedFonts[context.assignedFonts.length - 1]).toBe(calibrated.toCssString(1));
-
-                expect(measurer.measureText('abc', mismatching, result)).toBe(false);
-                expect(measurer.measureText('abc', uncalibrated, result)).toBe(false);
-
-                const assignments = context.assignedFonts.length;
-                expect(measurer.measureText('abc', calibrated, result)).toBe(true);
-                expect(context.assignedFonts.length).toBe(assignments + 1);
-                expect(measurer.measureText('abc', calibrated, result)).toBe(true);
-                expect(context.assignedFonts.length).toBe(assignments + 1);
-
-                FontCalibration.expectedWidths.set(FontCalibration.keyOf(uncalibrated), regularProbeWidth());
-                expect(measurer.measureText('abc', uncalibrated, result)).toBe(false);
-                TextFontsVersion.increment();
-                expect(measurer.measureText('abc', uncalibrated, result)).toBe(true);
-            });
-        } finally {
-            FontCalibration.expectedWidths.delete(FontCalibration.keyOf(calibrated));
-            FontCalibration.expectedWidths.delete(FontCalibration.keyOf(mismatching));
-            FontCalibration.expectedWidths.delete(FontCalibration.keyOf(uncalibrated));
-            TextFontsVersion.increment();
-        }
-    });
-
-    it('main-thread-measures-every-font', () => {
-        const { measurer } = createMeasurer();
-        const result = new MeasuredText(0, 0);
-        expect(measurer.measureText('abc', new Font('Uncalibrated', 10, FontStyle.Plain), result)).toBe(true);
-        expect(result.width).toBe(30);
     });
 });

@@ -34,16 +34,18 @@ describe('SkiaCanvasTests', () => {
         const canvas = await createCanvas();
         try {
             const capital = canvas.measureText('H');
-            expect(capital.ascent).toBeGreaterThan(10);
+            const capitalAscent = capital.ascent;
+            expect(capitalAscent).toBeGreaterThan(10);
             expect(Math.abs(capital.descent)).toBeLessThan(1);
 
             const descender = canvas.measureText('g');
-            expect(descender.descent).toBeGreaterThan(2);
-            expect(descender.ascent).toBeLessThan(capital.ascent);
+            const descenderDescent = descender.descent;
+            expect(descenderDescent).toBeGreaterThan(2);
+            expect(descender.ascent).toBeLessThan(capitalAscent);
 
             const both = canvas.measureText('Hg');
-            expect(both.ascent).toBeCloseTo(capital.ascent, 1);
-            expect(both.descent).toBeCloseTo(descender.descent, 1);
+            expect(both.ascent).toBeCloseTo(capitalAscent, 1);
+            expect(both.descent).toBeCloseTo(descenderDescent, 1);
             expect(both.height).toBeCloseTo(both.ascent + both.descent, 5);
         } finally {
             canvas.destroy();

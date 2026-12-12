@@ -40,6 +40,8 @@ export class LyricsRows {
         const ascents = rows.baselines;
         const descents = rows.bottoms;
         const normal = canvas.measureText('Hg');
+        const normalAscent = normal.ascent;
+        const normalDescent = normal.descent;
         const nextRanks: number[] = [];
         for (const verse of staff.lyrics!) {
             const voice = verse.voice;
@@ -52,8 +54,8 @@ export class LyricsRows {
             const rank = nextRanks[voice];
             nextRanks[voice] = rank + 1;
             while (ascents.length <= rank) {
-                ascents.push(normal.ascent);
-                descents.push(normal.descent);
+                ascents.push(normalAscent);
+                descents.push(normalDescent);
             }
             const sung = verse.getSungSyllableCount(staff);
             for (let i = 0; i < sung; i++) {
@@ -78,7 +80,8 @@ export class LyricsRows {
     }
 
     /**
-     * Measures a syllable as drawn with the current font of the canvas, see {@link isElided}.
+     * Measures a syllable as drawn with the current font of the canvas, see {@link isElided}. The result is valid
+     * like one of {@link ICanvas.measureText}.
      */
     public static measureSyllable(syllable: string, canvas: ICanvas): MeasuredText {
         if (!LyricsRows.isElided(syllable)) {
