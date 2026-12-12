@@ -11,7 +11,9 @@ using System.Windows.Forms;
 using AlphaTab.Model;
 using Color = System.Drawing.Color;
 using AlphaTab.Platform.CSharp;
-using HostSurface = AlphaTab.Platform.CSharp.AlphaTabSurface;
+using HostedBounds = AlphaTab.Rendering.Utils.Bounds;
+using HostedSurface = AlphaTab.Platform.Hosted.AlphaTabSurface;
+using HostedCursorModel = AlphaTab.Platform.Hosted.CursorModel;
 
 namespace AlphaTab.WinForms
 {
@@ -42,13 +44,14 @@ namespace AlphaTab.WinForms
     {
         private const int AnimationInterval = 15;
 
+        private const double BeatCursorWidthFactor = 3;
+
         private readonly WinFormsScrollPort _port;
+        private readonly SurfaceConnection _connection;
         private readonly Timer _animationTimer;
-        private readonly List<Action> _attachment = new();
         private readonly List<Action> _engineSubscriptions = new();
         private AlphaTabApiBase<AlphaTabControl>? _api;
         private bool _ownsApi;
-        private HostSurface? _attachedSurface;
         private IEnumerable<Track>? _tracks;
         private AlphaTabSource? _source;
         private TrackSelection _trackSelection = TrackSelection.First;
@@ -72,12 +75,14 @@ namespace AlphaTab.WinForms
         /// </summary>
         public AlphaTabControl()
         {
+            _port = new WinFormsScrollPort(this);
+            _connection = new SurfaceConnection(_port, _port, new WinFormsImageAdapter(), OnRenderSurfaceChanged,
+                OnCursorsChanged, OnDisconnected);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
                      ControlStyles.Selectable, true);
             AutoScroll = true;
             TabStop = true;
-            _port = new WinFormsScrollPort(this);
             _animationTimer = new Timer { Interval = AnimationInterval };
             _animationTimer.Tick += OnAnimationTick;
         }
@@ -151,7 +156,7 @@ namespace AlphaTab.WinForms
             get => _source;
             set
             {
-                if (Equals(_source, value))
+                if (ReferenceEquals(_source, value) || (_source != null && _source.IsSameAs(value)))
                 {
                     return;
                 }
@@ -179,7 +184,7 @@ namespace AlphaTab.WinForms
             set
             {
                 value ??= TrackSelection.First;
-                if (Equals(_trackSelection, value))
+                if (_trackSelection.IsSameAs(value))
                 {
                     return;
                 }
@@ -196,9 +201,9 @@ namespace AlphaTab.WinForms
 
         private void ApplySource()
         {
-            if (Api?.UiFacade is WinFormsUiFacade facade)
+            if (Api?.Platform is WinFormsPlatformFacade platform)
             {
-                facade.ApplySource(_source, _trackSelection);
+                platform.Sources.Apply(_source, _trackSelection);
             }
         }
 
@@ -382,7 +387,7 @@ namespace AlphaTab.WinForms
                     return;
                 }
 
-                if (value != null && value.UiFacade is not WinFormsUiFacade)
+                if (value != null && value.Platform is not WinFormsPlatformFacade)
                 {
                     throw new ArgumentException(
                         "The engine of the WinForms control must be created with AlphaTabControl.CreateApi.",
@@ -405,7 +410,7 @@ namespace AlphaTab.WinForms
         /// <since>1.10.0</since>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public AlphaTabState State => (Api?.UiFacade as WinFormsUiFacade)?.State!;
+        public AlphaTabState State => Api?.State!;
 
         /// <summary>
         /// Creates an engine for this control, e.g. to keep it beyond the control and set it as
@@ -420,7 +425,7 @@ namespace AlphaTab.WinForms
         /// <since>1.10.0</since>
         public static AlphaTabApiBase<AlphaTabControl> CreateApi(Settings settings)
         {
-            return new AlphaTabApiBase<AlphaTabControl>(WinFormsUiFacade.Create(settings), null!);
+            return WinFormsPlatformFacade.CreateApi(settings);
         }
 
         private AlphaTabApiBase<AlphaTabControl>? CreateOwnApi()
@@ -504,41 +509,16 @@ namespace AlphaTab.WinForms
                 return;
             }
 
-            var surface = ((WinFormsUiFacade)api.UiFacade).Surface;
-            if (!ReferenceEquals(_attachedSurface, surface))
-            {
-                Detach();
-            }
-
-            surface.Attach(_port, DisplayScale);
-            if (_attachedSurface == null)
-            {
-                // after attaching: taking the engine from another host notifies the listeners
-                _attachedSurface = surface;
-                _attachment.Add(surface.RenderSurface.AddChangeListener(OnRenderSurfaceChanged));
-                _attachment.Add(surface.Cursors.AddChangeListener(OnCursorsChanged));
-            }
-
-            OnRenderSurfaceChanged();
-            OnCursorsChanged();
+            _connection.Connect(api.Surface, DisplayScale);
         }
 
         private void Detach()
         {
-            var surface = _attachedSurface;
-            if (surface == null)
-            {
-                return;
-            }
+            _connection.Disconnect();
+        }
 
-            _attachedSurface = null;
-            foreach (var unsubscribe in _attachment)
-            {
-                unsubscribe();
-            }
-
-            _attachment.Clear();
-            surface.Detach(_port);
+        private void OnDisconnected()
+        {
             _isPointerDown = false;
             UpdateAnimationTimer();
             if (!_isDisposed)
@@ -548,34 +528,22 @@ namespace AlphaTab.WinForms
             }
         }
 
-        /// <summary>The attached surface while this control shows it; another host may have taken it over.</summary>
-        private HostSurface? HeldSurface()
-        {
-            var surface = _attachedSurface;
-            if (surface == null)
-            {
-                return null;
-            }
+        /// <summary>The surface this control shows, <c>null</c> once it is detached or another host took it.</summary>
+        private HostedSurface? ShownSurface => _connection.Surface;
 
-            if (ReferenceEquals(surface.Port, _port))
-            {
-                return surface;
-            }
-
-            Detach();
-            return null;
-        }
+        internal bool IsShowingApi => ShownSurface != null;
 
         private void OnRenderSurfaceChanged()
         {
-            var surface = HeldSurface();
+            var surface = ShownSurface;
             if (surface == null)
             {
                 return;
             }
 
             var model = surface.RenderSurface;
-            var size = new Size(model.ContentWidth + Padding.Horizontal, model.ContentHeight + Padding.Vertical);
+            var size = new Size((int)model.ContentWidth + Padding.Horizontal,
+                (int)model.ContentHeight + Padding.Vertical);
             if (AutoScrollMinSize != size)
             {
                 AutoScrollMinSize = size;
@@ -587,7 +555,7 @@ namespace AlphaTab.WinForms
 
         private void OnCursorsChanged()
         {
-            if (HeldSurface() == null)
+            if (ShownSurface == null)
             {
                 return;
             }
@@ -599,7 +567,7 @@ namespace AlphaTab.WinForms
         /// <summary>Tells the engine about a new viewport after scrolling or resizing.</summary>
         internal void OnViewportChanged()
         {
-            HeldSurface()?.ViewportChanged();
+            ShownSurface?.ViewportChanged();
             Invalidate();
         }
 
@@ -637,8 +605,10 @@ namespace AlphaTab.WinForms
         protected override void OnDpiChangedAfterParent(EventArgs e)
         {
             base.OnDpiChangedAfterParent(e);
-            var surface = HeldSurface();
-            surface?.Attach(_port, DisplayScale);
+            if (ShownSurface is { } surface)
+            {
+                _connection.Connect(surface, DisplayScale);
+            }
         }
 
         /// <inheritdoc />
@@ -676,7 +646,7 @@ namespace AlphaTab.WinForms
                 return;
             }
 
-            var surface = HeldSurface();
+            var surface = ShownSurface;
             if (surface == null)
             {
                 return;
@@ -687,7 +657,7 @@ namespace AlphaTab.WinForms
             var model = surface.RenderSurface;
             using (var back = new SolidBrush(_notationBackColor))
             {
-                g.FillRectangle(back, origin.X, origin.Y, model.ContentWidth, model.ContentHeight);
+                g.FillRectangle(back, origin.X, origin.Y, (float)model.ContentWidth, (float)model.ContentHeight);
             }
 
             var cursors = surface.Cursors;
@@ -718,16 +688,27 @@ namespace AlphaTab.WinForms
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             var clip = e.ClipRectangle;
-            model.ForEachVisibleImage((image, rect) =>
+            for (var i = 0; i < model.Count; i++)
             {
-                var bitmap = (Bitmap)image;
-                var target = new Rectangle(origin.X + (int)System.Math.Round(rect.Left),
-                    origin.Y + (int)System.Math.Round(rect.Top), bitmap.Width, bitmap.Height);
-                if (target.IntersectsWith(clip))
+                if (model.ImageAt(i) is not Bitmap bitmap)
                 {
-                    g.DrawImage(bitmap, target, 0, 0, bitmap.Width, bitmap.Height, GraphicsUnit.Pixel);
+                    continue;
                 }
-            });
+
+                var bounds = ToClient(model.BoundsAt(i));
+                var target = new Rectangle(origin.X + (int)System.Math.Round(model.BoundsAt(i).X),
+                    origin.Y + (int)System.Math.Round(model.BoundsAt(i).Y), bitmap.Width, bitmap.Height);
+                if (!target.IntersectsWith(clip))
+                {
+                    continue;
+                }
+
+                // a stale image keeps its pixel size and is cut to the placeholder
+                var state = g.Save();
+                g.SetClip(bounds, CombineMode.Intersect);
+                g.DrawImage(bitmap, target, 0, 0, bitmap.Width, bitmap.Height, GraphicsUnit.Pixel);
+                g.Restore(state);
+            }
         }
 
         private void PaintPlaceholder(Graphics g)
@@ -739,29 +720,29 @@ namespace AlphaTab.WinForms
         /// <summary>The client position of the score origin.</summary>
         private Point ContentOrigin => new(AutoScrollPosition.X + Padding.Left, AutoScrollPosition.Y + Padding.Top);
 
-        private RectangleF ToClient(ContentRect rect)
+        private RectangleF ToClient(HostedBounds rect)
         {
             var origin = ContentOrigin;
-            return new RectangleF(origin.X + rect.Left, origin.Y + rect.Top, rect.Width, rect.Height);
+            return new RectangleF(origin.X + (float)rect.X, origin.Y + (float)rect.Y, (float)rect.W, (float)rect.H);
         }
 
-        private Rectangle BeatCursorBounds(CursorModel cursors)
+        private Rectangle BeatCursorBounds(HostedCursorModel cursors)
         {
-            if (!cursors.IsVisible || !cursors.HasBeatCursor)
+            if (!cursors.IsVisible || cursors.BeatCursor is not { } beat)
             {
                 return Rectangle.Empty;
             }
 
             var origin = ContentOrigin;
             var x = cursors.BeatCursorX(cursors.CurrentTime);
-            var width = System.Math.Max(1, cursors.BeatCursorWidth);
-            return Rectangle.Round(new RectangleF(origin.X + x - width / 2, origin.Y + cursors.BeatCursorTop,
-                width, cursors.BeatCursorBottom - cursors.BeatCursorTop));
+            var width = System.Math.Max(1, beat.W * BeatCursorWidthFactor);
+            return Rectangle.Round(new RectangleF((float)(origin.X + x - width / 2), (float)(origin.Y + beat.Y),
+                (float)width, (float)beat.H));
         }
 
         private void UpdateAnimationTimer()
         {
-            var cursors = _attachedSurface?.Cursors;
+            var cursors = ShownSurface?.Cursors;
             var animate = _port.IsAnimating ||
                           (cursors != null && cursors.IsVisible && cursors.IsBeatCursorAnimating(cursors.CurrentTime));
             if (animate != _animationTimer.Enabled && !_isDisposed)
@@ -773,7 +754,7 @@ namespace AlphaTab.WinForms
         private void OnAnimationTick(object? sender, EventArgs e)
         {
             _port.Step(Stopwatch.GetTimestamp());
-            var surface = HeldSurface();
+            var surface = ShownSurface;
             if (surface != null)
             {
                 var next = BeatCursorBounds(surface.Cursors);
@@ -800,7 +781,7 @@ namespace AlphaTab.WinForms
         {
             base.OnMouseDown(e);
             Focus();
-            var surface = HeldSurface();
+            var surface = ShownSurface;
             if (e.Button != MouseButtons.Left || surface == null)
             {
                 return;
@@ -808,18 +789,18 @@ namespace AlphaTab.WinForms
 
             _lastPointer = ToContent(e.Location);
             _isPointerDown = true;
-            surface.PointerDown(_lastPointer.X, _lastPointer.Y);
+            surface.PointerDown(_lastPointer.X, _lastPointer.Y, e);
         }
 
         /// <inheritdoc />
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            var surface = HeldSurface();
+            var surface = ShownSurface;
             if (_isPointerDown && surface != null)
             {
                 _lastPointer = ToContent(e.Location);
-                surface.PointerMove(_lastPointer.X, _lastPointer.Y);
+                surface.PointerMove(_lastPointer.X, _lastPointer.Y, e);
             }
         }
 
@@ -849,7 +830,7 @@ namespace AlphaTab.WinForms
             }
 
             _isPointerDown = false;
-            HeldSurface()?.PointerUp(_lastPointer.X, _lastPointer.Y);
+            ShownSurface?.PointerUp(_lastPointer.X, _lastPointer.Y);
         }
 
         private Point ToContent(Point client)

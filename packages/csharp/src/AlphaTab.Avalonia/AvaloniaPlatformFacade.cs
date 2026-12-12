@@ -14,18 +14,18 @@ using Avalonia.Threading;
 namespace AlphaTab.Avalonia;
 
 /// <summary>
-/// The facade of <see cref="AlphaTabApi"/>: posts to the dispatcher of the creating thread, plays
+/// The services of <see cref="AlphaTabApi"/>: posts to the dispatcher of the creating thread, plays
 /// through WASAPI (Windows) or ALSA (Linux), embeds the default SoundFont and reads <c>avares:</c>
 /// URIs and app assets.
 /// </summary>
-internal sealed class AvaloniaUiFacade : HostedUiFacade<Settings>
+internal sealed class AvaloniaPlatformFacade : ManagedPlatformFacade<Settings>
 {
     private const string DefaultSoundFontResource = "AlphaTab.Avalonia.default.sf3";
 
     private readonly Func<SpscAudioSink, int, ISynthAudioDevice?>? _openAudioDevice;
 
-    public AvaloniaUiFacade(Func<SpscAudioSink, int, ISynthAudioDevice?>? openAudioDevice)
-        : base(s => s, new AvaloniaImageAdapter(), DispatcherPost(Dispatcher.CurrentDispatcher))
+    public AvaloniaPlatformFacade(Func<SpscAudioSink, int, ISynthAudioDevice?>? openAudioDevice)
+        : base(DispatcherPost(Dispatcher.CurrentDispatcher))
     {
         _openAudioDevice = openAudioDevice;
     }
@@ -39,7 +39,7 @@ internal sealed class AvaloniaUiFacade : HostedUiFacade<Settings>
 
     protected override Stream? OpenDefaultSoundFont()
     {
-        return typeof(AvaloniaUiFacade).Assembly.GetManifestResourceStream(DefaultSoundFontResource);
+        return typeof(AvaloniaPlatformFacade).Assembly.GetManifestResourceStream(DefaultSoundFontResource);
     }
 
     protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
@@ -88,7 +88,7 @@ internal sealed class AvaloniaUiFacade : HostedUiFacade<Settings>
             return null;
         }
 
-        return CreateBackingTrackPlayer(new WavePlayerBackingTrackOutput(backend, PostToUIThread, Api.OnError));
+        return CreateBackingTrackPlayer(new WavePlayerBackingTrackOutput(backend, PostToUi, Api.OnError));
     }
 
     /// <summary>The player runs without sound; the error says why and how to add a device.</summary>
@@ -97,7 +97,7 @@ internal sealed class AvaloniaUiFacade : HostedUiFacade<Settings>
         var message = cause == null
             ? "No audio device: AlphaTab.Avalonia has no built-in audio output on this platform, the player runs without sound. Create the engine with new AlphaTabApi(settings, openAudioDevice) to play through an ISynthAudioDevice."
             : "No audio device: the audio output could not be opened, the player runs without sound. " + cause.Message;
-        PostToUIThread(() => Api.OnError(new AlphaTabError(AlphaTabErrorType.General, message, cause)));
+        PostToUi(() => Api.OnError(new AlphaTabError(AlphaTabErrorType.General, message, cause)));
     }
 
     /// <summary>Reads <c>avares:</c> URIs through the Avalonia asset loader; relative URIs are assets.</summary>

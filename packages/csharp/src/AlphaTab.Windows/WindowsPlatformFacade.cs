@@ -9,15 +9,13 @@ using AlphaTab.Synth;
 namespace AlphaTab
 {
     /// <summary>
-    /// The facade of the engines displayed by the WPF and WinForms controls: the embedded default sound
+    /// The services of the API objects displayed by the WPF and WinForms controls: the embedded default sound
     /// font, DirectSound playback and the backing-track player (Ogg Vorbis and the formats of Media
     /// Foundation).
     /// </summary>
-    internal abstract class WindowsUiFacade<TControl> : HostedUiFacade<TControl>
-        where TControl : class
+    internal abstract class WindowsPlatformFacade<TControl> : ManagedPlatformFacade<TControl>
     {
-        protected WindowsUiFacade(Settings settings, IRenderImageAdapter images, Action<Action> post)
-            : base(_ => settings, images, post)
+        protected WindowsPlatformFacade(Action<Action> post) : base(post)
         {
         }
 
@@ -47,14 +45,14 @@ namespace AlphaTab
             }
             catch (Exception e)
             {
-                PostToUIThread(() => Api.OnError(e));
+                PostToUi(() => Api.OnError(e));
                 return null;
             }
         }
 
         public override IAlphaSynth? CreateBackingTrackPlayer()
         {
-            return CreateBackingTrackPlayer(new NAudioBackingTrackOutput(PostToUIThread, e => Api.OnError(e)));
+            return CreateBackingTrackPlayer(new NAudioBackingTrackOutput(PostToUi, e => Api.OnError(e)));
         }
 
         /// <summary>Relative URIs are app files, see <see cref="ResolveAsset"/>.</summary>

@@ -1,4 +1,4 @@
-using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Shim;
 
 namespace AlphaTab.Maui;
 
@@ -26,22 +26,20 @@ public sealed class AlphaTabApi : AlphaTabApiBase<Settings>
     /// <summary>Creates an engine with <paramref name="settings"/>, used as given.</summary>
     /// <param name="settings">The settings of the engine; <see cref="ControlDefaults.CreateSettings"/>
     /// gives the defaults of the engines the view creates.</param>
-    public AlphaTabApi(Settings settings) : this(new MauiUiFacade(), settings)
+    public AlphaTabApi(Settings settings) : this(new MauiPlatformFacade(), settings)
     {
     }
 
-    private AlphaTabApi(MauiUiFacade facade, Settings settings) : base(facade, settings)
+    private AlphaTabApi(MauiPlatformFacade platform, Settings settings)
+        : base(new PlatformBinding<Settings>(platform, s => s), settings)
     {
-        Facade = facade;
+        Facade = platform;
     }
 
-    internal MauiUiFacade Facade { get; }
-
-    /// <summary>The models and the host attachment the views displaying this engine use.</summary>
-    public AlphaTabSurface Surface => Facade.Surface;
+    internal MauiPlatformFacade Facade { get; }
 
     /// <summary>The observable state of the engine, for data binding.</summary>
-    public AlphaTabState State => Facade.State;
+    public new AlphaTabState State => base.State;
 
     /// <summary>
     /// Whether the engine requests the audio focus while it plays and pauses when the focus is lost or

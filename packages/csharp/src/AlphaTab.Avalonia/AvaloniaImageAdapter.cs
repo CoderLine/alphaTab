@@ -12,13 +12,13 @@ namespace AlphaTab.Avalonia;
 /// Converts the partials of the Skia render engine into premultiplied <see cref="WriteableBitmap"/>s
 /// with the pixel layout of alphaSkia, copied once. Other render results (SVG, GDI) are not drawn.
 /// </summary>
-internal sealed class AvaloniaImageAdapter : IRenderImageAdapter
+internal sealed class AvaloniaImageAdapter : RenderImageAdapter
 {
     private static readonly Vector Dpi = new(96, 96);
 
-    public object? Create(object renderResult)
+    protected override object? Convert(object raw)
     {
-        if (renderResult is not AlphaSkiaImage skia)
+        if (raw is not AlphaSkiaImage skia)
         {
             return null;
         }
@@ -34,8 +34,8 @@ internal sealed class AvaloniaImageAdapter : IRenderImageAdapter
         return bitmap;
     }
 
-    public void Release(object image)
+    public override void Release(object? image)
     {
-        ((WriteableBitmap)image).Dispose();
+        (image as WriteableBitmap)?.Dispose();
     }
 }

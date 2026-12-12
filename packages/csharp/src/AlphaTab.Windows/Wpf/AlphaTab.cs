@@ -13,8 +13,8 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using AlphaTab.Model;
 using AlphaTab.Platform.CSharp;
+using HostedSurface = AlphaTab.Platform.Hosted.AlphaTabSurface;
 using Color = System.Windows.Media.Color;
-using HostSurface = AlphaTab.Platform.CSharp.AlphaTabSurface;
 
 namespace AlphaTab.Wpf
 {
@@ -66,8 +66,7 @@ namespace AlphaTab.Wpf
         private AlphaTabSurface? _surface;
         private WpfCursorLayer? _cursorLayer;
         private WpfScrollPort? _port;
-        private HostSurface? _attachedSurface;
-        private readonly List<Action> _attachment = new();
+        private SurfaceConnection? _connection;
         private readonly List<Action> _engineSubscriptions = new();
         private bool _ownsApi;
         private bool _isCreatingOwnApi;
@@ -181,9 +180,9 @@ namespace AlphaTab.Wpf
 
         private void ApplySource()
         {
-            if (Api?.UiFacade is WpfUiFacade facade)
+            if (Api?.Platform is WpfPlatformFacade platform)
             {
-                facade.ApplySource(Source, TrackSelection ?? TrackSelection.First);
+                platform.Sources.Apply(Source, TrackSelection ?? TrackSelection.First);
             }
         }
 
@@ -363,7 +362,7 @@ namespace AlphaTab.Wpf
         /// <since>1.10.0</since>
         public static AlphaTabApiBase<AlphaTab> CreateApi(Settings settings)
         {
-            return new AlphaTabApiBase<AlphaTab>(WpfUiFacade.Create(settings), null!);
+            return WpfPlatformFacade.CreateApi(settings);
         }
 
         private static void OnApiChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -374,7 +373,7 @@ namespace AlphaTab.Wpf
 
         private void OnApiChanged(AlphaTabApiBase<AlphaTab>? previous, AlphaTabApiBase<AlphaTab>? api)
         {
-            if (api != null && api.UiFacade is not WpfUiFacade)
+            if (api != null && api.Platform is not WpfPlatformFacade)
             {
                 throw new ArgumentException(
                     "The engine of the WPF control must be created with AlphaTab.CreateApi.", nameof(Api));
@@ -436,6 +435,7 @@ namespace AlphaTab.Wpf
                 ? new WpfCursorLayer(cursorCanvas, this)
                 : null;
             _port = null;
+            _connection = null;
             if (_scrollViewer == null || _surface == null)
             {
                 Trace.TraceWarning(
@@ -444,6 +444,8 @@ namespace AlphaTab.Wpf
             else
             {
                 _port = new WpfScrollPort(_scrollViewer, _surface);
+                _connection = new SurfaceConnection(_port, _port, new WpfImageAdapter(), OnRenderSurfaceChanged,
+                    OnCursorsChanged, OnDisconnected);
                 _scrollViewer.ScrollChanged += OnScrollChanged;
                 _surface.MouseLeftButtonDown += OnSurfaceMouseDown;
                 _surface.MouseMove += OnSurfaceMouseMove;
@@ -491,8 +493,7 @@ namespace AlphaTab.Wpf
 
         private void Bind(AlphaTabApiBase<AlphaTab> api)
         {
-            var facade = (WpfUiFacade)api.UiFacade;
-            SetValue(StatePropertyKey, facade.State);
+            SetValue(StatePropertyKey, api.State);
             _engineSubscriptions.Add(api.RenderStarted.On(_ => WriteBackTracks(api)));
             if (!ReferenceEquals(Settings, api.Settings))
             {
@@ -597,7 +598,7 @@ namespace AlphaTab.Wpf
         private void Attach()
         {
             var api = Api;
-            if (api == null || _port == null || _surface == null || !IsLoaded)
+            if (api == null || _connection == null || !IsLoaded)
             {
                 return;
             }
@@ -608,109 +609,63 @@ namespace AlphaTab.Wpf
                 WatchOwner(window, window == null ? PresentationSource.FromVisual(this) as HwndSource : null);
             }
 
-            var surface = ((WpfUiFacade)api.UiFacade).Surface;
-            if (!ReferenceEquals(_attachedSurface, surface))
-            {
-                Detach();
-            }
-
             var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-            _port.Scale = scale;
-            surface.Attach(_port, scale);
-            if (_attachedSurface == null)
-            {
-                // after attaching: taking the engine from another host notifies the listeners
-                _attachedSurface = surface;
-                _attachment.Add(surface.RenderSurface.AddChangeListener(OnRenderSurfaceChanged));
-                _attachment.Add(surface.Cursors.AddChangeListener(OnCursorsChanged));
-            }
-
-            OnRenderSurfaceChanged();
-            OnCursorsChanged();
+            _port!.Scale = scale;
+            _connection.Connect(api.Surface, scale);
         }
 
         private void Detach()
         {
-            var surface = _attachedSurface;
-            if (surface == null)
-            {
-                return;
-            }
+            _connection?.Disconnect();
+        }
 
-            _attachedSurface = null;
-            foreach (var unsubscribe in _attachment)
-            {
-                unsubscribe();
-            }
+        /// <summary>The surface this control shows, <c>null</c> once it is detached or another host took it.</summary>
+        private HostedSurface? ShownSurface => _connection?.Surface;
 
-            _attachment.Clear();
-            if (_port != null)
-            {
-                surface.Detach(_port);
-            }
-
+        private void OnDisconnected()
+        {
             _surface?.Clear();
             _cursorLayer?.Clear();
             _isPointerDown = false;
         }
 
-        /// <summary>Whether this control still shows the engine; another host may have taken it over.</summary>
-        private bool HoldsEngine()
-        {
-            if (_attachedSurface == null)
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(_attachedSurface.Port, _port))
-            {
-                return true;
-            }
-
-            Detach();
-            return false;
-        }
-
         private void OnRenderSurfaceChanged()
         {
-            if (HoldsEngine())
+            if (ShownSurface is { } surface)
             {
-                _surface!.Update(_attachedSurface!.RenderSurface, _port!.Scale);
+                _surface!.Update(surface.RenderSurface, _port!.Scale);
             }
         }
 
         private void OnCursorsChanged()
         {
-            if (HoldsEngine())
+            if (ShownSurface is { } surface)
             {
-                _cursorLayer?.Update(_attachedSurface!.Cursors, _port!.Scale);
+                _cursorLayer?.Update(surface.Cursors, _port!.Scale);
             }
         }
 
         private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
         {
             _port?.OnScrollChanged(e);
-            if (HoldsEngine())
-            {
-                _attachedSurface!.ViewportChanged();
-            }
+            ShownSurface?.ViewportChanged();
         }
 
         /// <inheritdoc />
         protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
         {
             base.OnDpiChanged(oldDpi, newDpi);
-            if (HoldsEngine())
+            if (ShownSurface is { } surface)
             {
                 _port!.Scale = newDpi.DpiScaleX;
-                _attachedSurface!.Attach(_port, newDpi.DpiScaleX);
+                _connection!.Connect(surface, newDpi.DpiScaleX);
             }
         }
 
         private void OnSurfaceMouseDown(object sender, MouseButtonEventArgs e)
         {
             Focus();
-            if (!HoldsEngine())
+            if (ShownSurface is not { } surface)
             {
                 return;
             }
@@ -718,7 +673,7 @@ namespace AlphaTab.Wpf
             _lastPointer = ToContent(e);
             _isPointerDown = true;
             _surface!.CaptureMouse();
-            if (_attachedSurface!.PointerDown(_lastPointer.X, _lastPointer.Y))
+            if (surface.PointerDown(_lastPointer.X, _lastPointer.Y, e))
             {
                 e.Handled = true;
             }
@@ -726,10 +681,10 @@ namespace AlphaTab.Wpf
 
         private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
         {
-            if (_isPointerDown && HoldsEngine())
+            if (_isPointerDown && ShownSurface is { } surface)
             {
                 _lastPointer = ToContent(e);
-                _attachedSurface!.PointerMove(_lastPointer.X, _lastPointer.Y);
+                surface.PointerMove(_lastPointer.X, _lastPointer.Y, e);
             }
         }
 
@@ -758,10 +713,7 @@ namespace AlphaTab.Wpf
             }
 
             _isPointerDown = false;
-            if (HoldsEngine())
-            {
-                _attachedSurface!.PointerUp(_lastPointer.X, _lastPointer.Y);
-            }
+            ShownSurface?.PointerUp(_lastPointer.X, _lastPointer.Y);
         }
 
         private Point ToContent(MouseEventArgs e)
@@ -823,6 +775,7 @@ namespace AlphaTab.Wpf
         internal AlphaTabSurface? SurfacePartElement => _surface;
         internal WpfCursorLayer? CursorLayer => _cursorLayer;
         internal WpfScrollPort? Port => _port;
+        internal bool IsShowingApi => ShownSurface != null;
         internal bool OwnsApi => _ownsApi;
 
         /// <summary>

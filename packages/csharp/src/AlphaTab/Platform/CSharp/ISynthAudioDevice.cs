@@ -13,7 +13,7 @@ namespace AlphaTab.Platform.CSharp;
 /// </summary>
 /// <remarks>
 /// Opened by the opener given to <see cref="AlphaTab.Synth.AlphaSynth.CreateWithAudioDevice"/> (for the
-/// UI controls <see cref="ManagedUiFacade{TSettings}.OpenSynthAudioDevice"/>) for every synthesizer
+/// alphaTab controls the audio device of the control) for every synthesizer
 /// output of a player and disposed when the player is destroyed, before its synthesis thread stops. The
 /// device keeps pulling while the player is paused or stopped: pause, stop and seek are applied in the
 /// ring, and reported positions only advance while the device pulls.

@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Android.Content;
+using Android.OS;
 using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Maui.Platforms.Android;
 using AlphaTab.Platform.CSharp;
@@ -11,7 +12,7 @@ using Application = Android.App.Application;
 
 namespace AlphaTab.Maui;
 
-internal sealed partial class MauiUiFacade
+internal sealed partial class MauiPlatformFacade
 {
     private const string AssetPrefix = "/android_asset/";
 
@@ -23,9 +24,13 @@ internal sealed partial class MauiUiFacade
             IsEnabled = _handleAudioFocus
         };
 
-    private static partial IRenderImageAdapter CreateImageAdapter()
+    private static readonly global::Android.OS.Handler MainHandler = new(Looper.MainLooper!);
+
+    public override bool IsUiThread => Looper.MyLooper() == Looper.MainLooper;
+
+    private static partial Action<Action>? MainThreadPost()
     {
-        return new AndroidBitmapAdapter();
+        return action => MainHandler.Post(action);
     }
 
     private partial ISynthAudioDevice? OpenPlatformAudioDevice(SpscAudioSink sink, int sampleRate)

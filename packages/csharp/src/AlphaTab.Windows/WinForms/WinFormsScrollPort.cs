@@ -1,15 +1,15 @@
 using System.Diagnostics;
 using System.Drawing;
-using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 
 namespace AlphaTab.WinForms
 {
     /// <summary>
-    /// The client area of the WinForms control as the viewport of an engine: native auto-scrolling, with
-    /// the score at the padding of the control. Animated scrolls advance on the animation timer of the
+    /// The client area of the WinForms control as the root and the viewport of an API object, in device pixels:
+    /// native auto-scrolling, with the score at the padding of the control. Animated scrolls advance on the animation timer of the
     /// control and end when the user scrolls.
     /// </summary>
-    internal sealed class WinFormsScrollPort : IScrollPort
+    internal sealed class WinFormsScrollPort : IHostRoot, IScrollPort
     {
         private readonly AlphaTabControl _control;
         private readonly ScrollAnimation _x = new();
@@ -34,14 +34,24 @@ namespace AlphaTab.WinForms
 
         public bool IsAnimating => _x.IsActive || _y.IsActive;
 
-        public void ScrollToX(int offset, int durationMs)
+        double IHostRoot.Width => ViewportWidth;
+        double IHostRoot.Height => ViewportHeight;
+        bool IHostRoot.IsVisible => ViewportWidth > 0;
+        double IScrollPort.ViewportWidth => ViewportWidth;
+        double IScrollPort.ViewportHeight => ViewportHeight;
+        double IScrollPort.ScrollX => ScrollX;
+        double IScrollPort.ScrollY => ScrollY;
+        double IScrollPort.ContentLeft => ContentLeft;
+        double IScrollPort.ContentTop => ContentTop;
+
+        public void ScrollToX(double offset, double durationMs)
         {
-            Scroll(_x, offset, durationMs, ScrollX);
+            Scroll(_x, (int)System.Math.Round(offset), (int)durationMs, ScrollX);
         }
 
-        public void ScrollToY(int offset, int durationMs)
+        public void ScrollToY(double offset, double durationMs)
         {
-            Scroll(_y, offset, durationMs, ScrollY);
+            Scroll(_y, (int)System.Math.Round(offset), (int)durationMs, ScrollY);
         }
 
         public void StopScrolling()

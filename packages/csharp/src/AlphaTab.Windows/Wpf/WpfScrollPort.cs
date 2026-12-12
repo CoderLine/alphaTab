@@ -3,16 +3,17 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 
 namespace AlphaTab.Wpf
 {
     /// <summary>
-    /// The <see cref="ScrollViewer"/> of the WPF control as the viewport of an engine. Animated scrolls run
+    /// The <see cref="ScrollViewer"/> of the WPF control as the root and the viewport of an API object, in device
+    /// pixels. The score is laid out for the width of the viewport. Animated scrolls run
     /// on every frame (<see cref="CompositionTarget.Rendering"/>) from the current offset and end when the
     /// user scrolls.
     /// </summary>
-    internal sealed class WpfScrollPort : IScrollPort
+    internal sealed class WpfScrollPort : IHostRoot, IScrollPort
     {
         private readonly ScrollViewer _scrollViewer;
         private readonly FrameworkElement _content;
@@ -29,12 +30,15 @@ namespace AlphaTab.Wpf
         /// <summary>Device pixels per device independent pixel.</summary>
         public double Scale { get; set; } = 1;
 
-        public int ViewportWidth => ToDevice(_scrollViewer.ViewportWidth);
-        public int ViewportHeight => ToDevice(_scrollViewer.ViewportHeight);
-        public int ScrollX => ToDevice(_scrollViewer.HorizontalOffset);
-        public int ScrollY => ToDevice(_scrollViewer.VerticalOffset);
-        public int ContentLeft => ToDevice(ContentOrigin().X + _scrollViewer.HorizontalOffset);
-        public int ContentTop => ToDevice(ContentOrigin().Y + _scrollViewer.VerticalOffset);
+        public double Width => ViewportWidth;
+        public double Height => ViewportHeight;
+        public bool IsVisible => ViewportWidth > 0;
+        public double ViewportWidth => ToDevice(_scrollViewer.ViewportWidth);
+        public double ViewportHeight => ToDevice(_scrollViewer.ViewportHeight);
+        public double ScrollX => ToDevice(_scrollViewer.HorizontalOffset);
+        public double ScrollY => ToDevice(_scrollViewer.VerticalOffset);
+        public double ContentLeft => ToDevice(ContentOrigin().X + _scrollViewer.HorizontalOffset);
+        public double ContentTop => ToDevice(ContentOrigin().Y + _scrollViewer.VerticalOffset);
 
         /// <summary>Whether an animated scroll runs.</summary>
         internal bool IsAnimating => _x.IsActive || _y.IsActive;
@@ -52,14 +56,14 @@ namespace AlphaTab.Wpf
             return _content.IsDescendantOf(viewport) ? _content.TranslatePoint(new Point(), viewport) : new Point();
         }
 
-        public void ScrollToX(int offset, int durationMs)
+        public void ScrollToX(double offset, double durationMs)
         {
-            Scroll(_x, offset / Scale, durationMs, _scrollViewer.HorizontalOffset);
+            Scroll(_x, System.Math.Round(offset) / Scale, (int)durationMs, _scrollViewer.HorizontalOffset);
         }
 
-        public void ScrollToY(int offset, int durationMs)
+        public void ScrollToY(double offset, double durationMs)
         {
-            Scroll(_y, offset / Scale, durationMs, _scrollViewer.VerticalOffset);
+            Scroll(_y, System.Math.Round(offset) / Scale, (int)durationMs, _scrollViewer.VerticalOffset);
         }
 
         public void StopScrolling()

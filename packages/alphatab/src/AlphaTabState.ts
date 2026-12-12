@@ -40,6 +40,7 @@ export enum AlphaTabStateProperty {
  * events, so the handlers of an app read the state of the event they handle. Everything not covered here is
  * available on the API object.
  * @since 1.10.0
+ * @partial
  * @public
  */
 export class AlphaTabState {

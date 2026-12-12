@@ -3,24 +3,25 @@ using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Shim;
 using AlphaTab.Platform.Skia.AlphaSkiaBridge;
 
 namespace AlphaTab.WinForms
 {
     /// <summary>
-    /// The facade of engines displayed by the WinForms control: posts to the
-    /// <see cref="WindowsFormsSynchronizationContext"/> of the thread creating the engine.
+    /// The services of the API objects displayed by the WinForms control: posts to the
+    /// <see cref="WindowsFormsSynchronizationContext"/> of the thread creating the API object.
     /// </summary>
-    internal sealed class WinFormsUiFacade : WindowsUiFacade<AlphaTabControl>
+    internal sealed class WinFormsPlatformFacade : WindowsPlatformFacade<AlphaTabControl>
     {
-        private WinFormsUiFacade(Settings settings, SynchronizationContext context)
-            : base(settings, new WinFormsImageAdapter(), action => context.Post(_ => action(), null))
+        private WinFormsPlatformFacade(SynchronizationContext context)
+            : base(action => context.Post(_ => action(), null))
         {
         }
 
-        /// <summary>Creates the facade of an engine on the current UI thread.</summary>
+        /// <summary>Creates an API object with <paramref name="settings"/> on the current UI thread.</summary>
         /// <exception cref="InvalidOperationException">The current thread is no UI (STA) thread.</exception>
-        public static WinFormsUiFacade Create(Settings settings)
+        public static AlphaTabApiBase<AlphaTabControl> CreateApi(Settings settings)
         {
             if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
             {
@@ -30,26 +31,23 @@ namespace AlphaTab.WinForms
 
             var context = SynchronizationContext.Current as WindowsFormsSynchronizationContext ??
                           new WindowsFormsSynchronizationContext();
-            return new WinFormsUiFacade(settings, context);
+            var platform = new WinFormsPlatformFacade(context);
+            return new AlphaTabApiBase<AlphaTabControl>(new PlatformBinding<AlphaTabControl>(platform, _ => settings),
+                null!);
         }
     }
 
     /// <summary>Converts rendered partials into GDI+ bitmaps with premultiplied alpha.</summary>
-    internal sealed class WinFormsImageAdapter : IRenderImageAdapter
+    internal sealed class WinFormsImageAdapter : RenderImageAdapter
     {
-        public object? Create(object renderResult)
+        protected override object? Convert(object raw)
         {
-            return renderResult switch
+            return raw switch
             {
                 AlphaSkiaImage skia => AlphaSkiaUtil.ToBitmap(skia),
                 Bitmap gdi => gdi,
                 _ => null
             };
-        }
-
-        public void Release(object image)
-        {
-            (image as IDisposable)?.Dispose();
         }
     }
 }

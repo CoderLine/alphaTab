@@ -14,16 +14,14 @@ public class InputTests
     {
         var settings = ControlDefaults.CreateSettings();
         settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
-        var view = new AlphaTabView { Settings = settings, Source = new AlphaTabSource.Tex(Tex) };
+        var view = new AlphaTabView { Settings = settings, Source = AlphaTabSource.Tex(Tex) };
         var clicks = new List<Model.Beat>();
         view.BeatClicked += (_, beat) => clicks.Add(beat);
         await Ui.Show(view);
         var api = await Ui.Run(() => view.Api!);
         await Ui.WaitFor(() => api, () =>
         {
-            var count = 0;
-            api.Surface.RenderSurface.ForEachVisibleImage((_, _) => count++);
-            return count > 0 && api.Renderer.BoundsLookup?.IsFinished == true;
+            return LifecycleTests.VisibleImages(api) > 0 && api.Renderer.BoundsLookup?.IsFinished == true;
         }, "rendered partials with bounds");
         return (view, api, clicks);
     }

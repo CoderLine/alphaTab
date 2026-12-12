@@ -5,6 +5,7 @@ import type { Track } from '@coderline/alphatab/model/Track';
  * The tracks of the score a control renders. Selections are compared by value ({@link isSameAs}): passing an equal
  * selection again does not render again.
  * @since 1.10.0
+ * @partial
  * @public
  */
 export class TrackSelection {

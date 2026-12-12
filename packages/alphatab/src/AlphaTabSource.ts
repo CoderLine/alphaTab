@@ -36,6 +36,7 @@ export enum AlphaTabSourceKind {
  * The score a control displays. Sources are compared by value ({@link isSameAs}): passing an equal source again
  * does not load the score again.
  * @since 1.10.0
+ * @partial
  * @public
  */
 export class AlphaTabSource {

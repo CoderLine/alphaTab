@@ -25,7 +25,7 @@ public class AlphaTabViewTests
     {
         HeadlessSession.Run(() =>
         {
-            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(ShortTex) };
             var window = ShowWindow(view);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
             WaitForPartials(view.Api!);
@@ -41,7 +41,7 @@ public class AlphaTabViewTests
     {
         HeadlessSession.Run(() =>
         {
-            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(LongTex) };
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(LongTex) };
             var window = ShowWindow(view, 800, 400);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
             var api = view.Api!;
@@ -50,7 +50,7 @@ public class AlphaTabViewTests
             WaitForPartials(api);
             HeadlessSession.PumpFor(200);
             var initial = api.Surface.RenderSurface.RenderedResultIds.ToList();
-            Assert.IsTrue(api.Surface.RenderSurface.PlaceholderCount > initial.Count,
+            Assert.IsTrue(api.Surface.RenderSurface.Count > initial.Count,
                 "partials outside the viewport are not rendered");
 
             var scrollViewer = view.GetVisualDescendants().OfType<ScrollViewer>().First();
@@ -73,7 +73,7 @@ public class AlphaTabViewTests
         {
             var view = new AlphaTabView
             {
-                Settings = SilentSettings(), Padding = new Thickness(10), Source = new AlphaTabSource.Tex(LongTex)
+                Settings = SilentSettings(), Padding = new Thickness(10), Source = AlphaTabSource.Tex(LongTex)
             };
             var window = ShowWindow(view, 800, 400);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
@@ -93,7 +93,7 @@ public class AlphaTabViewTests
     {
         HeadlessSession.Run(() =>
         {
-            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(ShortTex) };
             var window = ShowWindow(view);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
             var api = view.Api!;
@@ -118,7 +118,7 @@ public class AlphaTabViewTests
             var api = new AlphaTabApi(SilentSettings());
             var scoresLoaded = 0;
             api.ScoreLoaded.On(_ => scoresLoaded++);
-            var source = new AlphaTabSource.Tex(ShortTex);
+            var source = AlphaTabSource.Tex(ShortTex);
 
             var first = new AlphaTabView { Api = api, Source = source };
             var firstWindow = ShowWindow(first);
@@ -154,7 +154,7 @@ public class AlphaTabViewTests
                 var view = new AlphaTabView { Api = api };
                 var window = ShowWindow(view);
                 HeadlessSession.PumpFor(100);
-                view.Source = new AlphaTabSource.Tex(ShortTex);
+                view.Source = AlphaTabSource.Tex(ShortTex);
                 WaitForPartials(api, $"window {i + 1}");
                 window.Close();
                 HeadlessSession.PumpFor(50);
@@ -208,7 +208,7 @@ public class AlphaTabViewTests
         HeadlessSession.Run(() =>
         {
             var api = new AlphaTabApi(SilentSettings());
-            var first = new AlphaTabView { Api = api, Source = new AlphaTabSource.Tex(ShortTex) };
+            var first = new AlphaTabView { Api = api, Source = AlphaTabSource.Tex(ShortTex) };
             var firstWindow = ShowWindow(first);
             WaitForPartials(api, "the first window");
 
@@ -237,7 +237,7 @@ public class AlphaTabViewTests
             var plain = new AlphaTabView();
             Assert.AreEqual(Color.FromArgb(191, 64, 64, 255), ((ISolidColorBrush)plain.BeatCursorBrush!).Color);
 
-            var themed = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var themed = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(ShortTex) };
             var window = new Window { Width = 800, Height = 600 };
             window.Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://AlphaTab.Avalonia.Test/"))
             {
@@ -269,7 +269,7 @@ public class AlphaTabViewTests
             var view = new AlphaTabView
             {
                 Api = api,
-                Source = new AlphaTabSource.Tex("\\tempo 30 . C4.1 | D4.1 | E4.1 | F4.1"),
+                Source = AlphaTabSource.Tex("\\tempo 30 . C4.1 | D4.1 | E4.1 | F4.1"),
                 BeatCursorBrush = Brushes.Red,
                 BarCursorBrush = Brushes.Transparent
             };
@@ -279,7 +279,7 @@ public class AlphaTabViewTests
 
             api.Play();
             var cursors = api.Surface.Cursors;
-            HeadlessSession.PumpUntil(() => cursors.BeatCursorTransitionDuration > TimeSpan.Zero, "a beat cursor transition");
+            HeadlessSession.PumpUntil(() => cursors.BeatCursorTransitionDuration > 0, "a beat cursor transition");
 
             static bool IsRed((byte R, byte G, byte B, byte A) p) => p.R > 200 && p.G < 80 && p.B < 80;
             var start = Capture(window).MeanX(IsRed);

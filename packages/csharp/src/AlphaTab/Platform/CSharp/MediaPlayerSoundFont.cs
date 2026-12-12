@@ -8,7 +8,7 @@ namespace AlphaTab.Platform.CSharp;
 /// <summary>
 /// Gives a player with a media the default sound font whenever its synthesizer is enabled without
 /// one (<see cref="SynthPlayerAdapter.ClaimSoundFontRequest"/>), as
-/// <see cref="ManagedUiFacade{TSettings}.CreateWorkerPlayer"/> does for synthesized playback.
+/// <see cref="ManagedPlatformFacade{TSettings}.CreateWorkerPlayer"/> does for synthesized playback.
 /// </summary>
 internal static class MediaPlayerSoundFont
 {

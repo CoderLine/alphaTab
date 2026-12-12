@@ -4,6 +4,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 /**
  * The defaults the alphaTab controls apply to the API objects they create.
  * @since 1.10.0
+ * @partial
  * @public
  */
 export class ControlDefaults {

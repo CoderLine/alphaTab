@@ -14,6 +14,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 
 namespace AlphaTab.Avalonia;
 
@@ -112,6 +113,8 @@ public class AlphaTabView : TemplatedControl
     });
 
     private readonly ViewScrollPort _port;
+    private readonly SurfaceConnection _connection;
+    private AlphaTabApi? _attachedApi;
     private AlphaTabSource? _source;
     private TrackSelection _trackSelection = TrackSelection.First;
     private AlphaTabApi? _api;
@@ -123,7 +126,6 @@ public class AlphaTabView : TemplatedControl
     private TopLevel? _topLevel;
     private TopLevel? _ownerTopLevel;
     private IControlledApplicationLifetime? _lifetime;
-    private AlphaTabApi? _attachedApi;
     private double _scale = 1;
 
     static AlphaTabView()
@@ -136,6 +138,8 @@ public class AlphaTabView : TemplatedControl
     public AlphaTabView()
     {
         _port = new ViewScrollPort(this);
+        _connection = new SurfaceConnection(_port, _port, new AvaloniaImageAdapter(),
+            () => _presenter?.OnContentChanged(), () => _presenter?.OnCursorsChanged(), OnDisconnected);
     }
 
     /// <summary>The fill of the bar cursor, below the notation.</summary>
@@ -349,35 +353,33 @@ public class AlphaTabView : TemplatedControl
             SubscribeOwnerEnd(_topLevel);
         }
 
-        if (ReferenceEquals(_attachedApi, api))
+        if (ReferenceEquals(_connection.Surface, api.Surface))
         {
             return;
         }
 
+        _connection.Connect(api.Surface, _scale);
         _attachedApi = api;
-        _presenter.Connect(api.Surface, _scale);
-        api.Surface.Attach(_port, _scale);
-        api.Facade.ApplySource(_source, _trackSelection);
+        _presenter.Show(api.Surface, _scale);
+        api.PlatformFacade.Sources.Apply(_source, _trackSelection);
     }
 
     /// <summary>Detaches the displayed engine; it keeps running and keeps its score.</summary>
     private void DetachEngine()
     {
-        var api = _attachedApi;
-        if (api == null)
-        {
-            return;
-        }
+        _connection.Disconnect();
+    }
 
+    private void OnDisconnected()
+    {
         _attachedApi = null;
         _port.StopScrolling();
-        api.Surface.Detach(_port);
-        _presenter?.Connect(null, _scale);
+        _presenter?.Show(null, _scale);
     }
 
     private void ApplySource()
     {
-        _attachedApi?.Facade.ApplySource(_source, _trackSelection);
+        _attachedApi?.PlatformFacade.Sources.Apply(_source, _trackSelection);
     }
 
     private void OnEffectiveViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
@@ -388,7 +390,7 @@ public class AlphaTabView : TemplatedControl
         }
 
         _port.Update(e.EffectiveViewport, _scrollViewer.Offset);
-        _attachedApi?.Surface.ViewportChanged();
+        _connection.Surface?.ViewportChanged();
     }
 
     private void OnScalingChanged(object? sender, EventArgs e)
@@ -401,11 +403,10 @@ public class AlphaTabView : TemplatedControl
 
         _scale = topLevel.RenderScaling;
         _port.Scale = _scale;
-        var api = _attachedApi;
-        if (api != null)
+        if (_connection.Surface is { } surface)
         {
-            _presenter?.Connect(api.Surface, _scale);
-            api.Surface.Attach(_port, _scale);
+            _presenter?.Show(surface, _scale);
+            _connection.Connect(surface, _scale);
         }
     }
 
@@ -493,9 +494,10 @@ public class AlphaTabView : TemplatedControl
 
     /// <summary>
     /// The viewport of the view's <see cref="ScrollViewer"/> in device pixels, from the effective
-    /// viewport of the presenter, which is the content area.
+    /// viewport of the presenter, which is the content area. It is also the root: the score is laid out for
+    /// the width of the viewport.
     /// </summary>
-    private sealed class ViewScrollPort : IScrollPort
+    private sealed class ViewScrollPort : IHostRoot, IScrollPort
     {
         private readonly AlphaTabView _view;
         private readonly ScrollAnimation _x = new();
@@ -510,12 +512,15 @@ public class AlphaTabView : TemplatedControl
         }
 
         // the padding scrolls with the score: the score is laid out to fit between it
-        public int ViewportWidth => Math.Max(0, (int)Math.Round((_viewport.Width - Padding.Left - Padding.Right) * Scale));
-        public int ViewportHeight => Math.Max(0, (int)Math.Round((_viewport.Height - Padding.Top - Padding.Bottom) * Scale));
-        public int ScrollX => (int)Math.Round(_offset.X * Scale);
-        public int ScrollY => (int)Math.Round(_offset.Y * Scale);
-        public int ContentLeft => (int)Math.Round((_offset.X - _viewport.X) * Scale);
-        public int ContentTop => (int)Math.Round((_offset.Y - _viewport.Y) * Scale);
+        public double Width => ViewportWidth;
+        public double Height => ViewportHeight;
+        public bool IsVisible => ViewportWidth > 0;
+        public double ViewportWidth => Math.Max(0, Math.Round((_viewport.Width - Padding.Left - Padding.Right) * Scale));
+        public double ViewportHeight => Math.Max(0, Math.Round((_viewport.Height - Padding.Top - Padding.Bottom) * Scale));
+        public double ScrollX => Math.Round(_offset.X * Scale);
+        public double ScrollY => Math.Round(_offset.Y * Scale);
+        public double ContentLeft => Math.Round((_offset.X - _viewport.X) * Scale);
+        public double ContentTop => Math.Round((_offset.Y - _viewport.Y) * Scale);
 
         /// <summary>Device pixels per device independent pixel.</summary>
         public double Scale { get; set; } = 1;
@@ -529,14 +534,14 @@ public class AlphaTabView : TemplatedControl
             _offset = offset;
         }
 
-        public void ScrollToX(int offset, int durationMs)
+        public void ScrollToX(double offset, double durationMs)
         {
-            ScrollTo(_x, offset / Scale, durationMs);
+            ScrollTo(_x, Math.Round(offset) / Scale, (int)durationMs);
         }
 
-        public void ScrollToY(int offset, int durationMs)
+        public void ScrollToY(double offset, double durationMs)
         {
-            ScrollTo(_y, offset / Scale, durationMs);
+            ScrollTo(_y, Math.Round(offset) / Scale, (int)durationMs);
         }
 
         public void StopScrolling()

@@ -8,7 +8,7 @@ using System.Windows.Forms;
 using AlphaTab.Importer;
 using AlphaTab.Model;
 using Color = System.Drawing.Color;
-using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using AlphaTab.Synth;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -30,7 +30,6 @@ public class WinFormsControlTests
         }
 
         Ui.PumpFormsFor(50);
-        Ui.ResetDpi();
     }
 
     private Form Show(Control content, int width = 900, int height = 600, bool onScreen = false)
@@ -57,13 +56,13 @@ public class WinFormsControlTests
         {
             BackColor = Color.White,
             NotationBackColor = Color.White,
-            Source = new AlphaTabSource.Tex(tex)
+            Source = AlphaTabSource.Tex(tex)
         };
     }
 
     private static RenderSurfaceModel Model(AlphaTabControl control)
     {
-        return ((WinFormsUiFacade)control.Api.UiFacade).Surface.RenderSurface;
+        return control.Api.Surface.RenderSurface;
     }
 
     private static void WaitForPartials(AlphaTabControl control)
@@ -132,26 +131,26 @@ public class WinFormsControlTests
         var masterBars = api.Score!.MasterBars;
         api.PlaybackRange = new PlaybackRange { StartTick = masterBars[0].Start, EndTick = masterBars[1].Start + 10 };
         api.TickPosition = masterBars[2].Start + 10;
-        var cursors = ((WinFormsUiFacade)api.UiFacade).Surface.Cursors;
+        var cursors = api.Surface.Cursors;
         Ui.PumpForms(() => cursors.Selection.Count > 0 && cursors.BarCursor != null, "selection and cursors");
         Ui.PumpFormsFor(100);
 
         var pixels = Capture(control, "winforms-cursor-selection");
         var origin = new Point(control.Padding.Left + control.AutoScrollPosition.X,
             control.Padding.Top + control.AutoScrollPosition.Y);
-        var bar = cursors.BarCursor!.Value;
+        var bar = cursors.BarCursor!;
         var selection = cursors.Selection[0];
-        var barTinted = pixels.Count(origin.X + (int)bar.Left, origin.Y + (int)bar.Top, (int)bar.Width,
-            (int)bar.Height, Pixels.IsBarCursorTint);
-        var selectionTinted = pixels.Count(origin.X + (int)selection.Left, origin.Y + (int)selection.Top,
-            (int)selection.Width, (int)selection.Height, Pixels.IsSelectionTint);
+        var barTinted = pixels.Count(origin.X + (int)bar.X, origin.Y + (int)bar.Y, (int)bar.W,
+            (int)bar.H, Pixels.IsBarCursorTint);
+        var selectionTinted = pixels.Count(origin.X + (int)selection.X, origin.Y + (int)selection.Y,
+            (int)selection.W, (int)selection.H, Pixels.IsSelectionTint);
         var ink = pixels.Count(0, 0, pixels.Width, pixels.Height, Pixels.IsInk);
         TestContext.WriteLine($"bar {bar} tinted={barTinted}; selection {selection} tinted={selectionTinted}; ink={ink}");
         Assert.IsGreaterThan(1000, ink, "notation drawn");
-        Assert.IsGreaterThan((int)(bar.Width * bar.Height / 4), barTinted, "bar cursor drawn");
-        Assert.IsGreaterThan((int)(selection.Width * selection.Height / 4), selectionTinted, "selection drawn");
-        var inkInBar = pixels.Count(origin.X + (int)bar.Left, origin.Y + (int)bar.Top, (int)bar.Width,
-            (int)bar.Height, Pixels.IsInk);
+        Assert.IsGreaterThan((int)(bar.W * bar.H / 4), barTinted, "bar cursor drawn");
+        Assert.IsGreaterThan((int)(selection.W * selection.H / 4), selectionTinted, "selection drawn");
+        var inkInBar = pixels.Count(origin.X + (int)bar.X, origin.Y + (int)bar.Y, (int)bar.W,
+            (int)bar.H, Pixels.IsInk);
         Assert.IsGreaterThan(10, inkInBar, "notation above the bar cursor");
     }
 
@@ -164,7 +163,7 @@ public class WinFormsControlTests
         WaitForPartials(control);
         var model = Model(control);
         var before = model.RenderedResultIds.ToList();
-        Assert.IsLessThan(model.PlaceholderCount, before.Count, "only visible partials are rendered");
+        Assert.IsLessThan(model.Count, before.Count, "only visible partials are rendered");
 
         var port = control.Port;
         port.ScrollToY(400, 0);
@@ -198,7 +197,7 @@ public class WinFormsControlTests
         var control = new AlphaTabControl { Settings = settings };
         var errors = new List<Exception>();
         control.Api.Error.On(e => errors.Add(e));
-        control.Source = new AlphaTabSource.Bytes(File.ReadAllBytes(TestFiles.Path("guitarpro8/canon-audio-track.gp")));
+        control.Source = AlphaTabSource.Bytes(File.ReadAllBytes(TestFiles.Path("guitarpro8/canon-audio-track.gp")));
         Show(control);
         Ui.PumpForms(() => errors.Count > 0 || control.State.IsReadyForPlayback, "error or readiness");
         Assert.AreEqual(0, errors.Count, errors.Count > 0 ? errors[0].ToString() : "");
@@ -252,7 +251,7 @@ public class WinFormsControlTests
         var injectedApi = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
-            var injected = new AlphaTabControl { Api = injectedApi, Source = new AlphaTabSource.Tex(TestScores.Tex) };
+            var injected = new AlphaTabControl { Api = injectedApi, Source = AlphaTabSource.Tex(TestScores.Tex) };
             var injectedForm = Show(injected);
             WaitForPartials(injected);
             Assert.IsFalse(injected.OwnsApi);
@@ -269,7 +268,7 @@ public class WinFormsControlTests
             loads = 0;
             var next = new AlphaTabControl { Api = injectedApi };
             Show(next);
-            Ui.PumpForms(() => ((WinFormsUiFacade)injectedApi.UiFacade).Surface.RenderSurface.RenderedResultIds.Count > 0,
+            Ui.PumpForms(() => injectedApi.Surface.RenderSurface.RenderedResultIds.Count > 0,
                 "partials in the new host");
             Assert.AreEqual(0, loads);
         }
@@ -288,14 +287,14 @@ public class WinFormsControlTests
         {
             var loads = 0;
             api.ScoreLoaded.On(_ => loads++);
-            var model = ((WinFormsUiFacade)api.UiFacade).Surface.RenderSurface;
+            var model = api.Surface.RenderSurface;
             for (var i = 0; i < 3; i++)
             {
                 // the engine is attached before the control gets its source, as with bindings resolved one by one
                 var control = new AlphaTabControl { Api = api };
                 var form = Show(control);
                 Ui.PumpFormsFor(100);
-                control.Source = new AlphaTabSource.Tex(TestScores.Tex);
+                control.Source = AlphaTabSource.Tex(TestScores.Tex);
                 Ui.PumpForms(() => model.RenderedResultIds.Count > 0, "rendered partials");
                 form.Dispose();
                 Ui.PumpFormsFor(50);
@@ -354,18 +353,19 @@ public class WinFormsControlTests
         var api = AlphaTabControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
-            var first = new AlphaTabControl { Api = api, Source = new AlphaTabSource.Tex(TestScores.Tex) };
+            var first = new AlphaTabControl { Api = api, Source = AlphaTabSource.Tex(TestScores.Tex) };
             var firstForm = Show(first);
             WaitForPartials(first);
 
             var second = new AlphaTabControl { Api = api };
             Show(second);
-            var surface = ((WinFormsUiFacade)api.UiFacade).Surface;
-            Assert.AreSame(second.Port, surface.Port, "the last host took the engine");
+            var surface = api.Surface;
+            Assert.IsTrue(second.IsShowingApi && !first.IsShowingApi, "the last host took the engine");
 
             firstForm.Dispose();
             Ui.PumpFormsFor(100);
-            Assert.AreSame(second.Port, surface.Port, "the host that lost the engine does not detach the new one");
+            Assert.IsTrue(second.IsShowingApi && surface.IsAttached,
+                "the host that lost the engine does not detach the new one");
         }
         finally
         {
@@ -395,7 +395,7 @@ public class WinFormsControlTests
 
             Control.ApiChanged += (_, _) => ApiChanged++;
             Control.Api.UpdateSettings(s => s.Display.Scale = 0.9);
-            Control.Source = new AlphaTabSource.Tex(TestScores.TwoTracks);
+            Control.Source = AlphaTabSource.Tex(TestScores.TwoTracks);
             PlayPause.Command = Control.State.PlayPauseCommand;
             Control.State.PropertyChanged += (_, e) =>
                 (System.Threading.Thread.CurrentThread.ManagedThreadId == uiThread

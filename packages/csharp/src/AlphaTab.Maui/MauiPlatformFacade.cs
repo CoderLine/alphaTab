@@ -10,23 +10,16 @@ using Microsoft.Maui.Storage;
 namespace AlphaTab.Maui;
 
 /// <summary>
-/// The facade of <see cref="AlphaTabApi"/>: the host layer plus the MAUI sources (app package files,
-/// relative URIs) and the audio of the platform head.
+/// The services of <see cref="AlphaTabApi"/>: the MAUI sources (app package files, relative URIs), the audio of
+/// the platform head and its main thread.
 /// </summary>
-internal sealed partial class MauiUiFacade : HostedUiFacade<Settings>
+internal sealed partial class MauiPlatformFacade : ManagedPlatformFacade<Settings>
 {
     private bool _handleAudioFocus = true;
 
-    public MauiUiFacade() : this(CreateImageAdapter())
+    public MauiPlatformFacade() : base(MainThreadPost())
     {
     }
-
-    private MauiUiFacade(IRenderImageAdapter images) : base(s => s, images)
-    {
-        Images = images;
-    }
-
-    internal IRenderImageAdapter Images { get; }
 
     internal override bool DrawsImagesOnly => true;
 
@@ -44,7 +37,7 @@ internal sealed partial class MauiUiFacade : HostedUiFacade<Settings>
 
     protected override Stream? OpenDefaultSoundFont()
     {
-        return typeof(MauiUiFacade).Assembly.GetManifestResourceStream("AlphaTab.Maui.default.sf3");
+        return typeof(MauiPlatformFacade).Assembly.GetManifestResourceStream("AlphaTab.Maui.default.sf3");
     }
 
     /// <summary>App package files (<c>Resources/Raw</c>, build action MauiAsset).</summary>
@@ -79,10 +72,10 @@ internal sealed partial class MauiUiFacade : HostedUiFacade<Settings>
         return output == null ? null : CreateBackingTrackPlayer(output);
     }
 
-    public override void InitialRender()
+    public override void Initialize(AlphaTabApiBase<Settings> api)
     {
-        base.InitialRender();
-        Api.PlayerStateChanged.On(e => OnPlayerStateChanged(e.State));
+        base.Initialize(api);
+        api.PlayerStateChanged.On(e => OnPlayerStateChanged(e.State));
     }
 
     public override void Destroy()
@@ -92,7 +85,8 @@ internal sealed partial class MauiUiFacade : HostedUiFacade<Settings>
         base.Destroy();
     }
 
-    private static partial IRenderImageAdapter CreateImageAdapter();
+    /// <summary>Posts to the main thread of the app, whichever thread creates the API object.</summary>
+    private static partial Action<Action>? MainThreadPost();
 
     private partial ISynthAudioDevice? OpenPlatformAudioDevice(SpscAudioSink sink, int sampleRate);
 

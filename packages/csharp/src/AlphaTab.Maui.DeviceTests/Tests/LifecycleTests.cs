@@ -11,9 +11,7 @@ public class LifecycleTests
 {
     internal static int VisibleImages(AlphaTabApi api)
     {
-        var count = 0;
-        api.Surface.RenderSurface.ForEachVisibleImage((_, _) => count++);
-        return count;
+        return api.Surface.RenderSurface.RenderedResultIds.Count;
     }
 
     internal static async Task<NavigationPage> ShowNavigation()
@@ -42,7 +40,7 @@ public class LifecycleTests
         var navigation = await ShowNavigation();
         var settings = ControlDefaults.CreateSettings();
         settings.Player.PlayerMode = PlayerMode.Disabled;
-        var view = new AlphaTabView { Settings = settings, Source = new AlphaTabSource.Tex(Ui.LongTex(16)) };
+        var view = new AlphaTabView { Settings = settings, Source = AlphaTabSource.Tex(Ui.LongTex(16)) };
         AlphaTabApi? owned = null;
         await PushAndPop(navigation, () => view, () => owned ??= view.Api!);
         await Ui.Run(() =>

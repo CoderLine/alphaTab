@@ -8,31 +8,22 @@ namespace AlphaTab
     internal static class ControlTracks
     {
         /// <summary>
-        /// The score of the first track and the indexes of the given tracks belonging to it, or <c>null</c>
+        /// The score of the first track and the selection of the given tracks belonging to it, or <c>null</c>
         /// without tracks.
         /// </summary>
-        public static (Score Score, IList<double> Indexes)? Resolve(IEnumerable<Track>? tracks)
+        public static (Score Score, TrackSelection Selection)? Resolve(IEnumerable<Track>? tracks)
         {
             if (tracks == null)
             {
                 return null;
             }
 
-            Score? score = null;
-            var indexes = new List<double>();
-            foreach (var track in tracks)
-            {
-                score ??= track.Score;
-                if (score == track.Score)
-                {
-                    indexes.Add(track.Index);
-                }
-            }
-
-            return score == null ? null : (score, indexes);
+            var list = tracks.ToList();
+            var score = list.Count == 0 ? null : list[0].Score;
+            return score == null ? null : (score, TrackSelection.Tracks(list.Where(t => t.Score == score)));
         }
 
-        /// <summary>Whether the engine renders exactly <paramref name="tracks"/>.</summary>
+        /// <summary>Whether the API object renders exactly <paramref name="tracks"/>.</summary>
         public static bool AreRendered<TSettings>(AlphaTabApiBase<TSettings> api, IEnumerable<Track>? tracks)
         {
             return tracks != null && api.Score != null && api.Tracks.SequenceEqual(tracks);
@@ -44,7 +35,7 @@ namespace AlphaTab
             var resolved = Resolve(tracks);
             if (resolved is { } r)
             {
-                api.RenderScore(r.Score, r.Indexes);
+                api.RenderScore(r.Score, r.Selection.Resolve(r.Score));
             }
         }
     }

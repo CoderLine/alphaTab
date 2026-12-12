@@ -6,24 +6,24 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Shim;
 using AlphaTab.Platform.Skia.AlphaSkiaBridge;
 
 namespace AlphaTab.Wpf
 {
     /// <summary>
-    /// The facade of engines displayed by the WPF control: posts to the dispatcher of the thread creating
-    /// the engine and reads <c>pack:</c> URIs and WPF resources.
+    /// The services of the API objects displayed by the WPF control: posts to the dispatcher of the thread
+    /// creating the API object and reads <c>pack:</c> URIs and WPF resources.
     /// </summary>
-    internal sealed class WpfUiFacade : WindowsUiFacade<AlphaTab>
+    internal sealed class WpfPlatformFacade : WindowsPlatformFacade<AlphaTab>
     {
-        private WpfUiFacade(Settings settings, Dispatcher dispatcher)
-            : base(settings, new WpfImageAdapter(), action => dispatcher.BeginInvoke(action))
+        private WpfPlatformFacade(Dispatcher dispatcher) : base(action => dispatcher.BeginInvoke(action))
         {
         }
 
-        /// <summary>Creates the facade of an engine on the current UI thread.</summary>
+        /// <summary>Creates an API object with <paramref name="settings"/> on the current UI thread.</summary>
         /// <exception cref="InvalidOperationException">The current thread is no UI (STA) thread.</exception>
-        public static WpfUiFacade Create(Settings settings)
+        public static AlphaTabApiBase<AlphaTab> CreateApi(Settings settings)
         {
             if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
             {
@@ -31,7 +31,8 @@ namespace AlphaTab.Wpf
                     "alphaTab engines for the WPF control must be created on the UI thread.");
             }
 
-            return new WpfUiFacade(settings, Dispatcher.CurrentDispatcher);
+            var platform = new WpfPlatformFacade(Dispatcher.CurrentDispatcher);
+            return new AlphaTabApiBase<AlphaTab>(new PlatformBinding<AlphaTab>(platform, _ => settings), null!);
         }
 
         /// <summary><c>pack:</c> URIs are WPF resources; relative URIs are app resources or files.</summary>
@@ -75,11 +76,11 @@ namespace AlphaTab.Wpf
     }
 
     /// <summary>Converts rendered partials into frozen bitmaps.</summary>
-    internal sealed class WpfImageAdapter : IRenderImageAdapter
+    internal sealed class WpfImageAdapter : RenderImageAdapter
     {
-        public object? Create(object renderResult)
+        protected override object? Convert(object raw)
         {
-            return renderResult switch
+            return raw switch
             {
                 AlphaSkiaImage skia => AlphaSkiaImageSource.Create(skia),
                 System.Drawing.Bitmap gdi => GdiImageSource.Create(gdi),
@@ -87,7 +88,7 @@ namespace AlphaTab.Wpf
             };
         }
 
-        public void Release(object image)
+        public override void Release(object? image)
         {
         }
     }
