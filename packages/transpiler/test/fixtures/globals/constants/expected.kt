@@ -61,10 +61,8 @@ public object InputGlobals
     @kotlin.jvm.JvmStatic
     public val MAX_RETRIES: Double = 5.0
     
-    @kotlin.jvm.JvmStatic
     internal val PREFIX: String = "data-"
     
-    @kotlin.jvm.JvmStatic
     internal var counter: Double = 0.0
     
 }

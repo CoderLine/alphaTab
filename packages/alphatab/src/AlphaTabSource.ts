@@ -40,20 +40,27 @@ export enum AlphaTabSourceKind {
  * @public
  */
 export class AlphaTabSource {
+    private readonly _kind: AlphaTabSourceKind;
+    private readonly _value: unknown;
+
+    private constructor(kind: AlphaTabSourceKind, value: unknown) {
+        this._kind = kind;
+        this._value = value;
+    }
+
     /**
      * The kind of this source, which decides the type of {@link value}.
      */
-    public readonly kind: AlphaTabSourceKind;
+    public get kind(): AlphaTabSourceKind {
+        return this._kind;
+    }
 
     /**
      * The value of this source: the URL or the asset path (string), the file content (`Uint8Array`), the score,
      * the alphaTex (string), or the platform value.
      */
-    public readonly value: unknown;
-
-    private constructor(kind: AlphaTabSourceKind, value: unknown) {
-        this.kind = kind;
-        this.value = value;
+    public get value(): unknown {
+        return this._value;
     }
 
     /**

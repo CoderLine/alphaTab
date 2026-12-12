@@ -49,11 +49,7 @@ export class AlphaTabState {
     private _isReadyForPlayback: boolean;
     private _position: PositionChangedEventArgs | null = null;
     private _error: Error | null = null;
-
-    /**
-     * Raised after a value changed, with the property naming the value.
-     */
-    public readonly changed: IEventEmitterOfT<AlphaTabStateProperty> = new EventEmitterOfT<AlphaTabStateProperty>();
+    private readonly _changed: EventEmitterOfT<AlphaTabStateProperty> = new EventEmitterOfT<AlphaTabStateProperty>();
 
     private constructor(score: Score | null, playerState: PlayerState, isReadyForPlayback: boolean) {
         this._score = score;
@@ -94,6 +90,13 @@ export class AlphaTabState {
             state._setReadyForPlayback(api.isReadyForPlayback);
         });
         return state;
+    }
+
+    /**
+     * Raised after a value changed, with the property naming the value.
+     */
+    public get changed(): IEventEmitterOfT<AlphaTabStateProperty> {
+        return this._changed;
     }
 
     /**
@@ -168,6 +171,6 @@ export class AlphaTabState {
     }
 
     private _raise(property: AlphaTabStateProperty): void {
-        (this.changed as EventEmitterOfT<AlphaTabStateProperty>).trigger(property);
+        this._changed.trigger(property);
     }
 }

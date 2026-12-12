@@ -9,29 +9,43 @@ import type { Track } from '@coderline/alphatab/model/Track';
  * @public
  */
 export class TrackSelection {
+    private static readonly _first: TrackSelection = new TrackSelection(false, []);
+    private static readonly _all: TrackSelection = new TrackSelection(true, []);
+
+    private readonly _isAll: boolean;
+    private readonly _trackIndexes: number[];
+
+    private constructor(isAll: boolean, trackIndexes: number[]) {
+        this._isAll = isAll;
+        this._trackIndexes = trackIndexes;
+    }
+
     /**
      * The first track of the score.
      */
-    public static readonly first: TrackSelection = new TrackSelection(false, []);
+    public static get first(): TrackSelection {
+        return TrackSelection._first;
+    }
 
     /**
      * All tracks of the score.
      */
-    public static readonly all: TrackSelection = new TrackSelection(true, []);
+    public static get all(): TrackSelection {
+        return TrackSelection._all;
+    }
 
     /**
      * Whether this selection renders all tracks.
      */
-    public readonly isAll: boolean;
+    public get isAll(): boolean {
+        return this._isAll;
+    }
 
     /**
      * The track indexes of this selection, empty for {@link first} and {@link all}. The array must not be changed.
      */
-    public readonly trackIndexes: number[];
-
-    private constructor(isAll: boolean, trackIndexes: number[]) {
-        this.isAll = isAll;
-        this.trackIndexes = trackIndexes;
+    public get trackIndexes(): number[] {
+        return this._trackIndexes;
     }
 
     /**

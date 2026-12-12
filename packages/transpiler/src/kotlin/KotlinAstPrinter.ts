@@ -502,7 +502,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.writeDocumentation(d);
         this.writeParameterDocumentation(d);
         this.writeAttributes(d);
-        if (d.isStatic) {
+        if (this._needsJvmStatic(d)) {
             this.writeLine('@kotlin.jvm.JvmStatic');
         }
         if (d.isTestMethod) {
@@ -601,7 +601,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.writeDocumentation(d);
         this.writeAttributes(d);
 
-        if (d.isStatic) {
+        if (this._needsJvmStatic(d)) {
             this.writeLine('@kotlin.jvm.JvmStatic');
         }
 
@@ -788,7 +788,7 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         this.writeDocumentation(d);
         this.writeAttributes(d);
 
-        if (d.isStatic) {
+        if (this._needsJvmStatic(d)) {
             this.writeLine('@kotlin.jvm.JvmStatic');
         }
 
@@ -807,6 +807,14 @@ export default class KotlinAstPrinter extends AstPrinterBase {
             this.writeExpression(d.initializer);
         }
         this.writeLine();
+    }
+
+    /**
+     * Static members get a static bridge on the class for Java callers, except internal ones: their bridges are
+     * public JVM methods with mangled names, which would leak into the public binary API.
+     */
+    private _needsJvmStatic(d: { isStatic: boolean; visibility: cs.Visibility }): boolean {
+        return d.isStatic && d.visibility !== cs.Visibility.Internal;
     }
 
     protected writeType(

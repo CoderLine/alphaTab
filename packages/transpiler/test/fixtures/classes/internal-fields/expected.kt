@@ -85,7 +85,6 @@ public class PublicApi
         public var shared: Double = 0.0
         
         
-        @kotlin.jvm.JvmStatic
         internal var internalShared: Double = 0.0
         
         

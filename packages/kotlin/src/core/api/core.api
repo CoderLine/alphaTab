@@ -169,8 +169,6 @@ public final class alphaTab/AlphaTabSource {
 	public final fun isSameAs (LalphaTab/AlphaTabSource;)Z
 	public static final fun platform (Ljava/lang/Object;)LalphaTab/AlphaTabSource;
 	public static final fun score (LalphaTab/model/Score;)LalphaTab/AlphaTabSource;
-	public final fun setKind (LalphaTab/AlphaTabSourceKind;)V
-	public final fun setValue (Ljava/lang/Object;)V
 	public static final fun tex (Ljava/lang/String;)LalphaTab/AlphaTabSource;
 	public fun toString ()Ljava/lang/String;
 	public static final fun url (Ljava/lang/String;)LalphaTab/AlphaTabSource;
@@ -208,14 +206,12 @@ public final class alphaTab/AlphaTabSourceKind$Companion : alphaTab/core/IAlphaT
 
 public final class alphaTab/AlphaTabState {
 	public static final field Companion LalphaTab/AlphaTabState$Companion;
-	public static final fun create$alphaTab_core (LalphaTab/AlphaTabApiBase;)LalphaTab/AlphaTabState;
 	public final fun getChanged ()LalphaTab/IEventEmitterOfT;
 	public final fun getError ()Ljava/lang/Throwable;
 	public final fun getPlayerState ()LalphaTab/synth/PlayerState;
 	public final fun getPosition ()LalphaTab/synth/PositionChangedEventArgs;
 	public final fun getScore ()LalphaTab/model/Score;
 	public final fun isReadyForPlayback ()Z
-	public final fun setChanged (LalphaTab/IEventEmitterOfT;)V
 }
 
 public final class alphaTab/AlphaTabState$Companion {
@@ -259,7 +255,6 @@ public final class alphaTab/ConsoleLogger$Companion {
 
 public final class alphaTab/ControlDefaults {
 	public static final field Companion LalphaTab/ControlDefaults$Companion;
-	public fun <init> ()V
 	public static final fun createSettings ()LalphaTab/Settings;
 }
 
@@ -388,7 +383,6 @@ public final class alphaTab/EngravingSettings {
 	public final fun getGlyphHeights ()LalphaTab/collections/ObjectDoubleMap;
 	public final fun getGlyphTop ()LalphaTab/collections/ObjectDoubleMap;
 	public final fun getGlyphWidths ()LalphaTab/collections/ObjectDoubleMap;
-	public static final fun getGraceScale$alphaTab_core ()D
 	public final fun getHairpinThickness ()D
 	public final fun getLeftHandTabTieWidth ()D
 	public final fun getLegerLineExtension ()D
@@ -418,7 +412,6 @@ public final class alphaTab/EngravingSettings {
 	public final fun getSimpleSlideHeight ()D
 	public final fun getSimpleSlideWidth ()D
 	public final fun getSlurMidpointThickness ()D
-	public static final fun getSmuflNameToGlyphNameMapping$alphaTab_core ()LalphaTab/collections/Map;
 	public final fun getSongBookWhammyDipHeight ()D
 	public final fun getStaffContentPadding ()D
 	public final fun getStaffLineThickness ()D
@@ -510,7 +503,6 @@ public final class alphaTab/EngravingSettings {
 	public final fun setSimpleSlideHeight (D)V
 	public final fun setSimpleSlideWidth (D)V
 	public final fun setSlurMidpointThickness (D)V
-	public static final fun setSmuflNameToGlyphNameMapping$alphaTab_core (LalphaTab/collections/Map;)V
 	public final fun setSongBookWhammyDipHeight (D)V
 	public final fun setStaffContentPadding (D)V
 	public final fun setStaffLineThickness (D)V
@@ -564,21 +556,12 @@ public final class alphaTab/Environment {
 	public fun <init> ()V
 	public static final fun buildImporters ()LalphaTab/collections/List;
 	public static final fun enableAlphaSkia-rto03Yo ([BLjava/lang/Object;)V
-	public static final fun getDefaultRenderers$alphaTab_core ()LalphaTab/collections/List;
-	public static final fun getHighDpiFactor$alphaTab_core ()D
-	public static final fun getLayoutEngineFactory$alphaTab_core (LalphaTab/LayoutMode;)LalphaTab/LayoutEngineFactory;
-	public static final fun getLayoutEngines$alphaTab_core ()LalphaTab/collections/Map;
 	public static final fun getRenderEngineFactory (Ljava/lang/String;)LalphaTab/RenderEngineFactory;
 	public static final fun getRenderEngines ()LalphaTab/collections/Map;
-	public static final fun getStaveProfiles$alphaTab_core ()LalphaTab/collections/Map;
 	public static final fun getTextMeasurer ()LalphaTab/platform/ITextMeasurer;
 	public static final fun printEnvironmentInfo (Z)V
 	public static final fun registerAlphaSkiaCustomFont (LalphaTab/core/ecmaScript/Uint8Array;)LalphaTab/model/Font;
-	public static final fun setDefaultRenderers$alphaTab_core (LalphaTab/collections/List;)V
-	public static final fun setHighDpiFactor$alphaTab_core (D)V
-	public static final fun setLayoutEngines$alphaTab_core (LalphaTab/collections/Map;)V
 	public static final fun setRenderEngines (LalphaTab/collections/Map;)V
-	public static final fun setStaveProfiles$alphaTab_core (LalphaTab/collections/Map;)V
 	public static final fun setTextMeasurer (LalphaTab/platform/ITextMeasurer;)V
 }
 
@@ -717,7 +700,6 @@ public final class alphaTab/Logger {
 	public static final fun getLog ()LalphaTab/ILogger;
 	public static final fun getLogLevel ()LalphaTab/LogLevel;
 	public static final fun info (Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
-	public static final fun isTraceEnabled$alphaTab_core ()Z
 	public static final fun setLog (LalphaTab/ILogger;)V
 	public static final fun setLogLevel (LalphaTab/LogLevel;)V
 	public static final fun trace (Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
@@ -1301,10 +1283,6 @@ public final class alphaTab/TrackSelection {
 	public final fun isAll ()Z
 	public final fun isSameAs (LalphaTab/TrackSelection;)Z
 	public final fun resolve (LalphaTab/model/Score;)LalphaTab/collections/DoubleList;
-	public static final fun setAll (LalphaTab/TrackSelection;)V
-	public final fun setAll (Z)V
-	public static final fun setFirst (LalphaTab/TrackSelection;)V
-	public final fun setTrackIndexes (LalphaTab/collections/DoubleList;)V
 	public fun toString ()Ljava/lang/String;
 	public static final fun tracks (LalphaTab/collections/List;)LalphaTab/TrackSelection;
 }
@@ -1313,8 +1291,6 @@ public final class alphaTab/TrackSelection$Companion {
 	public final fun getAll ()LalphaTab/TrackSelection;
 	public final fun getFirst ()LalphaTab/TrackSelection;
 	public final fun indexes (LalphaTab/collections/DoubleList;)LalphaTab/TrackSelection;
-	public final fun setAll (LalphaTab/TrackSelection;)V
-	public final fun setFirst (LalphaTab/TrackSelection;)V
 	public final fun tracks (LalphaTab/collections/List;)LalphaTab/TrackSelection;
 }
 
@@ -3619,7 +3595,6 @@ public final class alphaTab/midi/MidiFileFormat$Companion : alphaTab/core/IAlpha
 public final class alphaTab/midi/MidiFileGenerator {
 	public static final field Companion LalphaTab/midi/MidiFileGenerator$Companion;
 	public fun <init> (LalphaTab/model/Score;LalphaTab/Settings;LalphaTab/midi/IMidiFileHandler;)V
-	public static final fun buildModifiedTempoLookup$alphaTab_core (LalphaTab/model/Score;)LalphaTab/collections/Map;
 	public static final fun buildTranspositionPitches (LalphaTab/model/Score;LalphaTab/Settings;)LalphaTab/collections/DoubleDoubleMap;
 	public final fun generate ()V
 	public final fun generateSingleBeat (LalphaTab/model/Beat;)V
@@ -3670,7 +3645,6 @@ public final class alphaTab/midi/MidiTickLookup {
 	public final fun getMultiBarRestInfo ()LalphaTab/collections/DoubleObjectMap;
 	public final fun getPlaybackRange ()LalphaTab/synth/PlaybackRange;
 	public final fun getRelativeBeatPlaybackRange (LalphaTab/model/Beat;)LalphaTab/synth/PlaybackRange;
-	public static final fun leadInSyncTime$alphaTab_core (LalphaTab/collections/List;D)D
 	public final fun setMasterBars (LalphaTab/collections/List;)V
 	public final fun setMultiBarRestInfo (LalphaTab/collections/DoubleObjectMap;)V
 	public final fun setPlaybackRange (LalphaTab/synth/PlaybackRange;)V
@@ -3989,7 +3963,6 @@ public final class alphaTab/model/Bar {
 	public final fun isEmpty ()Z
 	public final fun isMultiVoice ()Z
 	public final fun isRestOnly ()Z
-	public static final fun resetIds$alphaTab_core ()V
 	public final fun setBarLineLeft (LalphaTab/model/BarLineStyle;)V
 	public final fun setBarLineRight (LalphaTab/model/BarLineStyle;)V
 	public final fun setBarNumberDisplay (LalphaTab/model/BarNumberDisplay;)V
@@ -4126,7 +4099,6 @@ public final class alphaTab/model/BarreShape$Companion : alphaTab/core/IAlphaTab
 public final class alphaTab/model/BeamingRules {
 	public static final field Companion LalphaTab/model/BeamingRules$Companion;
 	public fun <init> ()V
-	public static final fun createSimple$alphaTab_core (DDLalphaTab/model/Duration;LalphaTab/collections/DoubleList;)LalphaTab/model/BeamingRules;
 	public final fun getGroups ()LalphaTab/collections/Map;
 	public final fun setGroups (LalphaTab/collections/Map;)V
 }
@@ -4241,7 +4213,6 @@ public final class alphaTab/model/Beat {
 	public final fun isTremolo ()Z
 	public final fun removeNote (LalphaTab/model/Note;)V
 	public final fun removeWhammyBarPoint (D)V
-	public static final fun resetIds$alphaTab_core ()V
 	public final fun setAutomations (LalphaTab/collections/List;)V
 	public final fun setBarreFret (D)V
 	public final fun setBarreShape (LalphaTab/model/BarreShape;)V
@@ -4940,7 +4911,6 @@ public class alphaTab/model/InstrumentArticulation {
 	public static final field Companion LalphaTab/model/InstrumentArticulation$Companion;
 	public fun <init> (Ljava/lang/String;DDLalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/TechniqueSymbolPlacement;D)V
 	public synthetic fun <init> (Ljava/lang/String;DDLalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/TechniqueSymbolPlacement;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public static final fun create$alphaTab_core (DLjava/lang/String;DDLalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/TechniqueSymbolPlacement;)LalphaTab/model/InstrumentArticulation;
 	public final fun getElementType ()Ljava/lang/String;
 	public final fun getId ()D
 	public final fun getNoteHeadDefault ()LalphaTab/model/MusicFontSymbol;
@@ -5514,7 +5484,6 @@ public final class alphaTab/model/Note {
 	public final fun getEffectSlurOrigin ()LalphaTab/model/Note;
 	public final fun getElement ()D
 	public final fun getFret ()D
-	public static final fun getGlobalNoteId$alphaTab_core ()D
 	public final fun getHammerPullDestination ()LalphaTab/model/Note;
 	public final fun getHammerPullOrigin ()LalphaTab/model/Note;
 	public final fun getHarmonicPitch ()D
@@ -5549,7 +5518,6 @@ public final class alphaTab/model/Note {
 	public final fun getSlurOrigin ()LalphaTab/model/Note;
 	public final fun getStaccato ()LalphaTab/model/StaccatoType;
 	public final fun getString ()D
-	public static final fun getStringCount$alphaTab_core (LalphaTab/model/Staff;)D
 	public final fun getStringTuning ()D
 	public static final fun getStringTuning (LalphaTab/model/Staff;D)D
 	public final fun getStyle ()LalphaTab/model/NoteStyle;
@@ -5585,7 +5553,6 @@ public final class alphaTab/model/Note {
 	public final fun isTrillStart ()Z
 	public final fun isVisible ()Z
 	public static final fun nextNoteOnSameLine (LalphaTab/model/Note;)LalphaTab/model/Note;
-	public static final fun resetIds$alphaTab_core ()V
 	public final fun setAccentuated (LalphaTab/model/AccentuationType;)V
 	public final fun setAccidentalMode (LalphaTab/model/NoteAccidentalMode;)V
 	public final fun setBeat (LalphaTab/model/Beat;)V
@@ -5602,7 +5569,6 @@ public final class alphaTab/model/Note {
 	public final fun setEffectSlurOrigin (Z)V
 	public final fun setFret (D)V
 	public final fun setGhost (Z)V
-	public static final fun setGlobalNoteId$alphaTab_core (D)V
 	public final fun setHammerPullDestination (LalphaTab/model/Note;)V
 	public final fun setHammerPullOrigin (LalphaTab/model/Note;)V
 	public final fun setHammerPullOrigin (Z)V
@@ -6149,23 +6115,14 @@ public final class alphaTab/model/SpelledPitch {
 	public static final field Companion LalphaTab/model/SpelledPitch$Companion;
 	public fun <init> (DDD)V
 	public synthetic fun <init> (DDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public static final fun accidentalText$alphaTab_core (D)Ljava/lang/String;
-	public static final fun formatValue$alphaTab_core (DZZ)Ljava/lang/String;
-	public static final fun fromJson$alphaTab_core (Ljava/lang/Object;)LalphaTab/model/SpelledPitch;
-	public static final fun fromValue$alphaTab_core (DZ)LalphaTab/model/SpelledPitch;
 	public final fun getAlter ()D
 	public final fun getChroma ()D
 	public final fun getOctave ()D
 	public final fun getStep ()D
 	public final fun getValue ()D
-	public static final fun preferredStep$alphaTab_core (DZ)D
 	public final fun setAlter (D)V
 	public final fun setOctave (D)V
 	public final fun setStep (D)V
-	public static final fun stepForLetter$alphaTab_core (D)D
-	public static final fun stepName$alphaTab_core (D)Ljava/lang/String;
-	public static final fun stepSemitones$alphaTab_core (D)D
-	public static final fun toJson$alphaTab_core (LalphaTab/model/SpelledPitch;)Ljava/lang/String;
 	public final fun toNameString ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }
@@ -6650,7 +6607,6 @@ public final class alphaTab/model/Voice {
 	public final fun insertBeat (LalphaTab/model/Beat;LalphaTab/model/Beat;)V
 	public final fun isEmpty ()Z
 	public final fun isRestOnly ()Z
-	public static final fun resetIds$alphaTab_core ()V
 	public final fun setBar (LalphaTab/model/Bar;)V
 	public final fun setBeats (LalphaTab/collections/List;)V
 	public final fun setId (D)V
