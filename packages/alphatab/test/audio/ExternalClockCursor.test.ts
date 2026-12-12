@@ -1,11 +1,10 @@
 /**
- * The cursor of an API following a backing track whose time changes rarely. The test UI facade
+ * The cursor of an API following a backing track whose time changes rarely. The test platform
  * runs the cursor updates on `setImmediate`, so web-only.
  *
  * @target web
  */
 
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { ICursorHandler } from '@coderline/alphatab/CursorHandler';
 import {
     EventEmitter,
@@ -25,6 +24,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import type { ManualSynthTime } from 'test/audio/InProcessSynthOutput';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -110,12 +110,12 @@ describe('ExternalClockCursorTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledBackingTrack;
-        const facade = new TestUiFacade();
+        const facade = new TestPlatformFacade();
         const media = new SteppedMedia();
         media.clock = facade.synthOutputs.time;
         facade.backingTrackOutput = media;
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         const cursor = new CountingCursorHandler();
         api.customCursorHandler = cursor;
         api.playedBeatChanged.on(() => {

@@ -1,5 +1,5 @@
 import type { Score } from '@coderline/alphatab/model/Score';
-import { TestUiFacade } from 'test/visualTests/TestUiFacade';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 
 /**
  * A load the test completes or fails.
@@ -18,16 +18,16 @@ export class DeferredLoad {
 }
 
 /**
- * A test facade whose loads of strings starting with `deferred:` complete only when the test calls the recorded
- * callbacks. The string `unsupported` is rejected; all other data loads like {@link TestUiFacade}.
+ * A test platform whose loads of strings starting with `deferred:` complete only when the test calls the recorded
+ * callbacks. The string `unsupported` is rejected; all other data loads like {@link TestPlatformFacade}.
  * @internal
  */
-export class DeferredLoadUiFacade extends TestUiFacade {
+export class DeferredLoadPlatformFacade extends TestPlatformFacade {
     public readonly loads: DeferredLoad[] = [];
 
     public constructor() {
         super();
-        this.rootContainer.width = 800;
+        this.host.width = 800;
     }
 
     public override load(data: unknown, success: (score: Score) => void, error: (error: Error) => void): boolean {

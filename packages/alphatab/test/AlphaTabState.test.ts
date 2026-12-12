@@ -1,9 +1,10 @@
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabStateProperty } from '@coderline/alphatab/AlphaTabState';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -12,9 +13,9 @@ describe('AlphaTabStateTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.Disabled;
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = 800;
-        return new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        facade.host.width = 800;
+        return TestUiFacade.createTestApi(facade, settings);
     }
 
     it('starts-empty', () => {

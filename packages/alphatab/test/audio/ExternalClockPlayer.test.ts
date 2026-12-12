@@ -1,6 +1,6 @@
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import {
     EventEmitter,
     EventEmitterOfT,
@@ -49,6 +49,7 @@ import {
     ManualSynthTime
 } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { WarningCollectingLogger } from 'test/WarningCollectingLogger';
 import { describe, expect, it } from 'vitest';
@@ -362,11 +363,11 @@ describe('ExternalClockPlayerTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.Disabled;
-        const facade = new TestUiFacade();
+        const facade = new TestPlatformFacade();
         const media = new ExternalClockTestMedia();
         facade.backingTrackOutput = media;
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
 
         // the API replays its own state to subscribers, also without a player
         const log: string[] = [];
@@ -407,10 +408,10 @@ describe('ExternalClockPlayerTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = mode;
-        const facade = new TestUiFacade();
+        const facade = new TestPlatformFacade();
         facade.backingTrackOutput = new ExternalClockTestMedia();
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         const score = ScoreLoader.loadAlphaTex('\\tempo 120 . C4.4 D4.4 E4.4 F4.4 | G4.4 A4.4 B4.4 C5.4', settings);
         const rendered = Promise.withResolvers<Score>();
         api.postRenderFinished.on(() => {

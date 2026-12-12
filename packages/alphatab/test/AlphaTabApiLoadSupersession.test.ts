@@ -1,19 +1,20 @@
 /**
  * Pins which request for the displayed score wins when loads complete late.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
-import { DeferredLoadUiFacade } from 'test/DeferredLoadUiFacade';
+import { DeferredLoadPlatformFacade } from 'test/DeferredLoadPlatformFacade';
+import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
 /**
  * @internal
  */
 class SupersessionFixture {
-    public readonly facade: DeferredLoadUiFacade = new DeferredLoadUiFacade();
+    public readonly facade: DeferredLoadPlatformFacade = new DeferredLoadPlatformFacade();
     public readonly api: AlphaTabApiBase<unknown>;
     public readonly settings: Settings;
     public scoresLoaded: number = 0;
@@ -24,7 +25,7 @@ class SupersessionFixture {
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.Disabled;
         this.settings = settings;
-        this.api = new AlphaTabApiBase<unknown>(this.facade, settings);
+        this.api = TestUiFacade.createTestApi(this.facade, settings);
         this.api.scoreLoaded.on(_ => {
             this.scoresLoaded++;
         });

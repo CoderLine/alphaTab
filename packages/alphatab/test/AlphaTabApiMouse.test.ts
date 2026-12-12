@@ -1,38 +1,25 @@
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
-import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
-import type { EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import type { Beat } from '@coderline/alphatab/model/Beat';
-import type { IContainer } from '@coderline/alphatab/platform/IContainer';
-import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
+import type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
 /**
+ * A pointer position in score coordinates.
  * @internal
  */
-class TestMouseEventArgs implements IMouseEventArgs {
-    private readonly _x: number;
-    private readonly _y: number;
-
-    public readonly isLeftMouseButton: boolean = true;
+class TestPointer {
+    public readonly x: number;
+    public readonly y: number;
 
     public constructor(x: number, y: number) {
-        this._x = x;
-        this._y = y;
+        this.x = x;
+        this.y = y;
     }
-
-    public getX(_relativeTo: IContainer): number {
-        return this._x;
-    }
-
-    public getY(_relativeTo: IContainer): number {
-        return this._y;
-    }
-
-    public preventDefault(): void {}
 }
 
 describe('AlphaTabApiMouseTests', () => {
@@ -46,9 +33,9 @@ describe('AlphaTabApiMouseTests', () => {
 
         const score = ScoreLoader.loadAlphaTex('C4 D4 E4 F4 | G4 A4 B4 C5', settings);
 
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));
@@ -74,21 +61,21 @@ describe('AlphaTabApiMouseTests', () => {
         return api.score!.tracks[0].staves[0].bars[0].voices[0].beats;
     }
 
-    function argsAtBeat(api: AlphaTabApiBase<unknown>, beat: Beat): TestMouseEventArgs {
+    function argsAtBeat(api: AlphaTabApiBase<unknown>, beat: Beat): TestPointer {
         const bounds = api.boundsLookup!.findBeat(beat)!.realBounds;
-        return new TestMouseEventArgs(bounds.x + bounds.w / 2, bounds.y + bounds.h / 2);
+        return new TestPointer(bounds.x + bounds.w / 2, bounds.y + bounds.h / 2);
     }
 
-    function mouseDown(api: AlphaTabApiBase<unknown>, args: IMouseEventArgs) {
-        (api.canvasElement.mouseDown as EventEmitterOfT<IMouseEventArgs>).trigger(args);
+    function mouseDown(api: AlphaTabApiBase<unknown>, args: TestPointer) {
+        api.engine.surface.pointerDown(args.x, args.y);
     }
 
-    function mouseMove(api: AlphaTabApiBase<unknown>, args: IMouseEventArgs) {
-        (api.canvasElement.mouseMove as EventEmitterOfT<IMouseEventArgs>).trigger(args);
+    function mouseMove(api: AlphaTabApiBase<unknown>, args: TestPointer) {
+        api.engine.surface.pointerMove(args.x, args.y);
     }
 
-    function mouseUp(api: AlphaTabApiBase<unknown>, args: IMouseEventArgs) {
-        (api.canvasElement.mouseUp as EventEmitterOfT<IMouseEventArgs>).trigger(args);
+    function mouseUp(api: AlphaTabApiBase<unknown>, args: TestPointer) {
+        api.engine.surface.pointerUp(args.x, args.y);
     }
 
     async function click(api: AlphaTabApiBase<unknown>, beat: Beat): Promise<void> {
@@ -191,7 +178,7 @@ describe('AlphaTabApiMouseTests', () => {
     it('release-outside-beats-ends-press', async () => {
         const api = await createApi();
         mouseDown(api, argsAtBeat(api, beats(api)[0]));
-        mouseUp(api, new TestMouseEventArgs(-100, -100));
+        mouseUp(api, new TestPointer(-100, -100));
 
         const highlights = trackHighlights(api);
         mouseMove(api, argsAtBeat(api, beats(api)[2]));

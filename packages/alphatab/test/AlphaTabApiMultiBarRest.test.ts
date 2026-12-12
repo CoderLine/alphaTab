@@ -2,13 +2,14 @@
  * The multi-bar rest groups the cursor follows (tick cache) must be the ones the layout renders,
  * also after the layout mode changes at runtime.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
 import { describe, expect, it } from 'vitest';
@@ -61,9 +62,9 @@ describe('AlphaTabApiMultiBarRestTests', () => {
         score.tracks[0].addLineBreaks(2);
         score.tracks[0].addLineBreaks(4);
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = 1300;
+        const api = TestUiFacade.createTestApi(platform, settings);
         try {
             await renderAndWait(api, () => api.renderScore(score, [0]));
             // Page ignores the forced breaks

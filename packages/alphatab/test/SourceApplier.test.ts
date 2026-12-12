@@ -1,4 +1,4 @@
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabSource } from '@coderline/alphatab/AlphaTabSource';
 import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
@@ -6,16 +6,17 @@ import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { SourceApplier } from '@coderline/alphatab/SourceApplier';
 import { TrackSelection } from '@coderline/alphatab/TrackSelection';
-import { DeferredLoadUiFacade } from 'test/DeferredLoadUiFacade';
+import { DeferredLoadPlatformFacade } from 'test/DeferredLoadPlatformFacade';
+import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
 /**
  * @internal
  */
 class ApplierFixture {
-    public readonly facade: DeferredLoadUiFacade = new DeferredLoadUiFacade();
+    public readonly facade: DeferredLoadPlatformFacade = new DeferredLoadPlatformFacade();
     public readonly api: AlphaTabApiBase<unknown>;
-    public readonly applier: SourceApplier<unknown>;
+    public readonly applier: SourceApplier;
     public readonly settings: Settings;
     public scoresLoaded: number = 0;
     public renders: number = 0;
@@ -26,8 +27,8 @@ class ApplierFixture {
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.Disabled;
         this.settings = settings;
-        this.api = new AlphaTabApiBase<unknown>(this.facade, settings);
-        this.applier = new SourceApplier<unknown>(this.api.engine);
+        this.api = TestUiFacade.createTestApi(this.facade, settings);
+        this.applier = new SourceApplier(this.api.engine);
         this.api.scoreLoaded.on(_ => {
             this.scoresLoaded++;
         });

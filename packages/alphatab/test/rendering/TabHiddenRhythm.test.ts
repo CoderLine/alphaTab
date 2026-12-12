@@ -2,7 +2,6 @@
  * Tab staves that do not paint the rhythm skip the beaming helpers and stem collision slots,
  * while the beat direction stays the same as on tab staves that paint the rhythm.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -12,6 +11,7 @@ import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRe
 import { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRenderer';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { TestUiFacade } from '../visualTests/TestUiFacade';
 import { VisualTestHelper } from '../visualTests/VisualTestHelper';
@@ -35,9 +35,9 @@ class TabHiddenRhythmHelper {
         );
         const score = importer.readScore();
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = 1300;
+        const api = TestUiFacade.createTestApi(platform, settings);
         const renderers: TabBarRenderer[] = [];
         try {
             await new Promise<void>((resolve, reject) => {

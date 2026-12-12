@@ -1,11 +1,12 @@
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { ICursorHandler } from '@coderline/alphatab/CursorHandler';
 import type { MidiTickLookupFindBeatResultCursorMode } from '@coderline/alphatab/midi/MidiTickLookup';
+import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import type { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
-import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import type { BeatBounds } from '@coderline/alphatab/rendering/_barrel';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -50,8 +51,8 @@ describe('AlphaTabApiCursorHandlerTests', () => {
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
         settings.player.enableCursor = true;
 
-        const facade = new TestUiFacade();
-        return new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        return TestUiFacade.createTestApi(facade, settings);
     }
 
     it('replace-custom-cursor-handler', () => {

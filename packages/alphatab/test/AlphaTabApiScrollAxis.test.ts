@@ -1,42 +1,17 @@
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
-import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
+import { type TestHost, TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
-
-/**
- * @internal
- */
-class ScrollTestMouseEventArgs implements IMouseEventArgs {
-    private readonly _x: number;
-    private readonly _y: number;
-
-    public readonly isLeftMouseButton: boolean = true;
-
-    public constructor(x: number, y: number) {
-        this._x = x;
-        this._y = y;
-    }
-
-    public getX(_relativeTo: IContainer): number {
-        return this._x;
-    }
-
-    public getY(_relativeTo: IContainer): number {
-        return this._y;
-    }
-
-    public preventDefault(): void {}
-}
 
 describe('AlphaTabApiScrollAxisTests', () => {
     const viewportWidth = 600;
@@ -64,10 +39,10 @@ describe('AlphaTabApiScrollAxisTests', () => {
         }
         const score = ScoreLoader.loadAlphaTex(tex, settings);
 
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = viewportWidth;
-        facade.rootContainer.height = viewportHeight;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        facade.host.width = viewportWidth;
+        facade.host.height = viewportHeight;
+        const api = TestUiFacade.createTestApi(facade, settings);
         const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));
@@ -86,9 +61,10 @@ describe('AlphaTabApiScrollAxisTests', () => {
 
     async function placeCursorAtTarget(api: AlphaTabApiBase<unknown>): Promise<void> {
         const bounds = targetBeatBounds(api).realBounds;
-        const args = new ScrollTestMouseEventArgs(bounds.x + bounds.w / 2, bounds.y + bounds.h / 2);
-        (api.canvasElement.mouseDown as EventEmitterOfT<IMouseEventArgs>).trigger(args);
-        (api.canvasElement.mouseUp as EventEmitterOfT<IMouseEventArgs>).trigger(args);
+        const x = bounds.x + bounds.w / 2;
+        const y = bounds.y + bounds.h / 2;
+        api.engine.surface.pointerDown(x, y);
+        api.engine.surface.pointerUp(x, y);
 
         // the cursor is placed in an invoke queued by the click
         const cursorPlaced = Promise.withResolvers<boolean>();
@@ -220,45 +196,59 @@ describe('AlphaTabApiScrollAxisTests', () => {
         );
     });
 
+    function host(api: AlphaTabApiBase<unknown>): TestHost {
+        return (api.uiFacade as TestUiFacade).testPlatform.host;
+    }
+
+    /** The scrollable width beyond the score, from the content size of the surface. */
+    function overflowX(api: AlphaTabApiBase<unknown>): number {
+        const model = api.engine.surface.renderSurface;
+        return model.contentWidth - Math.ceil(model.totalWidth);
+    }
+
+    /** The scrollable height beyond the score, from the content size of the surface. */
+    function overflowY(api: AlphaTabApiBase<unknown>): number {
+        const model = api.engine.surface.renderSurface;
+        return model.contentHeight - Math.ceil(model.totalHeight);
+    }
+
     it('overflow-horizontal-smooth', async () => {
         const api = await createApi(LayoutMode.Horizontal, ScrollMode.Smooth);
-        const facade = api.uiFacade as TestUiFacade;
 
-        facade.rootContainer.width = viewportWidth + 100;
-        expect(facade.canvasOverflow).toBe(viewportWidth + 100 + scrollOffsetX);
-        expect(facade.canvasOverflowIsVertical).toBe(false);
+        host(api).width = viewportWidth + 100;
+        expect(overflowX(api)).toBe(viewportWidth + 100 + scrollOffsetX);
+        expect(overflowY(api)).toBe(0);
 
         api.settings.player.scrollMode = ScrollMode.Off;
         api.updateSettings();
-        expect(facade.canvasOverflow).toBe(0);
-        expect(facade.canvasOverflowIsVertical).toBe(false);
+        expect(overflowX(api)).toBe(0);
+        expect(overflowY(api)).toBe(0);
 
         api.destroy();
     });
 
     it('overflow-page-smooth', async () => {
         const api = await createApi(LayoutMode.Page, ScrollMode.Smooth);
-        const facade = api.uiFacade as TestUiFacade;
 
-        facade.rootContainer.height = viewportHeight + 100;
-        expect(facade.canvasOverflow).toBe(viewportHeight + 100 + scrollOffsetY);
-        expect(facade.canvasOverflowIsVertical).toBe(true);
+        host(api).height = viewportHeight + 100;
+        expect(overflowY(api)).toBe(viewportHeight + 100 + scrollOffsetY);
+        expect(overflowX(api)).toBe(0);
 
         api.settings.player.scrollMode = ScrollMode.Off;
         api.updateSettings();
-        expect(facade.canvasOverflow).toBe(0);
-        expect(facade.canvasOverflowIsVertical).toBe(true);
+        expect(overflowY(api)).toBe(0);
+        expect(overflowX(api)).toBe(0);
 
         api.destroy();
     });
 
     it('no-overflow-without-smooth-scrolling', async () => {
         const api = await createApi(LayoutMode.Page, ScrollMode.Continuous);
-        const facade = api.uiFacade as TestUiFacade;
 
-        facade.rootContainer.height = viewportHeight + 100;
-        facade.rootContainer.width = viewportWidth + 100;
-        expect(facade.canvasOverflow).toBe(-1);
+        host(api).height = viewportHeight + 100;
+        host(api).width = viewportWidth + 100;
+        expect(overflowX(api)).toBe(0);
+        expect(overflowY(api)).toBe(0);
 
         api.destroy();
     });

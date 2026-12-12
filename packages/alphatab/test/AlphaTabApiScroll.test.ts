@@ -1,4 +1,4 @@
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { PlayerMode, ScrollMode } from '@coderline/alphatab/PlayerSettings';
@@ -9,6 +9,7 @@ import type {
     IExternalMediaSynthOutput
 } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -28,10 +29,10 @@ describe('AlphaTabApiScrollTests', () => {
         settings.display.barsPerRow = 1;
         configure(settings);
 
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = 800;
-        facade.rootContainer.height = 300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        facade.host.width = 800;
+        facade.host.height = 300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.error.on(e => rendered.reject(e));

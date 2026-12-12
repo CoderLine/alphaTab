@@ -4,7 +4,7 @@
  *
  * @target web
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -15,6 +15,7 @@ import { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { TestUiFacade } from '../visualTests/TestUiFacade';
 import { VisualTestHelper } from '../visualTests/VisualTestHelper';
@@ -74,17 +75,15 @@ class ScaleToWidthCallCountHelper {
             originalScaleToWidth.call(this, w);
         };
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = width;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = width;
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         try {
             await new Promise<void>((resolve, reject) => {
                 api.renderer.postRenderFinished.on(() => resolve());
                 api.error.on(e => {
-                    reject(
-                        new AlphaTabError(AlphaTabErrorType.General, `Render failed (${e.message})`, e)
-                    );
+                    reject(new AlphaTabError(AlphaTabErrorType.General, `Render failed (${e.message})`, e));
                 });
                 const renderScore = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(score), settings);
                 api.renderScore(renderScore, [0]);

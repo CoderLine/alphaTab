@@ -6,14 +6,23 @@ import { describe, expect, it } from 'vitest';
 /**
  * The public engine members the API object does not forward.
  */
-type EngineOnly = 'start' | 'isLoadPending' | 'loadGeneration' | 'loadSource' | 'state';
+type EngineOnly =
+    | 'start'
+    | 'isLoadPending'
+    | 'loadGeneration'
+    | 'loadSource'
+    | 'state'
+    | 'platform'
+    | 'surface'
+    | 'cursorPlacement';
 
 /**
- * The internal API object members without engine counterpart.
+ * The API object members without engine counterpart: the internal engine accessor and the legacy view members
+ * the shim layer adapts.
  */
-type ApiOnly = 'engine';
+type ApiOnly = 'engine' | 'uiFacade' | 'container' | 'canvasElement' | 'customCursorHandler';
 
-type Engine = AlphaTabEngine<unknown>;
+type Engine = AlphaTabEngine;
 type Api = AlphaTabApiBase<unknown>;
 
 /**

@@ -1,4 +1,4 @@
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError } from '@coderline/alphatab/AlphaTabError';
 import {
     EventEmitter,
@@ -38,6 +38,7 @@ import {
 import { InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestOutput } from 'test/audio/TestOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -272,11 +273,11 @@ class PlayerContractSong {
 }
 
 /**
- * A UI facade whose players are {@link PlayerContractTestPlayer}s.
+ * A test platform whose players are {@link PlayerContractTestPlayer}s.
  * @internal
  */
 class PlayerContractTestFacade {
-    public readonly facade: TestUiFacade = new TestUiFacade();
+    public readonly facade: TestPlatformFacade = new TestPlatformFacade();
     public readonly players: PlayerContractTestPlayer[] = [];
 
     public constructor() {
@@ -293,12 +294,12 @@ class PlayerContractTestFacade {
  * {@link AlphaSynth} and alphaTab's players implement them.
  */
 describe('PlayerContractTests', () => {
-    async function createApi(facade: TestUiFacade, mode: PlayerMode): Promise<AlphaTabApiBase<unknown>> {
+    async function createApi(facade: TestPlatformFacade, mode: PlayerMode): Promise<AlphaTabApiBase<unknown>> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = mode;
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         const score = ScoreLoader.loadAlphaTex('\\tempo 120 . C4.4 D4.4 E4.4 F4.4 | G4.4 A4.4 B4.4 C5.4', settings);
         const rendered = Promise.withResolvers<Score>();
         api.postRenderFinished.on(() => {
@@ -394,7 +395,7 @@ describe('PlayerContractTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.Disabled;
-        const api = new AlphaTabApiBase<unknown>(facade.facade, settings);
+        const api = TestUiFacade.createTestApi(facade.facade, settings);
         expect(api.isSynthesizerEnabled).toBe(false);
         settings.player.playerMode = PlayerMode.EnabledExternalMediaWithSynthesizer;
         // the preset of the configured mode before the player exists
@@ -470,14 +471,14 @@ describe('PlayerContractTests', () => {
 
     /** An API in `EnabledSynthesizer` with the in-process player of `facade`. */
     function createSynthesizerApi(
-        facade: TestUiFacade,
+        facade: TestPlatformFacade,
         prepare: (api: AlphaTabApiBase<unknown>) => void
     ): AlphaTabApiBase<unknown> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         prepare(api);
         return api;
     }
@@ -506,7 +507,7 @@ describe('PlayerContractTests', () => {
 
     it('api-export-ignores-midi-load-edits', async () => {
         const soundFont = await TestPlatform.loadFile('test-data/audio/default.sf2');
-        const facade = new TestUiFacade();
+        const facade = new TestPlatformFacade();
         const api = createSynthesizerApi(facade, a => {
             // the played song loses all events, the export plays the score
             a.midiLoad.on(midi => {
@@ -526,7 +527,7 @@ describe('PlayerContractTests', () => {
 
     it('api-export-uses-sync-points-the-player-does-not-get', async () => {
         const soundFont = await TestPlatform.loadFile('test-data/audio/default.sf2');
-        const facade = new TestUiFacade();
+        const facade = new TestPlatformFacade();
         const api = createSynthesizerApi(facade, a => {
             a.useSyncPoints = false;
         });
@@ -546,7 +547,7 @@ describe('PlayerContractTests', () => {
 
     it('api-export-in-score-loaded-exports-the-new-score', async () => {
         const soundFont = await TestPlatform.loadFile('test-data/audio/default.sf2');
-        const facade = new TestUiFacade();
+        const facade = new TestPlatformFacade();
         const api = createSynthesizerApi(facade, _a => {});
         const first = ScoreLoader.loadAlphaTex('\\tempo 120 . C4.4 D4.4 E4.4 F4.4', api.settings);
         const second = ScoreLoader.loadAlphaTex('\\tempo 90 . G4.2 A4.2 | B4.1', api.settings);

@@ -4,12 +4,13 @@
  *
  * @target web
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -31,7 +32,7 @@ class ManualThrottle {
 /**
  * @internal
  */
-class ManualThrottleUiFacade extends TestUiFacade {
+class ManualThrottlePlatform extends TestPlatformFacade {
     public readonly throttles: ManualThrottle[] = [];
 
     public override throttle(action: () => void, delay: number): () => void {
@@ -55,14 +56,14 @@ describe('AlphaTabApiOneTimeTests', () => {
         }
     }
 
-    async function createApi(): Promise<[AlphaTabApiBase<unknown>, ManualThrottleUiFacade, InProcessSynthOutput]> {
+    async function createApi(): Promise<[AlphaTabApiBase<unknown>, ManualThrottlePlatform, InProcessSynthOutput]> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.core.useWorkers = false;
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
-        const facade = new ManualThrottleUiFacade();
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new ManualThrottlePlatform();
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         await flush();
         const output = facade.synthOutputs.last as InProcessSynthOutput;
         api.player!.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);

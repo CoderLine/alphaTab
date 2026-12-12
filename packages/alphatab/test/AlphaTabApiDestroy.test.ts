@@ -4,10 +4,11 @@
  *
  * @target web
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { EventEmitter, EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
+import type { InitialSource } from '@coderline/alphatab/platform/IPlatformFacade';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -17,6 +18,7 @@ import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import { TestOutput } from 'test/audio/TestOutput';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -34,16 +36,16 @@ class DestroyTestOutput extends TestOutput {
 /**
  * @internal
  */
-class DestroyTestUiFacade extends TestUiFacade {
+class DestroyTestPlatform extends TestPlatformFacade {
     public player: IAlphaSynth | null = null;
     public initialRenderCalls = 0;
     /** Whether the player is the deprecated {@link AlphaSynth} on a {@link DestroyTestOutput}. */
     public useAlphaSynth: boolean = false;
     public output: DestroyTestOutput | null = null;
 
-    public override initialRender(): void {
+    public override initialSource(): InitialSource | null {
         this.initialRenderCalls++;
-        super.initialRender();
+        return super.initialSource();
     }
 
     public override createWorkerPlayer(): IAlphaSynth | null {
@@ -70,15 +72,15 @@ describe('AlphaTabApiDestroyTests', () => {
     async function createLoadedApi(
         log: string[],
         useAlphaSynth: boolean = false
-    ): Promise<{ api: AlphaTabApiBase<unknown>; facade: DestroyTestUiFacade }> {
+    ): Promise<{ api: AlphaTabApiBase<unknown>; facade: DestroyTestPlatform }> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
         settings.player.enableCursor = true;
-        const facade = new DestroyTestUiFacade();
+        const facade = new DestroyTestPlatform();
         facade.useAlphaSynth = useAlphaSynth;
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         await flush();
 
         const rendered = Promise.withResolvers<void>();
@@ -107,10 +109,10 @@ describe('AlphaTabApiDestroyTests', () => {
     it('skips-initial-render-when-destroyed-before-it-runs', async () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
-        const destroyed = new DestroyTestUiFacade();
-        new AlphaTabApiBase<unknown>(destroyed, settings).destroy();
-        const alive = new DestroyTestUiFacade();
-        const api = new AlphaTabApiBase<unknown>(alive, new Settings());
+        const destroyed = new DestroyTestPlatform();
+        TestUiFacade.createTestApi(destroyed, settings).destroy();
+        const alive = new DestroyTestPlatform();
+        const api = TestUiFacade.createTestApi(alive, new Settings());
         await flush();
 
         expect(destroyed.initialRenderCalls).toBe(0);
@@ -172,7 +174,7 @@ describe('AlphaTabApiDestroyTests', () => {
         (renderer.preRender as EventEmitterOfT<boolean>).trigger(false);
         (renderer.renderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(new RenderFinishedEventArgs());
         (renderer.postRenderFinished as EventEmitter).trigger();
-        facade.rootContainer.width = 800;
+        facade.host.width = 800;
         await new Promise<void>(resolve => setTimeout(resolve, 50));
         await flush();
 

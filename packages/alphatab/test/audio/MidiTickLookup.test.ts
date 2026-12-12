@@ -1,5 +1,4 @@
 import { SyncPointMath } from '@coderline/alphasynth/player/SyncPointMath';
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { Logger } from '@coderline/alphatab/Logger';
@@ -35,6 +34,7 @@ import {
     FlatTempoEvent
 } from 'test/audio/FlatMidiEventGenerator';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -1501,11 +1501,11 @@ describe('MidiTickLookupTest', () => {
 
         const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
 
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = 1300;
+        const facade = new TestPlatformFacade();
+        facade.host.width = 1300;
 
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const api = TestUiFacade.createTestApi(facade, settings);
 
         const promise = Promise.withResolvers<Score>();
         api.postRenderFinished.on(() => {

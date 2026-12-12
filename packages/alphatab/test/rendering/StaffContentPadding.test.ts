@@ -2,7 +2,6 @@
  * Tests for the minimum vertical padding between the content of adjacent staves
  * ({@link EngravingSettings.staffContentPadding}).
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -11,6 +10,7 @@ import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer'
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import type { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { MusicXmlImporterTestHelper } from '../importer/MusicXmlImporterTestHelper';
 import { TestPlatform } from '../TestPlatform';
@@ -62,14 +62,15 @@ class StaffContentPaddingHelper {
     public static async renderGaps(score: Score, settings: Settings): Promise<StaffGap[]> {
         await VisualTestHelper.prepareAlphaSkia();
         VisualTestHelper.prepareSettingsForTest(settings);
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = 1300;
+        const api = TestUiFacade.createTestApi(platform, settings);
         const gaps: StaffGap[] = [];
         try {
             await new Promise<void>((resolve, reject) => {
                 api.renderer.postRenderFinished.on(() => {
-                    const inner = (api.renderer as unknown as ScoreRendererWrapper).instance as unknown as ScoreRenderer;
+                    const inner = (api.renderer as unknown as ScoreRendererWrapper)
+                        .instance as unknown as ScoreRenderer;
                     for (const system of inner.layout!.systems) {
                         let previous: RenderStaff | undefined = undefined;
                         for (const group of system.staves) {

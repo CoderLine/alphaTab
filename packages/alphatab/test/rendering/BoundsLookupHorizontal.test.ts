@@ -2,7 +2,7 @@
  * The horizontal layout renders one system split into several partials: the bounds lookup must hold
  * that system exactly once, with one beat bounds per beat and rendered staff.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -14,6 +14,7 @@ import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRe
 import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
 import { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { TestUiFacade } from '../visualTests/TestUiFacade';
 import { VisualTestHelper } from '../visualTests/VisualTestHelper';
@@ -53,9 +54,9 @@ class BoundsLookupHorizontalHelper {
         settings.display.layoutMode = LayoutMode.Horizontal;
         settings.display.barCountPerPartial = 2;
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = 1300;
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         const errors: string[] = [];
         try {

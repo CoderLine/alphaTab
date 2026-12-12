@@ -5,13 +5,13 @@
  *
  * @target web
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -72,9 +72,9 @@ describe('OneShotPitchTests', () => {
         if (override) {
             settings.notation.transpositionPitches = override;
         }
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         await flush();
         const output = facade.synthOutputs.last as InProcessSynthOutput;
         api.player!.loadSoundFont(await TestPlatform.loadFile('test-data/audio/default.sf2'), false);

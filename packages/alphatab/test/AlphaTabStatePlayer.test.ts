@@ -3,13 +3,13 @@
  *
  * @target web
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabStateProperty } from '@coderline/alphatab/AlphaTabState';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { InProcessSynthOutput } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -24,9 +24,9 @@ describe('AlphaTabStatePlayerTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = 800;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        facade.host.width = 800;
+        const api = TestUiFacade.createTestApi(facade, settings);
         const state = api.engine.state;
         const readiness: boolean[] = [];
         state.changed.on(p => {
