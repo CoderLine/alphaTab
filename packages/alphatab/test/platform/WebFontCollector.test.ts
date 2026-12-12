@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Serializes its descriptors like a browser does, so a rule's values and the page's faces compare equal.
- * Fails to load data containing `broken`.
+ * Fails to load data containing `broken`. Like Firefox, it reports `sizeAdjust: 'normal'` when the descriptor is
+ * not set, and its constructor rejects that value.
  */
 class FakeFontFace {
     public family: string;
@@ -17,10 +18,16 @@ class FakeFontFace {
     public weight: string;
     public stretch: string;
     public unicodeRange: string;
+    public sizeAdjust: string;
     public status: string = 'loaded';
     private _source: string | ArrayBuffer;
 
     public constructor(family: string, source: string | ArrayBuffer, descriptors: FontFaceDescriptors = {}) {
+        const sizeAdjust = (descriptors as Record<string, string>).sizeAdjust;
+        if (sizeAdjust === 'normal') {
+            throw new SyntaxError('Invalid font descriptor size-adjust: normal');
+        }
+        this.sizeAdjust = sizeAdjust ?? 'normal';
         this.family = family;
         this._source = source;
         this.style = descriptors.style ?? 'normal';
@@ -59,7 +66,13 @@ function fontFaceRule(descriptors: Record<string, string>): FakeFontFaceRule {
  * A document with the given faces and one stylesheet. Fetches answer with the URL as content, 404 for URLs
  * containing `missing` and `size` bytes for URLs containing `large`.
  */
-function fakeDocument(faces: FakeFontFace[], rules: unknown[], fetched: string[], size: number = 0): Document {
+function fakeDocument(
+    faces: object[],
+    rules: unknown[],
+    fetched: string[],
+    size: number = 0,
+    fontFace: unknown = FakeFontFace
+): Document {
     const fetch = async (url: string) => {
         fetched.push(url);
         const bytes = url.includes('large') ? new Uint8Array(size) : new TextEncoder().encode(url);
@@ -67,9 +80,9 @@ function fakeDocument(faces: FakeFontFace[], rules: unknown[], fetched: string[]
     };
     return {
         baseURI: 'https://example.com/page/',
-        fonts: { forEach: (callback: (f: FakeFontFace) => void) => faces.forEach(callback) },
+        fonts: { forEach: (callback: (f: object) => void) => faces.forEach(callback) },
         styleSheets: [{ href: 'https://example.com/css/site.css', cssRules: rules }],
-        defaultView: { fetch, FontFace: FakeFontFace, CSSFontFaceRule: FakeFontFaceRule, CSSImportRule: FakeImportRule }
+        defaultView: { fetch, FontFace: fontFace, CSSFontFaceRule: FakeFontFaceRule, CSSImportRule: FakeImportRule }
     } as unknown as Document;
 }
 
@@ -150,24 +163,106 @@ describe('WebFontCollectorTests', () => {
         const sent = new Set<object>();
         const data = collector.takeUnsent(sent)!;
         expect(data.map(f => [f.family, f.descriptors, decode(f.source)])).toEqual([
-            [
-                'Detected Font',
-                { style: 'normal', weight: 'normal', stretch: 'normal', unicodeRange: 'U+0-10FFFF' },
-                'https://example.com/fonts/regular.woff2'
-            ],
-            [
-                'Detected Font',
-                { style: 'italic', weight: '700', stretch: 'normal', unicodeRange: 'U+0-10FFFF' },
-                'https://example.com/css/bold-italic.woff2'
-            ],
-            [
-                'Detected Font',
-                { style: 'normal', weight: 'normal', stretch: 'normal', unicodeRange: 'U+400-45F' },
-                'https://example.com/css/cyrillic.woff2'
-            ]
+            ['Detected Font', {}, 'https://example.com/fonts/regular.woff2'],
+            ['Detected Font', { style: 'italic', weight: 'bold' }, 'https://example.com/css/bold-italic.woff2'],
+            ['Detected Font', { unicodeRange: 'u+400-45f' }, 'https://example.com/css/cyrillic.woff2']
         ]);
         expect(collector.takeUnsent(sent)).toBeNull();
         expect(collector.takeUnsent(new Set<object>())!.length).toBe(3);
+    });
+
+    it('sends-the-descriptors-the-rule-declares', async () => {
+        const fetched: string[] = [];
+        const doc = fakeDocument(
+            [pageFace('Font'), pageFace('Font', { weight: '700', sizeAdjust: '90%' } as FontFaceDescriptors)],
+            [
+                fontFaceRule({ 'font-family': 'Font', 'font-weight': 'normal', src: 'url(regular.woff2)' }),
+                fontFaceRule({
+                    'font-family': 'Font',
+                    'font-weight': '700',
+                    'size-adjust': '90%',
+                    'ascent-override': '80%',
+                    src: 'url(bold.woff2)'
+                })
+            ],
+            fetched
+        );
+
+        const collector = new WebFontCollector(doc);
+        await collector.collect(['Font']);
+
+        expect(fetched.length).toBe(2);
+        expect(collector.takeUnsent(new Set<object>())!.map(f => f.descriptors)).toEqual([
+            { weight: 'normal' },
+            { weight: '700', sizeAdjust: '90%', ascentOverride: '80%' }
+        ]);
+    });
+
+    it('matches-rules-without-stretch-and-unicode-range-like-webkit', async () => {
+        /**
+         * Like WebKit: a face created in JavaScript serializes the defaults of the constructor differently than
+         * a face of a rule which does not declare them.
+         */
+        class WebKitFontFace {
+            public style: string;
+            public weight: string;
+            public stretch: string;
+            public unicodeRange: string;
+
+            public constructor(_family: string, _source: string, descriptors: FontFaceDescriptors = {}) {
+                this.style = descriptors.style ?? 'normal';
+                const weight = descriptors.weight ?? 'normal';
+                this.weight = weight === 'normal' ? '400' : weight === 'bold' ? '700' : weight;
+                const stretch = descriptors.stretch ?? 'normal';
+                this.stretch = stretch === 'normal' ? '100%' : stretch;
+                this.unicodeRange = (descriptors.unicodeRange ?? 'U+0-10FFFF').toLowerCase();
+            }
+
+            public load(): Promise<WebKitFontFace> {
+                return Promise.resolve(this);
+            }
+        }
+        const ruleFace = (style: string, weight: string) => ({
+            family: 'Noto Test',
+            style,
+            weight,
+            stretch: 'normal',
+            unicodeRange: 'U+0-10FFFF',
+            status: 'loaded'
+        });
+        const fetched: string[] = [];
+        const doc = fakeDocument(
+            [ruleFace('normal', '400'), ruleFace('italic', '700')],
+            [
+                fontFaceRule({
+                    'font-family': 'Noto Test',
+                    'font-style': 'normal',
+                    'font-weight': '400',
+                    src: 'url("regular.woff2") format("woff2")'
+                }),
+                fontFaceRule({
+                    'font-family': 'Noto Test',
+                    'font-style': 'italic',
+                    'font-weight': '700',
+                    src: 'url("bold-italic.woff2") format("woff2")'
+                })
+            ],
+            fetched,
+            0,
+            WebKitFontFace
+        );
+
+        const collector = new WebFontCollector(doc);
+        await collector.collect(['Noto Test']);
+
+        expect(fetched.sort()).toEqual([
+            'https://example.com/css/bold-italic.woff2',
+            'https://example.com/css/regular.woff2'
+        ]);
+        expect(collector.takeUnsent(new Set<object>())!.map(f => f.descriptors)).toEqual([
+            { style: 'normal', weight: '400' },
+            { style: 'italic', weight: '700' }
+        ]);
     });
 
     it('tries-the-next-url-when-a-file-does-not-load', async () => {

@@ -3,7 +3,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 
 /**
  * One font file for the rendering worker. The worker registers it under the page's CSS family with the
- * descriptors of the page's own face, so it matches fonts exactly like the page does.
+ * descriptors of the page's `@font-face` rule or of its registration, so it matches fonts exactly like the page does.
  * @target web
  * @internal
  */
@@ -33,6 +33,10 @@ interface FontFaceRule {
     family: string;
     key: string;
     urls: string[];
+    /**
+     * The descriptors the rule declares.
+     */
+    descriptors: Record<string, string>;
 }
 
 /**
@@ -52,17 +56,20 @@ export class WebFontCollector {
     public static readonly fetchTimeoutMillis: number = 10000;
     public static readonly maxBytes: number = 8 * 1024 * 1024;
 
-    private static readonly _descriptorNames: string[] = [
-        'style',
-        'weight',
-        'stretch',
-        'unicodeRange',
-        'featureSettings',
-        'variationSettings',
-        'sizeAdjust',
-        'ascentOverride',
-        'descentOverride',
-        'lineGapOverride'
+    /**
+     * The `FontFace` descriptors and the `@font-face` properties they are declared with.
+     */
+    private static readonly _descriptorProperties: [string, string][] = [
+        ['style', 'font-style'],
+        ['weight', 'font-weight'],
+        ['stretch', 'font-stretch'],
+        ['unicodeRange', 'unicode-range'],
+        ['featureSettings', 'font-feature-settings'],
+        ['variationSettings', 'font-variation-settings'],
+        ['sizeAdjust', 'size-adjust'],
+        ['ascentOverride', 'ascent-override'],
+        ['descentOverride', 'descent-override'],
+        ['lineGapOverride', 'line-gap-override']
     ];
 
     /**
@@ -222,12 +229,12 @@ export class WebFontCollector {
             const faces = pageFaces.filter(f => WebFontCollector.normalizeFamily(f.family) === normalized);
             const rules = faces.length > 0 ? await this._fontFaceRules() : [];
             planned = faces.map((face): PlannedFontFace => {
-                const key = WebFontCollector._selectorKey(face);
+                const key = this._selectorKey(face);
                 const rule = rules.find(r => r.family === normalized && r.key === key);
                 if (!rule) {
                     Logger.debug('Font', `No @font-face rule found for a face of '${family}' (${key})`);
                 }
-                return { family, descriptors: WebFontCollector._descriptorsOf(face), sources: rule?.urls ?? [] };
+                return { family, descriptors: rule?.descriptors ?? {}, sources: rule?.urls ?? [] };
             });
         }
         const loaded: WorkerFontFace[] = [];
@@ -243,21 +250,6 @@ export class WebFontCollector {
             );
         }
         return loaded;
-    }
-
-    private static _selectorKey(face: FontFace): string {
-        return `${face.style}|${face.weight}|${face.stretch}|${face.unicodeRange}`;
-    }
-
-    private static _descriptorsOf(face: FontFace): Record<string, string> {
-        const descriptors: Record<string, string> = {};
-        for (const name of WebFontCollector._descriptorNames) {
-            const value = (face as unknown as Record<string, unknown>)[name];
-            if (typeof value === 'string' && value.length > 0) {
-                descriptors[name] = value;
-            }
-        }
-        return descriptors;
     }
 
     private async _loadFace(face: PlannedFontFace): Promise<WorkerFontFace | null> {
@@ -313,10 +305,12 @@ export class WebFontCollector {
             for (const rule of Array.from(list)) {
                 if (rule instanceof fontFaceRule) {
                     const style = rule.style;
+                    const descriptors = WebFontCollector._descriptorsOf(style);
                     rules.push({
                         family: WebFontCollector.normalizeFamily(style.getPropertyValue('font-family')),
-                        key: this._ruleKey(style),
-                        urls: WebFontCollector.extractUrls(style.getPropertyValue('src'), baseUrl)
+                        key: this._selectorKey(descriptors),
+                        urls: WebFontCollector.extractUrls(style.getPropertyValue('src'), baseUrl),
+                        descriptors
                     });
                 } else if (rule instanceof importRule) {
                     walkSheet(rule.styleSheet);
@@ -354,18 +348,46 @@ export class WebFontCollector {
     }
 
     /**
-     * The {@link _selectorKey} of the `FontFace` a `@font-face` rule creates: a throwaway face serializes the
-     * rule's descriptors exactly like the browser serializes the faces of `document.fonts`.
+     * The descriptors a `@font-face` rule declares. The attributes of the page's `FontFace` cannot replace them:
+     * browsers report undeclared descriptors with values their `FontFace` constructor rejects, like Firefox's
+     * `sizeAdjust: 'normal'`.
      */
-    private _ruleKey(style: { getPropertyValue(name: string): string }): string {
-        const value = (name: string) => style.getPropertyValue(name) || undefined;
-        return WebFontCollector._selectorKey(
-            new this._fontFace!('m', 'local(m)', {
-                style: value('font-style'),
-                weight: value('font-weight'),
-                stretch: value('font-stretch'),
-                unicodeRange: value('unicode-range')
-            })
-        );
+    private static _descriptorsOf(style: { getPropertyValue(name: string): string }): Record<string, string> {
+        const descriptors: Record<string, string> = {};
+        for (const [name, property] of WebFontCollector._descriptorProperties) {
+            const value = style.getPropertyValue(property);
+            if (value.length > 0) {
+                descriptors[name] = value;
+            }
+        }
+        return descriptors;
+    }
+
+    /**
+     * The descriptors which select a face, as one string. Both the faces of `document.fonts` and the declared
+     * descriptors of `@font-face` rules are serialized through a throwaway face, so values a browser reports
+     * differently for faces from CSS and from JavaScript compare equal, like WebKit's `U+0-10FFFF` and
+     * `U+0-10ffff`. An undeclared descriptor takes the constructor's default, like it does in a rule.
+     */
+    private _selectorKey(
+        descriptors: Pick<FontFaceDescriptors, 'style' | 'weight' | 'stretch' | 'unicodeRange'>
+    ): string {
+        let face: Pick<FontFace, 'style' | 'weight' | 'stretch' | 'unicodeRange'> = {
+            style: descriptors.style ?? '',
+            weight: descriptors.weight ?? '',
+            stretch: descriptors.stretch ?? '',
+            unicodeRange: descriptors.unicodeRange ?? ''
+        };
+        try {
+            face = new this._fontFace!('m', 'local(m)', {
+                style: descriptors.style,
+                weight: descriptors.weight,
+                stretch: descriptors.stretch,
+                unicodeRange: descriptors.unicodeRange
+            });
+        } catch {
+            // a value the constructor rejects is compared as given
+        }
+        return `${face.style}|${face.weight}|${face.stretch}|${face.unicodeRange}`;
     }
 }
