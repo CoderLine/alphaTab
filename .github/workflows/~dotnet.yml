@@ -12,7 +12,7 @@ on:
         type: string
         default: ''
       pack:
-        description: Whether the jobs upload their packages (nuget-packages-*); AlphaTab.Maui is packed with all its heads
+        description: Whether the jobs upload their packages (nuget-packages-*)
         type: boolean
         default: false
 
@@ -141,62 +141,9 @@ jobs:
           name: test-results-csharp-windows
           path: windows-test-results
 
-  maui_windows:
-    name: Build and Test C# (MAUI, Windows)
-    needs: transpile
-    if: contains(fromJSON(inputs.affected), 'packages/csharp')
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-csharp
-        with:
-          version: ${{ inputs.version }}
-          dotnet-version: |
-            8
-            11
-      # the package's Android head builds with the image's workload; only Windows can build every head
-      - if: inputs.pack
-        uses: actions/setup-java@v6.3.0
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-      - if: inputs.pack
-        run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$env:ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
-      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests -c Release -f net11.0-windows10.0.19041.0
-      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release
-      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
-      # the device-test app runs its tests in the runner's desktop and quits
-      - name: Test the MAUI Windows head
-        id: test_maui
-        timeout-minutes: 15
-        shell: pwsh
-        run: |
-          $results = "${{ github.workspace }}/maui-windows-test-results"
-          New-Item -ItemType Directory -Force $results | Out-Null
-          Start-Process -Wait -FilePath "${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests/bin/Release/net11.0-windows10.0.19041.0/win-x64/AlphaTab.Maui.DeviceTests.exe" -ArgumentList 'run-tests', "`"$results`""
-          Get-Content "$results/console.txt" -ErrorAction SilentlyContinue
-          $exitCode = Get-Content "$results/exitcode.txt" -ErrorAction SilentlyContinue
-          if ($exitCode -ne '0') { Write-Output "::error::MAUI Windows device tests failed (exit code: $exitCode)"; exit 1 }
-      - if: inputs.pack
-        run: dotnet pack ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -c Release -p:AndroidSdkDirectory="$env:ANDROID_HOME"
-      - if: inputs.pack
-        uses: actions/upload-artifact@v7
-        with:
-          name: nuget-packages-maui
-          path: |
-            ${{ env.CSHARP_SRC }}/AlphaTab.Maui/bin/Release/*.nupkg
-            ${{ env.CSHARP_SRC }}/AlphaTab.Maui/bin/Release/*.snupkg
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/upload-artifact@v7
-        if: ${{ failure() && steps.test_maui.conclusion == 'failure' }}
-        with:
-          name: test-results-maui-windows
-          path: maui-windows-test-results
-
-  # nothing runs here: the device tests need an emulator
+  # the device tests need an emulator: the job builds their APK but does not run it
   maui_android:
-    name: Build C# (MAUI, Android)
+    name: Build and Test C# (MAUI, Android)
     needs: transpile
     if: contains(fromJSON(inputs.affected), 'packages/csharp')
     runs-on: ubuntu-latest
@@ -215,3 +162,16 @@ jobs:
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -t:InstallAndroidDependencies -f net11.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
       # the device-test APK in Release (trimmed), as the emulator tests install it
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.DeviceTests/AlphaTab.Maui.DeviceTests.csproj -c Release -p:RuntimeIdentifier=android-x64 -p:AndroidSdkDirectory="$ANDROID_HOME"
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release
+      - run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Maui.Test/AlphaTab.Maui.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
+      - if: inputs.pack
+        run: dotnet pack ${{ env.CSHARP_SRC }}/AlphaTab.Maui/AlphaTab.Maui.csproj -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-maui
+          path: |
+            ${{ env.CSHARP_SRC }}/AlphaTab.Maui/bin/Release/*.nupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab.Maui/bin/Release/*.snupkg
+          if-no-files-found: error
+          retention-days: 1

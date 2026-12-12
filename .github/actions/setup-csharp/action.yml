@@ -22,8 +22,7 @@ runs:
       run: node scripts/update-version.mjs $VERSION
       env:
         VERSION: ${{ inputs.version }}
-    # Keeps the image's SDKs where they satisfy the versions. On Windows the image's SDK 11 comes with the MAUI and
-    # Android workloads of its Visual Studio; a newer SDK would need its own workload install.
+    # Keeps the image's SDKs where they satisfy the versions.
     - uses: actions/setup-dotnet@v6
       with:
         dotnet-version: ${{ inputs.dotnet-version }}
