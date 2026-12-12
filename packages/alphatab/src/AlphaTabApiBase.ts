@@ -1382,11 +1382,11 @@ export class AlphaTabApiBase<TSettings> {
      * const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'));
      * api.customScrollHandler = {
      *   forceScrollTo(currentBeatBounds) {
-     *     const scroll = api.uiFacade.getScrollElement();
+     *     const scroll = api.uiFacade.getScrollContainer();
      *     api.uiFacade.scrollToY(scroll, currentBeatBounds.barBounds.masterBarBounds.realBounds.y, 0);
      *   },
      *   onBeatCursorUpdating(startBeat, endBeat, cursorMode, relativePosition, actualBeatCursorStartX, actualBeatCursorEndX, actualBeatCursorTransitionDuration) {
-     *     const scroll = api.uiFacade.getScrollElement();
+     *     const scroll = api.uiFacade.getScrollContainer();
      *     api.uiFacade.scrollToY(scroll, startBeat.barBounds.masterBarBounds.realBounds.y, 0);
      *   }
      * }
