@@ -16,7 +16,7 @@ Cross-check this document before writing TypeScript that will be transpiled to C
 | `enum` (string-initialised members) | ❌ no | Transformer passes string initialisers through unguarded → invalid C#/Kotlin. Use numeric enums only. |
 | `type` alias — function shape | ✅ yes | Emitted as a delegate |
 | `type` alias — `T \| null` / `T \| undefined` | ✅ yes | Emitted as nullable `T` |
-| `type` alias — `@discriminated` union | ✅ yes | Base interface + one class per member with discriminator field |
+| `type` alias — `@discriminated` union | ✅ yes | Base interface + one class per member with discriminator field; member properties honour `@target` |
 | `type` alias — union of distinct non-null types | ⚠️ partial | Collapses to `object` with warning. Workaround: common base class/interface or `@discriminated`. |
 | `type` alias — intersection (`T & U`) | ⚠️ partial | `T & {}` (NonNullable) works; multiple distinct operands → `object` |
 | `type` alias — inline type literal (`{ a: number }`) | ❌ no | `Unsupported internal type of kind TypeLiteral`. Workaround: named class/interface. |

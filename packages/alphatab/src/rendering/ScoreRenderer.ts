@@ -17,6 +17,7 @@ import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFin
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import { BoundsLookupObjectWriter } from '@coderline/alphatab/rendering/utils/BoundsLookupObjectWriter';
 import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IBoundsLookupWriter';
+import { TextMeasures } from '@coderline/alphatab/rendering/utils/TextMeasures';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -44,6 +45,11 @@ export class ScoreRenderer implements IScoreRenderer {
      * @internal
      */
     public boundsWriter: IBoundsLookupWriter;
+    /**
+     * Measures all texts of the layout, in place of {@link ICanvas.measureText}.
+     * @internal
+     */
+    public readonly textMeasures: TextMeasures = new TextMeasures();
     public width: number = 0;
 
     /**
@@ -61,6 +67,7 @@ export class ScoreRenderer implements IScoreRenderer {
         this.score = null;
         this.canvas?.destroy();
         this.canvas = null;
+        this.textMeasures.clear();
         this.layout = null;
         this.boundsLookup = null;
         this.tracks = null;

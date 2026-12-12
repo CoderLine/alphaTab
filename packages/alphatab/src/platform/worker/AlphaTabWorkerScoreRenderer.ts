@@ -10,6 +10,7 @@ import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerial
 import { PlainObjectWriter } from '@coderline/alphatab/io/PlainObjectWriter';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import type {
     IAlphaTabRenderingWorker,
@@ -46,6 +47,18 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
     private _oldestSentScoreId = 1;
 
     public boundsLookup: BoundsLookup | null = null;
+
+    /**
+     * The fonts for measuring text in the worker. Data collected later goes with the next score.
+     * @target web
+     */
+    public fontCollector: WebFontCollector | null = null;
+
+    /**
+     * The font data posted to this worker already.
+     * @target web
+     */
+    private _sentFontData: Set<object> = new Set<object>();
 
     public constructor(api: AlphaTabApiBase<T>, worker: IAlphaTabRenderingWorker) {
         this._worker = worker;
@@ -221,7 +234,9 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
     }
 
     /**
-     * Posts a score as one transferred MessagePack buffer; a null score is left to the caller.
+     * Posts a score as one transferred MessagePack buffer, along with the font faces this worker has not received
+     * yet; a null score is left to the caller, the fonts then wait for the next score.
+     * The font data is copied, the worker of another renderer might still need it.
      * @target web
      */
     private _postBinaryScore(
@@ -242,8 +257,9 @@ export class AlphaTabWorkerScoreRenderer<T> implements IScoreRenderer {
                 score: data,
                 trackIndexes: Environment.prepareForPostMessage(trackIndexes),
                 fontSizes: FontSizes.fontSizeLookupTables,
+                fonts: this.fontCollector?.takeUnsent(this._sentFontData) ?? undefined,
                 renderHints
-            },
+            } satisfies IAlphaTabWorkerMessage,
             [data.buffer]
         );
         return true;

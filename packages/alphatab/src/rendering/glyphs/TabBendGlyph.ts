@@ -208,9 +208,26 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
             return a.realValue - b.realValue;
         });
 
-        const canvas = this.renderer.scoreRenderer.canvas!;
+        const scoreRenderer = this.renderer.scoreRenderer;
+        const canvas = scoreRenderer.canvas!;
+        const measures = scoreRenderer.textMeasures;
         canvas.font = this.renderer.resources.tablatureFont;
-        const labelHeight = canvas.measureText('full').height;
+        for (const note of this._notes) {
+            for (const point of this._renderPoints.get(note.id)!) {
+                const label = TabBendGlyph._valueLabel(point.value);
+                point.label = label;
+                if (label.length > 0) {
+                    const size = measures.measure(canvas, label);
+                    point.labelWidth = size.width;
+                    point.labelHeight = size.height;
+                }
+            }
+        }
+        const layout = scoreRenderer.layout!;
+        if (layout.tabBendLabelHeight < 0) {
+            layout.tabBendLabelHeight = measures.measure(canvas, 'full').height;
+        }
+        const labelHeight = layout.tabBendLabelHeight;
         const labelTop = this._arrangeLabels(labelHeight);
         this._calculateAndRegisterOverflow(labelHeight, labelTop);
     }
@@ -744,7 +761,7 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
     ) {
         if (note.bendStyle === BendStyle.Gradual) {
             const slurText = 'grad.';
-            const size = canvas.measureText(slurText);
+            const size = this.renderer.scoreRenderer.textMeasures.measure(canvas, slurText);
             canvas.font = font;
 
             let y: number = 0;
@@ -775,45 +792,43 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         secondPt: TabBendRenderPoint,
         font: Font
     ) {
-        if (secondPt.value !== 0) {
+        const label = secondPt.label;
+        if (label.length > 0) {
+            // also for merged labels: the next 'grad.' label is measured with this font (_paintBendLineSlurText)
+            canvas.font = font;
+            if (secondPt.isLabelMerged) {
+                return;
+            }
             const up = secondPt.value > firstPt.value;
-
-            //
-            // calculate label
-
-            let bendValue = secondPt.value;
-            let bendValueText = '';
-            // Full Steps
-            if (bendValue === 4) {
-                bendValueText = 'full';
-                bendValue -= 4;
-            } else if (bendValue >= 4 || bendValue <= -4) {
-                const steps = (bendValue / 4) | 0;
-                bendValueText += steps;
-                // Quaters
-                bendValue -= steps * 4;
+            const textY = (up ? y2 : y1 + (Math.abs(y2 - y1) * 1) / 3) - secondPt.labelShift;
+            const textX = x2 - secondPt.labelWidth / 2;
+            if (this._shape) {
+                // alphabetic baseline (_paintBendLines)
+                this._shape.addBox(textX, textY - secondPt.labelHeight, textX + secondPt.labelWidth, textY);
+                return;
             }
-            if (bendValue > 0) {
-                bendValueText += TabBendGlyph.getFractionSign(bendValue);
-            }
-
-            if (bendValueText !== '') {
-                // also for merged labels: the next 'grad.' label is measured with this font (_paintBendLineSlurText)
-                canvas.font = font;
-                if (secondPt.isLabelMerged) {
-                    return;
-                }
-                const textY = (up ? y2 : y1 + (Math.abs(y2 - y1) * 1) / 3) - secondPt.labelShift;
-                const size = canvas.measureText(bendValueText);
-                const textX = x2 - size.width / 2;
-                if (this._shape) {
-                    // alphabetic baseline (_paintBendLines)
-                    this._shape.addBox(textX, textY - size.height, textX + size.width, textY);
-                    return;
-                }
-                canvas.fillText(bendValueText, textX, textY);
-            }
+            canvas.fillText(label, textX, textY);
         }
+    }
+
+    /**
+     * The label of an arrow pointing to the given bend value: full steps and quarter steps.
+     */
+    private static _valueLabel(value: number): string {
+        let quarters = value;
+        let label = '';
+        if (quarters === 4) {
+            label = 'full';
+            quarters -= 4;
+        } else if (quarters >= 4 || quarters <= -4) {
+            const steps = (quarters / 4) | 0;
+            label += steps;
+            quarters -= steps * 4;
+        }
+        if (quarters > 0) {
+            label += TabBendGlyph.getFractionSign(quarters);
+        }
+        return label;
     }
     private _paintBendLineArrow(canvas: ICanvas, x2: number, y2: number, y1: number, arrowSize: number, up: boolean) {
         if (up) {

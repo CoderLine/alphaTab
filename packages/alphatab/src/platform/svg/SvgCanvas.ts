@@ -1,9 +1,14 @@
 /** biome-ignore-all lint/style/useTemplate: String concatenation is more efficient */
+import { Environment } from '@coderline/alphatab/Environment';
 import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle } from '@coderline/alphatab/model/Font';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
+import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
+import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
+import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
 import type { Settings } from '@coderline/alphatab/Settings';
 
@@ -34,7 +39,22 @@ export abstract class SvgCanvas implements ICanvas {
     public textBaseline: TextBaseline = TextBaseline.Top;
     public settings!: Settings;
 
-    public destroy() {}
+    /**
+     * The first text engine alphaTab ships with which is available here, `null` if none is. Resolved on the first
+     * measurement which needs it.
+     */
+    private _builtInMeasurer: ITextMeasurer | null = null;
+    private _isBuiltInMeasurerResolved: boolean = false;
+    private _skiaMeasurer: SkiaTextMeasurer | null = null;
+
+    private readonly _measured: MeasuredText = new MeasuredText(0, 0);
+
+    public destroy() {
+        this._skiaMeasurer?.destroy();
+        this._skiaMeasurer = null;
+        this._builtInMeasurer = null;
+        this._isBuiltInMeasurerResolved = false;
+    }
 
     public beginRender(width: number, height: number): void {
         this.scale = this.settings.display.scale;
@@ -269,11 +289,42 @@ export abstract class SvgCanvas implements ICanvas {
         }
     }
 
-    public measureText(text: string) {
+    /**
+     * Measures with the {@link Environment.textMeasurer}, unless it hands the font back, else with the first
+     * built-in text engine available here, else with the font size tables.
+     */
+    public measureText(text: string): MeasuredText {
+        const result = this._measured;
         if (!text) {
-            return new MeasuredText(0, 0);
+            result.width = 0;
+            result.height = 0;
+            result.ascent = 0;
+            result.descent = 0;
+            return result;
         }
-        return FontSizes.measureString(text, this.font.families, this.font.size, this.font.style, this.font.weight);
+        const font = this.font;
+        const custom = Environment.textMeasurer;
+        if (custom !== null && custom.measureText(text, font, result)) {
+            return result;
+        }
+        const builtIn = this._getBuiltInMeasurer();
+        if (builtIn === null || !builtIn.measureText(text, font, result)) {
+            FontSizes.measureString(text, font.families, font.size, font.style, font.weight, result);
+        }
+        return result;
+    }
+
+    private _getBuiltInMeasurer(): ITextMeasurer | null {
+        if (!this._isBuiltInMeasurerResolved) {
+            this._isBuiltInMeasurerResolved = true;
+            /*@target web*/
+            this._builtInMeasurer = Canvas2dTextMeasurer.create();
+            if (this._builtInMeasurer === null && SkiaCanvas.isAvailable()) {
+                this._skiaMeasurer = new SkiaTextMeasurer();
+                this._builtInMeasurer = this._skiaMeasurer;
+            }
+        }
+        return this._builtInMeasurer;
     }
 
     public abstract fillMusicFontSymbol(

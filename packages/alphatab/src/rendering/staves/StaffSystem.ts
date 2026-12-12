@@ -788,7 +788,7 @@ export class StaffSystem {
 
                         if (trackNameText.length > 0) {
                             hasAnyTrackName = true;
-                            const size = canvas.measureText(trackNameText);
+                            const size = this.layout.renderer.textMeasures.measure(canvas, trackNameText);
                             switch (trackNameOrientation) {
                                 case TrackNameOrientation.Horizontal:
                                     this.accoladeWidth = Math.ceil(Math.max(this.accoladeWidth, size.width));

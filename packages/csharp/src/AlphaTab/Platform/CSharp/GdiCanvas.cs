@@ -114,6 +114,7 @@ internal sealed class GdiCanvas : ICanvas
     private double _currentY;
 
     private readonly StringFormat _stringFormat;
+    private readonly MeasuredText _measured = new MeasuredText(0, 0);
 
     private double _lineWidth;
     private GdiFont _font;
@@ -495,7 +496,11 @@ internal sealed class GdiCanvas : ICanvas
         lock (MeasurementGraphics)
         {
             var measured = MeasurementGraphics.MeasureString(text, _font, new PointF(0, 0), _stringFormat);
-            return new MeasuredText(measured.Width, measured.Height, CellAscent(_font), CellDescent(_font));
+            _measured.Width = measured.Width;
+            _measured.Height = measured.Height;
+            _measured.Ascent = CellAscent(_font);
+            _measured.Descent = CellDescent(_font);
+            return _measured;
         }
     }
 

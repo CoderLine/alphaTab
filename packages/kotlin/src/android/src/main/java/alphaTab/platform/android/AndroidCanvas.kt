@@ -48,6 +48,7 @@ internal class AndroidCanvas : ICanvas {
     private var _path: Path? = null
     private var _typeFaceCache: String = ""
     private var _typeFace: Typeface? = null
+    private val _measured = MeasuredText(0.0, 0.0)
 
     public override var color: Color = Color(255.0, 255.0, 255.0)
     public override var lineWidth: Double = 1.0
@@ -286,24 +287,25 @@ internal class AndroidCanvas : ICanvas {
 
 
     override fun measureText(text: String): MeasuredText {
+        val result = _measured
         if (text.isEmpty()) {
-            return MeasuredText(0.0, 0.0)
+            result.width = 0.0
+            result.height = 0.0
+            result.ascent = 0.0
+            result.descent = 0.0
+            return result
         }
-        var width = 0.0
-        var height = 0.0
-        var ascent = 0.0
-        var descent = 0.0
 
         textRun(typeFace, font.size, fun(paint) {
             val bounds = Rect()
             paint.getTextBounds(text, 0, text.length, bounds)
-            width = bounds.width().toDouble()
-            height = bounds.height().toDouble()
+            result.width = bounds.width().toDouble()
+            result.height = bounds.height().toDouble()
             // bounds are relative to the alphabetic baseline, y grows downwards
-            ascent = -bounds.top.toDouble()
-            descent = bounds.bottom.toDouble()
+            result.ascent = -bounds.top.toDouble()
+            result.descent = bounds.bottom.toDouble()
         })
-        return MeasuredText(width, height, ascent, descent)
+        return result
     }
 
     override fun fillMusicFontSymbol(

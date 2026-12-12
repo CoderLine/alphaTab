@@ -8,5 +8,9 @@ internal class SkiaCanvasPartials {
         fun enable(musicFontData: alphaTab.core.ecmaScript.ArrayBuffer, alphaSkia: Any?) {
             SkiaCanvas.initializeMusicFont(AlphaSkiaTypeface.register(musicFontData)!!)
         }
+
+        fun isAvailable(): Boolean {
+            return alphaTab.alphaSkia.AlphaSkiaPlatform.isNativeLibLoaded()
+        }
     }
 }

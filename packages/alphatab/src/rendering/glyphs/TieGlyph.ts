@@ -7,6 +7,7 @@ import type { LineBarRenderer } from '@coderline/alphatab/rendering/LineBarRende
 import type { SkylineShape } from '@coderline/alphatab/rendering/skyline/SkylineShape';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
+import type { TextMeasures } from '@coderline/alphatab/rendering/utils/TextMeasures';
 
 /**
  * @internal
@@ -251,6 +252,7 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
         if (this.shouldDrawBendSlur()) {
             TieGlyph.drawBendSlur(
                 canvas,
+                this.renderer.scoreRenderer.textMeasures,
                 cx + this._startX,
                 cy + rendererY + this._startY,
                 cx + this._endX,
@@ -600,6 +602,7 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
 
     public static drawBendSlur(
         canvas: ICanvas,
+        measures: TextMeasures,
         x1: number,
         y1: number,
         x2: number,
@@ -617,7 +620,7 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
         canvas.lineTo(x2, y2);
         canvas.stroke();
         if (slurText) {
-            const w: number = canvas.measureText(slurText).width;
+            const w: number = measures.measure(canvas, slurText).width;
             const textOffset: number = down ? 0 : -canvas.font.size;
             canvas.fillText(slurText, cp1X - w / 2, cp1Y + textOffset);
         }

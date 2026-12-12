@@ -1,4 +1,5 @@
 import type { FontSizeDefinition } from '@coderline/alphatab/platform/_barrel';
+import type { WorkerFontFace } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 
@@ -22,6 +23,12 @@ export type IAlphaTabWorkerMessage =
           score: unknown;
           trackIndexes: number[] | null;
           fontSizes: Map<string, FontSizeDefinition>;
+          /**
+           * The font faces for measuring text which this worker has not received yet. The worker registers them
+           * before it renders the score; `undefined` if there are none.
+           * @target web
+           */
+          fonts?: WorkerFontFace[];
           renderHints: RenderHints | undefined;
       }
     // worker -> main
@@ -49,7 +56,7 @@ export interface IAlphaTabWorker<T> {
 /**
  * @internal
  */
-export interface IAlphaTabWorkerGlobalScope<T> {    
+export interface IAlphaTabWorkerGlobalScope<T> {
     postMessage(message: T): void;
     addEventListener(event: 'message', handler: (ev: MessageEvent<T>) => void): void;
     removeEventListener(event: 'message', handler: (ev: MessageEvent<T>) => void): void;
@@ -59,4 +66,3 @@ export interface IAlphaTabWorkerGlobalScope<T> {
  * @internal
  */
 export interface IAlphaTabRenderingWorker extends IAlphaTabWorker<IAlphaTabWorkerMessage> {}
-

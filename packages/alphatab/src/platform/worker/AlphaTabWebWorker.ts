@@ -4,7 +4,10 @@ import { MapObjectReader } from '@coderline/alphatab/io/MapObjectReader';
 import { Logger } from '@coderline/alphatab/Logger';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
+import type { WorkerFontFace } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { type FontSizeDefinition, FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
+import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import type {
     IAlphaTabWorkerGlobalScope,
     IAlphaTabWorkerMessage
@@ -27,6 +30,15 @@ export class AlphaTabWebWorker {
     private _boundsWire: BoundsLookupWireWriter | null = null;
     private _scoreId = 0;
     private _main: IAlphaTabWorkerGlobalScope<IAlphaTabWorkerMessage>;
+    /**
+     * Pending font registrations and the messages which arrived after them, in arrival order.
+     * @target web
+     */
+    private _fontRegistration: Promise<void> | null = null;
+    /**
+     * @target web
+     */
+    private _canRegisterFonts: boolean | null = null;
 
     public constructor(main: IAlphaTabWorkerGlobalScope<IAlphaTabWorkerMessage>) {
         this._main = main;
@@ -42,6 +54,14 @@ export class AlphaTabWebWorker {
         if (!data?.cmd) {
             return;
         }
+        /*@target web*/
+        if (this._queueBehindFonts(data)) {
+            return;
+        }
+        this._handleCommand(data);
+    }
+
+    private _handleCommand(data: IAlphaTabWorkerMessage): void {
         switch (data.cmd) {
             case 'alphaTab.initialize':
                 const settings = new Settings();
@@ -104,6 +124,90 @@ export class AlphaTabWebWorker {
         }
     }
 
+    /**
+     * Registers the fonts sent along with a score before the score is rendered. Messages arriving meanwhile
+     * wait behind the registration.
+     * @returns `true` if the message runs later.
+     * @target web
+     */
+    private _queueBehindFonts(data: IAlphaTabWorkerMessage): boolean {
+        const fonts = data.cmd === 'alphaTab.renderScore' ? data.fonts : null;
+        let queued: Promise<void>;
+        const pending = this._fontRegistration;
+        if (pending) {
+            queued = pending.then(() => {
+                const registration = fonts ? this._registerFonts(fonts) : null;
+                if (registration) {
+                    return registration.then(() => this._runQueuedCommand(data));
+                }
+                this._runQueuedCommand(data);
+                return undefined;
+            });
+        } else {
+            const registration = fonts ? this._registerFonts(fonts) : null;
+            if (!registration) {
+                return false;
+            }
+            queued = registration.then(() => this._runQueuedCommand(data));
+        }
+        const tracked: Promise<void> = queued.then(() => {
+            if (this._fontRegistration === tracked) {
+                this._fontRegistration = null;
+            }
+        });
+        this._fontRegistration = tracked;
+        return true;
+    }
+
+    /**
+     * @target web
+     */
+    private _runQueuedCommand(data: IAlphaTabWorkerMessage): void {
+        try {
+            this._handleCommand(data);
+        } catch (e) {
+            this._error(e as Error);
+        }
+    }
+
+    /**
+     * Adds the sent faces to the worker's fonts, which the canvas text measurer measures with.
+     * Without `FontFace` support or a 2D `OffscreenCanvas` the data is ignored, the canvas cannot measure then.
+     * @returns The pending registration, or `null` if nothing is pending.
+     * @target web
+     */
+    private _registerFonts(fonts: WorkerFontFace[]): Promise<void> | null {
+        const fontSet = (Environment.globalThis as { fonts?: FontFaceSet }).fonts;
+        if (this._canRegisterFonts === null) {
+            this._canRegisterFonts =
+                !!fontSet &&
+                typeof FontFace !== 'undefined' &&
+                typeof OffscreenCanvas !== 'undefined' &&
+                Canvas2dTextMeasurer.createContext() !== null;
+        }
+        if (!this._canRegisterFonts) {
+            return null;
+        }
+
+        const loads: Promise<FontFace>[] = [];
+        for (const face of fonts) {
+            try {
+                const fontFace = new FontFace(face.family, face.source, face.descriptors as FontFaceDescriptors);
+                fontSet!.add(fontFace);
+                loads.push(fontFace.load());
+            } catch (e) {
+                Logger.debug('Font', `Could not register a font face of '${face.family}'`, e);
+            }
+        }
+
+        if (loads.length === 0) {
+            return null;
+        }
+        return Promise.allSettled(loads).then(() => {
+            TextFontsVersion.increment();
+        });
+    }
+
     private _deserializeScore(data: unknown): Score {
         /*@target web*/
         if (data instanceof Uint8Array) {
@@ -151,7 +255,7 @@ export class AlphaTabWebWorker {
 
     private _updateFontSizes(fontSizes: Map<string, FontSizeDefinition>): void {
         for (const [k, v] of fontSizes) {
-            FontSizes.fontSizeLookupTables.set(k, v);
+            FontSizes.addLookup(k, v);
         }
     }
 

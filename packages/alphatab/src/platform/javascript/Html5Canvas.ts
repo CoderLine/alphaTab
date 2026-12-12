@@ -2,7 +2,8 @@ import { Environment } from '@coderline/alphatab/Environment';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
-import { type ICanvas, TextAlign, TextBaseline, MeasuredText } from '@coderline/alphatab/platform/ICanvas';
+import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -11,8 +12,8 @@ import type { Settings } from '@coderline/alphatab/Settings';
  * @internal
  */
 export class Html5Canvas implements ICanvas {
-    private _measureCanvas: HTMLCanvasElement;
-    private _measureContext: CanvasRenderingContext2D;
+    private readonly _measurer: Canvas2dTextMeasurer = Canvas2dTextMeasurer.create()!;
+    private readonly _measured: MeasuredText = new MeasuredText(0, 0);
     private _canvas: HTMLCanvasElement | null = null;
     private _context!: CanvasRenderingContext2D;
     private _color: Color = new Color(0, 0, 0, 0xff);
@@ -22,17 +23,9 @@ export class Html5Canvas implements ICanvas {
 
     public settings!: Settings;
 
-    public constructor() {
-        this._measureCanvas = document.createElement('canvas');
-        this._measureCanvas.width = 10;
-        this._measureCanvas.height = 10;
-        this._measureCanvas.style.width = '10px';
-        this._measureCanvas.style.height = '10px';
-        this._measureContext = this._measureCanvas.getContext('2d')!;
-        this._measureContext.textBaseline = 'alphabetic';
+    public destroy() {
+        // nothing to do
     }
-
-    public destroy() {}
 
     public onRenderFinished(): unknown {
         return null;
@@ -46,7 +39,6 @@ export class Html5Canvas implements ICanvas {
             FontWeight.Regular
         );
 
-
         const scale = this.settings.display.scale;
 
         this._canvas = document.createElement('canvas');
@@ -56,6 +48,8 @@ export class Html5Canvas implements ICanvas {
         this._canvas.style.height = `${height}px`;
         this._context = this._canvas.getContext('2d')!;
         this._context.textBaseline = 'hanging';
+        // kerns like the measuring context of Canvas2dTextMeasurer.createContext
+        this._context.fontKerning = 'normal';
         this._context.scale(Environment.highDpiFactor * scale, Environment.highDpiFactor * scale);
         this._context.lineWidth = this._lineWidth;
     }
@@ -156,7 +150,6 @@ export class Html5Canvas implements ICanvas {
         if (this._context) {
             this._context.font = value.toCssString(1);
         }
-        this._measureContext.font = value.toCssString(1);
     }
 
     public get textAlign(): TextAlign {
@@ -257,13 +250,9 @@ export class Html5Canvas implements ICanvas {
     }
 
     public measureText(text: string): MeasuredText {
-        const metrics = this._measureContext.measureText(text);
-        return new MeasuredText(
-            metrics.width,
-            metrics.actualBoundingBoxDescent + metrics.actualBoundingBoxAscent,
-            metrics.actualBoundingBoxAscent,
-            metrics.actualBoundingBoxDescent
-        );
+        const result = this._measured;
+        this._measurer.measureText(text, this._font, result);
+        return result;
     }
 
     public fillMusicFontSymbol(

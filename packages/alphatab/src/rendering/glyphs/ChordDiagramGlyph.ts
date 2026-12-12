@@ -50,7 +50,7 @@ export class ChordDiagramGlyph extends EffectGlyph {
         } else if (this._chord.showName) {
             const canvas = this.renderer.scoreRenderer.canvas!;
             canvas.font = font;
-            this.width += canvas.measureText(this._chord.name).width;
+            this.width += this.renderer.scoreRenderer.textMeasures.measure(canvas, this._chord.name).width;
         }
     }
 

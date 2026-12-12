@@ -116,6 +116,11 @@ export interface ICanvas {
 
     fillText(text: string, x: number, y: number): void;
 
+    /**
+     * Measures the given text in the current {@link font}.
+     * The returned object is only valid until the next `measureText` call on this canvas, and callers must not
+     * modify it: canvases may reuse it for the next measurement.
+     */
     measureText(text: string): MeasuredText;
 
     fillMusicFontSymbol(

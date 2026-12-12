@@ -122,7 +122,7 @@ export class ScoreBendGlyph extends ScoreHelperNotesBaseGlyph {
                 // the font is set on every call so the canvas state does not depend on the cache
                 c.font = res.elementFonts.get(NotationElement.ScoreBendSlur)!;
                 if (Number.isNaN(this._gradualLabelHeight)) {
-                    this._gradualLabelHeight = c.measureText('grad.').height;
+                    this._gradualLabelHeight = this.renderer.scoreRenderer.textMeasures.measure(c, 'grad.').height;
                 }
                 slurHeight += this._gradualLabelHeight;
             }

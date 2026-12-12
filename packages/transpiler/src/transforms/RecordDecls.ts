@@ -354,6 +354,7 @@ export function createDiscriminatedUnionClass(
     const otherProperties = properties.filter(p => p.name !== discriminatorField);
     for (const prop of otherProperties) {
         const propType = state.context.types.getTypeOfSymbolAtLocation(prop, node);
+        const declaration = _propertyDeclaration(state, prop);
 
         // Create property
         const csProperty: cs.PropertyDeclaration = {
@@ -366,14 +367,14 @@ export function createDiscriminatedUnionClass(
             isAbstract: false,
             isStatic: false,
             type: createLazyTypeRef(state.context, null, node.type, propType),
-            tsNode: state.context.types.getValueDeclaration(prop) ?? state.context.types.getDeclarations(prop)![0],
+            tsNode: declaration,
             getAccessor: {
                 keyword: 'get'
             } as cs.PropertyAccessorDeclaration,
             setAccessor: {
                 keyword: 'set'
             } as cs.PropertyAccessorDeclaration,
-            skipEmit: false
+            skipEmit: shouldSkip(declaration, false, state.context.targetTag)
         };
 
         csClass.members.push(csProperty);
@@ -432,6 +433,7 @@ export function createDiscriminatedUnionBaseInterface(
     // Fields every variant declares with the same type are accessible on the union in TS,
     // so they become members of the base interface too.
     for (const prop of _commonUnionProperties(state, node, unionType, discriminatorField)) {
+        const declaration = _propertyDeclaration(state, prop);
         baseInterface.members.push({
             visibility: cs.Visibility.Public,
             name: state.context.toPropertyNameCase(prop.name),
@@ -447,18 +449,22 @@ export function createDiscriminatedUnionBaseInterface(
                 node.type,
                 state.context.types.getTypeOfSymbolAtLocation(prop, node)
             ),
-            tsNode: state.context.types.getValueDeclaration(prop) ?? state.context.types.getDeclarations(prop)![0],
+            tsNode: declaration,
             getAccessor: {
                 keyword: 'get'
             } as cs.PropertyAccessorDeclaration,
             setAccessor: {
                 keyword: 'set'
             } as cs.PropertyAccessorDeclaration,
-            skipEmit: false
+            skipEmit: shouldSkip(declaration, false, state.context.targetTag)
         } as cs.PropertyDeclaration);
     }
 
     return baseInterface;
+}
+
+function _propertyDeclaration(state: AstTransformer, prop: ts.Symbol): ts.Declaration {
+    return state.context.types.getValueDeclaration(prop) ?? state.context.types.getDeclarations(prop)![0];
 }
 
 function _commonUnionProperties(

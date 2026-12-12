@@ -1,7 +1,8 @@
+import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { type ICanvas, MeasuredText, TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
-import type { TextMeasureCache } from '@coderline/alphatab/rendering/utils/TextMeasureCache';
+import type { TextMeasures } from '@coderline/alphatab/rendering/utils/TextMeasures';
 
 /**
  * The text metrics of the lyric verses of one staff, and the rows of the verses relative to the top of the lyrics
@@ -28,24 +29,32 @@ export class LyricsRows {
      */
     public hyphenWidth: number = 0;
 
+    private readonly _widths: Map<Lyrics, number[]> = new Map<Lyrics, number[]>();
+
+    /**
+     * The width of a sung syllable as drawn, see {@link isElided}; 0 for an empty syllable or one not sung on the
+     * staff.
+     */
+    public syllableWidth(verse: Lyrics, index: number): number {
+        const widths = this._widths.get(verse);
+        return widths !== undefined && index >= 0 && index < widths.length ? widths[index] : 0;
+    }
+
     /**
      * Measures the verses of the staff, which has lyrics, with the current font of the canvas. A row is as tall as
      * its tallest sung syllable above and below the baseline, at least as tall as "Hg". The n-th verses of all
      * voices share the n-th row.
      */
-    public static measure(
-        staff: Staff,
-        canvas: ICanvas,
-        textMeasures: TextMeasureCache,
-        lineSpacing: number
-    ): LyricsRows {
+    public static measure(staff: Staff, canvas: ICanvas, measures: TextMeasures, lineSpacing: number): LyricsRows {
         const rows = new LyricsRows();
-        rows.hyphenWidth = textMeasures.measureText(canvas, '-').width;
+        rows.hyphenWidth = measures.measure(canvas, '-').width;
 
         // the ascents and descents of the rows until they are turned into positions
         const ascents = rows.baselines;
         const descents = rows.bottoms;
-        const normal = textMeasures.measureText(canvas, 'Hg');
+        const normal = measures.measure(canvas, 'Hg');
+        const normalAscent = normal.ascent;
+        const normalDescent = normal.descent;
         const nextRanks: number[] = [];
         for (const verse of staff.lyrics!) {
             const voice = verse.voice;
@@ -58,18 +67,23 @@ export class LyricsRows {
             const rank = nextRanks[voice];
             nextRanks[voice] = rank + 1;
             while (ascents.length <= rank) {
-                ascents.push(normal.ascent);
-                descents.push(normal.descent);
+                ascents.push(normalAscent);
+                descents.push(normalDescent);
             }
             const sung = verse.getSungSyllableCount(staff);
+            const widths: number[] = [];
             for (let i = 0; i < sung; i++) {
                 const syllable = verse.getSyllable(i);
                 if (syllable.length > 0) {
-                    const size = LyricsRows.measureSyllable(syllable, canvas, textMeasures);
+                    const size = LyricsRows._measureSyllable(syllable, canvas, measures);
+                    widths.push(size.width);
                     ascents[rank] = Math.max(ascents[rank], size.ascent);
                     descents[rank] = Math.max(descents[rank], size.descent);
+                } else {
+                    widths.push(0);
                 }
             }
+            rows._widths.set(verse, widths);
         }
 
         let top = 0;
@@ -84,13 +98,14 @@ export class LyricsRows {
     }
 
     /**
-     * Measures a syllable as drawn with the current font of the canvas, see {@link isElided}.
+     * Measures a syllable as drawn with the current font of the canvas, see {@link isElided}. The result is valid
+     * like one of {@link TextMeasures.measure}.
      */
-    public static measureSyllable(syllable: string, canvas: ICanvas, textMeasures: TextMeasureCache): MeasuredText {
+    private static _measureSyllable(syllable: string, canvas: ICanvas, measures: TextMeasures): MeasuredText {
         if (!LyricsRows.isElided(syllable)) {
-            return textMeasures.measureText(canvas, syllable);
+            return measures.measure(canvas, syllable);
         }
-        return LyricsRows._elided(syllable, canvas, textMeasures, null, null, 0, 0)!;
+        return LyricsRows._elided(syllable, canvas, measures, null, null, 0, 0)!;
     }
 
     /**
@@ -101,14 +116,14 @@ export class LyricsRows {
     public static fillElided(
         syllable: string,
         canvas: ICanvas,
-        textMeasures: TextMeasureCache,
+        measures: TextMeasures,
         target: ICanvas,
         cps: number[],
         left: number,
         baseline: number
     ): void {
         target.textAlign = TextAlign.Left;
-        LyricsRows._elided(syllable, canvas, textMeasures, target, cps, left, baseline);
+        LyricsRows._elided(syllable, canvas, measures, target, cps, left, baseline);
     }
 
     /**
@@ -125,7 +140,7 @@ export class LyricsRows {
     private static _elided(
         syllable: string,
         canvas: ICanvas,
-        textMeasures: TextMeasureCache,
+        measures: TextMeasures,
         target: ICanvas | null,
         cps: number[] | null,
         x: number,
@@ -147,7 +162,7 @@ export class LyricsRows {
             }
             if (i > start) {
                 const part = syllable.substring(start, i);
-                const measured = textMeasures.measureText(canvas, part);
+                const measured = measures.measure(canvas, part);
                 if (target !== null) {
                     target.fillText(part, x, baseline);
                 }

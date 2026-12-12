@@ -55,6 +55,8 @@ The renderer reads its options from a `Settings` object, the same one the API ob
 
 `renderScore` takes the score and the indexes of the tracks to render. `[0]` renders the first track; several indexes render the tracks together, aligned bar by bar.
 
+The layout measures every text, such as the title, lyrics and chord names, to know how much room it takes. The SVG engine has no text engine of its own: on .NET and the JVM it measures with alphaSkia, and in Node.js it does so once alphaSkia is enabled, as the next step shows. Without alphaSkia, Node.js estimates a fixed width per character, so texts can take more or less room than a browser gives them. `Environment.textMeasurer` plugs in another text engine; [Text measurement in Node.js](/docs/features/render/nodejs-headless-rendering#text-measurement) explains both.
+
 ## Render and write the SVG
 
 <Platform only="js">
