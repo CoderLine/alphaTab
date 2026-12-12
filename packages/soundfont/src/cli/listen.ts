@@ -24,17 +24,19 @@ const list = (v: string | undefined): Array<string> => (v ?? '').split(',').filt
 
 if (!values.banks || !values.out || (!values.songs && !values.phrase)) {
     console.error(
-        'usage: listen --banks <[label=]a.sf3,...> (--songs <song.mid|score.gp|score.musicxml,...> | --phrase <program,...>) --out <dir> [--original <song>=<recording.ogg>]... [--flat] [--title text]'
+        'usage: listen --banks <[label=]a.sf3[+b.sf3...],...> (--songs <song.mid|score.gp|score.musicxml,...> | --phrase <program,...>) --out <dir> [--original <song>=<recording.ogg>]... [--flat] [--title text]'
     );
     process.exit(2);
 }
 
 const banks = list(values.banks).map(parseBankArgument);
 for (const b of banks) {
-    b.path = resolve(invokedFrom, b.path);
-    if (!existsSync(b.path)) {
-        console.error(`bank not found: ${b.path}`);
-        process.exit(2);
+    b.paths = b.paths.map(p => resolve(invokedFrom, p));
+    for (const p of b.paths) {
+        if (!existsSync(p)) {
+            console.error(`bank not found: ${p}`);
+            process.exit(2);
+        }
     }
 }
 const songs: Array<Song> = [

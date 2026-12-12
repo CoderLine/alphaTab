@@ -92,6 +92,102 @@ export function padPhrase(program: number): Uint8Array {
     return writeSmf(p.events);
 }
 
+/** Plays `keys` as a down strum (low to high) or up strum, `spread` ticks between strings. */
+function strum(
+    p: PhraseBuilder,
+    tick: number,
+    keys: Array<number>,
+    velocity: number,
+    length: number,
+    up = false
+): void {
+    const ordered = up ? [...keys].reverse() : keys;
+    const spread = 12;
+    ordered.forEach((k, i) => {
+        p.note(tick + i * spread, k, velocity - i * 2, length - i * spread);
+    });
+}
+
+/**
+ * A clean guitar phrase on channel 1: Am-F-C-G picked as ringing eighth-note arpeggios (two bars),
+ * then two bars of a sixteenth-note funk strum on an E9 with muted (short) and open strokes.
+ */
+export function cleanGuitarPhrase(program: number): Uint8Array {
+    const p = builder(program);
+    const chords = [
+        [45, 52, 57, 60, 64],
+        [41, 48, 53, 57, 60, 65],
+        [48, 52, 55, 60, 64],
+        [43, 47, 50, 55, 59, 67]
+    ];
+    const e = Q / 2;
+    chords.forEach((keys, c) => {
+        const order = [0, 2, 3, 4, 3, 2, 1, 2].map(i => keys[Math.min(i, keys.length - 1)]);
+        order.forEach((k, i) => {
+            p.note(c * 2 * Q + i * (e / 2), k, 72 + (i % 4 === 0 ? 20 : 0), 2 * Q - i * (e / 2));
+        });
+    });
+    let tick = 8 * Q;
+    for (const keys of chords) {
+        for (let i = 0; i < 4; i++) {
+            strum(p, tick + i * Q, keys, 64 + i * 12, 2 * Q);
+        }
+        tick += 4 * Q;
+    }
+    const e9 = [52, 56, 62, 66];
+    const s = Q / 4;
+    const pattern = 'X.xxX.x.xX.xX.xx';
+    for (let bar = 0; bar < 2; bar++) {
+        [...pattern].forEach((c, i) => {
+            if (c !== '.') {
+                const open = c === 'X';
+                strum(p, tick + i * s, e9, open ? 100 : 70, open ? s * 2 - 10 : s / 2, i % 2 === 1);
+            }
+        });
+        tick += 4 * Q;
+    }
+    strum(p, tick, e9, 105, 4 * Q);
+    return writeSmf(p.events);
+}
+
+/**
+ * A distortion guitar phrase on channel 1: an E5 palm-muted eighth-note chug with accented G5 and A5
+ * power chords (two bars, repeated), then a minor-pentatonic single-note line ending on a held note
+ * with a whole-tone bend and a bend vibrato.
+ */
+export function distortionGuitarPhrase(program: number): Uint8Array {
+    const p = builder(program);
+    const e5 = [40, 47, 52];
+    const g5 = [43, 50, 55];
+    const a5 = [45, 52, 57];
+    const e = Q / 2;
+    let tick = 0;
+    for (let rep = 0; rep < 2; rep++) {
+        for (let i = 0; i < 6; i++) {
+            strum(p, tick + i * e, e5, 85 + (i % 2 === 0 ? 15 : 0), e / 2);
+        }
+        strum(p, tick + 6 * e, g5, 115, e * 2 - 20);
+        strum(p, tick + 8 * e, e5, 95, e / 2);
+        strum(p, tick + 9 * e, e5, 85, e / 2);
+        strum(p, tick + 10 * e, a5, 118, e * 6 - 20);
+        tick += 8 * Q;
+    }
+    const line = [52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76, 74, 71, 69, 67, 64];
+    line.forEach((k, i) => {
+        p.note(tick + i * (Q / 4), k, 90 + (i % 4) * 8, Q / 4 - 15);
+    });
+    tick += 4 * Q;
+    p.note(tick, 69, 110, 6 * Q);
+    for (let i = 0; i <= 8; i++) {
+        p.bend(tick + Q + (i * Q) / 16, 8192 + Math.round((i * 8191) / 8));
+    }
+    for (let i = 0; i < 24; i++) {
+        p.bend(tick + 2 * Q + (i * Q) / 6, 16383 - (i % 2 === 0 ? 0 : 1400));
+    }
+    p.bend(tick + 6 * Q + Q / 2, 8192);
+    return writeSmf(p.events);
+}
+
 /** GM programs played as chords by `phraseSong`: pianos, organs, guitars, strings, ensembles, pads. */
 function isChordal(program: number): boolean {
     return (
@@ -102,7 +198,15 @@ function isChordal(program: number): boolean {
     );
 }
 
-/** The listening phrase of `program`, named by its program number. */
+/** The listening phrase of `program`, named by its program number: guitar phrases for 24-31, else chords or a lead line. */
 export function phraseSong(program: number): Song {
-    return { name: String(program), midi: isChordal(program) ? padPhrase(program) : leadPhrase(program) };
+    const midi =
+        program >= 24 && program <= 28
+            ? cleanGuitarPhrase(program)
+            : program >= 29 && program <= 31
+              ? distortionGuitarPhrase(program)
+              : isChordal(program)
+                ? padPhrase(program)
+                : leadPhrase(program);
+    return { name: String(program), midi };
 }
