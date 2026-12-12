@@ -1,4 +1,5 @@
 import '@coderline/alphatab/alphaTab.polyfills';
+import '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 
 export { CoreSettings, FontFileFormat } from '@coderline/alphatab/CoreSettings';
 export { DisplaySettings, SystemsLayoutMode } from '@coderline/alphatab/DisplaySettings';
@@ -45,8 +46,6 @@ export { Environment, RenderEngineFactory } from '@coderline/alphatab/Environmen
 export type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 
 export { AlphaTabApi } from '@coderline/alphatab/platform/javascript/AlphaTabApi';
-/** @internal */
-export { registerJQueryPlugin } from '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 export { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 export { AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
 export { AlphaTabState, AlphaTabStateProperty } from '@coderline/alphatab/AlphaTabState';

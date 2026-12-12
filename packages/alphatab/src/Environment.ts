@@ -655,6 +655,14 @@ export class Environment {
     }
 
     /**
+     * The setups of web modules which {@link initializeMain} runs in the browser, such as the registration of the
+     * jQuery plugin. Modules add themselves when they are loaded.
+     * @target web
+     * @internal
+     */
+    public static readonly mainThreadInitializers: (() => void)[] = [];
+
+    /**
      * @target web
      */
     public static initializeMain(
@@ -667,6 +675,9 @@ export class Environment {
 
         // browser polyfills
         if (Environment.webPlatform === WebPlatform.Browser || Environment.webPlatform === WebPlatform.BrowserModule) {
+            for (const initializer of Environment.mainThreadInitializers) {
+                initializer();
+            }
             Environment.highDpiFactor = window.devicePixelRatio;
         }
 

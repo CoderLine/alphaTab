@@ -7,7 +7,6 @@ if (alphaTab.Environment.isRunningInWorker) {
 } else if (alphaTab.Environment.isRunningInAudioWorklet) {
     alphaTab.Environment.initializeAudioWorklet();
 } else {
-    alphaTab.registerJQueryPlugin();
     alphaTab.Environment.initializeMain(
         settings => {
             if (alphaTab.Environment.webPlatform === alphaTab.WebPlatform.NodeJs) {

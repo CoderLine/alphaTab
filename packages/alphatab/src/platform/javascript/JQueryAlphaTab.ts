@@ -251,7 +251,7 @@ export class JQueryAlphaTab {
  * @target web
  * @internal
  */
-export function registerJQueryPlugin(): void {
+function registerJQueryPlugin(): void {
     const isBrowser =
         Environment.webPlatform === WebPlatform.Browser || Environment.webPlatform === WebPlatform.BrowserModule;
     if (isBrowser && !Environment.isRunningInWorker && Environment.globalThis && 'jQuery' in Environment.globalThis) {
@@ -275,3 +275,6 @@ export function registerJQueryPlugin(): void {
         jquery.fn.alphaTab.fn = api;
     }
 }
+
+/** @target web */
+Environment.mainThreadInitializers.push(registerJQueryPlugin);

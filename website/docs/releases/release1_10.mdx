@@ -543,7 +543,6 @@ The old synthesizer engine and its outputs are removed on all platforms. The 1.9
 * The calls alphaTab makes itself, for example the render after a load or a resize, no longer go through overrides of [`renderScore`](/docs/reference/api/renderscore), [`render`](/docs/reference/api/render) and [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) in a JavaScript subclass of the API object. Calls of your code still reach the override. On .NET and Kotlin these members are not overridable.
 * Web: an override of [`loadSoundFontFromUrl`](/docs/reference/api/loadsoundfontfromurl) no longer sees the load of [`player.soundFont`](/docs/reference/settings/player/soundfont) that alphaTab starts itself. Calls of your code still go through the override.
 * TypeScript: `settings` and `customScrollHandler` of `AlphaTabApiBase` are accessors. A subclass that redeclares them as fields no longer compiles. A subclass with a member `applySettings` of its own now overrides the new [`applySettings`](/docs/reference/api/applysettings).
-* Web: `Environment.initializeMain` no longer registers the jQuery plugin; the entry module `@coderline/alphatab` registers it. Code that imports only `@coderline/alphatab/core` and calls `initializeMain` has no jQuery plugin. <!-- at3091: verify after step 2 -->
 
 #### Custom players
 
