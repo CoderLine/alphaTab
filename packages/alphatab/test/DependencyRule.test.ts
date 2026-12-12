@@ -4,13 +4,24 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The modules of the engine layer: the engine, its hosted view models and the platform facades.
+ * The modules of the new design: the services contract and the platform facades, the hosted surface with its
+ * models, placements and hosts, the scroll handlers, the sources and the state.
  */
-function engineModules(): string[] {
-    const modules = ['AlphaTabState.ts', 'ScrollHandlers.ts', 'SourceApplier.ts', 'platform/IPlatformFacade.ts'];
-    for (const file of fs.readdirSync('src/platform/hosted')) {
-        if (file.endsWith('.ts')) {
-            modules.push(`platform/hosted/${file}`);
+function newDesignModules(): string[] {
+    const modules = [
+        'AlphaTabSource.ts',
+        'AlphaTabState.ts',
+        'ControlDefaults.ts',
+        'ScrollHandlers.ts',
+        'SourceApplier.ts',
+        'TrackSelection.ts',
+        'platform/IPlatformFacade.ts'
+    ];
+    for (const folder of ['platform/hosted', 'platform/javascript/host']) {
+        for (const file of fs.readdirSync(`src/${folder}`)) {
+            if (file.endsWith('.ts')) {
+                modules.push(`${folder}/${file}`);
+            }
         }
     }
     for (const file of fs.readdirSync('src/platform', { recursive: true }) as string[]) {
@@ -23,7 +34,7 @@ function engineModules(): string[] {
 }
 
 /**
- * The legacy view types and the shim layer, which the engine layer must not reach.
+ * The legacy view types and the shim layer adapting them, which the new design must not reach.
  */
 const forbidden: string[] = [
     'CursorHandler.ts',
@@ -38,8 +49,8 @@ const forbidden: string[] = [
 ];
 
 /**
- * The API object, where the engine layer and the legacy members meet: the engine layer may reference it, the walk
- * does not follow its imports.
+ * The API object, where the new design and the legacy members meet: the new design may reference it, the walk does
+ * not follow its imports.
  */
 const meetingPoint = 'AlphaTabApiBase.ts';
 
@@ -66,10 +77,10 @@ function importsOf(module: string): string[] {
     return imports;
 }
 
-describe('EngineDependencyRuleTests', () => {
-    it('engine-layer-reaches-no-shim-module', () => {
-        const roots = engineModules();
-        expect(roots.length).toBeGreaterThan(5);
+describe('DependencyRuleTests', () => {
+    it('new-design-reaches-no-legacy-module', () => {
+        const roots = newDesignModules();
+        expect(roots.length).toBeGreaterThan(15);
 
         // the import chain that first reached each module
         const chains = new Map<string, string[]>();
