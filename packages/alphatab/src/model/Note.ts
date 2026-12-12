@@ -590,6 +590,8 @@ export class Note {
 
     /**
      * Multiplies the sounding duration of this note. A value of 1 leaves the duration unchanged.
+     * For tied notes and legato slides the value of the first note applies to the whole sound,
+     * a let ring note always sounds its full length.
      */
     public durationPercent: number = 1;
 
@@ -626,6 +628,7 @@ export class Note {
 
     /**
      * Shifts the playback start by this many ticks (960 ticks per quarter note).
+     * Has no effect on notes that continue a tie or legato slide.
      * @since 1.10.0
      */
     public playbackStartOffset: number = 0;
@@ -633,6 +636,7 @@ export class Note {
     /**
      * Shifts the playback end, in playback ticks, after applying {@link durationPercent}.
      * This offset is independent of {@link playbackStartOffset}.
+     * For tied notes and legato slides the value of the first note moves the end of the whole sound.
      * @since 1.10.0
      */
     public playbackEndOffset: number = 0;

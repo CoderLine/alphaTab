@@ -41,6 +41,8 @@ describe('Gp8ImporterTest', () => {
         const bars = score.tracks[0].staves[0].bars;
         const first = bars[0].voices[0].beats;
         const second = bars[1].voices[0].beats;
+        const third = bars[2].voices[0].beats;
+        const fourth = bars[3].voices[0].beats;
 
         expect(first[0].notes[0].durationPercent).toBe(1);
         expect(first[1].notes[0].durationPercent).toBe(0.5);
@@ -51,6 +53,15 @@ describe('Gp8ImporterTest', () => {
         expect(second[0].notes[0].playbackStartOffset).toBe(-120);
         expect(second[0].notes[0].playbackEndOffset).toBe(-120);
         expect(second[1].notes[0].playbackVelocityGain).toBe(6);
+        expect(second[2].notes[0].playbackVelocityGain).toBe(-2);
+        expect(second[3].notes[0].durationPercent).toBe(0.5);
+        expect(second[3].notes[0].playbackStartOffset).toBe(60);
+        expect(second[3].notes[0].playbackVelocityGain).toBe(3);
+        expect(third[1].notes[0].isTieDestination).toBe(true);
+        expect(third[1].notes[0].durationPercent).toBe(0.5);
+        expect(third[2].notes.filter(n => n.playbackVelocity === 60).map(n => n.fret)).toEqual([0]);
+        expect(fourth[1].notes[0].staccato).toBe(StaccatoType.Staccato);
+        expect(fourth[1].notes[0].durationPercent).toBe(0.5);
     });
 
     it('layout-configuration', async () => {

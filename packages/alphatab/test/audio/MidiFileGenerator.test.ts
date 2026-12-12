@@ -11,6 +11,7 @@ import {
     MidiEventType,
     NoteOffEvent,
     NoteOnEvent,
+    PitchBendEvent,
     TempoChangeEvent,
     type TimeSignatureEvent
 } from '@coderline/alphatab/midi/MidiEvent';
@@ -145,7 +146,7 @@ describe('MidiFileGeneratorTest', () => {
     });
 
     it('releases a tied note before ending the MIDI track', () => {
-        const score = parseTex(':2 0.6{playbackStartOffset 24} 0.6{t durationPercent 1.25}');
+        const score = parseTex(':2 0.6{playbackStartOffset 24 durationPercent 1.25} 0.6{t}');
         const midi = new MidiFile();
         midi.format = MidiFileFormat.MultiTrack;
         new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true)).generate();
@@ -163,10 +164,143 @@ describe('MidiFileGeneratorTest', () => {
             }
         }
         expect(noteOnTicks).toEqual([24]);
-        expect(noteOffTicks).toEqual([4320]);
+        expect(noteOffTicks).toEqual([4800]);
         const trackEvents = midi.tracks[noteTrack].events;
         expect(trackEvents[trackEvents.length - 1].type).toBe(MidiEventType.EndOfTrack);
-        expect(trackEvents[trackEvents.length - 1].tick).toBe(4320);
+        expect(trackEvents[trackEvents.length - 1].tick).toBe(4800);
+    });
+
+    it('applies the playback settings of the first tied note to the whole tie', () => {
+        const score = parseTex(
+            ':2 0.6{durationPercent 0.5} :4 0.6{t} r | ' +
+                ':2 0.6 :4 0.6{t durationPercent 0.5 playbackStartOffset 120 playbackEndOffset 120} r | ' +
+                ':2 0.6{playbackStartOffset 120 playbackEndOffset 120} :4 0.6{t} r'
+        );
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const timing: number[][] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                timing.push([event.tick, event.length]);
+            }
+        }
+        expect(timing).toEqual([
+            [0, 1440],
+            [3840, 2880],
+            [7800, 2880]
+        ]);
+    });
+
+    it('shifts the initial note bend once in SMF1 mode', () => {
+        const score = parseTex(':4 7.3{playbackStartOffset -24 b (0 4)} r r r');
+        const midi = new MidiFile();
+        const generator = new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true));
+        generator.generate();
+        expect(generator.tickLookup.tickShift).toBe(24);
+
+        const noteOnTicks: number[] = [];
+        const bendTicks: number[] = [];
+        for (const event of midi.events) {
+            if (event instanceof NoteOnEvent) {
+                noteOnTicks.push(event.tick);
+            } else if (event instanceof PitchBendEvent) {
+                bendTicks.push(event.tick);
+            }
+        }
+        expect(noteOnTicks).toEqual([0]);
+        expect(bendTicks[0]).toBe(0);
+    });
+
+    /**
+     * The `.mid` files next to the scores are Guitar Pro 8.1.5 MIDI exports (480 PPQN). Each row is
+     * `[key, tick, length, velocity, compared]` from that export, `compared` flags timing (1) and velocity (2).
+     * Guitar Pro's export leaves out brushes, accents and the explicit `<Velocity>`,
+     * and clamps notes before the song start to tick 0: those values are not compared.
+     */
+    async function expectPlaybackLikeGuitarPro(file: string, guitarPro: number[][]): Promise<void> {
+        const buffer = await TestPlatform.loadFile(`test-data/guitarpro8/${file}`);
+        const importer = new Gp7To8Importer();
+        importer.init(ByteBuffer.fromBuffer(buffer), new Settings());
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(importer.readScore(), null, handler).generate();
+        const notes: FlatNoteEvent[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                notes.push(event);
+            }
+        }
+        expect(notes.length).toBe(guitarPro.length);
+
+        const ticksPerGuitarProTick = MidiUtils.QuarterTime / 480;
+        const guitarProForte = 89;
+        const forte = MidiUtils.dynamicToVelocity(DynamicValue.F);
+        for (const expected of guitarPro) {
+            const key = expected[0];
+            const tick = expected[1] * ticksPerGuitarProTick;
+            let actual: FlatNoteEvent | null = null;
+            for (const note of notes) {
+                if (
+                    note.key === key &&
+                    (actual === null || Math.abs(note.tick - tick) < Math.abs(actual.tick - tick))
+                ) {
+                    actual = note;
+                }
+            }
+            const label = `${file}: key ${key} at ${expected[1]}`;
+            expect(actual, label).not.toBeNull();
+            if ((expected[4] & 1) !== 0) {
+                expect(actual!.tick, label).toBe(tick);
+                expect(actual!.length, label).toBe(expected[2] * ticksPerGuitarProTick);
+            }
+            if ((expected[4] & 2) !== 0) {
+                expect(actual!.velocity, label).toBe(Math.min(127, Math.floor((expected[3] * forte) / guitarProForte)));
+            }
+        }
+    }
+
+    it('plays per-note audio settings like Guitar Pro 8', async () => {
+        await expectPlaybackLikeGuitarPro('note-audio-settings.gp', [
+            [40, 0, 480, 89, 3],
+            [41, 480, 240, 89, 3],
+            [42, 960, 5760, 89, 3],
+            [43, 1500, 480, 89, 3],
+            [44, 1860, 480, 89, 3],
+            [45, 2400, 480, 125, 3],
+            [46, 2880, 480, 79, 3],
+            [47, 3390, 240, 105, 3],
+            // Duration 50 % on the tie destination has no effect
+            [48, 3840, 1440, 89, 3],
+            // explicit velocity 60
+            [45, 5280, 480, 89, 1],
+            [49, 5280, 480, 89, 3],
+            // brushed chord
+            [50, 5760, 480, 89, 2],
+            [46, 5790, 480, 89, 2],
+            [51, 6240, 120, 89, 3],
+            [52, 6720, 240, 89, 3]
+        ]);
+        await expectPlaybackLikeGuitarPro('note-audio-settings-2.gp', [
+            // offset before the song start
+            [40, 0, 450, 89, 2],
+            [41, 480, 240, 89, 3],
+            [42, 960, 5760, 89, 3],
+            [43, 1500, 480, 89, 3],
+            [44, 1860, 480, 89, 3],
+            // accent
+            [45, 2400, 480, 89, 1],
+            [46, 2880, 480, 79, 3],
+            [47, 3390, 240, 105, 3],
+            // Duration 50 % on the tie origin applies to the whole tie
+            [48, 3840, 720, 89, 3],
+            // explicit velocity 60, accent
+            [45, 5280, 480, 89, 1],
+            [49, 5280, 480, 89, 1],
+            // brushed chord
+            [50, 5760, 480, 89, 2],
+            [46, 5760, 240, 89, 2],
+            [51, 6240, 120, 89, 3],
+            [52, 6720, 240, 89, 3]
+        ]);
     });
 
     it('full-song', async () => {

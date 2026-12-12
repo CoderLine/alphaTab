@@ -7,7 +7,8 @@ export const durationPercent: PropertyDefinition = {
     property: 'durationPercent',
     snippet: 'durationPercent ${1:0.75}',
     shortDescription: 'Duration Percent',
-    longDescription: 'Sets the sounding duration as a fraction of the written note value.',
+    longDescription:
+        'Sets the sounding duration as a fraction of the written note value. On tied notes the value of the first note applies to the whole tied note, let ring notes keep their full length.',
     signatures: [
         {
             parameters: [

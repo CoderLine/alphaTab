@@ -213,29 +213,6 @@ export class GpifWriter {
 
         this._writeNoteProperties(noteNode, note);
 
-        const velocity = note.playbackVelocity;
-        if (velocity !== null) {
-            noteNode.addElement('Velocity').innerText = velocity.toString();
-        }
-        if (note.playbackVelocityGain !== 0) {
-            noteNode.addElement('RelativeVelocity').innerText = note.playbackVelocityGain.toString();
-        }
-        const offset = Math.round((note.playbackStartOffset * 480) / MidiUtils.QuarterTime);
-        if (offset !== 0) {
-            noteNode.addElement('Offset').innerText = offset.toString();
-        }
-
-        // GPIF shifts both ends together. Fold the remaining release adjustment into
-        // the duration ratio, using the nominal playback length of the beat.
-        let duration = note.durationPercent;
-        const endAdjustment = note.playbackEndOffset - (offset * MidiUtils.QuarterTime) / 480;
-        if (endAdjustment !== 0 && note.beat.playbackDuration > 0) {
-            duration += endAdjustment / note.beat.playbackDuration;
-        }
-        if (duration > 0 && duration !== 1) {
-            noteNode.addElement('Duration').innerText = duration.toString();
-        }
-
         if (note.isGhost) {
             noteNode.addElement('AntiAccent').innerText = 'normal';
         }
@@ -278,6 +255,8 @@ export class GpifWriter {
             tie.attributes.set('origin', note.isTieOrigin ? 'true' : 'false');
             tie.attributes.set('destination', note.isTieDestination ? 'true' : 'false');
         }
+
+        this._writeNotePlayback(noteNode, note);
 
         switch (note.vibrato) {
             case VibratoType.Slight:
@@ -334,6 +313,53 @@ export class GpifWriter {
         if (note.ornament !== NoteOrnament.None) {
             noteNode.addElement('Ornament').innerText = NoteOrnament[note.ornament];
         }
+    }
+
+    /**
+     * Writes the audio settings in Guitar Pro's own order and after `Accent`:
+     * Guitar Pro resets the relative velocity when it reads an accent afterwards.
+     */
+    private _writeNotePlayback(noteNode: XmlNode, note: Note) {
+        const offset = Math.round((note.playbackStartOffset * 480) / MidiUtils.QuarterTime);
+
+        // In Guitar Pro let ring and a custom duration exclude each other, let ring keeps the full length.
+        if (!note.isLetRing) {
+            // GPIF shifts both ends together. Fold the remaining release adjustment into
+            // the duration ratio, relative to the length the ratio applies to.
+            let duration = note.durationPercent;
+            const endAdjustment = note.playbackEndOffset - (offset * MidiUtils.QuarterTime) / 480;
+            const span = GpifWriter._playbackSpan(note);
+            if (endAdjustment !== 0 && span > 0) {
+                duration += endAdjustment / span;
+            }
+            if (duration > 0 && duration !== 1) {
+                noteNode.addElement('Duration').innerText = duration.toString();
+            }
+        }
+        if (note.playbackVelocityGain !== 0) {
+            noteNode.addElement('RelativeVelocity').innerText = note.playbackVelocityGain.toString();
+        }
+        if (offset !== 0) {
+            noteNode.addElement('Offset').innerText = offset.toString();
+        }
+        const velocity = note.playbackVelocity;
+        if (velocity !== null) {
+            noteNode.addElement('Velocity').innerText = velocity.toString();
+        }
+    }
+
+    /**
+     * The nominal playback length the duration ratio of the note applies to: the whole tied note for a tie origin.
+     */
+    private static _playbackSpan(note: Note): number {
+        if (!note.isTieOrigin || note.isTieDestination) {
+            return note.beat.playbackDuration;
+        }
+        let last: Note = note;
+        while (last.tieDestination !== null) {
+            last = last.tieDestination!;
+        }
+        return last.beat.absolutePlaybackStart + last.beat.playbackDuration - note.beat.absolutePlaybackStart;
     }
 
     private _writeNoteProperties(parent: XmlNode, note: Note) {

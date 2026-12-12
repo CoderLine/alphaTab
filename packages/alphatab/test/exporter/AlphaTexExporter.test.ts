@@ -278,7 +278,6 @@ describe('AlphaTexExporterTest', () => {
     });
 
     it('gp5-empty-voices', async () => {
-        // alphaTex has no note duration percent
         await testRoundTripEqual('guitarpro5/nightwish.gp5');
         await testRoundTripEqual('guitarpro5/serenade.gp5');
     });

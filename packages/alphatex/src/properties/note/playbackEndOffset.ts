@@ -7,7 +7,8 @@ export const playbackEndOffset: PropertyDefinition = {
     property: 'playbackEndOffset',
     snippet: 'playbackEndOffset ${1:24}',
     shortDescription: 'Playback End Offset',
-    longDescription: 'Shifts the release after scaling the sounding duration.',
+    longDescription:
+        'Shifts the release after scaling the sounding duration. On tied notes the value of the first note moves the end of the whole tied note.',
     signatures: [
         {
             parameters: [

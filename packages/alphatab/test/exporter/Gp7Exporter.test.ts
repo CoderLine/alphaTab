@@ -272,6 +272,25 @@ describe('Gp7ExporterTest', () => {
             .findChildElement('Lyrics')!;
     }
 
+    it('writes note audio settings in Guitar Pro order', () => {
+        const score = ScoreLoader.loadAlphaTex(
+            ':4 0.6{ac playbackVelocity 100 playbackVelocityGain 3 playbackStartOffset 60 playbackEndOffset 60 durationPercent 0.5} ' +
+                '1.6{lr durationPercent 0.5} r r'
+        );
+        const notes = readGpif(exportGp7(score)).firstElement!.findChildElement('Notes')!.childElements();
+        function elementNames(index: number): string[] {
+            return notes[index].childElements().map(e => e.localName);
+        }
+
+        // Guitar Pro resets the relative velocity when it reads an accent afterwards
+        const audio = ['Accent', 'Duration', 'RelativeVelocity', 'Offset', 'Velocity'];
+        expect(elementNames(0).filter(n => audio.includes(n))).toEqual(audio);
+
+        // let ring and a custom duration exclude each other in Guitar Pro
+        expect(elementNames(1)).toContain('LetRing');
+        expect(elementNames(1)).not.toContain('Duration');
+    });
+
     it('lyrics-text-roundtrip', () => {
         const expected = ScoreLoader.loadAlphaTex(`
             \\instrument piano
@@ -975,7 +994,9 @@ describe('Gp7ExporterTest', () => {
         for (let i = 0; i < expected.tracks.length; i++) {
             const expectedTuning = expected.tracks[i].staves[0].stringTuning;
             const actualTuning = actual.tracks[i].staves[0].stringTuning;
-            expect(actualTuning.pitches.map(p => p.toString())).toEqual(expectedTuning.pitches.map(p => p.toString()));
+            expect(actualTuning.pitches.map(p => p.toString())).toEqual(
+                expectedTuning.pitches.map(p => p.toString())
+            );
         }
     });
 

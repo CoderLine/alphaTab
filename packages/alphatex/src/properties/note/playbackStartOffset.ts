@@ -7,7 +7,7 @@ export const playbackStartOffset: PropertyDefinition = {
     property: 'playbackStartOffset',
     snippet: 'playbackStartOffset ${1:-24}',
     shortDescription: 'Playback Start Offset',
-    longDescription: 'Shifts the attack relative to its scheduled time.',
+    longDescription: 'Shifts the attack relative to its scheduled time. Has no effect on the later notes of a tie.',
     signatures: [
         {
             parameters: [
