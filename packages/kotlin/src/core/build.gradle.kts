@@ -72,6 +72,9 @@ tasks.withType<Test>().configureEach {
     // classes sequentially. Locally a single fork keeps memory use low.
     if (providers.environmentVariable("CI").orNull == "true") {
         maxParallelForks = 3
+        // The tests are short-lived: C2 compilation of every fork costs more CPU than it saves,
+        // which starves the parallel forks on a 4-core runner.
+        jvmArgs("-XX:TieredStopAtLevel=1")
     }
 }
 
