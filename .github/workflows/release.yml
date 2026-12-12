@@ -41,12 +41,7 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      website: ${{ steps.changes.outputs.website }}
-      web_source_tests: ${{ steps.changes.outputs.web_source_tests }}
-      web_dist_tests: ${{ steps.changes.outputs.web_dist_tests }}
-      npm_packages: ${{ steps.changes.outputs.npm_packages }}
-      dotnet: ${{ steps.changes.outputs.dotnet }}
-      kotlin: ${{ steps.changes.outputs.kotlin }}
+      affected: ${{ steps.changes.outputs.affected }}
     steps:
       - uses: actions/checkout@v7
       - id: changes
@@ -56,11 +51,16 @@ jobs:
 
   web:
     needs: changes
-    if: (github.event_name == 'push' || inputs.web) && needs.changes.outputs.npm_packages != '[]'
+    if: >-
+      (github.event_name == 'push' || inputs.web)
+      && (contains(fromJSON(needs.changes.outputs.affected), 'packages/alphatab')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/lsp')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/monaco')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/vite')
+      || contains(fromJSON(needs.changes.outputs.affected), 'packages/webpack'))
     uses: ./.github/workflows/~web.yml
     with:
-      source_tests: ${{ needs.changes.outputs.web_source_tests }}
-      dist_tests: ${{ needs.changes.outputs.web_dist_tests }}
+      affected: ${{ needs.changes.outputs.affected }}
       version: ${{ github.run_number }}
       pack: true
 
@@ -71,7 +71,7 @@ jobs:
       contents: read
       id-token: write
     with:
-      packages: ${{ needs.changes.outputs.npm_packages }}
+      packages: ${{ needs.changes.outputs.affected }}
       npm_tag: latest
       stage: true
       dry_run: ${{ inputs.dry_run == true }}
@@ -79,7 +79,8 @@ jobs:
   website:
     needs: [changes, web, publish_web]
     if: >-
-      !cancelled() && (github.event_name == 'push' || inputs.website) && needs.changes.outputs.website == 'true'
+      !cancelled() && (github.event_name == 'push' || inputs.website)
+      && contains(fromJSON(needs.changes.outputs.affected), 'website')
       && (needs.web.result == 'success' || needs.web.result == 'skipped')
       && (needs.publish_web.result == 'success' || needs.publish_web.result == 'skipped')
     uses: ./.github/workflows/~publish_website.yml
@@ -95,9 +96,12 @@ jobs:
 
   dotnet:
     needs: changes
-    if: (github.event_name == 'push' || inputs.dotnet) && needs.changes.outputs.dotnet == 'true'
+    if: >-
+      (github.event_name == 'push' || inputs.dotnet)
+      && contains(fromJSON(needs.changes.outputs.affected), 'packages/csharp')
     uses: ./.github/workflows/~dotnet.yml
     with:
+      affected: ${{ needs.changes.outputs.affected }}
       version: ${{ github.run_number }}
       pack: true
 
@@ -113,12 +117,15 @@ jobs:
 
   kotlin:
     needs: changes
-    if: (github.event_name == 'push' || inputs.kotlin) && needs.changes.outputs.kotlin == 'true'
+    if: >-
+      (github.event_name == 'push' || inputs.kotlin)
+      && contains(fromJSON(needs.changes.outputs.affected), 'packages/kotlin')
     uses: ./.github/workflows/~kotlin.yml
     permissions:
       contents: read
       checks: write
     with:
+      affected: ${{ needs.changes.outputs.affected }}
       version: ${{ github.run_number }}
       publish: ${{ inputs.dry_run == true && 'dry-run' || 'maven' }}
     secrets:

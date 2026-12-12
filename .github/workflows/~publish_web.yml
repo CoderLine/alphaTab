@@ -1,9 +1,10 @@
-# Publishes the npm tarballs that ~web.yml packed and type checked (artifact npm-packages) of the given packages.
+# Publishes the npm tarballs that ~web.yml packed and type checked (artifact npm-packages) of the public npm packages
+# among the given workspaces.
 on:
   workflow_call:
     inputs:
       packages:
-        description: JSON array of the npm packages to publish, as folder names under packages/
+        description: JSON array of workspace directories (scripts/changes.mts); their public npm packages are published
         type: string
         required: true
       npm_tag:

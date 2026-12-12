@@ -73,16 +73,16 @@ alphaTab uses a GitFlow-style layout:
 
 ### Continuous integration
 
-CI is the `Build` workflow in [.github/workflows/build.yml](https://github.com/CoderLine/alphaTab/blob/develop/.github/workflows/build.yml). It maps the changed files to the platforms they affect and runs every job of each affected platform:
+CI is the `Build` workflow in [.github/workflows/build.yml](https://github.com/CoderLine/alphaTab/blob/develop/.github/workflows/build.yml). It derives the affected npm workspaces from the changed files: the workspaces containing them, and every workspace that depends on those, directly or indirectly, through the `dependencies` or `devDependencies` of its `package.json`. A change to a global file — the root `package.json`, `package-lock.json`, `tsconfig.base.json` and `biome.jsonc`, `packages/tooling`, `scripts/` or `.github/` — affects every workspace. Each job runs if a workspace it builds or tests is affected:
 
 - **Linting** — Biome and the type check of the affected workspaces.
 - **Web** — the web build, the type check of the packed npm packages, the test suites, and the website build.
 - **C#** — one transpile job, then one job per package and target OS: the core and Avalonia packages on Linux, WPF/WinForms and MAUI with their device tests on Windows, and the MAUI Android build on Linux.
 - **Kotlin** — the core and Android build with its tests.
 
-A change to the shared core — the `alphatab`, `alphatex`, `alphasynth`, `transpiler` and `tooling` packages, the root build files, the scripts or the workflows — affects every platform. The required check is `ci_ok`; it passes once every affected job succeeded.
+A change to a library therefore runs the jobs of everything built on it. When a workspace starts to import another workspace, declare it in the `package.json` of the importing workspace (as a `devDependencies` entry `"*"` if its consumers do not need it); a test in `scripts/changes.test.mts` fails on undeclared imports. The required check is `ci_ok`; it passes once every affected job succeeded.
 
-The nightly `Publish` workflow runs the same jobs for every platform that changed since the last successful nightly, then publishes the packages those jobs built: the `alpha` tag on npm, pre-release packages on NuGet, and snapshots on Maven Central.
+The nightly `Publish` workflow runs the same jobs for the workspaces affected since the last successful nightly, then publishes the packages those jobs built: the `alpha` tag on npm, pre-release packages on NuGet, and snapshots on Maven Central.
 
 ### License and contributor ownership
 

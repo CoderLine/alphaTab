@@ -3,6 +3,10 @@
 on:
   workflow_call:
     inputs:
+      affected:
+        description: JSON array of the affected workspace directories (scripts/changes.mts)
+        type: string
+        required: true
       version:
         description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
         type: string
@@ -26,6 +30,7 @@ on:
 jobs:
   kotlin:
     name: Build and Test Kotlin
+    if: contains(fromJSON(inputs.affected), 'packages/kotlin')
     runs-on: ubuntu-latest
     permissions:
       contents: read

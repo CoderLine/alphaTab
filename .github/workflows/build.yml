@@ -19,16 +19,7 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      core: ${{ steps.changes.outputs.core }}
-      github: ${{ steps.changes.outputs.github }}
-      lint: ${{ steps.changes.outputs.lint }}
-      lint_workspaces: ${{ steps.changes.outputs.lint_workspaces }}
-      web: ${{ steps.changes.outputs.web }}
-      website: ${{ steps.changes.outputs.website }}
-      web_source_tests: ${{ steps.changes.outputs.web_source_tests }}
-      web_dist_tests: ${{ steps.changes.outputs.web_dist_tests }}
-      dotnet: ${{ steps.changes.outputs.dotnet }}
-      kotlin: ${{ steps.changes.outputs.kotlin }}
+      affected: ${{ steps.changes.outputs.affected }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,46 +33,62 @@ jobs:
   lint:
     name: Linting and TypeCheck
     needs: changes
-    if: needs.changes.outputs.lint == 'true'
+    if: needs.changes.outputs.affected != '[]'
     runs-on: ubuntu-latest
-    env:
-      WORKSPACES: ${{ needs.changes.outputs.lint_workspaces }}
     steps:
       - uses: actions/checkout@v7
+      # the website is linted in its own job; generate-typescript needs alphatab, transpiler and tooling
+      - id: workspaces
+        run: |
+          packages=$(jq -c 'map(select(. != "website"))' <<< "$AFFECTED")
+          echo "lint=$(jq -r 'map("-w " + .) | join(" ")' <<< "$packages")" >> "$GITHUB_OUTPUT"
+          if [ "$packages" != '[]' ]; then
+            generator='["packages/alphatab", "packages/transpiler", "packages/tooling"]'
+            packages=$(jq -c ". + $generator | unique" <<< "$packages")
+          fi
+          echo "install=$(jq -r 'map("-w " + .) | join(" ")' <<< "$packages")" >> "$GITHUB_OUTPUT"
+        env:
+          AFFECTED: ${{ needs.changes.outputs.affected }}
       - id: prepare
         uses: ./.github/actions/prepare
         with:
-          workspaces: ${{ needs.changes.outputs.lint_workspaces }}
-          generate: ${{ needs.changes.outputs.lint_workspaces != '' }}
+          workspaces: ${{ steps.workspaces.outputs.install }}
+          generate: ${{ steps.workspaces.outputs.install != '' }}
       - run: npm run lint $WORKSPACES --if-present -- --reporter=github
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && env.WORKSPACES != '' }}
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.workspaces.outputs.lint != '' }}
+        env:
+          WORKSPACES: ${{ steps.workspaces.outputs.lint }}
       - run: npm run typecheck $WORKSPACES --if-present
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && env.WORKSPACES != '' }}
-      # the contribution-rules tests also read the issue and pull request templates (area github)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.workspaces.outputs.lint != '' }}
+        env:
+          WORKSPACES: ${{ steps.workspaces.outputs.lint }}
       - run: node --test 'scripts/*.test.mts' 'scripts/*.test.mjs'
-        if: ${{ !cancelled() && (needs.changes.outputs.core == 'true' || needs.changes.outputs.github == 'true') }}
+        if: ${{ !cancelled() }}
 
+  # the jobs of the platform workflows run for the affected workspaces they build or test
   web:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: needs.changes.outputs.affected != '[]'
     uses: ./.github/workflows/~web.yml
     with:
-      source_tests: ${{ needs.changes.outputs.web_source_tests }}
-      dist_tests: ${{ needs.changes.outputs.web_dist_tests }}
-      website: ${{ needs.changes.outputs.website == 'true' }}
+      affected: ${{ needs.changes.outputs.affected }}
 
   dotnet:
     needs: changes
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.affected != '[]'
     uses: ./.github/workflows/~dotnet.yml
+    with:
+      affected: ${{ needs.changes.outputs.affected }}
 
   kotlin:
     needs: changes
-    if: needs.changes.outputs.kotlin == 'true'
+    if: needs.changes.outputs.affected != '[]'
     uses: ./.github/workflows/~kotlin.yml
     permissions:
       contents: read
       checks: write
+    with:
+      affected: ${{ needs.changes.outputs.affected }}
 
   ci_ok:
     name: ci_ok

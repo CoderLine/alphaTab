@@ -8,10 +8,10 @@
  *   node scripts/publish.mts --platform dotnet --dir <dir> --dry-run <bool>
  *   node scripts/publish.mts --platform kotlin --dry-run <bool>
  *
- * `web` publishes the tarballs in `dir` of the listed npm packages (folder names under `packages/`) and writes
- * `published_versions` to `$GITHUB_OUTPUT`. `dotnet` requires the nupkg of every package in `dir` and pushes them
- * to nuget.org with `NUGET_API_KEY`, AlphaTab first. `kotlin` publishes the Gradle build to Maven Central, a dry run
- * to the local DistPath repository.
+ * `web` publishes the tarballs in `dir` of the public npm packages (those not marked `private`) among the listed
+ * workspace directories, e.g. `["packages/alphatab","website"]`, and writes `published_versions` to `$GITHUB_OUTPUT`.
+ * `dotnet` requires the nupkg of every package in `dir` and pushes them to nuget.org with `NUGET_API_KEY`, AlphaTab
+ * first. `kotlin` publishes the Gradle build to Maven Central, a dry run to the local DistPath repository.
  *
  * Runs with plain `node` (no `npm ci`): only erasable TypeScript syntax and Node built-ins.
  */
@@ -81,13 +81,16 @@ function writeOutput(line: string) {
     }
 }
 
-function publishWeb(dir: string, packages: string[], tag: string, stage: boolean, dryRun: boolean) {
+function publishWeb(dir: string, workspaces: string[], tag: string, stage: boolean, dryRun: boolean) {
     const files = readdirSync(dir);
     // the website build waits until the registry serves each of these versions
     const published: Record<string, string> = {};
-    for (const folder of packages) {
-        const packageJson = path.join(repositoryRoot, 'packages', folder, 'package.json');
-        const { name } = JSON.parse(readFileSync(packageJson, 'utf-8'));
+    for (const workspace of workspaces) {
+        const packageJson = path.join(repositoryRoot, workspace, 'package.json');
+        const { name, private: isPrivate } = JSON.parse(readFileSync(packageJson, 'utf-8'));
+        if (isPrivate === true) {
+            continue;
+        }
         const { file, version } = findTarball(files, name);
         const command = stage ? ['stage', 'publish'] : ['publish'];
         // verbose logging surfaces the outcome of the OIDC token exchange

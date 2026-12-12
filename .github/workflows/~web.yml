@@ -1,20 +1,12 @@
-# Builds and tests the web packages and builds the website from source. With pack, uploads the npm tarballs it type
-# checked (artifact npm-packages).
+# Builds and tests the web packages and builds the website from source, each job only if a workspace it builds or
+# tests is affected. With pack, uploads the npm tarballs it type checked (artifact npm-packages).
 on:
   workflow_call:
     inputs:
-      source_tests:
-        description: The test_web_source matrix (web_source_tests of scripts/ci-areas.mts)
+      affected:
+        description: JSON array of the affected workspace directories (scripts/changes.mts)
         type: string
-        default: '{"include":[]}'
-      dist_tests:
-        description: The test_web_dist matrix (web_dist_tests of scripts/ci-areas.mts)
-        type: string
-        default: '{"include":[]}'
-      website:
-        description: Whether to build the website from source
-        type: boolean
-        default: false
+        required: true
       version:
         description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
         type: string
@@ -40,6 +32,14 @@ env:
 jobs:
   build_web:
     name: Build Web
+    if: >-
+      contains(fromJSON(inputs.affected), 'packages/alphatab')
+      || contains(fromJSON(inputs.affected), 'packages/lsp')
+      || contains(fromJSON(inputs.affected), 'packages/monaco')
+      || contains(fromJSON(inputs.affected), 'packages/vite')
+      || contains(fromJSON(inputs.affected), 'packages/webpack')
+      || contains(fromJSON(inputs.affected), 'packages/react')
+      || contains(fromJSON(inputs.affected), 'website')
     runs-on: ubuntu-latest
     outputs:
       dist_cache_hit: ${{ steps.dist-cache.outputs.cache-hit }}
@@ -92,7 +92,14 @@ jobs:
   check_published_types:
     name: Check Published Types
     needs: build_web
-    if: needs.build_web.outputs.dist_cache_hit != 'true' || inputs.pack
+    if: >-
+      (contains(fromJSON(inputs.affected), 'packages/alphatab')
+      || contains(fromJSON(inputs.affected), 'packages/lsp')
+      || contains(fromJSON(inputs.affected), 'packages/monaco')
+      || contains(fromJSON(inputs.affected), 'packages/vite')
+      || contains(fromJSON(inputs.affected), 'packages/webpack')
+      || contains(fromJSON(inputs.affected), 'packages/react'))
+      && (needs.build_web.outputs.dist_cache_hit != 'true' || inputs.pack)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -122,64 +129,110 @@ jobs:
           path: ${{ env.WEB_DIST_PATHS }}
           key: ${{ needs.build_web.outputs.dist_cache_key }}
 
-  # the legs, the areas selecting them and whether they need web-dist are webTestLegs in scripts/ci-areas.mts
-  test_web_source:
-    name: Test Web (${{ matrix.name }})
-    if: fromJSON(inputs.source_tests).include[0] != null
+  # the test jobs test the sources through the tsconfig path aliases, the bundlers test the packages of build_web
+  test_alphatab:
+    name: Test Web (alphaTab)
+    # the bundler shim test of alphatab imports @coderline/alphatab-vite and -webpack
+    if: >-
+      contains(fromJSON(inputs.affected), 'packages/alphatab')
+      || contains(fromJSON(inputs.affected), 'packages/alphatex')
+      || contains(fromJSON(inputs.affected), 'packages/transpiler')
+      || contains(fromJSON(inputs.affected), 'packages/tooling')
+      || contains(fromJSON(inputs.affected), 'packages/vite')
+      || contains(fromJSON(inputs.affected), 'packages/webpack')
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(inputs.source_tests) }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
           version: ${{ inputs.version }}
-          workspaces: ${{ matrix.install }}
+          workspaces: >-
+            -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+            -w packages/vite -w packages/webpack
           generate: 'true'
-      - run: npm run build $WORKSPACES
-        if: matrix.build != ''
-        env:
-          WORKSPACES: ${{ matrix.build }}
+      - run: npm run build -w packages/vite -w packages/webpack
       - id: test
-        run: npm run test-web $WORKSPACES
-        env:
-          WORKSPACES: ${{ matrix.test }}
+        run: npm run test-web -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
       - uses: actions/upload-artifact@v7
         if: ${{ failure() && steps.test.conclusion == 'failure' }}
         with:
-          name: test-results-web-${{ matrix.id }}
+          name: test-results-web-alphatab
           path: |
             packages/alphatab/test-data/**/*.new.png
             packages/alphatab/test-data/**/*.diff.png
 
-  test_web_dist:
-    name: Test Web (${{ matrix.name }})
-    needs: build_web
-    if: fromJSON(inputs.dist_tests).include[0] != null
+  test_alphasynth:
+    name: Test Web (alphaSynth)
+    if: contains(fromJSON(inputs.affected), 'packages/alphasynth')
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(inputs.dist_tests) }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
           version: ${{ inputs.version }}
-          workspaces: ${{ matrix.install }}
+          workspaces: -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/alphasynth
           generate: 'true'
+      - id: test
+        run: npm run test-web -w packages/alphasynth
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-web-alphasynth
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  test_editor:
+    name: Test Web (Editor and Player)
+    if: >-
+      contains(fromJSON(inputs.affected), 'packages/lsp')
+      || contains(fromJSON(inputs.affected), 'packages/monaco')
+      || contains(fromJSON(inputs.affected), 'packages/react')
+      || contains(fromJSON(inputs.affected), 'packages/ui')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: >-
+            -w packages/alphatab -w packages/alphatex -w packages/transpiler -w packages/tooling
+            -w packages/lsp -w packages/monaco -w packages/react -w packages/ui
+          generate: 'true'
+      - id: test
+        run: npm run test-web -w packages/lsp -w packages/monaco -w packages/react -w packages/ui
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && steps.test.conclusion == 'failure' }}
+        with:
+          name: test-results-web-editor
+          path: |
+            packages/alphatab/test-data/**/*.new.png
+            packages/alphatab/test-data/**/*.diff.png
+
+  test_bundlers:
+    name: Test Web (Bundlers)
+    needs: build_web
+    if: contains(fromJSON(inputs.affected), 'packages/vite') || contains(fromJSON(inputs.affected), 'packages/webpack')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ inputs.version }}
+          workspaces: >-
+            -w packages/alphatab -w packages/transpiler -w packages/tooling -w packages/vite -w packages/webpack
+          generate: 'true'
+      # the test projects bundle the built @coderline/alphatab
       - uses: actions/download-artifact@v8
         with:
           name: web-dist
           path: packages
       - id: test
-        run: npm run test-web $WORKSPACES
-        env:
-          WORKSPACES: ${{ matrix.test }}
+        run: npm run test-web -w packages/vite -w packages/webpack
       - uses: actions/upload-artifact@v7
         if: ${{ failure() && steps.test.conclusion == 'failure' }}
         with:
-          name: test-results-web-${{ matrix.id }}
+          name: test-results-web-bundlers
           path: |
             packages/alphatab/test-data/**/*.new.png
             packages/alphatab/test-data/**/*.diff.png
@@ -187,7 +240,7 @@ jobs:
   website:
     name: Build Website
     needs: build_web
-    if: inputs.website
+    if: contains(fromJSON(inputs.affected), 'website')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

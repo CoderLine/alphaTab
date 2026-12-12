@@ -3,6 +3,10 @@
 on:
   workflow_call:
     inputs:
+      affected:
+        description: JSON array of the affected workspace directories (scripts/changes.mts)
+        type: string
+        required: true
       version:
         description: The version suffix for scripts/update-version.mjs, e.g. 'alpha 123' or '123'; empty keeps the version
         type: string
@@ -21,6 +25,7 @@ env:
 jobs:
   transpile:
     name: Transpile C#
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -42,6 +47,7 @@ jobs:
   core:
     name: Build and Test C# (Core)
     needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -77,6 +83,7 @@ jobs:
   avalonia:
     name: Build and Test C# (Avalonia)
     needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -102,6 +109,7 @@ jobs:
   windows:
     name: Build and Test C# (WPF and WinForms, Windows)
     needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
     runs-on: windows-latest
     env:
       ALPHATAB_TEST_OUT: ${{ github.workspace }}/windows-test-results
@@ -136,6 +144,7 @@ jobs:
   maui_windows:
     name: Build and Test C# (MAUI, Windows)
     needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -189,6 +198,7 @@ jobs:
   maui_android:
     name: Build C# (MAUI, Android)
     needs: transpile
+    if: contains(fromJSON(inputs.affected), 'packages/csharp')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
