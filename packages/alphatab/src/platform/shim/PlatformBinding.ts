@@ -45,7 +45,7 @@ export abstract class PlatformBindingBase {
         return surface;
     }
 
-    public bind(surface: AlphaTabSurface): void {
+    public bindSurface(surface: AlphaTabSurface): void {
         if (this._surface !== null) {
             throw new AlphaTabError(
                 AlphaTabErrorType.General,

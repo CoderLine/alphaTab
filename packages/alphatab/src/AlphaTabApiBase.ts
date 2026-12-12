@@ -361,7 +361,7 @@ export class AlphaTabApiBase<TSettings> {
             () => platform.now(),
             result => platform.discardRenderResult(result)
         );
-        binding.bind(this.surface);
+        binding.bindSurface(this.surface);
         this.container = binding.rootContainer;
 
         this.activeBeatsChanged = new EventEmitterOfT<ActiveBeatsChangedEventArgs>(() => {
