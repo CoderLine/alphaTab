@@ -5,7 +5,7 @@ import { buildOutput, formatBudget } from 'src/build/BuildBank';
 import { DefaultRegisterPath } from 'src/build/Register';
 import { ValidationError } from 'src/build/Validate';
 import { type OutputName, OutputNames } from 'src/manifest/Model';
-import { DemoManifest } from 'src/manifests/Demo';
+import { manifestByName } from 'src/manifests/Registry';
 
 const packageRoot = resolve(import.meta.dirname, '../..');
 /** npm runs workspace scripts in the package directory; relative arguments refer to where npm was started. */
@@ -14,6 +14,7 @@ const invokedFrom = process.env.INIT_CWD ?? process.cwd();
 const { values } = parseArgs({
     options: {
         output: { type: 'string' },
+        manifest: { type: 'string', default: 'demo' },
         out: { type: 'string', default: resolve(packageRoot, 'out') },
         register: { type: 'string', default: process.env.AT_SOUNDFONT_REGISTER ?? DefaultRegisterPath },
         masters: { type: 'string', default: resolve(packageRoot, 'masters') },
@@ -30,18 +31,26 @@ for (const o of outputs) {
     }
 }
 
+let selected: ReturnType<typeof manifestByName>;
+try {
+    selected = manifestByName(values.manifest!);
+} catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+}
+
 let failed = false;
 for (const output of outputs) {
     const t0 = performance.now();
     try {
         const r = buildOutput({
-            manifest: DemoManifest,
+            manifest: selected.manifest,
             output,
             outDir: resolve(invokedFrom, values.out!),
             mastersRoot: resolve(invokedFrom, values.masters!),
             registerPath: resolve(invokedFrom, values.register!),
             cacheDir: resolve(packageRoot, 'cache'),
-            baseName: 'alphatab-gm-demo',
+            baseName: selected.baseName,
             fluidSynth: !values['no-fluidsynth']
         });
         console.log(formatBudget(r.budget));

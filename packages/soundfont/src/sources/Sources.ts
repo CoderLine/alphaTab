@@ -1,0 +1,137 @@
+import { join } from 'node:path';
+import type { BankManifest } from 'src/manifest/Model';
+import { curlDownloader, type Downloader, fetchSource, loadPartData, savePartData } from 'src/sources/Fetch';
+import { findLoop, measureCents } from 'src/sources/Loop';
+import { LoopTailFrames, type MasterAnalysis, type MasterSpec } from 'src/sources/Model';
+import { type Audio, decodeSource, deriveMaster, detectOnset, mixDown, peakDb, writeMaster } from 'src/sources/Prepare';
+
+export interface PrepareOptions {
+    /** Directory of the fetched source files. */
+    sourcesDir: string;
+    mastersRoot: string;
+    /** Re-run onset, loop and pitch searches and store the results in each part's data file. */
+    analyze: boolean;
+    download?: Downloader;
+}
+
+export interface PreparedMaster {
+    file: string;
+    sourceBytes: number;
+    downloaded: boolean;
+    frames: number;
+    channels: number;
+    sampleRate: number;
+    peakDb: number;
+    analysis: MasterAnalysis | undefined;
+}
+
+export class PrepareError extends Error {}
+
+/**
+ * Fetches every source file of the manifest's parts and derives their masters. Masters without a
+ * stored start, and all masters when `analyze` is set, get their searches run; data files are
+ * rewritten with recorded sha256 values and analysis results.
+ *
+ * @throws FetchError on a sha256 mismatch; PrepareError when a master has neither a start nor an analysis spec.
+ */
+export function prepareSources(manifest: BankManifest, options: PrepareOptions): Array<PreparedMaster> {
+    const results: Array<PreparedMaster> = [];
+    for (const part of manifest.parts) {
+        const set = part.sources;
+        if (set === undefined) {
+            continue;
+        }
+        const data = loadPartData(set.dataFile);
+        const pending: Array<{ spec: MasterSpec; master: Audio }> = [];
+        try {
+            for (const spec of set.masters) {
+                const fetched = fetchSource(spec.from, options.sourcesDir, data, options.download ?? curlDownloader);
+                const source = decodeSource(fetched.path);
+                const stored = data.masters[spec.file];
+                let analysis: MasterAnalysis | undefined = stored;
+                let start = spec.start ?? stored?.start;
+                if (options.analyze || start === undefined) {
+                    if (spec.analysis === undefined && spec.start === undefined) {
+                        throw new PrepareError(`master ${spec.file}: no start and no analysis spec`);
+                    }
+                    const a = spec.analysis ?? {};
+                    const onset = detectOnset(source.channels, a.onsetDb ?? -50);
+                    start = spec.start ?? Math.max(0, onset - (a.preRoll ?? 32));
+                    analysis = { start };
+                }
+                let master = deriveMaster(source, trimmed(spec, analysis), start!);
+                if (analysis !== stored && spec.analysis !== undefined) {
+                    const a = spec.analysis;
+                    const rate = master.sampleRate;
+                    if (a.loop) {
+                        const loop = findLoop(master.channels, {
+                            from: Math.round(a.loop.from * rate),
+                            to: Math.round(a.loop.to * rate),
+                            minLength: Math.round(a.loop.minSeconds * rate),
+                            maxLength: Math.round(a.loop.maxSeconds * rate),
+                            starts: a.loop.starts
+                        });
+                        if (loop === null) {
+                            throw new PrepareError(
+                                `master ${spec.file}: no loop candidate in ${a.loop.from}-${a.loop.to} s`
+                            );
+                        }
+                        analysis!.loop = { start: loop.start, end: loop.end, error: Number(loop.error.toFixed(5)) };
+                        if (a.loop.trim) {
+                            analysis!.length = Math.min(spec.length, loop.end + LoopTailFrames);
+                        }
+                    }
+                    if (a.pitchHz !== undefined) {
+                        const from = Math.round((a.loop?.from ?? 0.3) * rate);
+                        const to = Math.round((a.loop?.to ?? 1) * rate);
+                        const cents = measureCents(mixDown(master.channels), rate, from, to, a.pitchHz);
+                        analysis!.cents = Number(cents.toFixed(1));
+                    }
+                    data.masters[spec.file] = analysis!;
+                    master = deriveMaster(source, trimmed(spec, analysis), start!);
+                }
+                pending.push({ spec, master });
+                results.push({
+                    file: spec.file,
+                    sourceBytes: fetched.bytes,
+                    downloaded: fetched.downloaded,
+                    frames: master.channels[0].length,
+                    channels: master.channels.length,
+                    sampleRate: master.sampleRate,
+                    peakDb: 0,
+                    analysis
+                });
+            }
+            const groupPeak = new Map<string, number>();
+            for (const { spec, master } of pending) {
+                if (spec.normalize) {
+                    const g = spec.normalize.group;
+                    groupPeak.set(g, Math.max(groupPeak.get(g) ?? Number.NEGATIVE_INFINITY, peakDb(master)));
+                }
+            }
+            pending.forEach(({ spec, master }, i) => {
+                if (spec.normalize) {
+                    const gain = 10 ** ((spec.normalize.peakDb - groupPeak.get(spec.normalize.group)!) / 20);
+                    for (const ch of master.channels) {
+                        for (let k = 0; k < ch.length; k++) {
+                            ch[k] *= gain;
+                        }
+                    }
+                }
+                writeMaster(join(options.mastersRoot, spec.file), master);
+                results[results.length - pending.length + i].peakDb = Number(peakDb(master).toFixed(2));
+            });
+        } finally {
+            savePartData(set.dataFile, data);
+        }
+    }
+    return results;
+}
+
+/** The spec with a stored loop trim applied: shorter master, fade-out confined to the tail after the loop. */
+function trimmed(spec: MasterSpec, analysis: MasterAnalysis | undefined): MasterSpec {
+    if (analysis?.length === undefined) {
+        return spec;
+    }
+    return { ...spec, length: analysis.length, fadeOutFrames: Math.min(spec.fadeOutFrames, LoopTailFrames) };
+}

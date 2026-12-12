@@ -44,13 +44,22 @@ export function channelFor(bank: number): number {
     return bank === PercussionBank ? 9 : 0;
 }
 
+/** One MIDI event at an absolute tick: status byte and data bytes, or a meta event (`0xff`, type, data). */
+export interface TimedMidiEvent {
+    tick: number;
+    bytes: Array<number>;
+}
+
+/** Ticks per quarter note of `writeSmf`. */
+export const SmfTicksPerQuarter: number = 480;
+
 /**
- * A format-0 Standard MIDI File playing `phrase` with the preset `bank:program`
- * (120 bpm, 480 ticks per quarter, so one second is 960 ticks).
+ * A format-0 Standard MIDI File of `events` (stably sorted by tick, 480 ticks per quarter), every
+ * event with its own status byte, closed by an end-of-track meta event.
  */
-export function phraseToMidi(phrase: Phrase, bank: number, program: number): Uint8Array {
-    const ticksPerSecond = 960;
-    const events: Array<number> = [];
+export function writeSmf(events: Array<TimedMidiEvent>): Uint8Array {
+    const sorted = events.map((e, i) => ({ e, i })).sort((a, b) => a.e.tick - b.e.tick || a.i - b.i);
+    const data: Array<number> = [];
     const varLen = (v: number): void => {
         const stack: Array<number> = [v & 0x7f];
         v >>>= 7;
@@ -59,48 +68,56 @@ export function phraseToMidi(phrase: Phrase, bank: number, program: number): Uin
             v >>>= 7;
         }
         for (let i = stack.length - 1; i >= 0; i--) {
-            events.push(stack[i]);
+            data.push(stack[i]);
         }
     };
-    const ch = channelFor(bank);
-    varLen(0);
-    events.push(0xff, 0x51, 0x03, 0x07, 0xa1, 0x20);
-    if (bank !== PercussionBank) {
-        varLen(0);
-        events.push(0xb0 | ch, 0x00, bank & 0x7f);
+    let tick = 0;
+    for (const { e } of sorted) {
+        varLen(e.tick - tick);
+        tick = e.tick;
+        data.push(...e.bytes);
     }
     varLen(0);
-    events.push(0xc0 | ch, program & 0x7f);
-    for (const n of phrase.notes) {
-        n.keys.forEach((k, i) => {
-            varLen(0);
-            if (i === 0) {
-                events.push(0x90 | ch, k, n.velocity);
-            } else {
-                events.push(k, n.velocity);
-            }
-        });
-        n.keys.forEach((k, i) => {
-            varLen(i === 0 ? Math.round(phrase.holdSeconds * ticksPerSecond) : 0);
-            events.push(0x80 | ch, k, 0);
-        });
-        varLen(Math.round(phrase.releaseSeconds * ticksPerSecond));
-        events.push(0xb0 | ch, 0x7b, 0x00);
-    }
-    varLen(0);
-    events.push(0xff, 0x2f, 0x00);
+    data.push(0xff, 0x2f, 0x00);
 
-    const out = new Uint8Array(14 + 8 + events.length);
+    const out = new Uint8Array(14 + 8 + data.length);
     const v = new DataView(out.buffer);
     out.set([0x4d, 0x54, 0x68, 0x64], 0);
     v.setUint32(4, 6);
     v.setUint16(8, 0);
     v.setUint16(10, 1);
-    v.setUint16(12, 480);
+    v.setUint16(12, SmfTicksPerQuarter);
     out.set([0x4d, 0x54, 0x72, 0x6b], 14);
-    v.setUint32(18, events.length);
-    out.set(events, 22);
+    v.setUint32(18, data.length);
+    out.set(data, 22);
     return out;
+}
+
+/**
+ * A format-0 Standard MIDI File playing `phrase` with the preset `bank:program`
+ * (120 bpm, 480 ticks per quarter, so one second is 960 ticks).
+ */
+export function phraseToMidi(phrase: Phrase, bank: number, program: number): Uint8Array {
+    const ticksPerSecond = 960;
+    const ch = channelFor(bank);
+    const events: Array<TimedMidiEvent> = [{ tick: 0, bytes: [0xff, 0x51, 0x03, 0x07, 0xa1, 0x20] }];
+    if (bank !== PercussionBank) {
+        events.push({ tick: 0, bytes: [0xb0 | ch, 0x00, bank & 0x7f] });
+    }
+    events.push({ tick: 0, bytes: [0xc0 | ch, program & 0x7f] });
+    let tick = 0;
+    for (const n of phrase.notes) {
+        for (const k of n.keys) {
+            events.push({ tick, bytes: [0x90 | ch, k, n.velocity] });
+        }
+        tick += Math.round(phrase.holdSeconds * ticksPerSecond);
+        for (const k of n.keys) {
+            events.push({ tick, bytes: [0x80 | ch, k, 0] });
+        }
+        tick += Math.round(phrase.releaseSeconds * ticksPerSecond);
+        events.push({ tick, bytes: [0xb0 | ch, 0x7b, 0x00] });
+    }
+    return writeSmf(events);
 }
 
 /** Interleaved float32 stereo as a 32-bit float WAV. */

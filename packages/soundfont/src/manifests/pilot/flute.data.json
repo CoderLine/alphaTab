@@ -1,0 +1,116 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav": "4ea04a7a2ba152752e1b475798619a62f2546f54972caa6ddcd88f29a2046c81",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav": "cf3c1c30943b8b8ef8b5b9ced89430c014987a037204098d002f86e424391ba9",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_A5_v1_1.wav": "067a42df19ec1864389c28235a6794033471c0ffa3d7e16637396a505ca7d7fd",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav": "073631c8442b275d803e608e840c2ce6cad3b08320018e08510cf3cb57373154",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav": "e88a0ff35e6b8c29fd88bc778a4c817d955b2c3a2934def97a7d093b72e2ae97",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav": "ecb78c59069866ea7c3327594851827cd2f50c5d411aad422269a88e53614fbe",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C6_v1_1.wav": "0ead172a529daad09ecbab66027027b92189afe79f50f71dc20ee58ca66c9135",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav": "831386b21a704a5fccf204b18a536d638ea191f1b56662200192241215e21abd",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav": "83d4eed0c54ebfe25fe9dfb0475fb90a88a43d11777bc2afac879b8b695e494c",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_1.wav": "6eab0a4827c43b49415cb0c846affd40e9555c884c74683422554923faf17681"
+    },
+    "masters": {
+        "vsco-flute/A3.wav": {
+            "start": 2504,
+            "loop": {
+                "start": 50836,
+                "end": 69399,
+                "error": 0.01143
+            },
+            "length": 69415,
+            "cents": -1.6
+        },
+        "vsco-flute/A4.wav": {
+            "start": 449,
+            "loop": {
+                "start": 37853,
+                "end": 61312,
+                "error": 0.0019
+            },
+            "length": 61328,
+            "cents": 1.2
+        },
+        "vsco-flute/A5.wav": {
+            "start": 70,
+            "loop": {
+                "start": 32614,
+                "end": 71296,
+                "error": 0.00115
+            },
+            "length": 71312,
+            "cents": -1.6
+        },
+        "vsco-flute/C3.wav": {
+            "start": 7615,
+            "loop": {
+                "start": 37655,
+                "end": 56245,
+                "error": 0.00716
+            },
+            "length": 56261,
+            "cents": -0.9
+        },
+        "vsco-flute/C4.wav": {
+            "start": 602,
+            "loop": {
+                "start": 47002,
+                "end": 71181,
+                "error": 0.00222
+            },
+            "length": 71197,
+            "cents": 2.2
+        },
+        "vsco-flute/C5.wav": {
+            "start": 1161,
+            "loop": {
+                "start": 30896,
+                "end": 49823,
+                "error": 0.00324
+            },
+            "length": 49839,
+            "cents": -2.8
+        },
+        "vsco-flute/C6.wav": {
+            "start": 254,
+            "loop": {
+                "start": 39534,
+                "end": 57733,
+                "error": 0.00113
+            },
+            "length": 57749,
+            "cents": 1.8
+        },
+        "vsco-flute/E3.wav": {
+            "start": 4224,
+            "loop": {
+                "start": 46987,
+                "end": 63470,
+                "error": 0.0028
+            },
+            "length": 63486,
+            "cents": 0.1
+        },
+        "vsco-flute/E4.wav": {
+            "start": 598,
+            "loop": {
+                "start": 52122,
+                "end": 68806,
+                "error": 0.00075
+            },
+            "length": 68822,
+            "cents": 0.8
+        },
+        "vsco-flute/E5.wav": {
+            "start": 222,
+            "loop": {
+                "start": 43044,
+                "end": 70188,
+                "error": 0.00159
+            },
+            "length": 70204,
+            "cents": -0.2
+        }
+    }
+}

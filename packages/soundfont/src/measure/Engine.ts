@@ -1,7 +1,11 @@
 import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
 import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { Sf2Reader } from '@coderline/alphasynth/core/soundfont/Sf2Reader';
 import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
+import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
+import { MidiParser } from '@coderline/alphasynth/player/MidiParser';
+import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
 import { PercussionBank } from 'src/manifest/Tiers';
 import { channelFor, type Phrase } from 'src/measure/Phrase';
 
@@ -20,21 +24,24 @@ export interface RenderResult {
 const BlockFrames = 128;
 
 /**
- * Renders phrases through alphaSynth's `Synthesizer` with one bank loaded and every preset decoded
- * up front, as the A1 loudness measurement does.
+ * Renders phrases and songs through alphaSynth's `Synthesizer` with one bank loaded. With `decodeAll`
+ * every preset is decoded up front, as the A1 loudness measurement does; songs decode what they use.
  */
 export class AlphaSynthEngine {
     readonly sampleRate: number;
     readonly presets: Array<BankPreset>;
     private readonly _source: Synthesizer;
 
-    constructor(bank: Uint8Array, sampleRate: number = 44100) {
+    constructor(bank: Uint8Array, sampleRate: number = 44100, decodeAll: boolean = true) {
         this.sampleRate = sampleRate;
         const buffer = bank.slice().buffer as ArrayBuffer;
         const raw = Sf2Reader.parse(buffer);
         this.presets = raw.presetHeaders.slice(0, -1).map(p => ({ bank: p.bank, program: p.preset, name: p.name }));
         this._source = new Synthesizer(sampleRate);
         this._source.loadSoundBank(buffer);
+        if (!decodeAll) {
+            return;
+        }
         const decoder = new VorbisDecoder();
         for (const p of this.presets) {
             const req = new SampleDecodeRequest();
@@ -89,5 +96,55 @@ export class AlphaSynthEngine {
         }
         synth.destroy();
         return { samples: out, nanSamples: nan };
+    }
+
+    /**
+     * Plays a Standard MIDI File with `MidiSequencer` as the alphaTab player does (GS bank select,
+     * `effects`: reverb Hall 2 + chorus 1), decoding the presets it selects first, and keeps
+     * `tailSeconds` after the sequence ends.
+     */
+    renderSong(midi: Uint8Array, effects: boolean = true, tailSeconds: number = 3): RenderResult {
+        const file = MidiParser.parse(midi.slice().buffer as ArrayBuffer);
+        const decoder = new VorbisDecoder();
+        for (const r of DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs)) {
+            const req = new SampleDecodeRequest();
+            req.midiBank = r.midiBank;
+            req.midiProgram = r.midiProgram;
+            req.keys = r.keys;
+            this._source.decodeSamples(req, decoder);
+        }
+        const synth = new Synthesizer(this.sampleRate);
+        synth.shareSoundBanks(this._source);
+        synth.reset();
+        synth.setReverbType(effects ? 4 : -1);
+        synth.setChorusType(effects ? 0 : -1);
+        const sequencer = new MidiSequencer();
+        sequencer.load(file, this.sampleRate);
+        sequencer.play();
+        const block = new Float32Array(BlockFrames * 2);
+        let out = new Float32Array(this.sampleRate * 2 * 60);
+        let nan = 0;
+        let endBlock = -1;
+        let b = 0;
+        for (; endBlock < 0 || b < endBlock; b++) {
+            const ended = sequencer.advance(synth, BlockFrames);
+            synth.synthesize(block);
+            for (let i = 0; i < block.length; i++) {
+                if (Number.isNaN(block[i])) {
+                    nan++;
+                }
+            }
+            if ((b + 1) * block.length > out.length) {
+                const grown = new Float32Array(out.length * 2);
+                grown.set(out);
+                out = grown;
+            }
+            out.set(block, b * block.length);
+            if (ended && endBlock < 0) {
+                endBlock = b + 1 + Math.ceil((tailSeconds * this.sampleRate) / BlockFrames);
+            }
+        }
+        synth.destroy();
+        return { samples: out.slice(0, b * block.length), nanSamples: nan };
     }
 }

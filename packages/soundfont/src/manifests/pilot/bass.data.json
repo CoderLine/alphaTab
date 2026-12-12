@@ -1,0 +1,505 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a2_f_rr1.wav": "a82372dfddf56c39ea5879adec1bde79d2f40902fa8fcb75ad2d6f5d90db3bf3",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a2_ff_rr1.wav": "da948b5432378d683dc89d4a877884998c0b38fd7d352fcc85f24900a09d6284",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a2_p_rr1.wav": "090a7c3ad84997af92d41b9176d35ab45db0a663e6087ce7966b9649df1e62f1",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a3_f_rr1.wav": "990d071388e30c550391c245957c89109437c8bdc1c6fdc94e3d1cf3ce99443d",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a3_ff_rr1.wav": "c1b9741db3827a433ac742f8f16a0dca0c079a39528e75d61592dc1643523ef7",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a3_p_rr1.wav": "dcc8e08275c55d4ec3cdd9ed2aed4ce3a64f53d815384f968c1f1cf8657b5350",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a4_f_rr1.wav": "4b4898bb072ca44eb65ebe76dbb3a1e416919d97a69699711d3a8c2e1d65399c",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a4_ff_rr1.wav": "e9f14e8dbb2d731c9b9da7bd6b84154267ea8d9f1dba486629d4ef622abac8d1",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/a4_p_rr1.wav": "e3575876019acdf6f9eab992cea47bfa411fae59ee0c6e7f8818a91d3e5c888d",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c3_f_rr1.wav": "aecf86a56cca457c330e04fab89f1008be44d3d31e48912943ace153089009fb",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c3_ff_rr1.wav": "7414814bab850dd25e7e282e10f021827a87a0acbdacfe35c06e47581eaa04a7",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c3_p_rr1.wav": "c9d7757254ab3587a76e0e3da2791b13784a93611fd7713158cda817c5ae3baf",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c4_f_rr1.wav": "80659acdf74f7d6fc39ff3d6d864a5aa3367f5ed25b966093e369367c3f8311b",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c4_ff_rr1.wav": "2db2db872e184940a1cbfb3ebc5c97784788be84f3344c704b4cf995e89724e1",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c4_p_rr1.wav": "780976fab1a39299733f4a264c2a08a538bfdb77b35812e275e71c60ecff76fd",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c5_f_rr1.wav": "849929b198c9e5ab92d3c2772167a8f18ae0daa7ebae6926b08fef0d551afc8b",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c5_ff_rr1.wav": "80155a75c3cf1764574a3178eeb804842f6a5cc1b91787320103a3eb8270e0f4",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/c5_p_rr1.wav": "584af78d1f6eb61a48b119ad7d75c41a0c940dd4f76e85074b94a90e5b3895f6",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/e2_f_rr1.wav": "ab8ea422e3a4210390977d750e7e441bb5d9d3fabcbed5e6702c058ca106e058",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/e2_ff_rr1.wav": "139e7fa0c1f1e2263996d8664daaafaf926bff47cabf63e0c76a42b70441b2c2",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/e2_p_rr1.wav": "f70a409ffe1c217faf793366063f5bd62f562d6add7da1a023867dd862436299",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb3_f_rr1.wav": "3271914e197edf34a1c366b22be633e0aaac24cb83f653afdb246ffff48ff178",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb3_ff_rr1.wav": "5dfb3de4f868be9315b6e1d024eec0c257300b5940feb4a982374dcb638f8ba2",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb3_p_rr1.wav": "d687b3b29d292bc68a46ebecc5fd783b2636cfb3195bf8e871da82a806ec8d35",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb4_f_rr1.wav": "3435959e638aadf6b9e0af6bdbad5f11b32a4cfa00d86267bdcaf8a06883ee1d",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb4_ff_rr1.wav": "f191dc384b25c6dc5dc442fde66b042dceb8d413bdb8212ac6b12bde6b5d6b69",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb4_p_rr1.wav": "b5351c47618ef30833fd379937c78365a427c88482454dfe005ba41a350011ad",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb5_f_rr1.wav": "f5f3582a416bacb5536d111ebcfba80aa133cc4a956e573e4c197dc41e2de2a2",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb5_ff_rr1.wav": "bedd6e334df8d64f688c8cb9e619f0151abf98239a58bf7cb7ed3f0e89050a61",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/eb5_p_rr1.wav": "77847a5ed4ea3d8976a5c4fb44293c0b4928e41f1149ee623652e35324c8de09",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb2_f_rr1.wav": "ae7199b00fad32a084d3195031fbd8be10713ba9de4b03a27f5c99aaee6eb260",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb2_ff_rr1.wav": "83f66f8a4146d23bbfaae2db48ba917951d0d36ffabf35e35c9e2e794f96ab58",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb2_p_rr1.wav": "28c2e486a3899ec650c7d59780acccd3ae37b322b9b4ff6190a93e6bff141ee9",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb3_f_rr1.wav": "595b0f1c18147c72e1cf3e894afdcdd09a5a21922f09d17072eab95bbbf15a09",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb3_ff_rr1.wav": "2bdcb9be08d75177a8d220591e6fd37430d9f13d72563e5a83d0b7721f4054f3",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb3_p_rr1.wav": "4c605f3229d4f43c9ca178c6284741e957f2732886df78aeccf8d862d001b77b",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb4_f_rr1.wav": "20d23297773af684643e205527dca55807edfbe62c2550900c26c05cbfd076ad",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb4_ff_rr1.wav": "cd40ac87265bc6847a24852e7bace11a49ba31ab35fe12090fa1f41110420784",
+        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.growlybass/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6/sustain/gb4_p_rr1.wav": "efb3c05ed932e3ae68af8d82bbad70fa4e82792dbe4a7d35b285ef7405afb0b7"
+    },
+    "masters": {
+        "growlybass-small/a2_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 103462,
+                "end": 108280,
+                "error": 0.00354
+            },
+            "length": 108296,
+            "cents": -3.3
+        },
+        "growlybass-small/a3_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 93571,
+                "end": 97991,
+                "error": 0.00456
+            },
+            "length": 98007,
+            "cents": -2
+        },
+        "growlybass-small/a4_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 88537,
+                "end": 93146,
+                "error": 0.00168
+            },
+            "length": 93162,
+            "cents": 0.6
+        },
+        "growlybass-small/e2_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 60117,
+                "end": 65419,
+                "error": 0.01049
+            },
+            "length": 65435,
+            "cents": 16.2
+        },
+        "growlybass-small/eb3_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 102614,
+                "end": 107149,
+                "error": 0.00454
+            },
+            "length": 107165,
+            "cents": 0.5
+        },
+        "growlybass-small/eb4_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 100213,
+                "end": 104743,
+                "error": 0.00153
+            },
+            "length": 104759,
+            "cents": 2.3
+        },
+        "growlybass-small/eb5_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 98993,
+                "end": 103508,
+                "error": 0.00388
+            },
+            "length": 103524,
+            "cents": 7.1
+        },
+        "growlybass/a2_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 103462,
+                "end": 108280,
+                "error": 0.00354
+            },
+            "length": 108296,
+            "cents": -3.3
+        },
+        "growlybass/a2_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 85829,
+                "end": 90653,
+                "error": 0.00568
+            },
+            "length": 90669,
+            "cents": -2.9
+        },
+        "growlybass/a2_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 96289,
+                "end": 101109,
+                "error": 0.00488
+            },
+            "length": 101125,
+            "cents": -2.7
+        },
+        "growlybass/a3_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 93571,
+                "end": 97991,
+                "error": 0.00456
+            },
+            "length": 98007,
+            "cents": -2
+        },
+        "growlybass/a3_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 80381,
+                "end": 85191,
+                "error": 0.00825
+            },
+            "length": 85207,
+            "cents": 1.4
+        },
+        "growlybass/a3_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 92976,
+                "end": 97396,
+                "error": 0.00149
+            },
+            "length": 97412,
+            "cents": -3.4
+        },
+        "growlybass/a4_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 88537,
+                "end": 93146,
+                "error": 0.00168
+            },
+            "length": 93162,
+            "cents": 0.6
+        },
+        "growlybass/a4_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 66841,
+                "end": 73058,
+                "error": 0.00667
+            },
+            "length": 73074,
+            "cents": 0.9
+        },
+        "growlybass/a4_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 101982,
+                "end": 106591,
+                "error": 0.00158
+            },
+            "length": 106607,
+            "cents": 0.8
+        },
+        "growlybass/c3_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 102576,
+                "end": 107299,
+                "error": 0.0066
+            },
+            "length": 107315,
+            "cents": -3.7
+        },
+        "growlybass/c3_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 99792,
+                "end": 104516,
+                "error": 0.00452
+            },
+            "length": 104532,
+            "cents": -1.3
+        },
+        "growlybass/c3_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 102996,
+                "end": 107721,
+                "error": 0.00349
+            },
+            "length": 107737,
+            "cents": -0.9
+        },
+        "growlybass/c4_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 66333,
+                "end": 71039,
+                "error": 0.00386
+            },
+            "length": 71055,
+            "cents": 4.9
+        },
+        "growlybass/c4_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 93454,
+                "end": 98161,
+                "error": 0.00806
+            },
+            "length": 98177,
+            "cents": 5.2
+        },
+        "growlybass/c4_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 99011,
+                "end": 103719,
+                "error": 0.00342
+            },
+            "length": 103735,
+            "cents": 4
+        },
+        "growlybass/c5_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 102062,
+                "end": 106771,
+                "error": 0.00309
+            },
+            "length": 106787,
+            "cents": 4.4
+        },
+        "growlybass/c5_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 100566,
+                "end": 105107,
+                "error": 0.00348
+            },
+            "length": 105123,
+            "cents": 3.9
+        },
+        "growlybass/c5_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 101962,
+                "end": 106504,
+                "error": 0.00131
+            },
+            "length": 106520,
+            "cents": 3.5
+        },
+        "growlybass/e2_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 60117,
+                "end": 65419,
+                "error": 0.01049
+            },
+            "length": 65435,
+            "cents": 16.2
+        },
+        "growlybass/e2_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 103100,
+                "end": 108394,
+                "error": 0.01551
+            },
+            "length": 108410,
+            "cents": 23.3
+        },
+        "growlybass/e2_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 97372,
+                "end": 102682,
+                "error": 0.00713
+            },
+            "length": 102698,
+            "cents": 16.7
+        },
+        "growlybass/eb3_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 102614,
+                "end": 107149,
+                "error": 0.00454
+            },
+            "length": 107165,
+            "cents": 0.5
+        },
+        "growlybass/eb3_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 103500,
+                "end": 108035,
+                "error": 0.00133
+            },
+            "length": 108051,
+            "cents": 1.3
+        },
+        "growlybass/eb3_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 95825,
+                "end": 100362,
+                "error": 0.00457
+            },
+            "length": 100378,
+            "cents": -0.6
+        },
+        "growlybass/eb4_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 100213,
+                "end": 104743,
+                "error": 0.00153
+            },
+            "length": 104759,
+            "cents": 2.3
+        },
+        "growlybass/eb4_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 96092,
+                "end": 100619,
+                "error": 0.00195
+            },
+            "length": 100635,
+            "cents": 3.6
+        },
+        "growlybass/eb4_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 96044,
+                "end": 100576,
+                "error": 0.00135
+            },
+            "length": 100592,
+            "cents": 1.6
+        },
+        "growlybass/eb5_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 98993,
+                "end": 103508,
+                "error": 0.00388
+            },
+            "length": 103524,
+            "cents": 7.1
+        },
+        "growlybass/eb5_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 102076,
+                "end": 106749,
+                "error": 0.00253
+            },
+            "length": 106765,
+            "cents": 1.5
+        },
+        "growlybass/eb5_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 84095,
+                "end": 88759,
+                "error": 0.00324
+            },
+            "length": 88775,
+            "cents": 5.1
+        },
+        "growlybass/gb2_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 91486,
+                "end": 96251,
+                "error": 0.00676
+            },
+            "length": 96267,
+            "cents": 2.3
+        },
+        "growlybass/gb2_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 102930,
+                "end": 107694,
+                "error": 0.0075
+            },
+            "length": 107710,
+            "cents": 3.7
+        },
+        "growlybass/gb2_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 101553,
+                "end": 106340,
+                "error": 0.00521
+            },
+            "length": 106356,
+            "cents": -5.9
+        },
+        "growlybass/gb3_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 98909,
+                "end": 103694,
+                "error": 0.0128
+            },
+            "length": 103710,
+            "cents": -2.3
+        },
+        "growlybass/gb3_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 98976,
+                "end": 104244,
+                "error": 0.00777
+            },
+            "length": 104260,
+            "cents": -6.8
+        },
+        "growlybass/gb3_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 99383,
+                "end": 104653,
+                "error": 0.00131
+            },
+            "length": 104669,
+            "cents": -7.5
+        },
+        "growlybass/gb4_f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 61035,
+                "end": 67020,
+                "error": 0.00585
+            },
+            "length": 67036,
+            "cents": -7.8
+        },
+        "growlybass/gb4_ff.wav": {
+            "start": 0,
+            "loop": {
+                "start": 102741,
+                "end": 107303,
+                "error": 0.00416
+            },
+            "length": 107319,
+            "cents": -12
+        },
+        "growlybass/gb4_p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 101042,
+                "end": 105832,
+                "error": 0.0034
+            },
+            "length": 105848,
+            "cents": -9.6
+        }
+    }
+}

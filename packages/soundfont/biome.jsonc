@@ -3,6 +3,6 @@
     "root": false,
     "extends": "//",
     "files": {
-        "includes": ["**/*.*", "!node_modules", "!out", "!cache"]
+        "includes": ["**/*.*", "!node_modules", "!out", "!cache", "!masters"]
     }
 }

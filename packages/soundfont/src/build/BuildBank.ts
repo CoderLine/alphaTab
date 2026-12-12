@@ -11,7 +11,7 @@ import {
     validateWithFluidSynth
 } from 'src/build/Validate';
 import type { BankManifest, OutputName, SampleSpec } from 'src/manifest/Model';
-import { type ResolvedManifest, resolveManifest, sampleIncluded } from 'src/manifest/Resolve';
+import { type ResolvedManifest, resolvedForOutput, resolveManifest, sampleIncluded } from 'src/manifest/Resolve';
 import { type BuiltBank, buildBank, type PooledSample } from 'src/sf2/BankBuilder';
 import { type Sf2Info, writeSf2 } from 'src/sf2/Sf2Writer';
 
@@ -52,7 +52,7 @@ const Copyright = 'CC0-1.0 (public domain dedication). Source credits: see ICMT 
  * @throws ManifestError, LicenceGateError, BudgetGateError or ValidationError naming every problem.
  */
 export function buildOutput(options: BuildOptions): BuildResult {
-    const resolved = resolveManifest(options.manifest);
+    const resolved = resolvedForOutput(resolveManifest(options.manifest), options.output);
     const specs = reachableSamples(resolved, options.output);
     const register = loadRegister(options.registerPath);
     const uses = new Map<string, Array<string>>();
@@ -129,7 +129,7 @@ function reachableSamples(resolved: ResolvedManifest, output: OutputName): Array
     const used = new Set<string>();
     for (const p of resolved.presets) {
         for (const z of p.zones) {
-            for (const iz of resolved.instruments.get(z.instrument)!.zones) {
+            for (const iz of resolved.instruments.get(z.instrument)?.zones ?? []) {
                 used.add(iz.sample);
             }
         }
