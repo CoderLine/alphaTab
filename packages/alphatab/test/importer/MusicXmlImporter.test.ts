@@ -1,3 +1,5 @@
+import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
@@ -29,6 +31,39 @@ import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
 describe('MusicXmlImporterTests', () => {
+    it('imports per-note velocity and independent attack and release offsets', () => {
+        const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+    <part id="P1"><measure number="1">
+        <attributes><divisions>480</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>
+        <note dynamics="50" attack="12" release="-24">
+            <pitch><step>C</step><octave>4</octave></pitch><duration>480</duration><type>quarter</type>
+        </note>
+        <note dynamics="0">
+            <pitch><step>D</step><octave>4</octave></pitch><duration>480</duration><type>quarter</type>
+        </note>
+    </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        const fromGuitarPro = ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score));
+        for (const candidate of [score, fromGuitarPro]) {
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(candidate, null, handler).generate();
+            const notes: number[][] = [];
+            for (const event of handler.midiEvents) {
+                if (event instanceof FlatNoteEvent) {
+                    notes.push([event.velocity, event.tick, event.length]);
+                }
+            }
+            const expected: number[][] = [
+                [45, 24, 888],
+                [1, 960, 960]
+            ];
+            expect(notes).toEqual(expected);
+        }
+    });
+
     it('midi-instrument-volume-pan', async () => {
         const score: Score = await MusicXmlImporterTestHelper.testReferenceFile(
             'test-data/musicxml4/part-volume-pan.xml',

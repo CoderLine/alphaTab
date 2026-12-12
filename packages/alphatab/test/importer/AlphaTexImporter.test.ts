@@ -105,6 +105,34 @@ describe('AlphaTexImporterTest', () => {
         }
     }
 
+    it('parses and exports the per-note playback properties', () => {
+        const score = parseTex(
+            ':4 0.6{durationPercent 0.75 playbackStartOffset -24 playbackEndOffset 24 playbackVelocity 72 playbackVelocityGain -2.5}'
+        );
+        const note = score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+        expect(note.durationPercent).toBe(0.75);
+        expect(note.playbackStartOffset).toBe(-24);
+        expect(note.playbackEndOffset).toBe(24);
+        expect(note.playbackVelocity).toBe(72);
+        expect(note.playbackVelocityGain).toBe(-2.5);
+        testExportRoundtrip(score);
+    });
+
+    it('reports invalid playback velocity and duration values', () => {
+        const examples: string[] = [
+            '0.6{playbackVelocity 0}',
+            '0.6{playbackVelocity 128}',
+            '0.6{durationPercent 0}',
+            '0.6{durationPercent -1}'
+        ];
+        for (const input of examples) {
+            const importer = new AlphaTexImporter();
+            importer.initFromString(input, new Settings());
+            expect(() => importer.readScore()).toThrow();
+            expect(importer.semanticDiagnostics.errors[0].code).toBe(AlphaTexDiagnosticCode.AT211);
+        }
+    });
+
     // as we often add tests here for new alphaTex features, this helper
     // directly allows testing the exporter via a roundtrip comparison
     function testExportRoundtrip(expected: Score) {

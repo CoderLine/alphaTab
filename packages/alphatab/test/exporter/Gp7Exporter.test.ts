@@ -1,3 +1,4 @@
+import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
 import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import {
     GpifInstrumentArticulation,
@@ -9,6 +10,7 @@ import { GpifParser } from '@coderline/alphatab/importer/GpifParser';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
@@ -18,6 +20,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import type { XmlNode } from '@coderline/alphatab/xml/XmlNode';
 import { ZipReader } from '@coderline/alphatab/zip/ZipReader';
+import { FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
 import { TestPlatform } from 'test/TestPlatform';
@@ -74,6 +77,32 @@ describe('Gp7ExporterTest', () => {
             }
         }
     }
+
+    it('preserves independent note playback through Guitar Pro and alphaTex round trips', () => {
+        const original = ScoreLoader.loadAlphaTex(
+            ':4 0.6 (1.6{playbackVelocity 80 playbackVelocityGain -6 playbackStartOffset 24 playbackEndOffset 24 durationPercent 0.75} 0.5{playbackVelocity 67}) ' +
+                '3.6{playbackVelocity 80 playbackVelocityGain 2.75 playbackStartOffset -24 playbackEndOffset -24 durationPercent 1.5} r'
+        );
+        const expected: number[][] = [
+            [40, 0, 960, 95],
+            [41, 984, 720, 56],
+            [45, 960, 960, 67],
+            [43, 1896, 1440, 93]
+        ];
+        const imported = prepareImporterWithBytes(exportGp7(original)).readScore();
+        const fromGuitarPro = prepareImporterWithBytes(exportGp7(imported)).readScore();
+        const roundTripped = ScoreLoader.loadAlphaTex(new AlphaTexExporter().exportToString(fromGuitarPro));
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(roundTripped, null, handler).generate();
+        const actual: number[][] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                actual.push([event.key, event.tick, event.length, event.velocity]);
+            }
+        }
+        expect(actual).toEqual(expected);
+        expect(roundTripped.tracks[0].staves[0].bars[0].voices[0].beats[2].notes[0].playbackVelocityGain).toBe(2.75);
+    });
 
     // Note: we just test all our importer and visual tests to cover all features
 
@@ -242,6 +271,25 @@ describe('Gp7ExporterTest', () => {
             .findChildElement('Track')!
             .findChildElement('Lyrics')!;
     }
+
+    it('writes note audio settings in Guitar Pro order', () => {
+        const score = ScoreLoader.loadAlphaTex(
+            ':4 0.6{ac playbackVelocity 100 playbackVelocityGain 3 playbackStartOffset 60 playbackEndOffset 60 durationPercent 0.5} ' +
+                '1.6{lr durationPercent 0.5} r r'
+        );
+        const notes = readGpif(exportGp7(score)).firstElement!.findChildElement('Notes')!.childElements();
+        function elementNames(index: number): string[] {
+            return notes[index].childElements().map(e => e.localName);
+        }
+
+        // Guitar Pro resets the relative velocity when it reads an accent afterwards
+        const audio = ['Accent', 'Duration', 'RelativeVelocity', 'Offset', 'Velocity'];
+        expect(elementNames(0).filter(n => audio.includes(n))).toEqual(audio);
+
+        // let ring and a custom duration exclude each other in Guitar Pro
+        expect(elementNames(1)).toContain('LetRing');
+        expect(elementNames(1)).not.toContain('Duration');
+    });
 
     it('lyrics-text-roundtrip', () => {
         const expected = ScoreLoader.loadAlphaTex(`

@@ -1427,6 +1427,10 @@ export class SerializerFill {
             obj.accidentalMode
         ) as NoteAccidentalMode;
         obj.dynamics = SerializerFill.otherEnumValue(DynamicValue, obj.dynamics) as DynamicValue;
+        obj.playbackVelocity = 7.25;
+        obj.playbackVelocityGain = 7.25;
+        obj.playbackStartOffset = 7.25;
+        obj.playbackEndOffset = 7.25;
         obj.ornament = SerializerFill.otherEnumValue(NoteOrnament, obj.ornament) as NoteOrnament;
         {
             const v0 = new NoteStyle();

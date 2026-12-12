@@ -878,6 +878,24 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     </FileFormatFeatureGroup>
 
     <FileFormatFeatureGroup title="note">
+        <FileFormatFeatureRow feature="@dynamics"
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Converts the percentage of forte to MIDI note-on velocity. A value of 0 maps to MIDI velocity 1."]}
+                render={[FeatureStatus.Ignored]}
+                audio={[FeatureStatus.Supported, "1.10.0"]}
+                tex={[FeatureStatus.Supported, "1.10.0"]} />
+        <FileFormatFeatureRow feature="@attack"
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Offsets the start of playback, independent of the release."]}
+                render={[FeatureStatus.Ignored]}
+                audio={[FeatureStatus.Supported, "1.10.0"]}
+                tex={[FeatureStatus.Supported, "1.10.0"]} />
+        <FileFormatFeatureRow feature="@release"
+                model={[FeatureStatus.Supported]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Offsets the end of playback, independent of the attack."]}
+                render={[FeatureStatus.Ignored]}
+                audio={[FeatureStatus.Supported, "1.10.0"]}
+                tex={[FeatureStatus.Supported, "1.10.0"]} />
         <FileFormatFeatureRow feature="grace" 
                 model={[FeatureStatus.Supported]}
                 reading={[FeatureStatus.Supported]}

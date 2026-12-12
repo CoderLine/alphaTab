@@ -3126,6 +3126,20 @@ export class MusicXmlImporter extends ScoreImporter {
 
         if (note !== null) {
             note.isVisible = element.getAttribute('print-object', 'yes') !== 'no';
+            const dynamics = Number.parseFloat(element.getAttribute('dynamics'));
+            if (Number.isFinite(dynamics) && dynamics >= 0) {
+                // MusicXML expresses note-on velocity as a percentage of forte (90).
+                note.playbackVelocity = Math.max(1, Math.min(127, Math.round((dynamics * 90) / 100)));
+            }
+
+            const attack = Number.parseFloat(element.getAttribute('attack'));
+            const release = Number.parseFloat(element.getAttribute('release'));
+            if (Number.isFinite(attack)) {
+                note.playbackStartOffset = this._musicXmlDivisionsToAlphaTabTicks(attack);
+            }
+            if (Number.isFinite(release)) {
+                note.playbackEndOffset = this._musicXmlDivisionsToAlphaTabTicks(release);
+            }
             this._resolveAttachedNote(note, instrumentId, isPitched);
             if (harmonic !== null && harmonic.pitch !== MusicXmlHarmonicPitch.None) {
                 this._harmonicGroups.set(harmonic.group, {

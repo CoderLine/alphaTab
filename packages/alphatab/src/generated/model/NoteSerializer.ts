@@ -66,6 +66,10 @@ export class NoteSerializer {
         'durationpercent',
         'accidentalmode',
         'dynamics',
+        'playbackvelocity',
+        'playbackvelocitygain',
+        'playbackstartoffset',
+        'playbackendoffset',
         'ornament',
         'style'
     ]);
@@ -181,9 +185,21 @@ export class NoteSerializer {
                     obj.dynamics = JsonHelper.parseEnum<DynamicValue>(r.readValue(), DynamicValue)!;
                     return true;
                 case 36:
-                    obj.ornament = JsonHelper.parseEnum<NoteOrnament>(r.readValue(), NoteOrnament)!;
+                    obj.playbackVelocity = r.readValue() as number | null;
                     return true;
                 case 37:
+                    obj.playbackVelocityGain = r.readNumber();
+                    return true;
+                case 38:
+                    obj.playbackStartOffset = r.readNumber();
+                    return true;
+                case 39:
+                    obj.playbackEndOffset = r.readNumber();
+                    return true;
+                case 40:
+                    obj.ornament = JsonHelper.parseEnum<NoteOrnament>(r.readValue(), NoteOrnament)!;
+                    return true;
+                case 41:
                     if (r.isNullish()) {
                         obj.style = undefined;
                     } else {
@@ -263,9 +279,13 @@ export class NoteSerializer {
         w.numberField(33, obj.durationPercent);
         w.numberField(34, obj.accidentalMode as number);
         w.numberField(35, obj.dynamics as number);
-        w.numberField(36, obj.ornament as number);
+        w.valueField(36, obj.playbackVelocity);
+        w.numberField(37, obj.playbackVelocityGain);
+        w.numberField(38, obj.playbackStartOffset);
+        w.numberField(39, obj.playbackEndOffset);
+        w.numberField(40, obj.ornament as number);
         if (obj.style) {
-            w.field(37);
+            w.field(41);
             NoteStyleSerializer.write(obj.style, w);
         }
         obj.toJson(w);

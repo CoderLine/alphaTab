@@ -125,6 +125,11 @@ import { lmordent } from '@coderline/alphatab-alphatex//properties/note/lmordent
 import { lr } from '@coderline/alphatab-alphatex//properties/note/lr';
 import { nh } from '@coderline/alphatab-alphatex//properties/note/nh';
 import { ph } from '@coderline/alphatab-alphatex//properties/note/ph';
+import { durationPercent } from '@coderline/alphatab-alphatex/properties/note/durationPercent';
+import { playbackEndOffset } from '@coderline/alphatab-alphatex/properties/note/playbackEndOffset';
+import { playbackStartOffset } from '@coderline/alphatab-alphatex/properties/note/playbackStartOffset';
+import { playbackVelocity } from '@coderline/alphatab-alphatex/properties/note/playbackVelocity';
+import { playbackVelocityGain } from '@coderline/alphatab-alphatex/properties/note/playbackVelocityGain';
 import { pm } from '@coderline/alphatab-alphatex//properties/note/pm';
 import { psd } from '@coderline/alphatab-alphatex//properties/note/psd';
 import { psu } from '@coderline/alphatab-alphatex//properties/note/psu';
@@ -355,7 +360,12 @@ export const noteProperties = properties(
     rf,
     acc,
     slur,
-    tiedNoteDash
+    tiedNoteDash,
+    playbackVelocity,
+    playbackVelocityGain,
+    playbackStartOffset,
+    durationPercent,
+    playbackEndOffset
 );
 
 const spaces = /^([ ]+)/;

@@ -153,10 +153,10 @@ export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
     }
 
     public addNoteBend(track: number, tick: number, channel: number, key: number, value: number): void {
-        tick += this.tickShift;
         if (this._smf1Mode) {
             this.addBend(track, tick, channel, value);
         } else {
+            tick += this.tickShift;
             // map midi 1.0 range of 0-16384     (0x4000)
             // to midi 2.0 range of 0-4294967296 (0x100000000)
             value = (value * SynthConstants.MaxPitchWheel20) / SynthConstants.MaxPitchWheel;
@@ -168,6 +168,13 @@ export class AlphaSynthMidiFileHandler implements IMidiFileHandler {
     public finishTrack(track: number, tick: number): void {
         tick += this.tickShift;
         if (this._midiFile.format === MidiFileFormat.MultiTrack || track === 0) {
+            // Custom note durations can extend beyond the final bar.
+            if (track < this._midiFile.tracks.length) {
+                const events = this._midiFile.tracks[track].events;
+                if (events.length > 0) {
+                    tick = Math.max(tick, events[events.length - 1].tick);
+                }
+            }
             this._midiFile.addEvent(new EndOfTrackEvent(track, tick));
         }
     }
