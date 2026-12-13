@@ -118,7 +118,7 @@ describe('VorbisResidue', () => {
             // Setup residue: type 1, begin=0, end=4, partitionSize=4.
             const setupBytes = VorbisResidueTestHelpers.buildResidueSetupStream(0, 4, 4);
             const residue = new VorbisResidue();
-            residue.parse(new VorbisBitReader(setupBytes), 1);
+            residue.parse(new VorbisBitReader(setupBytes), 1, codebooks, 8, 1);
 
             // Build an audio data stream that encodes entries [2, 3, 1, 0].
             // Codebook 0 (classbook, 1 entry): decoded as 0 (maps to class 0, partition 0).
@@ -174,7 +174,7 @@ describe('VorbisResidue', () => {
 
             const setupBytes = VorbisResidueTestHelpers.buildResidueSetupStream(0, 4, 4);
             const residue = new VorbisResidue();
-            residue.parse(new VorbisBitReader(setupBytes), 1);
+            residue.parse(new VorbisBitReader(setupBytes), 1, codebooks, 8, 1);
 
             const output = [new Float32Array(4)];
             const dnd = new Uint8Array([1]); // muted
@@ -215,7 +215,7 @@ describe('VorbisResidue', () => {
             VorbisResidueTestHelpers.writeBits(bits, 0, 1);
             VorbisResidueTestHelpers.writeBits(bits, 1, 8); // data book = 1
             const residue = new VorbisResidue();
-            residue.parse(new VorbisBitReader(VorbisResidueTestHelpers.packBits(bits)), 1);
+            residue.parse(new VorbisBitReader(VorbisResidueTestHelpers.packBits(bits)), 1, codebooks, 16, 1);
 
             const audioBits: Array<number> = [];
             VorbisResidueTestHelpers.writeBits(audioBits, 0b0, 1); // classbook entry 0

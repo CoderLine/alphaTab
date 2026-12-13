@@ -23,7 +23,7 @@ class CodebookOverflowEntry {
  * Each codebook is parsed once from the setup header. At parse time the canonical
  * Huffman decode table and, if present, the VQ vector table are fully pre-built.
  * During audio packet decoding, `decodeScalar` returns an entry index and
- * `decodeVQ` returns the pre-reconstructed float vector for that entry.
+ * `addVQ` adds the pre-reconstructed float vector of the decoded entry to a residue vector.
  *
  * Fast decoding uses a direct table of `2^min(12, longest codeword)` entries for codewords up to
  * 12 bits long; longer codewords fall back to a linear search in the overflow list.
@@ -34,7 +34,7 @@ export class VorbisCodebook {
     /** Upper bound on the fast table's index width; longer codewords use the overflow list. */
     private static readonly _maxFastBits: number = 12;
 
-    private _dimensions: number = 0;
+    private _dimensions: int32 = 0;
     private _entries: number = 0;
     // Codeword lengths per entry (0 = unused/sparse).
     private _lengths: Uint8Array = new Uint8Array(0);
@@ -55,7 +55,7 @@ export class VorbisCodebook {
     private _hasVQ: boolean = false;
 
     /** Number of scalar dimensions per decoded symbol. */
-    get dimensions(): number {
+    get dimensions(): int32 {
         return this._dimensions;
     }
 
@@ -76,7 +76,7 @@ export class VorbisCodebook {
             throw new Error(`Vorbis: bad codebook sync pattern ${sync}`);
         }
 
-        this._dimensions = reader.readBits(16);
+        this._dimensions = reader.readBits(16) | 0;
         this._entries = reader.readBits(24);
 
         const ordered = reader.readFlag();
@@ -157,18 +157,23 @@ export class VorbisCodebook {
      */
     decodeScalar(reader: VorbisBitReader): int32 {
         // Peek without consuming; the fast table tells us the true codeword length.
-        const fastBits: int32 = this._fastBits;
-        const peek: int32 = reader.peekBits(fastBits);
+        const peek: int32 = reader.peekBits(this._fastBits);
         const fastVal: int32 = this._fast[peek];
         if (fastVal >= 0) {
-            const fastLen: int32 = fastVal & 0x1f;
-            reader.consumeBits(fastLen);
+            reader.consumeBits(fastVal & 0x1f);
             // non-negative, so the signed shift is the unsigned one
             return fastVal >> 5;
         }
+        return this._decodeOverflow(reader, peek);
+    }
 
-        // Overflow: codeword longer than the table's index width. Consume the peeked bits,
-        // then read additional bits one length at a time.
+    /**
+     * Decodes a codeword longer than the fast table's index width, whose first `_fastBits` bits
+     * `peek` are buffered but not consumed.
+     */
+    private _decodeOverflow(reader: VorbisBitReader, peek: int32): int32 {
+        // Consume the peeked bits, then read additional bits one length at a time.
+        const fastBits: int32 = this._fastBits;
         reader.consumeBits(fastBits);
         let code: int32 = peek;
         let len: int32 = fastBits;
@@ -187,19 +192,49 @@ export class VorbisCodebook {
     }
 
     /**
-     * Decodes one entry and returns its pre-computed VQ vector as a view into the
-     * internal table (do not mutate). Returns null if this codebook has no VQ lookup.
+     * Decodes one entry and adds its VQ vector to `out[pos..]`, at most up to `end` (exclusive).
+     * Requires {@link hasVQ}.
      *
      * @param reader Bit reader positioned within an audio packet.
-     * @returns Float32Array view of length `dimensions`, or null.
      */
-    decodeVQ(reader: VorbisBitReader): Float32Array | null {
-        if (!this._hasVQ) {
-            return null;
+    addVQ(reader: VorbisBitReader, out: Float32Array, pos: int32, end: int32): void {
+        const dims: int32 = this._dimensions;
+        const table = this._vqTable;
+        const offset: int32 = this.decodeScalar(reader) * dims;
+        const count: int32 = end - pos < dims ? end - pos : dims;
+        for (let j = 0; j < count; j++) {
+            out[pos + j] += table[offset + j];
         }
-        const entry = this.decodeScalar(reader);
-        const offset = entry * this._dimensions;
-        return this._vqTable.subarray(offset, offset + this._dimensions);
+    }
+
+    /**
+     * Decodes entries and adds their VQ vectors to `out[pos..end)` one after another, the last
+     * vector cut at `end` (residue type 1 partition, spec §8.6.3). Requires {@link hasVQ}.
+     */
+    addVQRange(reader: VorbisBitReader, out: Float32Array, pos: int32, end: int32): void {
+        const dims: int32 = this._dimensions;
+        const table = this._vqTable;
+        let p: int32 = pos;
+        if (dims === 2) {
+            const whole: int32 = end - ((end - pos) & 1);
+            for (; p < whole; p += 2) {
+                const offset: int32 = this.decodeScalar(reader) << 1;
+                out[p] += table[offset];
+                out[p + 1] += table[offset + 1];
+            }
+        } else if (dims === 4) {
+            const whole: int32 = end - ((end - pos) & 3);
+            for (; p < whole; p += 4) {
+                const offset: int32 = this.decodeScalar(reader) << 2;
+                out[p] += table[offset];
+                out[p + 1] += table[offset + 1];
+                out[p + 2] += table[offset + 2];
+                out[p + 3] += table[offset + 3];
+            }
+        }
+        for (; p < end; p += dims) {
+            this.addVQ(reader, out, p, end);
+        }
     }
 
     /**

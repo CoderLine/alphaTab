@@ -129,6 +129,38 @@ describe('OggReader', () => {
         expect(reader.getPacket(0)).toEqual(pktData);
     });
 
+    it('keeps packets around a page-spanning packet in order', () => {
+        // Page 1: packet A (2 bytes), then the first 255 bytes of packet B. Page 2: the last 10 bytes of B,
+        // then packet C (3 bytes).
+        const body1 = new Uint8Array(257);
+        body1[0] = 0xa0;
+        body1[1] = 0xa1;
+        for (let i = 0; i < 255; i++) {
+            body1[2 + i] = i & 0xff;
+        }
+        const body2 = new Uint8Array(13);
+        for (let i = 0; i < 10; i++) {
+            body2[i] = (255 + i) & 0xff;
+        }
+        body2[10] = 0xc0;
+        body2[11] = 0xc1;
+        body2[12] = 0xc2;
+        const page1 = OggReaderTestHelpers.buildPage(0x02, 0, [2, 255], body1);
+        const page2 = OggReaderTestHelpers.buildPage(0x04, 100, [10, 3], body2);
+
+        const reader = new OggReader(OggReaderTestHelpers.concat([page1, page2]));
+        expect(reader.packetCount).toBe(3);
+        expect(reader.getPacket(0)).toEqual(new Uint8Array([0xa0, 0xa1]));
+        const b = reader.getPacket(1);
+        expect(b.length).toBe(265);
+        for (let i = 0; i < 265; i++) {
+            expect(b[i]).toBe(i & 0xff);
+        }
+        expect(reader.getPacket(2)).toEqual(new Uint8Array([0xc0, 0xc1, 0xc2]));
+        expect(reader.packetLength(2)).toBe(3);
+        expect(reader.packetBytes(2)[reader.packetOffset(2)]).toBe(0xc0);
+    });
+
     it('returns correct finalGranulePosition from the last EOS page', () => {
         const body = new Uint8Array([0xaa]);
         const page = OggReaderTestHelpers.buildPage(0x02 | 0x04, 12345, [1], body);
