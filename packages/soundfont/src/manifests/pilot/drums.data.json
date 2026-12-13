@@ -137,73 +137,227 @@
     },
     "masters": {
         "drums/china_2.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.414
+                }
+            ]
         },
         "drums/china_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.526
+                }
+            ]
         },
         "drums/china_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.493
+                }
+            ]
         },
         "drums/clap_1.wav": {
             "start": 0
         },
         "drums/cowbell_2.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 179.261,
+                    "invert": true,
+                    "correlation": 0.775
+                }
+            ]
         },
         "drums/cowbell_3.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 179.261,
+                    "invert": true,
+                    "correlation": 0.784
+                }
+            ]
         },
         "drums/crash_2.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.528
+                }
+            ]
         },
         "drums/crash_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.408
+                }
+            ]
         },
         "drums/crash_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.555
+                }
+            ]
         },
         "drums/crashsizzle_3.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.048
+                }
+            ]
         },
         "drums/crashsizzle_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.376
+                }
+            ]
         },
         "drums/crashsizzle_6.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.315
+                }
+            ]
         },
         "drums/hhclosed_3.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.403
+                }
+            ]
         },
         "drums/hhclosed_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.24
+                }
+            ]
         },
         "drums/hhclosed_7.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.249
+                }
+            ]
         },
         "drums/hhclosed_8.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.295
+                }
+            ]
         },
         "drums/hhopen_2.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.397
+                }
+            ]
         },
         "drums/hhopen_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.338
+                }
+            ]
         },
         "drums/hhopen_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.384
+                }
+            ]
         },
         "drums/hhopen_6.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.309
+                }
+            ]
         },
         "drums/hhpedal_2.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.624
+                }
+            ]
         },
         "drums/hhpedal_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.474
+                }
+            ]
         },
         "drums/hhpedal_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.43
+                }
+            ]
         },
         "drums/kick_12.wav": {
             "start": 0
@@ -236,61 +390,244 @@
             "start": 0
         },
         "drums/ride_10.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.382
+                }
+            ]
         },
         "drums/ride_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.134
+                }
+            ]
         },
         "drums/ride_8.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.318
+                }
+            ]
         },
         "drums/ridebell_2.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.309
+                }
+            ]
         },
         "drums/ridebell_3.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.3
+                }
+            ]
         },
         "drums/ridebell_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.399
+                }
+            ]
         },
         "drums/ridesizzle_10.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.236
+                }
+            ]
         },
         "drums/ridesizzle_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.298
+                }
+            ]
         },
         "drums/ridesizzle_8.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.126
+                }
+            ]
         },
         "drums/rimshot_3.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 88.671,
+                    "invert": true,
+                    "correlation": 0.758
+                },
+                {
+                    "delayFrames": 210.606,
+                    "invert": true,
+                    "correlation": 0.66
+                }
+            ]
         },
         "drums/rimshot_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 88.671,
+                    "invert": true,
+                    "correlation": 0.734
+                },
+                {
+                    "delayFrames": 210.606,
+                    "invert": true,
+                    "correlation": 0.699
+                }
+            ]
         },
         "drums/rimshot_6.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 88.671,
+                    "invert": true,
+                    "correlation": 0.711
+                },
+                {
+                    "delayFrames": 210.606,
+                    "invert": true,
+                    "correlation": 0.703
+                }
+            ]
         },
         "drums/sidestick_2.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.511
+                },
+                {
+                    "delayFrames": 201.586,
+                    "invert": true,
+                    "correlation": 0.615
+                }
+            ]
         },
         "drums/sidestick_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.526
+                },
+                {
+                    "delayFrames": 201.586,
+                    "invert": true,
+                    "correlation": 0.596
+                }
+            ]
         },
         "drums/snare_10.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 111.898,
+                    "invert": true,
+                    "correlation": 0.842
+                },
+                {
+                    "delayFrames": 117.649,
+                    "invert": false,
+                    "correlation": 0.839
+                }
+            ]
         },
         "drums/snare_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 111.898,
+                    "invert": true,
+                    "correlation": 0.943
+                },
+                {
+                    "delayFrames": 117.649,
+                    "invert": false,
+                    "correlation": 0.89
+                }
+            ]
         },
         "drums/snare_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 111.898,
+                    "invert": true,
+                    "correlation": 0.944
+                },
+                {
+                    "delayFrames": 117.649,
+                    "invert": false,
+                    "correlation": 0.885
+                }
+            ]
         },
         "drums/snare_7.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 111.898,
+                    "invert": true,
+                    "correlation": 0.953
+                },
+                {
+                    "delayFrames": 117.649,
+                    "invert": false,
+                    "correlation": 0.844
+                }
+            ]
         },
         "drums/snare_9.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 111.898,
+                    "invert": true,
+                    "correlation": 0.926
+                },
+                {
+                    "delayFrames": 117.649,
+                    "invert": false,
+                    "correlation": 0.852
+                }
+            ]
         },
         "drums/tambourine_3.wav": {
             "start": 0
@@ -302,46 +639,144 @@
             "start": 0
         },
         "drums/tom14_3.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 116.742,
+                    "invert": false,
+                    "correlation": 0.939
+                }
+            ]
         },
         "drums/tom14_5.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 116.742,
+                    "invert": false,
+                    "correlation": 0.904
+                }
+            ]
         },
         "drums/tom14_6.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 116.742,
+                    "invert": false,
+                    "correlation": 0.823
+                }
+            ]
         },
         "drums/tom15_3.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 107.3,
+                    "invert": false,
+                    "correlation": 0.945
+                }
+            ]
         },
         "drums/tom15_6.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 107.3,
+                    "invert": false,
+                    "correlation": 0.893
+                }
+            ]
         },
         "drums/tom15_7.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 107.3,
+                    "invert": false,
+                    "correlation": 0.88
+                }
+            ]
         },
         "drums/tom18_4.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 103.482,
+                    "invert": false,
+                    "correlation": 0.953
+                }
+            ]
         },
         "drums/tom18_6.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 103.482,
+                    "invert": false,
+                    "correlation": 0.945
+                }
+            ]
         },
         "drums/tom18_7.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 103.482,
+                    "invert": false,
+                    "correlation": 0.939
+                }
+            ]
         },
         "drums/tom18_8.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 103.482,
+                    "invert": false,
+                    "correlation": 0.812
+                }
+            ]
         },
         "drums/tom22_3.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 115.3,
+                    "invert": false,
+                    "correlation": 0.905
+                }
+            ]
         },
         "drums/tom22_6.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 115.3,
+                    "invert": false,
+                    "correlation": 0.874
+                }
+            ]
         },
         "drums/tom22_7.wav": {
-            "start": 0
+            "start": 0,
+            "mix": [
+                {
+                    "delayFrames": 115.3,
+                    "invert": false,
+                    "correlation": 0.82
+                }
+            ]
         },
         "drums/vibraslap_1.wav": {
-            "start": 905
+            "start": 905,
+            "mix": [
+                {
+                    "delayFrames": 0,
+                    "invert": false,
+                    "correlation": 0.49
+                }
+            ]
         }
     }
 }

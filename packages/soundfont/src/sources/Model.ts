@@ -6,11 +6,33 @@ export interface FetchSpec {
     path: string;
 }
 
-/** A further file summed into a master, sample-aligned with its `from` file (e.g. another microphone of the same take). */
+/** A further file summed into a master (e.g. another microphone of the same take). */
 export interface MixSpec {
     from: FetchSpec;
     /** Gain of this file relative to `from`. Default 0. */
     gainDb?: number;
+    /**
+     * Frames by which this file lags `from`; the file is shifted that much earlier (fractional frames
+     * by windowed-sinc interpolation) before it is summed. Default: the stored `MixAlignment` with
+     * `alignGroup`, otherwise 0.
+     */
+    delayFrames?: number;
+    /** Flips the polarity of this file. Default: the stored `MixAlignment` with `alignGroup`, otherwise false. */
+    invert?: boolean;
+    /**
+     * Measures `delayFrames` and `invert` with `prepare-sources --analyze` (see `measureAlignment`): one
+     * value per mix position for all masters of the part that name the same group, since the
+     * microphone positions are those of one recording session. The result is stored per master.
+     */
+    alignGroup?: string;
+}
+
+/** Measured lag and polarity of a mixed file against its `from` file. */
+export interface MixAlignment {
+    delayFrames: number;
+    invert: boolean;
+    /** Normalised correlation of this master's transient window at the group's lag, after the polarity flip. */
+    correlation: number;
 }
 
 /** Automatic searches run by `prepare-sources --analyze`; their results are stored in the part's data file. */
@@ -96,6 +118,8 @@ export interface MasterAnalysis {
     cents?: number;
     /** Level change of the late decay in dB per second (negative while decaying), with `flattenLoop`. */
     loopSlopeDb?: number;
+    /** Per `MasterSpec.mix` entry with an `alignGroup`, in mix order; `null` for entries without one. */
+    mix?: Array<MixAlignment | null>;
 }
 
 /**
