@@ -40,7 +40,6 @@ internal class AlphaTabScroller(
     private var _isScrolling by mutableStateOf(false)
     private var _animation: Job? = null
     private var _scope: CoroutineScope? = null
-    private var _host: Any? = null
 
     private var _pendingX = -1
     private var _pendingY = -1
@@ -82,26 +81,16 @@ internal class AlphaTabScroller(
     override val height: Double get() = viewportHeight
     override val isVisible: Boolean get() = viewportWidth > 0
 
-    /** Makes [host] the composable scrolling, replacing a previous one; scroll animations run in [scope]. */
-    fun attach(scope: CoroutineScope, host: Any) {
-        stopScrolling()
-        _scope = scope
-        _host = host
-    }
-
-    /** Whether [host] is the composable scrolling. */
-    fun isHost(host: Any): Boolean = _host === host
-
-    /** Ends the scrolling of [host]; returns `false` if another composable took over in the meantime. */
-    fun detach(host: Any): Boolean {
-        if (_host !== host) {
-            return false
+    /**
+     * The scope scroll animations run in: the one of the composable showing the surface, `null`
+     * while none does. Changing it stops a running animation.
+     */
+    var scope: CoroutineScope?
+        get() = _scope
+        set(value) {
+            stopScrolling()
+            _scope = value
         }
-        stopScrolling()
-        _scope = null
-        _host = null
-        return true
-    }
 
     fun setViewport(width: Int, height: Int) {
         if (width == viewportWidthState && height == viewportHeightState) {
@@ -222,7 +211,8 @@ internal class AlphaTabScroller(
         _animation = null
         val scope = _scope
         val from = if (horizontal) _x else _y
-        if (scope == null || durationMillis <= 0 || from == target) {
+        // a tween shorter than 10 ms shows no motion
+        if (scope == null || durationMillis < 10 || from == target) {
             if (horizontal) moveTo(target, _y) else moveTo(_x, target)
             return
         }

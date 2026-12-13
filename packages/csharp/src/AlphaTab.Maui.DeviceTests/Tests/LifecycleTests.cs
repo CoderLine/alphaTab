@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using Microsoft.Maui.Controls;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -11,7 +12,7 @@ public class LifecycleTests
 {
     internal static int VisibleImages(AlphaTabApi api)
     {
-        return api.Surface.RenderSurface.RenderedResultIds.Count;
+        return api.Surface.RenderSurface.RenderedResultIds().Count;
     }
 
     internal static async Task<NavigationPage> ShowNavigation()

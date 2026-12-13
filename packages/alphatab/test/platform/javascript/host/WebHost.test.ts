@@ -6,7 +6,7 @@
  */
 import { PlayerSettings, ScrollMode } from '@coderline/alphatab/PlayerSettings';
 import { AlphaTabSurface, type SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
-import { RenderPlaceholderState } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
 import { WebHost } from '@coderline/alphatab/platform/javascript/host/WebHost';
 import { WebScrollPort } from '@coderline/alphatab/platform/javascript/host/WebScrollPort';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
@@ -48,9 +48,10 @@ class HostFixture {
     public readonly player: PlayerSettings = new PlayerSettings();
     public readonly clock = { now: 1000 };
     public readonly requested: string[] = [];
+    /** The indexes of the placeholders whose image is kept but not shown, from the change deltas. */
+    public readonly retained: Set<number> = new Set<number>();
     public readonly surface: AlphaTabSurface;
     public readonly host: WebHost;
-    public detachedCount: number = 0;
     private _session: number = 0;
 
     public constructor(window: FakeWindow = new FakeWindow()) {
@@ -65,8 +66,14 @@ class HostFixture {
             () => {}
         );
         this.surface.requestRenderResult = id => this.requested.push(id);
+        this.surface.renderSurface.addChangeListener((change, index) => {
+            if (change === RenderSurfaceChange.Retained) {
+                this.retained.add(index);
+            } else if (change !== RenderSurfaceChange.Added && change !== RenderSurfaceChange.Rescaled) {
+                this.retained.delete(index);
+            }
+        });
         this.host = new WebHost(this.rootElement, 'at', () => this.player);
-        this.host.onDetached = () => this.detachedCount++;
         this.host.attach(this.surface);
     }
 
@@ -255,7 +262,7 @@ describe('WebSurfacePainter', () => {
             }
         }
         const model = f.surface.renderSurface;
-        expect(model.stateAt(6)).toBe(RenderPlaceholderState.Retained);
+        expect(f.retained.has(6)).toBe(true);
         expect(f.placeholder(6).children.length).toBe(0);
 
         // highlighted while retained: applied when the kept nodes are shown again
@@ -299,24 +306,11 @@ describe('WebVisibilityFeeder', () => {
             }
         }
         // 2 viewports of 1000x500 hold 4 partials of 1000x250
-        const model = f.surface.renderSurface;
-        const retained: number[] = [];
-        for (let i = 0; i < 8; i++) {
-            if (model.stateAt(i) === RenderPlaceholderState.Retained) {
-                retained.push(i);
-            }
-        }
-        expect(retained).toEqual([3, 4, 5, 6]);
+        expect(Array.from(f.retained).sort()).toEqual([3, 4, 5, 6]);
 
         // a tiny viewport still keeps 2
         f.visibility(7, false, 10, 10);
-        let kept = 0;
-        for (let i = 0; i < 8; i++) {
-            if (model.stateAt(i) === RenderPlaceholderState.Retained) {
-                kept++;
-            }
-        }
-        expect(kept).toBe(2);
+        expect(f.retained.size).toBe(2);
     });
 
     it('does-not-observe-without-lazy-loading', () => {
@@ -373,7 +367,7 @@ describe('WebHostRetention', () => {
         f.visibility(0, false);
         f.fill(results[0]);
         expect(f.placeholder(0).children.length).toBe(0);
-        expect(f.surface.renderSurface.stateAt(0)).toBe(RenderPlaceholderState.Retained);
+        expect(f.retained.has(0)).toBe(true);
 
         f.visibility(0, true);
         expect(f.requested.length).toBe(1);
@@ -657,7 +651,7 @@ describe('WebScrollPort', () => {
         expect(WebScrollPort.resolveScrollElement(doc, custom as unknown as HTMLElement)).toBe(custom);
     });
 
-    it('caches-the-content-offset-until-a-resize-or-scroll', () => {
+    it('measures-the-content-offset-on-every-read', () => {
         const f = new HostFixture();
         const scroller = f.window.document.createElement('div');
         scroller.rect = { left: 10, top: 50, width: 400, height: 300 };
@@ -679,15 +673,9 @@ describe('WebScrollPort', () => {
         expect(port.viewportWidth).toBe(400);
         expect(port.viewportHeight).toBe(300);
 
+        // a layout shift above the score without resize or scroll
         f.root.rect = { left: 30, top: 0, width: 1000, height: 600 };
-        expect(port.contentTop).toBe(130);
-
-        f.window.document.listeners.fire('scroll', {});
         expect(port.contentTop).toBe(0 + 20 + 100 - 70);
-
-        f.root.rect = { left: 30, top: 10, width: 1000, height: 600 };
-        f.window.resizeObserverOf(scroller).callback();
-        expect(port.contentTop).toBe(60);
         port.stop();
     });
 
@@ -715,8 +703,10 @@ describe('WebScrollPort', () => {
         expect(element.scrollLeft).toBe(150);
         expect(f.window.frames.length).toBe(0);
 
-        // the surface scrolls at once below 10 ms
+        // short durations tween as well, only 0 jumps
         f.surface.scrollToY(42.5, 5);
+        expect(element.scrollTop).toBe(250);
+        f.surface.scrollToY(42.5, 0);
         expect(element.scrollTop).toBe(42.5);
     });
 
@@ -846,7 +836,7 @@ describe('WebHost', () => {
         f.surface.renderSurface.requestVisible();
         expect(f.requested).toEqual(['p0']);
         expect(f.placeholder(0).children.length).toBe(1);
-        expect(f.detachedCount).toBe(0);
+        expect(f.host.isAttached).toBe(true);
     });
 
     it('reports-root-changes-and-visibility-to-the-surface', () => {
@@ -910,7 +900,6 @@ describe('WebHost', () => {
         const second = new WebHost(otherRoot as unknown as HTMLElement, 'at', () => f.player);
         second.attach(f.surface);
 
-        expect(f.detachedCount).toBe(1);
         expect(f.host.isAttached).toBe(false);
         expect(f.placeholder(0).children.length).toBe(0);
         expect(f.window.intersectionObservers.every(o => o.targets.length === 0)).toBe(true);
@@ -929,7 +918,6 @@ describe('WebHost', () => {
         f.visibility(0, true);
         f.fill(results[0]);
         f.host.detach();
-        expect(f.detachedCount).toBe(0);
         expect(f.surface.isAttached).toBe(false);
         expect(f.surface.useViewportVisibility).toBe(true);
         expect(f.placeholder(0).children.length).toBe(0);

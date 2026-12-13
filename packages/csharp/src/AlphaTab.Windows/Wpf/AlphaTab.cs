@@ -13,6 +13,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using AlphaTab.Model;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using HostedSurface = AlphaTab.Platform.Hosted.AlphaTabSurface;
 using Color = System.Windows.Media.Color;
 
@@ -440,8 +441,13 @@ namespace AlphaTab.Wpf
             else
             {
                 _port = new WpfScrollPort(_scrollViewer, _surface);
-                _connection = new SurfaceConnection(_port, _port, new WpfImageAdapter(), OnRenderSurfaceChanged,
-                    OnCursorsChanged, OnDisconnected);
+                _connection = new SurfaceConnection(_port, _port, new WpfImageAdapter())
+                {
+                    Connected = OnConnected,
+                    ContentChanged = OnRenderSurfaceChanged,
+                    CursorsChanged = OnCursorsChanged,
+                    Disconnected = OnDisconnected
+                };
                 _scrollViewer.ScrollChanged += OnScrollChanged;
                 _surface.MouseLeftButtonDown += OnSurfaceMouseDown;
                 _surface.MouseMove += OnSurfaceMouseMove;
@@ -607,7 +613,7 @@ namespace AlphaTab.Wpf
 
             var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
             _port!.Scale = scale;
-            _connection.Connect(api.Surface, scale);
+            _connection.Connect(api.Surface, scale, scale);
         }
 
         private void Detach()
@@ -625,20 +631,21 @@ namespace AlphaTab.Wpf
             _isPointerDown = false;
         }
 
-        private void OnRenderSurfaceChanged()
+        private void OnConnected()
         {
-            if (ShownSurface is { } surface)
-            {
-                _surface!.Update(surface.RenderSurface, _port!.Scale);
-            }
+            var surface = ShownSurface!;
+            _surface!.Update(surface.RenderSurface, _port!.Scale);
+            _cursorLayer?.Update(surface.Cursors, _port.Scale);
         }
 
-        private void OnCursorsChanged()
+        private void OnRenderSurfaceChanged(RenderSurfaceChange change, double index)
         {
-            if (ShownSurface is { } surface)
-            {
-                _cursorLayer?.Update(surface.Cursors, _port!.Scale);
-            }
+            _surface!.Update(ShownSurface!.RenderSurface, _port!.Scale, change, (int)index);
+        }
+
+        private void OnCursorsChanged(CursorModelChange change)
+        {
+            _cursorLayer?.Update(ShownSurface!.Cursors, _port!.Scale, change);
         }
 
         private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
@@ -651,10 +658,10 @@ namespace AlphaTab.Wpf
         protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
         {
             base.OnDpiChanged(oldDpi, newDpi);
-            if (ShownSurface is { } surface)
+            if (ShownSurface != null)
             {
                 _port!.Scale = newDpi.DpiScaleX;
-                _connection!.Connect(surface, newDpi.DpiScaleX);
+                _connection!.Rescale(newDpi.DpiScaleX, newDpi.DpiScaleX);
             }
         }
 
@@ -692,16 +699,16 @@ namespace AlphaTab.Wpf
             }
 
             _lastPointer = ToContent(e);
-            EndPointer();
+            EndPointer(e);
             _surface!.ReleaseMouseCapture();
         }
 
         private void OnSurfaceLostMouseCapture(object sender, MouseEventArgs e)
         {
-            EndPointer();
+            EndPointer(e);
         }
 
-        private void EndPointer()
+        private void EndPointer(MouseEventArgs nativeEvent)
         {
             if (!_isPointerDown)
             {
@@ -709,7 +716,7 @@ namespace AlphaTab.Wpf
             }
 
             _isPointerDown = false;
-            ShownSurface?.PointerUp(_lastPointer.X, _lastPointer.Y);
+            ShownSurface?.PointerUp(_lastPointer.X, _lastPointer.Y, nativeEvent);
         }
 
         private Point ToContent(MouseEventArgs e)

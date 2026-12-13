@@ -1,4 +1,4 @@
-import { RenderPlaceholderState } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { RecordingHighlightListener, SurfaceFixture } from 'test/platform/hosted/HostedFakes';
 import { describe, expect, it } from 'vitest';
 
@@ -33,11 +33,11 @@ describe('RenderSurfaceModelTests', () => {
         f.attach(2);
         f.fill('a');
         f.fill('b');
-        expect(f.surface.renderSurface.renderedResultIds.join(',')).toBe('a,b');
+        expect(f.renderedIds()).toBe('a,b');
 
         f.scrollTo(0, 380);
         expect(f.images.released.join(',')).toBe('image-a,image-b');
-        expect(f.surface.renderSurface.renderedResultIds.join(',')).toBe('');
+        expect(f.renderedIds()).toBe('');
         expect(f.requested.join(',')).toBe('a,b,c');
 
         f.scrollTo(0, 0);
@@ -69,12 +69,12 @@ describe('RenderSurfaceModelTests', () => {
         f.host.viewportHeight = 100;
         f.scrollTo(0, 210);
         expect(f.images.released.join(',')).toBe('image-a');
-        expect(f.surface.renderSurface.renderedResultIds.join(',')).toBe('b');
+        expect(f.renderedIds()).toBe('b');
         expect(f.requested.join(',')).toBe('a,b,c');
 
         // c is rendered before it scrolls into view
         f.fill('c');
-        expect(f.surface.renderSurface.renderedResultIds.join(',')).toBe('b,c');
+        expect(f.renderedIds()).toBe('b,c');
     });
 
     it('results-arriving-outside-the-render-area-are-discarded-without-conversion', () => {
@@ -85,7 +85,7 @@ describe('RenderSurfaceModelTests', () => {
         f.fill('a');
         expect(f.discarded.join(',')).toBe('a');
         expect(f.images.created.join(',')).toBe('');
-        expect(f.surface.renderSurface.renderedResultIds.join(',')).toBe('');
+        expect(f.renderedIds()).toBe('');
     });
 
     it('results-of-an-older-render-are-never-converted', () => {
@@ -108,12 +108,12 @@ describe('RenderSurfaceModelTests', () => {
         expect(model.imageAt(0)).toBe('image-a');
         expect(model.imageAt(1)).toBe('image-b');
         expect(model.imageAt(2)).toBeNull();
-        const a = model.boundsAt(0);
+        const a = model.boundsInto(0, new Bounds());
         expect(a.x).toBe(0);
         expect(a.y).toBe(0);
         expect(a.w).toBe(200);
         expect(a.h).toBe(100);
-        expect(model.boundsAt(1).y).toBe(100);
+        expect(model.boundsInto(1, new Bounds()).y).toBe(100);
     });
 
     it('detaching-releases-everything-until-the-next-attach', () => {
@@ -121,7 +121,7 @@ describe('RenderSurfaceModelTests', () => {
         f.addColumn();
         f.attach(2);
         f.fill('a');
-        f.surface.detach(f.host);
+        f.host.detach();
         expect(f.images.released.join(',')).toBe('image-a');
 
         // a request still in flight when the host detached
@@ -169,7 +169,7 @@ describe('RenderSurfaceModelTests', () => {
         f.host.viewportHeight = 0;
         f.surface.viewportChanged();
         expect(f.images.released.join(',')).toBe('');
-        expect(f.surface.renderSurface.renderedResultIds.join(',')).toBe('a');
+        expect(f.renderedIds()).toBe('a');
     });
 
     it('retention-releases-the-least-recently-hidden-beyond-the-budget', () => {
@@ -182,34 +182,37 @@ describe('RenderSurfaceModelTests', () => {
         const ids = ['p0', 'p1', 'p2', 'p3'];
         for (let i = 0; i < ids.length; i++) {
             f.add(ids[i], 0, i * 50);
-            model.setVisible(ids[i], true);
+            f.setVisible(ids[i], true);
             f.fill(ids[i]);
         }
         f.changes.splice(0, f.changes.length);
 
-        model.setVisible('p0', false);
-        model.setVisible('p1', false);
+        f.setVisible('p0', false);
+        f.setVisible('p1', false);
         expect(f.images.released.join(',')).toBe('');
-        model.setVisible('p2', false);
+        f.setVisible('p2', false);
         expect(f.images.released.join(',')).toBe('image-p0');
         expect(f.changes.join(',')).toBe('retained:0,retained:1,retained:2,released:0');
-        expect(model.stateAt(0)).toBe(RenderPlaceholderState.LayoutDone);
-        expect(model.stateAt(1)).toBe(RenderPlaceholderState.Retained);
+        expect(model.imageAt(0)).toBeNull();
+        expect(f.retained.has(0)).toBe(false);
+        expect(model.isRenderRequested('p0')).toBe(false);
+        expect(f.retained.has(1)).toBe(true);
         expect(model.imageAt(1)).toBeNull();
 
         // a retained image is shown again without a render
         f.requested.splice(0, f.requested.length);
-        model.setVisible('p1', true);
-        expect(model.stateAt(1)).toBe(RenderPlaceholderState.RenderDone);
+        f.setVisible('p1', true);
+        expect(f.retained.has(1)).toBe(false);
+        expect(model.isImageStale(1)).toBe(false);
         expect(model.imageAt(1)).toBe('image-p1');
         expect(f.requested.join(',')).toBe('');
 
         // p1 is no longer retained: hiding p3 keeps p2 and p3 within the budget
-        model.setVisible('p3', false);
+        f.setVisible('p3', false);
         expect(f.images.released.join(',')).toBe('image-p0');
 
         // a released image is rendered again
-        model.setVisible('p0', true);
+        f.setVisible('p0', true);
         expect(f.requested.join(',')).toBe('p0');
     });
 
@@ -218,17 +221,16 @@ describe('RenderSurfaceModelTests', () => {
         f.images.retentionBudget = 1;
         f.surface.useViewportVisibility = false;
         f.attach(2);
-        const model = f.surface.renderSurface;
         const ids = ['p0', 'p1', 'p2'];
         for (let i = 0; i < ids.length; i++) {
             f.add(ids[i], 0, i * 50);
-            model.setVisible(ids[i], true);
+            f.setVisible(ids[i], true);
             f.fill(ids[i]);
         }
-        model.setVisible('p0', false);
-        model.setVisible('p1', false);
+        f.setVisible('p0', false);
+        f.setVisible('p1', false);
         expect(f.images.released.join(',')).toBe('');
-        model.setVisible('p2', false);
+        f.setVisible('p2', false);
         expect(f.images.released.join(',')).toBe('image-p0');
     });
 
@@ -239,18 +241,19 @@ describe('RenderSurfaceModelTests', () => {
         f.attach(2);
         const model = f.surface.renderSurface;
         f.add('a', 0, 0);
-        model.setVisible('a', true);
+        f.setVisible('a', true);
         expect(f.requested.join(',')).toBe('a');
-        model.setVisible('a', false);
+        f.setVisible('a', false);
         f.changes.splice(0, f.changes.length);
 
         f.fill('a');
         expect(f.discarded.join(',')).toBe('');
         expect(f.images.created.join(',')).toBe('a');
-        expect(model.stateAt(0)).toBe(RenderPlaceholderState.Retained);
+        expect(f.retained.has(0)).toBe(true);
+        expect(model.imageAt(0)).toBeNull();
         expect(f.changes.join(',')).toBe('retained:0');
 
-        model.setVisible('a', true);
+        f.setVisible('a', true);
         expect(model.imageAt(0)).toBe('image-a');
         expect(f.requested.join(',')).toBe('a');
     });
@@ -263,11 +266,11 @@ describe('RenderSurfaceModelTests', () => {
         f.fill('b');
         const model = f.surface.renderSurface;
 
-        model.beginLayout(1);
+        f.beginLayout(1);
         f.add('a2', 0, 0);
         expect(model.imageAt(0)).toBe('image-a');
         expect(model.isImageStale(0)).toBe(true);
-        expect(model.stateAt(0)).toBe(RenderPlaceholderState.RenderRequested);
+        expect(model.isRenderRequested('a2')).toBe(true);
         expect(f.requested.join(',')).toBe('a,b,a2');
         expect(f.images.released.join(',')).toBe('');
 
@@ -289,7 +292,7 @@ describe('RenderSurfaceModelTests', () => {
         f.attach(2);
         f.fill('a');
         const model = f.surface.renderSurface;
-        model.beginLayout(1);
+        f.beginLayout(1);
         const next = SurfaceFixture.partial('a2', 0, 0);
         next.reuseViewport = false;
         model.add(next, 1);
@@ -312,19 +315,19 @@ describe('RenderSurfaceModelTests', () => {
         f.fill('b');
         expect(reports).toBe(1);
         expect(model.imageAt(0)).toBeNull();
-        expect(model.stateAt(0)).toBe(RenderPlaceholderState.LayoutDone);
+        expect(model.isRenderRequested('a')).toBe(false);
 
         f.scrollTo(0, 380);
         f.scrollTo(0, 0);
         expect(f.requested.join(',')).toBe('a,b');
 
         model.setEngine('svg');
-        model.beginLayout(1);
+        f.beginLayout(1);
         f.add('a', 0, 0);
         expect(f.requested.join(',')).toBe('a,b');
 
         model.setEngine('gdi');
-        model.beginLayout(2);
+        f.beginLayout(2);
         f.add('a', 0, 0);
         expect(f.requested.join(',')).toBe('a,b,a');
         f.fill('a');
@@ -344,16 +347,16 @@ describe('RenderSurfaceModelTests', () => {
         expect(f.requested.join(',')).toBe('');
         expect(f.discarded.join(',')).toBe('');
         expect(f.images.released.join(',')).toBe('');
-        expect(model.renderedResultIds.join(',')).toBe('a,b,c');
+        expect(f.renderedIds()).toBe('a,b,c');
     });
 
     it('results-of-an-outdated-session-are-discarded', () => {
         const f = new SurfaceFixture(400, 150);
         f.attach(2);
         const model = f.surface.renderSurface;
-        model.beginLayout(1);
+        f.beginLayout(1);
         model.add(SurfaceFixture.partial('a', 0, 0), 1);
-        model.beginLayout(2);
+        f.beginLayout(2);
 
         // layout and render results of session 1 arriving after session 2 started
         model.add(SurfaceFixture.partial('b', 0, 50), 1);
@@ -367,7 +370,7 @@ describe('RenderSurfaceModelTests', () => {
         model.endLayout(2, 200, 50);
         expect(model.count).toBe(1);
         expect(model.resultIdAt(0)).toBe('c');
-        expect(model.renderedResultIds.join(',')).toBe('c');
+        expect(f.renderedIds()).toBe('c');
     });
 
     it('results-of-an-outdated-render-scale-are-discarded-and-requested-again', () => {
@@ -382,7 +385,7 @@ describe('RenderSurfaceModelTests', () => {
         f.surface.renderScaleChanged.on(() => {
             scaleChanges++;
         });
-        f.surface.attach(f.host, f.host, f.images, 3, 2, () => {});
+        f.host.connection.connect(f.surface, 3, 2);
         expect(scaleChanges).toBe(1);
 
         // the shown image stays until its replacement arrives; b is still requested
@@ -394,17 +397,31 @@ describe('RenderSurfaceModelTests', () => {
 
         // a visibility change does not request the rescaled image, a placeholder without image is requested
         f.scrollTo(0, 0);
-        model.fill(SurfaceFixture.rendered('b'), model.sessionId, 2);
+        model.fill(SurfaceFixture.rendered('b'), f.session, 2);
         expect(f.discarded.join(',')).toBe('b');
         expect(f.requested.join(',')).toBe('a,b,b');
 
         model.requestVisible();
         expect(f.requested.join(',')).toBe('a,b,b,a');
 
-        model.fill(SurfaceFixture.rendered('a'), model.sessionId, 3);
-        model.fill(SurfaceFixture.rendered('b'), model.sessionId, 3);
-        expect(model.renderedResultIds.join(',')).toBe('a,b');
+        model.fill(SurfaceFixture.rendered('a'), f.session, 3);
+        model.fill(SurfaceFixture.rendered('b'), f.session, 3);
+        expect(f.renderedIds()).toBe('a,b');
         expect(f.images.released.join(',')).toBe('image-a');
+    });
+
+    it('a-new-layout-ends-a-deferred-rescale', () => {
+        const f = new SurfaceFixture(400, 150);
+        f.add('a', 0, 0);
+        f.attach(2);
+        f.fill('a');
+        f.host.connection.connect(f.surface, 3, 2);
+        f.requested.splice(0, f.requested.length);
+
+        // the relayout reuses the result id of the rescaled image
+        f.beginLayout(1);
+        f.add('a', 0, 0);
+        expect(f.requested.join(',')).toBe('a');
     });
 
     it('render-scale-is-ignored-when-images-do-not-depend-on-it', () => {
@@ -414,10 +431,10 @@ describe('RenderSurfaceModelTests', () => {
         f.add('a', 0, 0);
         f.attach(2);
         f.fill('a');
-        f.surface.attach(f.host, f.host, f.images, 3, 2, () => {});
+        f.host.connection.connect(f.surface, 3, 2);
         expect(f.requested.join(',')).toBe('a');
         expect(model.isImageStale(0)).toBe(false);
-        model.fill(SurfaceFixture.rendered('a'), model.sessionId, 1);
+        model.fill(SurfaceFixture.rendered('a'), f.session, 1);
         expect(f.discarded.join(',')).toBe('');
     });
 
@@ -430,17 +447,17 @@ describe('RenderSurfaceModelTests', () => {
         };
         f.addColumn();
         f.attach(2);
-        expect(model.renderedResultIds.join(',')).toBe('a,b');
+        expect(f.renderedIds()).toBe('a,b');
 
         f.scrollTo(0, 380);
-        expect(model.renderedResultIds.join(',')).toBe('c');
+        expect(f.renderedIds()).toBe('c');
 
         // a fill re-laying out the score while the visibility is fed
         f.surface.requestRenderResult = id => {
             f.requested.push(id);
             f.fill(id);
             if (model.count === 3) {
-                model.beginLayout(1);
+                f.beginLayout(1);
                 model.add(SurfaceFixture.partial('x', 0, 0), 1);
                 model.endLayout(1, 200, 50);
             }
@@ -448,7 +465,7 @@ describe('RenderSurfaceModelTests', () => {
         f.scrollTo(0, 0);
         expect(model.count).toBe(1);
         expect(model.resultIdAt(0)).toBe('x');
-        expect(model.renderedResultIds.join(',')).toBe('x');
+        expect(f.renderedIds()).toBe('x');
     });
 
     it('requests-of-one-turn-are-flushed-together', () => {
@@ -488,8 +505,8 @@ describe('RenderSurfaceModelTests', () => {
         b.firstMasterBarIndex = 2;
         b.lastMasterBarIndex = 3;
         model.add(b, 0);
-        model.setVisible('a', true);
-        model.setVisible('b', true);
+        f.setVisible('a', true);
+        f.setVisible('b', true);
         f.fill('a');
 
         model.highlight('g1', 1);
@@ -499,8 +516,8 @@ describe('RenderSurfaceModelTests', () => {
         f.fill('b');
         expect(highlights.log.join(',')).toBe('h:0:g1,h:1:g2');
 
-        model.setVisible('b', false);
-        model.setVisible('b', true);
+        f.setVisible('b', false);
+        f.setVisible('b', true);
         expect(highlights.log.join(',')).toBe('h:0:g1,h:1:g2,h:1:g2');
 
         model.removeHighlights();

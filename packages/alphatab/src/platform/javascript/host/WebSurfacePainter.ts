@@ -3,6 +3,7 @@ import {
     RenderSurfaceChange,
     type RenderSurfaceModel
 } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
 /**
  * Paints a {@link RenderSurfaceModel} into the `.at-surface` element: one absolutely positioned placeholder `div`
@@ -21,6 +22,7 @@ export class WebSurfacePainter implements IRenderSurfaceHighlightListener {
     private _highlighted: Element[] = [];
     private _overflowX: number = 0;
     private _overflowY: number = 0;
+    private readonly _bounds: Bounds = new Bounds();
 
     /**
      * Called with each placeholder element after it was laid out.
@@ -141,7 +143,7 @@ export class WebSurfacePainter implements IRenderSurfaceHighlightListener {
     }
 
     private _position(index: number): void {
-        const bounds = this._model!.boundsAt(index);
+        const bounds = this._model!.boundsInto(index, this._bounds);
         const style = this._placeholders[index].style;
         style.left = `${bounds.x}px`;
         style.top = `${bounds.y}px`;

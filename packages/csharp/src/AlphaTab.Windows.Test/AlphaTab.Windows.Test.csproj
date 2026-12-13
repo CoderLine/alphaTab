@@ -24,4 +24,7 @@
     <ItemGroup>
         <ProjectReference Include="..\AlphaTab.Windows\AlphaTab.Windows.csproj" />
     </ItemGroup>
+    <ItemGroup>
+        <Compile Include="..\Shared\Testing\*.cs" LinkBase="Testing" />
+    </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 import type { PlayerSettings } from '@coderline/alphatab/PlayerSettings';
 import type { AlphaTabSurface } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
 import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import { SurfaceConnection } from '@coderline/alphatab/platform/hosted/SurfaceConnection';
 import { WebCursorPainter } from '@coderline/alphatab/platform/javascript/host/WebCursorPainter';
 import { WebHostRoot } from '@coderline/alphatab/platform/javascript/host/WebHostRoot';
 import { WebPointerInput } from '@coderline/alphatab/platform/javascript/host/WebPointerInput';
@@ -31,15 +32,9 @@ export class WebHost {
 
     private readonly _window: Window & typeof globalThis;
     private readonly _input: WebPointerInput;
-    private _surface: AlphaTabSurface | null = null;
+    private readonly _connection: SurfaceConnection;
     private _feeder: WebVisibilityFeeder | null = null;
     private _renderScaleQuery: MediaQueryList | null = null;
-    private _unsubscribeLayout: (() => void) | null = null;
-
-    /**
-     * Called after another host took the surface or the API object was destroyed; this host stopped by then.
-     */
-    public onDetached: (() => void) | null = null;
 
     /**
      * @param surfaceClassName The class of the music font added to `.at-surface` (`at` plus the font suffix).
@@ -58,19 +53,30 @@ export class WebHost {
         rootElement.appendChild(surfaceElement);
         this.surfaceElement = surfaceElement;
 
-        this.root = new WebHostRoot(rootElement, this._window, () => {
-            this.port.invalidateOffset();
-            this._surface?.rootChanged();
-        });
-        this.port = new WebScrollPort(rootElement, this._window, player, () => this._surface?.viewportChanged());
-        this.images = new WebRenderImageAdapter(rootElement.ownerDocument, () => this._surface?.renderScale ?? 1);
+        this.root = new WebHostRoot(rootElement, this._window, () => this._connection.surface?.rootChanged());
+        this.port = new WebScrollPort(rootElement, this._window, player, () =>
+            this._connection.surface?.viewportChanged()
+        );
+        this.images = new WebRenderImageAdapter(
+            rootElement.ownerDocument,
+            () => this._connection.surface?.renderScale ?? 1
+        );
         this.painter = new WebSurfacePainter(surfaceElement);
         this.cursors = new WebCursorPainter(rootElement);
         this._input = new WebPointerInput(surfaceElement);
+
+        const connection = new SurfaceConnection(this.root, this.port, this.images);
+        connection.contentChanged = change => {
+            if (change === RenderSurfaceChange.LayoutFinished) {
+                this._layoutFinished();
+            }
+        };
+        connection.disconnected = () => this._stop();
+        this._connection = connection;
     }
 
     public get isAttached(): boolean {
-        return this._surface !== null;
+        return this._connection.surface !== null;
     }
 
     /**
@@ -81,14 +87,14 @@ export class WebHost {
     }
 
     /**
-     * Attaches to `surface`, which reports placeholder visibility from this host from now on.
+     * Attaches to `surface`, which reports placeholder visibility from this host from now on. Does nothing for a
+     * destroyed API object.
      */
     public attach(surface: AlphaTabSurface): void {
-        if (this._surface === surface) {
+        if (this._connection.surface === surface || surface.isDestroyed) {
             return;
         }
         this.detach();
-        this._surface = surface;
         surface.useViewportVisibility = false;
 
         const feeder = new WebVisibilityFeeder(this._window, surface.renderSurface, this.images);
@@ -96,30 +102,25 @@ export class WebHost {
         this.painter.placeholderLaidOut = (element, index) => feeder.observe(element, index);
         this.painter.placeholderRemoved = element => feeder.unobserve(element);
         this.painter.attach(surface.renderSurface);
-        this._unsubscribeLayout = surface.renderSurface.addChangeListener(change => {
-            if (change === RenderSurfaceChange.LayoutFinished) {
-                this._layoutFinished();
-            }
-        });
         this.cursors.attach(surface.cursors);
         this._input.attach(surface);
         this.root.start();
         this.port.start();
 
-        this._attachSurface();
+        const renderScale = this._window.devicePixelRatio;
+        this._watchRenderScale(renderScale);
+        this._connection.connect(surface, renderScale, 1);
     }
 
     /**
      * Detaches from the surface: its images are released, the layout and the elements stay.
      */
     public detach(): void {
-        const surface = this._surface;
-        if (surface === null) {
-            return;
+        const surface = this._connection.surface;
+        if (surface !== null) {
+            this._connection.disconnect();
+            surface.useViewportVisibility = true;
         }
-        surface.detach(this.port);
-        surface.useViewportVisibility = true;
-        this._stop();
     }
 
     /**
@@ -127,26 +128,11 @@ export class WebHost {
      * after the app's `renderFinished` handlers ran, as the DOM timing has it.
      */
     private _layoutFinished(): void {
-        const surface = this._surface;
-        if (surface === null) {
-            return;
-        }
+        const surface = this._connection.surface!;
         this.painter.layoutFinished();
         const model = surface.renderSurface;
         this.cursors.setSize(model.totalWidth * model.coordinateScale, model.totalHeight * model.coordinateScale);
     }
-
-    private _attachSurface(): void {
-        const surface = this._surface!;
-        const renderScale = this._window.devicePixelRatio;
-        this._watchRenderScale(renderScale);
-        surface.attach(this.root, this.port, this.images, renderScale, 1, this._onSurfaceDetached);
-    }
-
-    private readonly _onSurfaceDetached = () => {
-        this._stop();
-        this.onDetached?.();
-    };
 
     /**
      * Each resolution query matches one ratio, so it is replaced after every change.
@@ -167,27 +153,24 @@ export class WebHost {
     }
 
     private readonly _onRenderScaleChanged = () => {
-        if (this._surface !== null) {
-            this._attachSurface();
-        }
+        const renderScale = this._window.devicePixelRatio;
+        this._watchRenderScale(renderScale);
+        this._connection.rescale(renderScale, 1);
     };
 
+    /**
+     * Stops showing the surface once the connection ended; the elements stay.
+     */
     private _stop(): void {
-        if (this._surface === null) {
-            return;
-        }
         this._unwatchRenderScale();
         this._input.detach();
         this.port.stop();
         this.root.stop();
         this.cursors.detach();
-        this._unsubscribeLayout?.();
-        this._unsubscribeLayout = null;
         this.painter.detach();
         this.painter.placeholderLaidOut = () => {};
         this.painter.placeholderRemoved = () => {};
         this._feeder?.disconnect();
         this._feeder = null;
-        this._surface = null;
     }
 }

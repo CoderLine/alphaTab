@@ -73,13 +73,19 @@ describe('CursorModelTests', () => {
         expect(bar.y).toBe(4);
         expect(bar.w).toBe(6);
         expect(bar.h).toBe(8);
-        expect(model.selection.length).toBe(2);
-        expect(model.selection[0].x).toBe(20);
+        expect(model.selectionCount).toBe(2);
+        const target = new Bounds();
+        expect(model.selectionInto(0, target)).toBe(target);
+        expect(target.x).toBe(20);
+        expect(model.barCursorInto(target)).toBe(true);
+        expect(target.w).toBe(6);
         model.clearSelection();
-        expect(model.selection.length).toBe(0);
+        expect(model.selectionCount).toBe(0);
 
         model.hide();
         expect(model.isVisible).toBe(false);
+        expect(model.barCursorInto(target)).toBe(false);
+        expect(model.beatCursorInto(target)).toBe(false);
         expect(model.barCursor).toBeNull();
         expect(model.beatCursor).toBeNull();
     });
@@ -143,7 +149,7 @@ describe('CursorModelTests', () => {
         expect(model.beatCursorStartX).toBe(30);
         expect(model.beatCursorTargetX).toBe(180);
         expect(model.beatCursorX(50)).toBe(105);
-        expect(model.selection[0].w).toBe(15);
+        expect(model.selectionInto(0, new Bounds()).w).toBe(15);
 
         model.setCoordinateScale(3);
         expect(changes).toBe(1);

@@ -6,8 +6,8 @@ import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
  * The scroll viewport of the web host: the element of `player.scrollElement` (CSS pixels).
  * @remarks
  * The element is resolved on first use and kept; `html` and `body` resolve to the document's scrolling element.
- * The content offset is the position of the alphaTab element inside the scrolled content; it is cached until the
- * alphaTab element or the scroll element resize or anything in the document scrolls.
+ * The content offset is the position of the alphaTab element inside the scrolled content, measured on every read
+ * so layout shifts around the element are followed.
  *
  * Scrolling is a `requestAnimationFrame` tween, or the browser's smooth scrolling when
  * `player.nativeBrowserSmoothScroll` is on outside of {@link ScrollMode.Smooth}. Starting a scroll or
@@ -21,7 +21,6 @@ export class WebScrollPort implements IScrollPort {
     private readonly _player: () => PlayerSettings;
     private readonly _resized: () => void;
     private _element: HTMLElement | null = null;
-    private _offset: Bounds | null = null;
     private _resizeObserver: ResizeObserver | null = null;
     private _animationId: number = 0;
     private _activeAnimations: Map<HTMLElement, number> = new Map<HTMLElement, number>();
@@ -69,36 +68,25 @@ export class WebScrollPort implements IScrollPort {
     }
 
     public get contentLeft(): number {
-        return this._contentOffset().x;
+        return WebScrollPort.offsetOf(this.element, this._root).x;
     }
 
     public get contentTop(): number {
-        return this._contentOffset().y;
+        return WebScrollPort.offsetOf(this.element, this._root).y;
     }
 
     public start(): void {
         this.stop();
         this._resizeObserver = new this._window.ResizeObserver(() => {
-            this._offset = null;
             this._resized();
         });
         this._resizeObserver.observe(this.element);
-        this._root.ownerDocument.addEventListener('scroll', this._onScroll, { capture: true, passive: true });
     }
 
     public stop(): void {
         this._activeAnimations.clear();
         this._resizeObserver?.disconnect();
         this._resizeObserver = null;
-        this._root.ownerDocument.removeEventListener('scroll', this._onScroll, { capture: true });
-        this._offset = null;
-    }
-
-    /**
-     * Drops the cached content offset, e.g. when the alphaTab element resized.
-     */
-    public invalidateOffset(): void {
-        this._offset = null;
     }
 
     public scrollToX(offset: number, durationMs: number): void {
@@ -191,22 +179,9 @@ export class WebScrollPort implements IScrollPort {
         return new Bounds(left, top, bounds.width, bounds.height);
     }
 
-    private readonly _onScroll = () => {
-        this._offset = null;
-    };
-
     private get _isNativeSmoothScroll(): boolean {
         const player = this._player();
         return player.nativeBrowserSmoothScroll && player.scrollMode !== ScrollMode.Smooth;
-    }
-
-    private _contentOffset(): Bounds {
-        let offset = this._offset;
-        if (offset === null) {
-            offset = WebScrollPort.offsetOf(this.element, this._root);
-            this._offset = offset;
-        }
-        return offset;
     }
 
     private _scrollTo(

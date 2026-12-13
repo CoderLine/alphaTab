@@ -2,11 +2,6 @@ import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { EventEmitter, type IEventEmitter } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Score } from '@coderline/alphatab/model/Score';
-import type { AlphaTabSurface } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
-import type { IHostRoot } from '@coderline/alphatab/platform/hosted/IHostRoot';
-import type { IRenderImageAdapter } from '@coderline/alphatab/platform/hosted/IRenderImageAdapter';
-import type { IScrollPort } from '@coderline/alphatab/platform/hosted/IScrollPort';
-import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
 import type { InitialSource, IPlatformFacade } from '@coderline/alphatab/platform/IPlatformFacade';
 import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
@@ -16,156 +11,8 @@ import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExpor
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import { InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
+import { TestHost } from 'test/platform/hosted/HostedFakes';
 import { TestPlatform } from 'test/TestPlatform';
-
-/**
- * A host of fixed size without UI: its root is its viewport, it scrolls instantly and reports every placeholder
- * visible, so every partial of a layout is rendered. The images it keeps are the render results.
- * @internal
- */
-export class TestHost implements IHostRoot, IScrollPort, IRenderImageAdapter {
-    private _width: number = 0;
-    private _height: number = 0;
-    private _surface: AlphaTabSurface | null = null;
-    private _unsubscribe: (() => void) | null = null;
-
-    public isVisible: boolean = true;
-    public scrollX: number = 0;
-    public scrollY: number = 0;
-    public contentLeft: number = 0;
-    public contentTop: number = 0;
-    public readonly retentionBudget: number = 0;
-    /** The raster density the host attaches with. */
-    public renderScale: number = 1;
-    /** The number of images created from render results. */
-    public imagesCreated: number = 0;
-    /** Whether the host draws the render results; otherwise `create` returns `null` for them. */
-    public canDraw: boolean = true;
-    /** The number of times another host took the surface or the API object was destroyed. */
-    public detachedCalls: number = 0;
-
-    public get width(): number {
-        return this._width;
-    }
-
-    /**
-     * Resizes the root and the viewport.
-     */
-    public set width(value: number) {
-        if (value !== this._width) {
-            this._width = value;
-            this._surface?.viewportChanged();
-        }
-    }
-
-    public get height(): number {
-        return this._height;
-    }
-
-    public set height(value: number) {
-        if (value !== this._height) {
-            this._height = value;
-            this._surface?.viewportChanged();
-        }
-    }
-
-    public get viewportWidth(): number {
-        return this._width;
-    }
-
-    public get viewportHeight(): number {
-        return this._height;
-    }
-
-    public get surface(): AlphaTabSurface {
-        return this._surface!;
-    }
-
-    public attach(surface: AlphaTabSurface): void {
-        this._surface = surface;
-        surface.useViewportVisibility = false;
-        const model = surface.renderSurface;
-        this._unsubscribe = model.addChangeListener((change, index) => {
-            if (change === RenderSurfaceChange.Added) {
-                model.setVisible(model.resultIdAt(index), true);
-            }
-        });
-        surface.attach(this, this, this, this.renderScale, 1, this._onDetached);
-    }
-
-    /**
-     * Attaches again with another raster density, like a host moved to a display of other scaling.
-     */
-    public changeRenderScale(scale: number): void {
-        this.renderScale = scale;
-        this.surface.attach(this, this, this, scale, 1, this._onDetached);
-    }
-
-    public detach(): void {
-        const surface = this._surface;
-        if (surface !== null) {
-            surface.detach(this);
-            this._detached();
-        }
-    }
-
-    /**
-     * Changes the visibility of the root.
-     */
-    public changeVisibility(visible: boolean): void {
-        this.isVisible = visible;
-        this._surface?.rootChanged();
-    }
-
-    public pointerDown(x: number, y: number): boolean {
-        return this.surface.pointerDown(x, y);
-    }
-
-    public pointerMove(x: number, y: number): void {
-        this.surface.pointerMove(x, y);
-    }
-
-    public pointerUp(x: number, y: number): boolean {
-        return this.surface.pointerUp(x, y);
-    }
-
-    public scrollToX(offset: number, _durationMs: number): void {
-        this.scrollX = offset;
-    }
-
-    public scrollToY(offset: number, _durationMs: number): void {
-        this.scrollY = offset;
-    }
-
-    public stopScrolling(): void {}
-
-    public create(result: RenderFinishedEventArgs): unknown | null {
-        if (!this.canDraw) {
-            return null;
-        }
-        this.imagesCreated++;
-        return result;
-    }
-
-    public release(_image: unknown): void {}
-
-    private readonly _onDetached: () => void;
-
-    public constructor() {
-        this._onDetached = () => {
-            this.detachedCalls++;
-            this._detached();
-        };
-    }
-
-    private _detached(): void {
-        const unsubscribe = this._unsubscribe;
-        this._unsubscribe = null;
-        if (unsubscribe !== null) {
-            unsubscribe();
-        }
-    }
-}
 
 /**
  * The deferred UI work of a test platform which runs only when the test runs it.
@@ -202,7 +49,8 @@ export class ManualDispatcher {
  * @internal
  */
 export class TestPlatformFacade implements IPlatformFacade<unknown> {
-    public readonly host: TestHost = new TestHost();
+    /** Reports every placeholder visible, so every partial of a layout is rendered; its images are the results. */
+    public readonly host: TestHost = TestPlatformFacade._createHost();
     /** Creates the synthesis workers of the players and exporters of this platform. */
     public readonly synthOutputs: InProcessSynthOutputFactory = new InProcessSynthOutputFactory();
     /** The media the backing-track player follows; without it the platform creates no backing-track player. */
@@ -236,6 +84,12 @@ export class TestPlatformFacade implements IPlatformFacade<unknown> {
     }
 
     public destroy(): void {}
+
+    private static _createHost(): TestHost {
+        const host = new TestHost('host', [], 0, 0, true);
+        host.reportsVisibility = true;
+        return host;
+    }
 
     public createWorkerRenderer(): IScoreRenderer {
         throw new Error('Not supported');

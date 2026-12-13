@@ -1,9 +1,9 @@
 import { EventEmitter, EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { CursorModel } from '@coderline/alphatab/platform/hosted/CursorModel';
 import type { IHostRoot } from '@coderline/alphatab/platform/hosted/IHostRoot';
-import type { IRenderImageAdapter } from '@coderline/alphatab/platform/hosted/IRenderImageAdapter';
 import type { IScrollPort } from '@coderline/alphatab/platform/hosted/IScrollPort';
 import { RenderSurfaceChange, RenderSurfaceModel } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import type { SurfaceConnection } from '@coderline/alphatab/platform/hosted/SurfaceConnection';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
@@ -50,18 +50,19 @@ export class SurfacePointerEventArgs {
 /**
  * The part of an API object a host displays: the models to draw, the attachment of the host and its input.
  * @remarks
- * An API object outlives its hosts. One host is attached at a time and the last one wins: attaching another host
- * releases the images of the previous one through its adapter and calls its `onDetached`. While no host is attached
- * the last root size is kept, the surface is not visible and render results are discarded.
+ * An API object outlives its hosts. Hosts attach through their {@link SurfaceConnection}, which identifies them. One
+ * host is attached at a time and the last one wins: attaching another host releases the images of the previous one
+ * through its adapter and tells its connection. While no host is attached the last root size is kept, the surface is
+ * not visible and render results are discarded.
  *
  * Port units are converted with `coordinateScale` (port units per alphaTab unit). All members are used on the UI
  * thread.
  * @internal
  */
 export class AlphaTabSurface {
+    private _connection: SurfaceConnection | null = null;
     private _root: IHostRoot | null = null;
     private _port: IScrollPort | null = null;
-    private _onDetached: (() => void) | null = null;
     private _renderScale: number = 1;
     private _coordinateScale: number = 1;
     private _rootWidth: number = 0;
@@ -111,7 +112,8 @@ export class AlphaTabSurface {
 
     /**
      * Whether {@link viewportChanged} derives the visibility of the placeholders from the port: the viewport plus
-     * one viewport on each edge. Hosts reporting visibility themselves through `renderSurface.setVisible` turn it off.
+     * one viewport on each edge. Hosts reporting visibility themselves through `renderSurface.setVisibleAt` turn it
+     * off.
      */
     public useViewportVisibility: boolean = true;
 
@@ -134,7 +136,14 @@ export class AlphaTabSurface {
     }
 
     public get isAttached(): boolean {
-        return this._port !== null;
+        return this._connection !== null;
+    }
+
+    /**
+     * Whether the API object was destroyed; nothing attaches any more.
+     */
+    public get isDestroyed(): boolean {
+        return this._isDestroyed;
     }
 
     /**
@@ -204,28 +213,23 @@ export class AlphaTabSurface {
     }
 
     /**
-     * Attaches a host. Attaching the attached port again applies new scales and objects without releasing images,
-     * unless the image adapter changed.
-     * @param onDetached Called synchronously when another host takes the surface or the API object is destroyed.
+     * Attaches the host of `connection` (use {@link SurfaceConnection.connect}). Attaching the attached connection again
+     * applies new scales without releasing images, unless its image adapter changed.
+     * @param renderScale The raster density the host draws images at.
+     * @param coordinateScale Port units per alphaTab unit.
+     * @returns false if the API object is destroyed; nothing is attached then.
      */
-    public attach(
-        root: IHostRoot,
-        port: IScrollPort,
-        images: IRenderImageAdapter,
-        renderScale: number,
-        coordinateScale: number,
-        onDetached: () => void
-    ): void {
+    public attach(connection: SurfaceConnection, renderScale: number, coordinateScale: number): boolean {
         if (this._isDestroyed) {
-            return;
+            return false;
         }
-        if (this._port !== null && this._port !== port) {
+        if (this._connection !== null && this._connection !== connection) {
             this._detachCurrent(true);
         }
-        this._root = root;
-        this._port = port;
-        this._onDetached = onDetached;
-        this.renderSurface.setImageAdapter(images);
+        this._connection = connection;
+        this._root = connection.root;
+        this._port = connection.port;
+        this.renderSurface.setImageAdapter(connection.images);
 
         this._coordinateScale = coordinateScale;
         this.renderSurface.setCoordinateScale(coordinateScale);
@@ -236,14 +240,15 @@ export class AlphaTabSurface {
             this.renderScaleChanged.trigger();
         }
         this.viewportChanged();
+        return true;
     }
 
     /**
-     * Detaches the host owning `port`: stops its scrolling and releases its images; the layout is kept. Does nothing
-     * when another host took the surface in the meantime.
+     * Detaches the host of `connection`: stops its scrolling and releases its images; the layout is kept. Does
+     * nothing when another host took the surface in the meantime.
      */
-    public detach(port: IScrollPort): void {
-        if (this._port !== null && this._port === port) {
+    public detach(connection: SurfaceConnection): void {
+        if (this._connection !== null && this._connection === connection) {
             this._detachCurrent(false);
         }
     }
@@ -344,7 +349,8 @@ export class AlphaTabSurface {
     }
 
     /**
-     * Scrolls the port horizontally to `offset` (alphaTab units); a speed below 10 ms scrolls immediately.
+     * Scrolls the port horizontally to `offset` (alphaTab units) over `speed` milliseconds; 0 or less scrolls
+     * immediately.
      */
     public scrollToX(offset: number, speed: number): void {
         const port = this._port;
@@ -371,10 +377,10 @@ export class AlphaTabSurface {
     }
 
     /**
-     * Detaches the host, calling its `onDetached`, and clears the models; later results are discarded.
+     * Detaches the host, telling its connection, and clears the models; later results are discarded.
      */
     public destroy(): void {
-        if (this._port !== null) {
+        if (this._connection !== null) {
             this._detachCurrent(true);
         }
         this.renderSurface.destroy();
@@ -384,15 +390,14 @@ export class AlphaTabSurface {
     }
 
     private _detachCurrent(notify: boolean): void {
-        const port = this._port!;
-        const onDetached = this._onDetached;
-        port.stopScrolling();
+        const connection = this._connection!;
+        connection.port.stopScrolling();
         this.renderSurface.setImageAdapter(null);
+        this._connection = null;
         this._port = null;
         this._root = null;
-        this._onDetached = null;
-        if (notify && onDetached !== null) {
-            onDetached();
+        if (notify) {
+            connection.surfaceLost();
         }
     }
 
@@ -414,10 +419,7 @@ export class AlphaTabSurface {
 
     private _feedVisibility(index: number, area: Bounds): void {
         const model = this.renderSurface;
-        model.setVisible(
-            model.resultIdAt(index),
-            model.intersects(index, area.x, area.y, area.x + area.w, area.y + area.h)
-        );
+        model.setVisibleAt(index, model.intersects(index, area.x, area.y, area.x + area.w, area.y + area.h));
     }
 
     private _pointerArgs(x: number, y: number, nativeEvent: unknown): SurfacePointerEventArgs {
@@ -449,6 +451,6 @@ export class AlphaTabSurface {
     }
 
     private static _scrollDuration(speed: number): number {
-        return speed < 10 ? 0 : speed;
+        return Math.max(speed, 0);
     }
 }

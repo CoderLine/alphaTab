@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using AlphaTab.Model;
+using AlphaTab.Platform.Hosted;
 using AlphaTab.Synth;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WpfControl = AlphaTab.Wpf.AlphaTab;
@@ -79,7 +80,7 @@ public class WpfControlTests
         var model = surface.RenderSurface;
         var port = control.Port;
         return $"loaded={control.IsLoaded} attached={surface.IsAttached} ours={control.IsShowingApi} " +
-               $"placeholders={model.Count} rendered={model.RenderedResultIds.Count} " +
+               $"placeholders={model.Count} rendered={model.RenderedResultIds().Count} " +
                $"content={model.ContentWidth}x{model.ContentHeight} " +
                $"viewport={port?.ViewportWidth}x{port?.ViewportHeight} scroll={port?.ScrollX},{port?.ScrollY} " +
                $"contentOrigin={port?.ContentLeft},{port?.ContentTop} images={control.SurfacePartElement?.Images.Count}";
@@ -145,7 +146,7 @@ public class WpfControlTests
 
         var surface = api.Surface;
         var bar = surface.Cursors.BarCursor!;
-        var selection = surface.Cursors.Selection[0];
+        var selection = surface.Cursors.SelectionAt(0);
         var pixels = PixelsOf(Capture(control, "wpf-cursor-selection"));
         var barRect = InControl(control, bar, control.Port!.Scale);
         var selectionRect = InControl(control, selection, control.Port!.Scale);
@@ -175,11 +176,11 @@ public class WpfControlTests
 
         var model = control.Api!.Surface.RenderSurface;
         var placeholders = model.Count;
-        var before = model.RenderedResultIds.ToList();
+        var before = model.RenderedResultIds().ToList();
         Assert.IsLessThan(placeholders, before.Count, "only visible partials are rendered");
 
         control.ScrollViewerPartElement!.ScrollToVerticalOffset(control.ScrollViewerPartElement.ScrollableHeight);
-        Ui.PumpWpf(() => model.RenderedResultIds.Except(before).Any(), "partials of the new viewport");
+        Ui.PumpWpf(() => model.RenderedResultIds().Except(before).Any(), "partials of the new viewport");
     }
 
     [STATestMethod]
@@ -418,7 +419,7 @@ public class WpfControlTests
             Ui.PumpWpfFor(200);
             Assert.AreEqual(1, errors.Count);
             StringAssert.Contains(errors[0].Message, "\"svg\"");
-            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds.Count);
+            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds().Count);
         }
         finally
         {

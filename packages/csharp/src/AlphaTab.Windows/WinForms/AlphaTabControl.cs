@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using AlphaTab.Model;
 using Color = System.Drawing.Color;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using HostedBounds = AlphaTab.Rendering.Utils.Bounds;
 using HostedSurface = AlphaTab.Platform.Hosted.AlphaTabSurface;
 using HostedCursorModel = AlphaTab.Platform.Hosted.CursorModel;
@@ -48,6 +49,7 @@ namespace AlphaTab.WinForms
 
         private readonly WinFormsScrollPort _port;
         private readonly SurfaceConnection _connection;
+        private readonly HostedBounds _bounds = new();
         private readonly Timer _animationTimer;
         private readonly List<Action> _engineSubscriptions = new();
         private AlphaTabApiBase<AlphaTabControl>? _api;
@@ -76,8 +78,13 @@ namespace AlphaTab.WinForms
         public AlphaTabControl()
         {
             _port = new WinFormsScrollPort(this);
-            _connection = new SurfaceConnection(_port, _port, new WinFormsImageAdapter(), OnRenderSurfaceChanged,
-                OnCursorsChanged, OnDisconnected);
+            _connection = new SurfaceConnection(_port, _port, new WinFormsImageAdapter())
+            {
+                Connected = OnConnected,
+                ContentChanged = (_, _) => OnRenderSurfaceChanged(),
+                CursorsChanged = _ => OnCursorsChanged(),
+                Disconnected = OnDisconnected
+            };
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
                      ControlStyles.Selectable, true);
@@ -505,7 +512,7 @@ namespace AlphaTab.WinForms
                 return;
             }
 
-            _connection.Connect(api.Surface, DisplayScale);
+            _connection.Connect(api.Surface, DisplayScale, DisplayScale);
         }
 
         private void Detach()
@@ -528,6 +535,12 @@ namespace AlphaTab.WinForms
         private HostedSurface? ShownSurface => _connection.Surface;
 
         internal bool IsShowingApi => ShownSurface != null;
+
+        private void OnConnected()
+        {
+            OnRenderSurfaceChanged();
+            OnCursorsChanged();
+        }
 
         private void OnRenderSurfaceChanged()
         {
@@ -601,10 +614,7 @@ namespace AlphaTab.WinForms
         protected override void OnDpiChangedAfterParent(EventArgs e)
         {
             base.OnDpiChangedAfterParent(e);
-            if (ShownSurface is { } surface)
-            {
-                _connection.Connect(surface, DisplayScale);
-            }
+            _connection.Rescale(DisplayScale, DisplayScale);
         }
 
         /// <inheritdoc />
@@ -661,16 +671,16 @@ namespace AlphaTab.WinForms
             {
                 using (var selection = new SolidBrush(_selectionFillColor))
                 {
-                    foreach (var block in cursors.Selection)
+                    for (var i = 0; i < (int)cursors.SelectionCount; i++)
                     {
-                        g.FillRectangle(selection, ToClient(block));
+                        g.FillRectangle(selection, ToClient(cursors.SelectionInto(i, _bounds)));
                     }
                 }
 
-                if (cursors.BarCursor is { } bar)
+                if (cursors.BarCursorInto(_bounds))
                 {
                     using var barBrush = new SolidBrush(_barCursorFillColor);
-                    g.FillRectangle(barBrush, ToClient(bar));
+                    g.FillRectangle(barBrush, ToClient(_bounds));
                 }
 
                 _paintedBeatCursor = BeatCursorBounds(cursors);
@@ -691,17 +701,23 @@ namespace AlphaTab.WinForms
                     continue;
                 }
 
-                var bounds = ToClient(model.BoundsAt(i));
-                var target = new Rectangle(origin.X + (int)System.Math.Round(model.BoundsAt(i).X),
-                    origin.Y + (int)System.Math.Round(model.BoundsAt(i).Y), bitmap.Width, bitmap.Height);
+                var bounds = model.BoundsInto(i, _bounds);
+                var target = new Rectangle(origin.X + (int)System.Math.Round(bounds.X),
+                    origin.Y + (int)System.Math.Round(bounds.Y), bitmap.Width, bitmap.Height);
                 if (!target.IntersectsWith(clip))
                 {
                     continue;
                 }
 
+                if (!model.IsImageStale(i))
+                {
+                    g.DrawImage(bitmap, target, 0, 0, bitmap.Width, bitmap.Height, GraphicsUnit.Pixel);
+                    continue;
+                }
+
                 // a stale image keeps its pixel size and is cut to the placeholder
                 var state = g.Save();
-                g.SetClip(bounds, CombineMode.Intersect);
+                g.SetClip(ToClient(bounds), CombineMode.Intersect);
                 g.DrawImage(bitmap, target, 0, 0, bitmap.Width, bitmap.Height, GraphicsUnit.Pixel);
                 g.Restore(state);
             }
@@ -724,7 +740,8 @@ namespace AlphaTab.WinForms
 
         private Rectangle BeatCursorBounds(HostedCursorModel cursors)
         {
-            if (!cursors.IsVisible || cursors.BeatCursor is not { } beat)
+            var beat = _bounds;
+            if (!cursors.IsVisible || !cursors.BeatCursorInto(beat))
             {
                 return Rectangle.Empty;
             }
@@ -807,7 +824,7 @@ namespace AlphaTab.WinForms
             if (e.Button == MouseButtons.Left && _isPointerDown)
             {
                 _lastPointer = ToContent(e.Location);
-                EndPointer();
+                EndPointer(e);
             }
         }
 
@@ -815,10 +832,10 @@ namespace AlphaTab.WinForms
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
             base.OnMouseCaptureChanged(e);
-            EndPointer();
+            EndPointer(e);
         }
 
-        private void EndPointer()
+        private void EndPointer(EventArgs nativeEvent)
         {
             if (!_isPointerDown)
             {
@@ -826,7 +843,7 @@ namespace AlphaTab.WinForms
             }
 
             _isPointerDown = false;
-            ShownSurface?.PointerUp(_lastPointer.X, _lastPointer.Y);
+            ShownSurface?.PointerUp(_lastPointer.X, _lastPointer.Y, nativeEvent);
         }
 
         private Point ToContent(Point client)

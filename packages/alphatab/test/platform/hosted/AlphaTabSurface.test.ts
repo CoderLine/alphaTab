@@ -1,6 +1,7 @@
 import type { SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
+import { SurfaceConnection } from '@coderline/alphatab/platform/hosted/SurfaceConnection';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
-import { FakeHost, FakeImageAdapter, SurfaceFixture } from 'test/platform/hosted/HostedFakes';
+import { FakeImageAdapter, SurfaceFixture, TestHost } from 'test/platform/hosted/HostedFakes';
 import { describe, expect, it } from 'vitest';
 
 describe('AlphaTabSurfaceTests', () => {
@@ -13,10 +14,10 @@ describe('AlphaTabSurfaceTests', () => {
         f.fill('c');
         const surface = f.surface;
 
-        surface.detach(f.host);
+        f.host.detach();
         expect(surface.isAttached).toBe(false);
         expect(surface.isVisible).toBe(false);
-        expect(surface.renderSurface.renderedResultIds.join(',')).toBe('');
+        expect(f.renderedIds()).toBe('');
         expect(f.images.released.join(',')).toBe('image-a,image-b,image-c');
         expect(f.host.stops).toBe(1);
         expect(surface.renderSurface.count).toBe(3);
@@ -24,8 +25,8 @@ describe('AlphaTabSurfaceTests', () => {
         expect(f.detachedCount).toBe(0);
 
         f.requested.splice(0, f.requested.length);
-        const next = new FakeHost('B', f.log, 400, 1200);
-        surface.attach(next, next, new FakeImageAdapter('B', f.log), 2, 2, () => {});
+        const next = new TestHost('B', f.log, 400, 1200);
+        next.connection.connect(surface, 2, 2);
         expect(f.requested.join(',')).toBe('a,b,c');
     });
 
@@ -37,7 +38,7 @@ describe('AlphaTabSurfaceTests', () => {
         expect(surface.rootHeight).toBe(300);
         expect(surface.isVisible).toBe(true);
 
-        surface.detach(f.host);
+        f.host.detach();
         f.host.viewportWidth = 100;
         surface.rootChanged();
         surface.viewportChanged();
@@ -57,18 +58,18 @@ describe('AlphaTabSurfaceTests', () => {
         const f = new SurfaceFixture(800, 600);
         f.addColumn();
         f.attach(2);
-        const second = new FakeHost('B', f.log, 800, 600);
-        const secondImages = new FakeImageAdapter('B', f.log);
-        f.surface.attach(second, second, secondImages, 2, 2, () => {});
+        const second = new TestHost('B', f.log, 800, 600);
+        second.connection.connect(f.surface, 2, 2);
         expect(f.host.stops).toBe(1);
         f.fill('a');
 
-        f.surface.detach(f.host);
+        f.host.detach();
+        f.surface.detach(f.host.connection);
         expect(f.surface.isAttached).toBe(true);
         expect(f.surface.isVisible).toBe(true);
-        expect(f.surface.renderSurface.renderedResultIds.join(',')).toBe('a');
+        expect(f.renderedIds()).toBe('a');
         expect(second.stops).toBe(0);
-        expect(secondImages.released.join(',')).toBe('');
+        expect(second.images.released.join(',')).toBe('');
     });
 
     it('the-last-host-wins-and-the-previous-host-is-told-before-the-next-one-renders', () => {
@@ -78,16 +79,14 @@ describe('AlphaTabSurfaceTests', () => {
         f.fill('a');
         f.log.splice(0, f.log.length);
 
-        const second = new FakeHost('B', f.log, 800, 600);
-        const secondImages = new FakeImageAdapter('B', f.log);
-        f.surface.attach(second, second, secondImages, 2, 2, () => {
-            f.log.push('B.detached');
-        });
+        const second = new TestHost('B', f.log, 800, 600);
+        second.connection.connect(f.surface, 2, 2);
         expect(f.log.join(',')).toBe('A.stop,A.release:image-a,A.detached,request:a');
         expect(f.detachedCount).toBe(1);
+        expect(f.host.connection.surface).toBeNull();
 
         f.fill('a');
-        expect(secondImages.created.join(',')).toBe('a');
+        expect(second.images.created.join(',')).toBe('a');
         expect(f.images.created.join(',')).toBe('a');
         expect(f.images.released.join(',')).toBe('image-a');
     });
@@ -115,7 +114,7 @@ describe('AlphaTabSurfaceTests', () => {
         expect(f.changes.join(',')).toBe('rescaled:0,size:-1');
 
         const model = f.surface.renderSurface;
-        const bounds = model.boundsAt(0);
+        const bounds = model.boundsInto(0, new Bounds());
         expect(bounds.x).toBe(20);
         expect(bounds.y).toBe(40);
         expect(bounds.w).toBe(200);
@@ -124,23 +123,33 @@ describe('AlphaTabSurfaceTests', () => {
         expect(model.isImageStale(0)).toBe(true);
         expect(cursors.barCursor!.w).toBe(6);
         expect(cursors.beatCursorX(0)).toBe(20);
-        expect(cursors.selection[0].x).toBe(20);
+        expect(cursors.selectionInto(0, new Bounds()).x).toBe(20);
 
         // the score is laid out for 400 alphaTab units now
         expect(resizes).toBe(1);
         expect(f.surface.rootWidth).toBe(400);
     });
 
-    it('a-new-image-adapter-on-the-same-port-releases-through-the-previous-one', () => {
+    it('a-second-connection-on-the-same-port-takes-the-surface', () => {
         const f = new SurfaceFixture(800, 600);
         f.add('a', 0, 0);
         f.attach(1);
         f.fill('a');
-        const images = new FakeImageAdapter('B', f.log);
-        f.surface.attach(f.host, f.host, images, 1, 1, () => {});
+        const second = new SurfaceConnection(f.host, f.host, new FakeImageAdapter('B', f.log));
+        let lost = 0;
+        second.disconnected = () => {
+            lost++;
+        };
+        expect(second.connect(f.surface, 1, 1)).toBe(true);
         expect(f.images.released.join(',')).toBe('image-a');
-        expect(f.detachedCount).toBe(0);
+        expect(f.detachedCount).toBe(1);
         expect(f.requested.join(',')).toBe('a,a');
+
+        // the first host disconnecting later leaves the second one attached
+        f.host.detach();
+        expect(f.surface.isAttached).toBe(true);
+        expect(second.surface).toBe(f.surface);
+        expect(lost).toBe(0);
     });
 
     it('root-resized-fires-on-size-changes-only', () => {
@@ -161,9 +170,9 @@ describe('AlphaTabSurfaceTests', () => {
         expect(f.surface.rootWidth).toBe(500);
 
         // re-attach of another host with the same size
-        f.surface.detach(f.host);
-        const next = new FakeHost('B', f.log, 500, 600);
-        f.surface.attach(next, next, f.images, 1, 1, () => {});
+        f.host.detach();
+        const next = new TestHost('B', f.log, 500, 600);
+        next.connection.connect(f.surface, 1, 1);
         expect(resizes).toBe(2);
     });
 
@@ -187,6 +196,7 @@ describe('AlphaTabSurfaceTests', () => {
 
     it('became-visible-waits-for-a-hidden-root-and-can-be-cancelled', () => {
         const f = new SurfaceFixture(0, 0);
+        f.host.isVisible = false;
         f.attach(1);
         let calls = 0;
         let cancelledCalls = 0;
@@ -202,6 +212,7 @@ describe('AlphaTabSurfaceTests', () => {
 
         f.host.viewportWidth = 800;
         f.host.viewportHeight = 600;
+        f.host.isVisible = true;
         f.surface.rootChanged();
         f.surface.rootChanged();
         expect(calls).toBe(1);
@@ -215,13 +226,16 @@ describe('AlphaTabSurfaceTests', () => {
         surface.scrollToY(100, 300);
         surface.scrollToX(10.25, 0);
         surface.scrollToX(15, 5);
-        expect(f.host.scrollAxes.join(',')).toBe('y,x,x');
+        surface.scrollToX(15, -1);
+        expect(f.host.scrollAxes.join(',')).toBe('y,x,x,x');
         expect(f.host.scrollOffsets[0]).toBe(200);
         expect(f.host.scrollOffsets[1]).toBe(20.5);
         expect(f.host.scrollOffsets[2]).toBe(30);
         expect(f.host.scrollDurations[0]).toBe(300);
         expect(f.host.scrollDurations[1]).toBe(0);
-        expect(f.host.scrollDurations[2]).toBe(0);
+        // short durations are the port's to judge; only none or a negative one jumps
+        expect(f.host.scrollDurations[2]).toBe(5);
+        expect(f.host.scrollDurations[3]).toBe(0);
         expect(surface.scrollTop).toBe(100);
         expect(surface.scrollLeft).toBe(15);
         expect(surface.viewportWidth).toBe(400);
@@ -289,5 +303,7 @@ describe('AlphaTabSurfaceTests', () => {
 
         f.attach(1);
         expect(f.surface.isAttached).toBe(false);
+        expect(f.log[f.log.length - 1]).toBe('A.refused');
+        expect(f.host.connection.surface).toBeNull();
     });
 });

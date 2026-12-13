@@ -21,7 +21,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import type { Cursors } from '@coderline/alphatab/platform/Cursors';
 import type { SurfacePointerEventArgs } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
-import { RenderPlaceholderState, RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
 import type { IContainer } from '@coderline/alphatab/platform/IContainer';
 import type { IMouseEventArgs } from '@coderline/alphatab/platform/IMouseEventArgs';
 import { InitialSource } from '@coderline/alphatab/platform/IPlatformFacade';
@@ -32,6 +32,7 @@ import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLoo
 import type { IScrollHandler } from '@coderline/alphatab/ScrollHandlers';
 import { Settings } from '@coderline/alphatab/Settings';
 import { DeferredLoadPlatformFacade } from 'test/DeferredLoadPlatformFacade';
+import { renderedResultIds } from 'test/platform/hosted/HostedFakes';
 import { ManualDispatcher, TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
@@ -302,14 +303,13 @@ describe('AlphaTabApiSurfaceTests', () => {
 
         // the answer to the request of the first session arrives after the second layout
         renderer.rendered('a', 1, 0);
-        expect(model.stateAt(0)).toBe(RenderPlaceholderState.RenderRequested);
         expect(model.imageAt(0)).toBe(null);
         expect(model.isRenderRequested('a')).toBe(true);
 
         renderer.rendered('a', 2, 0);
         renderer.finishLayout(2);
         expect(model.count).toBe(1);
-        expect(model.stateAt(0)).toBe(RenderPlaceholderState.RenderDone);
+        expect(model.isImageStale(0)).toBe(false);
         expect((model.imageAt(0) as RenderFinishedEventArgs).renderSessionId).toBe(2);
 
         api.destroy();
@@ -317,7 +317,7 @@ describe('AlphaTabApiSurfaceTests', () => {
 
     it('reports-an-engine-the-host-cannot-draw-once-until-the-engine-changes', () => {
         const platform = new ManualRendererPlatform();
-        platform.host.canDraw = false;
+        platform.host.images.canDraw = false;
         const api = TestUiFacade.createTestApi(platform, workerSettings());
         const renderer = platform.renderer;
         const model = api.surface.renderSurface;
@@ -335,8 +335,8 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(errors.length).toBe(1);
         expect(errors[0].message).toContain('"svg"');
 
-        model.setVisible('a', false);
-        model.setVisible('a', true);
+        model.setVisibleAt(0, false);
+        model.setVisibleAt(0, true);
         expect(renderer.requested).toEqual(['a', 'b']);
 
         // a relayout, e.g. after a resize or with another score
@@ -568,7 +568,7 @@ describe('AlphaTabApiSurfaceTests', () => {
 
         renderer.rendered('a', 1, 0, 2);
         renderer.rendered('b', 1, 200, 2);
-        expect(model.renderedResultIds).toEqual(['a', 'b']);
+        expect(renderedResultIds(model)).toEqual(['a', 'b']);
         expect((model.imageAt(0) as RenderFinishedEventArgs).renderScale).toBe(2);
         expect(renderer.resizeRenders).toBe(0);
         expect(resizes).toBe(0);
@@ -592,7 +592,7 @@ describe('AlphaTabApiSurfaceTests', () => {
         platform.throttled.runAll();
         expect(renderer.requested).toEqual(['a']);
         expect(model.isImageStale(0)).toBe(false);
-        expect(model.stateAt(0)).toBe(RenderPlaceholderState.RenderDone);
+        expect(model.imageAt(0)).not.toBe(null);
 
         api.destroy();
     });

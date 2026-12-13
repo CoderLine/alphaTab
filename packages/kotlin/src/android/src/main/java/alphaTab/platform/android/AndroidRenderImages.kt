@@ -56,9 +56,10 @@ public object AndroidRenderImages {
     }
 
     /**
-     * Draws [image] at its own size, clipped to the placeholder bounds [left], [top], [width]
-     * and [height] (device pixels). [coordinateScale] is the density of the host: an image
-     * rendered at another density, or for an older layout, never covers other placeholders.
+     * Draws [image] at its own size at the placeholder bounds [left], [top], [width] and
+     * [height] (device pixels). [coordinateScale] is the density of the host. A [isStale] image,
+     * rendered at another density or for an older layout, is clipped to the bounds, so it never
+     * covers other placeholders.
      */
     public fun draw(
         canvas: Canvas,
@@ -67,7 +68,8 @@ public object AndroidRenderImages {
         top: Float,
         width: Float,
         height: Float,
-        coordinateScale: Float
+        coordinateScale: Float,
+        isStale: Boolean
     ) {
         val rendered = image as? RenderedBitmap ?: return
         val bitmap = rendered.bitmap
@@ -76,7 +78,9 @@ public object AndroidRenderImages {
         }
         val factor = coordinateScale / rendered.renderScale
         canvas.save()
-        canvas.clipRect(left, top, left + width, top + height)
+        if (isStale) {
+            canvas.clipRect(left, top, left + width, top + height)
+        }
         canvas.translate(left, top)
         if (factor != 1f) {
             canvas.scale(factor, factor)

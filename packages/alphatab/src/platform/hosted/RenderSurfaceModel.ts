@@ -1,29 +1,6 @@
 import type { IRenderImageAdapter } from '@coderline/alphatab/platform/hosted/IRenderImageAdapter';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
-import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
-
-/**
- * The display state of a placeholder.
- * @internal
- */
-export enum RenderPlaceholderState {
-    /**
-     * Laid out; no image of the current layout is shown or requested. A stale image may still be shown.
-     */
-    LayoutDone = 0,
-    /**
-     * The image of the current layout is requested. A stale image may still be shown.
-     */
-    RenderRequested = 1,
-    /**
-     * The image of the current layout and render scale is shown.
-     */
-    RenderDone = 2,
-    /**
-     * An image is kept for restoring but not shown.
-     */
-    Retained = 3
-}
+import type { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
 /**
  * The kind of a change reported to the listeners of {@link RenderSurfaceModel.addChangeListener}.
@@ -112,7 +89,7 @@ export class RenderPlaceholder {
  * @remarks
  * Placeholders are kept per layout index: a later layout reuses them, and a shown image stays until its
  * replacement arrives. Bounds and sizes are stored in alphaTab units and read in port units (`coordinateScale`).
- * A placeholder is rendered while it is visible (see {@link setVisible}). With lazy loading off every result is
+ * A placeholder is rendered while it is visible (see {@link setVisibleAt}). With lazy loading off every result is
  * shown and nothing is released for visibility.
  *
  * All members are used on the UI thread. A render request can be answered synchronously, so listeners may receive
@@ -178,10 +155,6 @@ export class RenderSurfaceModel {
         return this._placeholders.length;
     }
 
-    public get sessionId(): number {
-        return this._sessionId;
-    }
-
     /**
      * Port units per alphaTab unit.
      */
@@ -243,12 +216,17 @@ export class RenderSurfaceModel {
     }
 
     /**
-     * The bounds of the placeholder in port units.
+     * Writes the bounds of the placeholder in port units into `target`.
+     * @returns `target`.
      */
-    public boundsAt(index: number): Bounds {
+    public boundsInto(index: number, target: Bounds): Bounds {
         const p = this._placeholders[index];
         const s = this._coordinateScale;
-        return new Bounds(p.x * s, p.y * s, p.width * s, p.height * s);
+        target.x = p.x * s;
+        target.y = p.y * s;
+        target.w = p.width * s;
+        target.h = p.height * s;
+        return target;
     }
 
     /**
@@ -257,17 +235,6 @@ export class RenderSurfaceModel {
     public intersects(index: number, left: number, top: number, right: number, bottom: number): boolean {
         const p = this._placeholders[index];
         return p.x < right && left < p.x + p.width && p.y < bottom && top < p.y + p.height;
-    }
-
-    public stateAt(index: number): RenderPlaceholderState {
-        const p = this._placeholders[index];
-        if (p.image !== null && p.isRetained) {
-            return RenderPlaceholderState.Retained;
-        }
-        if (this._isCurrent(p)) {
-            return RenderPlaceholderState.RenderDone;
-        }
-        return p.isRequested ? RenderPlaceholderState.RenderRequested : RenderPlaceholderState.LayoutDone;
     }
 
     /**
@@ -286,10 +253,6 @@ export class RenderSurfaceModel {
         return p.image !== null && !this._isCurrent(p);
     }
 
-    public isVisibleAt(index: number): boolean {
-        return this._placeholders[index].isVisible;
-    }
-
     /**
      * Whether a render of the given result id is requested and not yet answered.
      */
@@ -298,19 +261,6 @@ export class RenderSurfaceModel {
             return false;
         }
         return this._placeholders[this._resultIdToIndex.get(resultId)!].isRequested;
-    }
-
-    /**
-     * The result ids of the placeholders in state {@link RenderPlaceholderState.RenderDone}, in layout order.
-     */
-    public get renderedResultIds(): string[] {
-        const ids: string[] = [];
-        for (let i = 0; i < this._placeholders.length; i++) {
-            if (this.stateAt(i) === RenderPlaceholderState.RenderDone) {
-                ids.push(this._placeholders[i].resultId);
-            }
-        }
-        return ids;
     }
 
     /**
@@ -398,10 +348,12 @@ export class RenderSurfaceModel {
 
     /**
      * Starts a layout (`preRender`). Results of other sessions are discarded from now on; the placeholders of the
-     * previous layout are reused by index.
+     * previous layout are reused by index. A rescale deferred by {@link setRenderScale} ends: the layout requests
+     * its visible partials itself.
      */
     public beginLayout(sessionId: number): void {
         this._sessionId = sessionId;
+        this._isRescalePending = false;
         this._layoutCount = 0;
         this._resultIdToIndex.clear();
         this._masterBarToIndex.clear();
@@ -527,14 +479,10 @@ export class RenderSurfaceModel {
     }
 
     /**
-     * The visibility of a placeholder as reported by the host. A visible placeholder is shown and requested when its
-     * image is missing or stale; an invisible one moves its image to retention.
+     * The visibility of the placeholder at `index` as reported by the host. A visible placeholder is shown and
+     * requested when its image is missing or stale; an invisible one moves its image to retention.
      */
-    public setVisible(resultId: string, visible: boolean): void {
-        if (!this._resultIdToIndex.has(resultId)) {
-            return;
-        }
-        const index = this._resultIdToIndex.get(resultId)!;
+    public setVisibleAt(index: number, visible: boolean): void {
         const p = this._placeholders[index];
         p.isVisible = visible;
         if (visible) {

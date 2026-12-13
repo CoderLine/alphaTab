@@ -9,7 +9,8 @@ import type { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds'
 import { Settings } from '@coderline/alphatab/Settings';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
-import { type TestHost, TestPlatformFacade } from 'test/TestPlatformFacade';
+import type { TestHost } from 'test/platform/hosted/HostedFakes';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 

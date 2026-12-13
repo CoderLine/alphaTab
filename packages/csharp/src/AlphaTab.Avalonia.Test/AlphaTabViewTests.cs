@@ -8,6 +8,7 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static AlphaTab.Avalonia.Test.TestHelpers;
 
@@ -49,7 +50,7 @@ public class AlphaTabViewTests
             api.Renderer.PartialRenderFinished.On(r => rendered.Add(r.Id));
             WaitForPartials(api);
             HeadlessSession.PumpFor(200);
-            var initial = api.Surface.RenderSurface.RenderedResultIds.ToList();
+            var initial = api.Surface.RenderSurface.RenderedResultIds().ToList();
             Assert.IsTrue(api.Surface.RenderSurface.Count > initial.Count,
                 "partials outside the viewport are not rendered");
 
@@ -60,7 +61,7 @@ public class AlphaTabViewTests
             HeadlessSession.PumpUntil(() => rendered.Any(id => !initial.Contains(id)), "partials scrolled into view");
             HeadlessSession.PumpFor(200);
 
-            var afterScroll = api.Surface.RenderSurface.RenderedResultIds;
+            var afterScroll = api.Surface.RenderSurface.RenderedResultIds();
             Assert.IsFalse(afterScroll.Any(initial.Contains), "partials scrolled out are released");
             window.Close();
         });
@@ -181,7 +182,7 @@ public class AlphaTabViewTests
             HeadlessSession.PumpFor(200);
             Assert.AreEqual(1, errors.Count);
             StringAssert.Contains(errors[0].Message, "\"svg\"");
-            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds.Count);
+            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds().Count);
             window.Close();
             api.Destroy();
         });
@@ -290,6 +291,62 @@ public class AlphaTabViewTests
             Assert.IsNotNull(moved);
             Assert.IsTrue(moved > start + 2, $"the beat cursor moves with the render ticks ({start} -> {moved})");
             api.Stop();
+            window.Close();
+            api.Destroy();
+        });
+    }
+
+    [TestMethod]
+    public void TheBeatCursorAnimatesOnTheCompositorAndJumpsAtALineWrap()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var api = new AlphaTabApi(SilentSettings());
+            var view = new AlphaTabView
+            {
+                Api = api,
+                Source = AlphaTabSource.Tex(ShortTex),
+                BeatCursorBrush = Brushes.Red,
+                BarCursorBrush = Brushes.Transparent,
+                SelectionBrush = Brushes.Transparent
+            };
+            var window = ShowWindow(view);
+            WaitForPartials(api);
+
+            static bool IsRed((byte R, byte G, byte B, byte A) p) => p.R > 200 && p.G < 80 && p.B < 80;
+
+            double? Frame()
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                HeadlessSession.Pump();
+                return Capture(window).MeanX(IsRed);
+            }
+
+            var cursors = api.Surface.Cursors;
+            cursors.Show();
+            cursors.SetBeatCursorBounds(50, 20, 2, 60);
+            var atStart = Frame();
+            Assert.IsNotNull(atStart, "the beat cursor is drawn");
+
+            cursors.SetBeatCursorBounds(300, 20, 2, 60);
+            cursors.TransitionToX(1000, 600);
+            var begin = Frame();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+            HeadlessSession.PumpFor(300);
+            var moving = Frame();
+            Assert.IsNotNull(begin);
+            Assert.IsNotNull(moving);
+            Assert.IsTrue(begin >= atStart + 240, $"the transition starts at its start ({atStart} -> {begin})");
+            Assert.IsTrue(moving > begin + 2 && moving < atStart + 560,
+                $"the beat cursor moves towards the target ({begin} -> {moving})");
+
+            // the next system: placed at once, without gliding back from the transition
+            cursors.SetBeatCursorBounds(50, 120, 2, 60);
+            var wrapped = Frame();
+            Assert.IsNotNull(wrapped);
+            Assert.AreEqual(atStart!.Value, wrapped!.Value, 1.5, "the beat cursor jumps to the next system");
+            Assert.IsNotNull(view.FindDescendantOfType<AlphaTabSurfacePresenter>()!.BeatCursorVisual);
+
             window.Close();
             api.Destroy();
         });

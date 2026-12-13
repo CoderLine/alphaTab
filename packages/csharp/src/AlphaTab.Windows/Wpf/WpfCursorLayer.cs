@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -27,7 +26,8 @@ namespace AlphaTab.Wpf
         private readonly Rectangle _beatCursor;
         private readonly TranslateTransform _beatCursorX = new();
         private readonly List<Rectangle> _selection = new();
-        private Rect[] _shownSelection = Array.Empty<Rect>();
+        private readonly List<Rect> _shownSelection = new();
+        private readonly Bounds _bounds = new();
         private (double Start, double Target, double Begin, double Duration, double Width)? _shownBeat;
 
         public WpfCursorLayer(Canvas canvas, AlphaTab control)
@@ -54,30 +54,69 @@ namespace AlphaTab.Wpf
             return rectangle;
         }
 
+        /// <summary>Draws the whole state of <paramref name="cursors"/>.</summary>
         public void Update(CursorModel cursors, double scale)
         {
             _canvas.Visibility = cursors.IsVisible ? Visibility.Visible : Visibility.Collapsed;
-            UpdateSelection(cursors.Selection.Select(ToRect).ToArray(), scale);
-
-            if (cursors.BarCursor is { } bar)
+            ClearSelection();
+            for (var i = 0; i < (int)cursors.SelectionCount; i++)
             {
-                Place(_barCursor, bar.X, bar.Y, bar.W, bar.H, scale);
+                AddSelection(cursors, i, scale);
+            }
+
+            UpdateBar(cursors, scale);
+            UpdateBeat(cursors, scale);
+        }
+
+        /// <summary>Draws one change of <paramref name="cursors"/>.</summary>
+        public void Update(CursorModel cursors, double scale, CursorModelChange change)
+        {
+            switch (change)
+            {
+                case CursorModelChange.BarCursorPlaced:
+                    UpdateBar(cursors, scale);
+                    break;
+                case CursorModelChange.BeatCursorPlaced:
+                case CursorModelChange.BeatCursorTransition:
+                case CursorModelChange.BeatCursorStopped:
+                    UpdateBeat(cursors, scale);
+                    break;
+                case CursorModelChange.SelectionCleared:
+                    ClearSelection();
+                    break;
+                case CursorModelChange.SelectionAdded:
+                    AddSelection(cursors, (int)cursors.SelectionCount - 1, scale);
+                    break;
+                default:
+                    Update(cursors, scale);
+                    break;
+            }
+        }
+
+        private void UpdateBar(CursorModel cursors, double scale)
+        {
+            if (cursors.BarCursorInto(_bounds))
+            {
+                Place(_barCursor, _bounds.X, _bounds.Y, _bounds.W, _bounds.H, scale);
                 _barCursor.Visibility = Visibility.Visible;
             }
             else
             {
                 _barCursor.Visibility = Visibility.Collapsed;
             }
+        }
 
-            if (cursors.BeatCursor is not { } beatCursor)
+        private void UpdateBeat(CursorModel cursors, double scale)
+        {
+            if (!cursors.BeatCursorInto(_bounds))
             {
                 _beatCursor.Visibility = Visibility.Collapsed;
                 _shownBeat = null;
                 return;
             }
 
-            var width = beatCursor.W * BeatCursorWidthFactor;
-            Place(_beatCursor, 0, beatCursor.Y, width, beatCursor.H, scale);
+            var width = _bounds.W * BeatCursorWidthFactor;
+            Place(_beatCursor, 0, _bounds.Y, width, _bounds.H, scale);
             _beatCursor.Visibility = Visibility.Visible;
 
             var beat = (cursors.BeatCursorStartX, cursors.BeatCursorTargetX, cursors.BeatCursorTransitionStart,
@@ -110,38 +149,32 @@ namespace AlphaTab.Wpf
             _canvas.Visibility = Visibility.Collapsed;
             _beatCursorX.BeginAnimation(TranslateTransform.XProperty, null);
             _shownBeat = null;
-            UpdateSelection(Array.Empty<Rect>(), 1);
+            ClearSelection();
         }
 
-        private static Rect ToRect(Bounds b)
+        private void ClearSelection()
         {
-            return new Rect(b.X, b.Y, System.Math.Max(0, b.W), System.Math.Max(0, b.H));
-        }
-
-        private void UpdateSelection(Rect[] selection, double scale)
-        {
-            if (selection.SequenceEqual(_shownSelection))
+            if (_selection.Count == 0)
             {
                 return;
             }
 
-            _shownSelection = selection;
-            foreach (var r in _selection)
-            {
-                _canvas.Children.Remove(r);
-            }
-
+            _canvas.Children.RemoveRange(0, _selection.Count);
             _selection.Clear();
-            for (var i = 0; i < _shownSelection.Length; i++)
-            {
-                var block = _shownSelection[i];
-                var rectangle = CreateRectangle(nameof(AlphaTab.SelectionFill));
-                Place(rectangle, block.X, block.Y, block.Width, block.Height, scale);
-                rectangle.Visibility = Visibility.Visible;
-                _selection.Add(rectangle);
-                // below the bar and beat cursor
-                _canvas.Children.Insert(i, rectangle);
-            }
+            _shownSelection.Clear();
+        }
+
+        private void AddSelection(CursorModel cursors, int index, double scale)
+        {
+            var b = cursors.SelectionInto(index, _bounds);
+            var block = new Rect(b.X, b.Y, System.Math.Max(0, b.W), System.Math.Max(0, b.H));
+            var rectangle = CreateRectangle(nameof(AlphaTab.SelectionFill));
+            Place(rectangle, block.X, block.Y, block.Width, block.Height, scale);
+            rectangle.Visibility = Visibility.Visible;
+            // below the bar and beat cursor
+            _canvas.Children.Insert(_selection.Count, rectangle);
+            _selection.Add(rectangle);
+            _shownSelection.Add(block);
         }
 
         private static void Place(FrameworkElement element, double x, double y, double w, double h, double scale)

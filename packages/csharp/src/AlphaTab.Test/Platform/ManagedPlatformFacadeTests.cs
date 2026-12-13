@@ -212,7 +212,7 @@ public class ManagedPlatformFacadeTests
 
     private void AttachAndRender(FakeHost host, IRenderImageAdapter images, double scale = 1)
     {
-        _api.Surface.Attach(host, host, images, scale, scale, () => { });
+        new SurfaceConnection(host, host, images).Connect(_api.Surface, scale, scale);
         Idle();
         IdleThrottle();
         Idle();
@@ -234,7 +234,7 @@ public class ManagedPlatformFacadeTests
     public void ScrollingThroughTheUiFacadeReachesThePortInDevicePixels()
     {
         var host = new FakeHost(800, 600);
-        _api.Surface.Attach(host, host, new RecordingImageAdapter(), 2, 2, () => { });
+        new SurfaceConnection(host, host, new RecordingImageAdapter()).Connect(_api.Surface, 2, 2);
         Idle();
 #pragma warning disable CS0618
         var facade = _api.UiFacade;
@@ -494,7 +494,7 @@ public class ManagedPlatformFacadeTests
         var images = new RecordingImageAdapter();
         _api.Tex(Tex);
         AttachAndRender(new FakeHost(800, 600), images);
-        var rendered = _api.Surface.RenderSurface.RenderedResultIds.Count;
+        var rendered = _api.Surface.RenderSurface.RenderedResultIds().Count;
         Assert.IsTrue(rendered > 0);
         var file = ScoreFile();
         try
@@ -545,8 +545,8 @@ public class RenderScalePerApiTests
             var workerImages = new RecordingImageAdapter();
             var singleHost = new FakeHost(800, 600);
             var workerHost = new FakeHost(1600, 1200);
-            single.Surface.Attach(singleHost, singleHost, singleImages, 1, 1, () => { });
-            worker.Surface.Attach(workerHost, workerHost, workerImages, 2, 2, () => { });
+            new SurfaceConnection(singleHost, singleHost, singleImages).Connect(single.Surface, 1, 1);
+            new SurfaceConnection(workerHost, workerHost, workerImages).Connect(worker.Surface, 2, 2);
             var singleRendered = 0;
             var workerRendered = 0;
             single.PostRenderFinished.On(() => singleRendered++);

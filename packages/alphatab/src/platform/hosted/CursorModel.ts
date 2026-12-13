@@ -103,6 +103,18 @@ export class CursorModel {
     }
 
     /**
+     * Writes the bounds of the bar cursor (port units) into `target`.
+     * @returns Whether the bar cursor was placed since the cursors were shown; `target` is unchanged otherwise.
+     */
+    public barCursorInto(target: Bounds): boolean {
+        if (!this._hasBarCursor) {
+            return false;
+        }
+        this._projectInto(this._bar, target);
+        return true;
+    }
+
+    /**
      * Whether the beat cursor was placed since the cursors were shown.
      */
     public get hasBeatCursor(): boolean {
@@ -115,6 +127,18 @@ export class CursorModel {
      */
     public get beatCursor(): Bounds | null {
         return this._hasBeatCursor ? this._project(this._beat) : null;
+    }
+
+    /**
+     * Writes the bounds of the beat cursor (port units, see {@link beatCursor}) into `target`.
+     * @returns Whether the beat cursor was placed since the cursors were shown; `target` is unchanged otherwise.
+     */
+    public beatCursorInto(target: Bounds): boolean {
+        if (!this._hasBeatCursor) {
+            return false;
+        }
+        this._projectInto(this._beat, target);
+        return true;
     }
 
     /**
@@ -146,14 +170,19 @@ export class CursorModel {
     }
 
     /**
-     * The highlighted blocks of the playback range selection (port units).
+     * The number of highlighted blocks of the playback range selection.
      */
-    public get selection(): Bounds[] {
-        const result: Bounds[] = [];
-        for (const b of this._selection) {
-            result.push(this._project(b));
-        }
-        return result;
+    public get selectionCount(): number {
+        return this._selection.length;
+    }
+
+    /**
+     * Writes the selection block at `index` (port units) into `target`.
+     * @returns `target`.
+     */
+    public selectionInto(index: number, target: Bounds): Bounds {
+        this._projectInto(this._selection[index], target);
+        return target;
     }
 
     /**
@@ -274,8 +303,17 @@ export class CursorModel {
     }
 
     private _project(b: Bounds): Bounds {
+        const target = new Bounds();
+        this._projectInto(b, target);
+        return target;
+    }
+
+    private _projectInto(b: Bounds, target: Bounds): void {
         const s = this._coordinateScale;
-        return new Bounds(b.x * s, b.y * s, b.w * s, b.h * s);
+        target.x = b.x * s;
+        target.y = b.y * s;
+        target.w = b.w * s;
+        target.h = b.h * s;
     }
 
     private static _assign(target: Bounds, x: number, y: number, w: number, h: number): void {

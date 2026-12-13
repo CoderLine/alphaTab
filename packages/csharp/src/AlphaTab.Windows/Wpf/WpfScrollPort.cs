@@ -91,7 +91,8 @@ namespace AlphaTab.Wpf
 
         private void Scroll(ScrollAnimation axis, double target, int durationMs, double current)
         {
-            if (durationMs <= 0)
+            // a tween shorter than 10 ms shows no motion
+            if (durationMs < 10)
             {
                 axis.Stop();
                 axis.Applied = target;

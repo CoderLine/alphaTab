@@ -65,7 +65,7 @@ export class WebVisibilityFeeder {
             if (rootBounds) {
                 this._images.setViewport(rootBounds.width, rootBounds.height);
             }
-            model.setVisible(model.resultIdAt(index), e.isIntersecting);
+            model.setVisibleAt(index, e.isIntersecting);
         }
     }
 }

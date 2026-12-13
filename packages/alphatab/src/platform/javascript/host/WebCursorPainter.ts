@@ -88,6 +88,7 @@ export class WebCursorPainter {
     private _selectionWrapper: HTMLElement | null = null;
     private _barCursor: ScaledCursorElement | null = null;
     private _beatCursor: ScaledCursorElement | null = null;
+    private readonly _block: Bounds = new Bounds();
 
     public constructor(root: HTMLElement) {
         this._root = root;
@@ -176,11 +177,9 @@ export class WebCursorPainter {
             case CursorModelChange.SelectionCleared:
                 this._selectionWrapper!.textContent = '';
                 break;
-            case CursorModelChange.SelectionAdded: {
-                const selection = model.selection;
-                this._addSelectionBlock(selection[selection.length - 1]);
+            case CursorModelChange.SelectionAdded:
+                this._addSelectionBlock(model.selectionInto(model.selectionCount - 1, this._block));
                 break;
-            }
         }
     }
 
@@ -199,8 +198,8 @@ export class WebCursorPainter {
         this._placeBar(model);
         this._placeBeat(model);
         this._selectionWrapper!.textContent = '';
-        for (const b of model.selection) {
-            this._addSelectionBlock(b);
+        for (let i = 0; i < model.selectionCount; i++) {
+            this._addSelectionBlock(model.selectionInto(i, this._block));
         }
     }
 

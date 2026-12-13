@@ -7,6 +7,8 @@ import alphaTab.model.Beat
 import alphaTab.model.Note
 import alphaTab.platform.android.AndroidRenderImages
 import alphaTab.platform.hosted.IRenderImageAdapter
+import alphaTab.platform.hosted.SurfaceConnection
+import alphaTab.rendering.utils.Bounds
 import alphaTab.rendering.RenderFinishedEventArgs
 import android.app.Activity
 import android.content.Context
@@ -57,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -110,7 +113,7 @@ public fun AlphaTab(
     val layoutDirection = LocalLayoutDirection.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val host = remember(state) { HostInput(state) }
+    val host = remember(state, scope) { HostInput(state, scope) }
 
     val paddingLeft = with(density) { contentPadding.calculateLeftPadding(layoutDirection).roundToPx() }
     val paddingTop = with(density) { contentPadding.calculateTopPadding().roundToPx() }
@@ -120,8 +123,7 @@ public fun AlphaTab(
         scroller.setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom)
     }
 
-    DisposableEffect(state) {
-        scroller.attach(scope, host)
+    DisposableEffect(host) {
         host.attach(density.density)
         onDispose {
             host.detach()
@@ -223,8 +225,8 @@ public fun AlphaTab(
                         left = (scroller.paddingLeft - scroller.scrollX).toFloat(),
                         top = (scroller.paddingTop - scroller.scrollY).toFloat()
                     ) {
-                        drawScore(api)
-                        drawCursors(api, colors)
+                        drawScore(api, host.bounds)
+                        drawCursors(api, colors, host.bounds)
                     }
                 }
             }
@@ -255,7 +257,7 @@ private object ComposeImageAdapter : IRenderImageAdapter {
         get() = 0.0
 }
 
-private fun DrawScope.drawScore(api: AlphaTabApi) {
+private fun DrawScope.drawScore(api: AlphaTabApi, bounds: Bounds) {
     val model = api.surface.renderSurface
     val coordinateScale = model.coordinateScale.toFloat()
     drawIntoCanvas { canvas ->
@@ -263,9 +265,10 @@ private fun DrawScope.drawScore(api: AlphaTabApi) {
         for (i in 0 until model.count.toInt()) {
             val index = i.toDouble()
             val image = model.imageAt(index) ?: continue
-            val b = model.boundsAt(index)
+            val b = model.boundsInto(index, bounds)
             AndroidRenderImages.draw(
-                native, image, b.x.toFloat(), b.y.toFloat(), b.w.toFloat(), b.h.toFloat(), coordinateScale
+                native, image, b.x.toFloat(), b.y.toFloat(), b.w.toFloat(), b.h.toFloat(), coordinateScale,
+                model.isImageStale(index)
             )
         }
     }
@@ -274,20 +277,21 @@ private fun DrawScope.drawScore(api: AlphaTabApi) {
 /** The drawn width of the beat cursor per unit of the width the cursor placement gives it. */
 private const val BEAT_CURSOR_WIDTH = 3.0
 
-private fun DrawScope.drawCursors(api: AlphaTabApi, colors: AlphaTabColors) {
+private fun DrawScope.drawCursors(api: AlphaTabApi, colors: AlphaTabColors, bounds: Bounds) {
     val cursors = api.surface.cursors
     if (!cursors.isVisible) {
         return
     }
-    for (s in cursors.selection) {
+    for (i in 0 until cursors.selectionCount.toInt()) {
+        val s = cursors.selectionInto(i.toDouble(), bounds)
         drawRect(colors.selection, Offset(s.x.toFloat(), s.y.toFloat()), Size(s.w.toFloat(), s.h.toFloat()))
     }
-    val bar = cursors.barCursor
-    if (bar != null) {
+    val bar = bounds
+    if (cursors.barCursorInto(bar)) {
         drawRect(colors.barCursor, Offset(bar.x.toFloat(), bar.y.toFloat()), Size(bar.w.toFloat(), bar.h.toFloat()))
     }
-    val beat = cursors.beatCursor
-    if (beat != null) {
+    val beat = bounds
+    if (cursors.beatCursorInto(beat)) {
         val x = cursors.beatCursorX(cursors.currentTime)
         val width = beat.w * BEAT_CURSOR_WIDTH
         drawRect(
@@ -300,15 +304,22 @@ private fun DrawScope.drawCursors(api: AlphaTabApi, colors: AlphaTabColors) {
 
 /**
  * The attachment of one [AlphaTab] to the surface of its state and its gestures as the pointer
- * input of the surface.
+ * input of the surface. A later composable showing the same state takes the surface over; its
+ * scroll animations run in [scope].
  */
-private class HostInput(private val state: AlphaTabState) {
+private class HostInput(private val state: AlphaTabState, private val scope: CoroutineScope) {
     private var _density = 0f
-    private var _isAttached = false
+    private val _connection = SurfaceConnection(state.scroller, state.scroller, ComposeImageAdapter).also {
+        it.connected = { state.scroller.scope = scope }
+        it.disconnected = { state.scroller.scope = null }
+    }
 
-    /** Whether this composable is the host of the surface; a later one showing the same state takes over. */
+    /** The bounds the drawing of this composable reads the models into. */
+    val bounds = Bounds()
+
+    /** Whether this composable is the host of the surface. */
     val isAttached: Boolean
-        get() = _isAttached && state.scroller.isHost(this)
+        get() = _connection.surface != null
 
     /** Whether the surface handles the pointer down of a tap; mouse-down events then count as clicks. */
     var isTapping = false
@@ -316,30 +327,23 @@ private class HostInput(private val state: AlphaTabState) {
 
     private var _last = Offset.Zero
 
-    private val _onDetached: () -> Unit = {
-        _isAttached = false
-        state.scroller.detach(this)
-    }
-
     fun attach(density: Float) {
         _density = density
         val d = density.toDouble()
-        state.api.surface.attach(state.scroller, state.scroller, ComposeImageAdapter, d, d, _onDetached)
-        _isAttached = true
+        _connection.connect(state.api.surface, d, d)
     }
 
     /** Applies a new density to the attached surface; the shown images stay until their replacements arrive. */
     fun applyDensity(density: Float) {
         if (isAttached && density != _density) {
-            attach(density)
+            _density = density
+            val d = density.toDouble()
+            _connection.rescale(d, d)
         }
     }
 
     fun detach() {
-        if (state.scroller.detach(this) && _isAttached) {
-            _isAttached = false
-            state.api.surface.detach(state.scroller)
-        }
+        _connection.disconnect()
     }
 
     private fun contentX(position: Offset) = position.x + state.scroller.scrollX - state.scroller.paddingLeft

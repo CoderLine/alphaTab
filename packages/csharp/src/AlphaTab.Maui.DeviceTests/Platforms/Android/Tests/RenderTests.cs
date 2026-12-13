@@ -6,6 +6,7 @@ using AlphaTab.Importer;
 using AlphaTab.Platform.CSharp;
 using AlphaTab.Platform.Hosted;
 using AlphaTab.Rendering;
+using AlphaTab.Rendering.Utils;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaImage = AlphaTab.Platform.Skia.AlphaSkiaBridge.AlphaSkiaImage;
 
@@ -69,9 +70,9 @@ public class RenderTests
         var bounds = new List<(double X, double Y, double W, double H)>();
         for (var i = 0; i < model.Count; i++)
         {
-            if (model.StateAt(i) == RenderPlaceholderState.RenderDone)
+            if (model.ImageAt(i) != null && !model.IsImageStale(i))
             {
-                var b = model.BoundsAt(i);
+                var b = model.BoundsInto(i, new Bounds());
                 bounds.Add((b.X, b.Y, b.W, b.H));
             }
         }

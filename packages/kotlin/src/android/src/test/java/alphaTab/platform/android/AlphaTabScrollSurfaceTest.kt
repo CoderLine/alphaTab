@@ -94,9 +94,22 @@ class AlphaTabScrollSurfaceTest {
 
     private fun shownImages(): Int = (0 until model.count.toInt()).count { model.imageAt(it.toDouble()) != null }
 
-    /** The placeholders in the render area of the host which have no image. */
-    private fun blankVisiblePartials(): List<Int> =
-        (0 until model.count.toInt()).filter { model.isVisibleAt(it.toDouble()) && model.imageAt(it.toDouble()) == null }
+    /** The placeholders in the render area of the host (the viewport and one viewport around it) without image. */
+    private fun blankVisiblePartials(): List<Int> {
+        val s = api.surface
+        val w = s.viewportWidth
+        val h = s.viewportHeight
+        val left = s.scrollLeft - s.contentLeft - w
+        val top = s.scrollTop - s.contentTop - h
+        return (0 until model.count.toInt()).filter {
+            model.intersects(it.toDouble(), left, top, left + 3 * w, top + 3 * h) && model.imageAt(it.toDouble()) == null
+        }
+    }
+
+    /** The number of placeholders showing the image of the current layout and render scale. */
+    private fun renderedImages(): Int = (0 until model.count.toInt()).count {
+        model.imageAt(it.toDouble()) != null && !model.isImageStale(it.toDouble())
+    }
 
     private fun show(
         width: Int,
@@ -119,7 +132,7 @@ class AlphaTabScrollSurfaceTest {
     fun theScoreIsLaidOutBetweenThePadding() {
         api.tex(tex)
         val view = show(800, 600) { setPadding(10, 10, 10, 10) }
-        assertTrue(model.renderedResultIds.length > 0)
+        assertTrue(renderedImages() > 0)
 
         assertEquals((800 - 20) / density.toDouble(), api.renderer.width, 0.5)
         assertFalse("no horizontal scrolling", view.canScrollHorizontally(1))
@@ -134,13 +147,13 @@ class AlphaTabScrollSurfaceTest {
         val second = show(800, 500)
         assertTrue(api.surface.isAttached)
         assertTrue("the images of the previous host are released through its adapter", firstImages.released > 0)
-        val shown = model.renderedResultIds.length
+        val shown = renderedImages()
         assertTrue(shown > 0)
 
         root.removeView(first)
         idle()
         assertTrue(api.surface.isAttached)
-        assertEquals(shown, model.renderedResultIds.length, 0.0)
+        assertEquals(shown, renderedImages())
 
         root.removeView(second)
         idle()

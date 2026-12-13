@@ -138,8 +138,13 @@ public class AlphaTabView : TemplatedControl
     public AlphaTabView()
     {
         _port = new ViewScrollPort(this);
-        _connection = new SurfaceConnection(_port, _port, new AvaloniaImageAdapter(),
-            () => _presenter?.OnContentChanged(), () => _presenter?.OnCursorsChanged(), OnDisconnected);
+        _connection = new SurfaceConnection(_port, _port, new AvaloniaImageAdapter())
+        {
+            Connected = OnConnected,
+            ContentChanged = (_, _) => _presenter?.OnContentChanged(),
+            CursorsChanged = _ => _presenter?.OnCursorsChanged(),
+            Disconnected = OnDisconnected
+        };
     }
 
     /// <summary>The fill of the bar cursor, below the notation.</summary>
@@ -357,9 +362,12 @@ public class AlphaTabView : TemplatedControl
             return;
         }
 
-        _connection.Connect(api.Surface, _scale);
+        if (!_connection.Connect(api.Surface, _scale, _scale))
+        {
+            return;
+        }
+
         _attachedApi = api;
-        _presenter.Show(api.Surface, _scale);
         api.PlatformFacade.Sources.Apply(_source, _trackSelection);
     }
 
@@ -367,6 +375,11 @@ public class AlphaTabView : TemplatedControl
     private void DetachEngine()
     {
         _connection.Disconnect();
+    }
+
+    private void OnConnected()
+    {
+        _presenter?.Show(_connection.Surface, _scale);
     }
 
     private void OnDisconnected()
@@ -402,11 +415,7 @@ public class AlphaTabView : TemplatedControl
 
         _scale = topLevel.RenderScaling;
         _port.Scale = _scale;
-        if (_connection.Surface is { } surface)
-        {
-            _presenter?.Show(surface, _scale);
-            _connection.Connect(surface, _scale);
-        }
+        _connection.Rescale(_scale, _scale);
     }
 
     private void OnPointerWheel(object? sender, PointerWheelEventArgs e)
@@ -558,7 +567,8 @@ public class AlphaTabView : TemplatedControl
             }
 
             var current = ReferenceEquals(axis, _x) ? scrollViewer.Offset.X : scrollViewer.Offset.Y;
-            if (durationMs <= 0)
+            // a tween shorter than 10 ms shows no motion
+            if (durationMs < 10)
             {
                 axis.IsActive = false;
                 SetOffset(scrollViewer, axis, target);

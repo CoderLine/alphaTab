@@ -1,5 +1,5 @@
-using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -10,7 +10,7 @@ namespace AlphaTab.Wpf
 {
     /// <summary>
     /// The element of the <see cref="AlphaTab"/> template drawing the rendered partials: one
-    /// <see cref="DrawingVisual"/> per placeholder showing an image, at the size of the whole score. Its top left corner
+    /// <see cref="DrawingVisual"/> per placeholder, at the size of the whole score. Its top left corner
     /// is the origin of the score, so mouse positions relative to it are score positions.
     /// </summary>
     /// <since>1.10.0</since>
@@ -18,7 +18,7 @@ namespace AlphaTab.Wpf
     {
         private readonly VisualCollection _visuals;
         private readonly List<Placeholder> _placeholders = new();
-        private readonly List<object> _images = new();
+        private readonly Bounds _bounds = new();
         private Size _size;
 
         /// <summary>Initializes a new instance of the <see cref="AlphaTabSurface"/> class.</summary>
@@ -29,66 +29,46 @@ namespace AlphaTab.Wpf
         }
 
         /// <summary>The partials drawn, in layout order.</summary>
-        internal IReadOnlyList<object> Images => _images;
+        internal IReadOnlyList<object> Images =>
+            _placeholders.Where(p => p.Image != null).Select(p => (object)p.Image!).ToList();
 
         /// <summary>
-        /// Shows the images of <paramref name="model"/>, one visual per placeholder index; positions in device
-        /// pixels are converted with <paramref name="scale"/>.
+        /// Shows all placeholders of <paramref name="model"/>; positions in device pixels are converted with
+        /// <paramref name="scale"/>.
         /// </summary>
         internal void Update(RenderSurfaceModel model, double scale)
         {
-            var size = new Size(model.ContentWidth / scale, model.ContentHeight / scale);
-            if (size != _size)
-            {
-                _size = size;
-                InvalidateMeasure();
-            }
-
+            UpdateSize(model, scale);
             var count = (int)model.Count;
-            var changed = count != _placeholders.Count;
-            while (_placeholders.Count > count)
-            {
-                _placeholders.RemoveAt(_placeholders.Count - 1);
-            }
-
+            RemoveFrom(count);
             for (var i = 0; i < count; i++)
             {
-                var image = model.ImageAt(i) as BitmapSource;
-                var bounds = model.BoundsAt(i);
-                if (i == _placeholders.Count)
-                {
-                    _placeholders.Add(new Placeholder());
-                }
-
-                if (_placeholders[i].Show(image, bounds, scale))
-                {
-                    changed = true;
-                }
+                Show(model, i, scale);
             }
+        }
 
-            if (!changed)
+        /// <summary>Applies one change of <paramref name="model"/>, see <see cref="Update(RenderSurfaceModel, double)"/>.</summary>
+        internal void Update(RenderSurfaceModel model, double scale, RenderSurfaceChange change, int index)
+        {
+            switch (change)
             {
-                return;
-            }
-
-            _images.Clear();
-            _visuals.Clear();
-            foreach (var p in _placeholders)
-            {
-                if (p.Visual != null)
-                {
-                    _images.Add(p.Image!);
-                    _visuals.Add(p.Visual);
-                }
+                case RenderSurfaceChange.ContentSize:
+                case RenderSurfaceChange.LayoutFinished:
+                    UpdateSize(model, scale);
+                    break;
+                case RenderSurfaceChange.Cleared:
+                    RemoveFrom(index);
+                    break;
+                default:
+                    Show(model, index, scale);
+                    break;
             }
         }
 
         /// <summary>Removes all images.</summary>
         internal void Clear()
         {
-            _placeholders.Clear();
-            _images.Clear();
-            _visuals.Clear();
+            RemoveFrom(0);
             if (_size != default)
             {
                 _size = default;
@@ -96,35 +76,63 @@ namespace AlphaTab.Wpf
             }
         }
 
-        /// <summary>The visual drawing the image of one placeholder.</summary>
+        private void UpdateSize(RenderSurfaceModel model, double scale)
+        {
+            var size = new Size(model.ContentWidth / scale, model.ContentHeight / scale);
+            if (size != _size)
+            {
+                _size = size;
+                InvalidateMeasure();
+            }
+        }
+
+        private void Show(RenderSurfaceModel model, int index, double scale)
+        {
+            while (_placeholders.Count <= index)
+            {
+                var placeholder = new Placeholder();
+                _placeholders.Add(placeholder);
+                _visuals.Add(placeholder.Visual);
+            }
+
+            _placeholders[index].Show(model.ImageAt(index) as BitmapSource, model.BoundsInto(index, _bounds), scale);
+        }
+
+        private void RemoveFrom(int count)
+        {
+            if (_placeholders.Count > count)
+            {
+                _placeholders.RemoveRange(count, _placeholders.Count - count);
+                _visuals.RemoveRange(count, _visuals.Count - count);
+            }
+        }
+
+        /// <summary>The visual drawing the image of one placeholder; empty without image.</summary>
         private sealed class Placeholder
         {
             private Rect _bounds;
 
             public BitmapSource? Image { get; private set; }
-            public DrawingVisual? Visual { get; private set; }
+            public DrawingVisual Visual { get; } = new();
 
-            /// <returns>Whether the visual changed.</returns>
-            public bool Show(BitmapSource? image, Bounds bounds, double scale)
+            public void Show(BitmapSource? image, Bounds bounds, double scale)
             {
                 var rect = new Rect(bounds.X / scale, bounds.Y / scale, bounds.W / scale, bounds.H / scale);
                 if (ReferenceEquals(image, Image) && rect == _bounds)
                 {
-                    return false;
+                    return;
                 }
 
                 Image = image;
                 _bounds = rect;
-                Visual = image == null ? null : CreateVisual(image, bounds, rect, scale);
-                return true;
-            }
+                using var dc = Visual.RenderOpen();
+                if (image == null)
+                {
+                    return;
+                }
 
-            private static DrawingVisual CreateVisual(BitmapSource image, Bounds bounds, Rect clip, double scale)
-            {
-                var visual = new DrawingVisual();
-                using var dc = visual.RenderOpen();
                 // a stale image keeps its pixel size and is cut to the placeholder
-                dc.PushClip(new RectangleGeometry(clip));
+                dc.PushClip(new RectangleGeometry(rect));
                 // whole device pixels at the native size of the bitmap: no resampling
                 dc.DrawImage(image, new Rect(
                     System.Math.Round(bounds.X) / scale,
@@ -132,7 +140,6 @@ namespace AlphaTab.Wpf
                     image.PixelWidth / scale,
                     image.PixelHeight / scale));
                 dc.Pop();
-                return visual;
             }
         }
 

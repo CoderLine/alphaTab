@@ -110,7 +110,8 @@ namespace AlphaTab.WinForms
 
         private void Scroll(ScrollAnimation axis, int target, int durationMs, int current)
         {
-            if (durationMs <= 0)
+            // a tween shorter than 10 ms shows no motion
+            if (durationMs < 10)
             {
                 axis.Stop();
                 if (ReferenceEquals(axis, _x))

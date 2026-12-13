@@ -7,8 +7,8 @@ using System.Linq;
 using System.Windows.Forms;
 using AlphaTab.Importer;
 using AlphaTab.Model;
-using Color = System.Drawing.Color;
 using AlphaTab.Platform.Hosted;
+using Color = System.Drawing.Color;
 using AlphaTab.Synth;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -67,7 +67,7 @@ public class WinFormsControlTests
 
     private static void WaitForPartials(AlphaTabControl control)
     {
-        Ui.PumpForms(() => Model(control).RenderedResultIds.Count > 0, "rendered partials");
+        Ui.PumpForms(() => Model(control).RenderedResultIds().Count > 0, "rendered partials");
     }
 
     private Pixels Capture(Control control, string name)
@@ -132,14 +132,14 @@ public class WinFormsControlTests
         api.PlaybackRange = new PlaybackRange { StartTick = masterBars[0].Start, EndTick = masterBars[1].Start + 10 };
         api.TickPosition = masterBars[2].Start + 10;
         var cursors = api.Surface.Cursors;
-        Ui.PumpForms(() => cursors.Selection.Count > 0 && cursors.BarCursor != null, "selection and cursors");
+        Ui.PumpForms(() => cursors.SelectionCount > 0 && cursors.BarCursor != null, "selection and cursors");
         Ui.PumpFormsFor(100);
 
         var pixels = Capture(control, "winforms-cursor-selection");
         var origin = new Point(control.Padding.Left + control.AutoScrollPosition.X,
             control.Padding.Top + control.AutoScrollPosition.Y);
         var bar = cursors.BarCursor!;
-        var selection = cursors.Selection[0];
+        var selection = cursors.SelectionAt(0);
         var barTinted = pixels.Count(origin.X + (int)bar.X, origin.Y + (int)bar.Y, (int)bar.W,
             (int)bar.H, Pixels.IsBarCursorTint);
         var selectionTinted = pixels.Count(origin.X + (int)selection.X, origin.Y + (int)selection.Y,
@@ -162,7 +162,7 @@ public class WinFormsControlTests
         Show(control, 600, 250);
         WaitForPartials(control);
         var model = Model(control);
-        var before = model.RenderedResultIds.ToList();
+        var before = model.RenderedResultIds().ToList();
         Assert.IsLessThan(model.Count, before.Count, "only visible partials are rendered");
 
         var port = control.Port;
@@ -170,7 +170,7 @@ public class WinFormsControlTests
         Assert.AreEqual(400, port.ScrollY);
         port.ScrollToX(0, 0);
         Assert.AreEqual(400, port.ScrollY, "scrolling one axis keeps the other");
-        Ui.PumpForms(() => model.RenderedResultIds.Except(before).Any(), "partials of the new viewport");
+        Ui.PumpForms(() => model.RenderedResultIds().Except(before).Any(), "partials of the new viewport");
     }
 
     [STATestMethod]
@@ -268,7 +268,7 @@ public class WinFormsControlTests
             loads = 0;
             var next = new AlphaTabControl { Api = injectedApi };
             Show(next);
-            Ui.PumpForms(() => injectedApi.Surface.RenderSurface.RenderedResultIds.Count > 0,
+            Ui.PumpForms(() => injectedApi.Surface.RenderSurface.RenderedResultIds().Count > 0,
                 "partials in the new host");
             Assert.AreEqual(0, loads);
         }
@@ -295,7 +295,7 @@ public class WinFormsControlTests
                 var form = Show(control);
                 Ui.PumpFormsFor(100);
                 control.Source = AlphaTabSource.Tex(TestScores.Tex);
-                Ui.PumpForms(() => model.RenderedResultIds.Count > 0, "rendered partials");
+                Ui.PumpForms(() => model.RenderedResultIds().Count > 0, "rendered partials");
                 form.Dispose();
                 Ui.PumpFormsFor(50);
             }
@@ -324,7 +324,7 @@ public class WinFormsControlTests
             Ui.PumpFormsFor(200);
             Assert.AreEqual(1, errors.Count);
             StringAssert.Contains(errors[0].Message, "\"svg\"");
-            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds.Count);
+            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds().Count);
         }
         finally
         {
