@@ -1,5 +1,5 @@
 import { VorbisBitReader } from '@coderline/alphasynth/core/audio/ogg/VorbisBitReader';
-import { VorbisCodebook } from '@coderline/alphasynth/core/audio/ogg/VorbisCodebook';
+import { VorbisCodebook, VorbisCodebookScratch } from '@coderline/alphasynth/core/audio/ogg/VorbisCodebook';
 import { describe, expect, it } from 'vitest';
 
 // ============================================================
@@ -68,7 +68,7 @@ describe('VorbisCodebook', () => {
             VorbisCodebookTestHelpers.writeBits(bits, 0xffffff, 24); // wrong sync
             const bytes = VorbisCodebookTestHelpers.packBits(bits);
             const book = new VorbisCodebook();
-            expect(() => book.parse(new VorbisBitReader(bytes))).toThrow('sync pattern');
+            expect(() => book.parse(new VorbisBitReader(bytes), new VorbisCodebookScratch())).toThrow('sync pattern');
         });
     });
 
@@ -82,7 +82,7 @@ describe('VorbisCodebook', () => {
             //   entry 3 (len=2): 0b10  → reversed = 0b01
             const stream = VorbisCodebookTestHelpers.buildCodebookStream(1, [2, 3, 3, 2]);
             const book = new VorbisCodebook();
-            book.parse(new VorbisBitReader(stream));
+            book.parse(new VorbisBitReader(stream), new VorbisCodebookScratch());
 
             const dataBits: Array<number> = [];
             VorbisCodebookTestHelpers.writeBits(dataBits, 0b00, 2); // entry 0: code 0b00 → rev = 0b00
@@ -108,7 +108,10 @@ describe('VorbisCodebook', () => {
             lengths.push(16);
             lengths.push(16);
             const book = new VorbisCodebook();
-            book.parse(new VorbisBitReader(VorbisCodebookTestHelpers.buildCodebookStream(1, lengths)));
+            book.parse(
+                new VorbisBitReader(VorbisCodebookTestHelpers.buildCodebookStream(1, lengths)),
+                new VorbisCodebookScratch()
+            );
 
             // Spec §3.2.1 assignment: entry k (k < 16) is k ones then a zero; the last entry is sixteen ones.
             const bits: Array<number> = [];
@@ -149,7 +152,7 @@ describe('VorbisCodebook', () => {
             VorbisCodebookTestHelpers.writeBits(bits, 0, 4); // lookup type = 0
 
             const book = new VorbisCodebook();
-            book.parse(new VorbisBitReader(VorbisCodebookTestHelpers.packBits(bits)));
+            book.parse(new VorbisBitReader(VorbisCodebookTestHelpers.packBits(bits)), new VorbisCodebookScratch());
 
             // entry0: code 0b0(len1) → rev=0b0. entry1: code 0b10(len2) → rev=0b01.
             const dataBits: Array<number> = [];
@@ -211,7 +214,7 @@ describe('VorbisCodebook', () => {
             VorbisCodebookTestHelpers.writeBits(bits, 3, 4); // mult[3] = 3
 
             const book = new VorbisCodebook();
-            book.parse(new VorbisBitReader(VorbisCodebookTestHelpers.packBits(bits)));
+            book.parse(new VorbisBitReader(VorbisCodebookTestHelpers.packBits(bits)), new VorbisCodebookScratch());
 
             // Entry 0 (codeword 0, len 1), then entry 1 (codeword 10, len 2, sent LSB first).
             const dataBits: Array<number> = [];

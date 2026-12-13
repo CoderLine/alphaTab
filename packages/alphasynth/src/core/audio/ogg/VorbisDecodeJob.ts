@@ -1,7 +1,7 @@
 import type { IOggVorbisDecodeJob } from '@coderline/alphasynth/core/audio/IOggVorbisDecodeJob';
 import { OggReader } from '@coderline/alphasynth/core/audio/ogg/OggReader';
 import { VorbisBitReader } from '@coderline/alphasynth/core/audio/ogg/VorbisBitReader';
-import { VorbisCodebook } from '@coderline/alphasynth/core/audio/ogg/VorbisCodebook';
+import { VorbisCodebook, VorbisCodebookScratch } from '@coderline/alphasynth/core/audio/ogg/VorbisCodebook';
 import { VorbisFloor1 } from '@coderline/alphasynth/core/audio/ogg/VorbisFloor1';
 import { VorbisLookupTables } from '@coderline/alphasynth/core/audio/ogg/VorbisLookupTables';
 import { VorbisMdct } from '@coderline/alphasynth/core/audio/ogg/VorbisMdct';
@@ -39,8 +39,9 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
     private _outChannels: number = 1;
     private _mdct0: VorbisMdct | null = null;
     private _mdct1: VorbisMdct | null = null;
-    private _shortWindow: Float32Array = new Float32Array(0);
-    private _longWindows: Array<Float32Array> = [];
+    // Rising window slopes of half the short and half the long block size.
+    private _shortRamp: Float32Array = new Float32Array(0);
+    private _longRamp: Float32Array = new Float32Array(0);
     private _reader: VorbisBitReader = new VorbisBitReader(new Uint8Array(0));
     private _floorOut: Array<Float32Array> = [];
     private _residue: Array<Float32Array> = [];
@@ -137,22 +138,15 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
         this._parseSetupHeader(reader, setup);
 
         const channels = setup.channels;
-        const bs0 = setup.blocksize0;
-        const bs1 = setup.blocksize1;
+        const bs0: int32 = setup.blocksize0 | 0;
+        const bs1: int32 = setup.blocksize1 | 0;
         const bs1h = bs1 >> 1;
         this._channels = channels;
         this._mdct0 = new VorbisMdct(bs0);
         this._mdct1 = new VorbisMdct(bs1);
 
-        // Short blocks: one symmetric window. Long blocks: four windows indexed by
-        // (prevFlag ? 1 : 0) + (nextFlag ? 2 : 0).
-        this._shortWindow = VorbisLookupTables.buildBlockWindow(bs0, bs0, bs0);
-        this._longWindows = [
-            VorbisLookupTables.buildBlockWindow(bs0, bs1, bs0),
-            VorbisLookupTables.buildBlockWindow(bs1, bs1, bs0),
-            VorbisLookupTables.buildBlockWindow(bs0, bs1, bs1),
-            VorbisLookupTables.buildBlockWindow(bs1, bs1, bs1)
-        ];
+        this._shortRamp = VorbisLookupTables.buildWindowRamp(bs0 >> 1);
+        this._longRamp = bs1 === bs0 ? this._shortRamp : VorbisLookupTables.buildWindowRamp(bs1 >> 1);
 
         this._floorOut = [];
         this._residue = [];
@@ -279,7 +273,10 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
         const start: int32 = (n >> 2) - leftOverlapHalf;
         const valid: int32 = (n >> 2) * 3 - rightOverlapHalf;
         const total: int32 = (n >> 2) * 3 + rightOverlapHalf;
-        const window = blockFlag ? this._longWindows[(prevWinFlag ? 1 : 0) + (nextWinFlag ? 2 : 0)] : this._shortWindow;
+        // The window (spec §4.3.1) rises over [start, start + prevBlockSize / 2), is 1 up to `valid` and
+        // falls over [valid, total).
+        const leftRamp = prevBlockSize === bs1 ? this._longRamp : this._shortRamp;
+        const rightRamp = nextBlockSize === bs1 ? this._longRamp : this._shortRamp;
         const mdct = (blockFlag ? this._mdct1 : this._mdct0) as VorbisMdct;
         const td = this._timeDomain;
 
@@ -298,7 +295,7 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
                 }
                 mdct.imdct(spectrum, td);
             }
-            this._assemble(ch, td, window, start, valid, total);
+            this._assemble(ch, td, leftRamp, rightRamp, start, valid, total);
         }
 
         if (!this._firstPacket && valid > start) {
@@ -313,12 +310,14 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
     /**
      * Windows the IMDCT output `td` of channel `ch`, adds the overlap of the previous packet, emits
      * the samples [start, valid) as PCM (except for the first packet) and keeps [valid, total) as
-     * the overlap for the next packet.
+     * the overlap for the next packet. The window rises along `leftRamp` from `start`, is 1 after it
+     * and falls along `rightRamp`, reversed, over [valid, total).
      */
     private _assemble(
         ch: int32,
         td: Float32Array,
-        window: Float32Array,
+        leftRamp: Float32Array,
+        rightRamp: Float32Array,
         start: int32,
         valid: int32,
         total: int32
@@ -336,9 +335,13 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
             const room: int32 = pcmLength > first ? ((pcmLength - first + stride - 1) / stride) | 0 : 0;
             const end: int32 = valid - start < room ? valid : start + room;
             const addEnd: int32 = overlapEnd < end ? overlapEnd : end;
+            const rampEnd: int32 = start + leftRamp.length;
             let w: int32 = first;
             for (let i = start; i < end; i++) {
-                let v = Math.fround(td[i] * window[i]);
+                let v: number = td[i];
+                if (i < rampEnd) {
+                    v = Math.fround(v * leftRamp[i - start]);
+                }
                 if (i < addEnd) {
                     v = Math.fround(v + overlap[i - start]);
                 }
@@ -354,8 +357,9 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
         }
 
         // The writes to `overlap` trail its reads (valid > start), so it is updated in place.
+        const rampLast: int32 = total - 1;
         for (let i = valid; i < total; i++) {
-            let v = Math.fround(td[i] * window[i]);
+            let v = Math.fround(td[i] * rightRamp[rampLast - i]);
             if (i < overlapEnd) {
                 v = Math.fround(v + overlap[i - start]);
             }
@@ -409,9 +413,10 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
 
         // Codebooks.
         const codebookCount = reader.readBits(8) + 1;
+        const scratch = new VorbisCodebookScratch();
         for (let i = 0; i < codebookCount; i++) {
             const cb = new VorbisCodebook();
-            cb.parse(reader);
+            cb.parse(reader, scratch);
             setup.codebooks.push(cb);
         }
 

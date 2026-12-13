@@ -1,5 +1,5 @@
 import { VorbisBitReader } from '@coderline/alphasynth/core/audio/ogg/VorbisBitReader';
-import { VorbisCodebook } from '@coderline/alphasynth/core/audio/ogg/VorbisCodebook';
+import { VorbisCodebook, VorbisCodebookScratch } from '@coderline/alphasynth/core/audio/ogg/VorbisCodebook';
 import { VorbisResidue } from '@coderline/alphasynth/core/audio/ogg/VorbisResidue';
 import { describe, expect, it } from 'vitest';
 
@@ -69,7 +69,7 @@ class VorbisResidueTestHelpers {
         }
 
         const book = new VorbisCodebook();
-        book.parse(new VorbisBitReader(VorbisResidueTestHelpers.packBits(bits)));
+        book.parse(new VorbisBitReader(VorbisResidueTestHelpers.packBits(bits)), new VorbisCodebookScratch());
         return { book, codebits: [] };
     }
 
@@ -108,7 +108,10 @@ describe('VorbisResidue', () => {
             VorbisResidueTestHelpers.writeBits(classbookBits, 0, 5); // len[0]=1
             VorbisResidueTestHelpers.writeBits(classbookBits, 0, 4); // lookup type=0
             const classbook = new VorbisCodebook();
-            classbook.parse(new VorbisBitReader(VorbisResidueTestHelpers.packBits(classbookBits)));
+            classbook.parse(
+                new VorbisBitReader(VorbisResidueTestHelpers.packBits(classbookBits)),
+                new VorbisCodebookScratch()
+            );
 
             const result1 = VorbisResidueTestHelpers.buildScalarCodebook(4);
             const databook = result1.book;
@@ -166,7 +169,10 @@ describe('VorbisResidue', () => {
             VorbisResidueTestHelpers.writeBits(classbookBits, 0, 5);
             VorbisResidueTestHelpers.writeBits(classbookBits, 0, 4);
             const classbook = new VorbisCodebook();
-            classbook.parse(new VorbisBitReader(VorbisResidueTestHelpers.packBits(classbookBits)));
+            classbook.parse(
+                new VorbisBitReader(VorbisResidueTestHelpers.packBits(classbookBits)),
+                new VorbisCodebookScratch()
+            );
 
             const result2 = VorbisResidueTestHelpers.buildScalarCodebook(4);
             const databook = result2.book;
@@ -198,7 +204,10 @@ describe('VorbisResidue', () => {
             VorbisResidueTestHelpers.writeBits(classbookBits, 0, 5);
             VorbisResidueTestHelpers.writeBits(classbookBits, 0, 4);
             const classbook = new VorbisCodebook();
-            classbook.parse(new VorbisBitReader(VorbisResidueTestHelpers.packBits(classbookBits)));
+            classbook.parse(
+                new VorbisBitReader(VorbisResidueTestHelpers.packBits(classbookBits)),
+                new VorbisCodebookScratch()
+            );
 
             const result3 = VorbisResidueTestHelpers.buildScalarCodebook(4);
             const databook = result3.book;
