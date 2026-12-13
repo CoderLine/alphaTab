@@ -87,25 +87,7 @@ api.PlayerReady.On(async () =>
 
 ## Custom audio device {#custom-audio-device}
 
-A host without a shipped control derives its facade from `HostedUiFacade` (see [Custom UI facade](/docs/features/extend/custom-ui-facade#hosted-ui-facade)) or `ManagedUiFacade` and overrides `OpenSynthAudioDevice`. The Avalonia engine takes the same function in its constructor, see [macOS](#macos). Without a control, pass the device to `AlphaSynth.CreateWithAudioDevice`, see [Without a control](#without-a-control). alphaTab calls it once for every synthesized player, on the thread that creates the player, and passes the ring buffer and the sample rate. Return an `ISynthAudioDevice` that pulls from the ring in its audio callback; return `null` and the player renders without playing anything (the default). Facades written for alphaTab 1.9 override `CreateSynthOutput` instead; see the [upgrade notes](/docs/releases/release1_10#custom-ui-facades).
-
-```csharp
-using AlphaTab;
-using AlphaTab.AlphaSynth.Platform;
-using AlphaTab.Platform.CSharp;
-
-internal class MyHostUiFacade : HostedUiFacade<Settings>
-{
-    public MyHostUiFacade(IRenderImageAdapter images) : base(settings => settings, images)
-    {
-    }
-
-    protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)
-    {
-        return new MyAudioDevice(sink, sampleRate);
-    }
-}
-```
+A device of your own plays the synthesizer where alphaTab has no device, for example in the Avalonia control on macOS. The Avalonia engine takes the function that opens it in its constructor, see [macOS](#macos). Without a control, pass the function to `AlphaSynth.CreateWithAudioDevice`, see [Without a control](#without-a-control). alphaTab calls it once for every synthesized player, on the thread that creates the player, and passes the ring buffer and the sample rate. Return an `ISynthAudioDevice` that pulls from the ring in its audio callback; return `null` and the player renders without playing anything.
 
 A device has three duties:
 
@@ -289,7 +271,7 @@ The [low-level API guide](/docs/guides/lowlevel-apis#platform-player) shows how 
 
 ## NAudioSynthOutput (deprecated) {#naudiosynthoutput}
 
-`NAudioSynthOutput` from alphaTab 1.9 is still part of `AlphaTab.Windows`, marked obsolete. It is an [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) for the [`AlphaSynth` constructor](/docs/guides/lowlevel-apis#custom-output): `new AlphaSynth(new NAudioSynthOutput(), 500)` plays through DirectSound, with the audio rendered on NAudio's playback thread. Use `AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open)` instead, as shown [above](#without-a-control): it plays on the same DirectSound device and synthesizes on a thread of its own. The WPF and WinForms controls do not use `NAudioSynthOutput`, and `ManagedUiFacade` does not accept it; a custom facade returns an `ISynthAudioDevice` as shown above.
+`NAudioSynthOutput` from alphaTab 1.9 is still part of `AlphaTab.Windows`, marked obsolete. It is an [`ISynthOutput`](/docs/reference/types/synth/isynthoutput) for the [`AlphaSynth` constructor](/docs/guides/lowlevel-apis#custom-output): `new AlphaSynth(new NAudioSynthOutput(), 500)` plays through DirectSound, with the audio rendered on NAudio's playback thread. Use `AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open)` instead, as shown [above](#without-a-control): it plays on the same DirectSound device and synthesizes on a thread of its own. The WPF and WinForms controls do not use `NAudioSynthOutput`.
 
 ## Where to look next
 

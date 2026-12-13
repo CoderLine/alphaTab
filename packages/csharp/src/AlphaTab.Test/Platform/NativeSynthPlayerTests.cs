@@ -160,7 +160,7 @@ internal sealed class NativeSynthHeadlessDevice : ISynthAudioDevice
 }
 
 /// <summary>
-/// A synthesizer player built like <see cref="ManagedUiFacade{TSettings}"/> builds it, on headless
+/// A synthesizer player built like <see cref="ManagedPlatformFacade{TSettings}"/> builds it, on headless
 /// devices, with the events it raised.
 /// </summary>
 internal sealed class NativeSynthTestRig : IDisposable

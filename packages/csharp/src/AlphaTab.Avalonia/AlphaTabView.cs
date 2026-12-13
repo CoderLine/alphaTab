@@ -14,6 +14,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 
 namespace AlphaTab.Avalonia;
 
@@ -24,7 +25,7 @@ namespace AlphaTab.Avalonia;
 /// <para>
 /// Set <see cref="Source"/> and <see cref="TrackSelection"/> (in XAML a string such as
 /// <c>avares://MyApp/Assets/song.gp</c> and <c>"all"</c> or <c>"0,2"</c>), bind <see cref="State"/> for
-/// the player state, and change settings through <c>Api.UpdateSettings(s =&gt; …)</c>.
+/// the player state, and change settings through <c>Api.ApplySettings(s =&gt; …)</c>.
 /// </para>
 /// <para>
 /// The engine either comes from the app or belongs to the view. An engine set as <see cref="Api"/>
@@ -49,20 +50,26 @@ public class AlphaTabView : TemplatedControl
     private const string ScrollViewerPart = "PART_ScrollViewer";
     private const string SurfacePart = "PART_Surface";
 
+    private static IBrush BrushOf(Model.Color color)
+    {
+        return new ImmutableSolidColorBrush(Color.FromArgb((byte)color.A, (byte)color.R, (byte)color.G,
+            (byte)color.B));
+    }
+
     /// <summary>Defines the <see cref="BarCursorBrush"/> property.</summary>
     public static readonly StyledProperty<IBrush?> BarCursorBrushProperty =
         AvaloniaProperty.Register<AlphaTabView, IBrush?>(nameof(BarCursorBrush),
-            new ImmutableSolidColorBrush(Color.FromArgb(64, 255, 242, 0)));
+            BrushOf(ControlDefaults.BarCursorColor));
 
     /// <summary>Defines the <see cref="BeatCursorBrush"/> property.</summary>
     public static readonly StyledProperty<IBrush?> BeatCursorBrushProperty =
         AvaloniaProperty.Register<AlphaTabView, IBrush?>(nameof(BeatCursorBrush),
-            new ImmutableSolidColorBrush(Color.FromArgb(191, 64, 64, 255)));
+            BrushOf(ControlDefaults.BeatCursorColor));
 
     /// <summary>Defines the <see cref="SelectionBrush"/> property.</summary>
     public static readonly StyledProperty<IBrush?> SelectionBrushProperty =
         AvaloniaProperty.Register<AlphaTabView, IBrush?>(nameof(SelectionBrush),
-            new ImmutableSolidColorBrush(Color.FromArgb(25, 64, 64, 255)));
+            BrushOf(ControlDefaults.SelectionColor));
 
     /// <summary>Defines the <see cref="Source"/> property.</summary>
     public static readonly DirectProperty<AlphaTabView, AlphaTabSource?> SourceProperty =
@@ -112,6 +119,8 @@ public class AlphaTabView : TemplatedControl
     });
 
     private readonly ViewScrollPort _port;
+    private readonly SurfaceConnection _connection;
+    private AlphaTabApi? _attachedApi;
     private AlphaTabSource? _source;
     private TrackSelection _trackSelection = TrackSelection.First;
     private AlphaTabApi? _api;
@@ -123,7 +132,6 @@ public class AlphaTabView : TemplatedControl
     private TopLevel? _topLevel;
     private TopLevel? _ownerTopLevel;
     private IControlledApplicationLifetime? _lifetime;
-    private AlphaTabApi? _attachedApi;
     private double _scale = 1;
 
     static AlphaTabView()
@@ -136,6 +144,13 @@ public class AlphaTabView : TemplatedControl
     public AlphaTabView()
     {
         _port = new ViewScrollPort(this);
+        _connection = new SurfaceConnection(_port, new AvaloniaImageAdapter())
+        {
+            Connected = OnConnected,
+            ContentChanged = (_, _) => _presenter?.OnContentChanged(),
+            CursorsChanged = _ => _presenter?.OnCursorsChanged(),
+            Disconnected = OnDisconnected
+        };
     }
 
     /// <summary>The fill of the bar cursor, below the notation.</summary>
@@ -160,8 +175,8 @@ public class AlphaTabView : TemplatedControl
     }
 
     /// <summary>
-    /// The score to display. A new source is loaded, an equal one is ignored, and <c>null</c> keeps the
-    /// displayed score. The source and <see cref="TrackSelection"/> are applied together once the current
+    /// The score to display. A new source is loaded, one equal to the source of the displayed score is
+    /// ignored, and <c>null</c> keeps the displayed score. The source and <see cref="TrackSelection"/> are applied together once the current
     /// UI turn ends. <c>avares:</c>, <c>file:</c> and <c>http(s):</c> URIs, relative URIs and
     /// <see cref="AlphaTabSource.Asset"/> paths (resources of the entry assembly) are read on the thread
     /// pool. Errors are reported through the <c>Error</c> event of the engine and <see cref="State"/>.
@@ -179,8 +194,9 @@ public class AlphaTabView : TemplatedControl
     }
 
     /// <summary>
-    /// The tracks to render. A change re-renders the displayed score, also one loaded through the
-    /// engine; a load in progress renders the selection current when it completes.
+    /// The tracks to render. A change re-renders the score of <see cref="Source"/>; without source the
+    /// displayed score, also one loaded through the engine. A load in progress renders the selection current
+    /// when it completes.
     /// </summary>
     public TrackSelection TrackSelection
     {
@@ -229,7 +245,7 @@ public class AlphaTabView : TemplatedControl
     /// The settings of the engine. Before the view created its engine these are the settings it will
     /// be created with (<see cref="ControlDefaults.CreateSettings"/> unless set). Assigning settings
     /// while an engine is displayed applies them to it and renders again; to change single values use
-    /// <c>Api.UpdateSettings(s =&gt; …)</c>.
+    /// <c>Api.ApplySettings(s =&gt; …)</c>.
     /// </summary>
     public Settings Settings
     {
@@ -242,7 +258,6 @@ public class AlphaTabView : TemplatedControl
                 return;
             }
 
-            ControlDefaults.RejectUnsupportedEngine(value);
             var api = _api;
             if (api != null)
             {
@@ -308,7 +323,6 @@ public class AlphaTabView : TemplatedControl
         {
             _topLevel.ScalingChanged += OnScalingChanged;
             _scale = _topLevel.RenderScaling;
-            _port.Scale = _scale;
         }
 
         AttachEngine();
@@ -349,35 +363,40 @@ public class AlphaTabView : TemplatedControl
             SubscribeOwnerEnd(_topLevel);
         }
 
-        if (ReferenceEquals(_attachedApi, api))
+        if (ReferenceEquals(_connection.Surface, api.Surface))
+        {
+            return;
+        }
+
+        if (!_connection.Connect(api.Surface, _scale))
         {
             return;
         }
 
         _attachedApi = api;
-        _presenter.Connect(api.Surface, _scale);
-        api.Surface.Attach(_port, _scale);
-        api.Facade.ApplySource(_source, _trackSelection);
+        api.Sources.Apply(_source, _trackSelection);
     }
 
     /// <summary>Detaches the displayed engine; it keeps running and keeps its score.</summary>
     private void DetachEngine()
     {
-        var api = _attachedApi;
-        if (api == null)
-        {
-            return;
-        }
+        _connection.Disconnect();
+    }
 
+    private void OnConnected()
+    {
+        _presenter?.Show(_connection);
+    }
+
+    private void OnDisconnected()
+    {
         _attachedApi = null;
-        _port.StopScrolling();
-        api.Surface.Detach(_port);
-        _presenter?.Connect(null, _scale);
+        _presenter?.Show(null);
     }
 
     private void ApplySource()
     {
-        _attachedApi?.Facade.ApplySource(_source, _trackSelection);
+        _attachedApi?.Sources.Apply(_source, _trackSelection);
     }
 
     private void OnEffectiveViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
@@ -388,7 +407,7 @@ public class AlphaTabView : TemplatedControl
         }
 
         _port.Update(e.EffectiveViewport, _scrollViewer.Offset);
-        _attachedApi?.Surface.ViewportChanged();
+        _connection.ViewportChanged();
     }
 
     private void OnScalingChanged(object? sender, EventArgs e)
@@ -400,13 +419,7 @@ public class AlphaTabView : TemplatedControl
         }
 
         _scale = topLevel.RenderScaling;
-        _port.Scale = _scale;
-        var api = _attachedApi;
-        if (api != null)
-        {
-            _presenter?.Connect(api.Surface, _scale);
-            api.Surface.Attach(_port, _scale);
-        }
+        _connection.Rescale(_scale);
     }
 
     private void OnPointerWheel(object? sender, PointerWheelEventArgs e)
@@ -492,8 +505,8 @@ public class AlphaTabView : TemplatedControl
     }
 
     /// <summary>
-    /// The viewport of the view's <see cref="ScrollViewer"/> in device pixels, from the effective
-    /// viewport of the presenter, which is the content area.
+    /// The viewport of the view's <see cref="ScrollViewer"/> in device independent pixels, from the effective
+    /// viewport of the presenter, which is the content area. The score is laid out for the width of the viewport.
     /// </summary>
     private sealed class ViewScrollPort : IScrollPort
     {
@@ -510,15 +523,13 @@ public class AlphaTabView : TemplatedControl
         }
 
         // the padding scrolls with the score: the score is laid out to fit between it
-        public int ViewportWidth => Math.Max(0, (int)Math.Round((_viewport.Width - Padding.Left - Padding.Right) * Scale));
-        public int ViewportHeight => Math.Max(0, (int)Math.Round((_viewport.Height - Padding.Top - Padding.Bottom) * Scale));
-        public int ScrollX => (int)Math.Round(_offset.X * Scale);
-        public int ScrollY => (int)Math.Round(_offset.Y * Scale);
-        public int ContentLeft => (int)Math.Round((_offset.X - _viewport.X) * Scale);
-        public int ContentTop => (int)Math.Round((_offset.Y - _viewport.Y) * Scale);
-
-        /// <summary>Device pixels per device independent pixel.</summary>
-        public double Scale { get; set; } = 1;
+        public double CoordinateScale => 1;
+        public double ViewportWidth => Math.Max(0, _viewport.Width - Padding.Left - Padding.Right);
+        public double ViewportHeight => Math.Max(0, _viewport.Height - Padding.Top - Padding.Bottom);
+        public double ScrollX => _offset.X;
+        public double ScrollY => _offset.Y;
+        public double ContentLeft => _offset.X - _viewport.X;
+        public double ContentTop => _offset.Y - _viewport.Y;
 
         /// <summary>The space between the scrollable area and the score: the margin of the presenter.</summary>
         private Thickness Padding => _view._presenter?.Margin ?? default;
@@ -529,23 +540,23 @@ public class AlphaTabView : TemplatedControl
             _offset = offset;
         }
 
-        public void ScrollToX(int offset, int durationMs)
+        public void ScrollToX(double offset, double durationMs)
         {
-            ScrollTo(_x, offset / Scale, durationMs);
+            ScrollTo(_x, Math.Round(offset), durationMs);
         }
 
-        public void ScrollToY(int offset, int durationMs)
+        public void ScrollToY(double offset, double durationMs)
         {
-            ScrollTo(_y, offset / Scale, durationMs);
+            ScrollTo(_y, Math.Round(offset), durationMs);
         }
 
         public void StopScrolling()
         {
-            _x.IsActive = false;
-            _y.IsActive = false;
+            _x.Stop();
+            _y.Stop();
         }
 
-        private void ScrollTo(ScrollAnimation axis, double target, int durationMs)
+        private void ScrollTo(ScrollAnimation axis, double target, double durationMs)
         {
             var scrollViewer = _view._scrollViewer;
             if (scrollViewer == null)
@@ -554,15 +565,14 @@ public class AlphaTabView : TemplatedControl
             }
 
             var current = ReferenceEquals(axis, _x) ? scrollViewer.Offset.X : scrollViewer.Offset.Y;
-            if (durationMs <= 0)
+            if (axis.Start(current, target, durationMs))
             {
-                axis.IsActive = false;
-                SetOffset(scrollViewer, axis, target);
-                return;
+                RequestFrame();
             }
-
-            axis.Start(current, target, durationMs);
-            RequestFrame();
+            else
+            {
+                SetOffset(scrollViewer, axis, target);
+            }
         }
 
         private void RequestFrame()
@@ -610,19 +620,13 @@ public class AlphaTabView : TemplatedControl
             }
 
             // Scrolling by the user (wheel, scroll bar, keyboard) takes over.
-            if (Math.Abs(current - axis.LastSet) > 0.5)
+            if (Math.Abs(current - axis.Applied) > 0.5)
             {
-                axis.IsActive = false;
+                axis.Stop();
                 return;
             }
 
-            var value = axis.ValueAt(now);
-            if (!axis.IsActive)
-            {
-                value = axis.To;
-            }
-
-            SetOffset(scrollViewer, axis, value);
+            SetOffset(scrollViewer, axis, axis.Step(now));
         }
 
         private void SetOffset(ScrollViewer scrollViewer, ScrollAnimation axis, double value)
@@ -631,42 +635,7 @@ public class AlphaTabView : TemplatedControl
             scrollViewer.Offset = ReferenceEquals(axis, _x)
                 ? new Vector(value, offset.Y)
                 : new Vector(offset.X, value);
-            axis.LastSet = ReferenceEquals(axis, _x) ? scrollViewer.Offset.X : scrollViewer.Offset.Y;
-        }
-    }
-
-    /// <summary>A linear scroll animation of one axis, timed by <see cref="Stopwatch"/>.</summary>
-    private sealed class ScrollAnimation
-    {
-        private long _start;
-        private double _durationTicks;
-
-        public bool IsActive { get; set; }
-        public double From { get; private set; }
-        public double To { get; private set; }
-        public double LastSet { get; set; }
-
-        public void Start(double from, double to, int durationMs)
-        {
-            From = from;
-            To = to;
-            LastSet = from;
-            _start = Stopwatch.GetTimestamp();
-            _durationTicks = durationMs * (double)Stopwatch.Frequency / 1000;
-            IsActive = true;
-        }
-
-        /// <summary>The offset at <paramref name="timestamp"/>; ends the animation at its target.</summary>
-        public double ValueAt(long timestamp)
-        {
-            var progress = (timestamp - _start) / _durationTicks;
-            if (progress >= 1)
-            {
-                IsActive = false;
-                return To;
-            }
-
-            return From + (To - From) * Math.Max(0, progress);
+            axis.Applied = ReferenceEquals(axis, _x) ? scrollViewer.Offset.X : scrollViewer.Offset.Y;
         }
     }
 

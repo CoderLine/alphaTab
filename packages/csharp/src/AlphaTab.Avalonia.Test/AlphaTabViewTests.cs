@@ -8,6 +8,7 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static AlphaTab.Avalonia.Test.TestHelpers;
 
@@ -25,7 +26,7 @@ public class AlphaTabViewTests
     {
         HeadlessSession.Run(() =>
         {
-            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(ShortTex) };
             var window = ShowWindow(view);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
             WaitForPartials(view.Api!);
@@ -41,7 +42,7 @@ public class AlphaTabViewTests
     {
         HeadlessSession.Run(() =>
         {
-            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(LongTex) };
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(LongTex) };
             var window = ShowWindow(view, 800, 400);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
             var api = view.Api!;
@@ -49,8 +50,8 @@ public class AlphaTabViewTests
             api.Renderer.PartialRenderFinished.On(r => rendered.Add(r.Id));
             WaitForPartials(api);
             HeadlessSession.PumpFor(200);
-            var initial = api.Surface.RenderSurface.RenderedResultIds.ToList();
-            Assert.IsTrue(api.Surface.RenderSurface.PlaceholderCount > initial.Count,
+            var initial = api.Surface.RenderSurface.RenderedResultIds().ToList();
+            Assert.IsTrue(api.Surface.RenderSurface.Count > initial.Count,
                 "partials outside the viewport are not rendered");
 
             var scrollViewer = view.GetVisualDescendants().OfType<ScrollViewer>().First();
@@ -60,7 +61,7 @@ public class AlphaTabViewTests
             HeadlessSession.PumpUntil(() => rendered.Any(id => !initial.Contains(id)), "partials scrolled into view");
             HeadlessSession.PumpFor(200);
 
-            var afterScroll = api.Surface.RenderSurface.RenderedResultIds;
+            var afterScroll = api.Surface.RenderSurface.RenderedResultIds();
             Assert.IsFalse(afterScroll.Any(initial.Contains), "partials scrolled out are released");
             window.Close();
         });
@@ -73,7 +74,7 @@ public class AlphaTabViewTests
         {
             var view = new AlphaTabView
             {
-                Settings = SilentSettings(), Padding = new Thickness(10), Source = new AlphaTabSource.Tex(LongTex)
+                Settings = SilentSettings(), Padding = new Thickness(10), Source = AlphaTabSource.Tex(LongTex)
             };
             var window = ShowWindow(view, 800, 400);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
@@ -93,7 +94,7 @@ public class AlphaTabViewTests
     {
         HeadlessSession.Run(() =>
         {
-            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(ShortTex) };
             var window = ShowWindow(view);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
             var api = view.Api!;
@@ -118,7 +119,7 @@ public class AlphaTabViewTests
             var api = new AlphaTabApi(SilentSettings());
             var scoresLoaded = 0;
             api.ScoreLoaded.On(_ => scoresLoaded++);
-            var source = new AlphaTabSource.Tex(ShortTex);
+            var source = AlphaTabSource.Tex(ShortTex);
 
             var first = new AlphaTabView { Api = api, Source = source };
             var firstWindow = ShowWindow(first);
@@ -154,7 +155,7 @@ public class AlphaTabViewTests
                 var view = new AlphaTabView { Api = api };
                 var window = ShowWindow(view);
                 HeadlessSession.PumpFor(100);
-                view.Source = new AlphaTabSource.Tex(ShortTex);
+                view.Source = AlphaTabSource.Tex(ShortTex);
                 WaitForPartials(api, $"window {i + 1}");
                 window.Close();
                 HeadlessSession.PumpFor(50);
@@ -166,25 +167,23 @@ public class AlphaTabViewTests
     }
 
     [TestMethod]
-    public void SvgEngineIsRejected()
+    public void SvgEngineReportsOneError()
     {
         HeadlessSession.Run(() =>
         {
-            var settings = new Settings();
+            var settings = SilentSettings();
             settings.Core.Engine = "svg";
-            var error = Assert.ThrowsExactly<NotSupportedException>(() => new AlphaTabApi(settings));
-            Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
-
-            var view = new AlphaTabView();
-            Assert.ThrowsExactly<NotSupportedException>(() => view.Settings = settings);
-
-            var api = new AlphaTabApi(SilentSettings());
+            var api = new AlphaTabApi(settings);
             var errors = new List<Exception>();
             api.Error.On(e => errors.Add(e));
-            api.UpdateSettings(s => s.Core.Engine = "svg");
-            HeadlessSession.PumpFor(50);
+            var view = new AlphaTabView { Api = api, Source = AlphaTabSource.Tex(ShortTex) };
+            var window = ShowWindow(view);
+            HeadlessSession.PumpUntil(() => errors.Count > 0, "the error of the SVG engine");
+            HeadlessSession.PumpFor(200);
             Assert.AreEqual(1, errors.Count);
-            Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
+            StringAssert.Contains(errors[0].Message, "\"svg\"");
+            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds().Count);
+            window.Close();
             api.Destroy();
         });
     }
@@ -208,7 +207,7 @@ public class AlphaTabViewTests
         HeadlessSession.Run(() =>
         {
             var api = new AlphaTabApi(SilentSettings());
-            var first = new AlphaTabView { Api = api, Source = new AlphaTabSource.Tex(ShortTex) };
+            var first = new AlphaTabView { Api = api, Source = AlphaTabSource.Tex(ShortTex) };
             var firstWindow = ShowWindow(first);
             WaitForPartials(api, "the first window");
 
@@ -237,7 +236,7 @@ public class AlphaTabViewTests
             var plain = new AlphaTabView();
             Assert.AreEqual(Color.FromArgb(191, 64, 64, 255), ((ISolidColorBrush)plain.BeatCursorBrush!).Color);
 
-            var themed = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
+            var themed = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(ShortTex) };
             var window = new Window { Width = 800, Height = 600 };
             window.Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://AlphaTab.Avalonia.Test/"))
             {
@@ -269,7 +268,7 @@ public class AlphaTabViewTests
             var view = new AlphaTabView
             {
                 Api = api,
-                Source = new AlphaTabSource.Tex("\\tempo 30 . C4.1 | D4.1 | E4.1 | F4.1"),
+                Source = AlphaTabSource.Tex("\\tempo 30 . C4.1 | D4.1 | E4.1 | F4.1"),
                 BeatCursorBrush = Brushes.Red,
                 BarCursorBrush = Brushes.Transparent
             };
@@ -279,7 +278,7 @@ public class AlphaTabViewTests
 
             api.Play();
             var cursors = api.Surface.Cursors;
-            HeadlessSession.PumpUntil(() => cursors.BeatCursorTransitionDuration > TimeSpan.Zero, "a beat cursor transition");
+            HeadlessSession.PumpUntil(() => cursors.BeatCursorTransitionDuration > 0, "a beat cursor transition");
 
             static bool IsRed((byte R, byte G, byte B, byte A) p) => p.R > 200 && p.G < 80 && p.B < 80;
             var start = Capture(window).MeanX(IsRed);
@@ -292,6 +291,62 @@ public class AlphaTabViewTests
             Assert.IsNotNull(moved);
             Assert.IsTrue(moved > start + 2, $"the beat cursor moves with the render ticks ({start} -> {moved})");
             api.Stop();
+            window.Close();
+            api.Destroy();
+        });
+    }
+
+    [TestMethod]
+    public void TheBeatCursorAnimatesOnTheCompositorAndJumpsAtALineWrap()
+    {
+        HeadlessSession.Run(() =>
+        {
+            var api = new AlphaTabApi(SilentSettings());
+            var view = new AlphaTabView
+            {
+                Api = api,
+                Source = AlphaTabSource.Tex(ShortTex),
+                BeatCursorBrush = Brushes.Red,
+                BarCursorBrush = Brushes.Transparent,
+                SelectionBrush = Brushes.Transparent
+            };
+            var window = ShowWindow(view);
+            WaitForPartials(api);
+
+            static bool IsRed((byte R, byte G, byte B, byte A) p) => p.R > 200 && p.G < 80 && p.B < 80;
+
+            double? Frame()
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                HeadlessSession.Pump();
+                return Capture(window).MeanX(IsRed);
+            }
+
+            var cursors = api.Surface.Cursors;
+            cursors.Show();
+            cursors.SetBeatCursorBounds(50, 20, 2, 60);
+            var atStart = Frame();
+            Assert.IsNotNull(atStart, "the beat cursor is drawn");
+
+            cursors.SetBeatCursorBounds(300, 20, 2, 60);
+            cursors.TransitionToX(1000, 600);
+            var begin = Frame();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+            HeadlessSession.PumpFor(300);
+            var moving = Frame();
+            Assert.IsNotNull(begin);
+            Assert.IsNotNull(moving);
+            Assert.IsTrue(begin >= atStart + 240, $"the transition starts at its start ({atStart} -> {begin})");
+            Assert.IsTrue(moving > begin + 2 && moving < atStart + 560,
+                $"the beat cursor moves towards the target ({begin} -> {moving})");
+
+            // the next system: placed at once, without gliding back from the transition
+            cursors.SetBeatCursorBounds(50, 120, 2, 60);
+            var wrapped = Frame();
+            Assert.IsNotNull(wrapped);
+            Assert.AreEqual(atStart!.Value, wrapped!.Value, 1.5, "the beat cursor jumps to the next system");
+            Assert.IsNotNull(view.FindDescendantOfType<AlphaTabSurfacePresenter>()!.BeatCursorVisual);
+
             window.Close();
             api.Destroy();
         });

@@ -1,4 +1,4 @@
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -10,6 +10,7 @@ import {
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -39,9 +40,9 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         settings.core.engine = 'svg';
         settings.player.playerMode = mode;
         settings.player.enableCursor = true;
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         const rendered = Promise.withResolvers<boolean>();
         api.postRenderFinished.on(() => rendered.resolve(true));
         api.renderScore(ScoreLoader.loadAlphaTex(scoreTex, settings));
@@ -337,9 +338,9 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledAutomatic;
-        const facade = new TestUiFacade();
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new TestPlatformFacade();
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         expect(api.player).toBe(null);
         expect(api.isSynthesizerEnabled).toBe(true);
         expect(api.isMediaEnabled).toBe(true);
@@ -361,7 +362,7 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledAutomatic;
-        const api = new AlphaTabApiBase<unknown>(new TestUiFacade(), settings);
+        const api = TestUiFacade.createTestApi(new TestPlatformFacade(), settings);
         expect(api.isSynthesizerEnabled).toBe(true);
         api.settings.player.playerMode = PlayerMode.EnabledExternalMedia;
         expect(api.isSynthesizerEnabled).toBe(false);

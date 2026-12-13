@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace AlphaTab.Maui.DeviceTests;
@@ -14,16 +15,14 @@ public class InputTests
     {
         var settings = ControlDefaults.CreateSettings();
         settings.Player.PlayerMode = PlayerMode.EnabledSynthesizer;
-        var view = new AlphaTabView { Settings = settings, Source = new AlphaTabSource.Tex(Tex) };
+        var view = new AlphaTabView { Settings = settings, Source = AlphaTabSource.Tex(Tex) };
         var clicks = new List<Model.Beat>();
         view.BeatClicked += (_, beat) => clicks.Add(beat);
         await Ui.Show(view);
         var api = await Ui.Run(() => view.Api!);
         await Ui.WaitFor(() => api, () =>
         {
-            var count = 0;
-            api.Surface.RenderSurface.ForEachVisibleImage((_, _) => count++);
-            return count > 0 && api.Renderer.BoundsLookup?.IsFinished == true;
+            return LifecycleTests.VisibleImages(api) > 0 && api.Renderer.BoundsLookup?.IsFinished == true;
         }, "rendered partials with bounds");
         return (view, api, clicks);
     }
@@ -60,7 +59,7 @@ public class InputTests
         var (x, y) = await BeatOnScreen(view, api, 0);
         var (toX, toY) = await BeatOnScreen(view, api, 3);
         Input.LongPressDrag(x, y, toX, toY, 900);
-        await Ui.WaitFor(() => api, () => api.Surface.Cursors.Selection.Count > 0, "a playback range selection");
+        await Ui.WaitFor(() => api, () => api.Surface.Cursors.SelectionCount > 0, "a playback range selection");
         await Ui.Run(() => Assert.AreEqual(0, clicks.Count));
     }
 }

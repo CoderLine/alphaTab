@@ -4,7 +4,7 @@
  *
  * @target web
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { EventEmitter, IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
@@ -24,6 +24,7 @@ import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import { InProcessStart } from 'test/audio/InProcessSynthOutput';
 import { TestOutput } from 'test/audio/TestOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -122,27 +123,20 @@ class DeferredTestRenderer implements IScoreRenderer {
 /**
  * @internal
  */
-class MidiLoadTestUiFacade extends TestUiFacade {
+class MidiLoadTestPlatform extends TestPlatformFacade {
     public deferredReady: boolean = false;
     /** Whether the player is the deprecated {@link AlphaSynth} on a {@link TestOutput}. */
     public useAlphaSynth: boolean = false;
     public log: string[];
     public workerRenderer: DeferredTestRenderer | null = null;
-    private _settings: Settings | null = null;
-
     public constructor(log: string[], useWorkers: boolean = false) {
         super();
         this.log = log;
-        (this as { areWorkersSupported: boolean }).areWorkersSupported = useWorkers;
-    }
-
-    public override initialize(api: AlphaTabApiBase<unknown>, raw: unknown): void {
-        super.initialize(api, raw);
-        this._settings = api.settings;
+        this.areWorkersSupported = useWorkers;
     }
 
     public override createWorkerRenderer(): IScoreRenderer {
-        this.workerRenderer = new DeferredTestRenderer(this._settings!, this.log);
+        this.workerRenderer = new DeferredTestRenderer(this.api.settings, this.log);
         return this.workerRenderer;
     }
 
@@ -173,7 +167,7 @@ class MidiLoadTestUiFacade extends TestUiFacade {
 describe('AlphaTabApiMidiLoadTests', () => {
     interface Fixture {
         api: AlphaTabApiBase<unknown>;
-        facade: MidiLoadTestUiFacade;
+        facade: MidiLoadTestPlatform;
         log: string[];
     }
 
@@ -203,11 +197,11 @@ describe('AlphaTabApiMidiLoadTests', () => {
         settings.player.enableCursor = true;
 
         const log: string[] = [];
-        const facade = new MidiLoadTestUiFacade(log, useWorkers);
+        const facade = new MidiLoadTestPlatform(log, useWorkers);
         facade.deferredReady = deferredReady;
         facade.useAlphaSynth = useAlphaSynth;
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         api.error.on(e => log.push(`error:${e.message}`));
         api.scoreLoaded.on(() => log.push('scoreLoaded'));
         api.midiLoad.on(() => log.push('midiLoad'));
@@ -305,10 +299,10 @@ describe('AlphaTabApiMidiLoadTests', () => {
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
         const log: string[] = [];
-        const facade = new MidiLoadTestUiFacade(log);
+        const facade = new MidiLoadTestPlatform(log);
         facade.deferredReady = true;
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         api.midiLoad.on(() => log.push('midiLoad'));
         api.midiLoaded.on(() => log.push('midiLoaded'));
         // score is known before the deferred player becomes ready
@@ -416,9 +410,9 @@ describe('AlphaTabApiMidiLoadTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledExternalMediaWithSynthesizer;
-        const facade = new MidiLoadTestUiFacade(log);
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new MidiLoadTestPlatform(log);
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         await flush();
         expect(facade.mediaPlayers).toEqual(['createExternalMediaPlayer']);
         expect(api.actualPlayerMode).toBe(PlayerMode.EnabledExternalMediaWithSynthesizer);

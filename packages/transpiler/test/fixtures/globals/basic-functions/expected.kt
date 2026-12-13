@@ -62,7 +62,6 @@ public object InputGlobals
     
     /**
      */
-    @kotlin.jvm.JvmStatic
     internal fun combine(a: Double, b: Double): Double{
         return helper(a) + helper(b)
     }

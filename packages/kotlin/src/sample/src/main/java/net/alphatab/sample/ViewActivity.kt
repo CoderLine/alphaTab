@@ -1,9 +1,12 @@
 package net.alphatab.sample
 
+import alphaTab.AlphaTabSource
 import alphaTab.AlphaTabView
+import alphaTab.TrackSelection
 import alphaTab.asFlow
+import alphaTab.indexes
+import alphaTab.url
 import alphaTab.synth.PlayerState
-import alphaTab.updateSettings
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -33,7 +36,8 @@ class ViewActivity : AppCompatActivity() {
             runCatching {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            alphaTab.api.load(uri)
+            alphaTab.trackSelection = TrackSelection.first
+            alphaTab.source = AlphaTabSource.url(uri)
         }
     }
 
@@ -58,13 +62,13 @@ class ViewActivity : AppCompatActivity() {
         findViewById<Button>(R.id.open).setOnClickListener { openDocument.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.tracks).setOnClickListener { showTracks(it) }
         findViewById<Button>(R.id.layout).setOnClickListener {
-            api.updateSettings { display.layoutMode = nextLayout(display.layoutMode) }
+            api.applySettings { it.display.layoutMode = nextLayout(it.display.layoutMode) }
         }
         findViewById<Button>(R.id.zoomOut).setOnClickListener {
-            api.updateSettings { display.scale = (display.scale - 0.1).coerceAtLeast(0.5) }
+            api.applySettings { it.display.scale = (it.display.scale - 0.1).coerceAtLeast(0.5) }
         }
         findViewById<Button>(R.id.zoomIn).setOnClickListener {
-            api.updateSettings { display.scale = (display.scale + 0.1).coerceAtMost(2.0) }
+            api.applySettings { it.display.scale = (it.display.scale + 0.1).coerceAtMost(2.0) }
         }
         playPause.setOnClickListener { api.playPause() }
         stop.setOnClickListener { api.stop() }
@@ -116,7 +120,7 @@ class ViewActivity : AppCompatActivity() {
         menu.setOnMenuItemClickListener { item ->
             val next = if (item.itemId in selected) selected - item.itemId else selected + item.itemId
             if (next.isNotEmpty()) {
-                alphaTab.tracks = score.tracks.filter { it.index.toInt() in next }
+                alphaTab.trackSelection = TrackSelection.indexes(next.sorted())
             }
             true
         }

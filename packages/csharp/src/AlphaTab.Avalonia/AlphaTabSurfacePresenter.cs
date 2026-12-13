@@ -7,7 +7,8 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Rendering;
 using Avalonia.Rendering.Composition;
-using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
+using AlphaTab.Rendering.Utils;
 
 namespace AlphaTab.Avalonia;
 
@@ -18,8 +19,9 @@ namespace AlphaTab.Avalonia;
 /// </summary>
 /// <remarks>
 /// The selection and the cursors are drawn below the notation. The partials are drawn as bitmaps
-/// whose draw list is kept by the compositor, so scrolling draws nothing again; the beat cursor moves
-/// in a linear compositor animation. Pointer input on the presenter seeks and selects.
+/// whose draw list is kept by the compositor, so scrolling draws nothing again; the beat cursor is a
+/// composition visual moving in a linear keyframe animation of the compositor from the start to the target of
+/// each transition. Pointer input on the presenter seeks and selects.
 /// </remarks>
 /// <since>1.10.0</since>
 public class AlphaTabSurfacePresenter : Control, ICustomHitTest
@@ -36,30 +38,42 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     public static readonly StyledProperty<IBrush?> SelectionBrushProperty =
         AlphaTabView.SelectionBrushProperty.AddOwner<AlphaTabSurfacePresenter>();
 
+    private static readonly Easing LinearEasing = new LinearEasing();
+
     private readonly CursorLayer _cursorLayer;
-    private readonly Border _beatCursor;
+    private readonly Control _beatCursorHost;
     private readonly NotationLayer _notation;
-    private AlphaTabSurface? _surface;
-    private Action? _unsubscribeRender;
-    private Action? _unsubscribeCursors;
-    private double _scale = 1;
-    private int _contentWidth;
-    private int _contentHeight;
-    private TimeSpan _beatCursorAnimation;
-    private bool _isPointerDown;
-    private Point _lastPointer;
+    private readonly Bounds _bounds = new();
+    private CompositionCustomVisual? _beatCursor;
+    private SurfaceConnection? _connection;
+    private double _contentWidth;
+    private double _contentHeight;
+    private (double Start, double Target, double Begin, double Duration, double Width, double Y, double H)? _shownBeat;
 
     /// <summary>Creates a presenter showing nothing until a view connects an engine.</summary>
     public AlphaTabSurfacePresenter()
     {
         _cursorLayer = new CursorLayer(this);
-        _beatCursor = new Border { IsHitTestVisible = false, IsVisible = false };
+        _beatCursorHost = new Control { IsHitTestVisible = false };
+        _beatCursorHost.AttachedToVisualTree += (_, _) =>
+        {
+            _beatCursor = null;
+            _shownBeat = null;
+            UpdateBeatCursor();
+        };
+        _beatCursorHost.DetachedFromVisualTree += (_, _) => _beatCursor = null;
         _notation = new NotationLayer(this);
         RenderOptions.SetBitmapInterpolationMode(_notation, BitmapInterpolationMode.None);
         VisualChildren.Add(_cursorLayer);
-        VisualChildren.Add(_beatCursor);
+        VisualChildren.Add(_beatCursorHost);
         VisualChildren.Add(_notation);
     }
+
+    /// <summary>
+    /// The composition visual of the beat cursor, offset to its position in device independent pixels; <c>null</c>
+    /// while the presenter is not in a visual tree.
+    /// </summary>
+    internal CompositionVisual? BeatCursorVisual => _beatCursor;
 
     /// <summary>The fill of the bar cursor.</summary>
     public IBrush? BarCursorBrush
@@ -83,36 +97,24 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     }
 
     /// <summary>
-    /// Shows the models of <paramref name="surface"/> at <paramref name="scale"/> device pixels per
-    /// device independent pixel, or nothing for <c>null</c>.
+    /// Shows the models of the surface <paramref name="connection"/> shows and passes the pointer input to it, or
+    /// shows nothing for <c>null</c>. The view calls <see cref="OnContentChanged"/> and
+    /// <see cref="OnCursorsChanged"/> on every change of the models.
     /// </summary>
-    internal void Connect(AlphaTabSurface? surface, double scale)
+    internal void Show(SurfaceConnection? connection)
     {
-        if (!ReferenceEquals(surface, _surface))
-        {
-            _unsubscribeRender?.Invoke();
-            _unsubscribeCursors?.Invoke();
-            _unsubscribeRender = null;
-            _unsubscribeCursors = null;
-            _surface = surface;
-            if (surface != null)
-            {
-                _unsubscribeRender = surface.RenderSurface.AddChangeListener(OnRenderSurfaceChanged);
-                _unsubscribeCursors = surface.Cursors.AddChangeListener(OnCursorsChanged);
-            }
-        }
-
-        _scale = scale;
-        OnRenderSurfaceChanged();
+        _connection = connection;
+        _shownBeat = null;
+        OnContentChanged();
         OnCursorsChanged();
         InvalidateMeasure();
     }
 
-    internal AlphaTabSurface? Surface => _surface;
+    internal AlphaTabSurface? Surface => _connection?.Surface;
 
-    private void OnRenderSurfaceChanged()
+    internal void OnContentChanged()
     {
-        var model = _surface?.RenderSurface;
+        var model = Surface?.RenderSurface;
         var width = model?.ContentWidth ?? 0;
         var height = model?.ContentHeight ?? 0;
         if (width != _contentWidth || height != _contentHeight)
@@ -125,52 +127,85 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
         _notation.InvalidateVisual();
     }
 
-    private void OnCursorsChanged()
+    internal void OnCursorsChanged()
     {
         _cursorLayer.InvalidateVisual();
-        var cursors = _surface?.Cursors;
-        _beatCursor.IsVisible = cursors is { IsVisible: true, HasBeatCursor: true };
-        SetBeatCursorAnimation(cursors?.BeatCursorTransitionDuration ?? TimeSpan.Zero);
-        InvalidateArrange();
+        UpdateBeatCursor();
     }
 
     /// <summary>
-    /// Moves the beat cursor to its next arranged position in a linear compositor animation of
-    /// <paramref name="duration"/>, or at once for <see cref="TimeSpan.Zero"/>.
+    /// Places the beat cursor at the target of the transition and moves it there from its position now in a linear
+    /// compositor animation of the remaining duration, or at once without transition. An unchanged placement keeps
+    /// its animation.
     /// </summary>
-    private void SetBeatCursorAnimation(TimeSpan duration)
+    private void UpdateBeatCursor()
     {
-        var visual = ElementComposition.GetElementVisual(_beatCursor);
+        var visual = EnsureBeatCursorVisual();
         if (visual == null)
         {
+            _shownBeat = null;
             return;
         }
 
-        if (duration <= TimeSpan.Zero)
+        var cursors = Surface?.Cursors;
+        var now = cursors?.CurrentTime ?? 0;
+        if (cursors is not { IsVisible: true } || !cursors.PaintedBeatCursorInto(_bounds, now))
         {
-            if (_beatCursorAnimation > TimeSpan.Zero)
-            {
-                visual.ImplicitAnimations = null;
-                _beatCursorAnimation = TimeSpan.Zero;
-            }
-
+            visual.StopAnimation(nameof(CompositionVisual.Offset));
+            visual.Visible = false;
+            _shownBeat = null;
             return;
         }
 
-        if (duration == _beatCursorAnimation && visual.ImplicitAnimations != null)
+        visual.Visible = true;
+        var beat = (cursors.BeatCursorStartX, cursors.BeatCursorTargetX, cursors.BeatCursorTransitionStart,
+            cursors.BeatCursorTransitionDuration, _bounds.W, _bounds.Y, _bounds.H);
+        if (_shownBeat == beat)
         {
             return;
         }
 
-        var compositor = visual.Compositor;
-        var offset = compositor.CreateVector3DKeyFrameAnimation();
-        offset.Target = "Offset";
-        offset.InsertExpressionKeyFrame(1f, "this.FinalValue", new LinearEasing());
-        offset.Duration = duration;
-        var animations = compositor.CreateImplicitAnimationCollection();
-        animations["Offset"] = offset;
-        visual.ImplicitAnimations = animations;
-        _beatCursorAnimation = duration;
+        _shownBeat = beat;
+        visual.Size = new Vector(_bounds.W, _bounds.H);
+        visual.SendHandlerMessage(new BrushMessage(BeatCursorBrush?.ToImmutable()));
+
+        var start = new Vector3D(_bounds.X, _bounds.Y, 0);
+        var end = cursors.BeatCursorTransitionStart + cursors.BeatCursorTransitionDuration;
+        visual.StopAnimation(nameof(CompositionVisual.Offset));
+        if (cursors.BeatCursorTransitionDuration <= 0 || end <= now)
+        {
+            visual.Offset = start;
+            return;
+        }
+
+        cursors.PaintedBeatCursorInto(_bounds, end);
+        var target = new Vector3D(_bounds.X, _bounds.Y, 0);
+        visual.Offset = target;
+        var animation = visual.Compositor.CreateVector3DKeyFrameAnimation();
+        animation.InsertKeyFrame(0f, start, LinearEasing);
+        animation.InsertKeyFrame(1f, target, LinearEasing);
+        animation.Duration = TimeSpan.FromMilliseconds(end - now);
+        visual.StartAnimation(nameof(CompositionVisual.Offset), animation);
+    }
+
+    private CompositionCustomVisual? EnsureBeatCursorVisual()
+    {
+        if (_beatCursor != null)
+        {
+            return _beatCursor;
+        }
+
+        var host = ElementComposition.GetElementVisual(_beatCursorHost);
+        if (host == null)
+        {
+            return null;
+        }
+
+        var visual = host.Compositor.CreateCustomVisual(new BeatCursorHandler());
+        visual.Visible = false;
+        ElementComposition.SetElementChildVisual(_beatCursorHost, visual);
+        _beatCursor = visual;
+        return visual;
     }
 
     /// <inheritdoc />
@@ -179,7 +214,7 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
         base.OnPropertyChanged(change);
         if (change.Property == BeatCursorBrushProperty)
         {
-            _beatCursor.Background = BeatCursorBrush;
+            _beatCursor?.SendHandlerMessage(new BrushMessage(BeatCursorBrush?.ToImmutable()));
         }
         else if (change.Property == BarCursorBrushProperty || change.Property == SelectionBrushProperty)
         {
@@ -190,9 +225,9 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
-        var size = new Size(_contentWidth / _scale, _contentHeight / _scale);
+        var size = new Size(_contentWidth, _contentHeight);
         _cursorLayer.Measure(size);
-        _beatCursor.Measure(size);
+        _beatCursorHost.Measure(size);
         _notation.Measure(size);
         return size;
     }
@@ -202,16 +237,12 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     {
         var bounds = new Rect(finalSize);
         _cursorLayer.Arrange(bounds);
+        _beatCursorHost.Arrange(bounds);
         _notation.Arrange(bounds);
-        var cursors = _surface?.Cursors;
-        if (cursors is { HasBeatCursor: true })
+        if (_beatCursor == null)
         {
-            var width = cursors.BeatCursorWidth;
-            _beatCursor.Arrange(new Rect(
-                (cursors.BeatCursorTargetX - width / 2) / _scale,
-                cursors.BeatCursorTop / _scale,
-                width / _scale,
-                (cursors.BeatCursorBottom - cursors.BeatCursorTop) / _scale));
+            // the host gets its composition visual only once it is part of a rendered tree
+            UpdateBeatCursor();
         }
 
         return finalSize;
@@ -228,15 +259,14 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     {
         base.OnPointerPressed(e);
         var point = e.GetCurrentPoint(this);
-        if (_surface == null || _isPointerDown || !point.Properties.IsLeftButtonPressed)
+        var connection = _connection;
+        if (connection?.Surface == null || connection.IsPointerDown || !point.Properties.IsLeftButtonPressed)
         {
             return;
         }
 
-        _isPointerDown = true;
-        _lastPointer = point.Position;
         e.Pointer.Capture(this);
-        if (_surface.PointerDown(point.Position.X * _scale, point.Position.Y * _scale))
+        if (connection.PointerDown(point.Position.X, point.Position.Y, e))
         {
             e.Handled = true;
         }
@@ -246,21 +276,18 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_isPointerDown && _surface != null)
-        {
-            _lastPointer = e.GetPosition(this);
-            _surface.PointerMove(_lastPointer.X * _scale, _lastPointer.Y * _scale);
-        }
+        var position = e.GetPosition(this);
+        _connection?.PointerMove(position.X, position.Y, e);
     }
 
     /// <inheritdoc />
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_isPointerDown)
+        var position = e.GetPosition(this);
+        _connection?.PointerUp(position.X, position.Y, e);
+        if (ReferenceEquals(e.Pointer.Captured, this))
         {
-            _lastPointer = e.GetPosition(this);
-            EndPointer();
             e.Pointer.Capture(null);
         }
     }
@@ -269,18 +296,7 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        EndPointer();
-    }
-
-    private void EndPointer()
-    {
-        if (!_isPointerDown)
-        {
-            return;
-        }
-
-        _isPointerDown = false;
-        _surface?.PointerUp(_lastPointer.X * _scale, _lastPointer.Y * _scale);
+        _connection?.PointerCancel(e);
     }
 
     private sealed class CursorLayer : Control
@@ -295,25 +311,25 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
 
         public override void Render(DrawingContext context)
         {
-            var cursors = _owner._surface?.Cursors;
+            var cursors = _owner.Surface?.Cursors;
             if (cursors is not { IsVisible: true })
             {
                 return;
             }
 
-            var scale = _owner._scale;
+            var bounds = _owner._bounds;
             var selection = _owner.SelectionBrush;
             if (selection != null)
             {
-                foreach (var block in cursors.Selection)
+                for (var i = 0; i < (int)cursors.SelectionCount; i++)
                 {
-                    context.FillRectangle(selection, ToRect(block, scale));
+                    context.FillRectangle(selection, ToRect(cursors.SelectionInto(i, bounds)));
                 }
             }
 
-            if (cursors.BarCursor is { } bar && _owner.BarCursorBrush is { } barBrush)
+            if (_owner.BarCursorBrush is { } barBrush && cursors.BarCursorInto(bounds))
             {
-                context.FillRectangle(barBrush, ToRect(bar, scale));
+                context.FillRectangle(barBrush, ToRect(bounds));
             }
         }
     }
@@ -330,24 +346,61 @@ public class AlphaTabSurfacePresenter : Control, ICustomHitTest
 
         public override void Render(DrawingContext context)
         {
-            var model = _owner._surface?.RenderSurface;
+            var model = _owner.Surface?.RenderSurface;
             if (model == null)
             {
                 return;
             }
 
-            var scale = _owner._scale;
-            model.ForEachVisibleImage((image, bounds) =>
+            for (var i = 0; i < model.Count; i++)
             {
-                var bitmap = (WriteableBitmap)image;
-                var size = bitmap.PixelSize;
-                context.DrawImage(bitmap, new Rect(0, 0, size.Width, size.Height), ToRect(bounds, scale));
-            });
+                if (model.ImageAt(i) is not AvaloniaRenderedImage image)
+                {
+                    continue;
+                }
+
+                var bounds = model.BoundsInto(i, _owner._bounds);
+                var target = new Rect(new Point(bounds.X, bounds.Y), image.Size);
+                if (!model.IsImageStale(i))
+                {
+                    context.DrawImage(image.Bitmap, image.Source, target);
+                    continue;
+                }
+
+                // a stale image keeps its size and is cut to the placeholder
+                using (context.PushClip(ToRect(bounds)))
+                {
+                    context.DrawImage(image.Bitmap, image.Source, target);
+                }
+            }
         }
     }
 
-    private static Rect ToRect(ContentRect rect, double scale)
+    private sealed record BrushMessage(IImmutableBrush? Brush);
+
+    /// <summary>Fills the beat cursor visual with its brush on the render thread.</summary>
+    private sealed class BeatCursorHandler : CompositionCustomVisualHandler
     {
-        return new Rect(rect.Left / scale, rect.Top / scale, rect.Width / scale, rect.Height / scale);
+        private IImmutableBrush? _brush;
+
+        public override void OnMessage(object message)
+        {
+            _brush = ((BrushMessage)message).Brush;
+            Invalidate();
+        }
+
+        public override void OnRender(ImmediateDrawingContext drawingContext)
+        {
+            if (_brush != null)
+            {
+                var size = EffectiveSize;
+                drawingContext.FillRectangle(_brush, new Rect(0, 0, size.X, size.Y));
+            }
+        }
+    }
+
+    private static Rect ToRect(Bounds rect)
+    {
+        return new Rect(rect.X, rect.Y, Math.Max(0, rect.W), Math.Max(0, rect.H));
     }
 }

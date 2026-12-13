@@ -1,5 +1,8 @@
 package alphaTab.compose
 
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
+import alphaTab.indexes
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,8 +44,8 @@ class AlphaTabTestActivity : ComponentActivity() {
             AlphaTab(
                 state,
                 Modifier.fillMaxSize(),
-                source = AlphaTabSource.Tex(TEX),
-                tracks = TrackSelection.Indexes(1)
+                source = AlphaTabSource.tex(TEX),
+                trackSelection = TrackSelection.indexes(1)
             )
         }
     }
@@ -86,15 +89,15 @@ class AlphaTabSourceTest {
 
     @Test
     fun sourceChangeLoadsOnceAndTracksChangeOnlyRenders() {
-        var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.Tex(TEX))
-        var tracks by mutableStateOf<TrackSelection>(TrackSelection.First)
+        var source by mutableStateOf<AlphaTabSource?>(AlphaTabSource.tex(TEX))
+        var tracks by mutableStateOf<TrackSelection>(TrackSelection.first)
         var otherState by mutableStateOf(0)
         lateinit var state: AlphaTabState
         rule.setContent {
             state = rememberAlphaTabState()
             // recompositions without a change of source or tracks must not reload
             otherState.toString()
-            AlphaTab(state, Modifier.fillMaxSize(), source = source, tracks = tracks)
+            AlphaTab(state, Modifier.fillMaxSize(), source = source, trackSelection = tracks)
         }
         rule.waitUntil(30_000) { state.api.score != null }
 
@@ -112,21 +115,22 @@ class AlphaTabSourceTest {
         rule.waitForIdle()
         assertEquals(loadsBefore, scoresLoaded)
 
-        tracks = TrackSelection.Indexes(1)
+        tracks = TrackSelection.indexes(1)
         rule.waitForIdle()
         rule.runOnUiThread {
             assertSame(firstScore, state.api.score)
             assertEquals(listOf(1.0), state.api.tracks.toList().map { it.index })
         }
         assertEquals(loadsBefore, scoresLoaded)
-        assertTrue(rendersStarted > 0)
+        // the renderer reports the start from its worker, after the UI went idle
+        rule.waitUntil(10_000) { rendersStarted > 0 }
 
-        tracks = TrackSelection.Indexes(1)
-        source = AlphaTabSource.Tex(TEX)
+        tracks = TrackSelection.indexes(1)
+        source = AlphaTabSource.tex(TEX)
         rule.waitForIdle()
         assertEquals(loadsBefore, scoresLoaded)
 
-        source = AlphaTabSource.Tex(TEX.replace("Compose", "Changed"))
+        source = AlphaTabSource.tex(TEX.replace("Compose", "Changed"))
         rule.waitForIdle()
         rule.waitUntil(30_000) { state.api.score?.title == "Changed" }
         assertEquals(loadsBefore + 1, scoresLoaded)
@@ -156,7 +160,7 @@ class AlphaTabStateRestorationTest {
             val owner = remember { Owner().also { owners.add(it) } }
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 state = rememberAlphaTabState()
-                AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.Tex(LONG_TEX))
+                AlphaTab(state, Modifier.fillMaxSize(), source = AlphaTabSource.tex(LONG_TEX))
             }
         }
         try {

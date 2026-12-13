@@ -127,11 +127,6 @@ internal static class Ui
         return process.Threads.Count;
     }
 
-    public static void ResetDpi()
-    {
-        Environment.HighDpiFactor = 1;
-    }
-
     /// <summary>A left click at a screen position (physical pixels), as real input.</summary>
     public static void Click(int screenX, int screenY)
     {

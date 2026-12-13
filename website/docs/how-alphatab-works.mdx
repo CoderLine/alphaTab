@@ -85,8 +85,8 @@ An `AlphaTabView` without a bound engine creates its own when it is first shown 
 `rememberAlphaTabState()` creates the engine and keeps it in a `ViewModel` of the activity, fragment or navigation destination. A rotation or another configuration change re-creates the UI, not the engine: the song, the layout, the scroll position and the playback survive. The engine is destroyed when that `ViewModel` is cleared; you do not call `destroy()` yourself. `state.api` is the full `AlphaTabApi`.
 
 ```kotlin
+import alphaTab.AlphaTabSource
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
 import alphaTab.compose.rememberAlphaTabState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -98,7 +98,7 @@ fun ScoreScreen() {
     AlphaTab(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        source = AlphaTabSource.Asset("scores/song.gp")
+        source = AlphaTabSource.asset("scores/song.gp")
     )
 }
 ```
@@ -120,6 +120,8 @@ Two methods apply changed settings:
 
 - `updateSettings()` passes the settings to the renderer and the player. It creates or removes the player when the player mode changed and raises `settingsUpdated`. It does not draw the music sheet again.
 - `render()` lays out and draws the current song again with the current settings. It raises `renderStarted`, `renderFinished` and `postRenderFinished`.
+
+[`applySettings(change)`](/docs/reference/api/applysettings) combines them: it runs `change` on the settings, calls `updateSettings()` and renders once, the last only while a song is loaded.
 
 A change of a display or notation setting (zoom, layout, notation) needs both calls. A change of the player mode or the cursor takes effect with `updateSettings()` alone. Settings that change the generated sound, such as the [vibrato and slide fine-tuning](features/play-sync/vibrato-and-slide-fine-tuning), take effect after `loadMidiForScore()`, which generates the song for the player again and stops the playback.
 
@@ -145,7 +147,7 @@ function showLarger() {
 </TabItem>
 <TabItem value="net" label=".NET (Avalonia)">
 
-`UpdateSettings` with a lambda runs the change on the settings of the engine, then calls `UpdateSettings()` and `Render()` once. The parameterless `UpdateSettings()` behaves as on the web and does not render.
+`UpdateSettings` with a lambda runs the change on the settings of the engine, then applies them and renders the loaded score once, through `ApplySettings`. The parameterless `UpdateSettings()` behaves as on the web and does not render.
 
 ```csharp
 using AlphaTab;
@@ -157,7 +159,7 @@ public sealed class SongViewModel
 
     public void ShowLarger()
     {
-        Engine.UpdateSettings(s =>
+        Engine.ApplySettings(s =>
         {
             s.Display.Scale = 1.5;
             s.Display.LayoutMode = LayoutMode.Horizontal;
@@ -169,7 +171,7 @@ public sealed class SongViewModel
 </TabItem>
 <TabItem value="kotlin" label="Android (Compose)">
 
-`updateSettings { … }` runs the block on the settings of the engine, then calls `updateSettings()` and `render()` once. The parameterless `api.updateSettings()` behaves as on the web and does not render.
+`updateSettings { … }` runs the block on the settings of the engine, then applies them and renders the loaded score once, through `api.applySettings`. The parameterless `api.updateSettings()` behaves as on the web and does not render.
 
 ```kotlin
 import alphaTab.LayoutMode

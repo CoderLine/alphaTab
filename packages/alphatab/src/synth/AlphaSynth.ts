@@ -10,7 +10,7 @@ import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { AudioElementBackingTrackSynthOutput } from '@coderline/alphatab/platform/javascript/AudioElementBackingTrackSynthOutput';
 import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
-import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import { WebWorkerFactories } from '@coderline/alphatab/platform/javascript/WebWorkerFactories';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import {
@@ -248,8 +248,8 @@ export class AlphaSynth implements IAlphaSynth {
      * @partial
      */
     private static _createPlatformOutputs(settings: Settings): ISynthPlayerOutputFactory {
-        const createWorker = BrowserUiFacade.createAlphaSynthWebWorker;
-        const addWorkletModule = BrowserUiFacade.createAlphaSynthAudioWorklet;
+        const createWorker = WebWorkerFactories.createAlphaSynthWebWorker;
+        const addWorkletModule = WebWorkerFactories.createAlphaSynthAudioWorklet;
         if (!createWorker || !addWorkletModule || !('AudioContext' in Environment.globalThis)) {
             throw new AlphaTabError(
                 AlphaTabErrorType.General,

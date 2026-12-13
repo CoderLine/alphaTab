@@ -15,7 +15,7 @@ namespace AlphaTab.Maui.Platforms.Android;
 /// Java holds the pixels of a bitmap outside the managed heap, so discarded bitmaps are recycled and
 /// disposed instead of being left to the garbage collector.
 /// </remarks>
-internal sealed class AndroidBitmapAdapter : IRenderImageAdapter
+internal sealed class AndroidBitmapAdapter : RenderImageAdapter
 {
     /// <summary>Released bitmaps kept for reuse; about the partials of one screen.</summary>
     private const int PoolCapacity = 8;
@@ -24,9 +24,9 @@ internal sealed class AndroidBitmapAdapter : IRenderImageAdapter
 
     internal int PooledCount => _pool.Count;
 
-    public object? Create(object renderResult)
+    protected override object? Convert(object raw, double renderScale)
     {
-        if (renderResult is not SkiaImage { Image: var image } || image.Width <= 0 || image.Height <= 0)
+        if (raw is not SkiaImage { Image: var image } || image.Width <= 0 || image.Height <= 0)
         {
             return null;
         }
@@ -37,7 +37,7 @@ internal sealed class AndroidBitmapAdapter : IRenderImageAdapter
         return bitmap;
     }
 
-    public void Release(object image)
+    public override void Release(object? image)
     {
         if (image is not Bitmap bitmap)
         {

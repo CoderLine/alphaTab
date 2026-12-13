@@ -20,7 +20,7 @@ public class InteractionTests
     {
         HeadlessSession.Run(() =>
         {
-            var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(LongTex) };
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(LongTex) };
             var window = ShowWindow(view, 800, 400);
             HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
             var api = view.Api!;
@@ -29,7 +29,9 @@ public class InteractionTests
             scrollViewer.Offset = new Vector(0, 200);
             HeadlessSession.PumpFor(50);
 
-            api.Facade.ScrollToY(api.Facade.GetScrollContainer(), 800, 400);
+#pragma warning disable CS0618
+            api.UiFacade.ScrollToY(api.UiFacade.GetScrollContainer(), 800, 400);
+#pragma warning restore CS0618
             var offsets = new List<double>();
             HeadlessSession.PumpUntil(() =>
             {
@@ -41,7 +43,9 @@ public class InteractionTests
             Assert.IsTrue(offsets.Zip(offsets.Skip(1)).All(p => p.Second >= p.First), "the offset only grows");
             Assert.IsTrue(offsets.Distinct().Count() >= 4, "the scroll is animated: " + string.Join(",", offsets));
 
-            api.Facade.ScrollToY(api.Facade.GetScrollContainer(), 1600, 400);
+#pragma warning disable CS0618
+            api.UiFacade.ScrollToY(api.UiFacade.GetScrollContainer(), 1600, 400);
+#pragma warning restore CS0618
             HeadlessSession.Pump();
             HeadlessSession.Pump();
             scrollViewer.Offset = new Vector(0, 100);
@@ -56,28 +60,21 @@ public class InteractionTests
     {
         HeadlessSession.Run(() =>
         {
-            try
-            {
-                var view = new AlphaTabView { Settings = SilentSettings(), Source = new AlphaTabSource.Tex(ShortTex) };
-                var window = ShowWindow(view);
-                HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
-                var api = view.Api!;
-                WaitForPartials(api);
-                var width = api.Surface.RenderSurface.ContentWidth;
+            var view = new AlphaTabView { Settings = SilentSettings(), Source = AlphaTabSource.Tex(ShortTex) };
+            var window = ShowWindow(view);
+            HeadlessSession.PumpUntil(() => view.Api != null, "the owned engine");
+            var api = view.Api!;
+            WaitForPartials(api);
+            var width = api.Surface.RenderSurface.ContentWidth;
 
-                window.SetRenderScaling(2);
-                HeadlessSession.PumpUntil(() => api.Surface.RenderSurface.ContentWidth > width * 1.8,
-                    "the render at scale 2");
-                WaitForPartials(api, "the partials at scale 2");
+            window.SetRenderScaling(2);
+            HeadlessSession.PumpUntil(() => api.Surface.RenderScale == 2, "the render at scale 2");
+            WaitForPartials(api, "the partials at scale 2");
 
-                Assert.AreEqual(2, Environment.HighDpiFactor);
-                Assert.IsTrue(Capture(window).DarkPixelCount() > 2000, "the notation is drawn at scale 2");
-                window.Close();
-            }
-            finally
-            {
-                Environment.HighDpiFactor = 1;
-            }
+            Assert.AreEqual(width, api.Surface.RenderSurface.ContentWidth, 1,
+                "the layout in device independent pixels is kept");
+            Assert.IsTrue(Capture(window).DarkPixelCount() > 2000, "the notation is drawn at scale 2");
+            window.Close();
         });
     }
 
@@ -90,7 +87,7 @@ public class InteractionTests
             var api = new AlphaTabApi(settings);
             var clicked = new List<Beat>();
             api.BeatMouseDown.On(b => clicked.Add(b));
-            var view = new AlphaTabView { Api = api, Source = new AlphaTabSource.Tex(ShortTex) };
+            var view = new AlphaTabView { Api = api, Source = AlphaTabSource.Tex(ShortTex) };
             var window = ShowWindow(view);
             WaitForPartials(api);
             HeadlessSession.PumpUntil(() => api.Renderer.BoundsLookup?.StaffSystems.Count > 0, "the bounds lookup");

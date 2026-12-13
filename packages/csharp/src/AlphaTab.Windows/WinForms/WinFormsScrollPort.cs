@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using System.Drawing;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 
 namespace AlphaTab.WinForms
 {
     /// <summary>
-    /// The client area of the WinForms control as the viewport of an engine: native auto-scrolling, with
-    /// the score at the padding of the control. Animated scrolls advance on the animation timer of the
+    /// The client area of the WinForms control as the viewport of an API object, in device pixels:
+    /// native auto-scrolling, with the score at the padding of the control. Animated scrolls advance on the animation timer of the
     /// control and end when the user scrolls.
     /// </summary>
     internal sealed class WinFormsScrollPort : IScrollPort
@@ -34,14 +35,22 @@ namespace AlphaTab.WinForms
 
         public bool IsAnimating => _x.IsActive || _y.IsActive;
 
-        public void ScrollToX(int offset, int durationMs)
+        double IScrollPort.CoordinateScale => _control.DisplayScale;
+        double IScrollPort.ViewportWidth => ViewportWidth;
+        double IScrollPort.ViewportHeight => ViewportHeight;
+        double IScrollPort.ScrollX => ScrollX;
+        double IScrollPort.ScrollY => ScrollY;
+        double IScrollPort.ContentLeft => ContentLeft;
+        double IScrollPort.ContentTop => ContentTop;
+
+        public void ScrollToX(double offset, double durationMs)
         {
-            Scroll(_x, offset, durationMs, ScrollX);
+            Scroll(_x, (int)System.Math.Round(offset), durationMs, ScrollX);
         }
 
-        public void ScrollToY(int offset, int durationMs)
+        public void ScrollToY(double offset, double durationMs)
         {
-            Scroll(_y, offset, durationMs, ScrollY);
+            Scroll(_y, (int)System.Math.Round(offset), durationMs, ScrollY);
         }
 
         public void StopScrolling()
@@ -98,25 +107,20 @@ namespace AlphaTab.WinForms
             ScrollTo(x, y);
         }
 
-        private void Scroll(ScrollAnimation axis, int target, int durationMs, int current)
+        private void Scroll(ScrollAnimation axis, int target, double durationMs, int current)
         {
-            if (durationMs <= 0)
+            if (axis.Start(current, target, durationMs))
             {
-                axis.Stop();
-                if (ReferenceEquals(axis, _x))
-                {
-                    ScrollTo(target, ScrollY);
-                }
-                else
-                {
-                    ScrollTo(ScrollX, target);
-                }
+                Step(Stopwatch.GetTimestamp());
+                _control.StartAnimation();
+            }
+            else if (ReferenceEquals(axis, _x))
+            {
+                ScrollTo(target, ScrollY);
             }
             else
             {
-                axis.Start(current, target, durationMs);
-                Step(Stopwatch.GetTimestamp());
-                _control.StartAnimation();
+                ScrollTo(ScrollX, target);
             }
         }
     }

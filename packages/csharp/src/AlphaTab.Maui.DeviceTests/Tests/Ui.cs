@@ -61,8 +61,8 @@ internal static partial class Ui
             }
 
             var a = api();
-            var offContent = a.Surface.RenderSurface.AddChangeListener(Check);
-            var offCursors = a.Surface.Cursors.AddChangeListener(Check);
+            var offContent = a.Surface.RenderSurface.AddChangeListener((_, _) => Check());
+            var offCursors = a.Surface.Cursors.AddChangeListener(_ => Check());
             var offState = a.PlayerStateChanged.On(_ => Check());
             var offPosition = a.PlayerPositionChanged.On(_ => Check());
             var offScore = a.ScoreLoaded.On(_ => Check());

@@ -1,13 +1,13 @@
 package alphaTab
 
-import alphaTab.platform.android.AlphaTabSurface
 import alphaTab.platform.android.AndroidEnvironment
-import alphaTab.platform.android.AndroidUiFacade
+import alphaTab.platform.android.AndroidPlatformFacade
+import alphaTab.platform.shim.PlatformBinding
 import android.content.Context
 
 /**
  * The alphaTab engine on Android without a view of its own: it loads, lays out, renders and plays
- * scores, and a host displays it through [surface].
+ * scores, and the alphaTab controls display it.
  *
  * The engine outlives its hosts. Keep it where state survives configuration changes, typically a
  * `ViewModel`, and call [destroy] when it is no longer needed (e.g. in `onCleared`). Hosts attach
@@ -19,15 +19,11 @@ import android.content.Context
  * @since 1.10.0
  */
 public class AlphaTabApi private constructor(
-    private val facade: AndroidUiFacade<Settings>,
+    private val facade: AndroidPlatformFacade<Settings>,
     settings: Settings
-) : AlphaTabApiBase<Settings>(facade, settings) {
+) : AlphaTabApiBase<Settings>(PlatformBinding(facade) { it }, settings) {
     public constructor(context: Context, settings: Settings = Settings()) :
         this(createFacade(context), settings)
-
-    /** The models and the host attachment of the engine, used by the controls displaying it. */
-    public val surface: AlphaTabSurface
-        get() = facade.surface
 
     /**
      * Whether the engine requests the audio focus when playback starts, abandons it on pause, and
@@ -41,9 +37,9 @@ public class AlphaTabApi private constructor(
         }
 
     private companion object {
-        fun createFacade(context: Context): AndroidUiFacade<Settings> {
+        fun createFacade(context: Context): AndroidPlatformFacade<Settings> {
             AndroidEnvironment.initializeAndroid(context)
-            return AndroidUiFacade(context) { it }
+            return AndroidPlatformFacade(context)
         }
     }
 }

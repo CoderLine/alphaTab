@@ -13,8 +13,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using AlphaTab.Model;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
+using HostedSurface = AlphaTab.Platform.Hosted.AlphaTabSurface;
 using Color = System.Windows.Media.Color;
-using HostSurface = AlphaTab.Platform.CSharp.AlphaTabSurface;
 
 namespace AlphaTab.Wpf
 {
@@ -66,16 +67,13 @@ namespace AlphaTab.Wpf
         private AlphaTabSurface? _surface;
         private WpfCursorLayer? _cursorLayer;
         private WpfScrollPort? _port;
-        private HostSurface? _attachedSurface;
-        private readonly List<Action> _attachment = new();
+        private SurfaceConnection? _connection;
         private readonly List<Action> _engineSubscriptions = new();
         private bool _ownsApi;
         private bool _isCreatingOwnApi;
         private bool _isWritingBackTracks;
         private Window? _ownerWindow;
         private HwndSource? _ownerSource;
-        private bool _isPointerDown;
-        private Point _lastPointer;
 
         #region Tracks
 
@@ -140,9 +138,9 @@ namespace AlphaTab.Wpf
                 new PropertyMetadata(null, OnSourceChanged));
 
         /// <summary>
-        /// The score to display. A new source is loaded and its <see cref="TrackSelection"/> rendered; an
-        /// equal source does nothing, and <c>null</c> keeps the displayed score. Both are applied together
-        /// once the current UI turn ends.
+        /// The score to display. A new source is loaded and its <see cref="TrackSelection"/> rendered; a source
+        /// equal to the one of the displayed score does nothing, and <c>null</c> keeps the displayed score. Both
+        /// are applied together once the current UI turn ends.
         /// </summary>
         /// <remarks>
         /// In XAML a string is a URI: an absolute <c>file:</c>, <c>http(s):</c> or <c>pack:</c> URI, or a
@@ -164,8 +162,9 @@ namespace AlphaTab.Wpf
                 new PropertyMetadata(TrackSelection.First, OnSourceChanged));
 
         /// <summary>
-        /// The tracks of <see cref="Source"/> to render; a change renders the displayed score again, also
-        /// one loaded through the engine. In XAML: <c>"all"</c> or track indexes like <c>"0,2"</c>.
+        /// The tracks of <see cref="Source"/> to render; a change renders its score again. Without source it
+        /// renders the displayed score again, also one loaded through the engine. In XAML: <c>"all"</c> or track
+        /// indexes like <c>"0,2"</c>.
         /// </summary>
         /// <since>1.10.0</since>
         public TrackSelection TrackSelection
@@ -181,10 +180,7 @@ namespace AlphaTab.Wpf
 
         private void ApplySource()
         {
-            if (Api?.UiFacade is WpfUiFacade facade)
-            {
-                facade.ApplySource(Source, TrackSelection ?? TrackSelection.First);
-            }
+            Api?.Sources.Apply(Source, TrackSelection ?? TrackSelection.First);
         }
 
         #endregion
@@ -211,7 +207,6 @@ namespace AlphaTab.Wpf
             var api = control.Api;
             if (api != null && !ReferenceEquals(api.Settings, settings))
             {
-                ControlDefaults.RejectUnsupportedEngine(settings);
                 api.Settings = settings;
                 api.UpdateSettings();
                 api.Render();
@@ -224,11 +219,9 @@ namespace AlphaTab.Wpf
         /// The settings of the engine. Each control has its own default object: the player in
         /// <see cref="PlayerMode.EnabledAutomatic"/> with cursors, seek by click and playback range
         /// selection. Setting a new object applies it and renders the score again. To change single
-        /// settings, use <c>Api.UpdateSettings(s => …)</c>.
+        /// settings, use <c>Api.ApplySettings(s => …)</c>.
         /// </summary>
         /// <remarks>With an engine set through <see cref="Api"/>, these are the settings of that engine.</remarks>
-        /// <exception cref="NotSupportedException">The settings select the SVG engine, which the control
-        /// cannot draw.</exception>
         public Settings Settings
         {
             get => (Settings)GetValue(SettingsProperty);
@@ -245,7 +238,7 @@ namespace AlphaTab.Wpf
         public static readonly DependencyProperty BarCursorFillProperty =
             DependencyProperty.Register(
                 nameof(BarCursorFill), typeof(Brush), typeof(AlphaTab),
-                new FrameworkPropertyMetadata(Frozen(Color.FromArgb(64, 255, 242, 0)),
+                new FrameworkPropertyMetadata(Frozen(ControlDefaults.BarCursorColor),
                     FrameworkPropertyMetadataOptions.AffectsRender));
 
         /// <summary>
@@ -267,7 +260,7 @@ namespace AlphaTab.Wpf
         public static readonly DependencyProperty BeatCursorFillProperty =
             DependencyProperty.Register(
                 nameof(BeatCursorFill), typeof(Brush), typeof(AlphaTab),
-                new FrameworkPropertyMetadata(Frozen(Color.FromArgb(191, 64, 64, 255)),
+                new FrameworkPropertyMetadata(Frozen(ControlDefaults.BeatCursorColor),
                     FrameworkPropertyMetadataOptions.AffectsRender));
 
         /// <summary>
@@ -289,7 +282,7 @@ namespace AlphaTab.Wpf
         public static readonly DependencyProperty SelectionCursorFillProperty =
             DependencyProperty.Register(
                 nameof(SelectionFill), typeof(Brush), typeof(AlphaTab),
-                new FrameworkPropertyMetadata(Frozen(Color.FromArgb(25, 64, 64, 255)),
+                new FrameworkPropertyMetadata(Frozen(ControlDefaults.SelectionColor),
                     FrameworkPropertyMetadataOptions.AffectsRender));
 
         /// <summary>
@@ -303,9 +296,10 @@ namespace AlphaTab.Wpf
 
         #endregion
 
-        private static Brush Frozen(Color color)
+        private static Brush Frozen(Model.Color color)
         {
-            var brush = new SolidColorBrush(color);
+            var brush = new SolidColorBrush(Color.FromArgb((byte)color.A, (byte)color.R, (byte)color.G,
+                (byte)color.B));
             brush.Freeze();
             return brush;
         }
@@ -344,8 +338,8 @@ namespace AlphaTab.Wpf
         public static readonly DependencyProperty StateProperty = StatePropertyKey.DependencyProperty;
 
         /// <summary>
-        /// The observable state of <see cref="Api"/> (score, player state and position, readiness, errors)
-        /// with commands for player buttons; <c>null</c> without engine.
+        /// The observable state of <see cref="Api"/> (score, rendered tracks, player state, position and playback
+        /// range, readiness, rendering, errors) with commands for player buttons; <c>null</c> without engine.
         /// </summary>
         /// <since>1.10.0</since>
         public AlphaTabState? State => (AlphaTabState?)GetValue(StateProperty);
@@ -359,11 +353,10 @@ namespace AlphaTab.Wpf
         /// <param name="settings">The settings of the engine, e.g. from
         /// <see cref="ControlDefaults.CreateSettings"/>.</param>
         /// <exception cref="InvalidOperationException">Called on a thread that is no UI (STA) thread.</exception>
-        /// <exception cref="NotSupportedException">The settings select the SVG engine.</exception>
         /// <since>1.10.0</since>
         public static AlphaTabApiBase<AlphaTab> CreateApi(Settings settings)
         {
-            return new AlphaTabApiBase<AlphaTab>(WpfUiFacade.Create(settings), null!);
+            return WpfPlatformFacade.CreateApi(settings);
         }
 
         private static void OnApiChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -374,7 +367,7 @@ namespace AlphaTab.Wpf
 
         private void OnApiChanged(AlphaTabApiBase<AlphaTab>? previous, AlphaTabApiBase<AlphaTab>? api)
         {
-            if (api != null && api.UiFacade is not WpfUiFacade)
+            if (api != null && api.Platform is not WpfPlatformFacade)
             {
                 throw new ArgumentException(
                     "The engine of the WPF control must be created with AlphaTab.CreateApi.", nameof(Api));
@@ -436,6 +429,7 @@ namespace AlphaTab.Wpf
                 ? new WpfCursorLayer(cursorCanvas, this)
                 : null;
             _port = null;
+            _connection = null;
             if (_scrollViewer == null || _surface == null)
             {
                 Trace.TraceWarning(
@@ -444,6 +438,13 @@ namespace AlphaTab.Wpf
             else
             {
                 _port = new WpfScrollPort(_scrollViewer, _surface);
+                _connection = new SurfaceConnection(_port, new WpfImageAdapter())
+                {
+                    Connected = OnConnected,
+                    ContentChanged = OnRenderSurfaceChanged,
+                    CursorsChanged = OnCursorsChanged,
+                    Disconnected = OnDisconnected
+                };
                 _scrollViewer.ScrollChanged += OnScrollChanged;
                 _surface.MouseLeftButtonDown += OnSurfaceMouseDown;
                 _surface.MouseMove += OnSurfaceMouseMove;
@@ -491,8 +492,7 @@ namespace AlphaTab.Wpf
 
         private void Bind(AlphaTabApiBase<AlphaTab> api)
         {
-            var facade = (WpfUiFacade)api.UiFacade;
-            SetValue(StatePropertyKey, facade.State);
+            SetValue(StatePropertyKey, api.State);
             _engineSubscriptions.Add(api.RenderStarted.On(_ => WriteBackTracks(api)));
             if (!ReferenceEquals(Settings, api.Settings))
             {
@@ -597,7 +597,7 @@ namespace AlphaTab.Wpf
         private void Attach()
         {
             var api = Api;
-            if (api == null || _port == null || _surface == null || !IsLoaded)
+            if (api == null || _connection == null || !IsLoaded)
             {
                 return;
             }
@@ -608,117 +608,64 @@ namespace AlphaTab.Wpf
                 WatchOwner(window, window == null ? PresentationSource.FromVisual(this) as HwndSource : null);
             }
 
-            var surface = ((WpfUiFacade)api.UiFacade).Surface;
-            if (!ReferenceEquals(_attachedSurface, surface))
-            {
-                Detach();
-            }
-
-            var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-            _port.Scale = scale;
-            surface.Attach(_port, scale);
-            if (_attachedSurface == null)
-            {
-                // after attaching: taking the engine from another host notifies the listeners
-                _attachedSurface = surface;
-                _attachment.Add(surface.RenderSurface.AddChangeListener(OnRenderSurfaceChanged));
-                _attachment.Add(surface.Cursors.AddChangeListener(OnCursorsChanged));
-            }
-
-            OnRenderSurfaceChanged();
-            OnCursorsChanged();
+            _connection.Connect(api.Surface, VisualTreeHelper.GetDpi(this).DpiScaleX);
         }
 
         private void Detach()
         {
-            var surface = _attachedSurface;
-            if (surface == null)
-            {
-                return;
-            }
+            _connection?.Disconnect();
+        }
 
-            _attachedSurface = null;
-            foreach (var unsubscribe in _attachment)
-            {
-                unsubscribe();
-            }
+        /// <summary>The surface this control shows, <c>null</c> once it is detached or another host took it.</summary>
+        private HostedSurface? ShownSurface => _connection?.Surface;
 
-            _attachment.Clear();
-            if (_port != null)
-            {
-                surface.Detach(_port);
-            }
-
+        private void OnDisconnected()
+        {
             _surface?.Clear();
             _cursorLayer?.Clear();
-            _isPointerDown = false;
         }
 
-        /// <summary>Whether this control still shows the engine; another host may have taken it over.</summary>
-        private bool HoldsEngine()
+        private void OnConnected()
         {
-            if (_attachedSurface == null)
-            {
-                return false;
-            }
-
-            if (ReferenceEquals(_attachedSurface.Port, _port))
-            {
-                return true;
-            }
-
-            Detach();
-            return false;
+            var surface = ShownSurface!;
+            _surface!.Update(surface.RenderSurface);
+            _cursorLayer?.Update(surface.Cursors);
         }
 
-        private void OnRenderSurfaceChanged()
+        private void OnRenderSurfaceChanged(RenderSurfaceChange change, double index)
         {
-            if (HoldsEngine())
-            {
-                _surface!.Update(_attachedSurface!.RenderSurface, _port!.Scale);
-            }
+            _surface!.Update(ShownSurface!.RenderSurface, change, (int)index);
         }
 
-        private void OnCursorsChanged()
+        private void OnCursorsChanged(CursorModelChange change)
         {
-            if (HoldsEngine())
-            {
-                _cursorLayer?.Update(_attachedSurface!.Cursors, _port!.Scale);
-            }
+            _cursorLayer?.Update(ShownSurface!.Cursors, change);
         }
 
         private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
         {
             _port?.OnScrollChanged(e);
-            if (HoldsEngine())
-            {
-                _attachedSurface!.ViewportChanged();
-            }
+            _connection?.ViewportChanged();
         }
 
         /// <inheritdoc />
         protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
         {
             base.OnDpiChanged(oldDpi, newDpi);
-            if (HoldsEngine())
-            {
-                _port!.Scale = newDpi.DpiScaleX;
-                _attachedSurface!.Attach(_port, newDpi.DpiScaleX);
-            }
+            _connection?.Rescale(newDpi.DpiScaleX);
         }
 
         private void OnSurfaceMouseDown(object sender, MouseButtonEventArgs e)
         {
             Focus();
-            if (!HoldsEngine())
+            if (_connection?.Surface == null)
             {
                 return;
             }
 
-            _lastPointer = ToContent(e);
-            _isPointerDown = true;
             _surface!.CaptureMouse();
-            if (_attachedSurface!.PointerDown(_lastPointer.X, _lastPointer.Y))
+            var p = e.GetPosition(_surface);
+            if (_connection.PointerDown(p.X, p.Y, e))
             {
                 e.Handled = true;
             }
@@ -726,48 +673,20 @@ namespace AlphaTab.Wpf
 
         private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
         {
-            if (_isPointerDown && HoldsEngine())
-            {
-                _lastPointer = ToContent(e);
-                _attachedSurface!.PointerMove(_lastPointer.X, _lastPointer.Y);
-            }
+            var p = e.GetPosition(_surface);
+            _connection?.PointerMove(p.X, p.Y, e);
         }
 
         private void OnSurfaceMouseUp(object sender, MouseButtonEventArgs e)
         {
-            if (!_isPointerDown)
-            {
-                return;
-            }
-
-            _lastPointer = ToContent(e);
-            EndPointer();
+            var p = e.GetPosition(_surface);
+            _connection?.PointerUp(p.X, p.Y, e);
             _surface!.ReleaseMouseCapture();
         }
 
         private void OnSurfaceLostMouseCapture(object sender, MouseEventArgs e)
         {
-            EndPointer();
-        }
-
-        private void EndPointer()
-        {
-            if (!_isPointerDown)
-            {
-                return;
-            }
-
-            _isPointerDown = false;
-            if (HoldsEngine())
-            {
-                _attachedSurface!.PointerUp(_lastPointer.X, _lastPointer.Y);
-            }
-        }
-
-        private Point ToContent(MouseEventArgs e)
-        {
-            var p = e.GetPosition(_surface);
-            return new Point(p.X * _port!.Scale, p.Y * _port.Scale);
+            _connection?.PointerCancel(e);
         }
 
         /// <inheritdoc />
@@ -823,6 +742,7 @@ namespace AlphaTab.Wpf
         internal AlphaTabSurface? SurfacePartElement => _surface;
         internal WpfCursorLayer? CursorLayer => _cursorLayer;
         internal WpfScrollPort? Port => _port;
+        internal bool IsShowingApi => ShownSurface != null;
         internal bool OwnsApi => _ownsApi;
 
         /// <summary>

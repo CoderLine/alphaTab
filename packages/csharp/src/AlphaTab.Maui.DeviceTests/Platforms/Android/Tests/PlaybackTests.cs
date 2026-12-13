@@ -11,7 +11,7 @@ public class PlaybackTests
 {
     private static async Task<(AlphaTabView View, AlphaTabApi Api)> Play()
     {
-        var view = new AlphaTabView { Source = new AlphaTabSource.Asset("canon.gp5") };
+        var view = new AlphaTabView { Source = AlphaTabSource.Asset("canon.gp5") };
         await Ui.Show(view);
         var api = await Ui.Run(() => view.Api!);
         await Ui.WaitFor(() => api, () => api.State.IsReadyForPlayback, "readiness for playback");
@@ -46,12 +46,13 @@ public class PlaybackTests
                 var cursors = api.Surface.Cursors;
                 Assert.IsTrue(cursors.IsVisible);
                 var x = cursors.BeatCursorX(cursors.CurrentTime);
-                var bar = cursors.BarCursor!.Value;
+                var bar = cursors.BarCursor!;
+                var beat = cursors.BeatCursor!;
                 // the beat cursor may already move towards the next bar: it stays in the system of the bar cursor
-                Assert.IsTrue(cursors.BeatCursorTop >= bar.Top - 1 && cursors.BeatCursorBottom <= bar.Bottom + 1,
-                    $"beat cursor {cursors.BeatCursorTop}..{cursors.BeatCursorBottom} in the system {bar.Top}..{bar.Bottom}");
-                Assert.IsTrue(x >= bar.Left - 1 && bar.Right <= api.Surface.RenderSurface.ContentWidth + 1,
-                    $"cursors at {x} and {bar.Left}..{bar.Right} in the new layout of width {api.Surface.RenderSurface.ContentWidth}");
+                Assert.IsTrue(beat.Y >= bar.Y - 1 && beat.Y + beat.H <= bar.Y + bar.H + 1,
+                    $"beat cursor {beat.Y}..{beat.Y + beat.H} in the system {bar.Y}..{bar.Y + bar.H}");
+                Assert.IsTrue(x >= bar.X - 1 && bar.X + bar.W <= api.Surface.RenderSurface.ContentWidth + 1,
+                    $"cursors at {x} and {bar.X}..{bar.X + bar.W} in the new layout of width {api.Surface.RenderSurface.ContentWidth}");
             });
         }
         finally

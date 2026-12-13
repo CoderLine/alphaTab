@@ -18,9 +18,9 @@ public class XamlTests
             var window = new XamlWindow { DataContext = new XamlViewModel(engine) };
             var view = window.AlphaTab;
 
-            Assert.AreEqual(new AlphaTabSource.Uri(new System.Uri("avares://AlphaTab.Avalonia.Test/Assets/canon.gp5")),
-                view.Source);
-            Assert.AreEqual(TrackSelection.Indexes(0, 2), view.TrackSelection);
+            Assert.IsTrue(AlphaTabSource.Url(new System.Uri("avares://AlphaTab.Avalonia.Test/Assets/canon.gp5"))
+                .IsSameAs(view.Source), view.Source?.ToString());
+            Assert.IsTrue(TrackSelection.Indexes(0, 2).IsSameAs(view.TrackSelection), view.TrackSelection.ToString());
             Assert.AreSame(engine, view.Api, "the engine is bound from the view model");
             Assert.AreSame(engine.State, view.State);
 

@@ -46,6 +46,7 @@ import alphaTab.core.*
  *  - static method
  *  - accessing static property from a static method via ClassName.field
  *  - accessing static property from an instance method via ClassName.field
+ *  - internal static method (no JVM static bridge)
  */
 public class Counter
 {
@@ -68,6 +69,10 @@ public class Counter
         @kotlin.jvm.JvmStatic
         public fun getCount(): Double{
             return alphaTab.Counter.count
+        }
+        
+        internal fun reset(): Unit{
+            alphaTab.Counter.count = 0.0
         }
         
     }

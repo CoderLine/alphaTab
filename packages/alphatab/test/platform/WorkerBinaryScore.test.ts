@@ -1,7 +1,6 @@
 /** @target web */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { ScoreSerializer } from '@coderline/alphatab/generated/model/ScoreSerializer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
@@ -39,8 +38,7 @@ describe('WorkerBinaryScoreTests', () => {
             removeEventListener: () => {},
             terminate: () => {}
         };
-        const api = { settings } as unknown as AlphaTabApiBase<unknown>;
-        const renderer = new AlphaTabWorkerScoreRenderer(api, worker as unknown as IAlphaTabRenderingWorker);
+        const renderer = new AlphaTabWorkerScoreRenderer(settings, worker as unknown as IAlphaTabRenderingWorker);
         renderer.width = 1300;
         renderer.renderScore(
             score,
@@ -86,8 +84,7 @@ describe('WorkerBinaryScoreTests', () => {
             removeEventListener: () => {},
             terminate: () => {}
         };
-        const api = { settings } as unknown as AlphaTabApiBase<unknown>;
-        const renderer = new AlphaTabWorkerScoreRenderer(api, worker as unknown as IAlphaTabRenderingWorker);
+        const renderer = new AlphaTabWorkerScoreRenderer(settings, worker as unknown as IAlphaTabRenderingWorker);
         renderer.renderScore(score, [0]);
         renderer.renderScore(score, [0]);
         const scores = posted.filter(p => p.message.cmd === 'alphaTab.renderScore');

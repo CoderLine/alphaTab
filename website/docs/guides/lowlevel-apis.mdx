@@ -8,8 +8,9 @@ import { StandalonePlayerSample } from '@site/src/components/StandalonePlayerSam
 
 This guide explains how to use the low level APIs of alphaTab in case the full API object cannot be used or is not needed. 
 
-The full API object is usually linked directly to a UI via a `IUiFacade`. There exist various `IUiFacade` implementations
-for the different platforms like for Web, .NET WPF, .NET WinForms and Android. On the JVM, `net.alphatab:alphaTab-core` has no UI
+The full API object is linked to a UI through the controls alphaTab ships: the web `AlphaTabApi`, the Avalonia, MAUI, WPF
+and WinForms controls on .NET, and the `AlphaTabView` and the Compose control on Android. alphaTab 1.10 does not support custom
+hosts, see [Custom UI facade](/docs/features/extend/custom-ui-facade). On the JVM, `net.alphatab:alphaTab-core` has no UI
 integration, so these low level APIs are the way to use alphaTab there; see [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm). 
 
 In scenarios where none of these UI platforms are used or if not even a UI exists, you will need to use the low level APIs 

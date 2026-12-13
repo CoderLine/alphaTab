@@ -3,8 +3,10 @@ import type { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { AlphaTabApi } from '@coderline/alphatab/platform/javascript/AlphaTabApi';
+import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 import type { IScoreRenderer } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { Environment } from '@coderline/alphatab/Environment';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 
@@ -243,3 +245,36 @@ export class JQueryAlphaTab {
         new jQuery(selector).empty().removeData('alphaTab');
     }
 }
+
+/**
+ * Registers the jQuery plugin `$(element).alphaTab(…)` when jQuery is loaded on the page.
+ * @target web
+ * @internal
+ */
+function registerJQueryPlugin(): void {
+    const isBrowser =
+        Environment.webPlatform === WebPlatform.Browser || Environment.webPlatform === WebPlatform.BrowserModule;
+    if (isBrowser && !Environment.isRunningInWorker && Environment.globalThis && 'jQuery' in Environment.globalThis) {
+        const jquery: any = Environment.globalThis.jQuery;
+        const api: JQueryAlphaTab = new JQueryAlphaTab();
+        jquery.fn.alphaTab = function (this: any, method: string) {
+            // biome-ignore lint/complexity/noArguments: Legacy jQuery plugin argument forwarding
+            const args = Array.prototype.slice.call(arguments, 1);
+            // if only a single element is affected, we use this
+            if (this.length === 1) {
+                return api.exec(this[0], method, args);
+            }
+            // if multiple elements are affected we provide chaining
+            return this.each((_i: number, e: HTMLElement) => {
+                api.exec(e, method, args);
+            });
+        };
+        jquery.alphaTab = {
+            restore: JQueryAlphaTab.restore
+        };
+        jquery.fn.alphaTab.fn = api;
+    }
+}
+
+/** @target web */
+Environment.mainThreadInitializers.push(registerJQueryPlugin);

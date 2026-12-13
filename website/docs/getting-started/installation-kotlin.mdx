@@ -175,8 +175,8 @@ The Android library bundles the Bravura font and the default SoundFont and initi
 The Compose control is the default for new apps. The app applies the Kotlin Compose compiler plugin, like any Compose app. `rememberAlphaTabState()` creates the engine and keeps it across rotations, `AlphaTab` displays it:
 
 ```kotlin
+import alphaTab.AlphaTabSource
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
 import alphaTab.compose.rememberAlphaTabState
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -192,7 +192,7 @@ class MainActivity : ComponentActivity() {
             AlphaTab(
                 state = state,
                 modifier = Modifier.fillMaxSize(),
-                source = AlphaTabSource.Asset("scores/song.gp"),
+                source = AlphaTabSource.asset("scores/song.gp"),
             )
         }
     }

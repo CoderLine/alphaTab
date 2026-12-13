@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using AlphaTab.Model;
+using AlphaTab.Platform.Hosted;
 using AlphaTab.Synth;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WpfControl = AlphaTab.Wpf.AlphaTab;
@@ -29,7 +30,6 @@ public class WpfControlTests
         }
 
         Ui.PumpWpfFor(50);
-        Ui.ResetDpi();
     }
 
     private Window Show(UIElement content, int width = 900, int height = 600, bool onScreen = false)
@@ -59,7 +59,7 @@ public class WpfControlTests
         return new WpfControl
         {
             Background = Brushes.White,
-            Source = new AlphaTabSource.Tex(tex)
+            Source = AlphaTabSource.Tex(tex)
         };
     }
 
@@ -76,11 +76,11 @@ public class WpfControlTests
             return "no engine";
         }
 
-        var surface = ((WpfUiFacade)api.UiFacade).Surface;
+        var surface = api.Surface;
         var model = surface.RenderSurface;
         var port = control.Port;
-        return $"loaded={control.IsLoaded} attached={surface.IsAttached} ours={ReferenceEquals(surface.Port, port)} " +
-               $"placeholders={model.PlaceholderCount} rendered={model.RenderedResultIds.Count} " +
+        return $"loaded={control.IsLoaded} attached={surface.IsAttached} ours={control.IsShowingApi} " +
+               $"placeholders={model.Count} rendered={model.RenderedResultIds().Count} " +
                $"content={model.ContentWidth}x{model.ContentHeight} " +
                $"viewport={port?.ViewportWidth}x{port?.ViewportHeight} scroll={port?.ScrollX},{port?.ScrollY} " +
                $"contentOrigin={port?.ContentLeft},{port?.ContentTop} images={control.SurfacePartElement?.Images.Count}";
@@ -118,12 +118,16 @@ public class WpfControlTests
         return new Pixels(data, bitmap.PixelWidth, bitmap.PixelHeight);
     }
 
-    /// <summary>The rectangle of a content rect within the captured control, in pixels of the capture.</summary>
-    private static Int32Rect InControl(WpfControl control, Platform.CSharp.ContentRect rect, double scale)
+    /// <summary>
+    /// The rectangle of a content rect (device independent pixels) within the captured control, in pixels of the
+    /// capture.
+    /// </summary>
+    private static Int32Rect InControl(WpfControl control, Rendering.Utils.Bounds rect)
     {
+        var scale = VisualTreeHelper.GetDpi(control).DpiScaleX;
         var origin = control.SurfacePartElement!.TranslatePoint(new Point(), control);
-        return new Int32Rect((int)(origin.X * scale + rect.Left), (int)(origin.Y * scale + rect.Top),
-            (int)rect.Width, (int)rect.Height);
+        return new Int32Rect((int)((origin.X + rect.X) * scale), (int)((origin.Y + rect.Y) * scale),
+            (int)(rect.W * scale), (int)(rect.H * scale));
     }
 
     [STATestMethod]
@@ -144,12 +148,12 @@ public class WpfControlTests
             "selection and cursors");
         Ui.PumpWpfFor(100);
 
-        var surface = ((WpfUiFacade)api.UiFacade).Surface;
-        var bar = surface.Cursors.BarCursor!.Value;
-        var selection = surface.Cursors.Selection[0];
+        var surface = api.Surface;
+        var bar = surface.Cursors.BarCursor!;
+        var selection = surface.Cursors.SelectionAt(0);
         var pixels = PixelsOf(Capture(control, "wpf-cursor-selection"));
-        var barRect = InControl(control, bar, control.Port!.Scale);
-        var selectionRect = InControl(control, selection, control.Port!.Scale);
+        var barRect = InControl(control, bar);
+        var selectionRect = InControl(control, selection);
 
         var barTinted = pixels.Count(barRect.X, barRect.Y, barRect.Width, barRect.Height, Pixels.IsBarCursorTint);
         var selectionTinted = pixels.Count(selectionRect.X, selectionRect.Y, selectionRect.Width,
@@ -174,13 +178,13 @@ public class WpfControlTests
         WaitForPartials(control);
         Ui.PumpWpfFor(200);
 
-        var model = ((WpfUiFacade)control.Api!.UiFacade).Surface.RenderSurface;
-        var placeholders = model.PlaceholderCount;
-        var before = model.RenderedResultIds.ToList();
+        var model = control.Api!.Surface.RenderSurface;
+        var placeholders = model.Count;
+        var before = model.RenderedResultIds().ToList();
         Assert.IsLessThan(placeholders, before.Count, "only visible partials are rendered");
 
         control.ScrollViewerPartElement!.ScrollToVerticalOffset(control.ScrollViewerPartElement.ScrollableHeight);
-        Ui.PumpWpf(() => model.RenderedResultIds.Except(before).Any(), "partials of the new viewport");
+        Ui.PumpWpf(() => model.RenderedResultIds().Except(before).Any(), "partials of the new viewport");
     }
 
     [STATestMethod]
@@ -205,16 +209,15 @@ public class WpfControlTests
         var control = CreateControl(TestScores.Tex);
         var window = Show(control);
         WaitForPartials(control);
-        var renders = 0;
-        control.Api!.RenderFinished.On(_ => renders++);
         var firstWidth = ((BitmapSource)control.SurfacePartElement!.Images[0]).PixelWidth;
 
+        // a pure scale change renders the images again, without a new layout
         VisualTreeHelper.SetRootDpi(window, new DpiScale(2, 2));
-        Ui.PumpWpf(() => renders > 0 && control.SurfacePartElement.Images.Count > 0 &&
+        Ui.PumpWpf(() => control.SurfacePartElement.Images.Count > 0 &&
                          ((BitmapSource)control.SurfacePartElement.Images[0]).PixelWidth > firstWidth * 1.5,
             "render at 2x");
-        Assert.AreEqual(2, Environment.HighDpiFactor);
-        Assert.AreEqual(2, control.Port!.Scale);
+        Assert.AreEqual(2, control.Api!.Surface.RenderScale);
+        Assert.AreEqual(1, control.Api.Surface.CoordinateScale, "positions stay device independent pixels");
     }
 
     [STATestMethod]
@@ -230,7 +233,7 @@ public class WpfControlTests
         var injectedApi = WpfControl.CreateApi(ControlDefaults.CreateSettings());
         try
         {
-            var injected = new WpfControl { Api = injectedApi, Source = new AlphaTabSource.Tex(TestScores.Tex) };
+            var injected = new WpfControl { Api = injectedApi, Source = AlphaTabSource.Tex(TestScores.Tex) };
             var injectedWindow = Show(injected);
             WaitForPartials(injected);
             Assert.IsFalse(injected.OwnsApi);
@@ -259,11 +262,11 @@ public class WpfControlTests
         {
             var loads = 0;
             api.ScoreLoaded.On(_ => loads++);
-            var first = new WpfControl { Api = api, Source = new AlphaTabSource.Tex(TestScores.Tex) };
+            var first = new WpfControl { Api = api, Source = AlphaTabSource.Tex(TestScores.Tex) };
             var firstWindow = Show(first);
             WaitForPartials(first);
 
-            var second = new WpfControl { Api = api, Source = new AlphaTabSource.Tex(TestScores.Tex) };
+            var second = new WpfControl { Api = api, Source = AlphaTabSource.Tex(TestScores.Tex) };
             Show(second);
             WaitForPartials(second);
             Ui.PumpWpfFor(100);
@@ -273,7 +276,7 @@ public class WpfControlTests
             firstWindow.Close();
             Ui.PumpWpfFor(200);
             Assert.IsGreaterThan(0, second.SurfacePartElement!.Images.Count);
-            Assert.IsTrue(((WpfUiFacade)api.UiFacade).Surface.IsAttached);
+            Assert.IsTrue(api.Surface.IsAttached);
             Assert.AreEqual(1, loads, "the score loaded once");
         }
         finally
@@ -312,7 +315,7 @@ public class WpfControlTests
                 var control = new WpfControl { Api = api };
                 var window = Show(control);
                 Ui.PumpWpfFor(100);
-                control.Source = new AlphaTabSource.Tex(TestScores.Tex);
+                control.Source = AlphaTabSource.Tex(TestScores.Tex);
                 WaitForPartials(control);
                 window.Close();
                 Ui.PumpWpfFor(50);
@@ -366,7 +369,7 @@ public class WpfControlTests
     public void BoundApiIsDisplayedAndNoOwnEngineIsCreated()
     {
         var viewModel = new EngineViewModel();
-        var control = new WpfControl { Source = new AlphaTabSource.Tex(TestScores.Tex) };
+        var control = new WpfControl { Source = AlphaTabSource.Tex(TestScores.Tex) };
         control.SetBinding(WpfControl.ApiProperty, new System.Windows.Data.Binding(nameof(EngineViewModel.Engine)) { Source = viewModel });
         Show(control);
         Ui.PumpWpfFor(100);
@@ -377,7 +380,7 @@ public class WpfControlTests
         {
             viewModel.Engine = api;
             Assert.AreSame(api, control.Api);
-            Assert.AreSame(((WpfUiFacade)api.UiFacade).State, control.State);
+            Assert.AreSame(api.State, control.State);
             WaitForPartials(control);
             Assert.IsFalse(control.OwnsApi);
         }
@@ -406,26 +409,26 @@ public class WpfControlTests
 
     [STATestMethod]
     [TestCategory(Category.Rendering)]
-    public void SvgEngineIsRejected()
+    public void SvgEngineReportsOneError()
     {
-        var settings = new Settings();
+        var settings = ControlDefaults.CreateSettings();
         settings.Core.Engine = "svg";
-        var error = Assert.ThrowsExactly<NotSupportedException>(() => WpfControl.CreateApi(settings));
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
-
-        var control = new WpfControl();
-        Assert.ThrowsExactly<NotSupportedException>(() =>
+        var api = WpfControl.CreateApi(settings);
+        try
         {
-            Show(control);
-            control.Settings = settings;
-        });
-
-        var errors = new List<Exception>();
-        control.Api!.Error.On(e => errors.Add(e));
-        control.Api.UpdateSettings(s => s.Core.Engine = "svg");
-        Ui.PumpWpfFor(50);
-        Assert.AreEqual(1, errors.Count);
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
+            var errors = new List<Exception>();
+            api.Error.On(e => errors.Add(e));
+            Show(new WpfControl { Api = api, Source = AlphaTabSource.Tex(TestScores.Tex) });
+            Ui.PumpWpf(() => errors.Count > 0, "the error of the SVG engine");
+            Ui.PumpWpfFor(200);
+            Assert.AreEqual(1, errors.Count);
+            StringAssert.Contains(errors[0].Message, "\"svg\"");
+            Assert.AreEqual(0, api.Surface.RenderSurface.RenderedResultIds().Count);
+        }
+        finally
+        {
+            api.Destroy();
+        }
     }
 
     [STATestMethod]

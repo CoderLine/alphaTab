@@ -4,7 +4,9 @@ using System.Threading.Tasks;
 using Android.Graphics;
 using AlphaTab.Importer;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using AlphaTab.Rendering;
+using AlphaTab.Rendering.Utils;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkiaImage = AlphaTab.Platform.Skia.AlphaSkiaBridge.AlphaSkiaImage;
 
@@ -41,14 +43,12 @@ public class RenderTests
     {
         var settings = ControlDefaults.CreateSettings();
         settings.Player.PlayerMode = PlayerMode.Disabled;
-        return new AlphaTabView { Settings = settings, Source = new AlphaTabSource.Tex(Ui.LongTex(bars)) };
+        return new AlphaTabView { Settings = settings, Source = AlphaTabSource.Tex(Ui.LongTex(bars)) };
     }
 
     private static int VisibleImages(AlphaTabApi api)
     {
-        var count = 0;
-        api.Surface.RenderSurface.ForEachVisibleImage((_, _) => count++);
-        return count;
+        return LifecycleTests.VisibleImages(api);
     }
 
     /// <summary>
@@ -63,10 +63,20 @@ public class RenderTests
         await Task.Delay(500);
     }
 
-    private static List<ContentRect> VisibleBounds(AlphaTabApi api)
+    /// <summary>The bounds of the placeholders showing the image of the current layout.</summary>
+    private static List<(double X, double Y, double W, double H)> VisibleBounds(AlphaTabApi api)
     {
-        var bounds = new List<ContentRect>();
-        api.Surface.RenderSurface.ForEachVisibleImage((_, b) => bounds.Add(b));
+        var model = api.Surface.RenderSurface;
+        var bounds = new List<(double X, double Y, double W, double H)>();
+        for (var i = 0; i < model.Count; i++)
+        {
+            if (model.ImageAt(i) != null && !model.IsImageStale(i))
+            {
+                var b = model.BoundsInto(i, new Bounds());
+                bounds.Add((b.X, b.Y, b.W, b.H));
+            }
+        }
+
         return bounds;
     }
 
@@ -101,7 +111,7 @@ public class RenderTests
             var platformView = Ui.PlatformView(view);
             platformView.ScrollTo(0, platformView.Height);
         });
-        await Ui.WaitFor(() => api, () => VisibleBounds(api).Any(b => b.Top < Ui.PlatformView(view).ScrollY),
+        await Ui.WaitFor(() => api, () => VisibleBounds(api).Any(b => b.Y < Ui.PlatformView(view).ScrollY),
             "rendered partials above the viewport");
 
         var outside = await Ui.Run(() =>

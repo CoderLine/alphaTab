@@ -22,7 +22,7 @@ public class LoadTests
     [TestMethod]
     public async Task LoadsAnAppPackageFile()
     {
-        var score = await LoadInView(new AlphaTabSource.Asset("canon.gp5"));
+        var score = await LoadInView(AlphaTabSource.Asset("canon.gp5"));
         Assert.IsTrue(score.Tracks.Count > 1);
     }
 

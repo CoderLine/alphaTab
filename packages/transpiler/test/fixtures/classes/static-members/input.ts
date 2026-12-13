@@ -5,6 +5,7 @@
  *  - static method
  *  - accessing static property from a static method via ClassName.field
  *  - accessing static property from an instance method via ClassName.field
+ *  - internal static method (no JVM static bridge)
  *
  * @public
  */
@@ -18,6 +19,13 @@ export class Counter {
 
     public static getCount(): number {
         return Counter.count;
+    }
+
+    /**
+     * @internal
+     */
+    public static reset(): void {
+        Counter.count = 0;
     }
 
     public isAtMax(): boolean {

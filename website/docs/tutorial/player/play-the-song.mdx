@@ -414,7 +414,7 @@ The settings [`player.enableCursor`](/docs/reference/settings/player/enablecurso
 
 <Platform only="kotlin">
 
-When the app goes to the background, alphaTab pauses the playback (the parameter `pauseOnStop` of `AlphaTab`). A rotation does not pause it: the engine lives on in its `ViewModel`, so the song keeps playing while Android recreates the activity.
+When the app goes to the background, alphaTab pauses the playback (the parameter `pauseOnBackground` of `AlphaTab`). A rotation does not pause it: the engine lives on in its `ViewModel`, so the song keeps playing while Android recreates the activity.
 
 </Platform>
 
@@ -468,7 +468,7 @@ The play/pause and stop buttons sit at the start of the bottom bar. Tap a beat t
 <Platform only="kotlin">
 
 - No sound on the emulator: check that the emulator has audio output enabled and the media volume is up.
-- The playback stops when the app goes to the background: this is the default `pauseOnStop = true` of `AlphaTab`.
+- The playback stops when the app goes to the background: this is the default `pauseOnBackground = true` of `AlphaTab`.
 - The sound crackles: debug builds on the emulator are slow; try a release build or a device.
 
 
@@ -1076,11 +1076,14 @@ The view model, the sheet and the other drawables are unchanged from the previou
 ```kotlin title="MainActivity.kt"
 package net.alphatab.tutorial.android
 
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
 import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
-import alphaTab.compose.TrackSelection
+import alphaTab.compose.Saver
+import alphaTab.indexes
 import alphaTab.compose.rememberAlphaTabState
+import alphaTab.url
 import alphaTab.synth.PlayerState
 import android.content.Intent
 import android.os.Bundle
@@ -1157,7 +1160,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            source = AlphaTabSource.Uri(uri)
+            source = AlphaTabSource.url(uri)
             viewModel.selectTrack(0)
         }
     }
@@ -1226,7 +1229,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
                 state = alphaTab,
                 modifier = Modifier.fillMaxSize(),
                 source = source,
-                tracks = TrackSelection.Indexes(controls.selectedTrack)
+                trackSelection = TrackSelection.indexes(controls.selectedTrack)
             )
             if (isLoading) {
                 Box(

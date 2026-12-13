@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
 using AlphaTab.Synth;
 
 namespace AlphaTab.Avalonia.Test;
@@ -36,9 +37,7 @@ internal static class TestHelpers
 
     public static int VisibleImageCount(AlphaTabApi api)
     {
-        var count = 0;
-        api.Surface.RenderSurface.ForEachVisibleImage((_, _) => count++);
-        return count;
+        return api.Surface.RenderSurface.RenderedResultIds().Count;
     }
 
     public static void WaitForPartials(AlphaTabApi api, string what = "rendered partials")

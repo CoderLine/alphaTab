@@ -87,7 +87,7 @@ public class AlphaTabViewTests
     public void NoEngineWithoutHandler()
     {
         var view = View();
-        view.Source = new AlphaTabSource.Tex(Tex);
+        view.Source = AlphaTabSource.Tex(Tex);
         Assert.IsNull(view.Api);
         Assert.IsNull(view.State);
     }
@@ -238,12 +238,12 @@ public class AlphaTabViewTests
         api.ScoreLoaded.On(_ => loads++);
         var view = View();
         view.Api = api;
-        view.Source = new AlphaTabSource.Tex(Tex);
+        view.Source = AlphaTabSource.Tex(Tex);
         Assert.AreEqual(1, loads);
         Assert.AreEqual("Song", api.Score!.Title);
         CollectionAssert.AreEqual(new[] { 0 }, TrackIndexes(api));
 
-        view.Source = new AlphaTabSource.Tex(Tex);
+        view.Source = AlphaTabSource.Tex(Tex);
         Assert.AreEqual(1, loads, "an equal source does not reload");
 
         view.TrackSelection = TrackSelection.All;
@@ -267,7 +267,7 @@ public class AlphaTabViewTests
     public void SourceIsAppliedToTheOwnedEngine()
     {
         var view = View();
-        view.Source = new AlphaTabSource.Tex(Tex);
+        view.Source = AlphaTabSource.Tex(Tex);
         view.TrackSelection = TrackSelection.Indexes(1);
         Connect(view);
         var owned = Track(view.Api);
@@ -281,7 +281,7 @@ public class AlphaTabViewTests
         var api = Engine();
         var loads = 0;
         api.ScoreLoaded.On(_ => loads++);
-        var source = new AlphaTabSource.Tex(Tex);
+        var source = AlphaTabSource.Tex(Tex);
         var first = View();
         first.Api = api;
         first.Source = source;
@@ -299,32 +299,13 @@ public class AlphaTabViewTests
         api.ScoreLoaded.On(_ => loads++);
         for (var i = 0; i < 3; i++)
         {
-            var view = new AlphaTabView { Api = api, Source = new AlphaTabSource.Tex(Tex) };
+            var view = new AlphaTabView { Api = api, Source = AlphaTabSource.Tex(Tex) };
             Connect(view);
             view.Handler = null;
         }
 
         Assert.AreEqual(1, loads);
         Assert.AreEqual("Song", api.Score!.Title);
-    }
-
-    [TestMethod]
-    public void SvgEngineIsRejected()
-    {
-        var settings = TestSettings();
-        settings.Core.Engine = "svg";
-        var error = Assert.ThrowsExactly<NotSupportedException>(() => new AlphaTabApi(settings));
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, error.Message);
-
-        var view = View();
-        Assert.ThrowsExactly<NotSupportedException>(() => view.Settings = settings);
-
-        var api = Engine();
-        var errors = new List<Exception>();
-        api.Error.On(e => errors.Add(e));
-        api.UpdateSettings(s => s.Core.Engine = "svg");
-        Assert.AreEqual(1, errors.Count);
-        Assert.AreEqual(ControlDefaults.SvgEngineMessage, errors[0].Message);
     }
 
     [TestMethod]
@@ -355,11 +336,11 @@ public class AlphaTabViewTests
         var api = Engine();
         var view = View();
         view.Api = api;
-        view.Source = new AlphaTabSource.Tex(Tex);
+        view.Source = AlphaTabSource.Tex(Tex);
         Assert.AreEqual("Song – Band", SemanticProperties.GetDescription(view));
 
         SemanticProperties.SetDescription(view, "My song");
-        view.Source = new AlphaTabSource.Tex("\\title \"Other\" . 3.3");
+        view.Source = AlphaTabSource.Tex("\\title \"Other\" . 3.3");
         Assert.AreEqual("My song", SemanticProperties.GetDescription(view));
     }
 
@@ -393,7 +374,7 @@ public class AlphaTabViewTests
         var view = View();
         view.Api = api;
         Connect(view);
-        view.Source = new AlphaTabSource.Tex(Tex);
+        view.Source = AlphaTabSource.Tex(Tex);
         var clicks = new List<Model.Beat>();
         view.BeatClicked += (_, beat) => clicks.Add(beat);
         var beat = api.Score!.Tracks[0].Staves[0].Bars[0].Voices[0].Beats[0];

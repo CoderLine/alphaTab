@@ -16,7 +16,7 @@ public partial class AlphaTabViewHandler
 
     partial void BindPlatformView(AlphaTabAndroidView platformView, AlphaTabApi? api)
     {
-        platformView.Bind(api?.Surface, api?.Facade.Images as AndroidBitmapAdapter);
+        platformView.Bind(api?.Surface);
     }
 
     partial void ApplyCursorColors(IAlphaTabView view)

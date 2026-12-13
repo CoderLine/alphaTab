@@ -22,14 +22,12 @@ For non-UI backgrounds — services, background workers, or custom controls — 
 
 ## Settings
 
-Change settings through `api.updateSettings { … }`: it applies the changes and re-renders once.
+Change settings through `api.applySettings { … }`: it applies the changes and renders the loaded score once.
 
 ```kotlin
-import alphaTab.updateSettings
-
-alphaTabView.api.updateSettings {
-    display.layoutMode = LayoutMode.Page
-    display.scale = 1.2
+alphaTabView.api.applySettings {
+    it.display.layoutMode = LayoutMode.Page
+    it.display.scale = 1.2
 }
 ```
 
@@ -37,7 +35,7 @@ The parameterless `api.updateSettings()` only applies values already changed on 
 
 The common settings can also be set as XML attributes of the view (`alphaTab:layoutMode`, `alphaTab:scale`, `alphaTab:playerMode`, see [AlphaTabView on Android](/docs/features/extend/alphatabview-android#add-the-view-to-a-layout)).
 
-The view also exposes a `tracks` property. Assign it to change which tracks are rendered.
+The view also exposes `source` and `trackSelection` (and the 1.9 `tracks` property). Assign them to change what is loaded and which tracks are rendered, see [Source, tracks and state](/docs/features/extend/alphatabview-android#source-tracks-and-state).
 
 The [Settings reference](/docs/reference/settings) documents every option.
 

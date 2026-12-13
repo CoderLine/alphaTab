@@ -1,5 +1,5 @@
 /**
- * Tests for the players the browser UI facade creates for backing tracks and external
+ * Tests for the players the browser platform facade creates for backing tracks and external
  * media. Uses stubbed browser globals and worker hooks, so web-only.
  *
  * @target web
@@ -9,7 +9,8 @@ import { WebPlayerClock } from '@coderline/alphasynth/webaudio/WebPlayerClock';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
-import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
+import { BrowserPlatformFacade } from '@coderline/alphatab/platform/javascript/BrowserPlatformFacade';
+import { WebWorkerFactories } from '@coderline/alphatab/platform/javascript/WebWorkerFactories';
 import { Settings } from '@coderline/alphatab/Settings';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
@@ -17,11 +18,11 @@ import { TestPlatform } from 'test/TestPlatform';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The state of a {@link BrowserUiFacade} its player factories read.
+ * The state of a {@link BrowserPlatformFacade} its player factories read.
  */
 interface BrowserFacadeState {
     // biome-ignore lint/style/useNamingConvention: the private field of the facade
-    _api: { settings: Settings; player?: unknown; loadSoundFontFromUrl?: (url: string, append: boolean) => void };
+    _api: { settings: Settings; player?: unknown };
 }
 
 describe('BrowserExternalPlayerTests', () => {
@@ -29,9 +30,9 @@ describe('BrowserExternalPlayerTests', () => {
     let workers: number;
 
     beforeEach(() => {
-        previousCreateWorker = BrowserUiFacade.createAlphaSynthWebWorker;
+        previousCreateWorker = WebWorkerFactories.createAlphaSynthWebWorker;
         workers = 0;
-        BrowserUiFacade.createAlphaSynthWebWorker = () => {
+        WebWorkerFactories.createAlphaSynthWebWorker = () => {
             workers++;
             return {
                 addEventListener: () => {},
@@ -50,21 +51,21 @@ describe('BrowserExternalPlayerTests', () => {
     });
 
     afterEach(() => {
-        BrowserUiFacade.createAlphaSynthWebWorker = previousCreateWorker;
+        WebWorkerFactories.createAlphaSynthWebWorker = previousCreateWorker;
         vi.unstubAllGlobals();
     });
 
     /** A facade whose player factories run as in the browser, without a rendering container. */
-    function facade(settings: Settings = new Settings(), loads: string[] = []): BrowserUiFacade {
-        const state = Object.create(BrowserUiFacade.prototype) as BrowserFacadeState;
-        state._api = {
+    function facade(settings: Settings = new Settings(), loads: string[] = []): BrowserPlatformFacade {
+        const f = Object.create(BrowserPlatformFacade.prototype) as BrowserPlatformFacade;
+        (f as unknown as BrowserFacadeState)._api = {
             settings: settings,
-            player: {},
-            loadSoundFontFromUrl: (url: string, append: boolean) => {
-                loads.push(`${url}:${append}`);
-            }
+            player: {}
         };
-        return state as unknown as BrowserUiFacade;
+        f.loadSoundFontFromUrl = (url: string, append: boolean) => {
+            loads.push(`${url}:${append}`);
+        };
+        return f;
     }
 
     async function soundFontLoads(mode: PlayerMode, externalMedia: boolean): Promise<string[]> {

@@ -4,6 +4,7 @@ import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
 import { Canvas2dTextMeasurer } from '@coderline/alphatab/platform/javascript/Canvas2dTextMeasurer';
+import { RenderScaleCanvas } from '@coderline/alphatab/platform/RenderScaleCanvas';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -11,7 +12,7 @@ import type { Settings } from '@coderline/alphatab/Settings';
  * @target web
  * @internal
  */
-export class Html5Canvas implements ICanvas {
+export class Html5Canvas extends RenderScaleCanvas implements ICanvas {
     private readonly _measurer: Canvas2dTextMeasurer = Canvas2dTextMeasurer.create()!;
     private readonly _measured: MeasuredText = new MeasuredText(0, 0);
     private _canvas: HTMLCanvasElement | null = null;
@@ -40,17 +41,18 @@ export class Html5Canvas implements ICanvas {
         );
 
         const scale = this.settings.display.scale;
+        const renderScale = this.renderScale > 0 ? this.renderScale : Environment.highDpiFactor;
 
         this._canvas = document.createElement('canvas');
-        this._canvas.width = (width * Environment.highDpiFactor) | 0;
-        this._canvas.height = (height * Environment.highDpiFactor) | 0;
+        this._canvas.width = (width * renderScale) | 0;
+        this._canvas.height = (height * renderScale) | 0;
         this._canvas.style.width = `${width}px`;
         this._canvas.style.height = `${height}px`;
         this._context = this._canvas.getContext('2d')!;
         this._context.textBaseline = 'hanging';
         // kerns like the measuring context of Canvas2dTextMeasurer.createContext
         this._context.fontKerning = 'normal';
-        this._context.scale(Environment.highDpiFactor * scale, Environment.highDpiFactor * scale);
+        this._context.scale(renderScale * scale, renderScale * scale);
         this._context.lineWidth = this._lineWidth;
     }
 

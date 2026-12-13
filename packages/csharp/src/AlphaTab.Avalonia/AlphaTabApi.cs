@@ -1,12 +1,13 @@
 using System;
 using AlphaTab.AlphaSynth.Platform;
 using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Shim;
 
 namespace AlphaTab.Avalonia;
 
 /// <summary>
 /// The alphaTab engine for Avalonia without a view of its own: it loads, lays out, renders and plays
-/// scores, and an <see cref="AlphaTabView"/> displays it through <see cref="Surface"/>.
+/// scores, and an <see cref="AlphaTabView"/> displays it.
 /// </summary>
 /// <remarks>
 /// The engine outlives its views. Keep it where state survives navigation, typically a view model,
@@ -22,10 +23,8 @@ namespace AlphaTab.Avalonia;
 /// <since>1.10.0</since>
 public sealed class AlphaTabApi : AlphaTabApiBase<Settings>
 {
-    private readonly AvaloniaUiFacade _facade;
-
     /// <summary>Creates an engine with <paramref name="settings"/>, used as given.</summary>
-    public AlphaTabApi(Settings settings) : this(new AvaloniaUiFacade(null), settings)
+    public AlphaTabApi(Settings settings) : this(new AvaloniaPlatformFacade(null), settings)
     {
     }
 
@@ -36,20 +35,18 @@ public sealed class AlphaTabApi : AlphaTabApiBase<Settings>
     /// and is called on the UI thread once per player.
     /// </summary>
     public AlphaTabApi(Settings settings, Func<SpscAudioSink, int, ISynthAudioDevice?> openAudioDevice)
-        : this(new AvaloniaUiFacade(openAudioDevice), settings)
+        : this(new AvaloniaPlatformFacade(openAudioDevice), settings)
     {
     }
 
-    private AlphaTabApi(AvaloniaUiFacade facade, Settings settings) : base(facade, settings)
+    private AlphaTabApi(AvaloniaPlatformFacade platform, Settings settings)
+        : base(new PlatformBinding<Settings>(platform, s => s), settings)
     {
-        _facade = facade;
+        PlatformFacade = platform;
     }
-
-    /// <summary>The models and the host attachment of the engine, used by the views displaying it.</summary>
-    public AlphaTabSurface Surface => _facade.Surface;
 
     /// <summary>The observable state of the engine, for data binding.</summary>
-    public AlphaTabState State => _facade.State;
+    public new AlphaTabState State => base.State;
 
-    internal AvaloniaUiFacade Facade => _facade;
+    internal AvaloniaPlatformFacade PlatformFacade { get; }
 }

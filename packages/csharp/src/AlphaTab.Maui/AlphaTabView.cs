@@ -35,6 +35,11 @@ namespace AlphaTab.Maui;
 /// <since>1.10.0</since>
 public class AlphaTabView : View, IAlphaTabView
 {
+    private static Color ColorOf(Model.Color color)
+    {
+        return Color.FromRgba((int)color.R, (int)color.G, (int)color.B, (int)color.A);
+    }
+
     /// <summary>The bindable property of <see cref="Source"/>.</summary>
     public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source),
         typeof(AlphaTabSource), typeof(AlphaTabView), null,
@@ -55,21 +60,20 @@ public class AlphaTabView : View, IAlphaTabView
     public static readonly BindableProperty SettingsProperty = BindableProperty.Create(nameof(Settings),
         typeof(Settings), typeof(AlphaTabView),
         validateValue: (_, v) => v != null,
-        propertyChanging: (_, _, n) => ControlDefaults.RejectUnsupportedEngine((Settings)n),
         propertyChanged: (b, _, n) => ((AlphaTabView)b).OnSettingsChanged((Settings)n),
         defaultValueCreator: _ => ControlDefaults.CreateSettings());
 
     /// <summary>The bindable property of <see cref="BarCursorColor"/>.</summary>
     public static readonly BindableProperty BarCursorColorProperty = BindableProperty.Create(
-        nameof(BarCursorColor), typeof(Color), typeof(AlphaTabView), Color.FromRgba(255, 242, 0, 64));
+        nameof(BarCursorColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.BarCursorColor));
 
     /// <summary>The bindable property of <see cref="BeatCursorColor"/>.</summary>
     public static readonly BindableProperty BeatCursorColorProperty = BindableProperty.Create(
-        nameof(BeatCursorColor), typeof(Color), typeof(AlphaTabView), Color.FromRgba(64, 64, 255, 191));
+        nameof(BeatCursorColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.BeatCursorColor));
 
     /// <summary>The bindable property of <see cref="SelectionColor"/>.</summary>
     public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(
-        nameof(SelectionColor), typeof(Color), typeof(AlphaTabView), Color.FromRgba(64, 64, 255, 25));
+        nameof(SelectionColor), typeof(Color), typeof(AlphaTabView), ColorOf(ControlDefaults.SelectionColor));
 
     /// <summary>The bindable property of <see cref="PauseOnBackground"/>.</summary>
     public static readonly BindableProperty PauseOnBackgroundProperty = BindableProperty.Create(
@@ -124,7 +128,7 @@ public class AlphaTabView : View, IAlphaTabView
     /// <summary>
     /// The settings of the engine the view creates, by default <see cref="ControlDefaults.CreateSettings"/>.
     /// Assigning new settings applies them to the displayed engine and renders the score again; to change
-    /// single settings use <see cref="AlphaTabApiExtensions.UpdateSettings{TSettings}"/> on the engine.
+    /// single settings use <see cref="AlphaTabApiBase{TSettings}.ApplySettings"/> on the engine.
     /// </summary>
     public Settings Settings
     {
@@ -285,7 +289,7 @@ public class AlphaTabView : View, IAlphaTabView
 
     private void ApplySource()
     {
-        Api?.Facade.ApplySource(Source, TrackSelection);
+        Api?.Sources.Apply(Source, TrackSelection);
     }
 
     private void ApplyHandleAudioFocus()

@@ -107,11 +107,8 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
             return;
         }
         args.reuseViewport = this._reuseViewPort;
+        args.renderSessionId = this.renderer.renderSessionId;
         (this.renderer.partialLayoutFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(args);
-    }
-
-    public get supportsResize(): boolean {
-        return true;
     }
 
     public get firstBarX(): number {

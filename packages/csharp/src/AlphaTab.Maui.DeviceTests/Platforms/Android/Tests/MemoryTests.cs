@@ -33,7 +33,7 @@ public class MemoryTests
             settings.Player.PlayerMode = PlayerMode.Disabled;
             return new AlphaTabApi(settings);
         });
-        var source = new AlphaTabSource.Tex(Ui.LongTex(64));
+        var source = AlphaTabSource.Tex(Ui.LongTex(64));
         try
         {
             var loads = 0;
@@ -51,7 +51,6 @@ public class MemoryTests
                 Assert.IsFalse(api.IsDestroyed);
                 Assert.IsFalse(api.Surface.IsAttached);
                 Assert.AreEqual(0, LifecycleTests.VisibleImages(api));
-                Assert.AreEqual(0, ((AndroidBitmapAdapter)api.Facade.Images).PooledCount);
                 Assert.AreEqual(1, loads, "the engine keeps its score across the pages");
             });
             Ui.Report(

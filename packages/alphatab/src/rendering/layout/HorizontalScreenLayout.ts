@@ -43,10 +43,6 @@ export class HorizontalScreenLayout extends ScoreLayout {
         return false;
     }
 
-    public get supportsResize(): boolean {
-        return false;
-    }
-
     public get firstBarX(): number {
         let x = this.pagePadding![0];
         if (this._system) {
@@ -238,8 +234,8 @@ export class HorizontalScreenLayout extends ScoreLayout {
     private _alignRenderers(): void {
         this.width = 0;
         const system = this._system!;
-        // `_scaleBars` already ran. supportsResize=false ⇒ fresh
-        // StaffSystem per render, so no shared-layout-data reset is needed.
+        // `_scaleBars` already ran. A resize never lays this layout out again, so every render has a fresh
+        // StaffSystem and no shared layout data needs a reset.
         for (const s of system.allStaves) {
             let w = 0;
             for (const renderer of s.barRenderers) {

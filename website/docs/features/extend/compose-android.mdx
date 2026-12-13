@@ -36,9 +36,10 @@ dependencies {
 ## Show a score
 
 ```kotlin
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
-import alphaTab.compose.TrackSelection
+import alphaTab.indexes
 import alphaTab.compose.rememberAlphaTabState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -50,27 +51,32 @@ fun ScoreScreen() {
     AlphaTab(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        source = AlphaTabSource.Asset("scores/song.gp"),
-        tracks = TrackSelection.Indexes(0, 1),
+        source = AlphaTabSource.asset("scores/song.gp"),
+        trackSelection = TrackSelection.indexes(0, 1),
     )
 }
 ```
 
-`source` and `tracks` are reactive, like the props of the React provider:
+`source` and `trackSelection` are reactive, like the props of the React provider:
 
-* a new `source` loads it; passing an equal source again does nothing, also after a rotation;
-* a change of `tracks` alone re-renders the displayed score with the new tracks, also a score the app loaded through `state.api`;
-* `null` keeps the displayed score and the source passed last: an `AlphaTab` composed again for a state, which passes `null` until the app has its source again (e.g. from a flow collected with an initial `null`), loads nothing when that source arrives.
+* a new `source` loads it; passing an equal source again does nothing while the score it loaded is displayed, also after a rotation;
+* after the app displayed another score through `state.api`, the next time `AlphaTab` applies its `source` (because `source` or `trackSelection` changed) it loads that source again;
+* a change of `trackSelection` alone re-renders the displayed score with the new tracks;
+* `null` keeps the displayed score, also one the app loaded through `state.api`, and only applies `trackSelection`.
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.Uri(uri)` | A `content:` URI (e.g. from `ActivityResultContracts.OpenDocument`), `file:`, `android.resource:` or `http(s):` (needs the `INTERNET` permission). Read and parsed off the main thread. |
-| `AlphaTabSource.Asset(path)` | A file in the app's assets. Read and parsed off the main thread. |
-| `AlphaTabSource.Bytes(bytes)` | The content of a file in any format alphaTab reads; equal when the bytes are equal. Parsed off the main thread. |
-| `AlphaTabSource.Score(score)` | A `Score` the app loaded or built itself, compared by identity. |
-| `AlphaTabSource.Tex(tex)` | alphaTex, parsed on the main thread. |
+| `AlphaTabSource.url(uri)` | A `content:` URI (e.g. from `ActivityResultContracts.OpenDocument`), `file:`, `android.resource:` or `http(s):` (needs the `INTERNET` permission). Read and parsed off the main thread. |
+| `AlphaTabSource.url(url)` | The same for a URI string. |
+| `AlphaTabSource.asset(path)` | A file in the app's assets. Read and parsed off the main thread. |
+| `AlphaTabSource.bytes(data)` | The content of a file in any format alphaTab reads, a `ByteArray` or `Uint8Array`; equal when the bytes are equal. Parsed off the main thread. |
+| `AlphaTabSource.open { stream }` | The content of the `InputStream` the lambda opens, e.g. `context.resources.openRawResource(R.raw.song)`. The lambda runs and the stream is read off the main thread; the stream is closed afterwards. Compared by the identity of the lambda. |
+| `AlphaTabSource.score(score)` | A `Score` the app loaded or built itself, compared by identity. |
+| `AlphaTabSource.tex(tex)` | alphaTex, parsed on the main thread. |
 
-`TrackSelection.First` (the default), `TrackSelection.All` and `TrackSelection.Indexes(…)` select the tracks.
+`AlphaTabSource` and `TrackSelection` are the types of the `alphaTab` package. `url` for an `android.net.Uri`, `open`, `bytes` for a `ByteArray`, the `indexes` overloads for `Int` values and `tracks` for any `Iterable` of tracks are extensions in the `alphaTab` package of the Android library, shared with the `AlphaTabView`; `Saver` is an extension in `alphaTab.compose`. Sources are compared by value (`isSameAs`).
+
+`TrackSelection.first` (the default), `TrackSelection.all`, `TrackSelection.indexes(…)` and `TrackSelection.tracks(…)` select the tracks.
 
 ## Settings
 
@@ -83,7 +89,7 @@ val state = rememberAlphaTabState {
 }
 ```
 
-Later changes go through `state.updateSettings { … }`, which applies them and renders once:
+Later changes go through `state.updateSettings { … }`, which applies them and renders the loaded score once:
 
 ```kotlin
 Button(onClick = { state.updateSettings { display.scale += 0.1 } }) { Text("Zoom in") }
@@ -98,12 +104,16 @@ val score by state.score.collectAsStateWithLifecycle()
 val playerState by state.playerState.collectAsStateWithLifecycle()
 val isReady by state.isReadyForPlayback.collectAsStateWithLifecycle()
 val position by state.position.collectAsStateWithLifecycle()
+val isRendering by state.isRendering.collectAsStateWithLifecycle()
 val error by state.error.collectAsStateWithLifecycle()
 
 Button(enabled = isReady, onClick = { state.playPause() }) {
     Text(if (playerState == PlayerState.Playing) "Pause" else "Play")
 }
-Text(position?.let { "${it.currentTime / 1000} / ${it.endTime / 1000} s" } ?: "")
+Text("${position.currentTime / 1000} / ${position.endTime / 1000} s")
+if (isRendering) {
+    LinearProgressIndicator()
+}
 ```
 
 | Member | Meaning |
@@ -111,7 +121,10 @@ Text(position?.let { "${it.currentTime / 1000} / ${it.endTime / 1000} s" } ?: ""
 | `score` | The loaded score, `null` before the first load. |
 | `playerState` | Playing or paused. |
 | `isReadyForPlayback` | The SoundFont and the song are loaded, so `play()` starts playback. |
-| `position` | The latest playback position. It updates many times per second while playing; values between two reads are dropped. |
+| `tracks` | The rendered tracks, empty before the first render. It changes when a render of other tracks starts, not on a resize. |
+| `isRendering` | `true` from the start of a render until all its parts are drawn. |
+| `position` | The latest playback position, never `null`: the start before the first song, and the start of a song with its end time once it is loaded. It updates many times per second while playing; values between two reads are dropped. |
+| `playbackRange` | The range of the song the player is limited to, `null` for the whole song. |
 | `error` | The latest error of loading, rendering or playback; `null` again after a score loads. |
 | `play()`, `pause()`, `playPause()`, `stop()` | Playback control. |
 | `api` | The full engine API, `alphaTab.AlphaTabApi`: `tickPosition`, `isLooping`, `playbackRange`, `playbackSpeed`, `changeTrackMute`, every event, … |
@@ -122,16 +135,16 @@ For events without a flow on the state, `asFlow()` turns any event of `state.api
 
 `rememberAlphaTabState` keeps the engine in a `ViewModel` of the nearest `ViewModelStoreOwner`: the activity, a fragment or a navigation destination. A rotation keeps the loaded score, the layout, the player with its position, loop and selection, and the scroll position, and playback continues. The engine is destroyed when that owner is cleared, for example when the user leaves the navigation destination. Pass a `key` to keep several states in the same owner apart; without a key, the position of the call in the composition identifies the state, as for `rememberSaveable`.
 
-The scroll position, the playback position, the playback range, looping and the speed are also saved like `rememberSaveable` state. After the process was killed in the background, a new engine gets them back once the score is loaded again. The score itself is not saved: keep the source in saveable state of the app, `AlphaTabSource.Saver` saves `Uri`, `Asset` and `Tex` sources. For a `content:` URI from the document picker, take the persistable read permission so the file can be read again after a process death:
+The scroll position, the playback position, the playback range, looping and the speed are also saved like `rememberSaveable` state. After the process was killed in the background, a new engine gets them back once the score is loaded again. The score itself is not saved: keep the source in saveable state of the app, `AlphaTabSource.Saver` saves URI, asset and alphaTex sources. For a `content:` URI from the document picker, take the persistable read permission so the file can be read again after a process death:
 
 ```kotlin
 var source by rememberSaveable(stateSaver = AlphaTabSource.Saver) {
-    mutableStateOf<AlphaTabSource?>(AlphaTabSource.Asset("scores/song.gp"))
+    mutableStateOf<AlphaTabSource?>(AlphaTabSource.asset("scores/song.gp"))
 }
 val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) {
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        source = AlphaTabSource.Uri(uri)
+        source = AlphaTabSource.url(uri)
     }
 }
 ```
@@ -140,7 +153,7 @@ Playback never resumes on its own after a process death. Show a state in one `Al
 
 ## Playback in the background and audio focus
 
-With `pauseOnStop = true` (the default), playback pauses when the app goes to the background, but not on a rotation. While playing, the engine holds the audio focus. It pauses when another app takes the focus and when the headphones are unplugged. Apps that manage the focus themselves, for example through a `MediaSession` for background playback, turn this off with `state.api.handleAudioFocus = false` and pass `pauseOnStop = false`.
+With `pauseOnBackground = true` (the default), playback pauses when the app goes to the background, but not on a rotation. While playing, the engine holds the audio focus. It pauses when another app takes the focus and when the headphones are unplugged. Apps that manage the focus themselves, for example through a `MediaSession` for background playback, turn this off with `state.api.handleAudioFocus = false` and pass `pauseOnBackground = false`.
 
 ## Scrolling, gestures and colors
 

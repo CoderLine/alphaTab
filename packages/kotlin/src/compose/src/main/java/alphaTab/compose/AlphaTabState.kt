@@ -1,35 +1,29 @@
 package alphaTab.compose
 
 import alphaTab.AlphaTabApi
-import alphaTab.PlayerMode
+import alphaTab.AlphaTabStateProperty
+import alphaTab.ControlDefaults
+import alphaTab.PlaybackRestore
 import alphaTab.Settings
-import alphaTab.asFlow
 import alphaTab.model.Score
+import alphaTab.model.Track
 import alphaTab.synth.PlaybackRange
 import alphaTab.synth.PlayerState
 import alphaTab.synth.PositionChangedEventArgs
-import alphaTab.updateSettings
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.currentCompositeKeyHashCode
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The engine of an [AlphaTab] and the state it displays, created with [rememberAlphaTabState].
@@ -41,88 +35,81 @@ import kotlinx.coroutines.flow.stateIn
  *
  * The flows are read on the main thread and reflect the events of [api]. Everything not covered
  * here is available on [api], which has the full alphaTab API (`api.tickPosition`,
- * `api.isLooping`, `api.playbackRange`, `api.changeTrackMute(…)`, all events …).
+ * `api.isLooping`, `api.changeTrackMute(…)`, all events …).
  * @since 1.10.0
  */
 @Stable
 public class AlphaTabState internal constructor(
     /** The engine: loads, lays out, renders and plays the score. */
-    public val api: AlphaTabApi,
-    scope: CoroutineScope
+    public val api: AlphaTabApi
 ) {
+    private val _values: alphaTab.AlphaTabState = api.state
+    private val _score = MutableStateFlow(_values.score)
+    private val _playerState = MutableStateFlow(_values.playerState)
+    private val _isReadyForPlayback = MutableStateFlow(_values.isReadyForPlayback)
+    private val _position = MutableStateFlow(_values.position)
+    private val _playbackRange = MutableStateFlow(_values.playbackRange)
+    private val _tracks = MutableStateFlow(_values.tracks.toList())
+    private val _isRendering = MutableStateFlow(_values.isRendering)
+    private val _error = MutableStateFlow(_values.error)
+
     /** The loaded score, `null` before the first load. */
-    public val score: StateFlow<Score?> =
-        api.scoreLoaded.asFlow().stateIn(scope, SharingStarted.Eagerly, api.score)
+    public val score: StateFlow<Score?> = _score.asStateFlow()
 
     /** Whether the player plays or is paused. */
-    public val playerState: StateFlow<PlayerState> =
-        api.playerStateChanged.asFlow().map { it.state }
-            .stateIn(scope, SharingStarted.Eagerly, api.playerState)
+    public val playerState: StateFlow<PlayerState> = _playerState.asStateFlow()
 
     /** Whether the sound font and the song are loaded, so [play] starts playback. */
-    public val isReadyForPlayback: StateFlow<Boolean> =
-        merge(
-            api.midiLoad.asFlow(),
-            api.midiLoaded.asFlow(),
-            api.soundFontLoaded.asFlow(),
-            api.playerReady.asFlow()
-        ).map { api.isReadyForPlayback }
-            .stateIn(scope, SharingStarted.Eagerly, api.isReadyForPlayback)
+    public val isReadyForPlayback: StateFlow<Boolean> = _isReadyForPlayback.asStateFlow()
 
     /**
-     * The latest playback position, `null` before the player reported one. It updates many times
-     * per second while playing; values in between two reads are dropped.
+     * The latest playback position the player reported, the start of the song after it is loaded.
+     * It updates many times per second while playing; values in between two reads are dropped.
      */
-    public val position: StateFlow<PositionChangedEventArgs?> =
-        api.playerPositionChanged.asFlow()
-            .stateIn(scope, SharingStarted.Eagerly, null)
+    public val position: StateFlow<PositionChangedEventArgs> = _position.asStateFlow()
+
+    /** The playback range, `null` while the whole song plays. */
+    public val playbackRange: StateFlow<PlaybackRange?> = _playbackRange.asStateFlow()
+
+    /** The rendered tracks, empty before the first render. */
+    public val tracks: StateFlow<List<Track>> = _tracks.asStateFlow()
+
+    /** Whether a render of the score is running. */
+    public val isRendering: StateFlow<Boolean> = _isRendering.asStateFlow()
 
     /** The latest error of loading, rendering or playback; `null` again after a score loads. */
-    public val error: StateFlow<Throwable?> =
-        merge(
-            api.error.asFlow(),
-            api.scoreLoaded.asFlow().map { null }
-        ).stateIn(scope, SharingStarted.Eagerly, null)
+    public val error: StateFlow<Throwable?> = _error.asStateFlow()
 
     internal val scroller: AlphaTabScroller = AlphaTabScroller()
-    internal val sources: SourceApplier = SourceApplier()
-
-    /** Changes whenever the rendered partials change; read by the drawing of the host. */
-    internal var contentVersion by mutableIntStateOf(0)
-        private set
-
-    /** Changes whenever the cursors or the selection change; read by the drawing of the host. */
-    internal var cursorVersion by mutableIntStateOf(0)
-        private set
 
     private var _isComposed = false
     private var _restored: AlphaTabViewState? = null
-    private var _pendingPlayback: AlphaTabViewState? = null
 
     init {
-        val surface = api.surface
-        surface.renderSurface.addChangeListener {
-            scroller.setContentSize(surface.renderSurface.contentWidth, surface.renderSurface.contentHeight)
-            contentVersion++
-        }
-        surface.cursors.addChangeListener {
-            cursorVersion++
-        }
-        api.midiLoaded.on {
-            applyPendingPlayback()
+        _values.changed.on { property ->
+            when (property) {
+                AlphaTabStateProperty.Score -> _score.value = _values.score
+                AlphaTabStateProperty.PlayerState -> _playerState.value = _values.playerState
+                AlphaTabStateProperty.IsReadyForPlayback -> _isReadyForPlayback.value = _values.isReadyForPlayback
+                AlphaTabStateProperty.Position -> _position.value = _values.position
+                AlphaTabStateProperty.PlaybackRange -> _playbackRange.value = _values.playbackRange
+                AlphaTabStateProperty.Tracks -> _tracks.value = _values.tracks.toList()
+                AlphaTabStateProperty.IsRendering -> _isRendering.value = _values.isRendering
+                AlphaTabStateProperty.Error -> _error.value = _values.error
+            }
         }
     }
 
     /**
      * Changes the settings and applies them: runs [block] on the settings of [api], then updates
-     * the engine and re-renders the score once.
+     * the engine and renders the loaded score once.
      *
      * ```kotlin
      * state.updateSettings { display.scale = 1.2 }
      * ```
      */
     public fun updateSettings(block: Settings.() -> Unit) {
-        api.updateSettings(block)
+        api.applySettings { it.block() }
     }
 
     /** Starts playback, if [isReadyForPlayback]. */
@@ -153,24 +140,12 @@ public class AlphaTabState internal constructor(
         _isComposed = true
         val saved = _restored ?: return
         _restored = null
-        api.isLooping = saved.isLooping
-        api.playbackSpeed = saved.playbackSpeed
         scroller.restoreScroll(saved.scrollX, saved.scrollY)
-        _pendingPlayback = saved
+        saved.playback().applyTo(api)
     }
 
-    internal fun captureViewState(): AlphaTabViewState {
-        val range = api.playbackRange
-        return AlphaTabViewState(
-            scrollX = scroller.scrollX,
-            scrollY = scroller.scrollY,
-            tickPosition = api.tickPosition,
-            rangeStartTick = range?.startTick ?: -1.0,
-            rangeEndTick = range?.endTick ?: -1.0,
-            isLooping = api.isLooping,
-            playbackSpeed = api.playbackSpeed
-        )
-    }
+    internal fun captureViewState(): AlphaTabViewState =
+        AlphaTabViewState.of(scroller.scrollX.toInt(), scroller.scrollY.toInt(), PlaybackRestore.capture(api))
 
     /**
      * Records a state saved before a process death, applied after the composition. A state which
@@ -182,37 +157,12 @@ public class AlphaTabState internal constructor(
             _restored = saved
         }
     }
-
-    private fun applyPendingPlayback() {
-        val saved = _pendingPlayback ?: return
-        _pendingPlayback = null
-        if (saved.rangeStartTick >= 0) {
-            api.playbackRange = PlaybackRange().apply {
-                startTick = saved.rangeStartTick
-                endTick = saved.rangeEndTick
-            }
-        }
-        api.tickPosition = saved.tickPosition
-    }
-
-    internal companion object {
-        /** The settings of a new engine: player, cursors, seek by tap and range selection enabled. */
-        fun createSettings(configure: Settings.() -> Unit): Settings = Settings().apply {
-            player.playerMode = PlayerMode.EnabledAutomatic
-            player.enableCursor = true
-            player.enableSeekToClick = true
-            player.enablePlaybackRangeSelection = true
-            player.resetPlaybackRangeOnClick = true
-            configure()
-        }
-    }
 }
 
 /** Keeps an [AlphaTabState] across configuration changes and destroys its engine when cleared. */
 internal class AlphaTabStateHolder(context: Context, configureSettings: Settings.() -> Unit) : ViewModel() {
     val state: AlphaTabState = AlphaTabState(
-        AlphaTabApi(context, AlphaTabState.createSettings(configureSettings)),
-        viewModelScope
+        AlphaTabApi(context, ControlDefaults.createSettings().apply(configureSettings))
     )
 
     override fun onCleared() {
@@ -228,7 +178,7 @@ internal class AlphaTabStateHolder(context: Context, configureSettings: Settings
  * the engine when it is cleared. Its view state (scroll offsets, playback position, playback
  * range, looping and speed) is saved like `rememberSaveable` state and restored after a process
  * death once the score is loaded again; playback never resumes on its own. The score itself is
- * not saved: keep the source in saveable state of the app (see [AlphaTabSource.Saver]).
+ * not saved: keep the source in saveable state of the app (see `AlphaTabSource.Saver`).
  *
  * New engines start with the player enabled (`PlayerMode.EnabledAutomatic`), playback cursors,
  * seek by tap and playback range selection by long press; [configureSettings] changes these and

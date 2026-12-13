@@ -1,5 +1,5 @@
-import type { FontSizeDefinition } from '@coderline/alphatab/platform/_barrel';
 import type { WorkerFontFace } from '@coderline/alphatab/platform/javascript/WebFontCollector';
+import type { FontSizeDefinition } from '@coderline/alphatab/platform/svg/FontSizes';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 
@@ -11,12 +11,13 @@ export type IAlphaTabWorkerMessage =
     // main -> worker
     // settings: Map trees, plain-object trees (PlainObjectWriter) on web
     // score: a Map tree, on web a MessagePack Uint8Array (WorkerScoreEncoding) sent in the transfer list
-    | { cmd: 'alphaTab.initialize'; settings: unknown }
+    | { cmd: 'alphaTab.initialize'; settings: unknown; renderScale: number }
     | { cmd: 'alphaTab.updateSettings'; settings: unknown }
     | { cmd: 'alphaTab.render'; renderHints: RenderHints | undefined }
     | { cmd: 'alphaTab.resizeRender' }
     | { cmd: 'alphaTab.renderResult'; resultId: string }
     | { cmd: 'alphaTab.setWidth'; width: number }
+    | { cmd: 'alphaTab.setRenderScale'; renderScale: number }
     | {
           cmd: 'alphaTab.renderScore';
           scoreId: number;

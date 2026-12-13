@@ -4,6 +4,7 @@ import { Color } from '@coderline/alphatab/model/Color';
 import { Font, FontStyle, FontWeight } from '@coderline/alphatab/model/Font';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type ICanvas, MeasuredText, TextAlign, TextBaseline } from '@coderline/alphatab/platform/ICanvas';
+import { RenderScaleCanvas } from '@coderline/alphatab/platform/RenderScaleCanvas';
 import { SkiaTextMeasurer } from '@coderline/alphatab/platform/skia/SkiaTextMeasurer';
 import { TextFontsVersion } from '@coderline/alphatab/platform/TextFontsVersion';
 import type { Settings } from '@coderline/alphatab/Settings';
@@ -28,7 +29,7 @@ export interface AlphaSkiaModule {
  * @partial
  * @internal
  */
-export class SkiaCanvas implements ICanvas {
+export class SkiaCanvas extends RenderScaleCanvas implements ICanvas {
     /**
      * @target web
      * @delegated csharp
@@ -109,6 +110,7 @@ export class SkiaCanvas implements ICanvas {
     }
 
     public constructor() {
+        super();
         this._canvas = new SkiaCanvas.alphaSkia.AlphaSkiaCanvas();
         this._measurer = new SkiaTextMeasurer(this._canvas);
         this.color = new Color(0, 0, 0, 0xff);
@@ -128,7 +130,7 @@ export class SkiaCanvas implements ICanvas {
 
     public beginRender(width: number, height: number): void {
         this._scale = this.settings.display.scale;
-        this._canvas.beginRender(width, height, Environment.highDpiFactor);
+        this._canvas.beginRender(width, height, this.renderScale > 0 ? this.renderScale : Environment.highDpiFactor);
 
         const customFont = this.settings.display.resources.smuflFontFamilyName;
         if (customFont && customFont !== SkiaCanvas._defaultMusicTextStyle!.familyNames[0]) {

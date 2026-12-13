@@ -1,19 +1,20 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
-using AlphaTab.Platform.CSharp;
+using AlphaTab.Platform.Hosted;
+using AlphaTab.Rendering.Utils;
 
 namespace AlphaTab.Wpf
 {
     /// <summary>
     /// Draws the <see cref="CursorModel"/> into the cursor layer of the WPF control. The beat cursor moves
-    /// through a linear animation of its <see cref="TranslateTransform"/>, so no layout runs per frame.
+    /// through a linear animation of its <see cref="TranslateTransform"/> from the start to the target of the
+    /// transition, so no layout runs per frame.
     /// </summary>
     internal sealed class WpfCursorLayer
     {
@@ -23,8 +24,9 @@ namespace AlphaTab.Wpf
         private readonly Rectangle _beatCursor;
         private readonly TranslateTransform _beatCursorX = new();
         private readonly List<Rectangle> _selection = new();
-        private ContentRect[] _shownSelection = Array.Empty<ContentRect>();
-        private (float Start, float Target, TimeSpan Begin, TimeSpan Duration, float Width)? _shownBeat;
+        private readonly List<Rect> _shownSelection = new();
+        private readonly Bounds _bounds = new();
+        private (double Start, double Target, double Begin, double Duration, double Width)? _shownBeat;
 
         public WpfCursorLayer(Canvas canvas, AlphaTab control)
         {
@@ -40,8 +42,8 @@ namespace AlphaTab.Wpf
 
         public Canvas Canvas => _canvas;
 
-        /// <summary>The selection blocks shown, in content space.</summary>
-        internal IReadOnlyList<ContentRect> ShownSelection => _shownSelection;
+        /// <summary>The selection blocks shown, in device independent pixels of the score.</summary>
+        internal IReadOnlyList<Rect> ShownSelection => _shownSelection;
 
         private Rectangle CreateRectangle(string fillProperty)
         {
@@ -50,31 +52,70 @@ namespace AlphaTab.Wpf
             return rectangle;
         }
 
-        public void Update(CursorModel cursors, double scale)
+        /// <summary>Draws the whole state of <paramref name="cursors"/>.</summary>
+        public void Update(CursorModel cursors)
         {
             _canvas.Visibility = cursors.IsVisible ? Visibility.Visible : Visibility.Collapsed;
-            UpdateSelection(cursors.Selection, scale);
-
-            if (cursors.BarCursor is { } bar)
+            ClearSelection();
+            for (var i = 0; i < (int)cursors.SelectionCount; i++)
             {
-                Place(_barCursor, bar.Left, bar.Top, bar.Width, bar.Height, scale);
+                AddSelection(cursors, i);
+            }
+
+            UpdateBar(cursors);
+            UpdateBeat(cursors);
+        }
+
+        /// <summary>Draws one change of <paramref name="cursors"/>.</summary>
+        public void Update(CursorModel cursors, CursorModelChange change)
+        {
+            switch (change)
+            {
+                case CursorModelChange.BarCursorPlaced:
+                    UpdateBar(cursors);
+                    break;
+                case CursorModelChange.BeatCursorPlaced:
+                case CursorModelChange.BeatCursorTransition:
+                case CursorModelChange.BeatCursorStopped:
+                    UpdateBeat(cursors);
+                    break;
+                case CursorModelChange.SelectionCleared:
+                    ClearSelection();
+                    break;
+                case CursorModelChange.SelectionAdded:
+                    AddSelection(cursors, (int)cursors.SelectionCount - 1);
+                    break;
+                default:
+                    Update(cursors);
+                    break;
+            }
+        }
+
+        private void UpdateBar(CursorModel cursors)
+        {
+            if (cursors.BarCursorInto(_bounds))
+            {
+                Place(_barCursor, _bounds.X, _bounds.Y, _bounds.W, _bounds.H);
                 _barCursor.Visibility = Visibility.Visible;
             }
             else
             {
                 _barCursor.Visibility = Visibility.Collapsed;
             }
+        }
 
-            if (!cursors.HasBeatCursor)
+        private void UpdateBeat(CursorModel cursors)
+        {
+            var now = cursors.CurrentTime;
+            if (!cursors.PaintedBeatCursorInto(_bounds, now))
             {
                 _beatCursor.Visibility = Visibility.Collapsed;
                 _shownBeat = null;
                 return;
             }
 
-            var width = cursors.BeatCursorWidth;
-            Place(_beatCursor, 0, cursors.BeatCursorTop, width, cursors.BeatCursorBottom - cursors.BeatCursorTop,
-                scale);
+            var width = _bounds.W;
+            Place(_beatCursor, 0, _bounds.Y, width, _bounds.H);
             _beatCursor.Visibility = Visibility.Visible;
 
             var beat = (cursors.BeatCursorStartX, cursors.BeatCursorTargetX, cursors.BeatCursorTransitionStart,
@@ -85,18 +126,19 @@ namespace AlphaTab.Wpf
             }
 
             _shownBeat = beat;
-            var target = (cursors.BeatCursorTargetX - width / 2) / scale;
-            var remaining = cursors.BeatCursorTransitionStart + cursors.BeatCursorTransitionDuration -
-                            cursors.CurrentTime;
-            if (cursors.BeatCursorTransitionDuration > TimeSpan.Zero && remaining > TimeSpan.Zero)
+            var start = _bounds.X;
+            var end = cursors.BeatCursorTransitionStart + cursors.BeatCursorTransitionDuration;
+            if (cursors.BeatCursorTransitionDuration > 0 && end > now)
             {
+                cursors.PaintedBeatCursorInto(_bounds, end);
                 _beatCursorX.BeginAnimation(TranslateTransform.XProperty,
-                    new DoubleAnimation(target, new Duration(remaining)), HandoffBehavior.SnapshotAndReplace);
+                    new DoubleAnimation(start, _bounds.X, new Duration(TimeSpan.FromMilliseconds(end - now))),
+                    HandoffBehavior.SnapshotAndReplace);
             }
             else
             {
                 _beatCursorX.BeginAnimation(TranslateTransform.XProperty, null);
-                _beatCursorX.X = target;
+                _beatCursorX.X = start;
             }
         }
 
@@ -105,41 +147,40 @@ namespace AlphaTab.Wpf
             _canvas.Visibility = Visibility.Collapsed;
             _beatCursorX.BeginAnimation(TranslateTransform.XProperty, null);
             _shownBeat = null;
-            UpdateSelection(Array.Empty<ContentRect>(), 1);
+            ClearSelection();
         }
 
-        private void UpdateSelection(IReadOnlyList<ContentRect> selection, double scale)
+        private void ClearSelection()
         {
-            if (selection.SequenceEqual(_shownSelection))
+            if (_selection.Count == 0)
             {
                 return;
             }
 
-            _shownSelection = selection.ToArray();
-            foreach (var r in _selection)
-            {
-                _canvas.Children.Remove(r);
-            }
-
+            _canvas.Children.RemoveRange(0, _selection.Count);
             _selection.Clear();
-            for (var i = 0; i < _shownSelection.Length; i++)
-            {
-                var block = _shownSelection[i];
-                var rectangle = CreateRectangle(nameof(AlphaTab.SelectionFill));
-                Place(rectangle, block.Left, block.Top, block.Width, block.Height, scale);
-                rectangle.Visibility = Visibility.Visible;
-                _selection.Add(rectangle);
-                // below the bar and beat cursor
-                _canvas.Children.Insert(i, rectangle);
-            }
+            _shownSelection.Clear();
         }
 
-        private static void Place(FrameworkElement element, double x, double y, double w, double h, double scale)
+        private void AddSelection(CursorModel cursors, int index)
         {
-            Canvas.SetLeft(element, x / scale);
-            Canvas.SetTop(element, y / scale);
-            element.Width = System.Math.Max(0, w / scale);
-            element.Height = System.Math.Max(0, h / scale);
+            var b = cursors.SelectionInto(index, _bounds);
+            var block = new Rect(b.X, b.Y, System.Math.Max(0, b.W), System.Math.Max(0, b.H));
+            var rectangle = CreateRectangle(nameof(AlphaTab.SelectionFill));
+            Place(rectangle, block.X, block.Y, block.Width, block.Height);
+            rectangle.Visibility = Visibility.Visible;
+            // below the bar and beat cursor
+            _canvas.Children.Insert(_selection.Count, rectangle);
+            _selection.Add(rectangle);
+            _shownSelection.Add(block);
+        }
+
+        private static void Place(FrameworkElement element, double x, double y, double w, double h)
+        {
+            Canvas.SetLeft(element, x);
+            Canvas.SetTop(element, y);
+            element.Width = System.Math.Max(0, w);
+            element.Height = System.Math.Max(0, h);
         }
     }
 }

@@ -94,5 +94,52 @@
                 }
             }
         }
-    }
+    },
+    "overrides": [
+        {
+            // the new design never references the legacy view types or the shim layer adapting them; AlphaTabApiBase
+            // and platform/shim are where both meet. The import-graph test in test/DependencyRule.test.ts also checks
+            // the transitive imports.
+            "includes": [
+                "src/AlphaTabSource.ts",
+                "src/AlphaTabState.ts",
+                "src/ControlDefaults.ts",
+                "src/ScrollHandlers.ts",
+                "src/SourceApplier.ts",
+                "src/TrackSelection.ts",
+                "src/platform/IPlatformFacade.ts",
+                "src/platform/hosted/**",
+                "src/platform/javascript/host/**",
+                "src/platform/**/*PlatformFacade.ts"
+            ],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": [
+                                            "@coderline/alphatab/CursorHandler",
+                                            "@coderline/alphatab/platform/IUiFacade",
+                                            "@coderline/alphatab/platform/IContainer",
+                                            "@coderline/alphatab/platform/Cursors",
+                                            "@coderline/alphatab/platform/IMouseEventArgs",
+                                            "@coderline/alphatab/platform/shim/**",
+                                            "@coderline/alphatab/platform/javascript/AlphaTabApi",
+                                            "@coderline/alphatab/platform/javascript/BrowserUiFacade",
+                                            "@coderline/alphatab/platform/javascript/HtmlElementContainer",
+                                            "@coderline/alphatab/platform/javascript/JQueryAlphaTab"
+                                        ],
+                                        "message": "The new design never references the legacy view types or the shim layer adapting them (dependencies point from old to new only)."
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    ]
 }

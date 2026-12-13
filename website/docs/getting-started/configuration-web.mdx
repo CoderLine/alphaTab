@@ -69,6 +69,26 @@ function showLarger() {
 }
 ```
 
+[`api.applySettings(change)`](/docs/reference/api/applysettings) does both in one call: it runs `change` on the settings, calls `updateSettings()` and renders once while a song is loaded:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const element = document.getElementById('alphaTab');
+const api = new alphaTab.AlphaTabApi(element, {
+    core: {
+        file: '/scores/song.gp'
+    }
+});
+
+function showLarger() {
+    api.applySettings(settings => {
+        settings.display.scale = 1.5;
+        settings.display.layoutMode = alphaTab.LayoutMode.Horizontal;
+    });
+}
+```
+
 Player settings such as the player mode or the cursor take effect with `updateSettings()` alone. [Settings and updates](/docs/how-alphatab-works#settings-and-updates) explains which change needs which call. See the [Settings reference](/docs/reference/settings) for every option.
 
 ## Events

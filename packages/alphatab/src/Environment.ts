@@ -19,11 +19,10 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 import { WebSynthOutputFactory } from '@coderline/alphatab/platform/javascript/BrowserSynthSupport';
-import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
 import { Html5Canvas } from '@coderline/alphatab/platform/javascript/Html5Canvas';
-import { JQueryAlphaTab } from '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 import { WebFontCollector } from '@coderline/alphatab/platform/javascript/WebFontCollector';
 import { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
+import { WebWorkerFactories } from '@coderline/alphatab/platform/javascript/WebWorkerFactories';
 import { SkiaCanvas } from '@coderline/alphatab/platform/skia/SkiaCanvas';
 import { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCanvas';
 import { AlphaTabWebWorker } from '@coderline/alphatab/platform/worker/AlphaTabWebWorker';
@@ -100,12 +99,21 @@ export class LayoutEngineFactory {
      */
     public readonly vertical: boolean;
     /**
+     * Whether a width change lays the score out again; otherwise a resize keeps the layout as it is.
+     */
+    public readonly supportsResize: boolean;
+    /**
      * Creates a new layout instance.
      */
     public readonly createLayout: (renderer: ScoreRenderer) => ScoreLayout;
 
-    public constructor(vertical: boolean, createLayout: (renderer: ScoreRenderer) => ScoreLayout) {
+    public constructor(
+        vertical: boolean,
+        supportsResize: boolean,
+        createLayout: (renderer: ScoreRenderer) => ScoreLayout
+    ) {
         this.vertical = vertical;
+        this.supportsResize = supportsResize;
         this.createLayout = createLayout;
     }
 }
@@ -122,6 +130,13 @@ export class RenderEngineFactory {
      */
     public readonly supportsWorkers: boolean;
     public readonly createCanvas: () => ICanvas;
+
+    /**
+     * Whether the images of the engine depend on the render scale, so a change of the device scale renders them
+     * again.
+     * @internal
+     */
+    public isRenderScaleSensitive: boolean = true;
 
     public constructor(supportsWorkers: boolean, canvas: () => ICanvas) {
         this.supportsWorkers = supportsWorkers;
@@ -344,32 +359,6 @@ export class Environment {
         return null;
     }
 
-    /**
-     * @target web
-     */
-    private static _registerJQueryPlugin(): void {
-        if (!Environment.isRunningInWorker && Environment.globalThis && 'jQuery' in Environment.globalThis) {
-            const jquery: any = Environment.globalThis.jQuery;
-            const api: JQueryAlphaTab = new JQueryAlphaTab();
-            jquery.fn.alphaTab = function (this: any, method: string) {
-                // biome-ignore lint/complexity/noArguments: Legacy jQuery plugin argument forwarding
-                const args = Array.prototype.slice.call(arguments, 1);
-                // if only a single element is affected, we use this
-                if (this.length === 1) {
-                    return api.exec(this[0], method, args);
-                }
-                // if multiple elements are affected we provide chaining
-                return this.each((_i: number, e: HTMLElement) => {
-                    api.exec(e, method, args);
-                });
-            };
-            jquery.alphaTab = {
-                restore: JQueryAlphaTab.restore
-            };
-            jquery.fn.alphaTab.fn = api;
-        }
-    }
-
     public static readonly renderEngines: Map<string, RenderEngineFactory> = Environment._createDefaultRenderEngines();
 
     /**
@@ -430,13 +419,12 @@ export class Environment {
 
     private static _createDefaultRenderEngines(): Map<string, RenderEngineFactory> {
         const renderEngines = new Map<string, RenderEngineFactory>();
-        renderEngines.set(
-            'svg',
-            new RenderEngineFactory(true, () => {
-                return new CssFontSvgCanvas();
-            })
-        );
-        renderEngines.set('default', renderEngines.get('svg')!);
+        const svg = new RenderEngineFactory(true, () => {
+            return new CssFontSvgCanvas();
+        });
+        svg.isRenderScaleSensitive = false;
+        renderEngines.set('svg', svg);
+        renderEngines.set('default', svg);
 
         renderEngines.set(
             'skia',
@@ -656,24 +644,32 @@ export class Environment {
         // default layout engines
         engines.set(
             LayoutMode.Page,
-            new LayoutEngineFactory(true, r => {
+            new LayoutEngineFactory(true, true, r => {
                 return new PageViewLayout(r);
             })
         );
         engines.set(
             LayoutMode.Horizontal,
-            new LayoutEngineFactory(false, r => {
+            new LayoutEngineFactory(false, false, r => {
                 return new HorizontalScreenLayout(r);
             })
         );
         engines.set(
             LayoutMode.Parchment,
-            new LayoutEngineFactory(true, r => {
+            new LayoutEngineFactory(true, true, r => {
                 return new ParchmentLayout(r);
             })
         );
         return engines;
     }
+
+    /**
+     * The setups of web modules which {@link initializeMain} runs in the browser, such as the registration of the
+     * jQuery plugin. Modules add themselves when they are loaded.
+     * @target web
+     * @internal
+     */
+    public static readonly mainThreadInitializers: (() => void)[] = [];
 
     /**
      * @target web
@@ -688,13 +684,15 @@ export class Environment {
 
         // browser polyfills
         if (Environment.webPlatform === WebPlatform.Browser || Environment.webPlatform === WebPlatform.BrowserModule) {
-            Environment._registerJQueryPlugin();
+            for (const initializer of Environment.mainThreadInitializers) {
+                initializer();
+            }
             Environment.highDpiFactor = window.devicePixelRatio;
         }
 
-        BrowserUiFacade.createAlphaTabWebWorker = s => createWebWorker(s, 'alphaTab Renderer');
-        BrowserUiFacade.createAlphaSynthWebWorker = s => createWebWorker(s, 'alphaSynth Worker');
-        BrowserUiFacade.createAlphaSynthAudioWorklet = createAudioWorklet;
+        WebWorkerFactories.createAlphaTabWebWorker = s => createWebWorker(s, 'alphaTab Renderer');
+        WebWorkerFactories.createAlphaSynthWebWorker = s => createWebWorker(s, 'alphaSynth Worker');
+        WebWorkerFactories.createAlphaSynthAudioWorklet = createAudioWorklet;
     }
 
     /**

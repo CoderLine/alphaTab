@@ -1,5 +1,6 @@
 import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.android.library)
@@ -61,6 +62,14 @@ android {
 
 evaluationDependsOn(":android")
 val androidControl = project(":android")
+
+evaluationDependsOn(":core")
+val core = project(":core")
+
+// The Compose control attaches to internal members of the core, like the Android view does.
+tasks.withType<KotlinCompile>().configureEach {
+    friendPaths.from(core.tasks.named("jar"))
+}
 
 dependencies {
     api(androidControl)

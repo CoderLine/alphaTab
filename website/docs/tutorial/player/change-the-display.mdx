@@ -48,7 +48,7 @@ On the web, these are three separate steps: change the value in `api.settings`, 
 
 <Platform only="net">
 
-On .NET, `Api.UpdateSettings(settings => …)` runs your change on the settings of the engine, applies them and renders the song again, once. The view model calls it from the change handlers of its properties, so every change reaches alphaTab exactly once, when the user makes it.
+On .NET, `Api.ApplySettings(settings => …)` runs your change on the settings of the engine, applies them and renders the song again, once. The view model calls it from the change handlers of its properties, so every change reaches alphaTab exactly once, when the user makes it.
 
 </Platform>
 
@@ -149,7 +149,7 @@ public partial int Zoom { get; set; } = 100;
 
 partial void OnZoomChanged(int value)
 {
-    Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
+    Api.ApplySettings(settings => settings.Display.Scale = value / 100.0);
 }
 ```
 
@@ -305,7 +305,7 @@ public partial LayoutMode Layout { get; set; } = LayoutMode.Page;
 
 partial void OnLayoutChanged(LayoutMode value)
 {
-    Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
+    Api.ApplySettings(settings => settings.Display.LayoutMode = value);
 }
 ```
 
@@ -462,7 +462,7 @@ The zoom button and the layout buttons sit above the track list in the sheet. In
 
 <Platform only="net">
 
-- The zoom changes only after the next file: change settings through `Api.UpdateSettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
+- The zoom changes only after the next file: change settings through `Api.ApplySettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
 - The ComboBox shows the type name instead of the percentage: the item template needs `x:DataType="sys:Int32"` with the namespace `sys` declared.
 
 - The display controls sit next to the song title instead of at the right edge: the right `StackPanel` must be the first child of the footer `DockPanel`. A `DockPanel` gives its last child the remaining space, whatever `DockPanel.Dock` it sets.
@@ -489,7 +489,7 @@ The zoom button and the layout buttons sit above the track list in the sheet. In
 
 <Platform only="net kotlin">
 
-`UpdateSettings(change)` is a convenience of the .NET and Kotlin packages. It is the same as changing `Api.Settings`, then calling `Api.UpdateSettings()` and `Api.Render()`, which is what the web version does in three lines.
+`UpdateSettings(change)` is a convenience of the .NET and Kotlin packages over `applySettings(change)` of the engine, which the web version has as well. It is the same as changing `Api.Settings`, then calling `Api.UpdateSettings()` and, while a song is loaded, `Api.Render()`, which is what the web version of this tutorial does in three lines.
 
 </Platform>
 
@@ -889,7 +889,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         if (value != null)
         {
-            TrackSelection = TrackSelection.Of(value);
+            TrackSelection = TrackSelection.Tracks(value);
         }
     }
 
@@ -900,7 +900,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnZoomChanged(int value)
     {
-        Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
+        Api.ApplySettings(settings => settings.Display.Scale = value / 100.0);
     }
 
     public LayoutMode[] LayoutModes { get; } = [LayoutMode.Page, LayoutMode.Horizontal];
@@ -910,13 +910,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnLayoutChanged(LayoutMode value)
     {
-        Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
+        Api.ApplySettings(settings => settings.Display.LayoutMode = value);
     }
 
     public void OpenFile(Uri file)
     {
         TrackSelection = TrackSelection.Indexes(0);
-        Source = new AlphaTabSource.Uri(file);
+        Source = AlphaTabSource.Url(file);
     }
 
     public void Dispose()
@@ -1039,11 +1039,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 ```kotlin title="MainActivity.kt"
 package net.alphatab.tutorial.android
 
+import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
 import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
-import alphaTab.compose.AlphaTabSource
-import alphaTab.compose.TrackSelection
+import alphaTab.compose.Saver
+import alphaTab.indexes
 import alphaTab.compose.rememberAlphaTabState
+import alphaTab.url
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -1117,7 +1120,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            source = AlphaTabSource.Uri(uri)
+            source = AlphaTabSource.url(uri)
             viewModel.selectTrack(0)
         }
     }
@@ -1176,7 +1179,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
                 state = alphaTab,
                 modifier = Modifier.fillMaxSize(),
                 source = source,
-                tracks = TrackSelection.Indexes(controls.selectedTrack)
+                trackSelection = TrackSelection.indexes(controls.selectedTrack)
             )
             if (isLoading) {
                 Box(
