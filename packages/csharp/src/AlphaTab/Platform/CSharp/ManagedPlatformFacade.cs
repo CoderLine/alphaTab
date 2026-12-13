@@ -229,7 +229,7 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
     /// <summary>
     /// Loads a score from <paramref name="data"/>: a <see cref="Score"/>, a <see cref="Uint8Array"/> or
     /// <c>byte[]</c>, a <see cref="Stream"/>, a function opening a stream (<see cref="AlphaTabSource.FromStream"/>),
-    /// a <see cref="Uri"/>, a string holding a URI or a rooted file path, or an asset source
+    /// a <see cref="Uri"/>, a string holding a URI or a file path (relative paths resolve like relative URIs), or an asset source
     /// (<see cref="AlphaTabSource.Asset"/>), which the API object passes for it.
     /// </summary>
     /// <remarks>

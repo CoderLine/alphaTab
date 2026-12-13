@@ -119,7 +119,7 @@ findViewById<AlphaTabView>(R.id.alphatab_view).attachApi(viewModel.api)
 
 Removing the view from the window (a `RecyclerView`, a `ViewPager2`, the fragment back stack, a reused Compose `AndroidView`) only detaches it from the engine. Attaching it again shows the score without reloading.
 
-The view also saves its state with the instance state: the scroll position, the rendered tracks, the playback position, the playback range, looping and the playback speed. After the process was killed in the background, it reloads the score if it came from a URI, an asset or `alphaTab:tex` and re-applies that state. A score passed as `Score` or bytes is not saved: load it again in `onCreate`, the scroll position is restored either way. Playback never resumes on its own.
+The view also saves its state with the instance state: the scroll position, the rendered tracks, the playback position, the playback range, looping and the playback speed. After the process was killed in the background, it reloads the score of its `file` or `tex` attribute (or `tracks` set on it) and re-applies that state. A score the app loads itself through `view.api` is not saved: load it again in `onCreate`, the scroll position is restored either way. Playback never resumes on its own.
 
 ## Playback and audio focus
 
