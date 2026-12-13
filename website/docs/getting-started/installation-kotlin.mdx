@@ -25,7 +25,7 @@ Three packages on Maven Central cover the Kotlin target:
 
 - [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer. It contains the importers and exporters, the renderer and the synthesizer, and is used through the [low-level APIs](/docs/guides/lowlevel-apis). It has no UI control and no audio output.
 - [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library (minSdk 26). It adds the `AlphaTabView`, the Android canvas and the audio output, and brings in `alphaTab-core` as a dependency.
-- [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the Jetpack Compose control (minSdk 26), `rememberAlphaTabState` and the `AlphaTab` composable. It brings in `net.alphatab:alphaTab`.
+- [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the Jetpack Compose control (minSdk 26, compileSdk 37.1 or newer), `rememberAlphaTabState` and the `AlphaTab` composable. It brings in `net.alphatab:alphaTab`.
 
 New Android apps use the Compose control. The `AlphaTabView` is the choice for apps built with Views and XML layouts. Always use the packages in the same version: each one requires exactly its own version of the package it builds on. Pre-release snapshots are published to [central.sonatype.com/repository/maven-snapshots](https://central.sonatype.com/repository/maven-snapshots/).
 
