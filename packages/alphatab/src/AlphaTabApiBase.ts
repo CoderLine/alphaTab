@@ -155,8 +155,10 @@ export class AlphaTabApiBase<TSettings> {
     private _customCursorHandler?: ICursorHandler;
     /** Whether the renderer was asked to lay out while the surface was visible, so at a real width. */
     private _hasRenderedWhileVisible: boolean = false;
-    /** Whether a render waits for the platform to be able to render (`canRenderChanged`). */
-    private _isRenderDeferred: boolean = false;
+    /** Stops the one render waiting for the platform to be able to render (`canRenderChanged`); `null` if none. */
+    private _deferredRender: (() => void) | null = null;
+    /** The hints of the latest render while one waits. */
+    private _deferredRenderHints: RenderHints | undefined = undefined;
 
     /**
      * An indicator by how many midi-ticks the song contents are shifted.
@@ -564,7 +566,7 @@ export class AlphaTabApiBase<TSettings> {
         if (initial) {
             const trackIndexes = initial.trackIndexes;
             this.loadSource(initial.source, _ => trackIndexes);
-        } else if (this.score && !this._hasRenderedWhileVisible && !this._isRenderDeferred) {
+        } else if (this.score && !this._hasRenderedWhileVisible && this._deferredRender === null) {
             this.render();
         }
     }
@@ -650,6 +652,7 @@ export class AlphaTabApiBase<TSettings> {
     public destroy(): void {
         this._isDestroyed = true;
         this._loadGeneration++;
+        this._stopDeferredRender();
         this._player.destroy();
         this.platform.destroy();
         this.surface.destroy();
@@ -894,12 +897,7 @@ export class AlphaTabApiBase<TSettings> {
                 score => {
                     if (generation === this._loadGeneration) {
                         this._pendingLoadGeneration = -1;
-                        this._internalRenderTracks(
-                            score,
-                            this._tracksOf(score, resolveTracks(score)),
-                            undefined,
-                            false
-                        );
+                        this._internalRenderTracks(score, this._tracksOf(score, resolveTracks(score)), undefined);
                     }
                 },
                 error => {
@@ -953,7 +951,7 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public renderScore(score: Score, trackIndexes?: number[], renderHints?: RenderHints): void {
-        this._internalRenderTracks(score, this._tracksOf(score, trackIndexes), renderHints, true);
+        this._internalRenderTracks(score, this._tracksOf(score, trackIndexes), renderHints);
     }
 
     private _tracksOf(score: Score, trackIndexes: number[] | undefined): Track[] {
@@ -1030,25 +1028,14 @@ export class AlphaTabApiBase<TSettings> {
                     return;
                 }
             }
-            this._internalRenderTracks(score, tracks, renderHints, true);
+            this._internalRenderTracks(score, tracks, renderHints);
         }
     }
 
-    /**
-     * @param supersedesLoads Whether displaying another score supersedes pending loads; false for the results of
-     * the requests that advanced the load generation themselves.
-     */
-    private _internalRenderTracks(
-        score: Score,
-        tracks: Track[],
-        renderHints: RenderHints | undefined,
-        supersedesLoads: boolean
-    ): void {
+    private _internalRenderTracks(score: Score, tracks: Track[], renderHints: RenderHints | undefined): void {
         ModelUtils.applyPitchOffsets(this.settings, score);
         if (score !== this.score) {
-            if (supersedesLoads) {
-                this._loadGeneration++;
-            }
+            this._loadGeneration++;
             this._score = score;
             this._tracks = tracks;
             this._tickCache = null;
@@ -1153,7 +1140,7 @@ export class AlphaTabApiBase<TSettings> {
             parser.logErrors = true;
             parser.initFromString(tex, this.settings);
             const score: Score = parser.readScore();
-            this._internalRenderTracks(score, this._tracksOf(score, resolveTracks(score)), undefined, false);
+            this._internalRenderTracks(score, this._tracksOf(score, resolveTracks(score)), undefined);
         } catch (e) {
             this.onError(e as Error);
         }
@@ -1281,7 +1268,7 @@ export class AlphaTabApiBase<TSettings> {
      */
     public render(renderHints?: RenderHints): void {
         if (this.platform.canRender) {
-            this._isRenderDeferred = false;
+            this._stopDeferredRender();
             const score = this.score;
             if (this._tickCache && score) {
                 this._tickCache.multiBarRestInfo = this._buildMultiBarRestInfo(score);
@@ -1291,8 +1278,32 @@ export class AlphaTabApiBase<TSettings> {
             this._renderer.width = this.surface.rootWidth;
             this._renderer.renderScore(this.score, this._trackIndexes, renderHints);
         } else {
-            this._isRenderDeferred = true;
-            this.platform.canRenderChanged.on(() => this.render(renderHints));
+            this._deferRender(renderHints);
+        }
+    }
+
+    /**
+     * Renders once the platform can render, with the hints of the latest call.
+     */
+    private _deferRender(renderHints: RenderHints | undefined): void {
+        this._deferredRenderHints = renderHints;
+        if (this._deferredRender !== null) {
+            return;
+        }
+        const canRenderChanged = this.platform.canRenderChanged;
+        const onCanRenderChanged = () => {
+            this.render(this._deferredRenderHints);
+        };
+        this._deferredRender = () => canRenderChanged.off(onCanRenderChanged);
+        canRenderChanged.on(onCanRenderChanged);
+    }
+
+    private _stopDeferredRender(): void {
+        const stop = this._deferredRender;
+        if (stop !== null) {
+            this._deferredRender = null;
+            this._deferredRenderHints = undefined;
+            stop();
         }
     }
 
@@ -1359,23 +1370,15 @@ export class AlphaTabApiBase<TSettings> {
             return;
         }
         this._customCursorHandler = value;
-        this.cursorPlacement = value ? new CursorHandlerPlacement(value, this._binding.cursors) : null;
+        this._setCursorPlacement(value ? new CursorHandlerPlacement(value, this._binding.cursors) : null);
     }
 
     /**
-     * The placement of the cursors in place of the built-in one; `null` uses the built-in placement of
+     * Places the cursors with `value` in place of the built-in placement; `null` uses the built-in placement of
      * `player.enableAnimatedBeatCursor`. While the cursors are shown, the active placement is detached and the new
      * one attached.
-     * @internal
      */
-    public get cursorPlacement(): ICursorPlacement | null {
-        return this._customCursorPlacement;
-    }
-
-    /**
-     * @internal
-     */
-    public set cursorPlacement(value: ICursorPlacement | null) {
+    private _setCursorPlacement(value: ICursorPlacement | null): void {
         if (this._customCursorPlacement === value) {
             return;
         }
