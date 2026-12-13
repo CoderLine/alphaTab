@@ -49,7 +49,7 @@ export function relabel(info: Sf2Info): Sf2Info {
         name: 'GeneralUser GS 2.0.3 (alphaTab GM subset)',
         engineers: 'S. Christian Collins',
         copyright: info.copyright.length > 0 ? info.copyright : '1997-2025 by S. Christian Collins',
-        software: 'alphaTab reduce-bank',
+        software: 'alphaTab default-soundfont build',
         comment: `Reduced repack of GeneralUser GS 2.0.3 by S. Christian Collins: General MIDI bank 0 programs 0-127 and drum kit 128:0 only; samples re-encoded per sample with the lowest libvorbis quality at which every program or drum key using the sample renders within the masking threshold, re-packed losslessly. Original bank: https://github.com/mrbumpy409/GeneralUser-GS (commit ${Commit}), https://www.schristiancollins.com. Original licence follows.\n\n${info.comment.slice(info.comment.indexOf('***'))}`
     };
 }
@@ -84,7 +84,7 @@ The file name says what the file is for, not which bank it holds, so it stays th
 - Every sample is encoded from the original 16-bit PCM of the SF2 as Ogg Vorbis (libvorbis q${f.minQuality} to q${f.maxQuality}). Each sample gets the lowest quality at which every program or drum key that plays it, rendered in alphaSynth, stays within a masking model's threshold of the original (q${f.maxQuality} where even q${f.maxQuality} does not); the streams are re-packed losslessly. A sample whose stream would not be smaller than its PCM stays PCM (${f.pcmSamples} samples).
 - The INFO chunk names the subset ("GeneralUser GS 2.0.3 (alphaTab GM subset)"), credits S. Christian Collins and carries the original licence text.
 
-The result is ${(f.bytes / 1e6).toFixed(2)} MB, against ${(f.source.bytes / 1e6).toFixed(1)} MB of the original SF2 and 9.1 MB of the complete bank as SF3.
+The result is ${(f.bytes / 1e6).toFixed(2)} MB, against ${(f.source.bytes / 1e6).toFixed(1)} MB of the original SF2 and 9.1 MB of the complete bank converted to SF3 (\`website/static/files/soundfonts/GeneralUser-GS.v2.0.3.sf3\`, the copy the alphaTab website plays).
 
 ## Rebuilding
 

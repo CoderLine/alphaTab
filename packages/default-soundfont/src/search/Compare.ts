@@ -175,33 +175,23 @@ function bandPower(
     return out;
 }
 
-const models = new Map<number, Model>();
-
-function modelFor(sampleRate: number): Model {
-    let model = models.get(sampleRate);
-    if (model === undefined) {
-        model = buildModel(sampleRate);
-        models.set(sampleRate, model);
-    }
-    return model;
-}
-
 /** The reference side of {@link compareRenders}, computed once per item and shared by all candidates. */
 export interface ReferenceAnalysis {
     samples: Float32Array;
     sampleRate: number;
+    model: Model;
     /** Band powers per frame, `null` for frames below the threshold in quiet. */
     frames: Array<Float64Array | null>;
 }
 
 export function analyzeReference(samples: Float32Array, sampleRate: number): ReferenceAnalysis {
-    const model = modelFor(sampleRate);
+    const model = buildModel(sampleRate);
     const frames: Array<Float64Array | null> = [];
     for (let f = 0; f < Math.floor(samples.length / 2 / Hop); f++) {
         const s = bandPower(samples, f * Hop, model.window, model.bandOfBin, model.fft);
         frames.push(s.every((p, b) => p < model.quiet[b]) ? null : s);
     }
-    return { samples, sampleRate, frames };
+    return { samples, sampleRate, model, frames };
 }
 
 /**
@@ -211,7 +201,7 @@ export function analyzeReference(samples: Float32Array, sampleRate: number): Ref
  * frames whose reference lies below the threshold in quiet in every band are not counted.
  */
 export function compareRenders(ref: ReferenceAnalysis, candidate: Float32Array): Difference {
-    const model = modelFor(ref.sampleRate);
+    const model = ref.model;
     const reference = ref.samples;
     const n = Math.min(reference.length, candidate.length);
     const residual = new Float32Array(n);
