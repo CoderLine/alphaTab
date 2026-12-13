@@ -15,13 +15,11 @@ namespace AlphaTab.Avalonia;
 
 /// <summary>
 /// The facade of <see cref="AlphaTabApi"/>: posts to the dispatcher of the creating thread, plays
-/// through WASAPI (Windows) or ALSA (Linux), embeds the default SoundFont and reads <c>avares:</c>
+/// through WASAPI (Windows) or ALSA (Linux) and reads <c>avares:</c>
 /// URIs and app assets.
 /// </summary>
 internal sealed class AvaloniaUiFacade : HostedUiFacade<Settings>
 {
-    private const string DefaultSoundFontResource = "AlphaTab.Avalonia.default.sf3";
-
     private readonly Func<SpscAudioSink, int, ISynthAudioDevice?>? _openAudioDevice;
 
     public AvaloniaUiFacade(Func<SpscAudioSink, int, ISynthAudioDevice?>? openAudioDevice)
@@ -35,11 +33,6 @@ internal sealed class AvaloniaUiFacade : HostedUiFacade<Settings>
     private static Action<Action> DispatcherPost(Dispatcher dispatcher)
     {
         return action => dispatcher.Post(action, DispatcherPriority.Normal);
-    }
-
-    protected override Stream? OpenDefaultSoundFont()
-    {
-        return typeof(AvaloniaUiFacade).Assembly.GetManifestResourceStream(DefaultSoundFontResource);
     }
 
     protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate)

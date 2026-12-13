@@ -8,9 +8,10 @@ const Repository = `https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/
 /** GeneralUser GS 2.0.3 by S. Christian Collins, reduced to General MIDI bank 0 and drum kit 128:0. */
 export const GeneralUserManifest: ReduceManifest = {
     name: 'generaluser',
-    output: 'GeneralUser-GS-GM.sf3',
+    output: 'default.sf3',
     source: { url: `${Repository}/GeneralUser-GS.sf2`, path: `generaluser/${Commit}/GeneralUser-GS.sf2` },
     license: { url: `${Repository}/documentation/LICENSE.txt`, path: `generaluser/${Commit}/LICENSE.txt` },
+    licenseOutput: 'default-LICENSE.txt',
     sha256: {
         [`${Repository}/GeneralUser-GS.sf2`]: '9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe',
         [`${Repository}/documentation/LICENSE.txt`]: '7b32efefdf95ce38a043799f0659853ddc00fbaa14d8c50f0aca16b9b8b405be'

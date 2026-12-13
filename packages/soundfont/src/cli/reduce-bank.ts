@@ -49,7 +49,7 @@ const sizes: Array<Record<string, unknown>> = [];
 
 function emit(name: string, bank: Bank, sf3: boolean, note: string): void {
     const { bytes, stats } = writeBank({ ...bank, info: manifest.relabel(bank.info, note) }, sf3);
-    copyFileSync(license, join(out, 'LICENSE.txt'));
+    copyFileSync(license, join(out, manifest.licenseOutput));
     writeFileSync(join(out, name), bytes);
     const decodedBytes = bank.samples.reduce((n, s) => n + (s.pcm.length + 4) * 2, 0);
     sizes.push({ name, ...stats, mb: stats.bytes / 1e6, decodedMb: decodedBytes / 1e6, note });

@@ -9,9 +9,8 @@ using AlphaTab.Synth;
 namespace AlphaTab
 {
     /// <summary>
-    /// The facade of the engines displayed by the WPF and WinForms controls: the embedded default sound
-    /// font, DirectSound playback and the backing-track player (Ogg Vorbis and the formats of Media
-    /// Foundation).
+    /// The facade of the engines displayed by the WPF and WinForms controls: DirectSound playback and the
+    /// backing-track player (Ogg Vorbis and the formats of Media Foundation).
     /// </summary>
     internal abstract class WindowsUiFacade<TControl> : HostedUiFacade<TControl>
         where TControl : class
@@ -22,12 +21,6 @@ namespace AlphaTab
         }
 
         internal override bool DrawsImagesOnly => true;
-
-        protected override Stream? OpenDefaultSoundFont()
-        {
-            return typeof(DirectSoundSynthDevice).Assembly.GetManifestResourceStream(
-                typeof(DirectSoundSynthDevice), "default.sf3");
-        }
 
         /// <summary>
         /// Plays through DirectSound. On machines without audio output (e.g. CI) the player runs silently

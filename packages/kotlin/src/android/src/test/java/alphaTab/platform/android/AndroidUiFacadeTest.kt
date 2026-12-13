@@ -25,6 +25,7 @@ import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -126,6 +127,15 @@ class AndroidUiFacadeTest {
     }
 
     private val surface get() = facade.surface
+
+    @Test
+    fun theDefaultSoundFontIsTheAssetOfTheSoundFontArtifact() {
+        val soundFont = facade.readDefaultSoundFont()
+        assertNotNull(soundFont)
+        val file = File("../../../alphatab/font/generaluser/default.sf3")
+        assertEquals(file.length().toDouble(), soundFont!!.length, 0.0)
+        assertEquals(file.readBytes().take(4).map { it.toDouble() }, (0 until 4).map { soundFont[it] })
+    }
 
     @Test
     fun rendersOnlyOnceAttachedAndRequestsTheVisiblePartials() {

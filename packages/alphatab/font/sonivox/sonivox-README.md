@@ -1,3 +1,13 @@
+# sonivox.sf2 and sonivox.sf3: the deprecated Sonivox SoundFont
+
+This README covers `sonivox.sf2` and `sonivox.sf3` only. Their licence is the Apache License 2.0, see [sonivox-LICENSE.txt](./sonivox-LICENSE.txt). The default SoundFont `default.sf3` next to them has its own README and licence files.
+
+Both files are deprecated: alphaTab 1.x still ships them unchanged, and alphaTab 2.0 removes them. Load `default.sf3` from the same folder instead. Loading either file by URL logs a deprecation warning.
+
+## Origin
+
+The text below comes with the original SoundFont.
+
 SONiVOX EAS Version 2.10 Editing Software: Synthfont Viena
 
 Ported from Samsung GT-E1272, SM-B109E, SM-B310E, Spreadtrum, and Android Soundfont of SONiVOX EAS Full Presets and Full Keys Range (no reverb). Frequency 11khz - 32khz

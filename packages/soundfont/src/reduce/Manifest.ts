@@ -11,6 +11,8 @@ export interface ReduceManifest {
     source: FetchSpec;
     /** The source's licence text, written next to the reduced bank. */
     license: FetchSpec;
+    /** File name of the licence text next to the reduced bank. */
+    licenseOutput: string;
     /** sha256 per URL of `source` and `license`; a download that differs is rejected. */
     sha256: Record<string, string>;
     /** Presets kept from the source. */

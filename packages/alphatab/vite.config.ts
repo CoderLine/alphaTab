@@ -98,18 +98,26 @@ const keepImportMetaUrlReferencesPlugin = (): Plugin => ({
     }
 });
 
-// The files of each source directory land flat in the target directory of the output.
+// The files of each source directory land flat in the target directory of the output;
+// several sources may share a target as long as their file names differ.
 const copyFilesPlugin = (targets: { src: string; dest: string }[]): Plugin => ({
     name: 'copy-files',
     apply: 'build',
     generateBundle() {
+        const emitted = new Map<string, string>();
         for (const { src, dest } of targets) {
             const sourceDir = path.resolve(__dirname, src);
             for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
                 if (entry.isFile()) {
+                    const fileName = `${dest}/${entry.name}`;
+                    const previous = emitted.get(fileName);
+                    if (previous !== undefined) {
+                        this.error(`${fileName} is copied from both ${previous} and ${src}`);
+                    }
+                    emitted.set(fileName, src);
                     this.emitFile({
                         type: 'asset',
-                        fileName: `${dest}/${entry.name}`,
+                        fileName,
                         source: fs.readFileSync(path.join(sourceDir, entry.name))
                     });
                 }
@@ -134,6 +142,7 @@ export default defineConfig(({ mode, command }) => {
     config.plugins!.push(
         copyFilesPlugin([
             { src: 'font/bravura', dest: 'font' },
+            { src: 'font/generaluser', dest: 'soundfont' },
             { src: 'font/sonivox', dest: 'soundfont' }
         ])
     );

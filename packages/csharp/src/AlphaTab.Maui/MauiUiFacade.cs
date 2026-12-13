@@ -42,11 +42,6 @@ internal sealed partial class MauiUiFacade : HostedUiFacade<Settings>
         }
     }
 
-    protected override Stream? OpenDefaultSoundFont()
-    {
-        return typeof(MauiUiFacade).Assembly.GetManifestResourceStream("AlphaTab.Maui.default.sf3");
-    }
-
     /// <summary>App package files (<c>Resources/Raw</c>, build action MauiAsset).</summary>
     protected override Func<CancellationToken, Task<Stream>>? ResolveAsset(string path)
     {

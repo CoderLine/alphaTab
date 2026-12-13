@@ -60,6 +60,8 @@ jobs:
             11
       # every target framework, and the package; through the test project's reference only net8.0 would build
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab/AlphaTab.csproj -c Release
+      # the package of the default SoundFont, a dependency of the UI packages; it has no tests of its own
+      - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.SoundFont/AlphaTab.SoundFont.csproj -c Release
       - run: dotnet build ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release
       - id: test
         run: dotnet test ${{ env.CSHARP_SRC }}/AlphaTab.Test/AlphaTab.Test.csproj -c Release --no-build --logger GitHubActions --logger "console;verbosity=normal"
@@ -70,6 +72,7 @@ jobs:
           path: |
             ${{ env.CSHARP_SRC }}/AlphaTab/bin/Release/*.nupkg
             ${{ env.CSHARP_SRC }}/AlphaTab/bin/Release/*.snupkg
+            ${{ env.CSHARP_SRC }}/AlphaTab.SoundFont/bin/Release/*.nupkg
           if-no-files-found: error
           retention-days: 1
       - uses: actions/upload-artifact@v7

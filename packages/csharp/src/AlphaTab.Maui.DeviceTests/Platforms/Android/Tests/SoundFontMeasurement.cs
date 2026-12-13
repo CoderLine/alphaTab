@@ -34,7 +34,7 @@ public class SoundFontMeasurement
         byte[] soundFont;
         await using (var stream = kind == "sf2"
                          ? await FileSystem.OpenAppPackageFileAsync("sonivox.sf2")
-                         : typeof(AlphaTabApi).Assembly.GetManifestResourceStream("AlphaTab.Maui.default.sf3")!)
+                         : typeof(SoundFontMeasurement).Assembly.GetManifestResourceStream("AlphaTab.SoundFont.default.sf3")!)
         {
             using var ms = new MemoryStream();
             await stream.CopyToAsync(ms);

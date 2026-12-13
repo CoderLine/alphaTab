@@ -55,8 +55,7 @@ android {
     sourceSets {
         getByName("main") {
             assets.srcDirs(
-                "../../../alphatab/font/bravura",
-                "../../../alphatab/font/generaluser"
+                "../../../alphatab/font/bravura"
             )
         }
     }
@@ -95,6 +94,9 @@ dependencies {
             }
         }
     }
+
+    // the default SoundFont; apps playing with a SoundFont of their own exclude it
+    implementation(project(":soundfont"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
