@@ -25,7 +25,7 @@ Rendered here on the Web backend. On Android, the `AlphaTab` composable shows th
 
 ## Install
 
-Add the Compose artifact. It brings in the Android library `net.alphatab:alphaTab` and `alphaTab-core` in the same version, and the Compose foundation and UI libraries through the Compose BOM. The app needs the Kotlin Compose compiler plugin, like any Compose app, and minSdk 26.
+Add the Compose artifact. It brings in the Android library `net.alphatab:alphaTab` and `alphaTab-core` in the same version, and the Compose foundation and UI libraries through the Compose BOM. The app needs the Kotlin Compose compiler plugin, like any Compose app, minSdk 26 and compileSdk 37.1 or newer (`compileSdk { version = release(37) { minorApiLevel = 1 } }`).
 
 ```kotlin
 dependencies {

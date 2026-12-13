@@ -147,7 +147,7 @@ function showLarger() {
 </TabItem>
 <TabItem value="net" label=".NET (Avalonia)">
 
-`UpdateSettings` with a lambda runs the change on the settings of the engine, then applies them and renders the loaded score once, through `ApplySettings`. The parameterless `UpdateSettings()` behaves as on the web and does not render.
+`ApplySettings` runs the change on the settings of the engine, then applies them and renders the loaded score once. The parameterless `UpdateSettings()` behaves as on the web and does not render.
 
 ```csharp
 using AlphaTab;
@@ -171,7 +171,7 @@ public sealed class SongViewModel
 </TabItem>
 <TabItem value="kotlin" label="Android (Compose)">
 
-`updateSettings { … }` runs the block on the settings of the engine, then applies them and renders the loaded score once, through `api.applySettings`. The parameterless `api.updateSettings()` behaves as on the web and does not render.
+`updateSettings { … }` of the Compose state runs the block on the settings of the engine, then applies them and renders the loaded score once, through `api.applySettings { … }`, which apps with the `AlphaTabView` call directly. The parameterless `api.updateSettings()` behaves as on the web and does not render.
 
 ```kotlin
 import alphaTab.LayoutMode

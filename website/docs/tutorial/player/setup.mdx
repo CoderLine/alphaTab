@@ -248,12 +248,14 @@ androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "l
 alphatab-compose = { group = "net.alphatab", name = "alphaTab-compose", version.ref = "alphaTab" }
 ```
 
-In `app/build.gradle.kts`, add the libraries to the dependencies. alphaTab and the current AndroidX libraries are compiled against API 37, so check that `compileSdk` is 37 or newer:
+In `app/build.gradle.kts`, add the libraries to the dependencies. `alphaTab-compose` and the current AndroidX Compose libraries require `compileSdk` 37.1 or newer. API 37.1 is a minor SDK release, which Gradle sets with `minorApiLevel`:
 
 ```kotlin title="app/build.gradle.kts"
 android {
     // ...
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     // ...
 }
 
@@ -339,7 +341,7 @@ The emulator shows the template screen with the text "Hello Android!" in the top
 
 <Platform only="kotlin">
 
-- Gradle sync fails with a `compileSdk` error: alphaTab and the current AndroidX libraries need `compileSdk = 37` or newer. Install the SDK platform for API 37 in the SDK Manager.
+- Gradle sync fails with a `compileSdk` error: `alphaTab-compose` and the current AndroidX Compose libraries need `compileSdk` 37.1 or newer, set as `compileSdk { version = release(37) { minorApiLevel = 1 } }`. Install the SDK platform for API 37.1 in the SDK Manager.
 - The dependency cannot be resolved: alphaTab is on Maven Central. Check that `mavenCentral()` is listed in `settings.gradle.kts`.
 
 
@@ -563,7 +565,9 @@ plugins {
 
 android {
     namespace = "net.alphatab.tutorial.android"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "net.alphatab.tutorial.android"
