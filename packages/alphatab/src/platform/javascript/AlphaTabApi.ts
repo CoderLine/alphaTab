@@ -265,6 +265,9 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * Triggers a load of the soundfont from the given URL.
      * @param url The URL from which to load the soundfont
      * @param append Whether to fully replace or append the data from the given soundfont.
+     * @remarks
+     * Loading the deprecated `sonivox.sf2` or `sonivox.sf3` logs a warning once per URL; use `default.sf3`
+     * from the same folder of the package instead.
      * @category Methods - Player
      * @since 0.9.4
      */

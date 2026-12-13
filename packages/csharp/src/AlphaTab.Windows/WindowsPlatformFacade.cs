@@ -9,20 +9,13 @@ using AlphaTab.Synth;
 namespace AlphaTab
 {
     /// <summary>
-    /// The services of the API objects displayed by the WPF and WinForms controls: the embedded default sound
-    /// font, DirectSound playback and the backing-track player (Ogg Vorbis and the formats of Media
-    /// Foundation).
+    /// The services of the API objects displayed by the WPF and WinForms controls: DirectSound playback and
+    /// the backing-track player (Ogg Vorbis and the formats of Media Foundation).
     /// </summary>
     internal abstract class WindowsPlatformFacade<TControl> : ManagedPlatformFacade<TControl>
     {
         protected WindowsPlatformFacade(Action<Action> post) : base(post)
         {
-        }
-
-        protected override Stream? OpenDefaultSoundFont()
-        {
-            return typeof(DirectSoundSynthDevice).Assembly.GetManifestResourceStream(
-                typeof(DirectSoundSynthDevice), "default.sf3");
         }
 
         /// <summary>

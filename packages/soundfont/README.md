@@ -50,13 +50,13 @@ A sample is stored as Vorbis only when its re-packed Ogg stream is smaller than 
 
 ## Reducing an existing bank
 
-alphaTab's bundled default SoundFont (`packages/alphatab/font/generaluser/GeneralUser-GS-GM.sf3`) is GeneralUser GS 2.0.3 reduced to the General MIDI programs of bank 0 and drum kit 128:0. A reduce manifest (`src/reduce/manifests/GeneralUser.ts`) pins the source bank and its licence (URL at a commit, sha256), the presets kept, the INFO of the result and the libvorbis quality of every kept sample (`generaluser.quality.json`). Rebuilding it needs no measurement:
+alphaTab's bundled default SoundFont (`packages/alphatab/font/generaluser/default.sf3`) is GeneralUser GS 2.0.3 reduced to the General MIDI programs of bank 0 and drum kit 128:0. A reduce manifest (`src/reduce/manifests/GeneralUser.ts`) pins the source bank and its licence (URL at a commit, sha256), the presets kept, the INFO of the result and the libvorbis quality of every kept sample (`generaluser.quality.json`). Rebuilding it needs no measurement:
 
 ```
 npm run reduce-bank -w packages/soundfont -- --out out/generaluser
 ```
 
-This downloads the source into `cache/sources/` (rejected when the sha256 differs), keeps the presets with the instruments and samples they use, encodes each sample from the original PCM with libvorbis at its stored quality, re-packs the streams losslessly, applies the storage rule and writes `GeneralUser-GS-GM.sf3` and `LICENSE.txt`. With libvorbis 1.3.7 (through ffmpeg 8.1) the bank is byte-identical to the shipped one; another libvorbis version can encode differently.
+This downloads the source into `cache/sources/` (rejected when the sha256 differs), keeps the presets with the instruments and samples they use, encodes each sample from the original PCM with libvorbis at its stored quality, re-packs the streams losslessly, applies the storage rule and writes `default.sf3` and `default-LICENSE.txt`. With libvorbis 1.3.7 (through ffmpeg 8.1) the bank is byte-identical to the shipped one; another libvorbis version can encode differently.
 
 The stored qualities come from a closed-loop search. `reduce-compare` renders every item with a reference and a candidate bank through alphaSynth and compares them with a PEAQ-style masking model (`src/reduce/Compare.ts`); an item passes when at most 1 % of its audible frames have a band whose noise exceeds the mask by more than 1.5 dB and its total noise-to-mask ratio is at most −10 dB. The items are a solo phrase per program (3 keys × 3 velocities and a triad) and every key 27-87 of the drum kit at 3 velocities. Each sample gets the lowest quality from which on every item that plays it passes at that and every higher quality; an item that fails even at q6 asks for q6, a sample no item plays gets q4. To run the search again:
 

@@ -10,8 +10,8 @@
  *
  * `web` publishes the tarballs in `dir` of the public npm packages (those not marked `private`) among the listed
  * workspace directories, e.g. `["packages/alphatab","website"]`, and writes `published_versions` to `$GITHUB_OUTPUT`.
- * `dotnet` requires the nupkg of every package in `dir` and pushes them to nuget.org with `NUGET_API_KEY`, AlphaTab
- * first. `kotlin` publishes the Gradle build to Maven Central, a dry run to the local DistPath repository.
+ * `dotnet` requires the nupkg of every package in `dir` and pushes them to nuget.org with `NUGET_API_KEY`, the
+ * dependencies first. `kotlin` publishes the Gradle build to Maven Central, a dry run to the local DistPath repository.
  *
  * Runs with plain `node` (no `npm ci`): only erasable TypeScript syntax and Node built-ins.
  */
@@ -23,8 +23,8 @@ import { parseArgs } from 'node:util';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
 
-/** The NuGet packages a release consists of; the first is the one the others depend on. */
-export const nugetPackages = ['AlphaTab', 'AlphaTab.Windows', 'AlphaTab.Avalonia', 'AlphaTab.Maui'];
+/** The NuGet packages a release consists of, in push order: dependencies before the packages depending on them. */
+export const nugetPackages = ['AlphaTab', 'AlphaTab.SoundFont', 'AlphaTab.Windows', 'AlphaTab.Avalonia', 'AlphaTab.Maui'];
 
 /** The start of the tarball file names `npm pack` gives a package, followed by the version. */
 export function tarballPrefix(packageName: string): string {

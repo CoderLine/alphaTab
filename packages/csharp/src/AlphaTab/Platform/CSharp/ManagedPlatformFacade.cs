@@ -19,8 +19,8 @@ namespace AlphaTab.Platform.CSharp;
 /// thread, the players and the audio device, the default sound font and the loading of scores.
 /// </summary>
 /// <remarks>
-/// The facade is created on the UI thread of its API object. Controls derive from it to provide the default sound
-/// font, the audio device, the backing-track player and their URI schemes and assets (see <see cref="Load"/>).
+/// The facade is created on the UI thread of its API object. Controls derive from it to provide the audio device,
+/// the backing-track player and their URI schemes and assets (see <see cref="Load"/>).
 /// </remarks>
 /// <typeparam name="TSettings">The settings type of the API object.</typeparam>
 internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
@@ -141,10 +141,13 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
         return new AlphaTabWorkerScoreRenderer(Api.Settings, worker, Api.Surface.RenderScale);
     }
 
-    /// <summary>The default sound font of the players; none by default.</summary>
+    /// <summary>
+    /// The default sound font of the players: the resource the AlphaTab.SoundFont package embeds into the app,
+    /// <c>null</c> when the app has none.
+    /// </summary>
     protected virtual Stream? OpenDefaultSoundFont()
     {
-        return null;
+        return DefaultSoundFont.Open();
     }
 
     public IAlphaSynth CreateWorkerPlayer()
