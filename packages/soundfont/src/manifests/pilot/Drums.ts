@@ -15,7 +15,7 @@ import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } fr
 import { PercussionBank } from 'src/manifest/Tiers';
 import { timecents, velocityToAttenuation } from 'src/manifests/pilot/Shared';
 import { AttenuationScale } from 'src/measure/Calibrate';
-import type { MasterSpec } from 'src/sources/Model';
+import type { CompressSpec, MasterSpec } from 'src/sources/Model';
 
 const DataFile = join(import.meta.dirname, 'drums.data.json');
 const MasterRate = 44100;
@@ -59,7 +59,9 @@ interface Piece {
     bright?: boolean;
     /** Medium keeps the overhead pair in stereo (small stores the mean); otherwise one mono mix. */
     stereo?: boolean;
-    /** `MasterSpec.limitDb`: lowers the peaks of a close-miked hit so its loudness target is reachable at `InitialAttenuation` ≥ 0. */
+    /** `MasterSpec.compress`: lifts the body of a hit towards its attack. */
+    compress?: CompressSpec;
+    /** `MasterSpec.limitDb`, after `compress`: lowers the remaining attack peak. */
     limitDb?: number;
 }
 
@@ -72,9 +74,7 @@ function brd(
     layers: number,
     kept: number,
     fade: number,
-    bright?: boolean,
-    stereo?: boolean,
-    limitDb?: number
+    options: Pick<Piece, 'bright' | 'stereo' | 'compress' | 'limitDb'> = {}
 ): Piece {
     return {
         id,
@@ -83,50 +83,79 @@ function brd(
         layers,
         keptSeconds: kept,
         fadeSeconds: fade,
-        bright,
-        stereo,
-        limitDb
+        ...options
     };
 }
 
-/** Top dominant; the bottom adds the wires' snap, the overhead a little room. */
+/** Top dominant; the bottom adds the wires' snap, the overhead the room. */
 const SnareMics: Array<[string, number]> = [
+    ['top', 0],
+    ['btm', -6],
+    ['oh', -6]
+];
+const SideStickMics: Array<[string, number]> = [
     ['top', 0],
     ['btm', -9],
     ['oh', -12]
 ];
-const TomMics: Array<[string, number]> = [
-    ['cl', 0],
-    ['oh', -12]
-];
+/** The overhead carries the stick attack the close microphone of a low tom misses. */
+function tomMics(overheadDb: number): Array<[string, number]> {
+    return [
+        ['cl', 0],
+        ['oh', overheadDb]
+    ];
+}
 const HatMics: Array<[string, number]> = [
     ['cl', 0],
     ['oh', 0]
 ];
+/** Hi-hats and cymbals: bright, stereo overheads. */
+const Cymbal: Pick<Piece, 'bright' | 'stereo'> = { bright: true, stereo: true };
 const CymbalMics: Array<[string, number]> = [
     ['cl', -8],
     ['oh', 0]
 ];
 
+/**
+ * Drum compression towards a produced GM kit: the gain ramps down over 2-3 ms ahead of the attack,
+ * so the waveform of the stick or beater click stays intact, and recovers fast enough that the body
+ * of the hit is lifted. The releases keep the harmonic distortion of the fundamental low: longer for
+ * the kick and the toms, short for the noise of the snare.
+ */
+const KickCompress: CompressSpec = {
+    thresholdDb: -20,
+    ratio: 8,
+    kneeDb: 6,
+    attackMs: 2,
+    releaseMs: 60,
+    lookaheadMs: 3
+};
+const KickOpenCompress: CompressSpec = { ...KickCompress, thresholdDb: -16, ratio: 4 };
+const SnareCompress: CompressSpec = { ...KickCompress, thresholdDb: -18, ratio: 6, releaseMs: 10 };
+const TomCompress: CompressSpec = { ...KickCompress, releaseMs: 40 };
+
 const Pieces: ReadonlyArray<Piece> = [
-    brd('kick', 'kick_24/kick', 'k', [['kick', 0]], 14, 1.2, 0.3, false, false, 3),
-    brd('kickopen', 'kick_24_nodamp/kick', 'k_nodamp', [['kick', 0]], 6, 1.6, 0.4, false, false, 3),
-    brd('snare', 'snare_14/center', 'sn_center', SnareMics, 10, 1.2, 0.3, false, false, 6),
-    brd('rimshot', 'snare_14/rimshot', 'sn_rims', SnareMics, 6, 1.2, 0.3, false, false, 6),
-    brd('sidestick', 'snare_14/sidestick', 'sn_ss', SnareMics, 4, 0.5, 0.15),
-    brd('tom22', 'tom_22/center', 't22', TomMics, 7, 2.4, 0.6),
-    brd('tom18', 'tom_18/center', 't18', TomMics, 8, 2.1, 0.5),
-    brd('tom15', 'tom_15/center', 't15', TomMics, 7, 1.9, 0.5),
-    brd('tom14', 'tom_14/center', 't14', TomMics, 6, 1.8, 0.5),
-    brd('hhclosed', 'hihat_14/tc', 'ht_tc', HatMics, 8, 0.6, 0.15, true, true),
-    brd('hhpedal', 'hihat_14/chik', 'ht_chik', HatMics, 5, 0.6, 0.15, true, true),
-    brd('hhopen', 'hihat_14/open', 'ht_open', HatMics, 6, 2.5, 0.8, true, true),
-    brd('crash', 'crash_17/cr', 'cr', CymbalMics, 5, 6, 2, true, true),
-    brd('crashsizzle', 'crash_sizzle_17/cr', 'crs', CymbalMics, 6, 6, 2, true, true),
-    brd('china', 'china_18/cn', 'cn', CymbalMics, 5, 4, 1.5, true, true),
-    brd('ride', 'ride_22/rd', 'rd', CymbalMics, 10, 5, 1.5, true, true),
-    brd('ridebell', 'ride_22/bl', 'rd_bl', CymbalMics, 4, 4, 1.5, true, true),
-    brd('ridesizzle', 'ride_sizzle_19/rd', 'rds', CymbalMics, 10, 5, 1.5, true, true),
+    brd('kick', 'kick_24/kick', 'k', [['kick', 0]], 14, 1.2, 0.3, { compress: KickCompress, limitDb: 4 }),
+    brd('kickopen', 'kick_24_nodamp/kick', 'k_nodamp', [['kick', 0]], 6, 1.6, 0.4, {
+        compress: KickOpenCompress,
+        limitDb: 3
+    }),
+    brd('snare', 'snare_14/center', 'sn_center', SnareMics, 10, 1.2, 0.3, { compress: SnareCompress, limitDb: 5 }),
+    brd('rimshot', 'snare_14/rimshot', 'sn_rims', SnareMics, 6, 1.2, 0.3, { compress: SnareCompress, limitDb: 5 }),
+    brd('sidestick', 'snare_14/sidestick', 'sn_ss', SideStickMics, 4, 0.5, 0.15),
+    brd('tom22', 'tom_22/center', 't22', tomMics(0), 7, 2.4, 0.6, { compress: TomCompress }),
+    brd('tom18', 'tom_18/center', 't18', tomMics(0), 8, 2.1, 0.5, { compress: TomCompress }),
+    brd('tom15', 'tom_15/center', 't15', tomMics(-3), 7, 1.9, 0.5, { compress: TomCompress }),
+    brd('tom14', 'tom_14/center', 't14', tomMics(-6), 6, 1.8, 0.5, { compress: TomCompress }),
+    brd('hhclosed', 'hihat_14/tc', 'ht_tc', HatMics, 8, 0.6, 0.15, Cymbal),
+    brd('hhpedal', 'hihat_14/chik', 'ht_chik', HatMics, 5, 0.6, 0.15, Cymbal),
+    brd('hhopen', 'hihat_14/open', 'ht_open', HatMics, 6, 2.5, 0.8, Cymbal),
+    brd('crash', 'crash_17/cr', 'cr', CymbalMics, 5, 6, 2, Cymbal),
+    brd('crashsizzle', 'crash_sizzle_17/cr', 'crs', CymbalMics, 6, 6, 2, Cymbal),
+    brd('china', 'china_18/cn', 'cn', CymbalMics, 5, 4, 1.5, Cymbal),
+    brd('ride', 'ride_22/rd', 'rd', CymbalMics, 10, 5, 1.5, Cymbal),
+    brd('ridebell', 'ride_22/bl', 'rd_bl', CymbalMics, 4, 4, 1.5, Cymbal),
+    brd('ridesizzle', 'ride_sizzle_19/rd', 'rds', CymbalMics, 10, 5, 1.5, Cymbal),
     {
         id: 'clap',
         repo: Frankensnare,
@@ -221,22 +250,22 @@ const KickReverbSend = 58;
 const OverheadWidth = -250;
 
 const Keys: ReadonlyArray<DrumKey> = [
-    { key: 35, piece: 'kickopen', medium: 4, small: 1, pan: 0, gainDb: [-2.5, 0], reverbSend: KickReverbSend },
-    { key: 36, piece: 'kick', medium: 4, small: 2, pan: 0, gainDb: [-2.1, -0.2], reverbSend: KickReverbSend },
+    { key: 35, piece: 'kickopen', medium: 4, small: 1, pan: 0, gainDb: [-1, 0], reverbSend: KickReverbSend },
+    { key: 36, piece: 'kick', medium: 4, small: 2, pan: 0, gainDb: [-1.3, 0], reverbSend: KickReverbSend },
     { key: 37, piece: 'sidestick', medium: 2, small: 1, pan: 0, gainDb: [-8, -9.2] },
-    { key: 38, piece: 'snare', medium: 4, small: 2, pan: 0, gainDb: [-2, -1.1] },
+    { key: 38, piece: 'snare', medium: 4, small: 2, pan: 0, gainDb: [-5, -4.2] },
     { key: 39, piece: 'clap', medium: 1, small: 1, pan: -93, gainDb: [-3.2, -1.7] },
-    { key: 40, piece: 'rimshot', medium: 3, small: 1, pan: 0, gainDb: [-1, 0] },
-    { key: 41, piece: 'tom22', medium: 3, small: 1, pan: -300, gainDb: [-7.1, -4] },
+    { key: 40, piece: 'rimshot', medium: 3, small: 1, pan: 0, gainDb: [-3.9, -1.9] },
+    { key: 41, piece: 'tom22', medium: 3, small: 1, pan: -300, gainDb: [-11.1, -8.4] },
     { key: 42, piece: 'hhclosed', medium: 4, small: 1, pan: 176, gainDb: [-13.8, -9.8], exclusiveClass: HiHatClass },
-    { key: 43, piece: 'tom18', medium: 3, small: 1, pan: -200, gainDb: [-9.4, -9] },
+    { key: 43, piece: 'tom18', medium: 3, small: 1, pan: -200, gainDb: [-11, -10.3] },
     { key: 44, piece: 'hhpedal', medium: 4, small: 1, pan: 176, gainDb: [-27.8, -16.6], exclusiveClass: HiHatClass },
-    { key: 45, piece: 'tom15', medium: 3, small: 1, pan: -70, gainDb: [-9.6, -7.3], coarseTune: -2 },
+    { key: 45, piece: 'tom15', medium: 3, small: 1, pan: -70, gainDb: [-10.5, -8.3], coarseTune: -2 },
     { key: 46, piece: 'hhopen', medium: 4, small: 1, pan: 176, gainDb: [-14.5, -13.6], exclusiveClass: HiHatClass },
-    { key: 47, piece: 'tom15', medium: 3, small: 1, pan: 70, gainDb: [-8.1, -5.9] },
-    { key: 48, piece: 'tom14', medium: 3, small: 1, pan: 200, gainDb: [-5.3, -3.4] },
+    { key: 47, piece: 'tom15', medium: 3, small: 1, pan: 70, gainDb: [-9.3, -7.2] },
+    { key: 48, piece: 'tom14', medium: 3, small: 1, pan: 200, gainDb: [-6, -3.9] },
     { key: 49, piece: 'crash', medium: 3, small: 1, pan: 210, gainDb: [-4.4, -1.6] },
-    { key: 50, piece: 'tom14', medium: 3, small: 1, pan: 300, gainDb: [-7.4, -5], coarseTune: 3 },
+    { key: 50, piece: 'tom14', medium: 3, small: 1, pan: 300, gainDb: [-8.2, -6.1], coarseTune: 3 },
     { key: 51, piece: 'ride', medium: 3, small: 1, pan: -206, gainDb: [-20.9, -16.5] },
     { key: 52, piece: 'china', medium: 3, small: 1, pan: -196, gainDb: [-11.5, -6.4] },
     { key: 53, piece: 'ridebell', medium: 3, small: 1, pan: -206, gainDb: [-11.6, -10.6] },
@@ -281,6 +310,7 @@ function sampleFor(piece: Piece, vl: number, output: OutputName): string {
             fadeOutFrames: Math.round(piece.fadeSeconds * MasterRate),
             gainDb: main.gainDb,
             normalize: { group: piece.id, peakDb: -1 },
+            compress: piece.compress,
             limitDb: piece.limitDb,
             analysis: { onsetDb: -50, preRoll: 32 }
         });

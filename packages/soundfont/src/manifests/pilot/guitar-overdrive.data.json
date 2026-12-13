@@ -1,0 +1,476 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/A%235_s6_01.wav": "ee077c36d510163c81a22bb6ac3bb94c819bff28eddd5e7dde1a1d1297846487",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/A2_s2_01.wav": "666ef32a1551c5ed2e7438b94dbce5d140101d5273e1c5680e0f1b335cdb7389",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/A2_s2_soft_01.wav": "430534dad14b476f9b1afe940ce31c81658686f8e995dde45582a6bcf8e725b9",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/B3_s5_01.wav": "8ee6f8b186d2c5a4b632a5f618ac69ee63b5cddfda9281e279da9d2e7558113c",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/B3_s5_soft_01.wav": "337c3a626041dc626f2d8dd6b66e536674d4f5933cd904b88454da3ea4bf8dd3",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/B4_s6_01.wav": "2ba1e36205a101dac1c5e1a1aa02d96c90539ff11c59b97c4ed5b28d2c1ad6b7",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/C%234_s5_01.wav": "fc41f7a956e5548dc6ce0989ed38e2899798cbf649f2d99d51067c2879f806c2",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/C%234_s5_soft_01.wav": "8a1ef1c9aff9e20cfee92bcea2204379782aac3cc216d460d3fffdb7ce7f039e",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/C%236_s6_01.wav": "a6675a703979109cd4e673208cd5980853c30a462007fa818710b09053cd352e",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/C2_s1_01.wav": "36096e9cb34cf882d1d81ab4724dfd1883003fbfdef6e3b383076db835539b0b",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/C2_s1_soft_01.wav": "a2243df26556ff76a784e422ce70eb19c7ae7f155826cff57811dfd022501e37",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/C3_s2_01.wav": "c0f786c29b7194484047cb4aae5d731106ddd812b7a43e983ceba7542545182b",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/C3_s2_soft_01.wav": "256c44695b54ced3d01ed58834e2be0e62a0bbf301086ad53f02e01877f7bc7e",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/C5_s6_01.wav": "105edba76fae0f4b454f986a9832429ddbc7307ae00995db7bf5157cf86fe97b",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/D3_s3_01.wav": "ae780af2885babf7e8e7235659a7235beac7d696f9ea1c9b026d116acc13dc52",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/D3_s3_soft_01.wav": "8ededcd59339359623e3cf7473ad07d0612210fa96a6fa4f6cd3d19f94b7592f",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/D5_s6_01.wav": "fc6fca2046e891fa8e3d56e80b50e24c6cac68aa273a8197f7be1e920ed1b322",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/E2_s1_01.wav": "be2f50fb2c4cee7c76a91dbfa979de1ff1cd28de25d0900d83d52aed746b857a",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/E2_s1_soft_01.wav": "5975ccbb88f76d8b165de11d0022c4344d05f03f5d6b994aafdf60cf9245d43c",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/E3_s3_01.wav": "b6f1b57a2328b46a5e6deab1f645e4cecc0a7b27f58134b494a79897cd3d6236",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/E3_s3_soft_01.wav": "5ac76dc8712c6abb9ca10a220780045117704eb479a2902ec891bbb9b4540419",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/E4_s6_01.wav": "6ab9e836bdbe9245cc1c61f6e17db8b1db4d201e93ceeb5d6349ffba5ed7bb64",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/E4_s6_soft_01.wav": "da1ac30bbeb5571b082edd0a5c574a15e3a8805f4b704f8f5aefe1577e4aecb2",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/F2_s1_01.wav": "8b4bfa4e33b4cb5ba1c052256120e72ac464075cde3061096281a47d4e36ed95",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/F2_s1_soft_01.wav": "f623340ff0fea7b8c739c10ea3e22ef69a2ad1a42f00e24d8a0866b191a7bac1",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/F5_s6_01.wav": "5461c985e690621219889871b5297f3b54b1007734e6234d0d3db3eaf72c3d71",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/G%235_s6_01.wav": "45d4840bbcfc37f960011ca6970c2a7ce17f288ce9fe2cf0c22336e8efd61912",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/G3_s4_01.wav": "71da2122a7b7eb2d151026dd5adf6e186c9998f4c0f2808c1c688a2e21e9e636",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/G3_s4_soft_01.wav": "403dbd59eb3ed75536ed748f27c5fe468323a4c2668eed9d51ed2290e7aad011",
+        "https://raw.githubusercontent.com/freepats/electric-guitar-FSBS-direct/4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3/samples/bridge/G4_s6_01.wav": "359a1a58c68293221e1eeeb4b7eb44feba10abc016edc97c6af1fc2c5eab419d"
+    },
+    "masters": {
+        "fsbs-overdrive-small/B3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 32466,
+                "end": 38298,
+                "error": 0.03949
+            },
+            "length": 38314,
+            "cents": -0.4,
+            "loopSlopeDb": -6.9
+        },
+        "fsbs-overdrive-small/B4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 34216,
+                "end": 40045,
+                "error": 0.03337
+            },
+            "length": 40061,
+            "cents": 0.7,
+            "loopSlopeDb": -9.75
+        },
+        "fsbs-overdrive-small/C2f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 64911,
+                "end": 71534,
+                "error": 0.04053
+            },
+            "length": 71550,
+            "cents": 10.4,
+            "loopSlopeDb": -1.43
+        },
+        "fsbs-overdrive-small/C3f.wav": {
+            "start": 8,
+            "loop": {
+                "start": 69188,
+                "end": 75067,
+                "error": 0.06022
+            },
+            "length": 75083,
+            "cents": -0.5,
+            "loopSlopeDb": -2.4
+        },
+        "fsbs-overdrive-small/Cs6f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 19681,
+                "end": 25531,
+                "error": 0.05026
+            },
+            "length": 25547,
+            "cents": -1.7,
+            "loopSlopeDb": -16.9
+        },
+        "fsbs-overdrive-small/D5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 32682,
+                "end": 38472,
+                "error": 0.01338
+            },
+            "length": 38488,
+            "cents": 3.7,
+            "loopSlopeDb": -4.86
+        },
+        "fsbs-overdrive-small/E3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 58816,
+                "end": 64629,
+                "error": 0.11449
+            },
+            "length": 64645,
+            "cents": 4.7,
+            "loopSlopeDb": -3.14
+        },
+        "fsbs-overdrive-small/E4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 39787,
+                "end": 45761,
+                "error": 0.00369
+            },
+            "length": 45777,
+            "cents": -1.1,
+            "loopSlopeDb": -2.34
+        },
+        "fsbs-overdrive-small/F2f.wav": {
+            "start": 35,
+            "loop": {
+                "start": 54480,
+                "end": 60517,
+                "error": 0.06326
+            },
+            "length": 60533,
+            "cents": 3,
+            "loopSlopeDb": -1.06
+        },
+        "fsbs-overdrive-small/Gs5f.wav": {
+            "start": 5,
+            "loop": {
+                "start": 23870,
+                "end": 29650,
+                "error": 0.00581
+            },
+            "length": 29666,
+            "cents": -0.3,
+            "loopSlopeDb": -2.3
+        },
+        "fsbs-overdrive/A2f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 83453,
+                "end": 89538,
+                "error": 0.0235
+            },
+            "length": 89554,
+            "cents": 6.6,
+            "loopSlopeDb": 2.86
+        },
+        "fsbs-overdrive/A2p.wav": {
+            "start": 251,
+            "loop": {
+                "start": 125462,
+                "end": 131636,
+                "error": 0.01514
+            },
+            "length": 131652,
+            "cents": -16.3,
+            "loopSlopeDb": -1.88
+        },
+        "fsbs-overdrive/As5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 34802,
+                "end": 40609,
+                "error": 0.04749
+            },
+            "length": 40625,
+            "cents": 3,
+            "loopSlopeDb": -8.92
+        },
+        "fsbs-overdrive/B3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 57546,
+                "end": 63380,
+                "error": 0.0568
+            },
+            "length": 63396,
+            "cents": -0.8,
+            "loopSlopeDb": -5.28
+        },
+        "fsbs-overdrive/B3p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 99852,
+                "end": 105670,
+                "error": 0.01767
+            },
+            "length": 105686,
+            "cents": 4.3,
+            "loopSlopeDb": -4.46
+        },
+        "fsbs-overdrive/B4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 74804,
+                "end": 80633,
+                "error": 0.02733
+            },
+            "length": 80649,
+            "cents": 0.7,
+            "loopSlopeDb": -10.87
+        },
+        "fsbs-overdrive/C2f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 99242,
+                "end": 105859,
+                "error": 0.02634
+            },
+            "length": 105875,
+            "cents": 6.6,
+            "loopSlopeDb": -0.67
+        },
+        "fsbs-overdrive/C2p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 154508,
+                "end": 160386,
+                "error": 0.01309
+            },
+            "length": 160402,
+            "cents": 0.3,
+            "loopSlopeDb": -2.23
+        },
+        "fsbs-overdrive/C3f.wav": {
+            "start": 8,
+            "loop": {
+                "start": 83513,
+                "end": 89390,
+                "error": 0.02303
+            },
+            "length": 89406,
+            "cents": -2,
+            "loopSlopeDb": 0.18
+        },
+        "fsbs-overdrive/C3p.wav": {
+            "start": 78,
+            "loop": {
+                "start": 119177,
+                "end": 125049,
+                "error": 0.00694
+            },
+            "length": 125065,
+            "cents": -0.3,
+            "loopSlopeDb": -2.6
+        },
+        "fsbs-overdrive/C5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 74062,
+                "end": 79845,
+                "error": 0.02219
+            },
+            "length": 79861,
+            "cents": -0.9,
+            "loopSlopeDb": -9.32
+        },
+        "fsbs-overdrive/Cs4f.wav": {
+            "start": 101,
+            "loop": {
+                "start": 94894,
+                "end": 100793,
+                "error": 0.06285
+            },
+            "length": 100809,
+            "cents": -2.6,
+            "loopSlopeDb": -7.92
+        },
+        "fsbs-overdrive/Cs4p.wav": {
+            "start": 12,
+            "loop": {
+                "start": 93092,
+                "end": 98969,
+                "error": 0.02383
+            },
+            "length": 98985,
+            "cents": 3.3,
+            "loopSlopeDb": -8.32
+        },
+        "fsbs-overdrive/Cs6f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 43482,
+                "end": 49245,
+                "error": 0.06369
+            },
+            "length": 49261,
+            "cents": -1.7,
+            "loopSlopeDb": -22.08
+        },
+        "fsbs-overdrive/D3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 118978,
+                "end": 124867,
+                "error": 0.01479
+            },
+            "length": 124883,
+            "cents": -0.9,
+            "loopSlopeDb": -1.91
+        },
+        "fsbs-overdrive/D3p.wav": {
+            "start": 109,
+            "loop": {
+                "start": 108901,
+                "end": 114800,
+                "error": 0.00558
+            },
+            "length": 114816,
+            "cents": -3.6,
+            "loopSlopeDb": -1.72
+        },
+        "fsbs-overdrive/D5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 52908,
+                "end": 58698,
+                "error": 0.01375
+            },
+            "length": 58714,
+            "cents": 3.7,
+            "loopSlopeDb": -9.35
+        },
+        "fsbs-overdrive/E2f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 86141,
+                "end": 91957,
+                "error": 0.03629
+            },
+            "length": 91973,
+            "cents": 6.3,
+            "loopSlopeDb": -4.41
+        },
+        "fsbs-overdrive/E2p.wav": {
+            "start": 67,
+            "loop": {
+                "start": 146459,
+                "end": 152308,
+                "error": 0.00459
+            },
+            "length": 152324,
+            "cents": -7,
+            "loopSlopeDb": 1.26
+        },
+        "fsbs-overdrive/E3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 107703,
+                "end": 113519,
+                "error": 0.03619
+            },
+            "length": 113535,
+            "cents": 3.6,
+            "loopSlopeDb": -3.44
+        },
+        "fsbs-overdrive/E3p.wav": {
+            "start": 22,
+            "loop": {
+                "start": 95994,
+                "end": 101819,
+                "error": 0.00501
+            },
+            "length": 101835,
+            "cents": 0.1,
+            "loopSlopeDb": -3.36
+        },
+        "fsbs-overdrive/E4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 73301,
+                "end": 79130,
+                "error": 0.00538
+            },
+            "length": 79146,
+            "cents": -1.2,
+            "loopSlopeDb": -4.74
+        },
+        "fsbs-overdrive/E4p.wav": {
+            "start": 0,
+            "loop": {
+                "start": 64409,
+                "end": 70239,
+                "error": 0.00428
+            },
+            "length": 70255,
+            "cents": -1.5,
+            "loopSlopeDb": -5.24
+        },
+        "fsbs-overdrive/F2f.wav": {
+            "start": 35,
+            "loop": {
+                "start": 132340,
+                "end": 138395,
+                "error": 0.02957
+            },
+            "length": 138411,
+            "cents": 0.2,
+            "loopSlopeDb": 1.22
+        },
+        "fsbs-overdrive/F2p.wav": {
+            "start": 78,
+            "loop": {
+                "start": 114152,
+                "end": 120201,
+                "error": 0.00556
+            },
+            "length": 120217,
+            "cents": 0.1,
+            "loopSlopeDb": -3.4
+        },
+        "fsbs-overdrive/F5f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 38063,
+                "end": 43897,
+                "error": 0.02842
+            },
+            "length": 43913,
+            "cents": 2.2,
+            "loopSlopeDb": -9.34
+        },
+        "fsbs-overdrive/G3f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 94776,
+                "end": 100676,
+                "error": 0.12622
+            },
+            "length": 100692,
+            "cents": -4.9,
+            "loopSlopeDb": -3.41
+        },
+        "fsbs-overdrive/G3p.wav": {
+            "start": 226,
+            "loop": {
+                "start": 102503,
+                "end": 108387,
+                "error": 0.02349
+            },
+            "length": 108403,
+            "cents": -0.5,
+            "loopSlopeDb": -3.21
+        },
+        "fsbs-overdrive/G4f.wav": {
+            "start": 0,
+            "loop": {
+                "start": 84867,
+                "end": 90867,
+                "error": 0.01911
+            },
+            "length": 90883,
+            "cents": 0.1,
+            "loopSlopeDb": -8.96
+        },
+        "fsbs-overdrive/Gs5f.wav": {
+            "start": 5,
+            "loop": {
+                "start": 47104,
+                "end": 53057,
+                "error": 0.00477
+            },
+            "length": 53073,
+            "cents": -0.3,
+            "loopSlopeDb": -2.35
+        }
+    }
+}

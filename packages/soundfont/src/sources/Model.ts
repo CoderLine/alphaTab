@@ -4,6 +4,11 @@ export interface FetchSpec {
     url: string;
     /** Path below the sources cache directory. */
     path: string;
+    /**
+     * Name of one entry of the zip archive at `url`: only that entry is read, by HTTP range requests,
+     * and stored at `path`. Its sha256 is recorded under `<url>#<zipEntry>`.
+     */
+    zipEntry?: string;
 }
 
 /** A further file summed into a master (e.g. another microphone of the same take). */
@@ -77,6 +82,10 @@ export interface MasterSpec {
     normalize?: { group: string; peakDb: number };
     /** Lowers the master's peaks by this many dB with a look-ahead limiter (see `limitPeaks`); applied before `normalize`. */
     limitDb?: number;
+    /** Compresses the master's dynamics (see `compressDynamics`); applied after `gainDb`, before the fades. */
+    compress?: CompressSpec;
+    /** Re-amps the derived master (see `driveAmp`); applied after the fades, before the searches. */
+    drive?: DriveSpec;
     analysis?: AnalysisSpec;
     /**
      * Makes the stored loop and the crossfade source before it level-stationary (`flattenLoop` from
@@ -103,6 +112,39 @@ export interface LoopCrossfade {
      * the level at the midpoint by the same amount, and `linear` otherwise.
      */
     curve?: 'linear' | 'equalPower' | 'auto';
+}
+
+/**
+ * A feed-forward compressor with a peak detector linked over all channels. Levels are relative to the
+ * master's own peak, so the same settings shape every velocity layer of a piece alike; the output
+ * level is left to `normalize`.
+ */
+export interface CompressSpec {
+    /** Level in dB relative to the master's peak (≤ 0) above which the gain is reduced. */
+    thresholdDb: number;
+    /** Input dB above the threshold per output dB (≥ 1). */
+    ratio: number;
+    /** Width in dB of the soft knee centred on the threshold. Default 0. */
+    kneeDb?: number;
+    /** Time constant in ms with which the gain falls towards a higher reduction. */
+    attackMs: number;
+    /** Time constant in ms with which the gain recovers. */
+    releaseMs: number;
+    /** The gain reacts this many ms before the level that causes it. Default 0. */
+    lookaheadMs?: number;
+}
+
+/**
+ * A mild overdrive and a speaker cabinet for a direct (DI) recording: a fixed pre-emphasis (high-pass
+ * 100 Hz, +6 dB at 750 Hz), a soft clipper `tanh(g·x + bias) − tanh(bias)` at 4× the sample rate and
+ * a fixed cabinet response (low resonance at 110 Hz, dip at 400 Hz, presence at 2.2 kHz, high-pass
+ * 80 Hz, 24 dB/octave low-pass at 5 kHz). The output level is left to `normalize`.
+ */
+export interface DriveSpec {
+    /** `g` in dB: gain into the clipper relative to the derived master (a full-scale sine at 0 dB just reaches the knee). */
+    gainDb: number;
+    /** Offset before the clipper; a positive value clips the positive half-wave earlier, adding even harmonics. Default 0. */
+    bias?: number;
 }
 
 /** Frames a loop-trimmed master keeps after the loop end, faded out. */

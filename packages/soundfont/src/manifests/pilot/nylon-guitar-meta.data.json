@@ -1,0 +1,717 @@
+{
+    "sha256": {
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringA_Vel01Finger_A2_01.wav": "10834e5ed177df1e368dff62c7eb7267c856e12d7107fbc13cbc1e881bcd537c",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringA_Vel01Finger_C3_01.wav": "58d01423d4c7b51e509ff24e8a0b68744f6e40bc785f88598e5faadf41485655",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringA_Vel02Pick_A2_01.wav": "df00948888f20e60253004fd54e0694de6b59112cad40961ecef01a100a4f88b",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringA_Vel02Pick_C3_01.wav": "9da6ed2340e6a9963d9c1eed40391eef672dd9808dc48a2ff49085933c8cbffc",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringA_Vel03Pick_A2_01.wav": "4738232a39452aa2b51ae113f3a2af93ff66873693cfb6baf4ad8e9b0c13ab4c",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringA_Vel03Pick_C3_01.wav": "83c588f0e9e1f90089f3c9ab2a1fd2773761f16d81ab678eef2ab826f1e24ec7",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringB_Vel01Finger_C4_01.wav": "8e126a801ea6d30ea46e2cb52b3ac714eb0aa60f67401c14f281e44a000ed84c",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringB_Vel01Finger_Ds4_01.wav": "c0a6c8767e6b6e188b78b2f1abeb6f88797fe8e72df6945176641e410ec692c3",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringB_Vel02Pick_C4_01.wav": "50e4e7d1a4ca1efff169a3052d798a70bc76076590528b681a4ebb13a5104a66",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringB_Vel02Pick_Ds4_01.wav": "cf5149ca13318df5b9259d71e904b369b21fa1153fb67b6420013686957c3882",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringB_Vel03Pick_C4_01.wav": "65dd841b97e5e5c692ea222dbcac29a32f13fefd75d8713f5ead00b3745d7e51",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringB_Vel03Pick_Ds4_01.wav": "8dc9a205874083bbcbca19ad8806afbf2f580ed7536cdf1c3097ece8a736a6d8",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringD_Vel01Finger_D3_01.wav": "894312b8a37d78e6e3d18cc2e0dd1ed59e615fa07999a2794a93ca34d7ea0d48",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringD_Vel01Finger_F3_01.wav": "841210f3b07d03712c2e165c59a2fa9843d62fdac734ee848a2b4558dc69080d",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringD_Vel02Pick_D3_01.wav": "78adb264d0f319d66341d5ad59e5a6e3c5cbda3b2f561558108d33eb6b45550d",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringD_Vel02Pick_F3_01.wav": "2180ac3d4b008b92d7a496207ed8b7b15cb6fc9826869fe1e0bc23fc7c4a1bfc",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringD_Vel03Pick_D3_01.wav": "d143bc71daa108c28e7663b09fb7d6386d8758346441c4a9bed5e3ddab74748a",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringD_Vel03Pick_F3_01.wav": "95bd74d48eef662ec3350bcb20e0eb5890817fd4e2fb1d4da0036260cec64400",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringG_Vel01Finger_As3_01.wav": "888d1f4bb6de160a4cab8d20350bb99df4a39a611620049f0c8ed8f69fdc6992",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringG_Vel01Finger_G3_01.wav": "4434af6ec9c04e7d5bd67ac7fdbd54e1221eee146abe42402bc7802d091e1c1e",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringG_Vel02Pick_As3_01.wav": "0a4dd58ec16dd0f5a903f07fe672ec6dac172780807daffcbfbf180d8550689b",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringG_Vel02Pick_G3_01.wav": "a66d58f601e7eb28ce603768061860c665cae5922cc288ddee8fe4af0225d0d2",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringG_Vel03Pick_As3_01.wav": "a2c3c6965dc05699e060590cc86844dacabf65bbb28daa02454618b0604c6a10",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringG_Vel03Pick_G3_01.wav": "6e3d295c8892e367e89274c00575738e731bc2682afebb5de536de2449442d92",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel01Finger_A4_01.wav": "aa8a0e4039a917d9d8efb5828ebef17691a0ca2cb21c3102bc995346ba7d58b6",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel01Finger_A5_01.wav": "433702bda4f0a9d5eb06e5cce122800f56cb0c09c35740cb43e8bf6cd9c24d45",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel01Finger_B5_01.wav": "32b4c9346dbddfe703dcf5e1411984e9cc0100b6f062318f98937c2ffb2155ab",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel01Finger_C5_01.wav": "184337d5dd1efed6e6fcd25bd4f5b5923c855a8606b063db9f21f94c509b7f21",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel01Finger_Ds5_01.wav": "647c2e5d0e446bf5be4c1bfc532ca876460f0e6436cd134b3dd1b0dd4bb11101",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel01Finger_Fs4_01.wav": "2ec688dc3fe9dc88ca23da36d07ce57e6f382a6d7e13a011487fb18093009f64",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel01Finger_Fs5_01.wav": "b75be55dcb55c407627eb2e0fc3fc2ea34014e5b18bcc5173cc0077b0a15c7a1",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel02Pick_A4_01.wav": "ae48ae21a2b2f9781ee7702fa9c565d67fd370abe5857ef4a3be0a7b2f44ed3b",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel02Pick_A5_01.wav": "4fc6d6e498ae685445170e15b864a98d90d3750b19e570bd8fe7c485ccd6922c",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel02Pick_B5_01.wav": "762e9b96c51e9b097833c198efdc1e83ab6ede5db83f54b9b8827a1b3a638234",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel02Pick_C5_01.wav": "889e3c9123fd94ba8aad3a874292df00e380e8160b257e7369b2726031a21539",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel02Pick_Ds5_01.wav": "d18f1f3309b0e0fc5c54b96c5bdc667fa6fbfe66b88f1c64c40338755a8abc05",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel02Pick_Fs4_01.wav": "3e46df7915749f8d6c6d9088b22c91227e308b29ed62f5100c2dc865b81ba0a3",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel02Pick_Fs5_01.wav": "c6cd673c59c542ac115b6af0c97c819049d77f27b7cac09b0ed2da31ce436fa3",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel03Pick_A4_01.wav": "9fe5826686575f60771d1323de1c7dc7468c42709e595de8ed67312812b98c05",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel03Pick_A5_01.wav": "8992cff504b36402437412935951444ba5a4b52f909f9a34d100a7ee22afc57a",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel03Pick_B5_01.wav": "d5243788bfb3558ece4a14158fe3702308be09b2f6856566ff2a7f80beb1d2f3",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel03Pick_C5_01.wav": "6e6c5a7222a87c518a5de86794cb6a19a9e84f70c2eb9a98d88865c6f1fbff73",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel03Pick_Ds5_01.wav": "a2b35a5223b96a4208b52acce0abb1569648828290ba7b97483adbe3d14b82c2",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel03Pick_Fs4_01.wav": "1bd5ff40738c08633ecd4bf11a6bc65c48be26be193b54fd82b1c8e888cd473c",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringHighE_Vel03Pick_Fs5_01.wav": "478c6027769e13911df1baae58372cbdcdd6af1ea355af588010723ce0054b39",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringLowE_Vel01Finger_E2_01.wav": "f82ba8fa6b2c193b4f2ecc8b78e192d78a037734e9e5210e7033e256d61d6596",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringLowE_Vel01Finger_G2_01.wav": "b9ecbff3ad61f9401a9fdd07c873c6340f320d321ed3708b4dfe147ff2dcc7ef",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringLowE_Vel02Pick_E2_01.wav": "7b8232b5eaf8a31e53c6d0ca14477460f2aa7f5f708b12f422c013b828ea57bd",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringLowE_Vel02Pick_G2_01.wav": "9bb0099ded2bc218bf62e52ecc4b32ead5da927ca3bec8870bc3d91880e0c549",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringLowE_Vel03Pick_E2_01.wav": "85a7e9d97e42d350bb188d085f71460b0e6d108c684bf00f6deb6297bf35567b",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.0/meta-open-sound-meta-nylon-guitar-wav.zip#INSGuitarNylon_StringLowE_Vel03Pick_G2_01.wav": "fc55b516f311de1a5a73dda6950538aee4d1eeaeed87850e92c9041919979764"
+    },
+    "masters": {
+        "meta-nylon-small/A2.wav": {
+            "start": 659,
+            "loop": {
+                "start": 48586,
+                "end": 54690,
+                "error": 0.00876
+            },
+            "length": 54706,
+            "cents": 1.5,
+            "loopSlopeDb": -7.59
+        },
+        "meta-nylon-small/B5.wav": {
+            "start": 492,
+            "loop": {
+                "start": 18790,
+                "end": 24801,
+                "error": 0.09218
+            },
+            "length": 24817,
+            "cents": 8.1,
+            "loopSlopeDb": -34.19
+        },
+        "meta-nylon-small/C4.wav": {
+            "start": 69,
+            "loop": {
+                "start": 26020,
+                "end": 31916,
+                "error": 0.00583
+            },
+            "length": 31932,
+            "cents": -7.7,
+            "loopSlopeDb": -5.67
+        },
+        "meta-nylon-small/C5.wav": {
+            "start": 23,
+            "loop": {
+                "start": 28513,
+                "end": 34809,
+                "error": 0.10694
+            },
+            "length": 34825,
+            "cents": -17,
+            "loopSlopeDb": -36.96
+        },
+        "meta-nylon-small/D3.wav": {
+            "start": 742,
+            "loop": {
+                "start": 52634,
+                "end": 58524,
+                "error": 0.02892
+            },
+            "length": 58540,
+            "cents": -1,
+            "loopSlopeDb": -7.59
+        },
+        "meta-nylon-small/E2.wav": {
+            "start": 301,
+            "loop": {
+                "start": 38190,
+                "end": 44038,
+                "error": 0.03886
+            },
+            "length": 44054,
+            "cents": -6.1,
+            "loopSlopeDb": -11.82
+        },
+        "meta-nylon-small/Fs4.wav": {
+            "start": 296,
+            "loop": {
+                "start": 27964,
+                "end": 33962,
+                "error": 0.05219
+            },
+            "length": 33978,
+            "cents": -9.2,
+            "loopSlopeDb": -13.94
+        },
+        "meta-nylon-small/Fs5.wav": {
+            "start": 219,
+            "loop": {
+                "start": 22054,
+                "end": 29612,
+                "error": 0.07336
+            },
+            "length": 29628,
+            "cents": -24.6,
+            "loopSlopeDb": -77.44
+        },
+        "meta-nylon-small/G3.wav": {
+            "start": 255,
+            "loop": {
+                "start": 39990,
+                "end": 45891,
+                "error": 0.01238
+            },
+            "length": 45907,
+            "cents": -6.6,
+            "loopSlopeDb": -12.4
+        },
+        "meta-nylon/A2-Vel01Finger.wav": {
+            "start": 659,
+            "loop": {
+                "start": 126995,
+                "end": 133102,
+                "error": 0.00494
+            },
+            "length": 133118,
+            "cents": 1,
+            "loopSlopeDb": -3.91
+        },
+        "meta-nylon/A2-Vel02Pick.wav": {
+            "start": 282,
+            "loop": {
+                "start": 108457,
+                "end": 114564,
+                "error": 0.00518
+            },
+            "length": 114580,
+            "cents": 0.8,
+            "loopSlopeDb": -1.63
+        },
+        "meta-nylon/A2-Vel03Pick.wav": {
+            "start": 199,
+            "loop": {
+                "start": 92361,
+                "end": 98467,
+                "error": 0.0058
+            },
+            "length": 98483,
+            "cents": 0.5,
+            "loopSlopeDb": 2.16
+        },
+        "meta-nylon/A4-Vel01Finger.wav": {
+            "start": 152,
+            "loop": {
+                "start": 62139,
+                "end": 67980,
+                "error": 0.01474
+            },
+            "length": 67996,
+            "cents": -17.4,
+            "loopSlopeDb": -15.18
+        },
+        "meta-nylon/A4-Vel02Pick.wav": {
+            "start": 45,
+            "loop": {
+                "start": 63597,
+                "end": 69548,
+                "error": 0.00964
+            },
+            "length": 69564,
+            "cents": -17.3,
+            "loopSlopeDb": -16.22
+        },
+        "meta-nylon/A4-Vel03Pick.wav": {
+            "start": 252,
+            "loop": {
+                "start": 57331,
+                "end": 63169,
+                "error": 0.01288
+            },
+            "length": 63185,
+            "cents": -16.7,
+            "loopSlopeDb": -14.14
+        },
+        "meta-nylon/A5-Vel01Finger.wav": {
+            "start": 175,
+            "loop": {
+                "start": 37955,
+                "end": 49582,
+                "error": 0.01997
+            },
+            "length": 49598,
+            "cents": 133.4,
+            "loopSlopeDb": -9.2
+        },
+        "meta-nylon/A5-Vel02Pick.wav": {
+            "start": 111,
+            "loop": {
+                "start": 36013,
+                "end": 43086,
+                "error": 0.01252
+            },
+            "length": 43102,
+            "cents": -21.3,
+            "loopSlopeDb": -16.13
+        },
+        "meta-nylon/A5-Vel03Pick.wav": {
+            "start": 211,
+            "loop": {
+                "start": 46269,
+                "end": 52403,
+                "error": 0.0248
+            },
+            "length": 52419,
+            "cents": -15.6,
+            "loopSlopeDb": -21.67
+        },
+        "meta-nylon/As3-Vel01Finger.wav": {
+            "start": 500,
+            "loop": {
+                "start": 83714,
+                "end": 89500,
+                "error": 0.06805
+            },
+            "length": 89516,
+            "cents": -5.1,
+            "loopSlopeDb": -13.1
+        },
+        "meta-nylon/As3-Vel02Pick.wav": {
+            "start": 0,
+            "loop": {
+                "start": 76250,
+                "end": 82034,
+                "error": 0.04856
+            },
+            "length": 82050,
+            "cents": -5.7,
+            "loopSlopeDb": -6.86
+        },
+        "meta-nylon/As3-Vel03Pick.wav": {
+            "start": 0,
+            "loop": {
+                "start": 71014,
+                "end": 76795,
+                "error": 0.04633
+            },
+            "length": 76811,
+            "cents": -4.1,
+            "loopSlopeDb": -6.8
+        },
+        "meta-nylon/B5-Vel01Finger.wav": {
+            "start": 492,
+            "loop": {
+                "start": 38276,
+                "end": 47381,
+                "error": 0.10269
+            },
+            "length": 47397,
+            "cents": 113.9,
+            "loopSlopeDb": 11.16
+        },
+        "meta-nylon/B5-Vel02Pick.wav": {
+            "start": 71,
+            "loop": {
+                "start": 49322,
+                "end": 57523,
+                "error": 0.04452
+            },
+            "length": 57539,
+            "cents": -32.6,
+            "loopSlopeDb": -12.6
+        },
+        "meta-nylon/B5-Vel03Pick.wav": {
+            "start": 103,
+            "loop": {
+                "start": 34660,
+                "end": 41071,
+                "error": 0.03601
+            },
+            "length": 41087,
+            "cents": -38.7,
+            "loopSlopeDb": -34.88
+        },
+        "meta-nylon/C3-Vel01Finger.wav": {
+            "start": 293,
+            "loop": {
+                "start": 74431,
+                "end": 80312,
+                "error": 0.00362
+            },
+            "length": 80328,
+            "cents": -2.9,
+            "loopSlopeDb": -5.08
+        },
+        "meta-nylon/C3-Vel02Pick.wav": {
+            "start": 958,
+            "loop": {
+                "start": 130422,
+                "end": 136302,
+                "error": 0.00274
+            },
+            "length": 136318,
+            "cents": -2.9,
+            "loopSlopeDb": -4.98
+        },
+        "meta-nylon/C3-Vel03Pick.wav": {
+            "start": 520,
+            "loop": {
+                "start": 128890,
+                "end": 135135,
+                "error": 0.00322
+            },
+            "length": 135151,
+            "cents": -0.9,
+            "loopSlopeDb": -4.03
+        },
+        "meta-nylon/C4-Vel01Finger.wav": {
+            "start": 69,
+            "loop": {
+                "start": 80941,
+                "end": 86840,
+                "error": 0.00744
+            },
+            "length": 86856,
+            "cents": -7.5,
+            "loopSlopeDb": -13.9
+        },
+        "meta-nylon/C4-Vel02Pick.wav": {
+            "start": 73,
+            "loop": {
+                "start": 80415,
+                "end": 86496,
+                "error": 0.00828
+            },
+            "length": 86512,
+            "cents": -7.4,
+            "loopSlopeDb": -16.75
+        },
+        "meta-nylon/C4-Vel03Pick.wav": {
+            "start": 0,
+            "loop": {
+                "start": 89907,
+                "end": 96170,
+                "error": 0.01393
+            },
+            "length": 96186,
+            "cents": -6.8,
+            "loopSlopeDb": -17.31
+        },
+        "meta-nylon/C5-Vel01Finger.wav": {
+            "start": 23,
+            "loop": {
+                "start": 70520,
+                "end": 78536,
+                "error": 0.04088
+            },
+            "length": 78552,
+            "cents": 1.3,
+            "loopSlopeDb": -8.14
+        },
+        "meta-nylon/C5-Vel02Pick.wav": {
+            "start": 45,
+            "loop": {
+                "start": 51921,
+                "end": 58029,
+                "error": 0.07579
+            },
+            "length": 58045,
+            "cents": -16.6,
+            "loopSlopeDb": -41.37
+        },
+        "meta-nylon/C5-Vel03Pick.wav": {
+            "start": 7,
+            "loop": {
+                "start": 48673,
+                "end": 54597,
+                "error": 0.0634
+            },
+            "length": 54613,
+            "cents": -15.8,
+            "loopSlopeDb": -31.47
+        },
+        "meta-nylon/D3-Vel01Finger.wav": {
+            "start": 742,
+            "loop": {
+                "start": 125099,
+                "end": 130993,
+                "error": 0.01021
+            },
+            "length": 131009,
+            "cents": -1.9,
+            "loopSlopeDb": -5.04
+        },
+        "meta-nylon/D3-Vel02Pick.wav": {
+            "start": 781,
+            "loop": {
+                "start": 123040,
+                "end": 129587,
+                "error": 0.0067
+            },
+            "length": 129603,
+            "cents": -1.3,
+            "loopSlopeDb": -1.72
+        },
+        "meta-nylon/D3-Vel03Pick.wav": {
+            "start": 306,
+            "loop": {
+                "start": 125782,
+                "end": 131674,
+                "error": 0.00524
+            },
+            "length": 131690,
+            "cents": -0.9,
+            "loopSlopeDb": -1.88
+        },
+        "meta-nylon/Ds4-Vel01Finger.wav": {
+            "start": 13,
+            "loop": {
+                "start": 76401,
+                "end": 82314,
+                "error": 0.02022
+            },
+            "length": 82330,
+            "cents": -13.9,
+            "loopSlopeDb": -9.15
+        },
+        "meta-nylon/Ds4-Vel02Pick.wav": {
+            "start": 106,
+            "loop": {
+                "start": 67481,
+                "end": 73389,
+                "error": 0.00761
+            },
+            "length": 73405,
+            "cents": -13,
+            "loopSlopeDb": -8.17
+        },
+        "meta-nylon/Ds4-Vel03Pick.wav": {
+            "start": 25,
+            "loop": {
+                "start": 65952,
+                "end": 72002,
+                "error": 0.00901
+            },
+            "length": 72018,
+            "cents": -9,
+            "loopSlopeDb": -8.15
+        },
+        "meta-nylon/Ds5-Vel01Finger.wav": {
+            "start": 95,
+            "loop": {
+                "start": 37344,
+                "end": 43137,
+                "error": 0.06855
+            },
+            "length": 43153,
+            "cents": -20.4,
+            "loopSlopeDb": -28.52
+        },
+        "meta-nylon/Ds5-Vel02Pick.wav": {
+            "start": 306,
+            "loop": {
+                "start": 44089,
+                "end": 50116,
+                "error": 0.06495
+            },
+            "length": 50132,
+            "cents": -24.7,
+            "loopSlopeDb": -26.08
+        },
+        "meta-nylon/Ds5-Vel03Pick.wav": {
+            "start": 148,
+            "loop": {
+                "start": 39453,
+                "end": 45633,
+                "error": 0.06209
+            },
+            "length": 45649,
+            "cents": -23.8,
+            "loopSlopeDb": -24.77
+        },
+        "meta-nylon/E2-Vel01Finger.wav": {
+            "start": 301,
+            "loop": {
+                "start": 144512,
+                "end": 150938,
+                "error": 0.01488
+            },
+            "length": 150954,
+            "cents": -6.4,
+            "loopSlopeDb": -5.28
+        },
+        "meta-nylon/E2-Vel02Pick.wav": {
+            "start": 42,
+            "loop": {
+                "start": 143093,
+                "end": 148934,
+                "error": 0.01401
+            },
+            "length": 148950,
+            "cents": -3.9,
+            "loopSlopeDb": -3.03
+        },
+        "meta-nylon/E2-Vel03Pick.wav": {
+            "start": 163,
+            "loop": {
+                "start": 149915,
+                "end": 155753,
+                "error": 0.01497
+            },
+            "length": 155769,
+            "cents": -3.2,
+            "loopSlopeDb": -3.94
+        },
+        "meta-nylon/F3-Vel01Finger.wav": {
+            "start": 160,
+            "loop": {
+                "start": 105734,
+                "end": 111790,
+                "error": 0.00957
+            },
+            "length": 111806,
+            "cents": -2.3,
+            "loopSlopeDb": -7.66
+        },
+        "meta-nylon/F3-Vel02Pick.wav": {
+            "start": 70,
+            "loop": {
+                "start": 104361,
+                "end": 110139,
+                "error": 0.01726
+            },
+            "length": 110155,
+            "cents": -2.1,
+            "loopSlopeDb": -7.69
+        },
+        "meta-nylon/F3-Vel03Pick.wav": {
+            "start": 0,
+            "loop": {
+                "start": 63809,
+                "end": 69586,
+                "error": 0.03051
+            },
+            "length": 69602,
+            "cents": -1.9,
+            "loopSlopeDb": -10.49
+        },
+        "meta-nylon/Fs4-Vel01Finger.wav": {
+            "start": 296,
+            "loop": {
+                "start": 71238,
+                "end": 77626,
+                "error": 0.02086
+            },
+            "length": 77642,
+            "cents": -8.8,
+            "loopSlopeDb": -14.89
+        },
+        "meta-nylon/Fs4-Vel02Pick.wav": {
+            "start": 234,
+            "loop": {
+                "start": 81786,
+                "end": 88177,
+                "error": 0.02805
+            },
+            "length": 88193,
+            "cents": -7.9,
+            "loopSlopeDb": -14.54
+        },
+        "meta-nylon/Fs4-Vel03Pick.wav": {
+            "start": 59,
+            "loop": {
+                "start": 67118,
+                "end": 73502,
+                "error": 0.01935
+            },
+            "length": 73518,
+            "cents": -6.8,
+            "loopSlopeDb": -12.91
+        },
+        "meta-nylon/Fs5-Vel01Finger.wav": {
+            "start": 219,
+            "loop": {
+                "start": 59475,
+                "end": 67411,
+                "error": 0.03877
+            },
+            "length": 67427,
+            "cents": -17.8,
+            "loopSlopeDb": -2.46
+        },
+        "meta-nylon/Fs5-Vel02Pick.wav": {
+            "start": 386,
+            "loop": {
+                "start": 52242,
+                "end": 58239,
+                "error": 0.02171
+            },
+            "length": 58255,
+            "cents": -26.2,
+            "loopSlopeDb": -32.23
+        },
+        "meta-nylon/Fs5-Vel03Pick.wav": {
+            "start": 108,
+            "loop": {
+                "start": 50792,
+                "end": 56713,
+                "error": 0.08537
+            },
+            "length": 56729,
+            "cents": -24.8,
+            "loopSlopeDb": -33.98
+        },
+        "meta-nylon/G2-Vel01Finger.wav": {
+            "start": 541,
+            "loop": {
+                "start": 134636,
+                "end": 140530,
+                "error": 0.00896
+            },
+            "length": 140546,
+            "cents": -4.5,
+            "loopSlopeDb": -5.52
+        },
+        "meta-nylon/G2-Vel02Pick.wav": {
+            "start": 0,
+            "loop": {
+                "start": 94968,
+                "end": 100868,
+                "error": 0.01425
+            },
+            "length": 100884,
+            "cents": -6.3,
+            "loopSlopeDb": -6.63
+        },
+        "meta-nylon/G2-Vel03Pick.wav": {
+            "start": 0,
+            "loop": {
+                "start": 138413,
+                "end": 144802,
+                "error": 0.00886
+            },
+            "length": 144818,
+            "cents": -6.1,
+            "loopSlopeDb": -5.85
+        },
+        "meta-nylon/G3-Vel01Finger.wav": {
+            "start": 255,
+            "loop": {
+                "start": 81063,
+                "end": 86965,
+                "error": 0.00854
+            },
+            "length": 86981,
+            "cents": -7.1,
+            "loopSlopeDb": -8.99
+        },
+        "meta-nylon/G3-Vel02Pick.wav": {
+            "start": 0,
+            "loop": {
+                "start": 64652,
+                "end": 70552,
+                "error": 0.01689
+            },
+            "length": 70568,
+            "cents": -6.4,
+            "loopSlopeDb": -10.48
+        },
+        "meta-nylon/G3-Vel03Pick.wav": {
+            "start": 0,
+            "loop": {
+                "start": 74630,
+                "end": 80526,
+                "error": 0.03704
+            },
+            "length": 80542,
+            "cents": -5.2,
+            "loopSlopeDb": -14.15
+        }
+    }
+}

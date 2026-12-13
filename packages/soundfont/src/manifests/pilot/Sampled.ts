@@ -32,8 +32,10 @@ export interface SampledLayer {
 export interface SampledSetSpec {
     /** Source register id. */
     source: string;
-    /** URL prefix (pinned commit) that `SampledRoot.path` is appended to; ends with `/`. */
+    /** URL prefix (pinned commit) that `SampledRoot.path` is appended to; ends with `/`. With `archive`, the zip archive's URL. */
     url: string;
+    /** `url` is a zip archive (e.g. a release asset) and `SampledRoot.path` names an entry of it. */
+    archive?: boolean;
     /** Directory below the sources cache that `SampledRoot.path` is appended to. */
     cacheDir: string;
     /** Absolute path of the part's data file. */
@@ -50,6 +52,11 @@ export interface SampledSetSpec {
         layers: ReadonlyArray<SampledLayer>;
         /** Downmix stereo sources (default: keep their channels). */
         mono?: boolean;
+        /**
+         * Normalises every take on its own instead of all layers of a root together, for sources whose
+         * recorded dynamics vary between roots; the level then follows velocity through the modulators only.
+         */
+        normalizeTakes?: boolean;
         options?: SampleOutputOptions;
     };
     small: {
@@ -80,7 +87,8 @@ export interface SampledSet {
 
 /**
  * Masters, samples and zones of a multisampled source: medium plays every root with its velocity
- * layers (normalised per root across the layers, so their level relation stays), small every
+ * layers (normalised per root across the layers, so their level relation stays, unless
+ * `normalizeTakes`), small every
  * `small.every`-th root with one take, downmixed to mono and normalised per root.
  */
 export function sampledSet(spec: SampledSetSpec): SampledSet {
@@ -107,12 +115,20 @@ export function sampledSet(spec: SampledSetSpec): SampledSet {
         }
         masters.push({
             file,
-            from: { url: `${spec.url}${path.split('/').map(encodeURIComponent).join('/')}`, path: `${spec.cacheDir}/${path}` },
+            from: spec.archive
+                ? { url: spec.url, path: `${spec.cacheDir}/${path}`, zipEntry: path }
+                : {
+                      url: `${spec.url}${path.split('/').map(encodeURIComponent).join('/')}`,
+                      path: `${spec.cacheDir}/${path}`
+                  },
             mono: small || spec.medium.mono === true,
             length: Math.round(kept * spec.masterRate),
             fadeOutFrames: fade,
             gainDb: spec.gainDb,
-            normalize: { group: `${small ? 'small ' : ''}${root.stem}`, peakDb: -1 },
+            normalize: {
+                group: `${small ? 'small ' : ''}${root.stem}${spec.medium.normalizeTakes ? ` ${take}` : ''}`,
+                peakDb: -1
+            },
             loopCrossfade: spec.loopCrossfade,
             flattenLoop: spec.loop !== undefined && spec.flattenLoop === true ? true : undefined,
             analysis

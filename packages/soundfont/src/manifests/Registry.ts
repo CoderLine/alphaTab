@@ -1,11 +1,12 @@
 import type { BankManifest } from 'src/manifest/Model';
 import { DemoManifest } from 'src/manifests/Demo';
-import { PilotManifest } from 'src/manifests/pilot/index';
+import { NylonMetaManifest, PilotManifest } from 'src/manifests/pilot/index';
 
 /** Manifests the CLIs build by name, with the file name stem of their banks. */
 export const Manifests: Readonly<Record<string, { manifest: BankManifest; baseName: string }>> = {
     demo: { manifest: DemoManifest, baseName: 'alphatab-gm-demo' },
-    pilot: { manifest: PilotManifest, baseName: 'alphatab-gm-pilot' }
+    pilot: { manifest: PilotManifest, baseName: 'alphatab-gm-pilot' },
+    'nylon-meta': { manifest: NylonMetaManifest, baseName: 'alphatab-gm-nylon-meta' }
 };
 
 /** @throws Error naming the known manifests when `name` is not one of them. */

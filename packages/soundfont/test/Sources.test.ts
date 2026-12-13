@@ -11,8 +11,15 @@ import {
     measureLevelSlope,
     playedJunctionError
 } from 'src/sources/Loop';
-import type { MasterSpec, PartData } from 'src/sources/Model';
-import { crossfadeLoop, deriveMaster, detectOnset, segmentCorrelation, wav24 } from 'src/sources/Prepare';
+import type { CompressSpec, MasterSpec, PartData } from 'src/sources/Model';
+import {
+    compressDynamics,
+    crossfadeLoop,
+    deriveMaster,
+    detectOnset,
+    segmentCorrelation,
+    wav24
+} from 'src/sources/Prepare';
 import { removeDir, tempDir } from 'test/Fixtures';
 import { describe, expect, it } from 'vitest';
 
@@ -105,6 +112,96 @@ describe('deriveMaster', () => {
         expect(v.getUint32(40, true)).toBe(9);
         expect([bytes[47], bytes[48], bytes[49]]).toEqual([0xff, 0xff, 0x7f]);
         expect([bytes[50], bytes[51], bytes[52]]).toEqual([0x00, 0x00, 0x80]);
+    });
+});
+
+describe('compressDynamics', () => {
+    const rate = 44100;
+    const spec: CompressSpec = { thresholdDb: -20, ratio: 8, kneeDb: 6, attackMs: 2, releaseMs: 40, lookaheadMs: 3 };
+
+    /** A struck-drum stand-in: a 70 Hz tone decaying with a 50 ms time constant. */
+    function hit(): Float32Array {
+        const x = new Float32Array(Math.round(0.4 * rate));
+        for (let i = 0; i < x.length; i++) {
+            x[i] = 0.9 * Math.exp(-i / rate / 0.05) * Math.sin((2 * Math.PI * 70 * i) / rate);
+        }
+        return x;
+    }
+
+    function peak(x: Float32Array): number {
+        return x.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
+    }
+
+    function crestDb(x: Float32Array): number {
+        const n = Math.round(0.2 * rate);
+        let sum = 0;
+        for (let i = 0; i < n; i++) {
+            sum += x[i] * x[i];
+        }
+        return 20 * Math.log10(peak(x) / Math.sqrt(sum / n));
+    }
+
+    /** Harmonics 2-10 against the fundamental over 10-60 ms, Hann-windowed. */
+    function thdDb(x: Float32Array, hz: number): number {
+        const a = Math.round(0.01 * rate);
+        const b = Math.round(0.06 * rate);
+        const power = (f: number): number => {
+            let re = 0;
+            let im = 0;
+            for (let i = a; i < b; i++) {
+                const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - a)) / (b - a));
+                re += x[i] * w * Math.cos((2 * Math.PI * f * i) / rate);
+                im += x[i] * w * Math.sin((2 * Math.PI * f * i) / rate);
+            }
+            return re * re + im * im;
+        };
+        let harmonics = 0;
+        for (let k = 2; k <= 10; k++) {
+            harmonics += power(k * hz);
+        }
+        return 10 * Math.log10(harmonics / power(hz));
+    }
+
+    it('lowers the crest factor of a decaying hit without distorting it', () => {
+        const dry = hit();
+        const wet = dry.slice();
+        compressDynamics({ sampleRate: rate, channels: [wet] }, spec);
+        expect(crestDb(dry) - crestDb(wet)).toBeGreaterThan(2);
+        expect(thdDb(wet, 70)).toBeLessThan(-30);
+    });
+
+    it('acts relative to the peak, so a quieter copy is shaped alike', () => {
+        const loud = hit();
+        const quiet = loud.map(v => v * 0.1);
+        compressDynamics({ sampleRate: rate, channels: [loud] }, spec);
+        compressDynamics({ sampleRate: rate, channels: [quiet] }, spec);
+        for (const i of [100, 2000, 8000]) {
+            expect(quiet[i]).toBeCloseTo(loud[i] * 0.1, 6);
+        }
+    });
+
+    it('applies one gain to all channels and recovers fully below the threshold', () => {
+        const left = hit();
+        const right = left.map(v => -0.5 * v);
+        compressDynamics({ sampleRate: rate, channels: [left, right] }, spec);
+        expect(right[3000]).toBeCloseTo(-0.5 * left[3000], 6);
+        const spikeThenQuiet = new Float32Array(20000).fill(0.01);
+        spikeThenQuiet.fill(1, 0, 100);
+        compressDynamics({ sampleRate: rate, channels: [spikeThenQuiet] }, spec);
+        expect(spikeThenQuiet[50]).toBeLessThan(0.5);
+        expect(spikeThenQuiet[19999]).toBeCloseTo(0.01, 6);
+    });
+
+    it('runs in deriveMaster before the fades', () => {
+        const source = { sampleRate: rate, channels: [hit()] };
+        const base: MasterSpec = { file: 'x.wav', from: { url: 'u', path: 'p' }, length: 4000, fadeOutFrames: 1000 };
+        const m = deriveMaster(source, { ...base, compress: spec }, 0);
+        const kept = source.channels[0].slice(0, 4000);
+        const mean = kept.reduce((a, v) => a + v, 0) / kept.length;
+        const expected = { sampleRate: rate, channels: [kept.map(v => v - mean)] };
+        compressDynamics(expected, spec);
+        expect(m.channels[0][1000]).toBeCloseTo(expected.channels[0][1000], 5);
+        expect(m.channels[0][3999]).toBe(0);
     });
 });
 
@@ -209,7 +306,11 @@ describe('flattenLoop', () => {
     });
 
     it('hands the decay to the volume envelope from the start of the flattened region', () => {
-        const env = loopEnvelope({ start: 0, loop: { start: 48000, end: 60000, error: 0 }, loopSlopeDb: -5 }, 48000, 0.1);
+        const env = loopEnvelope(
+            { start: 0, loop: { start: 48000, end: 60000, error: 0 }, loopSlopeDb: -5 },
+            48000,
+            0.1
+        );
         expect(env[GeneratorType.HoldVolEnv]).toBe(timecents(0.9));
         expect(env[GeneratorType.DecayVolEnv]).toBe(timecents(20));
         expect(env[GeneratorType.KeynumToVolEnvDecay]).toBe(0);

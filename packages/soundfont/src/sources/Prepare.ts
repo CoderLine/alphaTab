@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { probeSampleRate, run } from 'src/build/Ffmpeg';
-import type { LoopCrossfade, MasterSpec } from 'src/sources/Model';
+import type { CompressSpec, LoopCrossfade, MasterSpec } from 'src/sources/Model';
 
 /** Decoded audio at its native rate, one float channel each. */
 export interface Audio {
@@ -217,7 +217,7 @@ export function detectOnset(channels: Array<Float32Array>, thresholdDb: number):
 
 /**
  * Derives a master from decoded source audio: optional downmix, trim to `start`/`length`, DC removal
- * (per-channel mean of the kept span), gain, then linear fade-in and fade-out.
+ * (per-channel mean of the kept span), gain, optional `compress`, then linear fade-in and fade-out.
  */
 export function deriveMaster(source: Audio, spec: MasterSpec, start: number): Audio {
     const input = spec.mono ? [mixDown(source.channels)] : source.channels;
@@ -226,6 +226,17 @@ export function deriveMaster(source: Audio, spec: MasterSpec, start: number): Au
     const gain = 10 ** ((spec.gainDb ?? 0) / 20);
     const fadeIn = Math.min(frames, spec.fadeInFrames ?? 0);
     const fadeOut = Math.min(frames, spec.fadeOutFrames);
+    const fade = (i: number, g: number): number => {
+        if (i < fadeIn) {
+            g *= i / fadeIn;
+        }
+        const fromEnd = frames - 1 - i;
+        if (fromEnd < fadeOut) {
+            g *= fromEnd / fadeOut;
+        }
+        return g;
+    };
+    const compress = spec.compress;
     const channels = input.map(src => {
         const ch = src.slice(start, end);
         let mean = 0;
@@ -234,19 +245,20 @@ export function deriveMaster(source: Audio, spec: MasterSpec, start: number): Au
         }
         mean = frames > 0 ? mean / frames : 0;
         for (let i = 0; i < frames; i++) {
-            let g = gain;
-            if (i < fadeIn) {
-                g *= i / fadeIn;
-            }
-            const fromEnd = frames - 1 - i;
-            if (fromEnd < fadeOut) {
-                g *= fromEnd / fadeOut;
-            }
-            ch[i] = (ch[i] - mean) * g;
+            ch[i] = (ch[i] - mean) * (compress === undefined ? fade(i, gain) : gain);
         }
         return ch;
     });
-    return { sampleRate: source.sampleRate, channels };
+    const master = { sampleRate: source.sampleRate, channels };
+    if (compress !== undefined) {
+        compressDynamics(master, compress);
+        for (const ch of channels) {
+            for (let i = 0; i < frames; i++) {
+                ch[i] *= fade(i, 1);
+            }
+        }
+    }
+    return master;
 }
 
 /**
@@ -397,6 +409,52 @@ export function limitPeaks(
         gain = ramped < gain ? ramped : gain + (ramped - gain) * recover;
         for (const ch of audio.channels) {
             ch[i] *= gain;
+        }
+    }
+}
+
+/**
+ * Applies `spec` (see `CompressSpec`) in place: one gain curve for all channels, from a soft-knee gain
+ * computer on the linked peak level and branching attack/release smoothing in dB. A frame's gain is
+ * the smoothed value `lookaheadMs` later. Deterministic; silence is left unchanged.
+ */
+export function compressDynamics(audio: Audio, spec: CompressSpec): void {
+    const frames = audio.channels[0].length;
+    const level = new Float32Array(frames);
+    let peak = 0;
+    for (const ch of audio.channels) {
+        for (let i = 0; i < frames; i++) {
+            level[i] = Math.max(level[i], Math.abs(ch[i]));
+            peak = Math.max(peak, level[i]);
+        }
+    }
+    if (peak === 0 || spec.ratio <= 1) {
+        return;
+    }
+    const threshold = 20 * Math.log10(peak) + spec.thresholdDb;
+    const knee = Math.max(0, spec.kneeDb ?? 0);
+    const slope = 1 / spec.ratio - 1;
+    const attack = Math.exp(-1000 / (Math.max(spec.attackMs, 1e-3) * audio.sampleRate));
+    const release = Math.exp(-1000 / (Math.max(spec.releaseMs, 1e-3) * audio.sampleRate));
+    const look = Math.max(0, Math.round(((spec.lookaheadMs ?? 0) * audio.sampleRate) / 1000));
+    const smoothed = new Float32Array(frames);
+    let gainDb = 0;
+    for (let i = 0; i < frames; i++) {
+        const over = (level[i] > 0 ? 20 * Math.log10(level[i]) : Number.NEGATIVE_INFINITY) - threshold;
+        let target = 0;
+        if (2 * over > knee) {
+            target = slope * over;
+        } else if (2 * over > -knee) {
+            target = (slope * (over + knee / 2) ** 2) / (2 * knee);
+        }
+        const coefficient = target < gainDb ? attack : release;
+        gainDb = coefficient * gainDb + (1 - coefficient) * target;
+        smoothed[i] = gainDb;
+    }
+    for (let i = 0; i < frames; i++) {
+        const g = 10 ** (smoothed[Math.min(frames - 1, i + look)] / 20);
+        for (const ch of audio.channels) {
+            ch[i] *= g;
         }
     }
 }
