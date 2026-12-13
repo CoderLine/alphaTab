@@ -75,15 +75,15 @@ namespace AlphaTab.Wpf
         }
     }
 
-    /// <summary>Converts rendered partials into frozen bitmaps.</summary>
+    /// <summary>Converts rendered partials into frozen bitmaps sized in device independent pixels.</summary>
     internal sealed class WpfImageAdapter : RenderImageAdapter
     {
-        protected override object? Convert(object raw)
+        protected override object? Convert(object raw, double renderScale)
         {
             return raw switch
             {
-                AlphaSkiaImage skia => AlphaSkiaImageSource.Create(skia),
-                System.Drawing.Bitmap gdi => GdiImageSource.Create(gdi),
+                AlphaSkiaImage skia => AlphaSkiaImageSource.Create(skia, renderScale),
+                System.Drawing.Bitmap gdi => GdiImageSource.Create(gdi, renderScale),
                 _ => null
             };
         }

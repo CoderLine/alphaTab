@@ -19,18 +19,17 @@ using TestMethod = Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttrib
 
 namespace AlphaTab.Platform.CSharp;
 
-/// <summary>A host with a fixed viewport, as a control implements it; the viewport is also the root.</summary>
-internal sealed class FakeHost : IHostRoot, IScrollPort
+/// <summary>A host with a fixed viewport in device pixels, as a control implements it.</summary>
+internal sealed class FakeHost : IScrollPort
 {
-    public FakeHost(double width, double height)
+    public FakeHost(double width, double height, double coordinateScale = 1)
     {
         ViewportWidth = width;
         ViewportHeight = height;
+        CoordinateScale = coordinateScale;
     }
 
-    public double Width => ViewportWidth;
-    public double Height => ViewportHeight;
-    public bool IsVisible => ViewportWidth > 0;
+    public double CoordinateScale { get; }
     public double ViewportWidth { get; set; }
     public double ViewportHeight { get; set; }
     public double ScrollX { get; set; }
@@ -63,7 +62,7 @@ internal sealed class RecordingImageAdapter : RenderImageAdapter
     public readonly List<object> Created = new();
     public readonly List<object?> Released = new();
 
-    protected override object? Convert(object raw)
+    protected override object? Convert(object raw, double renderScale)
     {
         var image = raw is AlphaSkiaImage skia ? (object)(skia.Image.Width, skia.Image.Height) : "image-" + raw;
         Created.Add(image);
@@ -211,9 +210,9 @@ public class ManagedPlatformFacadeTests
         _loop.RunFor(150);
     }
 
-    private void AttachAndRender(FakeHost host, IRenderImageAdapter images, double scale = 1)
+    private void AttachAndRender(FakeHost host, IRenderImageAdapter images)
     {
-        new SurfaceConnection(host, host, images).Connect(_api.Surface, scale, scale);
+        new SurfaceConnection(host, images).Connect(_api.Surface, host.CoordinateScale);
         Idle();
         IdleThrottle();
         Idle();
@@ -234,8 +233,8 @@ public class ManagedPlatformFacadeTests
     [TestMethod]
     public void ScrollingThroughTheUiFacadeReachesThePortInDevicePixels()
     {
-        var host = new FakeHost(800, 600);
-        new SurfaceConnection(host, host, new RecordingImageAdapter()).Connect(_api.Surface, 2, 2);
+        var host = new FakeHost(800, 600, 2);
+        new SurfaceConnection(host, new RecordingImageAdapter()).Connect(_api.Surface, 2);
         Idle();
 #pragma warning disable CS0618
         var facade = _api.UiFacade;
@@ -500,10 +499,10 @@ public class ManagedPlatformFacadeTests
     [TestMethod]
     public void UnsupportedAndBrokenSourcesOfTheControlsReachTheErrorEvent()
     {
-        _platform.Sources.Apply(AlphaTabSource.Asset("song.gp"), TrackSelection.First);
+        _api.Sources.Apply(AlphaTabSource.Asset("song.gp"), TrackSelection.First);
         Idle();
         Assert.AreEqual(1, _errors.Count);
-        _platform.Sources.Apply(AlphaTabSource.Bytes(new byte[] { 1, 2, 3 }), TrackSelection.First);
+        _api.Sources.Apply(AlphaTabSource.Bytes(new byte[] { 1, 2, 3 }), TrackSelection.First);
         Idle();
         Assert.AreEqual(2, _errors.Count);
         Assert.AreEqual(0, _scoresLoaded);
@@ -592,9 +591,9 @@ public class RenderScalePerApiTests
             var singleImages = new RecordingImageAdapter();
             var workerImages = new RecordingImageAdapter();
             var singleHost = new FakeHost(800, 600);
-            var workerHost = new FakeHost(1600, 1200);
-            new SurfaceConnection(singleHost, singleHost, singleImages).Connect(single.Surface, 1, 1);
-            new SurfaceConnection(workerHost, workerHost, workerImages).Connect(worker.Surface, 2, 2);
+            var workerHost = new FakeHost(1600, 1200, 2);
+            new SurfaceConnection(singleHost, singleImages).Connect(single.Surface, 1);
+            new SurfaceConnection(workerHost, workerImages).Connect(worker.Surface, 2);
             var singleRendered = 0;
             var workerRendered = 0;
             single.PostRenderFinished.On(() => singleRendered++);

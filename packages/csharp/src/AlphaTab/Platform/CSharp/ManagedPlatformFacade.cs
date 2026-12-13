@@ -43,16 +43,12 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
 
     protected AlphaTabApiBase<TSettings> Api { get; private set; } = null!;
 
-    /// <summary>Applies the source and the track selection of the controls displaying the API object.</summary>
-    internal SourceApplier<TSettings> Sources { get; private set; } = null!;
-
     /// <summary>The scheduler reading and parsing URI and asset loads; replaced by tests.</summary>
     internal TaskScheduler LoadScheduler { get; set; } = TaskScheduler.Default;
 
     public virtual void Initialize(AlphaTabApiBase<TSettings> api)
     {
         Api = api;
-        Sources = new SourceApplier<TSettings>(api);
         api.State.BindPlayer(api);
         // another score displayed by any means supersedes a pending read
         api.ScoreLoaded.On(_ => CancelPendingRead());

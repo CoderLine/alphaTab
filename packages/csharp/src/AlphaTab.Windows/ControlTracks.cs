@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using AlphaTab.Model;
-using AlphaTab.Platform.CSharp;
 
 namespace AlphaTab
 {
@@ -37,9 +36,9 @@ namespace AlphaTab
         public static void Render<TSettings>(AlphaTabApiBase<TSettings> api, IEnumerable<Track>? tracks)
         {
             var resolved = Resolve(tracks);
-            if (resolved is { } r && api.Platform is ManagedPlatformFacade<TSettings> platform)
+            if (resolved is { } r)
             {
-                platform.Sources.Apply(AlphaTabSource.Score(r.Score), r.Selection);
+                api.Sources.Apply(AlphaTabSource.Score(r.Score), r.Selection);
             }
         }
     }

@@ -40,7 +40,7 @@ namespace AlphaTab.WinForms
     /// <summary>Converts rendered partials into GDI+ bitmaps with premultiplied alpha.</summary>
     internal sealed class WinFormsImageAdapter : RenderImageAdapter
     {
-        protected override object? Convert(object raw)
+        protected override object? Convert(object raw, double renderScale)
         {
             return raw switch
             {

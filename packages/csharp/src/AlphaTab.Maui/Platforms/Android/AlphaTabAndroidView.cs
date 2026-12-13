@@ -26,8 +26,6 @@ namespace AlphaTab.Maui.Platforms.Android;
 /// <since>1.10.0</since>
 public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
 {
-    private const float BeatCursorWidthFactor = 3;
-
     private readonly AndroidBitmapAdapter _bitmaps = new();
     private readonly SurfaceConnection _connection;
     private readonly OverScroller _scroller;
@@ -45,7 +43,6 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
     private AlphaTabSurface? _surface;
     private ValueAnimator? _scrollAnimationX;
     private ValueAnimator? _scrollAnimationY;
-    private bool _isSelecting;
 
     /// <summary>Creates the view.</summary>
     public AlphaTabAndroidView(Context context) : base(context)
@@ -54,7 +51,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         _nested = new NestedScrollingChildHelper(this);
         _gestures = new GestureDetector(context, new GestureListener(this));
         _port = new ScrollPort(this);
-        _connection = new SurfaceConnection(_port, _port, _bitmaps)
+        _connection = new SurfaceConnection(_port, _bitmaps)
         {
             Connected = OnConnected,
             ContentChanged = (_, _) => OnContentChanged(),
@@ -93,7 +90,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         _surface = surface;
         if (surface != null && IsAttachedToWindow)
         {
-            _connection.Connect(surface, Density, Density);
+            _connection.Connect(surface, Density);
         }
 
         Invalidate();
@@ -118,7 +115,6 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
     {
         StopScrollAnimations();
         _scroller.ForceFinished(true);
-        _isSelecting = false;
         _bitmaps.Trim();
         Invalidate();
     }
@@ -129,7 +125,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         base.OnAttachedToWindow();
         if (_surface != null)
         {
-            _connection.Connect(_surface, Density, Density);
+            _connection.Connect(_surface, Density);
         }
     }
 
@@ -144,7 +140,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
     protected override void OnConfigurationChanged(Configuration? newConfig)
     {
         base.OnConfigurationChanged(newConfig);
-        _connection.Rescale(Density, Density);
+        _connection.Rescale(Density);
     }
 
     /// <inheritdoc />
@@ -152,14 +148,14 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
     {
         base.OnSizeChanged(w, h, oldw, oldh);
         ScrollClamped(ScrollX, ScrollY);
-        ShownSurface?.ViewportChanged();
+        _connection.ViewportChanged();
     }
 
     /// <inheritdoc />
     protected override void OnScrollChanged(int l, int t, int oldl, int oldt)
     {
         base.OnScrollChanged(l, t, oldl, oldt);
-        ShownSurface?.ViewportChanged();
+        _connection.ViewportChanged();
     }
 
     private void OnContentChanged()
@@ -268,13 +264,10 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
                 DrawRect(canvas, _bounds, _barCursorPaint);
             }
 
-            if (cursors.BeatCursorInto(_bounds))
+            var now = cursors.CurrentTime;
+            if (cursors.PaintedBeatCursorInto(_bounds, now))
             {
-                var beat = _bounds;
-                var now = cursors.CurrentTime;
-                var x = (float)cursors.BeatCursorX(now);
-                var half = (float)beat.W * BeatCursorWidthFactor / 2;
-                canvas.DrawRect(x - half, (float)beat.Y, x + half, (float)(beat.Y + beat.H), _beatCursorPaint);
+                DrawRect(canvas, _bounds, _beatCursorPaint);
                 if (cursors.IsBeatCursorAnimating(now))
                 {
                     PostInvalidateOnAnimation();
@@ -325,25 +318,30 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
             return false;
         }
 
-        var surface = ShownSurface;
         switch (e.ActionMasked)
         {
             case MotionEventActions.Down:
                 _scroller.ForceFinished(true);
                 StopScrollAnimations();
-                _isSelecting = false;
                 StartNestedScroll(ScrollAxis.Horizontal | ScrollAxis.Vertical, ViewCompat.TypeTouch);
                 break;
-            case MotionEventActions.Move when _isSelecting:
-                surface?.PointerMove(ContentX(e), ContentY(e));
+            case MotionEventActions.Move when _connection.IsPointerDown:
+                _connection.PointerMove(ContentX(e), ContentY(e));
                 return true;
             case MotionEventActions.Up:
             case MotionEventActions.Cancel:
                 StopNestedScroll(ViewCompat.TypeTouch);
-                if (_isSelecting)
+                if (_connection.IsPointerDown)
                 {
-                    _isSelecting = false;
-                    surface?.PointerUp(ContentX(e), ContentY(e));
+                    if (e.ActionMasked == MotionEventActions.Up)
+                    {
+                        _connection.PointerUp(ContentX(e), ContentY(e));
+                    }
+                    else
+                    {
+                        _connection.PointerCancel();
+                    }
+
                     return true;
                 }
 
@@ -356,8 +354,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
 
     private void Tap(MotionEvent e)
     {
-        var surface = ShownSurface;
-        if (surface == null)
+        if (ShownSurface == null)
         {
             return;
         }
@@ -365,29 +362,27 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
         IsTapping = true;
         try
         {
-            surface.PointerDown(ContentX(e), ContentY(e));
+            _connection.PointerDown(ContentX(e), ContentY(e));
         }
         finally
         {
             IsTapping = false;
         }
 
-        surface.PointerUp(ContentX(e), ContentY(e));
+        _connection.PointerUp(ContentX(e), ContentY(e));
         PerformClick();
     }
 
     private void StartSelection(MotionEvent e)
     {
-        var surface = ShownSurface;
-        if (surface == null)
+        if (ShownSurface == null)
         {
             return;
         }
 
         StopNestedScroll(ViewCompat.TypeTouch);
         Parent?.RequestDisallowInterceptTouchEvent(true);
-        _isSelecting = true;
-        surface.PointerDown(ContentX(e), ContentY(e));
+        _connection.PointerDown(ContentX(e), ContentY(e));
     }
 
     private void DragBy(float distanceX, float distanceY)
@@ -435,7 +430,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
     }
 
     /// <summary>The scroll offsets of the view as the engine sees them.</summary>
-    private sealed class ScrollPort : IHostRoot, IScrollPort
+    private sealed class ScrollPort : IScrollPort
     {
         private readonly AlphaTabAndroidView _view;
 
@@ -444,9 +439,7 @@ public sealed class AlphaTabAndroidView : View, INestedScrollingChild3
             _view = view;
         }
 
-        public double Width => _view.Width;
-        public double Height => _view.Height;
-        public bool IsVisible => _view.Width > 0;
+        public double CoordinateScale => _view.Density;
         public double ViewportWidth => _view.Width;
         public double ViewportHeight => _view.Height;
         public double ScrollX => _view.ScrollX;

@@ -32,35 +32,32 @@ namespace AlphaTab.Wpf
         internal IReadOnlyList<object> Images =>
             _placeholders.Where(p => p.Image != null).Select(p => (object)p.Image!).ToList();
 
-        /// <summary>
-        /// Shows all placeholders of <paramref name="model"/>; positions in device pixels are converted with
-        /// <paramref name="scale"/>.
-        /// </summary>
-        internal void Update(RenderSurfaceModel model, double scale)
+        /// <summary>Shows all placeholders of <paramref name="model"/>.</summary>
+        internal void Update(RenderSurfaceModel model)
         {
-            UpdateSize(model, scale);
+            UpdateSize(model);
             var count = (int)model.Count;
             RemoveFrom(count);
             for (var i = 0; i < count; i++)
             {
-                Show(model, i, scale);
+                Show(model, i);
             }
         }
 
-        /// <summary>Applies one change of <paramref name="model"/>, see <see cref="Update(RenderSurfaceModel, double)"/>.</summary>
-        internal void Update(RenderSurfaceModel model, double scale, RenderSurfaceChange change, int index)
+        /// <summary>Applies one change of <paramref name="model"/>, see <see cref="Update(RenderSurfaceModel)"/>.</summary>
+        internal void Update(RenderSurfaceModel model, RenderSurfaceChange change, int index)
         {
             switch (change)
             {
                 case RenderSurfaceChange.ContentSize:
                 case RenderSurfaceChange.LayoutFinished:
-                    UpdateSize(model, scale);
+                    UpdateSize(model);
                     break;
                 case RenderSurfaceChange.Cleared:
                     RemoveFrom(index);
                     break;
                 default:
-                    Show(model, index, scale);
+                    Show(model, index);
                     break;
             }
         }
@@ -76,9 +73,9 @@ namespace AlphaTab.Wpf
             }
         }
 
-        private void UpdateSize(RenderSurfaceModel model, double scale)
+        private void UpdateSize(RenderSurfaceModel model)
         {
-            var size = new Size(model.ContentWidth / scale, model.ContentHeight / scale);
+            var size = new Size(model.ContentWidth, model.ContentHeight);
             if (size != _size)
             {
                 _size = size;
@@ -86,7 +83,7 @@ namespace AlphaTab.Wpf
             }
         }
 
-        private void Show(RenderSurfaceModel model, int index, double scale)
+        private void Show(RenderSurfaceModel model, int index)
         {
             while (_placeholders.Count <= index)
             {
@@ -95,7 +92,7 @@ namespace AlphaTab.Wpf
                 _visuals.Add(placeholder.Visual);
             }
 
-            _placeholders[index].Show(model.ImageAt(index) as BitmapSource, model.BoundsInto(index, _bounds), scale);
+            _placeholders[index].Show(model.ImageAt(index) as BitmapSource, model.BoundsInto(index, _bounds));
         }
 
         private void RemoveFrom(int count)
@@ -115,9 +112,9 @@ namespace AlphaTab.Wpf
             public BitmapSource? Image { get; private set; }
             public DrawingVisual Visual { get; } = new();
 
-            public void Show(BitmapSource? image, Bounds bounds, double scale)
+            public void Show(BitmapSource? image, Bounds bounds)
             {
-                var rect = new Rect(bounds.X / scale, bounds.Y / scale, bounds.W / scale, bounds.H / scale);
+                var rect = new Rect(bounds.X, bounds.Y, bounds.W, bounds.H);
                 if (ReferenceEquals(image, Image) && rect == _bounds)
                 {
                     return;
@@ -133,12 +130,10 @@ namespace AlphaTab.Wpf
 
                 // a stale image keeps its pixel size and is cut to the placeholder
                 dc.PushClip(new RectangleGeometry(rect));
-                // whole device pixels at the native size of the bitmap: no resampling
-                dc.DrawImage(image, new Rect(
-                    System.Math.Round(bounds.X) / scale,
-                    System.Math.Round(bounds.Y) / scale,
-                    image.PixelWidth / scale,
-                    image.PixelHeight / scale));
+                // the bitmap carries its render scale as DPI: its native size, at whole device pixels, is not resampled
+                dc.PushGuidelineSet(new GuidelineSet(new[] { rect.X }, new[] { rect.Y }));
+                dc.DrawImage(image, new Rect(rect.X, rect.Y, image.Width, image.Height));
+                dc.Pop();
                 dc.Pop();
             }
         }

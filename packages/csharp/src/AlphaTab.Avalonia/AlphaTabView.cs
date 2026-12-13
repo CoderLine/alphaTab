@@ -144,7 +144,7 @@ public class AlphaTabView : TemplatedControl
     public AlphaTabView()
     {
         _port = new ViewScrollPort(this);
-        _connection = new SurfaceConnection(_port, _port, new AvaloniaImageAdapter())
+        _connection = new SurfaceConnection(_port, new AvaloniaImageAdapter())
         {
             Connected = OnConnected,
             ContentChanged = (_, _) => _presenter?.OnContentChanged(),
@@ -323,7 +323,6 @@ public class AlphaTabView : TemplatedControl
         {
             _topLevel.ScalingChanged += OnScalingChanged;
             _scale = _topLevel.RenderScaling;
-            _port.Scale = _scale;
         }
 
         AttachEngine();
@@ -369,13 +368,13 @@ public class AlphaTabView : TemplatedControl
             return;
         }
 
-        if (!_connection.Connect(api.Surface, _scale, _scale))
+        if (!_connection.Connect(api.Surface, _scale))
         {
             return;
         }
 
         _attachedApi = api;
-        api.PlatformFacade.Sources.Apply(_source, _trackSelection);
+        api.Sources.Apply(_source, _trackSelection);
     }
 
     /// <summary>Detaches the displayed engine; it keeps running and keeps its score.</summary>
@@ -386,19 +385,18 @@ public class AlphaTabView : TemplatedControl
 
     private void OnConnected()
     {
-        _presenter?.Show(_connection.Surface, _scale);
+        _presenter?.Show(_connection);
     }
 
     private void OnDisconnected()
     {
         _attachedApi = null;
-        _port.StopScrolling();
-        _presenter?.Show(null, _scale);
+        _presenter?.Show(null);
     }
 
     private void ApplySource()
     {
-        _attachedApi?.PlatformFacade.Sources.Apply(_source, _trackSelection);
+        _attachedApi?.Sources.Apply(_source, _trackSelection);
     }
 
     private void OnEffectiveViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
@@ -409,7 +407,7 @@ public class AlphaTabView : TemplatedControl
         }
 
         _port.Update(e.EffectiveViewport, _scrollViewer.Offset);
-        _connection.Surface?.ViewportChanged();
+        _connection.ViewportChanged();
     }
 
     private void OnScalingChanged(object? sender, EventArgs e)
@@ -421,8 +419,7 @@ public class AlphaTabView : TemplatedControl
         }
 
         _scale = topLevel.RenderScaling;
-        _port.Scale = _scale;
-        _connection.Rescale(_scale, _scale);
+        _connection.Rescale(_scale);
     }
 
     private void OnPointerWheel(object? sender, PointerWheelEventArgs e)
@@ -508,11 +505,10 @@ public class AlphaTabView : TemplatedControl
     }
 
     /// <summary>
-    /// The viewport of the view's <see cref="ScrollViewer"/> in device pixels, from the effective
-    /// viewport of the presenter, which is the content area. It is also the root: the score is laid out for
-    /// the width of the viewport.
+    /// The viewport of the view's <see cref="ScrollViewer"/> in device independent pixels, from the effective
+    /// viewport of the presenter, which is the content area. The score is laid out for the width of the viewport.
     /// </summary>
-    private sealed class ViewScrollPort : IHostRoot, IScrollPort
+    private sealed class ViewScrollPort : IScrollPort
     {
         private readonly AlphaTabView _view;
         private readonly ScrollAnimation _x = new();
@@ -527,18 +523,13 @@ public class AlphaTabView : TemplatedControl
         }
 
         // the padding scrolls with the score: the score is laid out to fit between it
-        public double Width => ViewportWidth;
-        public double Height => ViewportHeight;
-        public bool IsVisible => ViewportWidth > 0;
-        public double ViewportWidth => Math.Max(0, Math.Round((_viewport.Width - Padding.Left - Padding.Right) * Scale));
-        public double ViewportHeight => Math.Max(0, Math.Round((_viewport.Height - Padding.Top - Padding.Bottom) * Scale));
-        public double ScrollX => Math.Round(_offset.X * Scale);
-        public double ScrollY => Math.Round(_offset.Y * Scale);
-        public double ContentLeft => Math.Round((_offset.X - _viewport.X) * Scale);
-        public double ContentTop => Math.Round((_offset.Y - _viewport.Y) * Scale);
-
-        /// <summary>Device pixels per device independent pixel.</summary>
-        public double Scale { get; set; } = 1;
+        public double CoordinateScale => 1;
+        public double ViewportWidth => Math.Max(0, _viewport.Width - Padding.Left - Padding.Right);
+        public double ViewportHeight => Math.Max(0, _viewport.Height - Padding.Top - Padding.Bottom);
+        public double ScrollX => _offset.X;
+        public double ScrollY => _offset.Y;
+        public double ContentLeft => _offset.X - _viewport.X;
+        public double ContentTop => _offset.Y - _viewport.Y;
 
         /// <summary>The space between the scrollable area and the score: the margin of the presenter.</summary>
         private Thickness Padding => _view._presenter?.Margin ?? default;
@@ -551,21 +542,21 @@ public class AlphaTabView : TemplatedControl
 
         public void ScrollToX(double offset, double durationMs)
         {
-            ScrollTo(_x, Math.Round(offset) / Scale, (int)durationMs);
+            ScrollTo(_x, Math.Round(offset), durationMs);
         }
 
         public void ScrollToY(double offset, double durationMs)
         {
-            ScrollTo(_y, Math.Round(offset) / Scale, (int)durationMs);
+            ScrollTo(_y, Math.Round(offset), durationMs);
         }
 
         public void StopScrolling()
         {
-            _x.IsActive = false;
-            _y.IsActive = false;
+            _x.Stop();
+            _y.Stop();
         }
 
-        private void ScrollTo(ScrollAnimation axis, double target, int durationMs)
+        private void ScrollTo(ScrollAnimation axis, double target, double durationMs)
         {
             var scrollViewer = _view._scrollViewer;
             if (scrollViewer == null)
@@ -574,16 +565,14 @@ public class AlphaTabView : TemplatedControl
             }
 
             var current = ReferenceEquals(axis, _x) ? scrollViewer.Offset.X : scrollViewer.Offset.Y;
-            // a tween shorter than 10 ms shows no motion
-            if (durationMs < 10)
+            if (axis.Start(current, target, durationMs))
             {
-                axis.IsActive = false;
-                SetOffset(scrollViewer, axis, target);
-                return;
+                RequestFrame();
             }
-
-            axis.Start(current, target, durationMs);
-            RequestFrame();
+            else
+            {
+                SetOffset(scrollViewer, axis, target);
+            }
         }
 
         private void RequestFrame()
@@ -631,19 +620,13 @@ public class AlphaTabView : TemplatedControl
             }
 
             // Scrolling by the user (wheel, scroll bar, keyboard) takes over.
-            if (Math.Abs(current - axis.LastSet) > 0.5)
+            if (Math.Abs(current - axis.Applied) > 0.5)
             {
-                axis.IsActive = false;
+                axis.Stop();
                 return;
             }
 
-            var value = axis.ValueAt(now);
-            if (!axis.IsActive)
-            {
-                value = axis.To;
-            }
-
-            SetOffset(scrollViewer, axis, value);
+            SetOffset(scrollViewer, axis, axis.Step(now));
         }
 
         private void SetOffset(ScrollViewer scrollViewer, ScrollAnimation axis, double value)
@@ -652,42 +635,7 @@ public class AlphaTabView : TemplatedControl
             scrollViewer.Offset = ReferenceEquals(axis, _x)
                 ? new Vector(value, offset.Y)
                 : new Vector(offset.X, value);
-            axis.LastSet = ReferenceEquals(axis, _x) ? scrollViewer.Offset.X : scrollViewer.Offset.Y;
-        }
-    }
-
-    /// <summary>A linear scroll animation of one axis, timed by <see cref="Stopwatch"/>.</summary>
-    private sealed class ScrollAnimation
-    {
-        private long _start;
-        private double _durationTicks;
-
-        public bool IsActive { get; set; }
-        public double From { get; private set; }
-        public double To { get; private set; }
-        public double LastSet { get; set; }
-
-        public void Start(double from, double to, int durationMs)
-        {
-            From = from;
-            To = to;
-            LastSet = from;
-            _start = Stopwatch.GetTimestamp();
-            _durationTicks = durationMs * (double)Stopwatch.Frequency / 1000;
-            IsActive = true;
-        }
-
-        /// <summary>The offset at <paramref name="timestamp"/>; ends the animation at its target.</summary>
-        public double ValueAt(long timestamp)
-        {
-            var progress = (timestamp - _start) / _durationTicks;
-            if (progress >= 1)
-            {
-                IsActive = false;
-                return To;
-            }
-
-            return From + (To - From) * Math.Max(0, progress);
+            axis.Applied = ReferenceEquals(axis, _x) ? scrollViewer.Offset.X : scrollViewer.Offset.Y;
         }
     }
 

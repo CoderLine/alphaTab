@@ -19,7 +19,7 @@ internal abstract class RenderImageAdapter : IRenderImageAdapter
             return null;
         }
 
-        var image = Convert(raw);
+        var image = Convert(raw, result.RenderScale);
         if (!ReferenceEquals(image, raw))
         {
             (raw as IDisposable)?.Dispose();
@@ -33,8 +33,9 @@ internal abstract class RenderImageAdapter : IRenderImageAdapter
         (image as IDisposable)?.Dispose();
     }
 
-    public double RetentionBudget => 0;
-
-    /// <summary>The image to draw for <paramref name="raw"/>, or <c>null</c> when the control cannot draw it.</summary>
-    protected abstract object? Convert(object raw);
+    /// <summary>
+    /// The image to draw for <paramref name="raw"/>, rendered at <paramref name="renderScale"/> pixels per alphaTab
+    /// unit, or <c>null</c> when the control cannot draw it.
+    /// </summary>
+    protected abstract object? Convert(object raw, double renderScale);
 }

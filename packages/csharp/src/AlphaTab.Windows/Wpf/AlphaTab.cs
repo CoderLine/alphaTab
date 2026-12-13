@@ -74,8 +74,6 @@ namespace AlphaTab.Wpf
         private bool _isWritingBackTracks;
         private Window? _ownerWindow;
         private HwndSource? _ownerSource;
-        private bool _isPointerDown;
-        private Point _lastPointer;
 
         #region Tracks
 
@@ -182,10 +180,7 @@ namespace AlphaTab.Wpf
 
         private void ApplySource()
         {
-            if (Api?.Platform is WpfPlatformFacade platform)
-            {
-                platform.Sources.Apply(Source, TrackSelection ?? TrackSelection.First);
-            }
+            Api?.Sources.Apply(Source, TrackSelection ?? TrackSelection.First);
         }
 
         #endregion
@@ -443,7 +438,7 @@ namespace AlphaTab.Wpf
             else
             {
                 _port = new WpfScrollPort(_scrollViewer, _surface);
-                _connection = new SurfaceConnection(_port, _port, new WpfImageAdapter())
+                _connection = new SurfaceConnection(_port, new WpfImageAdapter())
                 {
                     Connected = OnConnected,
                     ContentChanged = OnRenderSurfaceChanged,
@@ -613,9 +608,7 @@ namespace AlphaTab.Wpf
                 WatchOwner(window, window == null ? PresentationSource.FromVisual(this) as HwndSource : null);
             }
 
-            var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-            _port!.Scale = scale;
-            _connection.Connect(api.Surface, scale, scale);
+            _connection.Connect(api.Surface, VisualTreeHelper.GetDpi(this).DpiScaleX);
         }
 
         private void Detach()
@@ -630,55 +623,49 @@ namespace AlphaTab.Wpf
         {
             _surface?.Clear();
             _cursorLayer?.Clear();
-            _isPointerDown = false;
         }
 
         private void OnConnected()
         {
             var surface = ShownSurface!;
-            _surface!.Update(surface.RenderSurface, _port!.Scale);
-            _cursorLayer?.Update(surface.Cursors, _port.Scale);
+            _surface!.Update(surface.RenderSurface);
+            _cursorLayer?.Update(surface.Cursors);
         }
 
         private void OnRenderSurfaceChanged(RenderSurfaceChange change, double index)
         {
-            _surface!.Update(ShownSurface!.RenderSurface, _port!.Scale, change, (int)index);
+            _surface!.Update(ShownSurface!.RenderSurface, change, (int)index);
         }
 
         private void OnCursorsChanged(CursorModelChange change)
         {
-            _cursorLayer?.Update(ShownSurface!.Cursors, _port!.Scale, change);
+            _cursorLayer?.Update(ShownSurface!.Cursors, change);
         }
 
         private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
         {
             _port?.OnScrollChanged(e);
-            ShownSurface?.ViewportChanged();
+            _connection?.ViewportChanged();
         }
 
         /// <inheritdoc />
         protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
         {
             base.OnDpiChanged(oldDpi, newDpi);
-            if (ShownSurface != null)
-            {
-                _port!.Scale = newDpi.DpiScaleX;
-                _connection!.Rescale(newDpi.DpiScaleX, newDpi.DpiScaleX);
-            }
+            _connection?.Rescale(newDpi.DpiScaleX);
         }
 
         private void OnSurfaceMouseDown(object sender, MouseButtonEventArgs e)
         {
             Focus();
-            if (ShownSurface is not { } surface)
+            if (_connection?.Surface == null)
             {
                 return;
             }
 
-            _lastPointer = ToContent(e);
-            _isPointerDown = true;
             _surface!.CaptureMouse();
-            if (surface.PointerDown(_lastPointer.X, _lastPointer.Y, e))
+            var p = e.GetPosition(_surface);
+            if (_connection.PointerDown(p.X, p.Y, e))
             {
                 e.Handled = true;
             }
@@ -686,45 +673,20 @@ namespace AlphaTab.Wpf
 
         private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
         {
-            if (_isPointerDown && ShownSurface is { } surface)
-            {
-                _lastPointer = ToContent(e);
-                surface.PointerMove(_lastPointer.X, _lastPointer.Y, e);
-            }
+            var p = e.GetPosition(_surface);
+            _connection?.PointerMove(p.X, p.Y, e);
         }
 
         private void OnSurfaceMouseUp(object sender, MouseButtonEventArgs e)
         {
-            if (!_isPointerDown)
-            {
-                return;
-            }
-
-            _lastPointer = ToContent(e);
-            EndPointer(e);
+            var p = e.GetPosition(_surface);
+            _connection?.PointerUp(p.X, p.Y, e);
             _surface!.ReleaseMouseCapture();
         }
 
         private void OnSurfaceLostMouseCapture(object sender, MouseEventArgs e)
         {
-            EndPointer(e);
-        }
-
-        private void EndPointer(MouseEventArgs nativeEvent)
-        {
-            if (!_isPointerDown)
-            {
-                return;
-            }
-
-            _isPointerDown = false;
-            ShownSurface?.PointerUp(_lastPointer.X, _lastPointer.Y, nativeEvent);
-        }
-
-        private Point ToContent(MouseEventArgs e)
-        {
-            var p = e.GetPosition(_surface);
-            return new Point(p.X * _port!.Scale, p.Y * _port.Scale);
+            _connection?.PointerCancel(e);
         }
 
         /// <inheritdoc />

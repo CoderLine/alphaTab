@@ -24,7 +24,7 @@ internal sealed class AndroidBitmapAdapter : RenderImageAdapter
 
     internal int PooledCount => _pool.Count;
 
-    protected override object? Convert(object raw)
+    protected override object? Convert(object raw, double renderScale)
     {
         if (raw is not SkiaImage { Image: var image } || image.Width <= 0 || image.Height <= 0)
         {

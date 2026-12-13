@@ -45,8 +45,6 @@ namespace AlphaTab.WinForms
     {
         private const int AnimationInterval = 15;
 
-        private const double BeatCursorWidthFactor = 3;
-
         private readonly WinFormsScrollPort _port;
         private readonly SurfaceConnection _connection;
         private readonly HostedBounds _bounds = new();
@@ -63,8 +61,6 @@ namespace AlphaTab.WinForms
         private Color _beatCursorFillColor = DefaultBeatCursorFillColor;
         private Color _selectionFillColor = DefaultSelectionFillColor;
         private Rectangle _paintedBeatCursor;
-        private bool _isPointerDown;
-        private Point _lastPointer;
         private bool _isDisposed;
 
         private static readonly Color DefaultNotationBackColor = Color.LightGray;
@@ -83,7 +79,7 @@ namespace AlphaTab.WinForms
         public AlphaTabControl()
         {
             _port = new WinFormsScrollPort(this);
-            _connection = new SurfaceConnection(_port, _port, new WinFormsImageAdapter())
+            _connection = new SurfaceConnection(_port, new WinFormsImageAdapter())
             {
                 Connected = OnConnected,
                 ContentChanged = (_, _) => OnRenderSurfaceChanged(),
@@ -213,10 +209,7 @@ namespace AlphaTab.WinForms
 
         private void ApplySource()
         {
-            if (Api?.Platform is WinFormsPlatformFacade platform)
-            {
-                platform.Sources.Apply(_source, _trackSelection);
-            }
+            Api?.Sources.Apply(_source, _trackSelection);
         }
 
         private void OnTracksChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -517,7 +510,7 @@ namespace AlphaTab.WinForms
                 return;
             }
 
-            _connection.Connect(api.Surface, DisplayScale, DisplayScale);
+            _connection.Connect(api.Surface, DisplayScale);
         }
 
         private void Detach()
@@ -527,7 +520,6 @@ namespace AlphaTab.WinForms
 
         private void OnDisconnected()
         {
-            _isPointerDown = false;
             UpdateAnimationTimer();
             if (!_isDisposed)
             {
@@ -561,7 +553,7 @@ namespace AlphaTab.WinForms
             if (AutoScrollMinSize != size)
             {
                 AutoScrollMinSize = size;
-                surface.ViewportChanged();
+                _connection.ViewportChanged();
             }
 
             Invalidate();
@@ -581,7 +573,7 @@ namespace AlphaTab.WinForms
         /// <summary>Tells the engine about a new viewport after scrolling or resizing.</summary>
         internal void OnViewportChanged()
         {
-            ShownSurface?.ViewportChanged();
+            _connection.ViewportChanged();
             Invalidate();
         }
 
@@ -619,7 +611,7 @@ namespace AlphaTab.WinForms
         protected override void OnDpiChangedAfterParent(EventArgs e)
         {
             base.OnDpiChangedAfterParent(e);
-            _connection.Rescale(DisplayScale, DisplayScale);
+            _connection.Rescale(DisplayScale);
         }
 
         /// <inheritdoc />
@@ -746,16 +738,14 @@ namespace AlphaTab.WinForms
         private Rectangle BeatCursorBounds(HostedCursorModel cursors)
         {
             var beat = _bounds;
-            if (!cursors.IsVisible || !cursors.BeatCursorInto(beat))
+            if (!cursors.IsVisible || !cursors.PaintedBeatCursorInto(beat, cursors.CurrentTime))
             {
                 return Rectangle.Empty;
             }
 
             var origin = ContentOrigin;
-            var x = cursors.BeatCursorX(cursors.CurrentTime);
-            var width = System.Math.Max(1, beat.W * BeatCursorWidthFactor);
-            return Rectangle.Round(new RectangleF((float)(origin.X + x - width / 2), (float)(origin.Y + beat.Y),
-                (float)width, (float)beat.H));
+            return Rectangle.Round(new RectangleF((float)(origin.X + beat.X), (float)(origin.Y + beat.Y),
+                (float)System.Math.Max(1, beat.W), (float)beat.H));
         }
 
         private void UpdateAnimationTimer()
@@ -799,37 +789,29 @@ namespace AlphaTab.WinForms
         {
             base.OnMouseDown(e);
             Focus();
-            var surface = ShownSurface;
-            if (e.Button != MouseButtons.Left || surface == null)
+            if (e.Button == MouseButtons.Left)
             {
-                return;
+                var p = ToContent(e.Location);
+                _connection.PointerDown(p.X, p.Y, e);
             }
-
-            _lastPointer = ToContent(e.Location);
-            _isPointerDown = true;
-            surface.PointerDown(_lastPointer.X, _lastPointer.Y, e);
         }
 
         /// <inheritdoc />
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            var surface = ShownSurface;
-            if (_isPointerDown && surface != null)
-            {
-                _lastPointer = ToContent(e.Location);
-                surface.PointerMove(_lastPointer.X, _lastPointer.Y, e);
-            }
+            var p = ToContent(e.Location);
+            _connection.PointerMove(p.X, p.Y, e);
         }
 
         /// <inheritdoc />
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.Button == MouseButtons.Left && _isPointerDown)
+            if (e.Button == MouseButtons.Left)
             {
-                _lastPointer = ToContent(e.Location);
-                EndPointer(e);
+                var p = ToContent(e.Location);
+                _connection.PointerUp(p.X, p.Y, e);
             }
         }
 
@@ -837,18 +819,7 @@ namespace AlphaTab.WinForms
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
             base.OnMouseCaptureChanged(e);
-            EndPointer(e);
-        }
-
-        private void EndPointer(EventArgs nativeEvent)
-        {
-            if (!_isPointerDown)
-            {
-                return;
-            }
-
-            _isPointerDown = false;
-            ShownSurface?.PointerUp(_lastPointer.X, _lastPointer.Y, nativeEvent);
+            _connection.PointerCancel(e);
         }
 
         private Point ToContent(Point client)

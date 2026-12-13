@@ -68,11 +68,11 @@ public class InteractionTests
             var width = api.Surface.RenderSurface.ContentWidth;
 
             window.SetRenderScaling(2);
-            HeadlessSession.PumpUntil(() => api.Surface.RenderSurface.ContentWidth > width * 1.8,
-                "the render at scale 2");
+            HeadlessSession.PumpUntil(() => api.Surface.RenderScale == 2, "the render at scale 2");
             WaitForPartials(api, "the partials at scale 2");
 
-            Assert.AreEqual(2, api.Surface.RenderScale);
+            Assert.AreEqual(width, api.Surface.RenderSurface.ContentWidth, 1,
+                "the layout in device independent pixels is kept");
             Assert.IsTrue(Capture(window).DarkPixelCount() > 2000, "the notation is drawn at scale 2");
             window.Close();
         });

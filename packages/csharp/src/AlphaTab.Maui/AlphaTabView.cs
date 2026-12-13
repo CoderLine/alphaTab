@@ -289,7 +289,7 @@ public class AlphaTabView : View, IAlphaTabView
 
     private void ApplySource()
     {
-        Api?.Facade.Sources.Apply(Source, TrackSelection);
+        Api?.Sources.Apply(Source, TrackSelection);
     }
 
     private void ApplyHandleAudioFocus()

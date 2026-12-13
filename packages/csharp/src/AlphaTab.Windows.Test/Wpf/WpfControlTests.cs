@@ -118,12 +118,16 @@ public class WpfControlTests
         return new Pixels(data, bitmap.PixelWidth, bitmap.PixelHeight);
     }
 
-    /// <summary>The rectangle of a content rect within the captured control, in pixels of the capture.</summary>
-    private static Int32Rect InControl(WpfControl control, Rendering.Utils.Bounds rect, double scale)
+    /// <summary>
+    /// The rectangle of a content rect (device independent pixels) within the captured control, in pixels of the
+    /// capture.
+    /// </summary>
+    private static Int32Rect InControl(WpfControl control, Rendering.Utils.Bounds rect)
     {
+        var scale = VisualTreeHelper.GetDpi(control).DpiScaleX;
         var origin = control.SurfacePartElement!.TranslatePoint(new Point(), control);
-        return new Int32Rect((int)(origin.X * scale + rect.X), (int)(origin.Y * scale + rect.Y),
-            (int)rect.W, (int)rect.H);
+        return new Int32Rect((int)((origin.X + rect.X) * scale), (int)((origin.Y + rect.Y) * scale),
+            (int)(rect.W * scale), (int)(rect.H * scale));
     }
 
     [STATestMethod]
@@ -148,8 +152,8 @@ public class WpfControlTests
         var bar = surface.Cursors.BarCursor!;
         var selection = surface.Cursors.SelectionAt(0);
         var pixels = PixelsOf(Capture(control, "wpf-cursor-selection"));
-        var barRect = InControl(control, bar, control.Port!.Scale);
-        var selectionRect = InControl(control, selection, control.Port!.Scale);
+        var barRect = InControl(control, bar);
+        var selectionRect = InControl(control, selection);
 
         var barTinted = pixels.Count(barRect.X, barRect.Y, barRect.Width, barRect.Height, Pixels.IsBarCursorTint);
         var selectionTinted = pixels.Count(selectionRect.X, selectionRect.Y, selectionRect.Width,
@@ -213,7 +217,7 @@ public class WpfControlTests
                          ((BitmapSource)control.SurfacePartElement.Images[0]).PixelWidth > firstWidth * 1.5,
             "render at 2x");
         Assert.AreEqual(2, control.Api!.Surface.RenderScale);
-        Assert.AreEqual(2, control.Port!.Scale);
+        Assert.AreEqual(1, control.Api.Surface.CoordinateScale, "positions stay device independent pixels");
     }
 
     [STATestMethod]
