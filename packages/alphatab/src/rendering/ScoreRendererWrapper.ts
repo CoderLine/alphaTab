@@ -26,6 +26,8 @@ export class ScoreRendererWrapper implements IScoreRenderer {
     private _score: Score | null = null;
     private _trackIndexes: number[] | null = null;
     private _renderSessionId: number = 0;
+    /** The render session the current instance started at; its results are forwarded with ids above it. */
+    private _sessionOffset: number = 0;
     private _renderScale: number = 1;
 
     public get instance(): IScoreRenderer | undefined {
@@ -34,7 +36,7 @@ export class ScoreRendererWrapper implements IScoreRenderer {
 
     public set instance(value: IScoreRenderer | undefined) {
         this._instance = value;
-        this._renderSessionId = 0;
+        this._sessionOffset = this._renderSessionId;
 
         // unregister all events from previous instance
         const unregister = this._instanceEventUnregister;
@@ -47,6 +49,7 @@ export class ScoreRendererWrapper implements IScoreRenderer {
         if (value) {
             // regsiter to events of new player and forward them to existing listeners
             const newUnregister: (() => void)[] = [];
+            const sessionOffset = this._sessionOffset;
             newUnregister.push(
                 value.preRender.on(v => {
                     this._renderSessionId++;
@@ -54,19 +57,22 @@ export class ScoreRendererWrapper implements IScoreRenderer {
                 })
             );
             newUnregister.push(
-                value.renderFinished.on(v =>
-                    (this.renderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v)
-                )
+                value.renderFinished.on(v => {
+                    v.renderSessionId += sessionOffset;
+                    (this.renderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v);
+                })
             );
             newUnregister.push(
-                value.partialRenderFinished.on(v =>
-                    (this.partialRenderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v)
-                )
+                value.partialRenderFinished.on(v => {
+                    v.renderSessionId += sessionOffset;
+                    (this.partialRenderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v);
+                })
             );
             newUnregister.push(
-                value.partialLayoutFinished.on(v =>
-                    (this.partialLayoutFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v)
-                )
+                value.partialLayoutFinished.on(v => {
+                    v.renderSessionId += sessionOffset;
+                    (this.partialLayoutFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v);
+                })
             );
             newUnregister.push(value.postRenderFinished.on(() => (this.postRenderFinished as EventEmitter).trigger()));
             newUnregister.push(value.error.on(v => (this.error as EventEmitterOfT<Error>).trigger(v)));
@@ -87,8 +93,9 @@ export class ScoreRendererWrapper implements IScoreRenderer {
     }
 
     /**
-     * The render session of the last `preRender` of the current instance. It counts the same events as the
-     * instance stamps its results with, so results of older sessions can be told apart on delivery.
+     * The render session of the last `preRender`. It never repeats, also across instances: the wrapper forwards the
+     * results of an instance with their session ids moved past the sessions of the instances before, so results of
+     * older sessions can be told apart on delivery.
      * @internal
      */
     public get renderSessionId(): number {
