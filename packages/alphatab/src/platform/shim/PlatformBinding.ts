@@ -12,7 +12,6 @@ import {
     SurfaceCanvasContainer,
     SurfaceMouseEventArgs,
     SurfaceRootContainer,
-    SurfaceScrollContainer,
     SurfaceVisibleEmitter
 } from '@coderline/alphatab/platform/shim/SurfaceContainers';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
@@ -107,6 +106,10 @@ export abstract class PlatformBindingBase {
         return emitter;
     }
 
+    /**
+     * The scroll container; without a scroll element of its own (all platforms but the web) it is the root
+     * container.
+     */
     public getScrollContainer(): IContainer {
         let container = this._scrollContainer;
         if (container === null) {
@@ -117,53 +120,36 @@ export abstract class PlatformBindingBase {
     }
 
     /**
-     * The offset of the score in the scroll content for the root and canvas container, and the viewport size for
-     * the scroll container (alphaTab units). Other containers have no offset.
+     * The bounds of `container`: at the origin without a scroll element, otherwise at the offset of the score in
+     * the scroll content (alphaTab units). The size is the size of the container.
      */
-    public getOffset(_scrollElement: IContainer | null, container: IContainer): Bounds {
+    public getOffset(scrollElement: IContainer | null, container: IContainer): Bounds {
+        if (scrollElement === null) {
+            return new Bounds(0, 0, container.width, container.height);
+        }
         const surface = this.surface;
-        if (container === this._scrollContainer) {
-            return new Bounds(0, 0, surface.viewportWidth, surface.viewportHeight);
-        }
-        if (container === this._rootContainer) {
-            return new Bounds(surface.contentLeft, surface.contentTop, surface.rootWidth, surface.rootHeight);
-        }
-        if (container === this._canvasContainer) {
-            return new Bounds(
-                surface.contentLeft,
-                surface.contentTop,
-                surface.renderSurface.totalWidth,
-                surface.renderSurface.totalHeight
-            );
-        }
-        return new Bounds();
+        return new Bounds(surface.contentLeft, surface.contentTop, container.width, container.height);
     }
 
     /**
-     * Scrolls the attached host for the scroll container; other containers are ignored.
+     * Scrolls the attached host; its viewport is the only scroll area, whatever container is passed.
      */
-    public scrollToY(scrollElement: IContainer, offset: number, speed: number): void {
-        if (scrollElement === this._scrollContainer) {
-            this.surface.scrollToY(offset, speed);
-        }
+    public scrollToY(_scrollElement: IContainer, offset: number, speed: number): void {
+        this.surface.scrollToY(offset, speed);
     }
 
     /**
-     * Scrolls the attached host for the scroll container; other containers are ignored.
+     * Scrolls the attached host; its viewport is the only scroll area, whatever container is passed.
      */
-    public scrollToX(scrollElement: IContainer, offset: number, speed: number): void {
-        if (scrollElement === this._scrollContainer) {
-            this.surface.scrollToX(offset, speed);
-        }
+    public scrollToX(_scrollElement: IContainer, offset: number, speed: number): void {
+        this.surface.scrollToX(offset, speed);
     }
 
     /**
-     * Stops the scrolling of the attached host for the scroll container; other containers are ignored.
+     * Stops the scrolling of the attached host, whatever container is passed.
      */
-    public stopScrolling(scrollElement: IContainer): void {
-        if (scrollElement === this._scrollContainer) {
-            this.surface.stopScrolling();
-        }
+    public stopScrolling(_scrollElement: IContainer): void {
+        this.surface.stopScrolling();
     }
 
     /**
@@ -182,7 +168,7 @@ export abstract class PlatformBindingBase {
     }
 
     protected createScrollContainer(): IContainer {
-        return new SurfaceScrollContainer(this);
+        return this.rootContainer;
     }
 
     protected createCursors(): Cursors {

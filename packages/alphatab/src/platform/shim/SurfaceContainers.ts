@@ -82,7 +82,8 @@ export class SurfaceContainer implements IContainer {
 }
 
 /**
- * The root container (`api.container`): the root of the attached host.
+ * The root container (`api.container`): the root of the attached host. It is also the scroll container
+ * (`uiFacade.getScrollContainer()`), so its scroll offsets are those of the viewport of the host.
  * @internal
  */
 export class SurfaceRootContainer extends SurfaceContainer {
@@ -103,6 +104,22 @@ export class SurfaceRootContainer extends SurfaceContainer {
     }
 
     public override set height(_value: number) {}
+
+    public override get scrollLeft(): number {
+        return this.surface.scrollLeft;
+    }
+
+    public override set scrollLeft(value: number) {
+        this.surface.scrollToX(value, 0);
+    }
+
+    public override get scrollTop(): number {
+        return this.surface.scrollTop;
+    }
+
+    public override set scrollTop(value: number) {
+        this.surface.scrollToY(value, 0);
+    }
 }
 
 /**
@@ -126,45 +143,6 @@ export class SurfaceCanvasContainer extends SurfaceContainer {
     }
 
     public override set height(_value: number) {}
-}
-
-/**
- * The scroll container (`uiFacade.getScrollContainer()`): the viewport of the attached host.
- * @internal
- */
-export class SurfaceScrollContainer extends SurfaceContainer {
-    public constructor(binding: PlatformBindingBase) {
-        super(binding);
-        this.resize = this.surface.viewportResized;
-    }
-
-    public override get width(): number {
-        return this.surface.viewportWidth;
-    }
-
-    public override set width(_value: number) {}
-
-    public override get height(): number {
-        return this.surface.viewportHeight;
-    }
-
-    public override set height(_value: number) {}
-
-    public override get scrollLeft(): number {
-        return this.surface.scrollLeft;
-    }
-
-    public override set scrollLeft(value: number) {
-        this.surface.scrollToX(value, 0);
-    }
-
-    public override get scrollTop(): number {
-        return this.surface.scrollTop;
-    }
-
-    public override set scrollTop(value: number) {
-        this.surface.scrollToY(value, 0);
-    }
 }
 
 /**
