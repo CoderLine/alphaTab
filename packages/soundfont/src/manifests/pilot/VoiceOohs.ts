@@ -30,7 +30,7 @@ export const VoiceOohsPart: ManifestPart = vocalEnsemble({
         small: { lowRoot: 30, highRoot: 98, step: 4, maxLoopSeconds: 1.2 }
     },
     generators: {
-        [GeneratorType.InitialAttenuation]: 282,
+        [GeneratorType.InitialAttenuation]: 315,
         [GeneratorType.AttackVolEnv]: timecents(0.22),
         [GeneratorType.DecayVolEnv]: timecents(4),
         [GeneratorType.SustainVolEnv]: 20,

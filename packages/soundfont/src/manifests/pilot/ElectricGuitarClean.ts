@@ -83,7 +83,7 @@ const mediumGlobal: ZoneSpecBase = {
 
 /** Small: the normal take only, so velocity darkens soft notes. */
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 350 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 366 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -2000),
         ...velocityToAttenuation(700),
