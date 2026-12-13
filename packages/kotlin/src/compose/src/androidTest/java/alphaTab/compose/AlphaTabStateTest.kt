@@ -122,7 +122,8 @@ class AlphaTabSourceTest {
             assertEquals(listOf(1.0), state.api.tracks.toList().map { it.index })
         }
         assertEquals(loadsBefore, scoresLoaded)
-        assertTrue(rendersStarted > 0)
+        // the renderer reports the start from its worker, after the UI went idle
+        rule.waitUntil(10_000) { rendersStarted > 0 }
 
         tracks = TrackSelection.indexes(1)
         source = AlphaTabSource.tex(TEX)
