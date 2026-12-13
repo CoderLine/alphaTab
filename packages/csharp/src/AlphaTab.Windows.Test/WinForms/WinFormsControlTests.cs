@@ -125,7 +125,7 @@ public class WinFormsControlTests
         var control = CreateControl(TestScores.Tex);
         Show(control);
         WaitForPartials(control);
-        Ui.PumpForms(() => control.State.IsReadyForPlayback, "player ready");
+        Ui.PumpForms(() => control.State!.IsReadyForPlayback, "player ready");
 
         var api = control.Api;
         var masterBars = api.Score!.MasterBars;
@@ -199,7 +199,7 @@ public class WinFormsControlTests
         control.Api.Error.On(e => errors.Add(e));
         control.Source = AlphaTabSource.Bytes(File.ReadAllBytes(TestFiles.Path("guitarpro8/canon-audio-track.gp")));
         Show(control);
-        Ui.PumpForms(() => errors.Count > 0 || control.State.IsReadyForPlayback, "error or readiness");
+        Ui.PumpForms(() => errors.Count > 0 || control.State!.IsReadyForPlayback, "error or readiness");
         Assert.AreEqual(0, errors.Count, errors.Count > 0 ? errors[0].ToString() : "");
         if (DirectSoundSynthDevice.EnumerateDirectSoundOutputDevices().Count == 0)
         {
@@ -399,8 +399,8 @@ public class WinFormsControlTests
             Control.ApiChanged += (_, _) => ApiChanged++;
             Control.Api.ApplySettings(s => s.Display.Scale = 0.9);
             Control.Source = AlphaTabSource.Tex(TestScores.TwoTracks);
-            PlayPause.Command = Control.State.PlayPauseCommand;
-            Control.State.PropertyChanged += (_, e) =>
+            PlayPause.Command = Control.State!.PlayPauseCommand;
+            Control.State!.PropertyChanged += (_, e) =>
                 (System.Threading.Thread.CurrentThread.ManagedThreadId == uiThread
                     ? ChangedOnUiThread
                     : ChangedOffUiThread).Add(e.PropertyName!);
@@ -418,7 +418,7 @@ public class WinFormsControlTests
         Assert.IsFalse(form.PlayPause.Enabled);
 
         form.Show();
-        var state = form.Control.State;
+        var state = form.Control.State!;
         Ui.PumpForms(() => state.Score != null && state.IsReadyForPlayback, "score and player readiness");
         Ui.PumpForms(() => form.PlayPause.Enabled, "the command enables its button");
 
@@ -438,7 +438,7 @@ public class WinFormsControlTests
         var apiChanged = 0;
         control.TracksChanged += (_, _) => tracksChanged++;
         control.ApiChanged += (_, _) => apiChanged++;
-        var button = new Button { Command = control.State.PlayPauseCommand };
+        var button = new Button { Command = control.State!.PlayPauseCommand };
         Show(control);
         WaitForPartials(control);
         Assert.IsGreaterThan(0, tracksChanged, "rendered tracks written back");
@@ -477,7 +477,7 @@ public class WinFormsControlTests
         var control = CreateControl(TestScores.Tex);
         var form = Show(control);
         WaitForPartials(control);
-        Ui.PumpForms(() => control.State.IsReadyForPlayback, "player ready");
+        Ui.PumpForms(() => control.State!.IsReadyForPlayback, "player ready");
         form.Close();
         form.Dispose();
         _forms.Remove(form);

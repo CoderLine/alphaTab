@@ -50,20 +50,26 @@ public class AlphaTabView : TemplatedControl
     private const string ScrollViewerPart = "PART_ScrollViewer";
     private const string SurfacePart = "PART_Surface";
 
+    private static IBrush BrushOf(Model.Color color)
+    {
+        return new ImmutableSolidColorBrush(Color.FromArgb((byte)color.A, (byte)color.R, (byte)color.G,
+            (byte)color.B));
+    }
+
     /// <summary>Defines the <see cref="BarCursorBrush"/> property.</summary>
     public static readonly StyledProperty<IBrush?> BarCursorBrushProperty =
         AvaloniaProperty.Register<AlphaTabView, IBrush?>(nameof(BarCursorBrush),
-            new ImmutableSolidColorBrush(Color.FromArgb(64, 255, 242, 0)));
+            BrushOf(ControlDefaults.BarCursorColor));
 
     /// <summary>Defines the <see cref="BeatCursorBrush"/> property.</summary>
     public static readonly StyledProperty<IBrush?> BeatCursorBrushProperty =
         AvaloniaProperty.Register<AlphaTabView, IBrush?>(nameof(BeatCursorBrush),
-            new ImmutableSolidColorBrush(Color.FromArgb(191, 64, 64, 255)));
+            BrushOf(ControlDefaults.BeatCursorColor));
 
     /// <summary>Defines the <see cref="SelectionBrush"/> property.</summary>
     public static readonly StyledProperty<IBrush?> SelectionBrushProperty =
         AvaloniaProperty.Register<AlphaTabView, IBrush?>(nameof(SelectionBrush),
-            new ImmutableSolidColorBrush(Color.FromArgb(25, 64, 64, 255)));
+            BrushOf(ControlDefaults.SelectionColor));
 
     /// <summary>Defines the <see cref="Source"/> property.</summary>
     public static readonly DirectProperty<AlphaTabView, AlphaTabSource?> SourceProperty =
@@ -169,8 +175,8 @@ public class AlphaTabView : TemplatedControl
     }
 
     /// <summary>
-    /// The score to display. A new source is loaded, an equal one is ignored, and <c>null</c> keeps the
-    /// displayed score. The source and <see cref="TrackSelection"/> are applied together once the current
+    /// The score to display. A new source is loaded, one equal to the source of the displayed score is
+    /// ignored, and <c>null</c> keeps the displayed score. The source and <see cref="TrackSelection"/> are applied together once the current
     /// UI turn ends. <c>avares:</c>, <c>file:</c> and <c>http(s):</c> URIs, relative URIs and
     /// <see cref="AlphaTabSource.Asset"/> paths (resources of the entry assembly) are read on the thread
     /// pool. Errors are reported through the <c>Error</c> event of the engine and <see cref="State"/>.
@@ -188,8 +194,9 @@ public class AlphaTabView : TemplatedControl
     }
 
     /// <summary>
-    /// The tracks to render. A change re-renders the displayed score, also one loaded through the
-    /// engine; a load in progress renders the selection current when it completes.
+    /// The tracks to render. A change re-renders the score of <see cref="Source"/>; without source the
+    /// displayed score, also one loaded through the engine. A load in progress renders the selection current
+    /// when it completes.
     /// </summary>
     public TrackSelection TrackSelection
     {

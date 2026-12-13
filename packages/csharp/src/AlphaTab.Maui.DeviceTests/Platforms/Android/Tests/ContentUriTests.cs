@@ -10,7 +10,7 @@ public class ContentUriTests
     [TestMethod]
     public async Task LoadsAContentUri()
     {
-        var score = await LoadTests.LoadInView(AlphaTabSource.FromUri(new Uri(ScoreProvider.CanonUri)));
+        var score = await LoadTests.LoadInView(AlphaTabSource.Url(new Uri(ScoreProvider.CanonUri)));
         Assert.IsTrue(score.Tracks.Count > 1);
     }
 }

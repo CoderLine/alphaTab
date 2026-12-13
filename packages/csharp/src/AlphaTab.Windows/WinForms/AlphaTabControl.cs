@@ -68,9 +68,14 @@ namespace AlphaTab.WinForms
         private bool _isDisposed;
 
         private static readonly Color DefaultNotationBackColor = Color.LightGray;
-        private static readonly Color DefaultBarCursorFillColor = Color.FromArgb(64, 255, 242, 0);
-        private static readonly Color DefaultBeatCursorFillColor = Color.FromArgb(191, 64, 64, 255);
-        private static readonly Color DefaultSelectionFillColor = Color.FromArgb(25, 64, 64, 255);
+        private static readonly Color DefaultBarCursorFillColor = ToColor(ControlDefaults.BarCursorColor);
+        private static readonly Color DefaultBeatCursorFillColor = ToColor(ControlDefaults.BeatCursorColor);
+        private static readonly Color DefaultSelectionFillColor = ToColor(ControlDefaults.SelectionColor);
+
+        private static Color ToColor(Model.Color color)
+        {
+            return Color.FromArgb((int)color.A, (int)color.R, (int)color.G, (int)color.B);
+        }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AlphaTabControl"/> class.
@@ -146,9 +151,9 @@ namespace AlphaTab.WinForms
         public event EventHandler? TracksChanged;
 
         /// <summary>
-        /// The score to display. A new source is loaded and its <see cref="TrackSelection"/> rendered; an
-        /// equal source does nothing, and <c>null</c> keeps the displayed score. Both are applied together
-        /// once the current UI turn ends.
+        /// The score to display. A new source is loaded and its <see cref="TrackSelection"/> rendered; a source
+        /// equal to the one of the displayed score does nothing, and <c>null</c> keeps the displayed score. Both
+        /// are applied together once the current UI turn ends.
         /// </summary>
         /// <remarks>
         /// URIs (absolute <c>file:</c> and <c>http(s):</c> URIs, or paths relative to the directory of the
@@ -163,7 +168,7 @@ namespace AlphaTab.WinForms
             get => _source;
             set
             {
-                if (ReferenceEquals(_source, value) || (_source != null && _source.IsSameAs(value)))
+                if (ReferenceEquals(_source, value))
                 {
                     return;
                 }
@@ -179,8 +184,8 @@ namespace AlphaTab.WinForms
         public event EventHandler? SourceChanged;
 
         /// <summary>
-        /// The tracks of <see cref="Source"/> to render; a change renders the displayed score again, also
-        /// one loaded through the engine.
+        /// The tracks of <see cref="Source"/> to render; a change renders its score again. Without source it
+        /// renders the displayed score again, also one loaded through the engine.
         /// </summary>
         /// <since>1.10.0</since>
         [Browsable(false)]
@@ -407,14 +412,14 @@ namespace AlphaTab.WinForms
         public event EventHandler? ApiChanged;
 
         /// <summary>
-        /// The observable state of <see cref="Api"/> (score, player state and position, readiness, errors)
-        /// with commands for player buttons, e.g. <c>button.Command = control.State.PlayPauseCommand</c>.
-        /// <c>null</c> in the designer.
+        /// The observable state of <see cref="Api"/> (score, rendered tracks, player state, position and playback
+        /// range, readiness, rendering, errors) with commands for player buttons, e.g.
+        /// <c>button.Command = control.State.PlayPauseCommand</c>. <c>null</c> in the designer.
         /// </summary>
         /// <since>1.10.0</since>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public AlphaTabState State => Api?.State!;
+        public AlphaTabState? State => Api?.State;
 
         /// <summary>
         /// Creates an engine for this control, e.g. to keep it beyond the control and set it as

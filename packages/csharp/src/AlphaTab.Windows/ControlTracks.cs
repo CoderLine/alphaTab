@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using AlphaTab.Model;
+using AlphaTab.Platform.CSharp;
 
 namespace AlphaTab
 {
@@ -29,13 +30,16 @@ namespace AlphaTab
             return tracks != null && api.Score != null && api.Tracks.SequenceEqual(tracks);
         }
 
-        /// <summary>Renders <paramref name="tracks"/> of their score with <paramref name="api"/>.</summary>
+        /// <summary>
+        /// Applies <paramref name="tracks"/> as a score source with their selection, through the same source applier
+        /// as <c>Source</c> and <c>TrackSelection</c>: the input set last wins.
+        /// </summary>
         public static void Render<TSettings>(AlphaTabApiBase<TSettings> api, IEnumerable<Track>? tracks)
         {
             var resolved = Resolve(tracks);
-            if (resolved is { } r)
+            if (resolved is { } r && api.Platform is ManagedPlatformFacade<TSettings> platform)
             {
-                api.RenderScore(r.Score, r.Selection.Resolve(r.Score));
+                platform.Sources.Apply(AlphaTabSource.Score(r.Score), r.Selection);
             }
         }
     }

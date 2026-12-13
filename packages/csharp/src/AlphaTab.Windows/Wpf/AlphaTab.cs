@@ -140,9 +140,9 @@ namespace AlphaTab.Wpf
                 new PropertyMetadata(null, OnSourceChanged));
 
         /// <summary>
-        /// The score to display. A new source is loaded and its <see cref="TrackSelection"/> rendered; an
-        /// equal source does nothing, and <c>null</c> keeps the displayed score. Both are applied together
-        /// once the current UI turn ends.
+        /// The score to display. A new source is loaded and its <see cref="TrackSelection"/> rendered; a source
+        /// equal to the one of the displayed score does nothing, and <c>null</c> keeps the displayed score. Both
+        /// are applied together once the current UI turn ends.
         /// </summary>
         /// <remarks>
         /// In XAML a string is a URI: an absolute <c>file:</c>, <c>http(s):</c> or <c>pack:</c> URI, or a
@@ -164,8 +164,9 @@ namespace AlphaTab.Wpf
                 new PropertyMetadata(TrackSelection.First, OnSourceChanged));
 
         /// <summary>
-        /// The tracks of <see cref="Source"/> to render; a change renders the displayed score again, also
-        /// one loaded through the engine. In XAML: <c>"all"</c> or track indexes like <c>"0,2"</c>.
+        /// The tracks of <see cref="Source"/> to render; a change renders its score again. Without source it
+        /// renders the displayed score again, also one loaded through the engine. In XAML: <c>"all"</c> or track
+        /// indexes like <c>"0,2"</c>.
         /// </summary>
         /// <since>1.10.0</since>
         public TrackSelection TrackSelection
@@ -242,7 +243,7 @@ namespace AlphaTab.Wpf
         public static readonly DependencyProperty BarCursorFillProperty =
             DependencyProperty.Register(
                 nameof(BarCursorFill), typeof(Brush), typeof(AlphaTab),
-                new FrameworkPropertyMetadata(Frozen(Color.FromArgb(64, 255, 242, 0)),
+                new FrameworkPropertyMetadata(Frozen(ControlDefaults.BarCursorColor),
                     FrameworkPropertyMetadataOptions.AffectsRender));
 
         /// <summary>
@@ -264,7 +265,7 @@ namespace AlphaTab.Wpf
         public static readonly DependencyProperty BeatCursorFillProperty =
             DependencyProperty.Register(
                 nameof(BeatCursorFill), typeof(Brush), typeof(AlphaTab),
-                new FrameworkPropertyMetadata(Frozen(Color.FromArgb(191, 64, 64, 255)),
+                new FrameworkPropertyMetadata(Frozen(ControlDefaults.BeatCursorColor),
                     FrameworkPropertyMetadataOptions.AffectsRender));
 
         /// <summary>
@@ -286,7 +287,7 @@ namespace AlphaTab.Wpf
         public static readonly DependencyProperty SelectionCursorFillProperty =
             DependencyProperty.Register(
                 nameof(SelectionFill), typeof(Brush), typeof(AlphaTab),
-                new FrameworkPropertyMetadata(Frozen(Color.FromArgb(25, 64, 64, 255)),
+                new FrameworkPropertyMetadata(Frozen(ControlDefaults.SelectionColor),
                     FrameworkPropertyMetadataOptions.AffectsRender));
 
         /// <summary>
@@ -300,9 +301,10 @@ namespace AlphaTab.Wpf
 
         #endregion
 
-        private static Brush Frozen(Color color)
+        private static Brush Frozen(Model.Color color)
         {
-            var brush = new SolidColorBrush(color);
+            var brush = new SolidColorBrush(Color.FromArgb((byte)color.A, (byte)color.R, (byte)color.G,
+                (byte)color.B));
             brush.Freeze();
             return brush;
         }
@@ -341,8 +343,8 @@ namespace AlphaTab.Wpf
         public static readonly DependencyProperty StateProperty = StatePropertyKey.DependencyProperty;
 
         /// <summary>
-        /// The observable state of <see cref="Api"/> (score, player state and position, readiness, errors)
-        /// with commands for player buttons; <c>null</c> without engine.
+        /// The observable state of <see cref="Api"/> (score, rendered tracks, player state, position and playback
+        /// range, readiness, rendering, errors) with commands for player buttons; <c>null</c> without engine.
         /// </summary>
         /// <since>1.10.0</since>
         public AlphaTabState? State => (AlphaTabState?)GetValue(StateProperty);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using AlphaTab.Exporter;
 using AlphaTab.Importer;
@@ -287,9 +288,9 @@ public class ManagedPlatformFacadeTests
             Assert.IsTrue(LoadAndCount(new Uri(file)));
             Assert.IsTrue(LoadAndCount(new Uri(file).AbsoluteUri));
             Assert.IsTrue(LoadAndCount(file));
-            Assert.IsTrue(LoadAndCount(AlphaTabSource.FromUri(new Uri(file))));
+            Assert.IsTrue(LoadAndCount(AlphaTabSource.Url(new Uri(file))));
             Assert.IsTrue(LoadAndCount(AlphaTabSource.Bytes(bytes)));
-            Assert.IsTrue(LoadAndCount(AlphaTabSource.FromStream(() => new MemoryStream(bytes))));
+            Assert.IsTrue(LoadAndCount(AlphaTabSource.Open(() => new MemoryStream(bytes))));
             Assert.IsTrue(LoadAndCount(AlphaTabSource.Tex("\\title \"Bytes\" . C4.4")));
             var score = _api.Score!;
             Assert.IsTrue(_api.Load(score));
@@ -373,6 +374,53 @@ public class ManagedPlatformFacadeTests
         {
             File.Delete(file);
         }
+    }
+
+    [TestMethod]
+    public void StreamSourcesAreReadOnTheLoadScheduler()
+    {
+        var scheduler = new ManualTaskScheduler();
+        _platform.LoadScheduler = scheduler;
+        var bytes = ScoreBytes();
+        var opened = 0;
+        Assert.IsTrue(_api.Load(AlphaTabSource.Open(() =>
+        {
+            opened++;
+            return new MemoryStream(bytes);
+        })));
+        Assert.IsTrue(_api.IsLoadPending);
+        Idle();
+        Assert.AreEqual(0, opened);
+
+        scheduler.RunAll();
+        Idle();
+        Assert.AreEqual(1, opened);
+        Assert.AreEqual(1, _scoresLoaded);
+    }
+
+    [TestMethod]
+    public void LaterLoadCancelsAPendingAsyncStreamSource()
+    {
+        var scheduler = new ManualTaskScheduler();
+        _platform.LoadScheduler = scheduler;
+        var download = new TaskCompletionSource<Stream>();
+        CancellationToken passed = default;
+        Assert.IsTrue(_api.Load(AlphaTabSource.Open(token =>
+        {
+            passed = token;
+            return download.Task;
+        })));
+        scheduler.RunAll();
+        Assert.IsFalse(passed.IsCancellationRequested);
+
+        Assert.IsTrue(_api.Load(AlphaTabSource.Open(() => new MemoryStream(ScoreBytes("Second")))));
+        Assert.IsTrue(passed.IsCancellationRequested);
+        download.SetResult(new MemoryStream(ScoreBytes("First")));
+        scheduler.RunAll();
+        Idle();
+        Assert.AreEqual("Second", _api.Score!.Title);
+        Assert.AreEqual(1, _scoresLoaded);
+        Assert.AreEqual(0, _errors.Count, string.Join("; ", _errors));
     }
 
     [TestMethod]
@@ -624,13 +672,13 @@ public class ControlTypeTests
     [TestMethod]
     public void SourceFactoriesCompareByValue()
     {
-        Assert.IsTrue(AlphaTabSource.FromUri(new Uri("file:///a.gp"))
-            .IsSameAs(AlphaTabSource.FromUri(new Uri("file:///a.gp"))));
+        Assert.IsTrue(AlphaTabSource.Url(new Uri("file:///a.gp"))
+            .IsSameAs(AlphaTabSource.Url(new Uri("file:///a.gp"))));
         Assert.IsTrue(AlphaTabSource.Bytes(new byte[] { 1, 2 }).IsSameAs(AlphaTabSource.Bytes(new byte[] { 1, 2 })));
 
         Func<Stream> open = () => new MemoryStream();
-        Assert.IsTrue(AlphaTabSource.FromStream(open).IsSameAs(AlphaTabSource.FromStream(open)));
-        Assert.IsFalse(AlphaTabSource.FromStream(open).IsSameAs(AlphaTabSource.FromStream(() => new MemoryStream())));
+        Assert.IsTrue(AlphaTabSource.Open(open).IsSameAs(AlphaTabSource.Open(open)));
+        Assert.IsFalse(AlphaTabSource.Open(open).IsSameAs(AlphaTabSource.Open(() => new MemoryStream())));
     }
 
     [TestMethod]

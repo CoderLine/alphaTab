@@ -228,14 +228,15 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
 
     /// <summary>
     /// Loads a score from <paramref name="data"/>: a <see cref="Score"/>, a <see cref="Uint8Array"/> or
-    /// <c>byte[]</c>, a <see cref="Stream"/>, a function opening a stream (<see cref="AlphaTabSource.FromStream"/>),
-    /// a <see cref="Uri"/>, a string holding a URI or a file path (relative paths resolve like relative URIs), or an asset source
-    /// (<see cref="AlphaTabSource.Asset"/>), which the API object passes for it.
+    /// <c>byte[]</c>, a <see cref="Stream"/>, a function opening a stream synchronously or asynchronously
+    /// (<see cref="AlphaTabSource.Open(Func{Stream})"/>), a <see cref="Uri"/>, a string holding a URI or a file path
+    /// (relative paths resolve like relative URIs), or an asset source (<see cref="AlphaTabSource.Asset"/>), which
+    /// the API object passes for it.
     /// </summary>
     /// <remarks>
-    /// Scores, bytes and streams are parsed before this method returns. URIs and assets are read and parsed on the
-    /// <see cref="LoadScheduler"/>, and <paramref name="success"/> or <paramref name="error"/> is posted to the UI
-    /// thread. A later load, and another score displayed by any means, cancels a pending read.
+    /// Scores, bytes and streams are parsed before this method returns. Stream functions, URIs and assets are read
+    /// and parsed on the <see cref="LoadScheduler"/>, and <paramref name="success"/> or <paramref name="error"/> is
+    /// posted to the UI thread. A later load, and another score displayed by any means, cancels a pending read.
     /// </remarks>
     /// <returns>Whether <paramref name="data"/> is supported and the load started.</returns>
     public bool Load(object? data, Action<Score> success, Action<Error> error)
@@ -259,12 +260,9 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
                 success(ScoreLoader.LoadScoreFromBytes(ReadAll(stream), Api.Settings));
                 return true;
             case Func<Stream> open:
-            {
-                CancelPendingRead();
-                using var stream = open();
-                success(ScoreLoader.LoadScoreFromBytes(ReadAll(stream), Api.Settings));
-                return true;
-            }
+                return LoadDeferred(_ => Task.FromResult(open()), success, error);
+            case Func<CancellationToken, Task<Stream>> open:
+                return LoadDeferred(open, success, error);
             case Uri uri:
                 return LoadDeferred(ResolveUri(uri), success, error);
             case string text:
