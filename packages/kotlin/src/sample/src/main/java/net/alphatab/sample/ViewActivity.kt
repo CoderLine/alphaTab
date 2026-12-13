@@ -1,7 +1,11 @@
 package net.alphatab.sample
 
+import alphaTab.AlphaTabSource
 import alphaTab.AlphaTabView
+import alphaTab.TrackSelection
 import alphaTab.asFlow
+import alphaTab.indexes
+import alphaTab.url
 import alphaTab.synth.PlayerState
 import android.content.Intent
 import android.os.Bundle
@@ -32,7 +36,8 @@ class ViewActivity : AppCompatActivity() {
             runCatching {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            alphaTab.api.load(uri)
+            alphaTab.trackSelection = TrackSelection.first
+            alphaTab.source = AlphaTabSource.url(uri)
         }
     }
 
@@ -115,7 +120,7 @@ class ViewActivity : AppCompatActivity() {
         menu.setOnMenuItemClickListener { item ->
             val next = if (item.itemId in selected) selected - item.itemId else selected + item.itemId
             if (next.isNotEmpty()) {
-                alphaTab.tracks = score.tracks.filter { it.index.toInt() in next }
+                alphaTab.trackSelection = TrackSelection.indexes(next.sorted())
             }
             true
         }

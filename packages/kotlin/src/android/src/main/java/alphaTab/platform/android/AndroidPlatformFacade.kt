@@ -213,8 +213,8 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
     }
 
     /**
-     * Loads a score from [data]: a [Score], bytes, an input stream, a [android.net.Uri], a URI
-     * string or an asset source. Everything but a [Score] is read and parsed on the
+     * Loads a score from [data]: a [Score], bytes, an input stream, a function opening one, a
+     * [android.net.Uri], a URI string or an asset source. Everything but a [Score] is read and parsed on the
      * [ioDispatcher], and [success] or [error] is posted to the main thread. A new load cancels
      * the read of a pending one.
      */

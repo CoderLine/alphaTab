@@ -1,6 +1,7 @@
 package alphaTab.compose
 
 import alphaTab.AlphaTabSource
+import alphaTab.url
 import alphaTab.core.ecmaScript.Uint8Array
 import android.net.Uri
 import androidx.compose.runtime.saveable.Saver
@@ -45,8 +46,8 @@ class SaveableStateTest {
     }
 
     @Test
-    fun uriAssetAndTexSourcesRoundTrip() {
-        val uri = AlphaTabSource.uri(Uri.parse("content://media/documents/song%201.gp"))
+    fun urlAssetAndTexSourcesRoundTrip() {
+        val uri = AlphaTabSource.url(Uri.parse("content://media/documents/song%201.gp"))
         assertSameSource(uri, roundTrip(AlphaTabSource.Saver, uri))
         assertEquals("content://media/documents/song%201.gp", roundTrip(AlphaTabSource.Saver, uri)!!.value)
         assertSameSource(AlphaTabSource.asset("a/b.gp"), roundTrip(AlphaTabSource.Saver, AlphaTabSource.asset("a/b.gp")))

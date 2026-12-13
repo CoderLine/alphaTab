@@ -7,6 +7,7 @@ import alphaTab.Settings
 import alphaTab.AlphaTabSource
 import alphaTab.TrackSelection
 import alphaTab.asFlow
+import alphaTab.open
 import alphaTab.core.ecmaScript.Uint8Array
 import alphaTab.exporter.Gp7Exporter
 import alphaTab.importer.ScoreLoader
@@ -171,6 +172,26 @@ class AndroidPlatformFacadeTest {
         idle()
         assertEquals(1, scoresLoaded)
         assertFalse(facade.isLoadPending)
+    }
+
+    @Test
+    fun openSourcesAreOpenedOnTheIoDispatcher() {
+        val io = ManualDispatcher()
+        facade.ioDispatcher = io
+        val bytes = scoreBytes()
+        var opened = 0
+        assertTrue(api.load(AlphaTabSource.open {
+            opened++
+            ByteArrayInputStream(bytes)
+        }))
+        assertTrue(facade.isLoadPending)
+        idle()
+        assertEquals(0, opened)
+
+        io.runAll()
+        idle()
+        assertEquals(1, opened)
+        assertEquals(1, scoresLoaded)
     }
 
     @Test

@@ -2,9 +2,17 @@ package alphaTab.consumer
 
 import alphaTab.AlphaTabApi
 import alphaTab.AlphaTabApiBase
+import alphaTab.AlphaTabSource
+import alphaTab.AlphaTabState
 import alphaTab.AlphaTabView
 import alphaTab.Settings
+import alphaTab.TrackSelection
 import alphaTab.asFlow
+import alphaTab.bytes
+import alphaTab.indexes
+import alphaTab.open
+import alphaTab.url
+import android.net.Uri
 import android.content.Context
 import kotlinx.coroutines.flow.Flow
 import alphaTab.core.ecmaScript.Uint8Array
@@ -41,6 +49,17 @@ class PublicApiNeedsNoOptInTest {
         api.applySettings { it.display.scale = 1.5 }
         val scores: Flow<Score> = api.scoreLoaded.asFlow()
         view.attachApi(AlphaTabView.createApi(view.context))
+    }
+
+    @Suppress("unused")
+    private fun useViewSources(view: AlphaTabView, uri: Uri, data: ByteArray) {
+        view.source = AlphaTabSource.url(uri)
+        view.source = AlphaTabSource.bytes(data)
+        view.source = AlphaTabSource.open { view.context.contentResolver.openInputStream(uri)!! }
+        view.trackSelection = TrackSelection.indexes(0, 2)
+        view.pauseOnBackground = true
+        val state: AlphaTabState = view.state
+        state.changed.on { }
     }
 
     @Suppress("unused")

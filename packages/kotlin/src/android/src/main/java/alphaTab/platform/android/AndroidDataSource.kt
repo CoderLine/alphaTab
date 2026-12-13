@@ -15,7 +15,8 @@ import java.net.URL
 
 /**
  * The binary data sources `load` and `loadSoundFont` accept on Android: byte arrays, input
- * streams, [Uri]s, URI strings and asset sources.
+ * streams, functions opening an input stream (`AlphaTabSource.open`), [Uri]s, URI strings and
+ * asset sources.
  */
 internal object AndroidDataSource {
     private const val ASSET_PREFIX = "/android_asset/"
@@ -59,6 +60,10 @@ internal object AndroidDataSource {
             }
         }
 
+        is Function0<*> -> {
+            { Uint8Array((data() as InputStream).use { it.readBytes() }) }
+        }
+
         is AlphaTabSource -> if (data.kind == AlphaTabSourceKind.Asset) {
             reader(context, assetUri(data.value as String))
         } else {
@@ -69,7 +74,8 @@ internal object AndroidDataSource {
     }
 
     /** Whether reading [data] needs I/O (files, content providers, network, assets). */
-    fun isDeferred(data: Any?): Boolean = data is Uri || data is String || data is AlphaTabSource
+    fun isDeferred(data: Any?): Boolean =
+        data is Uri || data is String || data is AlphaTabSource || data is Function0<*>
 
     /** The `file:///android_asset/…` URI of the asset at [path]. */
     fun assetUri(path: String): Uri =

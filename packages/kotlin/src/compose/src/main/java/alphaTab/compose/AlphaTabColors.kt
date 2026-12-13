@@ -1,5 +1,6 @@
 package alphaTab.compose
 
+import alphaTab.ControlDefaults
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
@@ -47,13 +48,13 @@ public class AlphaTabColors internal constructor(
  */
 public object AlphaTabDefaults {
     /** The default fill of the bar cursor: translucent yellow, as on the web and in `AlphaTabView`. */
-    public val BarCursorColor: Color = Color(red = 255, green = 242, blue = 0, alpha = 64)
+    public val BarCursorColor: Color = composeColorOf(ControlDefaults.barCursorColor)
 
     /** The default fill of the beat cursor: translucent blue, as on the web and in `AlphaTabView`. */
-    public val BeatCursorColor: Color = Color(red = 64, green = 64, blue = 255, alpha = 191)
+    public val BeatCursorColor: Color = composeColorOf(ControlDefaults.beatCursorColor)
 
     /** The default fill of the playback range selection: faint blue, as on the web and in `AlphaTabView`. */
-    public val SelectionColor: Color = Color(red = 64, green = 64, blue = 255, alpha = 25)
+    public val SelectionColor: Color = composeColorOf(ControlDefaults.selectionColor)
 
     /** The cursor and selection colors, alphaTab's defaults unless given. */
     public fun colors(
@@ -62,3 +63,6 @@ public object AlphaTabDefaults {
         selection: Color = SelectionColor
     ): AlphaTabColors = AlphaTabColors(barCursor, beatCursor, selection)
 }
+
+private fun composeColorOf(color: alphaTab.model.Color): Color =
+    Color(red = color.r.toInt(), green = color.g.toInt(), blue = color.b.toInt(), alpha = color.a.toInt())

@@ -2,6 +2,7 @@ package alphaTab.compose
 
 import alphaTab.AlphaTabSource
 import alphaTab.TrackSelection
+import alphaTab.indexes
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,7 +45,7 @@ class AlphaTabTestActivity : ComponentActivity() {
                 state,
                 Modifier.fillMaxSize(),
                 source = AlphaTabSource.tex(TEX),
-                tracks = TrackSelection.indexes(1)
+                trackSelection = TrackSelection.indexes(1)
             )
         }
     }
@@ -96,7 +97,7 @@ class AlphaTabSourceTest {
             state = rememberAlphaTabState()
             // recompositions without a change of source or tracks must not reload
             otherState.toString()
-            AlphaTab(state, Modifier.fillMaxSize(), source = source, tracks = tracks)
+            AlphaTab(state, Modifier.fillMaxSize(), source = source, trackSelection = tracks)
         }
         rule.waitUntil(30_000) { state.api.score != null }
 

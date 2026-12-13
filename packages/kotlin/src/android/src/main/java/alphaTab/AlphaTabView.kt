@@ -40,9 +40,12 @@ import net.alphatab.R
  * Detaching the view from the window only detaches it from the engine; playback continues and a
  * view attaching to the same engine later shows the score without reloading it.
  *
+ * The score is set through [source] and [trackSelection] (in XML through the `file`, `tex` and
+ * `tracks` attributes), or through [tracks]. [state] provides the observable state of the engine.
+ *
  * The view state (scroll offsets, tracks, playback position, range, looping, speed and the score
- * source while the view displays the score of its `file` or `tex` attribute) is saved with the
- * instance state and restored after a process death. Playback never resumes automatically.
+ * source while the view displays the score of a URL, asset or alphaTex [source]) is saved with
+ * the instance state and restored after a process death. Playback never resumes automatically.
  */
 public class AlphaTabView : RelativeLayout {
     private var _api: AlphaTabApiBase<AlphaTabView>? = null
@@ -51,15 +54,51 @@ public class AlphaTabView : RelativeLayout {
     private var _lifecycle: Lifecycle? = null
     private val _scrollSurface: AlphaTabScrollSurface
 
-    private var _initialSource: AlphaTabSource? = null
-    private var _initialTracks: TrackSelection = TrackSelection.first
+    private var _source: AlphaTabSource? = null
+    private var _trackSelection: TrackSelection = TrackSelection.first
     private var _pendingRestore: SavedState? = null
 
     private var _tracks: Iterable<Track>? = null
 
     /**
-     * The tracks to render. Setting it renders the given tracks of their score; reading it returns
-     * the rendered tracks.
+     * The score to display. A new source is loaded and its [trackSelection] rendered; a source
+     * equal to the one of the displayed score does nothing, and `null` keeps the displayed score.
+     * Both are applied together once the current main-thread message is handled. URLs and assets
+     * are read and parsed off the main thread; failures reach the `error` event of [api].
+     * @since 1.10.0
+     */
+    public var source: AlphaTabSource?
+        get() = _source
+        set(value) {
+            _source = value
+            applySource(resolveApi())
+        }
+
+    /**
+     * The tracks of [source] to render; a change renders its score again. Without [source] it
+     * renders the displayed score again, also one loaded through [api]. In XML: `all` or track
+     * indexes like `0,2`.
+     * @since 1.10.0
+     */
+    public var trackSelection: TrackSelection
+        get() = _trackSelection
+        set(value) {
+            _trackSelection = value
+            applySource(resolveApi())
+        }
+
+    /**
+     * The observable state of [api]: score, player state and position, readiness, playback range,
+     * rendered tracks and errors.
+     * @since 1.10.0
+     */
+    public val state: AlphaTabState
+        get() = resolveApi().state
+
+    /**
+     * The tracks to render. Setting it renders the given tracks of their score, applied like
+     * [source] and [trackSelection]: the input set last wins. Reading it returns the rendered
+     * tracks.
      */
     public var tracks: Iterable<Track>?
         get() {
@@ -118,8 +157,9 @@ public class AlphaTabView : RelativeLayout {
     /**
      * Whether playback pauses when the lifecycle of the view stops (the app goes to the
      * background), except for configuration changes like a rotation. Default: `false`.
+     * @since 1.10.0
      */
-    public var pauseOnStop: Boolean = false
+    public var pauseOnBackground: Boolean = false
 
     /**
      * Whether the engine holds the audio focus while playing and pauses when another app takes it
@@ -149,9 +189,9 @@ public class AlphaTabView : RelativeLayout {
         AndroidEnvironment.initializeAndroid(context)
         _scrollSurface = AlphaTabScrollSurface(context)
         addView(_scrollSurface, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        _scrollSurface.barCursorPaint.color = Color.argb(64, 255, 242, 0)
-        _scrollSurface.beatCursorPaint.color = Color.argb(191, 64, 64, 255)
-        _scrollSurface.selectionPaint.color = Color.argb(25, 64, 64, 255)
+        _scrollSurface.barCursorPaint.color = argbOf(ControlDefaults.barCursorColor)
+        _scrollSurface.beatCursorPaint.color = argbOf(ControlDefaults.beatCursorColor)
+        _scrollSurface.selectionPaint.color = argbOf(ControlDefaults.selectionColor)
         readAttributes(context, attrs, defStyleAttr)
     }
 
@@ -180,12 +220,12 @@ public class AlphaTabView : RelativeLayout {
             }
             val file = a.getString(R.styleable.AlphaTabView_file)
             val tex = a.getString(R.styleable.AlphaTabView_tex)
-            _initialSource = when {
+            _source = when {
                 file != null -> AlphaTabSource.url(file)
                 tex != null -> AlphaTabSource.tex(tex)
                 else -> null
             }
-            _initialTracks = parseTracks(a.getString(R.styleable.AlphaTabView_tracks))
+            _trackSelection = parseTracks(a.getString(R.styleable.AlphaTabView_tracks))
         } finally {
             a.recycle()
         }
@@ -249,31 +289,35 @@ public class AlphaTabView : RelativeLayout {
         _scrollSurface.bind(api.surface)
     }
 
-    /** Applies the sources and the saved state to an engine created by this view. */
+    /** Applies the source and the saved state to an engine created by this view. */
     private fun applyInitialState(api: AlphaTabApiBase<AlphaTabView>) {
         val restore = _pendingRestore
         _pendingRestore = null
         if (restore != null) {
             restore(api, restore)
-        }
-        if (restore?.source == null) {
-            _initialSource?.let { facadeOf(api).sources.apply(it, _initialTracks) }
+        } else {
+            applySource(api)
         }
     }
 
     /**
-     * Reloads the saved source with the saved playback state, which belongs to its song. Without
-     * source only looping and the speed apply.
+     * Reloads the saved source in place of the current one, with the saved playback state, which
+     * belongs to its song. Without source only looping and the speed apply.
      */
     private fun restore(api: AlphaTabApiBase<AlphaTabView>, state: SavedState) {
         val source = state.source
         if (source == null) {
-            api.isLooping = state.playback.isLooping
-            api.playbackSpeed = state.playback.playbackSpeed
-            return
+            state.playback.applyLoopingAndSpeedTo(api)
+        } else {
+            state.playback.applyTo(api)
+            _source = source
+            _trackSelection = state.tracks
         }
-        state.playback.applyTo(api)
-        facadeOf(api).sources.apply(source, state.tracks)
+        applySource(api)
+    }
+
+    private fun applySource(api: AlphaTabApiBase<AlphaTabView>) {
+        facadeOf(api).sources.apply(_source, _trackSelection)
     }
 
     /** Renders [tracks] of their score. */
@@ -299,7 +343,7 @@ public class AlphaTabView : RelativeLayout {
     private val _lifecycleObserver = LifecycleEventObserver { _, event ->
         when (event) {
             Lifecycle.Event.ON_STOP -> {
-                if (pauseOnStop && findActivity()?.isChangingConfigurations != true) {
+                if (pauseOnBackground && findActivity()?.isChangingConfigurations != true) {
                     _api?.pause()
                 }
             }
@@ -467,6 +511,9 @@ public class AlphaTabView : RelativeLayout {
          */
         @Suppress("UNCHECKED_CAST")
         private fun <T> noSettingsContainer(): T = null as T
+
+        private fun argbOf(color: alphaTab.model.Color): Int =
+            Color.argb(color.a.toInt(), color.r.toInt(), color.g.toInt(), color.b.toInt())
 
         private fun facadeOf(api: AlphaTabApiBase<*>): AndroidPlatformFacade<*> =
             api.platform as? AndroidPlatformFacade<*>

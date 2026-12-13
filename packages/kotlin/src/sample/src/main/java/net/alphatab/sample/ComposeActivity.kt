@@ -4,8 +4,8 @@ import alphaTab.compose.AlphaTab
 import alphaTab.AlphaTabSource
 import alphaTab.TrackSelection
 import alphaTab.compose.Saver
-import alphaTab.compose.indexes
-import alphaTab.compose.uri
+import alphaTab.indexes
+import alphaTab.url
 import alphaTab.compose.rememberAlphaTabState
 import alphaTab.synth.PlayerState
 import android.content.Intent
@@ -82,7 +82,7 @@ private fun ComposeScreen() {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            source = AlphaTabSource.uri(uri)
+            source = AlphaTabSource.url(uri)
             tracks = TrackSelection.first
         }
     }
@@ -91,6 +91,7 @@ private fun ComposeScreen() {
     val playerState by state.playerState.collectAsStateWithLifecycle()
     val isReady by state.isReadyForPlayback.collectAsStateWithLifecycle()
     val position by state.position.collectAsStateWithLifecycle()
+    val tracksShown by state.tracks.collectAsStateWithLifecycle()
     val error by state.error.collectAsStateWithLifecycle()
     var isLooping by remember { mutableStateOf(state.api.isLooping) }
     var showTracks by remember { mutableStateOf(false) }
@@ -112,7 +113,7 @@ private fun ComposeScreen() {
                     Box {
                         TextButton(onClick = { showTracks = true }) { Text(stringResource(R.string.tracks)) }
                         DropdownMenu(expanded = showTracks, onDismissRequest = { showTracks = false }) {
-                            val selected = buildSet { for (t in state.api.tracks) add(t.index.toInt()) }
+                            val selected = buildSet { for (t in tracksShown) add(t.index.toInt()) }
                             score?.tracks?.forEach { track ->
                                 val index = track.index.toInt()
                                 DropdownMenuItem(
@@ -157,9 +158,8 @@ private fun ComposeScreen() {
                     },
                     label = { Text(stringResource(R.string.loop)) }
                 )
-                val current = position
                 Text(
-                    if (current == null) "" else "${formatTime(current.currentTime)} / ${formatTime(current.endTime)}",
+                    "${formatTime(position.currentTime)} / ${formatTime(position.endTime)}",
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
@@ -169,7 +169,7 @@ private fun ComposeScreen() {
             state = state,
             modifier = Modifier.padding(padding).fillMaxSize(),
             source = source,
-            tracks = tracks
+            trackSelection = tracks
         )
     }
 }

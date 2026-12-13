@@ -72,23 +72,23 @@ import kotlinx.coroutines.launch
  * without bound (e.g. inside a vertically scrolling parent) it takes the size of the score.
  * While playing, alphaTab scrolls the cursor into view as configured in `PlayerSettings`.
  *
- * [source] and [tracks] are reactive: a new [source] loads it, a change of [tracks] alone
- * re-renders the displayed score with the new tracks (also a score the app loaded through
- * `state.api`), and passing equal values again does nothing, also after a configuration change.
- * `null` keeps the displayed score and the source passed last, so passing that source again
- * later loads nothing. Apps that load scores through `state.api` themselves pass no
- * [source].
+ * [source] and [trackSelection] are reactive: a new [source] loads it, a change of
+ * [trackSelection] alone re-renders the score of [source] with the new tracks, and passing equal
+ * values again does nothing, also after a configuration change. After the app displayed another
+ * score through `state.api`, a change of either loads [source] again. `null` keeps the displayed
+ * score, also one the app loaded, and [trackSelection] then re-renders it. Apps that load scores
+ * through `state.api` themselves pass no [source].
  *
  * Show a state in one [AlphaTab] at a time: a second one displaying the same state takes it over.
  *
  * @param state The engine and its state, from [rememberAlphaTabState].
  * @param modifier The modifier of the score viewport.
  * @param source The score to display, or `null` to keep the displayed one.
- * @param tracks The tracks of the score to render.
+ * @param trackSelection The tracks of the score to render.
  * @param colors The colors of the playback cursors and the selection.
  * @param contentPadding Space around the score inside the scrollable area.
- * @param pauseOnStop Whether playback pauses when the lifecycle stops (the app goes to the
- *   background); configuration changes like a rotation do not pause.
+ * @param pauseOnBackground Whether playback pauses when the lifecycle stops (the app goes to
+ *   the background); configuration changes like a rotation do not pause.
  * @param onBeatClick Called with the beat the user tapped.
  * @param onNoteClick Called with the note the user tapped. alphaTab finds notes only with
  *   `settings.core.includeNoteBounds` enabled.
@@ -99,10 +99,10 @@ public fun AlphaTab(
     state: AlphaTabState,
     modifier: Modifier = Modifier,
     source: AlphaTabSource? = null,
-    tracks: TrackSelection = TrackSelection.first,
+    trackSelection: TrackSelection = TrackSelection.first,
     colors: AlphaTabColors = AlphaTabDefaults.colors(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    pauseOnStop: Boolean = true,
+    pauseOnBackground: Boolean = true,
     onBeatClick: ((Beat) -> Unit)? = null,
     onNoteClick: ((Note) -> Unit)? = null
 ) {
@@ -133,8 +133,8 @@ public fun AlphaTab(
         host.applyDensity(density.density)
     }
 
-    LaunchedEffect(state, source, tracks) {
-        state.sources.apply(source, tracks)
+    LaunchedEffect(state, source, trackSelection) {
+        state.sources.apply(source, trackSelection)
     }
 
     val currentOnBeatClick by rememberUpdatedState(onBeatClick)
@@ -152,9 +152,9 @@ public fun AlphaTab(
         }
     }
 
-    val currentPauseOnStop by rememberUpdatedState(pauseOnStop)
+    val currentPauseOnBackground by rememberUpdatedState(pauseOnBackground)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (currentPauseOnStop && context.findActivity()?.isChangingConfigurations != true) {
+        if (currentPauseOnBackground && context.findActivity()?.isChangingConfigurations != true) {
             state.pause()
         }
     }

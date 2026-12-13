@@ -7,7 +7,9 @@ import alphaTab.PlaybackRestore
 import alphaTab.Settings
 import alphaTab.SourceApplier
 import alphaTab.model.Score
+import alphaTab.model.Track
 import alphaTab.platform.hosted.RenderSurfaceChange
+import alphaTab.synth.PlaybackRange
 import alphaTab.synth.PlayerState
 import alphaTab.synth.PositionChangedEventArgs
 import android.content.Context
@@ -39,7 +41,7 @@ import kotlin.math.ceil
  *
  * The flows are read on the main thread and reflect the events of [api]. Everything not covered
  * here is available on [api], which has the full alphaTab API (`api.tickPosition`,
- * `api.isLooping`, `api.playbackRange`, `api.changeTrackMute(…)`, all events …).
+ * `api.isLooping`, `api.changeTrackMute(…)`, all events …).
  * @since 1.10.0
  */
 @Stable
@@ -52,6 +54,9 @@ public class AlphaTabState internal constructor(
     private val _playerState = MutableStateFlow(_values.playerState)
     private val _isReadyForPlayback = MutableStateFlow(_values.isReadyForPlayback)
     private val _position = MutableStateFlow(_values.position)
+    private val _playbackRange = MutableStateFlow(_values.playbackRange)
+    private val _tracks = MutableStateFlow(_values.tracks.toList())
+    private val _isRendering = MutableStateFlow(_values.isRendering)
     private val _error = MutableStateFlow(_values.error)
 
     /** The loaded score, `null` before the first load. */
@@ -64,10 +69,19 @@ public class AlphaTabState internal constructor(
     public val isReadyForPlayback: StateFlow<Boolean> = _isReadyForPlayback.asStateFlow()
 
     /**
-     * The latest playback position the player reported. It updates many times per second while
-     * playing; values in between two reads are dropped.
+     * The latest playback position the player reported, the start of the song after it is loaded.
+     * It updates many times per second while playing; values in between two reads are dropped.
      */
-    public val position: StateFlow<PositionChangedEventArgs?> = _position.asStateFlow()
+    public val position: StateFlow<PositionChangedEventArgs> = _position.asStateFlow()
+
+    /** The playback range, `null` while the whole song plays. */
+    public val playbackRange: StateFlow<PlaybackRange?> = _playbackRange.asStateFlow()
+
+    /** The rendered tracks, empty before the first render. */
+    public val tracks: StateFlow<List<Track>> = _tracks.asStateFlow()
+
+    /** Whether a render of the score is running. */
+    public val isRendering: StateFlow<Boolean> = _isRendering.asStateFlow()
 
     /** The latest error of loading, rendering or playback; `null` again after a score loads. */
     public val error: StateFlow<Throwable?> = _error.asStateFlow()
@@ -93,6 +107,9 @@ public class AlphaTabState internal constructor(
                 AlphaTabStateProperty.PlayerState -> _playerState.value = _values.playerState
                 AlphaTabStateProperty.IsReadyForPlayback -> _isReadyForPlayback.value = _values.isReadyForPlayback
                 AlphaTabStateProperty.Position -> _position.value = _values.position
+                AlphaTabStateProperty.PlaybackRange -> _playbackRange.value = _values.playbackRange
+                AlphaTabStateProperty.Tracks -> _tracks.value = _values.tracks.toList()
+                AlphaTabStateProperty.IsRendering -> _isRendering.value = _values.isRendering
                 AlphaTabStateProperty.Error -> _error.value = _values.error
             }
         }

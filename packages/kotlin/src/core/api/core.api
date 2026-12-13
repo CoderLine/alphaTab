@@ -208,10 +208,13 @@ public final class alphaTab/AlphaTabState {
 	public static final field Companion LalphaTab/AlphaTabState$Companion;
 	public final fun getChanged ()LalphaTab/IEventEmitterOfT;
 	public final fun getError ()Ljava/lang/Throwable;
+	public final fun getPlaybackRange ()LalphaTab/synth/PlaybackRange;
 	public final fun getPlayerState ()LalphaTab/synth/PlayerState;
 	public final fun getPosition ()LalphaTab/synth/PositionChangedEventArgs;
 	public final fun getScore ()LalphaTab/model/Score;
+	public final fun getTracks ()LalphaTab/collections/List;
 	public final fun isReadyForPlayback ()Z
+	public final fun isRendering ()Z
 }
 
 public final class alphaTab/AlphaTabState$Companion {
@@ -221,9 +224,12 @@ public final class alphaTab/AlphaTabStateProperty : java/lang/Enum, alphaTab/cor
 	public static final field Companion LalphaTab/AlphaTabStateProperty$Companion;
 	public static final field Error LalphaTab/AlphaTabStateProperty;
 	public static final field IsReadyForPlayback LalphaTab/AlphaTabStateProperty;
+	public static final field IsRendering LalphaTab/AlphaTabStateProperty;
+	public static final field PlaybackRange LalphaTab/AlphaTabStateProperty;
 	public static final field PlayerState LalphaTab/AlphaTabStateProperty;
 	public static final field Position LalphaTab/AlphaTabStateProperty;
 	public static final field Score LalphaTab/AlphaTabStateProperty;
+	public static final field Tracks LalphaTab/AlphaTabStateProperty;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public fun getValue ()I
 	public static fun valueOf (Ljava/lang/String;)LalphaTab/AlphaTabStateProperty;
