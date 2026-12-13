@@ -222,7 +222,7 @@ namespace AlphaTab.Wpf
         /// The settings of the engine. Each control has its own default object: the player in
         /// <see cref="PlayerMode.EnabledAutomatic"/> with cursors, seek by click and playback range
         /// selection. Setting a new object applies it and renders the score again. To change single
-        /// settings, use <c>Api.UpdateSettings(s => …)</c>.
+        /// settings, use <c>Api.ApplySettings(s => …)</c>.
         /// </summary>
         /// <remarks>With an engine set through <see cref="Api"/>, these are the settings of that engine.</remarks>
         public Settings Settings

@@ -25,7 +25,7 @@ namespace AlphaTab.Avalonia;
 /// <para>
 /// Set <see cref="Source"/> and <see cref="TrackSelection"/> (in XAML a string such as
 /// <c>avares://MyApp/Assets/song.gp</c> and <c>"all"</c> or <c>"0,2"</c>), bind <see cref="State"/> for
-/// the player state, and change settings through <c>Api.UpdateSettings(s =&gt; …)</c>.
+/// the player state, and change settings through <c>Api.ApplySettings(s =&gt; …)</c>.
 /// </para>
 /// <para>
 /// The engine either comes from the app or belongs to the view. An engine set as <see cref="Api"/>
@@ -233,7 +233,7 @@ public class AlphaTabView : TemplatedControl
     /// The settings of the engine. Before the view created its engine these are the settings it will
     /// be created with (<see cref="ControlDefaults.CreateSettings"/> unless set). Assigning settings
     /// while an engine is displayed applies them to it and renders again; to change single values use
-    /// <c>Api.UpdateSettings(s =&gt; …)</c>.
+    /// <c>Api.ApplySettings(s =&gt; …)</c>.
     /// </summary>
     public Settings Settings
     {

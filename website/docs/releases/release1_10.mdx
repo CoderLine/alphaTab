@@ -335,7 +335,7 @@ api.applySettings(settings => {
 });
 ```
 
-Without a loaded score, it applies the settings and the next score renders with them. The .NET `api.UpdateSettings(s => …)` and `updateSettings { … }` of the Compose state call it.
+Without a loaded score, it applies the settings and the next score renders with them. The `updateSettings { … }` of the Compose state calls it.
 
 #### kotlin: platform-independent alphaTab-core library
 https://github.com/CoderLine/alphaTab/issues/2458
@@ -406,7 +406,7 @@ public SongViewModel()
 <Button Content="Play / Pause" Command="{Binding State.PlayPauseCommand}" />
 ```
 
-Unloading a control or recreating its window handle only detaches it from the engine; the engine a control creates itself ends with its window (WPF) or when the control is disposed (WinForms). `api.UpdateSettings(s => …)`, the same as `api.ApplySettings(s => …)`, changes, applies and renders settings in one call, on every .NET engine, and `api.GetState()` returns the `State` of every engine of the controls, so a view model binds its commands without a reference to the view. `TrackSelection.Tracks(tracks)` selects tracks picked from `Score.Tracks`, for example in a list. Both controls render lazily, only the parts in the viewport, follow DPI changes of their monitor and draw the cursors and the selection below the notation, which WinForms did not draw at all before. WinForms data binding follows the new `SourceChanged`, `TrackSelectionChanged`, `TracksChanged` and `ApiChanged` events, and buttons take the commands of `State` through `Button.Command`. Details: [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) and [Configuration (.NET)](/docs/getting-started/configuration-net).
+Unloading a control or recreating its window handle only detaches it from the engine; the engine a control creates itself ends with its window (WPF) or when the control is disposed (WinForms). `api.ApplySettings(s => …)` changes, applies and renders settings in one call, on every .NET engine, and `api.GetState()` returns the `State` of every engine of the controls, so a view model binds its commands without a reference to the view. `TrackSelection.Tracks(tracks)` selects tracks picked from `Score.Tracks`, for example in a list. Both controls render lazily, only the parts in the viewport, follow DPI changes of their monitor and draw the cursors and the selection below the notation, which WinForms did not draw at all before. WinForms data binding follows the new `SourceChanged`, `TrackSelectionChanged`, `TracksChanged` and `ApiChanged` events, and buttons take the commands of `State` through `Button.Command`. Details: [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) and [Configuration (.NET)](/docs/getting-started/configuration-net).
 
 #### dotnet: .NET 8 and .NET 10 builds
 

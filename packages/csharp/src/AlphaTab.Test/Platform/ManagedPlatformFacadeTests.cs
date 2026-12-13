@@ -219,12 +219,12 @@ public class ManagedPlatformFacadeTests
     }
 
     [TestMethod]
-    public void UpdateSettingsAppliesAndRendersOnce()
+    public void ApplySettingsAppliesAndRendersOnce()
     {
         _api.Tex(Tex);
         AttachAndRender(new FakeHost(800, 600), new RecordingImageAdapter());
         var renders = _rendersStarted;
-        _api.UpdateSettings(s => s.Display.Scale = 0.5);
+        _api.ApplySettings(s => s.Display.Scale = 0.5);
         Idle();
         Assert.AreEqual(0.5, _api.Settings.Display.Scale);
         Assert.AreEqual(renders + 1, _rendersStarted);

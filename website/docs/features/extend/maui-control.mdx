@@ -90,7 +90,7 @@ public sealed class SongViewModel : IDisposable
 {
     public SongViewModel()
     {
-        ZoomInCommand = new Command(() => Engine.UpdateSettings(s => s.Display.Scale += 0.1));
+        ZoomInCommand = new Command(() => Engine.ApplySettings(s => s.Display.Scale += 0.1));
     }
 
     public AlphaTabApi Engine { get; } = new(ControlDefaults.CreateSettings());
@@ -129,10 +129,10 @@ public sealed class SongViewModel : IDisposable
 
 ## Settings
 
-A view without an engine creates one with its `Settings` property, which defaults to `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by tap or click, and playback range selection. Change settings later with `UpdateSettings`, which applies them and renders once:
+A view without an engine creates one with its `Settings` property, which defaults to `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by tap or click, and playback range selection. Change settings later with `ApplySettings`, which applies them and renders once:
 
 ```csharp
-view.Api!.UpdateSettings(s =>
+view.Api!.ApplySettings(s =>
 {
     s.Display.LayoutMode = LayoutMode.Horizontal;
     s.Display.Scale = 0.8;

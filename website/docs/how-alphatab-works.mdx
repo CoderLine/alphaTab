@@ -159,7 +159,7 @@ public sealed class SongViewModel
 
     public void ShowLarger()
     {
-        Engine.UpdateSettings(s =>
+        Engine.ApplySettings(s =>
         {
             s.Display.Scale = 1.5;
             s.Display.LayoutMode = LayoutMode.Horizontal;

@@ -48,7 +48,7 @@ On the web, these are three separate steps: change the value in `api.settings`, 
 
 <Platform only="net">
 
-On .NET, `Api.UpdateSettings(settings => …)` runs your change on the settings of the engine, applies them and renders the song again, once. The view model calls it from the change handlers of its properties, so every change reaches alphaTab exactly once, when the user makes it.
+On .NET, `Api.ApplySettings(settings => …)` runs your change on the settings of the engine, applies them and renders the song again, once. The view model calls it from the change handlers of its properties, so every change reaches alphaTab exactly once, when the user makes it.
 
 </Platform>
 
@@ -149,7 +149,7 @@ public partial int Zoom { get; set; } = 100;
 
 partial void OnZoomChanged(int value)
 {
-    Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
+    Api.ApplySettings(settings => settings.Display.Scale = value / 100.0);
 }
 ```
 
@@ -305,7 +305,7 @@ public partial LayoutMode Layout { get; set; } = LayoutMode.Page;
 
 partial void OnLayoutChanged(LayoutMode value)
 {
-    Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
+    Api.ApplySettings(settings => settings.Display.LayoutMode = value);
 }
 ```
 
@@ -462,7 +462,7 @@ The zoom button and the layout buttons sit above the track list in the sheet. In
 
 <Platform only="net">
 
-- The zoom changes only after the next file: change settings through `Api.UpdateSettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
+- The zoom changes only after the next file: change settings through `Api.ApplySettings(…)`. Assigning `Api.Settings.Display.Scale` alone applies nothing.
 - The ComboBox shows the type name instead of the percentage: the item template needs `x:DataType="sys:Int32"` with the namespace `sys` declared.
 
 - The display controls sit next to the song title instead of at the right edge: the right `StackPanel` must be the first child of the footer `DockPanel`. A `DockPanel` gives its last child the remaining space, whatever `DockPanel.Dock` it sets.
@@ -900,7 +900,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnZoomChanged(int value)
     {
-        Api.UpdateSettings(settings => settings.Display.Scale = value / 100.0);
+        Api.ApplySettings(settings => settings.Display.Scale = value / 100.0);
     }
 
     public LayoutMode[] LayoutModes { get; } = [LayoutMode.Page, LayoutMode.Horizontal];
@@ -910,7 +910,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnLayoutChanged(LayoutMode value)
     {
-        Api.UpdateSettings(settings => settings.Display.LayoutMode = value);
+        Api.ApplySettings(settings => settings.Display.LayoutMode = value);
     }
 
     public void OpenFile(Uri file)

@@ -397,7 +397,7 @@ public class WinFormsControlTests
             Controls.Add(toolStrip);
 
             Control.ApiChanged += (_, _) => ApiChanged++;
-            Control.Api.UpdateSettings(s => s.Display.Scale = 0.9);
+            Control.Api.ApplySettings(s => s.Display.Scale = 0.9);
             Control.Source = AlphaTabSource.Tex(TestScores.TwoTracks);
             PlayPause.Command = Control.State.PlayPauseCommand;
             Control.State.PropertyChanged += (_, e) =>

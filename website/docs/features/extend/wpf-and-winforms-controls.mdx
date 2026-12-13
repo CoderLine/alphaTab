@@ -81,7 +81,7 @@ public sealed class SongViewModel : IDisposable
 
     public AlphaTabSource Source { get; } = AlphaTabSource.Asset("song.gp");
 
-    public void ZoomIn() => Engine.UpdateSettings(s => s.Display.Scale += 0.1);
+    public void ZoomIn() => Engine.ApplySettings(s => s.Display.Scale += 0.1);
 
     public void Dispose() => Engine.Destroy();
 }
@@ -241,10 +241,10 @@ In the Windows Forms designer, the control paints a placeholder and creates no e
 
 ## Settings
 
-A control without an engine creates one with its `Settings` property. Each control has its own default object from `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click, and playback range selection by dragging, which a click resets. Change settings later with `UpdateSettings`, which applies them and renders once:
+A control without an engine creates one with its `Settings` property. Each control has its own default object from `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click, and playback range selection by dragging, which a click resets. Change settings later with `ApplySettings`, which applies them and renders once:
 
 ```csharp
-score.Api.UpdateSettings(s =>
+score.Api.ApplySettings(s =>
 {
     s.Display.LayoutMode = LayoutMode.Horizontal;
     s.Player.ScrollMode = ScrollMode.Continuous;

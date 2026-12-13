@@ -84,7 +84,7 @@ public sealed class SongViewModel : IDisposable
     public AlphaTabSource Source { get; } =
         AlphaTabSource.FromUri(new Uri("avares://ScoreViewer/Assets/song.gp"));
 
-    public void ZoomIn() => Engine.UpdateSettings(s => s.Display.Scale += 0.1);
+    public void ZoomIn() => Engine.ApplySettings(s => s.Display.Scale += 0.1);
 
     public void Dispose() => Engine.Destroy();
 }
@@ -113,10 +113,10 @@ public sealed class SongViewModel : IDisposable
 
 ## Settings
 
-A view without an engine creates one with its `Settings` property, which defaults to `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click, and playback range selection by dragging. Change settings later with `UpdateSettings`, which applies them and renders once:
+A view without an engine creates one with its `Settings` property, which defaults to `ControlDefaults.CreateSettings()`: the player in `PlayerMode.EnabledAutomatic`, the playback cursors, seek by click, and playback range selection by dragging. Change settings later with `ApplySettings`, which applies them and renders once:
 
 ```csharp
-view.Api!.UpdateSettings(s =>
+view.Api!.ApplySettings(s =>
 {
     s.Display.LayoutMode = LayoutMode.Horizontal;
     s.Player.ScrollMode = ScrollMode.Continuous;
