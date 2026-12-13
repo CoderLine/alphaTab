@@ -44,6 +44,10 @@ export class Sf2Modulator implements IModulator {
 export class Sf2Region implements IRegion {
     readonly generators: Float64Array;
     /** Mutable for SF3 re-resolution after OGG decode. */
+    dataStart: number;
+    /** Mutable for SF3 re-resolution after OGG decode. */
+    dataEnd: number;
+    /** Mutable for SF3 re-resolution after OGG decode. */
     sampleStart: number;
     /** Mutable for SF3 re-resolution after OGG decode. */
     sampleEnd: number;
@@ -78,6 +82,8 @@ export class Sf2Region implements IRegion {
         pitchCorrection: number
     ) {
         this.generators = generators;
+        this.dataStart = sampleStart;
+        this.dataEnd = sampleEnd;
         this.sampleStart = sampleStart;
         this.sampleEnd = sampleEnd;
         this.loopStart = loopStart;
@@ -91,5 +97,30 @@ export class Sf2Region implements IRegion {
         this.sampleRate = sampleRate;
         this.rootKey = rootKey;
         this.pitchCorrection = pitchCorrection;
+    }
+
+    /**
+     * Sets the data range and the sample bounds from the sample header and the address offset generators
+     * (SF2 §8.1.3 gens 0–4, 12, 45, 50). Every bound is clamped to `[dataStart, dataEnd]`, the loop independently
+     * of the start and end offsets, so a start offset beyond the loop start keeps the sample's loop
+     * (FluidSynth `fluid_rvoice_check_sample_sanity`); `sampleStart <= sampleEnd` and `loopStart <= loopEnd`.
+     *
+     * @param dataStart Index of the sample's first point in `sampleData`.
+     * @param dataEnd Index one past the sample's last point in `sampleData`; must be readable.
+     * @param sampleLoopStart Loop start of the sample header, in `sampleData` indices.
+     * @param sampleLoopEnd Loop end of the sample header, in `sampleData` indices.
+     */
+    resolveBounds(dataStart: number, dataEnd: number, sampleLoopStart: number, sampleLoopEnd: number): void {
+        const gens = this.generators;
+        this.dataStart = dataStart;
+        this.dataEnd = dataEnd;
+        this.sampleEnd = Sf2Region._clamp(dataEnd + gens[1] + gens[12] * 32768, dataStart, dataEnd);
+        this.sampleStart = Sf2Region._clamp(dataStart + gens[0] + gens[4] * 32768, dataStart, this.sampleEnd);
+        this.loopStart = Sf2Region._clamp(sampleLoopStart + gens[2] + gens[45] * 32768, dataStart, dataEnd);
+        this.loopEnd = Sf2Region._clamp(sampleLoopEnd + gens[3] + gens[50] * 32768, this.loopStart, dataEnd);
+    }
+
+    private static _clamp(value: number, lo: number, hi: number): number {
+        return value < lo ? lo : value > hi ? hi : value;
     }
 }

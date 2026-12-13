@@ -219,13 +219,9 @@ export class Sf2SoundBank implements ISoundBank {
                 continue;
             }
 
+            // SF3 loop points are relative to the sample's first point.
             const shdr = this._sampleHeaders[shdrIdx];
-            const gens = region.generators;
-            // 0-based indices: sampleStart = 0, sampleEnd = decoded length
-            region.sampleStart = gens[0] + gens[4] * 32768;
-            region.sampleEnd = dsd.decodedLength + gens[1] + gens[12] * 32768;
-            region.loopStart = shdr.startLoop + gens[2] + gens[45] * 32768;
-            region.loopEnd = shdr.endLoop + gens[3] + gens[50] * 32768;
+            region.resolveBounds(0, dsd.decodedLength, shdr.startLoop, shdr.endLoop);
         }
     }
 

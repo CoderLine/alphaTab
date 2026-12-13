@@ -362,24 +362,12 @@ export class Sf2RegionResolver {
                         }
                     }
 
-                    // Compressed (Ogg) SF3 samples: bounds are placeholders (0) until decode fills them via
-                    // Sf2SoundBank.decodeSamplesForPreset. All others index the shared PCM pool with absolute indices.
                     const compressed = rawData.isSf3 && (shdr.sampleType & 0x10) !== 0;
                     const sampleData = sampleDataArray[sampleIndex];
                     const poolLength = rawData.smplData.length;
                     if (!compressed && !Sf2RegionResolver._hasValidBounds(shdr, poolLength)) {
                         continue;
                     }
-                    const sampleEnd = compressed
-                        ? 0
-                        : Sf2RegionResolver._clamp(shdr.end + gens[1] + gens[12] * 32768, 0, poolLength - 1);
-                    const sampleStart = compressed
-                        ? 0
-                        : Sf2RegionResolver._clamp(shdr.start + gens[0] + gens[4] * 32768, 0, sampleEnd);
-                    const rawLoopStart = shdr.startLoop + gens[2] + gens[45] * 32768;
-                    const rawLoopEnd = shdr.endLoop + gens[3] + gens[50] * 32768;
-                    const loopStart = compressed ? 0 : Sf2RegionResolver._clamp(rawLoopStart, sampleStart, sampleEnd);
-                    const loopEnd = compressed ? 0 : Sf2RegionResolver._clamp(rawLoopEnd, loopStart, sampleEnd);
                     const sampleRate = Sf2RegionResolver._practicalSampleRate(shdr.sampleRate);
 
                     const iKeyRangeGen = Sf2RegionResolver._findGenInZone(iZoneData.gens, 43);
@@ -413,24 +401,32 @@ export class Sf2RegionResolver {
                         pZoneData
                     );
 
-                    regions.push(
-                        new Sf2Region(
-                            gens,
-                            sampleStart,
-                            sampleEnd,
-                            loopStart,
-                            loopEnd,
-                            finalKeyLo,
-                            finalKeyHi,
-                            finalVelLo,
-                            finalVelHi,
-                            modulators,
-                            sampleData,
-                            sampleRate,
-                            Sf2RegionResolver._rootKey(gens[58], shdr.originalPitch),
-                            shdr.pitchCorrection
-                        )
+                    const region = new Sf2Region(
+                        gens,
+                        0,
+                        0,
+                        0,
+                        0,
+                        finalKeyLo,
+                        finalKeyHi,
+                        finalVelLo,
+                        finalVelHi,
+                        modulators,
+                        sampleData,
+                        sampleRate,
+                        Sf2RegionResolver._rootKey(gens[58], shdr.originalPitch),
+                        shdr.pitchCorrection
                     );
+                    // Compressed samples get their bounds once decoded (`Sf2SoundBank.decodeSamplesForPreset`).
+                    if (!compressed) {
+                        region.resolveBounds(
+                            shdr.start,
+                            shdr.end < poolLength ? shdr.end : poolLength - 1,
+                            shdr.startLoop,
+                            shdr.endLoop
+                        );
+                    }
+                    regions.push(region);
                 }
             }
 
@@ -460,10 +456,6 @@ export class Sf2RegionResolver {
      */
     private static _hasValidBounds(shdr: RawSampleHeader, poolLength: number): boolean {
         return shdr.end > shdr.start && shdr.end <= poolLength;
-    }
-
-    private static _clamp(value: number, lo: number, hi: number): number {
-        return value < lo ? lo : value > hi ? hi : value;
     }
 
     /**
