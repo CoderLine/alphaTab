@@ -109,6 +109,23 @@ describe('SourceApplierTests', () => {
         f.api.destroy();
     });
 
+    it('the-displayed-source-is-the-applied-one-until-the-app-shows-another-score', async () => {
+        const f = new ApplierFixture();
+        expect(f.applier.displayedSource).toBeNull();
+        const source = AlphaTabSource.tex(multiTrackTex);
+        await f.apply(source, TrackSelection.first);
+        expect(f.applier.displayedSource).toBe(source);
+
+        // other tracks of the same score keep it
+        await f.apply(null, TrackSelection.all);
+        expect(f.applier.displayedSource).toBe(source);
+
+        f.api.tex('\\title "App" C4.4');
+        expect(f.applier.displayedSource).toBeNull();
+        expect(f.applier.source).toBe(source);
+        f.api.destroy();
+    });
+
     it('tracks-apply-to-scores-loaded-through-the-api', async () => {
         const f = new ApplierFixture();
         await f.apply(null, TrackSelection.first);

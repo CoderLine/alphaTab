@@ -5,6 +5,7 @@ package alphaTab.platform.android
 import alphaTab.AlphaTabApiBase
 import alphaTab.EventEmitter
 import alphaTab.IEventEmitter
+import alphaTab.SourceApplier
 import alphaTab.core.ecmaScript.Error
 import alphaTab.core.ecmaScript.Uint8Array
 import alphaTab.importer.ScoreLoader
@@ -73,9 +74,6 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
     internal val isLoadPending: Boolean
         get() = _pendingLoad != null
 
-    private var _restorableSource: String? = null
-    private var _restorableScore: Score? = null
-
     private lateinit var _api: AlphaTabApiBase<TSettings>
 
     private val _audioFocus = AudioFocusHandler(_appContext, { _api.pause() }, { _api.play() })
@@ -114,24 +112,10 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
         _isDestroyed = true
         _scope.cancel()
         _audioFocus.release()
-        _restorableScore = null
     }
 
-    /**
-     * The source of the displayed score if it was loaded from a [android.net.Uri] or a URI string
-     * through `load`, or recorded with [rememberSource]; `null` otherwise.
-     */
-    internal val restorableSource: String?
-        get() {
-            val score = _api.score
-            return if (score != null && score === _restorableScore) _restorableSource else null
-        }
-
-    /** Records [source] as the origin of [score], see [restorableSource]. */
-    internal fun rememberSource(source: String, score: Score) {
-        _restorableSource = source
-        _restorableScore = score
-    }
+    /** Applies the source and the tracks of the views showing the API object, see [SourceApplier]. */
+    internal val sources: SourceApplier<TSettings> by lazy { SourceApplier(_api) }
 
     override fun createWorkerRenderer(): IScoreRenderer {
         val worker = JavaThreadAlphaTabRendererWorker(this::postToUi)
@@ -246,7 +230,6 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
         }
 
         val read = AndroidDataSource.reader(_appContext, data) ?: return false
-        val source = AndroidDataSource.restorableSource(data)
         val settings = _api.settings
         cancelPendingLoad()
         val loadId = _loadId
@@ -267,12 +250,7 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
                 complete { error(e) }
                 return@launch
             }
-            complete {
-                if (source != null) {
-                    rememberSource(source, score)
-                }
-                success(score)
-            }
+            complete { success(score) }
         }
         return true
     }

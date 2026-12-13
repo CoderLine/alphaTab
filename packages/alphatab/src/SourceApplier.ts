@@ -1,6 +1,7 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import type { AlphaTabSource } from '@coderline/alphatab/AlphaTabSource';
+import type { Score } from '@coderline/alphatab/model/Score';
 import { TrackSelection } from '@coderline/alphatab/TrackSelection';
 
 /**
@@ -24,6 +25,7 @@ export class SourceApplier<TSettings> {
     private _pendingTracks: TrackSelection = TrackSelection.first;
     private _isApplyPending: boolean = false;
     private _sourceLoadGeneration: number = -1;
+    private _sourceScore: Score | null = null;
 
     public constructor(api: AlphaTabApiBase<TSettings>) {
         this._api = api;
@@ -34,6 +36,15 @@ export class SourceApplier<TSettings> {
      */
     public get source(): AlphaTabSource | null {
         return this._source;
+    }
+
+    /**
+     * The source applied last if the displayed score is the one it loaded, `null` otherwise (e.g. after the app
+     * loaded another score through the API object).
+     */
+    public get displayedSource(): AlphaTabSource | null {
+        const score = this._api.score;
+        return score !== null && score === this._sourceScore ? this._source : null;
     }
 
     /**
@@ -89,7 +100,10 @@ export class SourceApplier<TSettings> {
     }
 
     private _load(source: AlphaTabSource): void {
-        const accepted = this._api.loadSource(source, score => this._tracks.resolve(score));
+        const accepted = this._api.loadSource(source, score => {
+            this._sourceScore = score;
+            return this._tracks.resolve(score);
+        });
         if (!accepted) {
             this._api.onError(
                 new AlphaTabError(AlphaTabErrorType.General, `The source ${source.toString()} is not supported here.`)

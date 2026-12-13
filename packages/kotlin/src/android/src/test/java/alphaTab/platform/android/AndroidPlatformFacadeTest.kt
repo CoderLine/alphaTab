@@ -5,6 +5,7 @@ import alphaTab.LayoutMode
 import alphaTab.PlayerMode
 import alphaTab.Settings
 import alphaTab.AlphaTabSource
+import alphaTab.TrackSelection
 import alphaTab.asFlow
 import alphaTab.core.ecmaScript.Uint8Array
 import alphaTab.exporter.Gp7Exporter
@@ -183,7 +184,6 @@ class AndroidPlatformFacadeTest {
         idle()
         assertEquals("Tex", api.score!!.title)
         assertEquals(1, scoresLoaded)
-        assertEquals(null, facade.restorableSource)
     }
 
     @Test
@@ -192,25 +192,26 @@ class AndroidPlatformFacadeTest {
         idle()
         assertEquals(1, errors.size)
         assertEquals(0, scoresLoaded)
-        val restorable = Uri.parse(AndroidDataSource.restorableSource(AlphaTabSource.asset("/a/b c.gp")))
-        assertEquals("file", restorable.scheme)
-        assertEquals("/android_asset/a/b c.gp", restorable.path)
+        val asset = AndroidDataSource.assetUri("/a/b c.gp")
+        assertEquals("file", asset.scheme)
+        assertEquals("/android_asset/a/b c.gp", asset.path)
     }
 
     @Test
-    fun uriSourcesAreRestorable() {
+    fun theAppliedSourceIsDisplayedUntilTheAppLoadsAnother() {
         val file = File.createTempFile("alphaTab", ".gp").apply {
             writeBytes(scoreBytes())
             deleteOnExit()
         }
-        val uri = Uri.fromFile(file)
-        api.load(uri)
+        val source = AlphaTabSource.url(Uri.fromFile(file).toString())
+        facade.sources.apply(source, TrackSelection.first)
         idle()
-        assertEquals(uri.toString(), facade.restorableSource)
+        assertEquals(1, scoresLoaded)
+        assertSame(source, facade.sources.displayedSource)
 
         api.load(scoreBytes())
         idle()
-        assertEquals(null, facade.restorableSource)
+        assertEquals(null, facade.sources.displayedSource)
     }
 
     @Test

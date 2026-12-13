@@ -1,14 +1,12 @@
 package alphaTab
 
 import alphaTab.collections.DoubleList
-import alphaTab.model.Score
 import alphaTab.model.Track
 import alphaTab.platform.android.AlphaTabEngineHolder
 import alphaTab.platform.android.AlphaTabScrollSurface
 import alphaTab.platform.android.AndroidEnvironment
 import alphaTab.platform.android.AndroidPlatformFacade
 import alphaTab.platform.shim.PlatformBinding
-import alphaTab.synth.PlaybackRange
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -43,8 +41,8 @@ import net.alphatab.R
  * view attaching to the same engine later shows the score without reloading it.
  *
  * The view state (scroll offsets, tracks, playback position, range, looping, speed and the score
- * source if it was a URI or alphaTex) is saved with the instance state and restored after a
- * process death. Playback never resumes automatically.
+ * source while the view displays the score of its `file` or `tex` attribute) is saved with the
+ * instance state and restored after a process death. Playback never resumes automatically.
  */
 public class AlphaTabView : RelativeLayout {
     private var _api: AlphaTabApiBase<AlphaTabView>? = null
@@ -53,9 +51,8 @@ public class AlphaTabView : RelativeLayout {
     private var _lifecycle: Lifecycle? = null
     private val _scrollSurface: AlphaTabScrollSurface
 
-    private var _initialFile: String? = null
-    private var _initialTex: String? = null
-    private var _initialTracks: DoubleList? = null
+    private var _initialSource: AlphaTabSource? = null
+    private var _initialTracks: TrackSelection = TrackSelection.first
     private var _pendingRestore: SavedState? = null
 
     private var _tracks: Iterable<Track>? = null
@@ -181,8 +178,13 @@ public class AlphaTabView : RelativeLayout {
                 _settings.player.playerMode =
                     PlayerMode.fromValue(a.getInt(R.styleable.AlphaTabView_playerMode, 1).toDouble())
             }
-            _initialFile = a.getString(R.styleable.AlphaTabView_file)
-            _initialTex = a.getString(R.styleable.AlphaTabView_tex)
+            val file = a.getString(R.styleable.AlphaTabView_file)
+            val tex = a.getString(R.styleable.AlphaTabView_tex)
+            _initialSource = when {
+                file != null -> AlphaTabSource.url(file)
+                tex != null -> AlphaTabSource.tex(tex)
+                else -> null
+            }
             _initialTracks = parseTracks(a.getString(R.styleable.AlphaTabView_tracks))
         } finally {
             a.recycle()
@@ -251,82 +253,41 @@ public class AlphaTabView : RelativeLayout {
     private fun applyInitialState(api: AlphaTabApiBase<AlphaTabView>) {
         val restore = _pendingRestore
         _pendingRestore = null
-        val file = _initialFile
-        val tex = _initialTex
-        if (restore != null && restore.source != null) {
-            restorePlayback(api, restore)
-        } else if (file != null) {
-            api.load(file, _initialTracks)
-        } else if (tex != null) {
-            loadTex(api, tex, _initialTracks)
+        if (restore != null) {
+            restore(api, restore)
         }
-        if (restore != null && restore.source == null) {
-            api.isLooping = restore.isLooping
-            api.playbackSpeed = restore.playbackSpeed
+        if (restore?.source == null) {
+            _initialSource?.let { facadeOf(api).sources.apply(it, _initialTracks) }
         }
     }
 
-    private fun loadTex(api: AlphaTabApiBase<AlphaTabView>, tex: String, tracks: DoubleList?) {
-        api.tex(tex, tracks)
-        val score = api.score
-        if (score != null) {
-            facadeOf(api).rememberSource(TEX_PREFIX + tex, score)
+    /**
+     * Reloads the saved source with the saved playback state, which belongs to its song. Without
+     * source only looping and the speed apply.
+     */
+    private fun restore(api: AlphaTabApiBase<AlphaTabView>, state: SavedState) {
+        val source = state.source
+        if (source == null) {
+            api.isLooping = state.playback.isLooping
+            api.playbackSpeed = state.playback.playbackSpeed
+            return
         }
-    }
-
-    /** Reloads the saved source and re-applies the saved playback state once its song is loaded. */
-    private fun restorePlayback(api: AlphaTabApiBase<AlphaTabView>, state: SavedState) {
-        val source = state.source ?: return
-        val tracks = state.trackIndexes?.let { indexes ->
-            DoubleList().also { list -> indexes.forEach { list.push(it.toDouble()) } }
-        }
-        api.isLooping = state.isLooping
-        api.playbackSpeed = state.playbackSpeed
-
-        val facade = facadeOf(api)
-        var done = false
-        var off: (() -> Unit)? = null
-        off = api.midiLoaded.on {
-            if (!done && facade.restorableSource == source) {
-                done = true
-                if (state.rangeStart >= 0) {
-                    api.playbackRange = PlaybackRange().apply {
-                        startTick = state.rangeStart
-                        endTick = state.rangeEnd
-                    }
-                }
-                api.tickPosition = state.tickPosition
-                off?.invoke()
-            }
-        }
-        if (done) {
-            off?.invoke()
-        }
-        if (source.startsWith(TEX_PREFIX)) {
-            loadTex(api, source.substring(TEX_PREFIX.length), tracks)
-        } else {
-            api.load(source, tracks)
-        }
+        state.playback.applyTo(api)
+        facadeOf(api).sources.apply(source, state.tracks)
     }
 
     /** Renders [tracks] of their score. */
     public fun renderTracks() {
         val tracks = _tracks ?: return
-
-        var score: Score? = null
-        val trackIndexes = DoubleList()
+        val score = tracks.firstOrNull()?.score ?: return
+        val indexes = DoubleList()
         for (track in tracks) {
-            if (score == null) {
-                score = track.score
-            }
-            if (score == track.score) {
-                trackIndexes.push(track.index)
+            if (track.score === score) {
+                indexes.push(track.index)
             }
         }
-
-        if (score != null) {
-            resolveApi().renderScore(score, trackIndexes)
-        }
+        val api = resolveApi()
+        facadeOf(api).sources.apply(AlphaTabSource.score(score), TrackSelection.indexes(indexes))
     }
 
     override fun onAttachedToWindow() {
@@ -386,17 +347,10 @@ public class AlphaTabView : RelativeLayout {
         if (api != null) {
             val tracks = api.tracks
             if (tracks.length > 0) {
-                state.trackIndexes = IntArray(tracks.length.toInt()) { tracks[it].index.toInt() }
+                state.tracks = TrackSelection.indexes(DoubleList().also { list -> tracks.forEach { list.push(it.index) } })
             }
-            state.tickPosition = api.tickPosition
-            val range = api.playbackRange
-            if (range != null) {
-                state.rangeStart = range.startTick
-                state.rangeEnd = range.endTick
-            }
-            state.isLooping = api.isLooping
-            state.playbackSpeed = api.playbackSpeed
-            state.source = facadeOf(api).restorableSource
+            state.playback = PlaybackRestore.capture(api)
+            state.source = facadeOf(api).sources.displayedSource
         }
         return state
     }
@@ -413,52 +367,69 @@ public class AlphaTabView : RelativeLayout {
             // applied when this view creates its engine; a retained engine keeps its own state
             _pendingRestore = state
         } else if (_isCreatedHere) {
-            if (state.source != null) {
-                restorePlayback(api, state)
-            } else {
-                api.isLooping = state.isLooping
-                api.playbackSpeed = state.playbackSpeed
-            }
+            restore(api, state)
         }
     }
 
-    /** The view state kept across process death. */
+    /**
+     * The view state kept across process death. Sources of other kinds than a URL, an asset or
+     * alphaTex are not saved.
+     */
     internal class SavedState : BaseSavedState {
         var scrollX = 0
         var scrollY = 0
-        var trackIndexes: IntArray? = null
-        var tickPosition = 0.0
-        var rangeStart = -1.0
-        var rangeEnd = -1.0
-        var isLooping = false
-        var playbackSpeed = 1.0
-        var source: String? = null
+        var tracks: TrackSelection = TrackSelection.first
+        var playback = PlaybackRestore()
+        var source: AlphaTabSource? = null
+            set(value) {
+                field = when (value?.kind) {
+                    AlphaTabSourceKind.Url, AlphaTabSourceKind.Asset, AlphaTabSourceKind.Tex -> value
+                    else -> null
+                }
+            }
 
         constructor(superState: Parcelable?) : super(superState)
 
         constructor(parcel: Parcel) : super(parcel) {
             scrollX = parcel.readInt()
             scrollY = parcel.readInt()
-            trackIndexes = parcel.createIntArray()
-            tickPosition = parcel.readDouble()
-            rangeStart = parcel.readDouble()
-            rangeEnd = parcel.readDouble()
-            isLooping = parcel.readInt() != 0
-            playbackSpeed = parcel.readDouble()
-            source = parcel.readString()
+            tracks = parcel.createIntArray()?.let { indexes ->
+                TrackSelection.indexes(DoubleList().also { list -> indexes.forEach { list.push(it.toDouble()) } })
+            } ?: TrackSelection.first
+            playback.tickPosition = parcel.readDouble()
+            playback.rangeStartTick = parcel.readDouble()
+            playback.rangeEndTick = parcel.readDouble()
+            playback.isLooping = parcel.readInt() != 0
+            playback.playbackSpeed = parcel.readDouble()
+            val kind = parcel.readInt()
+            val value = parcel.readString()
+            source = if (kind < 0 || value == null) {
+                null
+            } else {
+                when (AlphaTabSourceKind.fromValue(kind.toDouble())) {
+                    AlphaTabSourceKind.Url -> AlphaTabSource.url(value)
+                    AlphaTabSourceKind.Asset -> AlphaTabSource.asset(value)
+                    AlphaTabSourceKind.Tex -> AlphaTabSource.tex(value)
+                    else -> null
+                }
+            }
         }
 
         override fun writeToParcel(out: Parcel, flags: Int) {
             super.writeToParcel(out, flags)
             out.writeInt(scrollX)
             out.writeInt(scrollY)
-            out.writeIntArray(trackIndexes)
-            out.writeDouble(tickPosition)
-            out.writeDouble(rangeStart)
-            out.writeDouble(rangeEnd)
-            out.writeInt(if (isLooping) 1 else 0)
-            out.writeDouble(playbackSpeed)
-            out.writeString(source)
+            out.writeIntArray(
+                if (tracks.isAll) null else IntArray(tracks.trackIndexes.length.toInt()) { tracks.trackIndexes[it].toInt() }
+            )
+            out.writeDouble(playback.tickPosition)
+            out.writeDouble(playback.rangeStartTick)
+            out.writeDouble(playback.rangeEndTick)
+            out.writeInt(if (playback.isLooping) 1 else 0)
+            out.writeDouble(playback.playbackSpeed)
+            val source = source
+            out.writeInt(source?.kind?.value?.toInt() ?: -1)
+            out.writeString(source?.value as String?)
         }
 
         companion object {
@@ -471,8 +442,6 @@ public class AlphaTabView : RelativeLayout {
     }
 
     public companion object {
-        private const val TEX_PREFIX = "alphatex:"
-
         /**
          * Creates an engine for [AlphaTabView.attachApi] which the app owns and destroys, e.g. in
          * `ViewModel.onCleared`. Without [settings], it uses the defaults of the view: cursors,
@@ -503,19 +472,16 @@ public class AlphaTabView : RelativeLayout {
             api.platform as? AndroidPlatformFacade<*>
                 ?: throw IllegalArgumentException("The engine was not created for Android, use AlphaTabView.createApi")
 
-        private fun parseTracks(value: String?): DoubleList? {
-            val text = value?.trim() ?: return null
-            if (text.isEmpty()) {
-                return null
-            }
+        private fun parseTracks(value: String?): TrackSelection {
+            val text = value?.trim() ?: return TrackSelection.first
             if (text.equals("all", ignoreCase = true)) {
-                return DoubleList(-1.0)
+                return TrackSelection.all
             }
             val list = DoubleList()
             for (part in text.split(',')) {
                 part.trim().toIntOrNull()?.let { list.push(it.toDouble()) }
             }
-            return list
+            return TrackSelection.indexes(list)
         }
     }
 }

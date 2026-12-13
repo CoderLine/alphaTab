@@ -71,13 +71,6 @@ internal object AndroidDataSource {
     /** Whether reading [data] needs I/O (files, content providers, network, assets). */
     fun isDeferred(data: Any?): Boolean = data is Uri || data is String || data is AlphaTabSource
 
-    /** The URI string a view can load [data] from again after a process death, if [data] is deferred. */
-    fun restorableSource(data: Any?): String? = when (data) {
-        is AlphaTabSource -> if (data.kind == AlphaTabSourceKind.Asset) assetUri(data.value as String).toString() else null
-        is Uri, is String -> data.toString()
-        else -> null
-    }
-
     /** The `file:///android_asset/…` URI of the asset at [path]. */
     fun assetUri(path: String): Uri =
         Uri.Builder().scheme(ContentResolver.SCHEME_FILE).path(ASSET_PREFIX + path.trimStart('/')).build()

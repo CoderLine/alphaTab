@@ -3,11 +3,11 @@ package alphaTab.compose
 import alphaTab.AlphaTabApi
 import alphaTab.AlphaTabStateProperty
 import alphaTab.ControlDefaults
+import alphaTab.PlaybackRestore
 import alphaTab.Settings
 import alphaTab.SourceApplier
 import alphaTab.model.Score
 import alphaTab.platform.hosted.RenderSurfaceChange
-import alphaTab.synth.PlaybackRange
 import alphaTab.synth.PlayerState
 import alphaTab.synth.PositionChangedEventArgs
 import android.content.Context
@@ -85,7 +85,6 @@ public class AlphaTabState internal constructor(
 
     private var _isComposed = false
     private var _restored: AlphaTabViewState? = null
-    private var _pendingPlayback: AlphaTabViewState? = null
 
     init {
         _values.changed.on { property ->
@@ -107,9 +106,6 @@ public class AlphaTabState internal constructor(
         }
         surface.cursors.addChangeListener {
             cursorVersion++
-        }
-        api.midiLoaded.on {
-            applyPendingPlayback()
         }
     }
 
@@ -153,24 +149,12 @@ public class AlphaTabState internal constructor(
         _isComposed = true
         val saved = _restored ?: return
         _restored = null
-        api.isLooping = saved.isLooping
-        api.playbackSpeed = saved.playbackSpeed
         scroller.restoreScroll(saved.scrollX, saved.scrollY)
-        _pendingPlayback = saved
+        saved.playback().applyTo(api)
     }
 
-    internal fun captureViewState(): AlphaTabViewState {
-        val range = api.playbackRange
-        return AlphaTabViewState(
-            scrollX = scroller.scrollX.toInt(),
-            scrollY = scroller.scrollY.toInt(),
-            tickPosition = api.tickPosition,
-            rangeStartTick = range?.startTick ?: -1.0,
-            rangeEndTick = range?.endTick ?: -1.0,
-            isLooping = api.isLooping,
-            playbackSpeed = api.playbackSpeed
-        )
-    }
+    internal fun captureViewState(): AlphaTabViewState =
+        AlphaTabViewState.of(scroller.scrollX.toInt(), scroller.scrollY.toInt(), PlaybackRestore.capture(api))
 
     /**
      * Records a state saved before a process death, applied after the composition. A state which
@@ -181,18 +165,6 @@ public class AlphaTabState internal constructor(
         if (!_isComposed) {
             _restored = saved
         }
-    }
-
-    private fun applyPendingPlayback() {
-        val saved = _pendingPlayback ?: return
-        _pendingPlayback = null
-        if (saved.rangeStartTick >= 0) {
-            api.playbackRange = PlaybackRange().apply {
-                startTick = saved.rangeStartTick
-                endTick = saved.rangeEndTick
-            }
-        }
-        api.tickPosition = saved.tickPosition
     }
 }
 
