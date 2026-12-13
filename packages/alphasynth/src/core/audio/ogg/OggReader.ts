@@ -6,38 +6,62 @@ import { VorbisLookupTables } from '@coderline/alphasynth/core/audio/ogg/VorbisL
  *
  * OGG pages carry a lacing table that describes segment lengths. Segments of 255 bytes
  * are continued into the next segment; a segment < 255 bytes terminates a packet.
- * This reader reassembles those segments into complete packets and exposes them by index.
+ * A packet within one page is referenced in place in the input; only a packet that continues
+ * on a later page is copied, into one spill buffer shared by all such packets. Packets are
+ * exposed as (bytes, offset, length) so reading them allocates nothing.
  *
  * CRC32 is verified for each page using the OGG polynomial 0x04C11DB7.
  *
  * @internal
  */
 export class OggReader {
-    private readonly _packets: Array<Uint8Array>;
+    private readonly _data: Uint8Array;
+    private _spill: Uint8Array = new Uint8Array(0);
+    private _spillUsed: number = 0;
+    private _packetCount: number = 0;
+    private _offsets: Int32Array = new Int32Array(16);
+    private _lengths: Int32Array = new Int32Array(16);
+    // 1 when the packet lives in `_spill`, 0 when it lives in `_data`.
+    private _spilled: Uint8Array = new Uint8Array(16);
     private _finalGranulePosition: number;
 
     constructor(data: Uint8Array) {
-        this._packets = [] as Uint8Array[];
+        this._data = data;
         this._finalGranulePosition = 0;
         this._parse(data);
     }
 
     /** Total number of reassembled logical packets. */
     get packetCount(): number {
-        return this._packets.length;
+        return this._packetCount;
     }
 
     /**
-     * Returns the packet at the given index.
+     * Returns a view of the packet at the given index.
      *
      * @param index Zero-based packet index.
-     * @returns The packet bytes as a Uint8Array.
      */
     getPacket(index: number): Uint8Array {
-        if (index < 0 || index >= this._packets.length) {
-            throw new RangeError(`Ogg: packet ${index} out of range`);
-        }
-        return this._packets[index];
+        const offset = this.packetOffset(index);
+        return this.packetBytes(index).subarray(offset, offset + this._lengths[index]);
+    }
+
+    /** The buffer holding the packet at `index`, starting at {@link packetOffset}. */
+    packetBytes(index: number): Uint8Array {
+        this._checkIndex(index);
+        return this._spilled[index] !== 0 ? this._spill : this._data;
+    }
+
+    /** The offset of the packet at `index` in {@link packetBytes}. */
+    packetOffset(index: number): number {
+        this._checkIndex(index);
+        return this._offsets[index];
+    }
+
+    /** The length in bytes of the packet at `index`. */
+    packetLength(index: number): number {
+        this._checkIndex(index);
+        return this._lengths[index];
     }
 
     /**
@@ -48,15 +72,23 @@ export class OggReader {
         return this._finalGranulePosition;
     }
 
+    private _checkIndex(index: number): void {
+        if (index < 0 || index >= this._packetCount) {
+            throw new RangeError(`Ogg: packet ${index} out of range`);
+        }
+    }
+
     private _parse(data: Uint8Array): void {
         if (data.length < 4 || data[0] !== 0x4f || data[1] !== 0x67 || data[2] !== 0x67 || data[3] !== 0x53) {
             throw new Error('Ogg: missing OggS');
         }
 
         let offset = 0;
-        // Accumulate segments for the current in-progress packet.
-        let packetBuf: Array<Uint8Array> = [] as Uint8Array[];
-        let packetByteLen = 0;
+        // The packet in progress: `packetLen` bytes from `packetStart` of the input, or from
+        // `packetStart` of the spill buffer once it continues on another page.
+        let packetStart = 0;
+        let packetLen = 0;
+        let inSpill = false;
 
         while (offset < data.length) {
             // Minimum page header size: 27 bytes.
@@ -123,18 +155,27 @@ export class OggReader {
             for (let s = 0; s < nseg; s++) {
                 const segLen = data[offset + 27 + s];
                 if (segLen > 0) {
-                    packetBuf.push(data.subarray(dataOffset, dataOffset + segLen));
-                    packetByteLen += segLen;
+                    if (packetLen === 0) {
+                        packetStart = dataOffset;
+                    } else if (!inSpill && packetStart + packetLen !== dataOffset) {
+                        // The packet continues on this page: move its first part to the spill buffer.
+                        packetStart = this._appendSpill(data, packetStart, packetLen);
+                        inSpill = true;
+                    }
+                    if (inSpill) {
+                        this._appendSpill(data, dataOffset, segLen);
+                    }
+                    packetLen += segLen;
                 }
                 dataOffset += segLen;
 
                 // A segment < 255 bytes terminates the current packet.
                 if (segLen < 255) {
-                    if (packetByteLen > 0) {
-                        this._packets.push(this._mergeSegments(packetBuf, packetByteLen));
+                    if (packetLen > 0) {
+                        this._addPacket(packetStart, packetLen, inSpill);
                     }
-                    packetBuf = [] as Uint8Array[];
-                    packetByteLen = 0;
+                    packetLen = 0;
+                    inSpill = false;
                 }
             }
 
@@ -145,22 +186,47 @@ export class OggReader {
         }
 
         // Any leftover segment data at EOS is a final partial packet.
-        if (packetByteLen > 0) {
-            this._packets.push(this._mergeSegments(packetBuf, packetByteLen));
+        if (packetLen > 0) {
+            this._addPacket(packetStart, packetLen, inSpill);
         }
     }
 
-    private _mergeSegments(segments: Array<Uint8Array>, totalLen: number): Uint8Array {
-        if (segments.length === 1) {
-            return segments[0];
+    private _addPacket(offset: number, length: number, inSpill: boolean): void {
+        const index = this._packetCount;
+        if (index === this._offsets.length) {
+            const capacity = index * 2;
+            const offsets = new Int32Array(capacity);
+            offsets.set(this._offsets);
+            this._offsets = offsets;
+            const lengths = new Int32Array(capacity);
+            lengths.set(this._lengths);
+            this._lengths = lengths;
+            const spilled = new Uint8Array(capacity);
+            spilled.set(this._spilled);
+            this._spilled = spilled;
         }
-        const out = new Uint8Array(totalLen);
-        let pos = 0;
-        for (let i = 0; i < segments.length; i++) {
-            out.set(segments[i], pos);
-            pos += segments[i].length;
+        this._offsets[index] = offset;
+        this._lengths[index] = length;
+        this._spilled[index] = inSpill ? 1 : 0;
+        this._packetCount = index + 1;
+    }
+
+    /** Copies `length` bytes at `offset` of `data` to the end of the spill buffer; returns where they start. */
+    private _appendSpill(data: Uint8Array, offset: number, length: number): number {
+        const start = this._spillUsed;
+        const needed = start + length;
+        if (needed > this._spill.length) {
+            const doubled = this._spill.length * 2;
+            const grown = new Uint8Array(needed > doubled ? needed : doubled);
+            grown.set(this._spill);
+            this._spill = grown;
         }
-        return out;
+        const spill = this._spill;
+        for (let i = 0; i < length; i++) {
+            spill[start + i] = data[offset + i];
+        }
+        this._spillUsed = needed;
+        return start;
     }
 
     private _readLe32(data: Uint8Array, offset: number): number {

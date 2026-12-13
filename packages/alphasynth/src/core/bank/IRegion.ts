@@ -32,7 +32,8 @@ export interface IModulator {
  *
  * Sample bounds (`sampleStart`/`sampleEnd`/`loopStart`/`loopEnd`) are absolute
  * indices into `sampleData`, already incorporating all fine and coarse offset
- * generators (SF2 §8.1.3 gen 0–4, 45, 50). Key and velocity ranges define the
+ * generators (SF2 §8.1.3 gen 0–4, 12, 45, 50), and lie within the sample's own
+ * range `[dataStart, dataEnd]`. Key and velocity ranges define the
  * zone this region covers; multiple regions may overlap for layered sounds.
  *
  * @internal
@@ -44,6 +45,16 @@ export interface IRegion {
      * instrument global/local overrides, then preset additive offsets (SF2 §8.5).
      */
     readonly generators: Float64Array;
+    /**
+     * Index in `sampleData` of the sample's first point (`dwStart`, 0 for a decoded SF3 sample). No bound and no
+     * modulated address offset reaches below it. Mutable for SF3 re-resolution after OGG decode.
+     */
+    dataStart: number;
+    /**
+     * Index in `sampleData` one past the sample's last point (`dwEnd`, the decoded length for SF3); readable. No
+     * bound and no modulated address offset reaches beyond it. Mutable for SF3 re-resolution after OGG decode.
+     */
+    dataEnd: number;
     /** Sample-pool index of the first playable sample frame. Mutable for SF3 re-resolution after OGG decode. */
     sampleStart: number;
     /** Sample-pool index one past the last playable sample frame. Mutable for SF3 re-resolution after OGG decode. */

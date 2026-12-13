@@ -57,6 +57,8 @@ class A14InterpSampleData implements ISampleData {
 /** @internal */
 class A14InterpRegion implements IRegion {
     readonly generators: Float64Array = new Float64Array(61);
+    dataStart: number = 0;
+    dataEnd: number;
     sampleStart: number = 0;
     sampleEnd: number;
     loopStart: number;
@@ -73,6 +75,7 @@ class A14InterpRegion implements IRegion {
     constructor(data: Int16Array, loopStart: number, loopEnd: number, loop: boolean) {
         this.sampleData = new A14InterpSampleData(data);
         this.sampleEnd = data.length - 1;
+        this.dataEnd = this.sampleEnd;
         this.loopStart = loopStart;
         this.loopEnd = loopEnd;
         this.generators[GeneratorType.SampleModes] = loop ? LoopMode.Loop : LoopMode.NoLoop;

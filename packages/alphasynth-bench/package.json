@@ -10,6 +10,7 @@
         "bench:baseline": "node --expose-gc --import tsx src/node/rtf.bench.ts --baseline",
         "check-budgets": "node check-budgets.mjs",
         "check:release-end": "node src/check/release-end.mjs",
+        "check:vorbis-pcm": "node --import tsx src/check/vorbis-pcm.ts",
         "bench:browser": "node src/browser/run.mjs",
         "bench:transport": "node src/browser/transport/run-transport.mjs",
         "size": "node size/measure.mjs",

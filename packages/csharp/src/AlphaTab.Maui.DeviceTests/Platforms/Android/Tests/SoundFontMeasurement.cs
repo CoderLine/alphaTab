@@ -16,9 +16,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace AlphaTab.Maui.DeviceTests;
 
 /// <summary>
-/// Time from <c>Play()</c> to the first non-silent frame and the memory after playing, for the SF2 and
-/// the SF3 SoundFont, with <c>canon.gp5</c> on a device pulling frames at the real-time rate. Run one
-/// SoundFont per process: <c>-e filter "TestCategory=Measurement" -e soundfont sf2</c>.
+/// Time from <c>Play()</c> to the first non-silent frame and the memory after playing, for the embedded
+/// default SoundFont (SF3) and the Sonivox SF2 test bank, with <c>canon.gp5</c> on a device pulling
+/// frames at the real-time rate. Run one SoundFont per process:
+/// <c>-e filter "TestCategory=Measurement" -e soundfont sf2</c>.
 /// </summary>
 [TestClass]
 public class SoundFontMeasurement
@@ -33,7 +34,7 @@ public class SoundFontMeasurement
         byte[] soundFont;
         await using (var stream = kind == "sf2"
                          ? await FileSystem.OpenAppPackageFileAsync("sonivox.sf2")
-                         : typeof(AlphaTabApi).Assembly.GetManifestResourceStream("AlphaTab.Maui.default.sf3")!)
+                         : typeof(SoundFontMeasurement).Assembly.GetManifestResourceStream("AlphaTab.SoundFont.default.sf3")!)
         {
             using var ms = new MemoryStream();
             await stream.CopyToAsync(ms);

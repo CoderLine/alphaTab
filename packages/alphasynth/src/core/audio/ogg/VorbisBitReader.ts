@@ -10,18 +10,32 @@
  * bits without consuming them, then consume only as many as the matched codeword
  * requires (see `peekBits` / `consumeBits`).
  *
+ * Reads past the end of the packet return zero bits. One reader serves every packet of a stream
+ * through {@link reset}.
+ *
  * @internal
  */
 export class VorbisBitReader {
-    private readonly _data: Uint8Array;
-    private _bytePos: int32;
+    private _data: Uint8Array;
+    private _bytePos: int32 = 0;
+    /** One past the last byte of the packet in `_data`. */
+    private _end: int32 = 0;
     /** The buffered bits as signed 32-bit integer, bit 0 is the next one. */
-    private _bitBuf: int32;
-    private _bitsInBuf: int32;
+    private _bitBuf: int32 = 0;
+    private _bitsInBuf: int32 = 0;
 
     constructor(data: Uint8Array) {
         this._data = data;
-        this._bytePos = 0;
+        this._end = data.length | 0;
+    }
+
+    /**
+     * Positions the reader at the first bit of the `length` bytes at `offset` of `data`.
+     */
+    reset(data: Uint8Array, offset: number, length: number): void {
+        this._data = data;
+        this._bytePos = offset | 0;
+        this._end = (offset + length) | 0;
         this._bitBuf = 0;
         this._bitsInBuf = 0;
     }
@@ -128,17 +142,12 @@ export class VorbisBitReader {
 
     /** True when all bits in the packet have been consumed. */
     get isEof(): boolean {
-        return this._bitsInBuf === 0 && this._bytePos >= this._data.length;
-    }
-
-    /** Current byte offset (the byte being consumed, floored). */
-    get bytePosition(): number {
-        return this._bytePos - ((this._bitsInBuf + 7) >> 3);
+        return this._bitsInBuf === 0 && this._bytePos >= this._end;
     }
 
     /** Refills `_bitBuf` until it holds at least `n` bits (max 24). */
     private _refill(n: int32): void {
-        const length: int32 = this._data.length;
+        const length: int32 = this._end;
         while (this._bitsInBuf < n && this._bytePos < length) {
             this._bitBuf = this._bitBuf | (this._data[this._bytePos++] << this._bitsInBuf);
             this._bitsInBuf += 8;

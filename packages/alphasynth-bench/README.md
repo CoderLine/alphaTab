@@ -32,6 +32,19 @@ effects) and 1.3 dB (gate c, end of `fight-harder` without effects); at 70 dB ga
 (`resprenselessness` solo, −79.3 dB with and without effects, and `main-code` with effects,
 −79.9 dB).
 
+## Vorbis PCM check (`src/check/vorbis-pcm.ts`)
+
+```
+npm run check:vorbis-pcm -w packages/alphasynth-bench                 # exit 1 when a hash differs (~5 s)
+npm run check:vorbis-pcm -w packages/alphasynth-bench -- --runs 5     # best decode time of 5 runs
+```
+
+Decodes every compressed stream of `FluidR3Mono_GM.sf3` (1037 streams), alphaTab's `default.sf3`
+(728) and the website's `GeneralUser-GS.v2.0.3.sf3` (920) to the first channel, as the sound bank
+manager does, and compares a SHA-256 over the Int16 PCM of each bank (little endian, sample-header
+order) with the recorded one. Decoder changes that are meant to be bit-exact, such as speed-ups, must
+keep all three hashes. The C# and Kotlin builds of the decoder produce the same PCM.
+
 ## Node real-time-factor bench (`src/node/rtf.bench.ts`)
 
 ```

@@ -1,7 +1,13 @@
 import type { IOggVorbisDecodeJob } from '@coderline/alphasynth/core/audio/IOggVorbisDecodeJob';
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
 import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import type { IRegion } from '@coderline/alphasynth/core/bank/IRegion';
+import { SoundBankManager } from '@coderline/alphasynth/core/bank/SoundBankManager';
 import { BankSelectMode } from '@coderline/alphasynth/core/core/SynthTypes';
+import { Sf2SoundBank } from '@coderline/alphasynth/core/soundfont/Sf2SoundBank';
+import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
+import { ChannelTransposition } from '@coderline/alphasynth/player/ChannelTransposition';
 import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
 import type { ISynthOutput } from '@coderline/alphasynth/player/ISynthOutput';
 import type { MidiEvent } from '@coderline/alphasynth/player/MidiTypes';
@@ -133,7 +139,7 @@ describe('SynthPlayer.play result', () => {
 });
 
 describe('SF3 decode request planning', () => {
-    it('restricts percussion to played keys and honours bank select on melodic channels', () => {
+    it('restricts every preset to the played (key, velocity) pairs and honours bank select', () => {
         const events: Array<MidiEvent> = [
             { ticks: 0, type: 'controlChange', channel: 1, cc: 0, value: 8 },
             { ticks: 0, type: 'programChange', channel: 1, program: 25 },
@@ -144,15 +150,37 @@ describe('SF3 decode request planning', () => {
             { ticks: 0, type: 'programChange', channel: 2, program: 5 }
         ];
 
-        const requests = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs);
+        const requests = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, null);
 
         expect(requests.length).toBe(2);
         expect(requests[0].midiBank).toBe(8);
         expect(requests[0].midiProgram).toBe(25);
-        expect(requests[0].keys).toBeNull();
+        expect(Array.from(requests[0].keys!)).toEqual([64]);
+        expect(Array.from(requests[0].velocities!)).toEqual([90]);
         expect(requests[1].midiBank).toBe(128);
         expect(requests[1].midiProgram).toBe(0);
         expect(Array.from(requests[1].keys!)).toEqual([36, 38]);
+        expect(Array.from(requests[1].velocities!)).toEqual([90, 90]);
+    });
+
+    it('shifts the planned keys as the sequencer transposes them, sparing percussion from the live layer', () => {
+        const events: Array<MidiEvent> = [
+            { ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 40 },
+            { ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 40 },
+            { ticks: 0, type: 'noteOn', channel: 0, key: 60, velocity: 100 },
+            { ticks: 0, type: 'noteOn', channel: 9, key: 36, velocity: 90 }
+        ];
+        const transposition = new ChannelTransposition();
+        transposition.setSong(new Map<number, number>([[0, 2]]));
+        transposition.setLive(0, -5);
+        transposition.setLive(9, 7);
+
+        const requests = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, transposition);
+
+        expect(requests.length).toBe(2);
+        expect(Array.from(requests[0].keys!)).toEqual([57, 57]);
+        expect(Array.from(requests[0].velocities!)).toEqual([40, 100]);
+        expect(Array.from(requests[1].keys!)).toEqual([36]);
     });
 
     it('combines CC0 and CC32 into 14-bit banks in MMA mode, in either order', () => {
@@ -167,15 +195,82 @@ describe('SF3 decode request planning', () => {
             { ticks: 0, type: 'noteOn', channel: 9, key: 36, velocity: 90 }
         ];
 
-        const mma = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Mma);
+        const mma = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Mma, null);
         expect(mma.map(r => `${r.midiBank}:${r.midiProgram}`)).toEqual(['1000:0', '77:0', '128:0']);
 
-        const gs = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs);
+        const gs = DecodeRequestPlanner.fromEvents(events, 1, BankSelectMode.Gs, null);
         expect(gs.map(r => `${r.midiBank}:${r.midiProgram}`)).toEqual(['7:0', '0:0', '128:0']);
     });
 });
 
+describe('SF3 decode of played notes', () => {
+    it('decodes only the velocity layer a played note selects', () => {
+        const manager = new SoundBankManager();
+        manager.addBank(Sf2SoundBank.load(AdapterSeamsHelpers.sf3()));
+        const preset = manager.findPreset(1, 115)!;
+        const loud: Array<IRegion> = [];
+        const soft: Array<IRegion> = [];
+        preset.findRegions(60, 127, loud);
+        preset.findRegions(60, 30, soft);
+        expect(loud[0].sampleData).not.toBe(soft[0].sampleData);
+
+        const request = new SampleDecodeRequest();
+        request.midiBank = 1;
+        request.midiProgram = 115;
+        request.keys = new Int32Array([60]);
+        request.velocities = new Int32Array([127]);
+        manager.decodeSamples(request, new VorbisDecoder());
+
+        expect(loud.every(r => r.sampleData.isReady())).toBe(true);
+        expect(soft.some(r => r.sampleData.isReady())).toBe(false);
+        manager.destroy();
+    });
+
+    it('drops a note whose zone is not decoded, reports it once and plays it once that is decoded', () => {
+        const synth = new Synthesizer(AdapterSeamsHelpers.sampleRate);
+        synth.loadSoundBank(AdapterSeamsHelpers.sf3());
+        synth.programChange(0, 65);
+
+        synth.noteOn(0, 60, 30);
+        synth.noteOn(0, 60, 30);
+        expect(synth.activeVoiceCount).toBe(0);
+        const reported: Array<SampleDecodeRequest> = [];
+        synth.takeUndecodedNotes(reported);
+        expect(reported.length).toBe(1);
+        expect(reported[0].midiBank).toBe(0);
+        expect(reported[0].midiProgram).toBe(65);
+        expect(Array.from(reported[0].keys!)).toEqual([60]);
+        expect(Array.from(reported[0].velocities!)).toEqual([30]);
+
+        synth.decodeSamples(reported[0], new VorbisDecoder());
+        synth.noteOn(0, 60, 30);
+        expect(synth.activeVoiceCount).toBeGreaterThan(0);
+        const again: Array<SampleDecodeRequest> = [];
+        synth.takeUndecodedNotes(again);
+        expect(again.length).toBe(0);
+        synth.destroy();
+    });
+});
+
 describe('SF3 decode is driven by the worker', () => {
+    it('plans the loaded song again when its transposition changes', () => {
+        const output = new AdapterSeamsHandlerOutput();
+        const decoder = new AdapterSeamsCountingDecoder();
+        const handler = AdapterSeamsHelpers.handler(decoder);
+        AdapterSeamsHelpers.init(handler, output);
+        handler.handleMessage({ cmd: 'alphasynth.loadBank', buffer: AdapterSeamsHelpers.sf3() });
+        AdapterSeamsHelpers.loadMidi(handler, AdapterSeamsHelpers.program40Song());
+        output.drain();
+        const decoded = decoder.calls;
+
+        handler.handleMessage({ cmd: 'alphasynth.setChannelTranspositionPitch', channel: 0, semitones: 0 });
+        expect(handler.pendingDecodeRequests).toBe(0);
+        handler.handleMessage({ cmd: 'alphasynth.setChannelTranspositionPitch', channel: 0, semitones: 12 });
+        expect(handler.pendingDecodeRequests).toBe(2);
+        output.drain();
+        expect(decoder.calls).toBeGreaterThan(decoded);
+    });
+
     it('queues the presets of a loaded MIDI after the bank is loaded', () => {
         const output = new AdapterSeamsHandlerOutput();
         const decoder = new AdapterSeamsCountingDecoder();
@@ -192,7 +287,7 @@ describe('SF3 decode is driven by the worker', () => {
 
         handler.handleMessage({
             cmd: 'alphasynth.decodeSamples',
-            requests: [{ midiBank: 0, midiProgram: 40, keys: null }]
+            requests: [{ midiBank: 0, midiProgram: 40, keys: new Int32Array([60]), velocities: new Int32Array([100]) }]
         });
         output.drain();
         expect(decoder.calls).toBe(decoded);

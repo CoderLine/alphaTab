@@ -39,6 +39,8 @@ export class Oscillator {
     // it is not part of the public contract.
     /** @internal */
     public _sampleData: ISampleData = NullSampleData.instance;
+    private _dataStart: int32 = 0;
+    private _dataEnd: int32 = 0;
     private _sampleStart: int32 = 0;
     /** @internal */
     public _sampleEnd: int32 = 0;
@@ -47,6 +49,10 @@ export class Oscillator {
     /** @internal */
     public _loopEnd: int32 = 0;
     private _loopMode: LoopMode = LoopMode.NoLoop;
+    /** Lowest index the cubic taps read: the start, or the loop start when it lies below it. */
+    private _readStart: int32 = 0;
+    /** Highest index the cubic taps read: the end, or the loop end when it lies beyond it. */
+    private _readEnd: int32 = 0;
 
     /**
      * Fractional read position in absolute sample-pool indices.
@@ -106,6 +112,8 @@ export class Oscillator {
      */
     setup(region: IRegion, outputSampleRate: number): void {
         this._sampleData = region.sampleData;
+        this._dataStart = region.dataStart | 0;
+        this._dataEnd = region.dataEnd | 0;
         this._sampleStart = region.sampleStart | 0;
         this._sampleEnd = region.sampleEnd | 0;
         this._loopStart = region.loopStart | 0;
@@ -136,8 +144,8 @@ export class Oscillator {
 
     /**
      * Shifts the sample bounds by modulator contributions to the address-offset generators (SF2 §8.1.3
-     * gens 0–4, 12, 45, 50), in samples. Call right after `setup`; the end never extends past the
-     * region's own end, so reads stay inside the sample.
+     * gens 0–4, 12, 45, 50), in samples. Call right after `setup`. The shifted bounds are clamped to the
+     * region's `[dataStart, dataEnd]` as `Sf2Region.resolveBounds` clamps the generator offsets.
      *
      * @param start     Start offset (gens 0 + 4 × 32768).
      * @param end       End offset (gens 1 + 12 × 32768).
@@ -145,10 +153,12 @@ export class Oscillator {
      * @param loopEnd   Loop end offset (gens 3 + 50 × 32768).
      */
     applyOffsets(start: number, end: number, loopStart: number, loopEnd: number): void {
-        const newEnd: int32 = Math.min(this._sampleEnd, Math.max(0, this._sampleEnd + Math.trunc(end))) | 0;
-        const newStart: int32 = Math.min(newEnd, Math.max(0, this._sampleStart + Math.trunc(start))) | 0;
-        this._loopStart = Math.min(newEnd, Math.max(newStart, this._loopStart + Math.trunc(loopStart))) | 0;
-        this._loopEnd = Math.min(newEnd, Math.max(this._loopStart, this._loopEnd + Math.trunc(loopEnd))) | 0;
+        const lo: int32 = this._dataStart;
+        const hi: int32 = this._dataEnd;
+        const newEnd: int32 = Math.min(hi, Math.max(lo, this._sampleEnd + Math.trunc(end))) | 0;
+        const newStart: int32 = Math.min(newEnd, Math.max(lo, this._sampleStart + Math.trunc(start))) | 0;
+        this._loopStart = Math.min(hi, Math.max(lo, this._loopStart + Math.trunc(loopStart))) | 0;
+        this._loopEnd = Math.min(hi, Math.max(this._loopStart, this._loopEnd + Math.trunc(loopEnd))) | 0;
         this._sampleEnd = newEnd;
         this._sampleStart = newStart;
         this._position = newStart;
@@ -161,6 +171,8 @@ export class Oscillator {
      */
     private _updateLooping(): void {
         this._isLooping = this._loopMode !== LoopMode.NoLoop && this._loopEnd - this._loopStart >= 2;
+        this._readStart = this._isLooping && this._loopStart < this._sampleStart ? this._loopStart : this._sampleStart;
+        this._readEnd = this._isLooping && this._loopEnd > this._sampleEnd ? this._loopEnd : this._sampleEnd;
     }
 
     /**
@@ -278,8 +290,9 @@ export class Oscillator {
         const ratio = this._sampleRateRatio;
         const rootCents = this._rootCents;
         const data = this._sampleData;
-        const lo: int32 = this._sampleStart;
-        const hi: int32 = this._sampleEnd;
+        const lo: int32 = this._readStart;
+        const hi: int32 = this._readEnd;
+        const end: int32 = this._sampleEnd;
         const looping = this._isLooping;
         const loopStart: int32 = this._loopStart;
         const loopEnd: int32 = this._loopEnd;
@@ -330,7 +343,7 @@ export class Oscillator {
                     pos = loopStart + ((pos - loopStart) % loopLen);
                     wrapped = true;
                 }
-            } else if (pos >= hi) {
+            } else if (pos >= end) {
                 done = true;
             }
         }
@@ -347,7 +360,7 @@ export class Oscillator {
      * - `None`: nearest-neighbour (no interpolation; cheapest but most aliasing).
      * - `Linear`: linear blend between the two bounding samples (default).
      * - `Cubic`: 4-point Catmull-Rom spline using samples at posInt−1, 0, +1, +2,
-     *   each clamped to [sampleStart, sampleEnd]; best quality.
+     *   each clamped to [sampleStart, sampleEnd], widened to a loop that reaches outside; best quality.
      *
      * While looping, taps at or beyond `loopEnd` read from `loopStart` onward, and after the first wrap
      * the tap before `loopStart` reads from the end of the loop.
@@ -363,19 +376,19 @@ export class Oscillator {
             return 0;
         }
 
-        // _position is always ≥ _sampleStart ≥ 0, so truncation equals floor here.
+        // _position is always ≥ _readStart ≥ 0, so truncation equals floor here.
         const posInt: int32 = this._position | 0;
         const frac = this._position - posInt;
 
         let sample: number;
 
         if (this.interpolationMode === InterpolationMode.Cubic) {
-            // 4-point Catmull-Rom: each index clamped independently to [_sampleStart, _sampleEnd]
+            // 4-point Catmull-Rom: each index clamped independently to [_readStart, _readEnd]
             // so no two control points collapse to the same boundary value at loop/sample edges.
             // Cached locals avoid four repeated property lookups per sample in this branch.
             // Clamp is inlined (no closure) to keep the hot path allocation-free.
-            const lo: int32 = this._sampleStart;
-            const hi: int32 = this._sampleEnd;
+            const lo: int32 = this._readStart;
+            const hi: int32 = this._readEnd;
             let idxm1: int32 = posInt - 1 < lo ? lo : posInt - 1 > hi ? hi : posInt - 1;
             const idx0: int32 = posInt < lo ? lo : posInt > hi ? hi : posInt;
             let idx1: int32 = posInt + 1 < lo ? lo : posInt + 1 > hi ? hi : posInt + 1;
@@ -413,18 +426,16 @@ export class Oscillator {
                 nearest =
                     this._isLooping && posInt + 1 >= this._loopEnd
                         ? this._loopStart
-                        : Math.min(posInt + 1, this._sampleEnd);
+                        : Math.min(posInt + 1, this._readEnd);
             }
             sample = this._sampleData.getSample(nearest) * Oscillator._inv32768;
         } else {
             // Linear (default): blend between the two bounding samples.
-            // Clamp the look-ahead to _sampleEnd so implementations without a guard
+            // Clamp the look-ahead to _readEnd so implementations without a guard
             // sample cannot return garbage (real SF2 pools always have a guard sample).
             const s0 = this._sampleData.getSample(posInt);
             const next: int32 =
-                this._isLooping && posInt + 1 >= this._loopEnd
-                    ? this._loopStart
-                    : Math.min(posInt + 1, this._sampleEnd);
+                this._isLooping && posInt + 1 >= this._loopEnd ? this._loopStart : Math.min(posInt + 1, this._readEnd);
             const s1 = this._sampleData.getSample(next);
             sample = (s0 + frac * (s1 - s0)) * Oscillator._inv32768;
         }

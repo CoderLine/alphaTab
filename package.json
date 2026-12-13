@@ -50,7 +50,9 @@
 
         "publish-packages": "node ./scripts/publish.mts",
 
-        "readme-hero": "node ./scripts/readme-hero/generate.mts"
+        "readme-hero": "node ./scripts/readme-hero/generate.mts",
+
+        "build-default-soundfont": "npm run build --workspace=packages/default-soundfont --"
     },
     "devDependencies": {
         "opentype.js": "^2.0.0",

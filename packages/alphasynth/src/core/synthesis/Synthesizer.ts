@@ -1,5 +1,5 @@
 import type { IOggVorbisDecoder } from '@coderline/alphasynth/core/audio/IOggVorbisDecoder';
-import type { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
 import type { IRegion } from '@coderline/alphasynth/core/bank/IRegion';
 import { SoundBankManager } from '@coderline/alphasynth/core/bank/SoundBankManager';
 import { BankSelectMode, GeneratorType, InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
@@ -106,6 +106,13 @@ export class Synthesizer implements ISynthesizer {
      * Cleared (length reset to 0) before each call; no allocation in steady state.
      */
     private readonly _tempRegions: Array<IRegion>;
+    private static readonly _undecodedNoteCapacity: number = 64;
+    /**
+     * Distinct notes dropped because a zone's sample was not decoded, as pairs of
+     * (preset bank × 128 + program, key × 128 + velocity); filled on the render path without allocation.
+     */
+    private readonly _undecodedNotes: Int32Array = new Int32Array(Synthesizer._undecodedNoteCapacity * 2);
+    private _undecodedNoteCount: number = 0;
     /** Per-block left-channel scratch buffer of length `ControlBlockSize`. */
     private readonly _scratchLeft: Float32Array;
     /** Per-block right-channel scratch buffer of length `ControlBlockSize`. */
@@ -378,11 +385,13 @@ export class Synthesizer implements ISynthesizer {
             }
         }
 
+        let undecoded = false;
         for (let i = 0; i < regionCount; i++) {
             const region = this._tempRegions[i];
 
             // Silently drop notes for SF3 samples that have not been decoded yet.
             if (!region.sampleData.isReady()) {
+                undecoded = true;
                 continue;
             }
 
@@ -393,6 +402,49 @@ export class Synthesizer implements ISynthesizer {
             voice.noteBendOffset = ch.getNoteBendOffset(key);
             voice.perNoteBendCents = this._voiceBendCents(voice);
         }
+        if (undecoded) {
+            this._recordUndecodedNote(preset.midiBank * 128 + preset.midiProgram, key * 128 + velocity);
+        }
+    }
+
+    private _recordUndecodedNote(preset: number, note: number): void {
+        const notes = this._undecodedNotes;
+        const count = this._undecodedNoteCount;
+        for (let i = 0; i < count; i++) {
+            if (notes[i * 2] === preset && notes[i * 2 + 1] === note) {
+                return;
+            }
+        }
+        if (count < Synthesizer._undecodedNoteCapacity) {
+            notes[count * 2] = preset;
+            notes[count * 2 + 1] = note;
+            this._undecodedNoteCount = count + 1;
+        }
+    }
+
+    /**
+     * Moves the notes dropped since the last call because a zone's SF3 sample was not decoded into
+     * `out`, one decode request per distinct (preset, key, velocity), keyed to the preset that
+     * played the note. Up to 64 distinct notes are kept between two calls; a later note that
+     * drops again is reported again.
+     *
+     * @param out Receives the requests.
+     */
+    takeUndecodedNotes(out: Array<SampleDecodeRequest>): void {
+        const notes = this._undecodedNotes;
+        for (let i = 0; i < this._undecodedNoteCount; i++) {
+            const request = new SampleDecodeRequest();
+            request.midiBank = Math.floor(notes[i * 2] / 128);
+            request.midiProgram = notes[i * 2] % 128;
+            const keys = new Int32Array(1);
+            keys[0] = Math.floor(notes[i * 2 + 1] / 128);
+            const velocities = new Int32Array(1);
+            velocities[0] = notes[i * 2 + 1] % 128;
+            request.keys = keys;
+            request.velocities = velocities;
+            out.push(request);
+        }
+        this._undecodedNoteCount = 0;
     }
 
     /**

@@ -41,8 +41,9 @@ Or add the reference to your `.csproj`:
 | [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) | `net10.0` | The Avalonia control `AlphaTabView` for Windows, Linux and macOS. |
 | [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) | `net11.0-android` | The .NET MAUI control `AlphaTabView` for Android. |
 | [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) | `net8.0-windows` | The WPF control `AlphaTab` and the WinForms control `AlphaTabControl`. |
+| [`AlphaTab.SoundFont`](https://www.nuget.org/packages/AlphaTab.SoundFont/) | any, no assembly | The default SoundFont of the controls and the build file that embeds it into your app, see [Default SoundFont](#default-soundfont). |
 
-The UI packages bring in `AlphaTab` in the same version. Apps on .NET 8 and 9 get the `net8.0` build of `AlphaTab`, apps on .NET 10 and later the `net10.0` build; .NET Framework, Mono and Unity use the `netstandard2.0` build.
+The UI packages bring in `AlphaTab` and `AlphaTab.SoundFont` in the same version. Apps on .NET 8 and 9 get the `net8.0` build of `AlphaTab`, apps on .NET 10 and later the `net10.0` build; .NET Framework, Mono and Unity use the `netstandard2.0` build.
 
 ## Pick a UI framework
 
@@ -54,7 +55,7 @@ Every control loads a score from its `Source` property, renders the tracks of `T
 | Operating systems | Windows, Linux, macOS | Android 8.0 (API 26) and later | Windows |
 | Synthesizer audio | WASAPI on Windows, ALSA on Linux, none on macOS | `AudioTrack` | DirectSound |
 | Backing tracks | Windows: the Media Foundation formats and Ogg Vorbis. Linux: WAV and Ogg Vorbis. macOS: none | The `MediaPlayer` formats | The Media Foundation formats and Ogg Vorbis |
-| Default SoundFont | `sonivox.sf3`, embedded | `sonivox.sf3`, embedded | `sonivox.sf3`, embedded |
+| Default SoundFont | `default.sf3` of `AlphaTab.SoundFont` | `default.sf3` of `AlphaTab.SoundFont` | `default.sf3` of `AlphaTab.SoundFont` |
 
 - On macOS, the Avalonia control renders, and the player runs without sound and reports an error until you give the engine an audio device of your own, see [Audio](/docs/features/extend/avalonia-control#audio).
 - On Linux, ALSA plays with a fixed output latency of about 93 ms (4 × 1024 frames at 44.1 kHz). The cursor and the position follow the audio you hear.
@@ -66,6 +67,28 @@ Each framework has its own page with a first app:
 - [.NET MAUI](installation-net-maui): apps for Android. The Windows head of MAUI is not supported.
 - [WPF](installation-net-wpf): Windows desktop apps with XAML.
 - [WinForms](installation-net-winforms): Windows Forms apps.
+
+## Default SoundFont {#default-soundfont}
+
+The controls play with the default SoundFont `default.sf3`, the General MIDI set of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) in 4.3 MB. It comes from `AlphaTab.SoundFont`, which every UI package depends on. The package holds no assembly: its build file embeds the SoundFont into the assembly of your app as the resource `AlphaTab.SoundFont.default.sf3`, and the player loads it from there when it starts. The controls look for the resource in the entry assembly and then in the other loaded assemblies, so it is found with single-file publishing, with trimming and in .NET MAUI apps.
+
+The MSBuild property `AlphaTabDefaultSoundFont` decides which projects embed the SoundFont:
+
+- Not set: apps (`OutputType` `Exe` or `WinExe`, and .NET for Android apps) and test projects embed it, class libraries do not.
+- `true`: the project embeds it, for example a plugin library that a host application loads.
+- `false`: the project does not embed it.
+
+An app that plays with a SoundFont of its own leaves the default out and gets about 4.3 MB smaller. Set the property in the project file of the app:
+
+```xml
+<PropertyGroup>
+    <AlphaTabDefaultSoundFont>false</AlphaTabDefaultSoundFont>
+</PropertyGroup>
+```
+
+Without the default SoundFont, the controls start without a SoundFont and log an info message that none was found. Backing tracks and external media play, and the synthesizer stays silent until you load a SoundFont with `Api.LoadSoundFont`, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts).
+
+GeneralUser GS by S. Christian Collins is free for any use, including commercial use and modification. Its licence, the GeneralUser GS License v2.0, ships in the package as `soundfont/default-LICENSE.txt`, next to `THIRD-PARTY-NOTICES.txt`; it concerns apps that play with this SoundFont.
 
 ## Render from a console app {#render-from-a-console-app}
 

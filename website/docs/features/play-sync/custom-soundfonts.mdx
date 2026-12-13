@@ -13,20 +13,20 @@ keywords:
 
 import { SoundFontSwitcher, Riffs } from '@site/src/components/PlaySync';
 
-The bundled Sonivox SoundFont covers General MIDI but is deliberately small. When the score needs a Steinway rather than a GM piano, a metal amp emulation rather than a clean guitar, or a rock drum kit rather than the stock kick and snare, swap in a purpose-built SoundFont, an `.sf2` or `.sf3` file. The synth pipeline stays identical — only the sample bank changes.
+The bundled default SoundFont, `default.sf3`, is the General MIDI set of GeneralUser GS: every General MIDI instrument and the standard drum kit in 4.3 MB. When the score needs a Steinway rather than a GM piano, a metal amp emulation rather than a clean guitar, or a rock drum kit rather than the stock kick and snare, swap in a purpose-built SoundFont, an `.sf2` or `.sf3` file. The synth pipeline stays identical — only the sample bank changes.
 
 The score below is the opening bars of Beethoven's *Ode to Joy* voiced as a chord-melody — long, sustained notes give the sample bank room to speak. Toggle the SoundFont to hear the same MIDI events re-rendered through a different bank.
 
 <SoundFontSwitcher
   tex={Riffs.BLUES_SHUFFLE_A}
   options={[
-    { label: 'Sonivox (bundled default)' },
-    { label: 'GeneralUser GS', url: '/files/soundfonts/GeneralUser-GS.v2.0.3.sf3' },
+    { label: 'GeneralUser GS GM set (bundled default)' },
+    { label: 'GeneralUser GS, complete bank', url: '/files/soundfonts/GeneralUser-GS.v2.0.3.sf3' },
   ]}
   showCode={false}
 />
 
-The two options give an audible A/B: the bundled Sonivox is a compact General-MIDI bank tuned for small footprint; [GeneralUser GS](https://schristiancollins.com/generaluser.php) by S. Christian Collins is a refined GM/GS bank (about 9 MB as compressed SF3) with Steinway-lineage piano samples and richer guitar/drum presets. Toggle to hear the same MIDI events re-rendered through a much fuller-bodied bank. GeneralUser GS is redistributed here under its author's permissive license (commercial and modification allowed).
+The second option loads the complete [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins (about 9 MB as compressed SF3) in place of the bundled file. The bundled file is the General MIDI part of the same bank, so for a General MIDI score both sound alike; the complete bank adds the GS variation instruments and further drum kits, which scores select through bank changes. Load your own SoundFont through the same call to hear a different bank. GeneralUser GS is redistributed here under its author's permissive licence (commercial use and modification allowed).
 
 ## Two ways to load one
 

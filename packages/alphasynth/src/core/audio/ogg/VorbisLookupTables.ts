@@ -2,8 +2,7 @@
  * Precomputed lookup tables for the OGG/Vorbis decoder.
  *
  * All tables are allocated once at class-load time and shared across decoder instances.
- * The window builder is called lazily after the identification header is parsed, since
- * block sizes are not known until that point.
+ * The window ramps depend on the block sizes of a stream and are built by each decode job.
  *
  * @internal
  */
@@ -23,44 +22,17 @@ export class VorbisLookupTables {
     static readonly floorDb: Float32Array = VorbisLookupTables._buildFloorDbTable();
 
     /**
-     * Builds a Vorbis block window with left ramp, flat center, and right ramp
-     * (Vorbis I spec §4.3.1, matching NVorbis Mode.CalcWindow).
-     *
-     * The left ramp length is `prevBlockSize / 2`, the right ramp is
-     * `nextBlockSize / 2`, and the center is flat 1.0.  For symmetric blocks
-     * (`prev == block == next`) the flat zone is empty and the window reduces
-     * to the standard raised-cosine `sin(π/2 · sin²(...))`.
-     *
-     * @param prevBlockSize  Previous block size (determines left ramp width).
-     * @param blockSize      Current block size (window length).
-     * @param nextBlockSize  Next block size (determines right ramp width).
+     * Builds the rising half of the Vorbis window slope of `length` samples (Vorbis I spec §4.3.1):
+     * `ramp[i] = sin(π/2 · sin²((i + 0.5) / length · π/2))`. The falling slope is the ramp reversed.
      */
-    static buildBlockWindow(prevBlockSize: number, blockSize: number, nextBlockSize: number): Float32Array {
-        const w = new Float32Array(blockSize);
-        const left = prevBlockSize >> 1;
-        const right = nextBlockSize >> 1;
-        const leftBegin = (blockSize >> 2) - (left >> 1);
-        const rightBegin = blockSize - (blockSize >> 2) - (right >> 1);
+    static buildWindowRamp(length: number): Float32Array {
+        const ramp = new Float32Array(length);
         const halfPi = Math.PI / 2;
-
-        // Left ramp: raised-cosine slope.
-        for (let i = 0; i < left; i++) {
-            const x = Math.sin(((i + 0.5) / left) * halfPi);
-            w[leftBegin + i] = Math.sin(x * x * halfPi);
+        for (let i = 0; i < length; i++) {
+            const x = Math.sin(((i + 0.5) / length) * halfPi);
+            ramp[i] = Math.sin(x * x * halfPi);
         }
-
-        // Flat center zone (1.0).
-        for (let i = leftBegin + left; i < rightBegin; i++) {
-            w[i] = 1.0;
-        }
-
-        // Right ramp: raised-cosine slope (falling).
-        for (let i = 0; i < right; i++) {
-            const x = Math.sin(((right - i - 0.5) / right) * halfPi);
-            w[rightBegin + i] = Math.sin(x * x * halfPi);
-        }
-
-        return w;
+        return ramp;
     }
 
     private static _buildFloorDbTable(): Float32Array {

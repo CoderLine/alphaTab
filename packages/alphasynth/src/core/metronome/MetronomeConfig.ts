@@ -15,7 +15,7 @@ export class MetronomeConfig {
     /**
      * Default MIDI percussion key for all metronome beats.
      * GM key 33 = Metronome Click — a short, clean click present in most
-     * GM percussion banks including FluidR3, sonivox, and others.
+     * GM percussion banks including FluidR3 and GeneralUser GS, the default SoundFont.
      */
     static readonly DefaultKey: number = 33;
 

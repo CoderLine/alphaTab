@@ -113,7 +113,7 @@ Scores rendered by alphaTab carry a small "♪ alphaTab.net" attribution above t
 
 ## License
 
-alphaTab is licensed under the [Mozilla Public License 2.0](https://github.com/CoderLine/alphaTab/blob/develop/LICENSE). The bundled music fonts Bravura and Petaluma (© Steinberg Media Technologies) and the Noto fonts are licensed under the SIL Open Font License. The bundled SONiVOX SoundFont is licensed under the Apache License 2.0.
+alphaTab is licensed under the [Mozilla Public License 2.0](https://github.com/CoderLine/alphaTab/blob/develop/LICENSE). The bundled music fonts Bravura and Petaluma (© Steinberg Media Technologies) and the Noto fonts are licensed under the SIL Open Font License. The bundled default SoundFont `default.sf3`, a General MIDI subset of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins, is licensed under the GeneralUser GS License v2.0; the deprecated SONiVOX SoundFonts `sonivox.sf2` and `sonivox.sf3`, still shipped in 1.x, are licensed under the Apache License 2.0. A SoundFont's licence applies only where an application uses that SoundFont.
 
 ## Thanks
 

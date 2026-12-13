@@ -43,22 +43,23 @@ The same engine plays [`playBeat` and `playNote`](playing-a-beat-or-note) on top
 - Several SoundFonts can be loaded at once; for a preset that more than one of them contains, the SoundFont loaded last wins. See [Combining multiple SoundFonts](combining-multiple-soundfonts).
 - When the loaded SoundFonts lack the requested bank, the synthesizer falls back to the same program in bank 0, then to program 0. Percussion tracks play bank 128, the drum kits of the SoundFont.
 
-alphaTab ships a compact General MIDI SoundFont derived from the Sonivox set that covers all GM instruments and the drums, as `sonivox.sf3` and `sonivox.sf3`. In the browser, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to its URL; the npm package contains both files. The .NET controls (Avalonia, MAUI, WPF and WinForms) and the Android controls embed `sonivox.sf3` and load it on their own. For better guitars, pianos or drums, load a different SoundFont, see [Custom SoundFonts](custom-soundfonts).
+alphaTab ships a General MIDI SoundFont that covers all GM instruments and the drums: `default.sf3`, the General MIDI set of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) 2.0.3 by S. Christian Collins as a compressed SF3 file of 4.3 MB. In the browser, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to its URL; the npm package contains it in `dist/soundfont/`, next to its licence `default-LICENSE.txt`. The .NET controls (Avalonia, MAUI, WPF and WinForms) and the Android controls get `default.sf3` from the packages `AlphaTab.SoundFont` and `alphaTab-soundfont` and load it on their own; apps that play with a SoundFont of their own leave these packages out ([.NET](/docs/getting-started/installation-net#default-soundfont), [Android](/docs/getting-started/installation-kotlin#default-soundfont)). For other guitars, pianos or drums, load a different SoundFont, see [Custom SoundFonts](custom-soundfonts).
+
+The npm package of alphaTab 1.x also contains `sonivox.sf2` and `sonivox.sf3`, the default SoundFonts up to 1.9. They are deprecated: loading one of them by URL logs a warning, and alphaTab 2.0 removes them. Replace `sonivox.sf2` or `sonivox.sf3` in the URL with `default.sf3`.
 
 ### SF2 or SF3 {#sf2-or-sf3}
 
-Both formats hold the same instruments; SF3 stores the samples compressed. The bundled Sonivox SoundFont shows the difference:
+Both formats hold the same instruments; SF3 stores the samples compressed. The bundled SoundFont shows the difference against the same instruments as SF2 with the original samples:
 
-| | `sonivox.sf3` | `sonivox.sf3` |
+| | SF2 | `default.sf3` |
 |---|---|---|
-| File size | 1,351,896 bytes | 977,208 bytes (−28 %) |
-| Compressed with gzip (level 9) | 711,002 bytes | 301,545 bytes |
+| File size | 29,703,310 bytes | 4,309,786 bytes (−85 %) |
+| Compressed with gzip (level 9) | 27,107,668 bytes | 3,756,257 bytes |
 | Loading | The samples are used as they are. | The samples of the instruments the song uses are decoded in the background, in small steps. |
-| First note after `play()` | At once | After the instruments of the song are decoded; in our measurements about 150 ms later than with SF2 |
+| First note after `play()` | At once | After the instruments of the song are decoded |
 | Memory while playing | The whole file | The compressed file plus the decoded samples of the instruments in use |
 
-- The wait applies once per song: `play()` right after loading waits until the instruments of the song are decoded, and later plays start at once. On a desktop (.NET on Linux, a 9-track Guitar Pro file), the first note sounded after about 205 ms with SF3 against 55 ms with SF2; on the Android emulator after about 280 ms against 105 ms.
-- Resident memory after 60 s of playback was about the same with both files on .NET.
+- The wait applies once per song: `play()` right after loading waits until the instruments of the song are decoded, and later plays start at once. In Node.js on a desktop, decoding the instruments of a 9-track Guitar Pro file took about 185 ms and produced 7.4 MB of samples, a larger multi-track file 225 ms and 10.3 MB.
 - SF3 compresses the samples lossily with Ogg Vorbis, so an SF3 file can sound slightly different from the SF2 file it was made from. Compare both before you switch a SoundFont of your own.
 
 SF3 suits apps that ship or download the SoundFont, SF2 apps that need the first note without delay.
@@ -98,7 +99,7 @@ const api = new alphaTab.AlphaTabApi(document.querySelector('#alphaTab'), {
   player: {
     playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
     // The Vite and webpack plugins copy the bundled SoundFont into the build output.
-    soundFont: '/soundfont/sonivox.sf3',
+    soundFont: '/soundfont/default.sf3',
   },
 });
 

@@ -1,0 +1,14 @@
+The build integration of this package (buildTransitive/AlphaTab.SoundFont.targets) is
+part of alphaTab and licensed under the Mozilla Public License 2.0. The SoundFont it
+embeds into an app is a third-party asset under its own licence:
+
+    Asset: alphaTab default SoundFont (soundfont/default.sf3),
+           the General MIDI subset of GeneralUser GS 2.0.3
+    License: GeneralUser GS License v2.0, see soundfont/default-LICENSE.txt
+    Copyright: Copyright (C) 1997-2025 S. Christian Collins
+    URL: https://www.schristiancollins.com/generaluser.php
+    Details: soundfont/default-README.md
+
+The GeneralUser GS License covers the SoundFont only. It concerns applications
+that play with this default SoundFont; an application that loads a SoundFont of
+its own uses that SoundFont under its licence instead.

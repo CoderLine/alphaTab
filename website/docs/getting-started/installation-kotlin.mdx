@@ -21,10 +21,11 @@ alphaTab for Kotlin runs on any JVM, for servers, command-line tools and headles
 
 ## Install
 
-Three packages on Maven Central cover the Kotlin target:
+Four packages on Maven Central cover the Kotlin target:
 
 - [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer. It contains the importers and exporters, the renderer and the synthesizer, and is used through the [low-level APIs](/docs/guides/lowlevel-apis). It has no UI control and no audio output.
-- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library (minSdk 26). It adds the `AlphaTabView`, the Android canvas and the audio output, and brings in `alphaTab-core` as a dependency.
+- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library (minSdk 26). It adds the `AlphaTabView`, the Android canvas and the audio output, and brings in `alphaTab-core` and `alphaTab-soundfont` as dependencies.
+- [`net.alphatab:alphaTab-soundfont`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-soundfont) holds the default SoundFont of the Android controls as an asset of the app. Apps that play with a SoundFont of their own exclude it, see [Default SoundFont](#default-soundfont).
 - [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the Jetpack Compose control (minSdk 26, compileSdk 37.1 or newer), `rememberAlphaTabState` and the `AlphaTab` composable. It brings in `net.alphatab:alphaTab`.
 
 New Android apps use the Compose control. The `AlphaTabView` is the choice for apps built with Views and XML layouts. Always use the packages in the same version: each one requires exactly its own version of the package it builds on. Pre-release snapshots are published to [central.sonatype.com/repository/maven-snapshots](https://central.sonatype.com/repository/maven-snapshots/).
@@ -168,7 +169,7 @@ The [low-level API guide](/docs/guides/lowlevel-apis) shows MIDI generation, aud
 
 ## Render on Android {#render-on-android}
 
-The Android library bundles the Bravura font and the default SoundFont and initializes alphaSkia itself. Both controls run the same engine; pick the one that matches the UI toolkit of the app.
+The Android library bundles the Bravura font, brings the [default SoundFont](#default-soundfont) and initializes alphaSkia itself. Both controls run the same engine; pick the one that matches the UI toolkit of the app.
 
 ### Jetpack Compose {#jetpack-compose}
 
@@ -245,6 +246,46 @@ class MainActivity : ComponentActivity() {
 ```
 
 [AlphaTabView on Android](/docs/features/extend/alphatabview-android) describes the view in full. More samples live at [github.com/CoderLine/alphaTabSamplesAndroid](https://github.com/CoderLine/alphaTabSamplesAndroid/).
+
+## Default SoundFont {#default-soundfont}
+
+The Android controls play with the default SoundFont `default.sf3`, the General MIDI set of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) in 4.3 MB. It comes from `net.alphatab:alphaTab-soundfont`, a dependency of `net.alphatab:alphaTab`, which adds it to your app as the asset `alphaTab/default.sf3`. The player loads it when it starts.
+
+An app that plays with a SoundFont of its own excludes the artifact and gets about 3.8 MB smaller:
+
+<Tabs
+  defaultValue="gradle-kotlin"
+  values={[
+    { label: 'Gradle (Kotlin)', value: 'gradle-kotlin' },
+    { label: 'Gradle (Groovy)', value: 'gradle-groovy' }
+  ]}>
+<TabItem value="gradle-kotlin">
+
+```kotlin
+dependencies {
+    implementation("net.alphatab:alphaTab-compose:{{alphaTabVersion}}") {
+        exclude(group = "net.alphatab", module = "alphaTab-soundfont")
+    }
+}
+```
+
+</TabItem>
+<TabItem value="gradle-groovy">
+
+```groovy
+dependencies {
+    implementation("net.alphatab:alphaTab-compose:{{alphaTabVersion}}") {
+        exclude group: "net.alphatab", module: "alphaTab-soundfont"
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+Apps with the `AlphaTabView` put the exclusion on `net.alphatab:alphaTab`. Without the asset, the controls start without a SoundFont and log an info message that none was found. Backing tracks and external media play, and the synthesizer stays silent until you load a SoundFont with `api.loadSoundFont`, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts).
+
+GeneralUser GS by S. Christian Collins is free for any use, including commercial use and modification. Its licence, the GeneralUser GS License v2.0, ships next to the SoundFont as the asset `alphaTab/default-LICENSE.txt`; it concerns apps that play with this SoundFont.
 
 ## Dependencies
 
