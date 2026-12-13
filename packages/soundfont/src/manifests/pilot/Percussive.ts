@@ -51,7 +51,7 @@ export const VibraphonePart: ManifestPart = sampledPart(
             generators: {
                 [GeneratorType.SampleModes]: LoopMode.Loop,
                 [GeneratorType.ReleaseVolEnv]: timecents(0.8),
-                [GeneratorType.InitialAttenuation]: 235
+                [GeneratorType.InitialAttenuation]: 283
             },
             modulators: [
                 ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
@@ -63,7 +63,7 @@ export const VibraphonePart: ManifestPart = sampledPart(
             generators: {
                 [GeneratorType.SampleModes]: LoopMode.Loop,
                 [GeneratorType.ReleaseVolEnv]: timecents(0.8),
-                [GeneratorType.InitialAttenuation]: 330,
+                [GeneratorType.InitialAttenuation]: 345,
                 [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
             },
             modulators: [
@@ -126,7 +126,7 @@ export const TimpaniPart: ManifestPart = sampledPart(
         mediumGlobal: {
             generators: {
                 [GeneratorType.ReleaseVolEnv]: timecents(2),
-                [GeneratorType.InitialAttenuation]: 128,
+                [GeneratorType.InitialAttenuation]: 181,
                 [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
             },
             modulators: [
@@ -138,7 +138,7 @@ export const TimpaniPart: ManifestPart = sampledPart(
         smallGlobal: {
             generators: {
                 [GeneratorType.ReleaseVolEnv]: timecents(2),
-                [GeneratorType.InitialAttenuation]: 135,
+                [GeneratorType.InitialAttenuation]: 158,
                 [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
             },
             modulators: [

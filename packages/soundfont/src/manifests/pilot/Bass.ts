@@ -136,7 +136,7 @@ const mediumGlobal: ZoneSpecBase = {
 };
 
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...shared, [GeneratorType.InitialAttenuation]: 0 },
+    generators: { ...shared, [GeneratorType.InitialAttenuation]: 25 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1500),
         BassVelocityToPluck,

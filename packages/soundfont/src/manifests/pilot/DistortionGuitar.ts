@@ -63,7 +63,7 @@ const Doubled: Doubling = { cents: 6, pan: 60 };
 
 /** Medium: soft and normal takes carry the attack up to E4; the single-take zones above get a mild velocity filter. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 347 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 372 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(250),
@@ -73,7 +73,7 @@ const mediumGlobal: ZoneSpecBase = {
 
 /** Small: the normal take only; a distorted tone keeps its brightness at low velocity, so the filter acts less than on the clean guitar. */
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 337 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 347 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1200),
         ...velocityToAttenuation(300),

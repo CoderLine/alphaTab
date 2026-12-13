@@ -67,7 +67,7 @@ const Doubled: Doubling = { cents: 5, pan: 60 };
 
 /** Medium: the softer-driven soft takes and the normal takes carry the dynamics up to E4. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 386 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 376 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(350),

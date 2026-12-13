@@ -87,7 +87,7 @@ const envelope: GeneratorAmounts = {
 };
 
 const mediumGlobal = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 390 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 409 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(450),
@@ -123,8 +123,7 @@ export const StringsPart: ManifestPart = sampledPart(set, {
             zone: {
                 generators: {
                     [GeneratorType.AttackVolEnv]: 4800,
-                    [GeneratorType.ReleaseVolEnv]: timecents(SlowStringsRelease) - timecents(StringsRelease),
-                    [GeneratorType.InitialAttenuation]: -12
+                    [GeneratorType.ReleaseVolEnv]: timecents(SlowStringsRelease) - timecents(StringsRelease)
                 }
             }
         }

@@ -60,7 +60,7 @@ export const SynthStrings2: ManifestPart = {
             global: {
                 generators: {
                     [GeneratorType.SampleModes]: LoopMode.Loop,
-                    [GeneratorType.InitialAttenuation]: 312,
+                    [GeneratorType.InitialAttenuation]: 302,
                     [GeneratorType.AttackVolEnv]: timecents(0.09),
                     [GeneratorType.DecayVolEnv]: timecents(2.5),
                     [GeneratorType.SustainVolEnv]: 40,

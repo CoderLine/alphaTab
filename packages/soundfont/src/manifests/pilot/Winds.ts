@@ -109,7 +109,7 @@ export const FrenchHornPart: ManifestPart = sampledPart(
     {
         id: 'horn',
         name: 'French Horn',
-        ...globals({ ...windEnvelope(5, 20, 0.83), ...familySends('brass') }, {}, [239, 187]),
+        ...globals({ ...windEnvelope(5, 20, 0.83), ...familySends('brass') }, {}, [213, 171]),
         presets: [{ name: 'French Horn', program: 60 }],
         dataFile: hornData
     }
@@ -151,7 +151,7 @@ export const ClarinetPart: ManifestPart = sampledPart(
     {
         id: 'clarinet',
         name: 'Clarinet',
-        ...globals({ ...windEnvelope(5, 25, 0.45), ...familySends('reed') }, vibrato, [285, 263]),
+        ...globals({ ...windEnvelope(5, 25, 0.45), ...familySends('reed') }, vibrato, [263, 263]),
         presets: [{ name: 'Clarinet', program: 71 }],
         dataFile: clarinetData
     }
@@ -224,7 +224,7 @@ export const PiccoloPart: ManifestPart = sampledPart(
     {
         id: 'piccolo',
         name: 'Piccolo',
-        ...globals({ ...windEnvelope(8, 30, 0.49), ...familySends('pipe') }, vibrato, [239, 217]),
+        ...globals({ ...windEnvelope(8, 30, 0.49), ...familySends('pipe') }, vibrato, [220, 207]),
         presets: [{ name: 'Piccolo', program: 72 }],
         dataFile: piccoloData
     }
