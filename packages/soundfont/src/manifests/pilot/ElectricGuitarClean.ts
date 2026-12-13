@@ -3,7 +3,15 @@ import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTy
 import type { GeneratorAmounts, InstrumentSpec, ManifestPart, ZoneSpecBase } from 'src/manifest/Model';
 import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
 import { fsbsSet } from 'src/manifests/pilot/Fsbs';
-import { FullyOpenFilterFc, gmSends, timecents, velocityToAttenuation } from 'src/manifests/pilot/Shared';
+import {
+    type Doubling,
+    FullyOpenFilterFc,
+    familySends,
+    gmSends,
+    presetLayers,
+    timecents,
+    velocityToAttenuation
+} from 'src/manifests/pilot/Shared';
 
 /** Seconds of natural decay kept: 2.6 s at middle C, halving every 30 keys up; small keeps 60 %. */
 const KeptSecondsAt60 = 2.6;
@@ -37,7 +45,12 @@ const set = fsbsSet(
             starts: 128
         }),
         loopCrossfade: { seconds: 0.08, curve: 'auto' },
-        flattenLoop: true
+        flattenLoop: true,
+        eq: [
+            { kind: 'highpass', hz: 110 },
+            { kind: 'highpass', hz: 110 },
+            { kind: 'highShelf', hz: 5000, gainDb: 10 }
+        ]
     },
     zone => {
         zone.modulators = overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1200);
@@ -51,13 +64,16 @@ const envelope: GeneratorAmounts = {
     [GeneratorType.DecayVolEnv]: timecents(DecaySecondsAt60),
     [GeneratorType.KeynumToVolEnvDecay]: Math.round(1200 / DecayHalvingKeys),
     [GeneratorType.SustainVolEnv]: 1000,
-    [GeneratorType.ReleaseVolEnv]: timecents(0.3),
-    [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
+    [GeneratorType.ReleaseVolEnv]: timecents(0.4),
+    [GeneratorType.InitialFilterFc]: FullyOpenFilterFc,
+    ...familySends('cleanGuitar')
 };
+
+const Doubled: Doubling = { cents: 5, pan: 60 };
 
 /** Medium: soft and normal takes carry the timbre up to E4; the single-take zones above get a mild velocity filter. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 361 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 381 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(600),
@@ -67,7 +83,7 @@ const mediumGlobal: ZoneSpecBase = {
 
 /** Small: the normal take only, so velocity darkens soft notes. */
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 330 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 350 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -2000),
         ...velocityToAttenuation(700),
@@ -84,7 +100,8 @@ const instruments: Array<InstrumentSpec> = [
  * Electric Guitar (clean) (27) from the FreePats FSBS clean set (Fender, bridge pickup, amp and
  * effects, mono mix): medium 19 zones about every third semitone, soft and normal takes up to E4;
  * small 10 zones, normal take. The natural decay is kept for a key-dependent time, then a late-decay
- * loop continues under the volume envelope at the measured decay rate.
+ * loop continues under the volume envelope at the measured decay rate. Preparation cuts the lows and
+ * lifts the highs; the preset plays every note as a detuned, panned pair.
  */
 export const ElectricGuitarCleanPart: ManifestPart = {
     samples: set.samples,
@@ -94,7 +111,7 @@ export const ElectricGuitarCleanPart: ManifestPart = {
             name: 'Clean Guitar',
             bank: 0,
             program: 27,
-            zones: [{ instrument: 'eg-clean-medium' }, { instrument: 'eg-clean-small' }]
+            zones: [...presetLayers('eg-clean-medium', Doubled), ...presetLayers('eg-clean-small', Doubled)]
         }
     ],
     sources: { dataFile: join(import.meta.dirname, 'guitar-clean.data.json'), masters: set.masters }

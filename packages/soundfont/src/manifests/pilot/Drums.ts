@@ -239,8 +239,12 @@ interface DrumKey {
 
 const HiHatClass = 1;
 
-/** Reverb sends in 0.1 %. GeneralUser GS sends 35 % on its drums and 5.8 % on its kicks; ours carry the room of the overheads. */
-const KitReverbSend = 300;
+/**
+ * Reverb sends in 0.1 % as GeneralUser GS's: CC91 modulators of 35 % on the drums and 5.8 % on the
+ * kicks, plus a 3 % send generator on every key.
+ */
+const KitReverbSend = 350;
+const KitReverbGenerator = 30;
 const KickReverbSend = 58;
 
 /**
@@ -381,6 +385,7 @@ const sends = [
 ];
 
 const mediumGlobal: ZoneSpecBase = {
+    generators: { [GeneratorType.ReverbEffectsSend]: KitReverbGenerator },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(300),
@@ -388,6 +393,7 @@ const mediumGlobal: ZoneSpecBase = {
     ]
 };
 const smallGlobal: ZoneSpecBase = {
+    generators: { [GeneratorType.ReverbEffectsSend]: KitReverbGenerator },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1200),
         ...velocityToAttenuation(400),

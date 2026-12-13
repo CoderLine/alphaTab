@@ -1,0 +1,111 @@
+{
+    "sha256": {
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Piccolo/Sus/piccolo_C5_sustain1.wav": "d3069f1cf627d1cf9715ea5564e26e0988d321a6e7c5d4ffe8ff5345ff78c09f",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Piccolo/Sus/piccolo_C6_sustain1.wav": "72a4ef9adf0788a3accbf38bd5f1f850220c67c92146f998f2c2b91e30627f43",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Piccolo/Sus/piccolo_G4_sustain1.wav": "6bdc2e38e2b5982fa5a9a05dc7d8ad5d6a7e0617a1fe4f23df571400757a5a95",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Piccolo/Sus/piccolo_G5_sustain1.wav": "1d12025a1985e51c4223b21b03baa9dc3c4f6a344f0358bcdcfdecce41158cd5",
+        "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Piccolo/Sus/piccolo_G6_sustain1.wav": "a17900c99093951d62a1179f4cafbc14b19b8a8e9ff4375ff0b83e8f0cbebbf6"
+    },
+    "masters": {
+        "vsco-piccolo-small/C5.wav": {
+            "start": 0,
+            "loop": {
+                "start": 22792,
+                "end": 38317,
+                "error": 0.00266
+            },
+            "length": 38333,
+            "cents": -5.5
+        },
+        "vsco-piccolo-small/C6.wav": {
+            "start": 92,
+            "loop": {
+                "start": 25276,
+                "end": 39331,
+                "error": 0.00047
+            },
+            "length": 39347,
+            "cents": 7.1
+        },
+        "vsco-piccolo-small/G4.wav": {
+            "start": 152,
+            "loop": {
+                "start": 27235,
+                "end": 42917,
+                "error": 0.00488
+            },
+            "length": 42933,
+            "cents": 1.2
+        },
+        "vsco-piccolo-small/G5.wav": {
+            "start": 21,
+            "loop": {
+                "start": 22062,
+                "end": 39571,
+                "error": 0.01117
+            },
+            "length": 39587,
+            "cents": 6.8
+        },
+        "vsco-piccolo-small/G6.wav": {
+            "start": 13,
+            "loop": {
+                "start": 25521,
+                "end": 40105,
+                "error": 0.00059
+            },
+            "length": 40121,
+            "cents": -0.6
+        },
+        "vsco-piccolo/C5-sustain1.wav": {
+            "start": 0,
+            "loop": {
+                "start": 27667,
+                "end": 48687,
+                "error": 0.00204
+            },
+            "length": 48703,
+            "cents": -5
+        },
+        "vsco-piccolo/C6-sustain1.wav": {
+            "start": 92,
+            "loop": {
+                "start": 38912,
+                "end": 54763,
+                "error": 0.00047
+            },
+            "length": 54779,
+            "cents": 7.5
+        },
+        "vsco-piccolo/G4-sustain1.wav": {
+            "start": 152,
+            "loop": {
+                "start": 44377,
+                "end": 60586,
+                "error": 0.00311
+            },
+            "length": 60602,
+            "cents": -0.4
+        },
+        "vsco-piccolo/G5-sustain1.wav": {
+            "start": 21,
+            "loop": {
+                "start": 44531,
+                "end": 60275,
+                "error": 0.00189
+            },
+            "length": 60291,
+            "cents": 4.8
+        },
+        "vsco-piccolo/G6-sustain1.wav": {
+            "start": 13,
+            "loop": {
+                "start": 38910,
+                "end": 54398,
+                "error": 0.00047
+            },
+            "length": 54414,
+            "cents": -1.3
+        }
+    }
+}

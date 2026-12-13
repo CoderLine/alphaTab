@@ -1,6 +1,7 @@
 import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
 import { absoluteCents, timecents } from 'src/gen/KeySplits';
 import type { ManifestPart } from 'src/manifest/Model';
+import { familySends } from 'src/manifests/pilot/Shared';
 import { ensembleModulators, vocalEnsemble } from 'src/manifests/pilot/VocalEnsemble';
 
 /**
@@ -33,7 +34,8 @@ export const VoiceOohsPart: ManifestPart = vocalEnsemble({
         [GeneratorType.AttackVolEnv]: timecents(0.22),
         [GeneratorType.DecayVolEnv]: timecents(4),
         [GeneratorType.SustainVolEnv]: 20,
-        [GeneratorType.ReleaseVolEnv]: timecents(0.4),
+        [GeneratorType.ReleaseVolEnv]: timecents(1.2),
+        ...familySends('ensemble'),
         [GeneratorType.InitialFilterFc]: absoluteCents(2400),
         [GeneratorType.AttackModEnv]: -12000,
         [GeneratorType.DecayModEnv]: timecents(0.2),

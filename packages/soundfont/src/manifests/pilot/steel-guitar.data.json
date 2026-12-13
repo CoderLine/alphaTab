@@ -73,7 +73,7 @@
             },
             "length": 42284,
             "cents": 14,
-            "loopSlopeDb": -10.36
+            "loopSlopeDb": -10.78
         },
         "meta-steel-small/C5.wav": {
             "start": 657,
@@ -84,7 +84,7 @@
             },
             "length": 34840,
             "cents": -0.7,
-            "loopSlopeDb": -14.14
+            "loopSlopeDb": -15.75
         },
         "meta-steel-small/C6.wav": {
             "start": 1563,
@@ -95,7 +95,7 @@
             },
             "length": 25623,
             "cents": -6.3,
-            "loopSlopeDb": -34.18
+            "loopSlopeDb": -35.02
         },
         "meta-steel-small/D3.wav": {
             "start": 55,
@@ -117,7 +117,7 @@
             },
             "length": 73550,
             "cents": 3,
-            "loopSlopeDb": -6.94
+            "loopSlopeDb": -6.95
         },
         "meta-steel-small/Fs4.wav": {
             "start": 0,
@@ -128,7 +128,7 @@
             },
             "length": 39739,
             "cents": 5.9,
-            "loopSlopeDb": -18.7
+            "loopSlopeDb": -18.9
         },
         "meta-steel-small/Fs5.wav": {
             "start": 621,
@@ -139,7 +139,7 @@
             },
             "length": 23464,
             "cents": -3.1,
-            "loopSlopeDb": -15.62
+            "loopSlopeDb": -17.64
         },
         "meta-steel-small/G3.wav": {
             "start": 75,
@@ -150,7 +150,7 @@
             },
             "length": 50279,
             "cents": 3.5,
-            "loopSlopeDb": -11.23
+            "loopSlopeDb": -11.24
         },
         "meta-steel/A2-Vel01.wav": {
             "start": 475,
@@ -161,7 +161,7 @@
             },
             "length": 148296,
             "cents": 0,
-            "loopSlopeDb": -7.27
+            "loopSlopeDb": -7.26
         },
         "meta-steel/A2-Vel02.wav": {
             "start": 0,
@@ -194,7 +194,7 @@
             },
             "length": 52398,
             "cents": 1.1,
-            "loopSlopeDb": -11.45
+            "loopSlopeDb": -11.47
         },
         "meta-steel/A4-Vel02.wav": {
             "start": 436,
@@ -205,7 +205,7 @@
             },
             "length": 62998,
             "cents": 1.4,
-            "loopSlopeDb": -14.75
+            "loopSlopeDb": -15
         },
         "meta-steel/A4-Vel03.wav": {
             "start": 0,
@@ -216,7 +216,7 @@
             },
             "length": 84308,
             "cents": 2.8,
-            "loopSlopeDb": -11.85
+            "loopSlopeDb": -12.06
         },
         "meta-steel/A5-Vel01.wav": {
             "start": 962,
@@ -227,7 +227,7 @@
             },
             "length": 60977,
             "cents": 6.6,
-            "loopSlopeDb": -10.81
+            "loopSlopeDb": -11.06
         },
         "meta-steel/A5-Vel02.wav": {
             "start": 288,
@@ -238,7 +238,7 @@
             },
             "length": 46763,
             "cents": -0.7,
-            "loopSlopeDb": -20.81
+            "loopSlopeDb": -20.98
         },
         "meta-steel/A5-Vel03.wav": {
             "start": 0,
@@ -249,7 +249,7 @@
             },
             "length": 38346,
             "cents": -0.3,
-            "loopSlopeDb": -17.95
+            "loopSlopeDb": -18.07
         },
         "meta-steel/As3-Vel01.wav": {
             "start": 1133,
@@ -260,7 +260,7 @@
             },
             "length": 102984,
             "cents": 1.5,
-            "loopSlopeDb": -14.54
+            "loopSlopeDb": -14.51
         },
         "meta-steel/As3-Vel02.wav": {
             "start": 0,
@@ -271,7 +271,7 @@
             },
             "length": 98270,
             "cents": 3.5,
-            "loopSlopeDb": -6.93
+            "loopSlopeDb": -6.97
         },
         "meta-steel/As3-Vel03.wav": {
             "start": 20,
@@ -282,7 +282,7 @@
             },
             "length": 104458,
             "cents": 3.9,
-            "loopSlopeDb": -8.77
+            "loopSlopeDb": -8.84
         },
         "meta-steel/C3-Vel01.wav": {
             "start": 153,
@@ -326,7 +326,7 @@
             },
             "length": 59015,
             "cents": 8.6,
-            "loopSlopeDb": -6.74
+            "loopSlopeDb": -6.76
         },
         "meta-steel/C4-Vel02.wav": {
             "start": 0,
@@ -337,7 +337,7 @@
             },
             "length": 84016,
             "cents": 11.8,
-            "loopSlopeDb": -4.66
+            "loopSlopeDb": -4.71
         },
         "meta-steel/C4-Vel03.wav": {
             "start": 63,
@@ -348,7 +348,7 @@
             },
             "length": 95958,
             "cents": 11.7,
-            "loopSlopeDb": -4.84
+            "loopSlopeDb": -4.94
         },
         "meta-steel/C5-Vel01.wav": {
             "start": 343,
@@ -359,7 +359,7 @@
             },
             "length": 48417,
             "cents": -3,
-            "loopSlopeDb": -5.04
+            "loopSlopeDb": -5.11
         },
         "meta-steel/C5-Vel02.wav": {
             "start": 657,
@@ -370,7 +370,7 @@
             },
             "length": 49996,
             "cents": -2.1,
-            "loopSlopeDb": -4.9
+            "loopSlopeDb": -5.8
         },
         "meta-steel/C5-Vel03.wav": {
             "start": 0,
@@ -381,7 +381,7 @@
             },
             "length": 52191,
             "cents": 0.3,
-            "loopSlopeDb": -11.67
+            "loopSlopeDb": -12.41
         },
         "meta-steel/C6-Vel01.wav": {
             "start": 943,
@@ -392,7 +392,7 @@
             },
             "length": 59026,
             "cents": -11.6,
-            "loopSlopeDb": -13.62
+            "loopSlopeDb": -14.34
         },
         "meta-steel/C6-Vel02.wav": {
             "start": 1563,
@@ -403,7 +403,7 @@
             },
             "length": 57528,
             "cents": -6.4,
-            "loopSlopeDb": -31.64
+            "loopSlopeDb": -31.65
         },
         "meta-steel/C6-Vel03.wav": {
             "start": 927,
@@ -414,7 +414,7 @@
             },
             "length": 54406,
             "cents": -6,
-            "loopSlopeDb": -31.32
+            "loopSlopeDb": -31.52
         },
         "meta-steel/D3-Vel01.wav": {
             "start": 607,
@@ -447,7 +447,7 @@
             },
             "length": 130387,
             "cents": 0.7,
-            "loopSlopeDb": -4.86
+            "loopSlopeDb": -4.87
         },
         "meta-steel/Ds4-Vel01.wav": {
             "start": 1337,
@@ -469,7 +469,7 @@
             },
             "length": 91374,
             "cents": 2.7,
-            "loopSlopeDb": -3.16
+            "loopSlopeDb": -3.19
         },
         "meta-steel/Ds4-Vel03.wav": {
             "start": 0,
@@ -480,7 +480,7 @@
             },
             "length": 88886,
             "cents": 3.3,
-            "loopSlopeDb": -7.38
+            "loopSlopeDb": -7.44
         },
         "meta-steel/Ds5-Vel01.wav": {
             "start": 1273,
@@ -491,7 +491,7 @@
             },
             "length": 47913,
             "cents": -0.1,
-            "loopSlopeDb": -8.93
+            "loopSlopeDb": -11.64
         },
         "meta-steel/Ds5-Vel02.wav": {
             "start": 981,
@@ -502,7 +502,7 @@
             },
             "length": 73441,
             "cents": 2.3,
-            "loopSlopeDb": -14.89
+            "loopSlopeDb": -15.38
         },
         "meta-steel/Ds5-Vel03.wav": {
             "start": 109,
@@ -513,7 +513,7 @@
             },
             "length": 72079,
             "cents": 4.3,
-            "loopSlopeDb": -17.1
+            "loopSlopeDb": -18.15
         },
         "meta-steel/E2-Vel01.wav": {
             "start": 1144,
@@ -557,7 +557,7 @@
             },
             "length": 105825,
             "cents": -0.8,
-            "loopSlopeDb": -15.91
+            "loopSlopeDb": -15.88
         },
         "meta-steel/F3-Vel02.wav": {
             "start": 0,
@@ -568,7 +568,7 @@
             },
             "length": 103822,
             "cents": 0.5,
-            "loopSlopeDb": -9.1
+            "loopSlopeDb": -9.11
         },
         "meta-steel/F3-Vel03.wav": {
             "start": 770,
@@ -590,7 +590,7 @@
             },
             "length": 86907,
             "cents": 4.5,
-            "loopSlopeDb": -10.55
+            "loopSlopeDb": -10.57
         },
         "meta-steel/Fs4-Vel02.wav": {
             "start": 0,
@@ -601,7 +601,7 @@
             },
             "length": 76413,
             "cents": 5.4,
-            "loopSlopeDb": -11.91
+            "loopSlopeDb": -12.04
         },
         "meta-steel/Fs4-Vel03.wav": {
             "start": 0,
@@ -612,7 +612,7 @@
             },
             "length": 76558,
             "cents": 6.8,
-            "loopSlopeDb": -12.96
+            "loopSlopeDb": -13.32
         },
         "meta-steel/Fs5-Vel01.wav": {
             "start": 554,
@@ -623,7 +623,7 @@
             },
             "length": 64310,
             "cents": -5.7,
-            "loopSlopeDb": -10.44
+            "loopSlopeDb": -10.7
         },
         "meta-steel/Fs5-Vel02.wav": {
             "start": 621,
@@ -634,7 +634,7 @@
             },
             "length": 61492,
             "cents": -3.4,
-            "loopSlopeDb": -18.1
+            "loopSlopeDb": -18.38
         },
         "meta-steel/Fs5-Vel03.wav": {
             "start": 0,
@@ -645,7 +645,7 @@
             },
             "length": 59967,
             "cents": -3.2,
-            "loopSlopeDb": -12.88
+            "loopSlopeDb": -18.29
         },
         "meta-steel/G2-Vel01.wav": {
             "start": 1902,
@@ -656,7 +656,7 @@
             },
             "length": 154563,
             "cents": 6.7,
-            "loopSlopeDb": -7.25
+            "loopSlopeDb": -7.24
         },
         "meta-steel/G2-Vel02.wav": {
             "start": 228,
@@ -667,7 +667,7 @@
             },
             "length": 153315,
             "cents": 8,
-            "loopSlopeDb": -5.13
+            "loopSlopeDb": -5.12
         },
         "meta-steel/G2-Vel03.wav": {
             "start": 60,
@@ -689,7 +689,7 @@
             },
             "length": 113373,
             "cents": 1.3,
-            "loopSlopeDb": -2.58
+            "loopSlopeDb": -2.59
         },
         "meta-steel/G3-Vel02.wav": {
             "start": 75,
@@ -700,7 +700,7 @@
             },
             "length": 117199,
             "cents": 2.3,
-            "loopSlopeDb": -4.49
+            "loopSlopeDb": -4.54
         },
         "meta-steel/G3-Vel03.wav": {
             "start": 31,
@@ -711,7 +711,7 @@
             },
             "length": 116835,
             "cents": 2.4,
-            "loopSlopeDb": -6.55
+            "loopSlopeDb": -6.7
         }
     }
 }

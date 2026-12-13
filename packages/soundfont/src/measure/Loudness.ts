@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PercussionBank } from 'src/manifest/Tiers';
 import { ReferenceOffsetDb } from 'src/measure/Calibrate';
 import type { AlphaSynthEngine } from 'src/measure/Engine';
-import { drumPhrase, melodicPhrase, wavFloat32 } from 'src/measure/Phrase';
+import { drumPhrase, melodicPhrase, type Phrase, registerPhrase, wavFloat32 } from 'src/measure/Phrase';
 
 export interface LoudnessEntry {
     kind: 'program' | 'drum';
@@ -91,24 +91,35 @@ function loadReference(path: string | null): Map<string, number> {
     return map;
 }
 
+/** Which phrase a melodic program is measured with: the A1 C3–C5 phrase or its register phrase. */
+export type PhraseMethod = 'a1' | 'register';
+
+/** The phrase `kind`/`n` is measured with under `method`; drum keys use the A1 drum phrase under both. */
+export function loudnessPhrase(method: PhraseMethod, kind: 'program' | 'drum', n: number): Phrase {
+    if (kind === 'drum') {
+        return drumPhrase(n);
+    }
+    return method === 'register' ? registerPhrase(n) : melodicPhrase();
+}
+
 /**
- * Measures the A1 phrase per melodic program of bank 0 and per drum key of kit 128:0 present in the
- * engine's bank, at most four ffmpeg processes at a time. Deltas refer to the reference minus `offsetDb`.
+ * Measures the phrase of `method` per melodic program of bank 0 and per drum key of kit 128:0 present
+ * in the engine's bank, at most four ffmpeg processes at a time; `only` limits it to `kind:n` keys.
+ * Entries carry no reference.
  */
-export async function measureLoudness(
+export async function measurePhrases(
     engine: AlphaSynthEngine,
     effects: boolean,
-    referencePath: string | null,
-    offsetDb: number = ReferenceOffsetDb
+    method: PhraseMethod,
+    only?: ReadonlySet<string>
 ): Promise<Array<LoudnessEntry>> {
-    const reference = loadReference(referencePath);
-    const jobs: Array<{ kind: 'program' | 'drum'; n: number; bank: number; program: number; key: number }> = [];
+    const jobs: Array<{ kind: 'program' | 'drum'; n: number; bank: number; program: number }> = [];
     for (const p of engine.presets) {
         if (p.bank === 0) {
-            jobs.push({ kind: 'program', n: p.program, bank: 0, program: p.program, key: -1 });
+            jobs.push({ kind: 'program', n: p.program, bank: 0, program: p.program });
         } else if (p.bank === PercussionBank && p.program === 0) {
             for (let key = DrumKeys[0]; key <= DrumKeys[1]; key++) {
-                jobs.push({ kind: 'drum', n: key, bank: PercussionBank, program: 0, key });
+                jobs.push({ kind: 'drum', n: key, bank: PercussionBank, program: 0 });
             }
         }
     }
@@ -117,8 +128,10 @@ export async function measureLoudness(
     const results: Array<LoudnessEntry> = [];
     const inflight = new Set<Promise<void>>();
     for (const j of jobs) {
-        const phrase = j.kind === 'program' ? melodicPhrase() : drumPhrase(j.key);
-        const r = engine.render(j.bank, j.program, phrase, effects);
+        if (only !== undefined && !only.has(`${j.kind}:${j.n}`)) {
+            continue;
+        }
+        const r = engine.render(j.bank, j.program, loudnessPhrase(method, j.kind, j.n), effects);
         const entry: LoudnessEntry = {
             kind: j.kind,
             n: j.n,
@@ -131,11 +144,6 @@ export async function measureLoudness(
             .then(m => {
                 entry.lufs = m.lufs;
                 entry.truePeak = m.truePeak;
-                const ref = reference.get(`${j.kind}:${j.n}`);
-                if (ref !== undefined && Number.isFinite(m.lufs)) {
-                    entry.referenceLufs = ref;
-                    entry.deltaLu = Number((m.lufs - ref + offsetDb).toFixed(2));
-                }
             })
             .finally(() => inflight.delete(p));
         inflight.add(p);
@@ -144,5 +152,47 @@ export async function measureLoudness(
         }
     }
     await Promise.all(inflight);
+    return results;
+}
+
+function withReference(entries: Array<LoudnessEntry>, reference: Map<string, number>, offsetDb: number): void {
+    for (const e of entries) {
+        const ref = reference.get(`${e.kind}:${e.n}`);
+        if (ref !== undefined && Number.isFinite(ref) && Number.isFinite(e.lufs)) {
+            e.referenceLufs = ref;
+            e.deltaLu = Number((e.lufs - ref + offsetDb).toFixed(2));
+        }
+    }
+}
+
+/**
+ * Measures the A1 phrase per melodic program of bank 0 and per drum key of kit 128:0 present in the
+ * engine's bank. Deltas refer to the reference file's loudness minus `offsetDb`.
+ */
+export async function measureLoudness(
+    engine: AlphaSynthEngine,
+    effects: boolean,
+    referencePath: string | null,
+    offsetDb: number = ReferenceOffsetDb
+): Promise<Array<LoudnessEntry>> {
+    const results = await measurePhrases(engine, effects, 'a1');
+    withReference(results, loadReference(referencePath), offsetDb);
+    return results;
+}
+
+/**
+ * Measures `engine`'s bank with the register phrases and the reference bank with the same phrases,
+ * for the programs and drum keys of `engine`'s bank. Deltas refer to the reference minus `offsetDb`.
+ */
+export async function measureAgainstBank(
+    engine: AlphaSynthEngine,
+    reference: AlphaSynthEngine,
+    effects: boolean,
+    offsetDb: number = ReferenceOffsetDb
+): Promise<Array<LoudnessEntry>> {
+    const results = await measurePhrases(engine, effects, 'register');
+    const wanted = new Set(results.map(r => `${r.kind}:${r.n}`));
+    const ref = await measurePhrases(reference, effects, 'register', wanted);
+    withReference(results, new Map(ref.map(r => [`${r.kind}:${r.n}`, r.lufs])), offsetDb);
     return results;
 }

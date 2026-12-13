@@ -3,7 +3,15 @@ import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTy
 import type { GeneratorAmounts, InstrumentSpec, ManifestPart, ZoneSpecBase } from 'src/manifest/Model';
 import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
 import { fsbsSet } from 'src/manifests/pilot/Fsbs';
-import { FullyOpenFilterFc, gmSends, timecents, velocityToAttenuation } from 'src/manifests/pilot/Shared';
+import {
+    type Doubling,
+    FullyOpenFilterFc,
+    familySends,
+    gmSends,
+    presetLayers,
+    timecents,
+    velocityToAttenuation
+} from 'src/manifests/pilot/Shared';
 
 const DataFile = join(import.meta.dirname, 'guitar-overdrive.data.json');
 
@@ -32,7 +40,12 @@ const set = fsbsSet(
         }),
         loopCrossfade: { seconds: 0.08, curve: 'auto' },
         flattenLoop: true,
-        drive: soft => ({ gainDb: soft ? 5 : 12, bias: 0.15 })
+        drive: soft => ({ gainDb: soft ? 5 : 12, bias: 0.15 }),
+        eq: [
+            { kind: 'highpass', hz: 100 },
+            { kind: 'highpass', hz: 100 },
+            { kind: 'peak', hz: 250, q: 1, gainDb: -2 }
+        ]
     },
     zone => {
         zone.modulators = overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -900);
@@ -45,13 +58,16 @@ const envelope: GeneratorAmounts = {
     [GeneratorType.HoldVolEnv]: timecents(2),
     [GeneratorType.DecayVolEnv]: timecents(20),
     [GeneratorType.SustainVolEnv]: 1000,
-    [GeneratorType.ReleaseVolEnv]: timecents(0.25),
-    [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
+    [GeneratorType.ReleaseVolEnv]: timecents(0.35),
+    [GeneratorType.InitialFilterFc]: FullyOpenFilterFc,
+    ...familySends('drivenGuitar')
 };
+
+const Doubled: Doubling = { cents: 5, pan: 60 };
 
 /** Medium: the softer-driven soft takes and the normal takes carry the dynamics up to E4. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 333 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 386 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(350),
@@ -60,7 +76,7 @@ const mediumGlobal: ZoneSpecBase = {
 };
 
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 326 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 379 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1500),
         ...velocityToAttenuation(450),
@@ -76,8 +92,9 @@ const instruments: Array<InstrumentSpec> = [
 /**
  * Overdriven Guitar (29) from the FreePats FSBS direct set (Fender, bridge pickup, unprocessed DI),
  * re-amped in preparation by `MasterSpec.drive`: a mild asymmetric soft clip and a speaker cabinet,
- * soft takes driven 7 dB less than normal ones. Medium 19 zones about every third semitone, soft and
- * normal takes up to E4; small 10 zones, normal take.
+ * soft takes driven 7 dB less than normal ones, then high-passed. Medium 19 zones about every third
+ * semitone, soft and normal takes up to E4; small 10 zones, normal take. The preset plays every note
+ * as a detuned, panned pair.
  */
 export const OverdrivenGuitarPart: ManifestPart = {
     samples: set.samples,
@@ -87,7 +104,7 @@ export const OverdrivenGuitarPart: ManifestPart = {
             name: 'Overdriven Guitar',
             bank: 0,
             program: 29,
-            zones: [{ instrument: 'eg-od-medium' }, { instrument: 'eg-od-small' }]
+            zones: [...presetLayers('eg-od-medium', Doubled), ...presetLayers('eg-od-small', Doubled)]
         }
     ],
     sources: { dataFile: DataFile, masters: set.masters }

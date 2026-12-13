@@ -7,8 +7,15 @@ import type {
     SampleOutputOptions,
     ZoneSpecBase
 } from 'src/manifest/Model';
-import { fineTuneFor, loopEnvelope, partData, splitKeyboard } from 'src/manifests/pilot/Shared';
-import type { AnalysisSpec, LoopCrossfade, MasterSpec } from 'src/sources/Model';
+import {
+    type Doubling,
+    fineTuneFor,
+    loopEnvelope,
+    partData,
+    presetLayers,
+    splitKeyboard
+} from 'src/manifests/pilot/Shared';
+import type { AnalysisSpec, EqBand, LoopCrossfade, MasterSpec } from 'src/sources/Model';
 
 /** One sampled note of a multisampled source. */
 export interface SampledRoot {
@@ -52,6 +59,8 @@ export interface SampledSetSpec {
         layers: ReadonlyArray<SampledLayer>;
         /** Downmix stereo sources (default: keep their channels). */
         mono?: boolean;
+        /** `InstrumentZoneSpec.stereoWidth` of the stereo zones. */
+        stereoWidth?: number;
         /**
          * Normalises every take on its own instead of all layers of a root together, for sources whose
          * recorded dynamics vary between roots; the level then follows velocity through the modulators only.
@@ -76,6 +85,8 @@ export interface SampledSetSpec {
     tune?: boolean;
     fadeOutSeconds?: number;
     gainDb?: number;
+    /** Preparation equaliser of every master (`MasterSpec.eq`). */
+    eq?: Array<EqBand>;
 }
 
 export interface SampledSet {
@@ -131,6 +142,7 @@ export function sampledSet(spec: SampledSetSpec): SampledSet {
             },
             loopCrossfade: spec.loopCrossfade,
             flattenLoop: spec.loop !== undefined && spec.flattenLoop === true ? true : undefined,
+            eq: spec.eq,
             analysis
         });
         const stored = data.masters[file];
@@ -158,7 +170,12 @@ export function sampledSet(spec: SampledSetSpec): SampledSet {
     const mediumZones: Array<InstrumentZoneSpec> = [];
     spec.roots.forEach((root, i) => {
         for (const layer of spec.medium.layers) {
-            mediumZones.push({ keyRange: ranges[i], velRange: layer.vel, ...add(root, layer.take, false) });
+            mediumZones.push({
+                keyRange: ranges[i],
+                velRange: layer.vel,
+                stereoWidth: spec.medium.stereoWidth,
+                ...add(root, layer.take, false)
+            });
         }
     });
     const smallZones = smallRoots.map((root, i) => ({ keyRange: smallRanges[i], ...add(root, spec.small.take, true) }));
@@ -173,8 +190,8 @@ export interface SampledPartSpec {
     name: string;
     mediumGlobal: ZoneSpecBase;
     smallGlobal: ZoneSpecBase;
-    /** Presets playing both instruments; extra fields of a preset's zone apply to both of its zones. */
-    presets: Array<{ name: string; program: number; zone?: ZoneSpecBase }>;
+    /** Presets playing both instruments; extra fields of a preset's zone apply to all of its zones. */
+    presets: Array<{ name: string; program: number; zone?: ZoneSpecBase; doubling?: Doubling }>;
     dataFile: string;
 }
 
@@ -192,10 +209,7 @@ export function sampledPart(set: SampledSet, spec: SampledPartSpec): ManifestPar
             name: p.name,
             bank: 0,
             program: p.program,
-            zones: [
-                { ...p.zone, instrument: medium },
-                { ...p.zone, instrument: small }
-            ]
+            zones: [...presetLayers(medium, p.doubling, p.zone), ...presetLayers(small, p.doubling, p.zone)]
         })),
         sources: { dataFile: spec.dataFile, masters: set.masters }
     };

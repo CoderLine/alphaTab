@@ -29,6 +29,10 @@ export interface Sf2Info {
     comment: string;
     /** `ISFT`. */
     software: string;
+    /** `IENG`, written when set. */
+    engineers?: string;
+    /** `ICRD`, written when set. */
+    creationDate?: string;
 }
 
 export interface Sf2Image {
@@ -136,6 +140,12 @@ export function writeSf2(image: Sf2Image): Uint8Array {
         });
         zstr(sink, 'isng', image.info.engine, 256);
         zstr(sink, 'INAM', image.info.name, 256);
+        if (image.info.creationDate !== undefined) {
+            zstr(sink, 'ICRD', image.info.creationDate, 256);
+        }
+        if (image.info.engineers !== undefined) {
+            zstr(sink, 'IENG', image.info.engineers, 256);
+        }
         zstr(sink, 'ICOP', image.info.copyright, 256);
         zstr(sink, 'ICMT', image.info.comment, 65536);
         zstr(sink, 'ISFT', image.info.software, 256);

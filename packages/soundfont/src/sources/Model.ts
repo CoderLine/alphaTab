@@ -86,6 +86,8 @@ export interface MasterSpec {
     compress?: CompressSpec;
     /** Re-amps the derived master (see `driveAmp`); applied after the fades, before the searches. */
     drive?: DriveSpec;
+    /** Filters the derived master with these bands in order (see `equalize`); applied after `drive`, before the searches. */
+    eq?: Array<EqBand>;
     analysis?: AnalysisSpec;
     /**
      * Makes the stored loop and the crossfade source before it level-stationary (`flattenLoop` from
@@ -138,13 +140,26 @@ export interface CompressSpec {
  * A mild overdrive and a speaker cabinet for a direct (DI) recording: a fixed pre-emphasis (high-pass
  * 100 Hz, +6 dB at 750 Hz), a soft clipper `tanh(g·x + bias) − tanh(bias)` at 4× the sample rate and
  * a fixed cabinet response (low resonance at 110 Hz, dip at 400 Hz, presence at 2.2 kHz, high-pass
- * 80 Hz, 24 dB/octave low-pass at 5 kHz). The output level is left to `normalize`.
+ * 80 Hz, 12 dB/octave low-pass at 7.5 kHz). The output level is left to `normalize`.
  */
 export interface DriveSpec {
     /** `g` in dB: gain into the clipper relative to the derived master (a full-scale sine at 0 dB just reaches the knee). */
     gainDb: number;
     /** Offset before the clipper; a positive value clips the positive half-wave earlier, adding even harmonics. Default 0. */
     bias?: number;
+}
+
+/**
+ * One band of a preparation equaliser, an RBJ biquad: `highpass` and `lowpass` at `hz` with quality
+ * `q`, `peak` centred on `hz`, and shelves with slope 1 whose midpoint (half the gain) is at `hz`.
+ */
+export interface EqBand {
+    kind: 'highpass' | 'lowpass' | 'peak' | 'lowShelf' | 'highShelf';
+    hz: number;
+    /** Default √½, which gives the shelves slope 1. */
+    q?: number;
+    /** Gain of `peak` and the shelves. Default 0. */
+    gainDb?: number;
 }
 
 /** Frames a loop-trimmed master keeps after the loop end, faded out. */

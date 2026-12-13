@@ -156,6 +156,69 @@ function medianKey(keys: Array<number>): number {
     return keys.length > 0 ? keys[Math.floor(keys.length / 2)] : 60;
 }
 
+/** The densest `windowSeconds` of `song`, shortened to the song's end. */
+export function analysisWindow(
+    song: AnalyzedSong,
+    windowSeconds: number
+): { start: number; seconds: number; meanParts: number } {
+    const w = densestWindow(song, windowSeconds);
+    return { ...w, seconds: Math.min(windowSeconds, song.durationSeconds - w.start) };
+}
+
+/** Loudness of one part in a song's densest window. */
+export interface PartLevel {
+    part: string;
+    /** Program most of the part's notes play with; `-1` for percussion. */
+    program: number;
+    keys: Array<number>;
+    /** Solo loudness, LUFS. */
+    lufs: number;
+    /** Solo loudness relative to the full mix, LU. */
+    shareLu: number;
+}
+
+export interface SongLevels {
+    song: string;
+    mixLufs: number;
+    /** Parts that sound in the window (solo loudness above −70 LUFS). */
+    parts: Array<PartLevel>;
+}
+
+/**
+ * Loudness of the full mix and of every part solo in the densest window of each song, rendered as
+ * the player does (GS reverb Hall 2 + chorus 1, no normalization), as {@link analyzeSongs} measures
+ * `shareLu`.
+ */
+export async function songPartLevels(
+    engine: AlphaSynthEngine,
+    songs: Array<AnalyzedSong>,
+    windowSeconds: number = 60,
+    prerollSeconds: number = 3
+): Promise<Array<SongLevels>> {
+    const result: Array<SongLevels> = [];
+    for (const song of songs) {
+        const w = analysisWindow(song, windowSeconds);
+        const mix = engine.renderWindow(song.file, w.start, w.seconds, prerollSeconds, true);
+        const mixLufs = (await ebur128(wavFloat32(mix.samples, engine.sampleRate))).lufs;
+        const parts: Array<PartLevel> = [];
+        for (const part of song.parts) {
+            const solo = engine.renderWindow(
+                soloFile(song.file, part.channels),
+                w.start,
+                w.seconds,
+                prerollSeconds,
+                true
+            );
+            const lufs = (await ebur128(wavFloat32(solo.samples, engine.sampleRate))).lufs;
+            if (lufs > -70) {
+                parts.push({ part: part.name, program: part.program, keys: part.keys, lufs, shareLu: lufs - mixLufs });
+            }
+        }
+        result.push({ song: song.name, mixLufs, parts });
+    }
+    return result;
+}
+
 /**
  * Renders the densest window of every song with every bank (GS reverb Hall 2 + chorus 1, no
  * normalization): the full mix and each part solo (other parts' notes removed, timing unchanged),
@@ -168,10 +231,7 @@ export async function analyzeSongs(options: AnalysisOptions): Promise<AnalysisRe
     const windowSeconds = options.windowSeconds ?? 60;
     const preroll = options.prerollSeconds ?? 3;
     const log = options.progress ?? ((): void => {});
-    const windows = options.songs.map(s => {
-        const w = densestWindow(s, windowSeconds);
-        return { ...w, seconds: Math.min(windowSeconds, s.durationSeconds - w.start) };
-    });
+    const windows = options.songs.map(s => analysisWindow(s, windowSeconds));
     const songs: Array<SongAnalysis> = options.songs.map((s, i) => ({
         song: s.name,
         windowStart: windows[i].start,

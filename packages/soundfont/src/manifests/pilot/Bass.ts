@@ -9,14 +9,11 @@ import type {
     ManifestPart,
     ZoneSpecBase
 } from 'src/manifest/Model';
+import { DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
 import {
-    cancelDefaultModulator,
-    DefaultModulator,
-    GeneralController,
-    type ModulatorSpec,
-    overrideDefaultModulator
-} from 'src/manifest/Modulators';
-import {
+    bassFilter,
+    BassVelocityToPluck,
+    familySends,
     fineTuneFor,
     gmSends,
     loopEnvelope,
@@ -58,7 +55,11 @@ const MediumLayers: ReadonlyArray<{ layer: string; vel: KeyRange }> = [
     { layer: 'ff', vel: [106, 127] }
 ];
 const SmallLayer = 'f';
-const KeptSeconds = 2.5;
+/** The recorded decay falls about 10 dB in the first 0.3 s; a loop from 0.2 s holds the body before that. */
+const KeptSeconds = 0.5;
+const LoopFrom = 0.2;
+/** Decay under the loop: 3 dB/s, about GeneralUser GS's rate in the bass register. */
+const SustainDecaySeconds = 100 / 3;
 
 const data = partData(DataFile);
 const ranges = splitKeyboard(Notes.map(n => noteKey(n, NameC4Key)));
@@ -83,7 +84,7 @@ function addMaster(note: string, layer: string, small: boolean): InstrumentZoneS
         flattenLoop: true,
         loopCrossfade: { seconds: 0.05, curve: 'auto' },
         analysis: {
-            loop: { from: 1.3, to: KeptSeconds - 0.02, minSeconds: 0.1, maxSeconds: 0.35, trim: true },
+            loop: { from: LoopFrom, to: KeptSeconds - 0.02, minSeconds: 0.1, maxSeconds: 0.3, trim: true },
             pitchHz: 440 * 2 ** ((key - 69) / 12)
         }
     });
@@ -98,7 +99,11 @@ function addMaster(note: string, layer: string, small: boolean): InstrumentZoneS
         fineTune: fineTuneFor(analysis),
         loop: analysis?.loop ? { start: analysis.loop.start, end: analysis.loop.end } : undefined
     });
-    return { sample: id, generators: loopEnvelope(analysis, MasterRate, 0.05) };
+    const envelope = loopEnvelope(analysis, MasterRate, 0.05);
+    if (envelope[GeneratorType.DecayVolEnv] !== undefined) {
+        envelope[GeneratorType.DecayVolEnv] = timecents(SustainDecaySeconds);
+    }
+    return { sample: id, generators: envelope };
 }
 
 Notes.forEach((note, i) => {
@@ -111,41 +116,30 @@ smallNotes.forEach((note, i) => {
 });
 
 const shared: GeneratorAmounts = {
+    ...bassFilter(500, 0.15),
     [GeneratorType.SampleModes]: LoopMode.Loop,
-    [GeneratorType.HoldVolEnv]: timecents(2),
-    [GeneratorType.DecayVolEnv]: timecents(10),
+    [GeneratorType.HoldVolEnv]: timecents(KeptSeconds),
+    [GeneratorType.DecayVolEnv]: timecents(SustainDecaySeconds),
     [GeneratorType.SustainVolEnv]: 1000,
-    [GeneratorType.ReleaseVolEnv]: timecents(0.2),
-    [GeneratorType.InitialFilterFc]: 10800,
-    [GeneratorType.ModEnvToFilterFc]: 1800,
-    [GeneratorType.AttackModEnv]: -12000,
-    [GeneratorType.DecayModEnv]: timecents(0.5),
-    [GeneratorType.SustainModEnv]: 1000,
-    [GeneratorType.ReleaseModEnv]: timecents(0.2)
-};
-
-/** Harder plucks open the filter envelope further. */
-const velocityToModEnvFc: ModulatorSpec = {
-    source: { index: GeneralController.NoteOnVelocity },
-    destination: GeneratorType.ModEnvToFilterFc,
-    amount: 1200
+    [GeneratorType.ReleaseVolEnv]: timecents(0.4),
+    ...familySends('bass')
 };
 
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...shared, [GeneratorType.InitialAttenuation]: 140 },
+    generators: { ...shared, [GeneratorType.InitialAttenuation]: 0 },
     modulators: [
-        ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
-        velocityToModEnvFc,
+        ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -900),
+        BassVelocityToPluck,
         ...velocityToAttenuation(400),
         ...gmSends()
     ]
 };
 
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...shared, [GeneratorType.InitialAttenuation]: 150 },
+    generators: { ...shared, [GeneratorType.InitialAttenuation]: 0 },
     modulators: [
-        ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1800),
-        velocityToModEnvFc,
+        ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1500),
+        BassVelocityToPluck,
         ...velocityToAttenuation(700),
         ...gmSends()
     ]
@@ -158,8 +152,9 @@ const instruments: Array<InstrumentSpec> = [
 
 /**
  * Electric Bass (finger) (33) from Karoryfer Growlybass (Squier Jazz Bass, DI): medium 13 zones in
- * minor thirds with three velocity layers, small 7 zones with one layer normalised per note. 2.5 s of natural decay, then
- * a loop in the late decay under the volume envelope; a velocity-scaled filter envelope adds the pluck.
+ * minor thirds with three velocity layers, small 7 zones with one layer normalised per note. The
+ * attack and first decay of the recording, then a loop on the body that decays slowly under the
+ * volume envelope. Low-passed like GeneralUser GS's basses (`bassFilter`).
  */
 export const BassPart: ManifestPart = {
     samples,

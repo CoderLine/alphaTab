@@ -12,8 +12,10 @@ import type {
 import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
 import {
     FullyOpenFilterFc,
+    familySends,
     gmSends,
     loopEnvelope,
+    NarrowStereoWidth,
     noteKey,
     partData,
     splitKeyboard,
@@ -99,7 +101,11 @@ function addMaster(note: string, layer: number, small: boolean): InstrumentZoneS
         rootKey: key,
         loop: loop ? { start: loop.start, end: loop.end } : undefined
     });
-    return { sample: id, generators: loopEnvelope(data.masters[file], MasterRate, 0.1) };
+    const zone: InstrumentZoneSpec = { sample: id, generators: loopEnvelope(data.masters[file], MasterRate, 0.1) };
+    if (!small) {
+        zone.stereoWidth = NarrowStereoWidth;
+    }
+    return zone;
 }
 
 Notes.forEach((note, i) => {
@@ -119,12 +125,13 @@ const envelope: GeneratorAmounts = {
     [GeneratorType.DecayVolEnv]: timecents(14),
     [GeneratorType.KeynumToVolEnvDecay]: keyScale,
     [GeneratorType.SustainVolEnv]: 1000,
-    [GeneratorType.ReleaseVolEnv]: timecents(0.5)
+    [GeneratorType.ReleaseVolEnv]: timecents(0.7),
+    ...familySends('piano')
 };
 
 /** Medium: three recorded layers carry the timbre, so velocity only scales the level. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 341 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 311 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(480),
@@ -136,7 +143,7 @@ const mediumGlobal: ZoneSpecBase = {
 const smallGlobal: ZoneSpecBase = {
     generators: {
         ...envelope,
-        [GeneratorType.InitialAttenuation]: 280,
+        [GeneratorType.InitialAttenuation]: 313,
         [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
     },
     modulators: [
@@ -152,7 +159,8 @@ const instruments: Array<InstrumentSpec> = [
 ];
 
 /**
- * Acoustic Grand Piano (0) from the Salamander Grand Piano (Yamaha C5): medium stereo, 30 zones in
+ * Acoustic Grand Piano (0) from the Salamander Grand Piano (Yamaha C5): medium stereo (narrowed to
+ * `NarrowStereoWidth`), 30 zones in
  * minor thirds, three velocity layers; small mono, 15 zones, one layer with its own masters (mono mix,
  * normalised per note). The natural decay is kept for a key-dependent time, then a level-flattened
  * loop in the late decay continues under a volume envelope that decays at the loop's measured rate.
