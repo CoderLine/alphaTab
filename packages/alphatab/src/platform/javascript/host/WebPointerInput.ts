@@ -1,7 +1,7 @@
-import type { AlphaTabSurface } from '@coderline/alphatab/platform/hosted/AlphaTabSurface';
+import type { SurfaceConnection } from '@coderline/alphatab/platform/hosted/SurfaceConnection';
 
 /**
- * Forwards the left-button mouse gestures on the `.at-surface` element to an {@link AlphaTabSurface}, at positions
+ * Forwards the left-button mouse gestures on the `.at-surface` element to a {@link SurfaceConnection}, at positions
  * relative to the surface element (CSS pixels) and with the `MouseEvent` as native event.
  * @remarks
  * A left press on the element starts a gesture; while it lasts, move and release events are taken from the whole
@@ -13,26 +13,30 @@ import type { AlphaTabSurface } from '@coderline/alphatab/platform/hosted/AlphaT
  */
 export class WebPointerInput {
     private readonly _element: HTMLElement;
-    private _surface: AlphaTabSurface | null = null;
+    private readonly _connection: SurfaceConnection;
+    private _isAttached: boolean = false;
     private _pressDocument: Document | null = null;
 
-    public constructor(element: HTMLElement) {
+    public constructor(element: HTMLElement, connection: SurfaceConnection) {
         this._element = element;
+        this._connection = connection;
     }
 
-    public attach(surface: AlphaTabSurface): void {
-        this.detach();
-        this._surface = surface;
+    public attach(): void {
+        if (this._isAttached) {
+            return;
+        }
+        this._isAttached = true;
         this._element.addEventListener('mousedown', this._onMouseDown, true);
     }
 
     public detach(): void {
-        if (this._surface === null) {
+        if (!this._isAttached) {
             return;
         }
+        this._isAttached = false;
         this._endPress();
         this._element.removeEventListener('mousedown', this._onMouseDown, true);
-        this._surface = null;
     }
 
     private readonly _onMouseDown = (e: MouseEvent) => {
@@ -40,29 +44,26 @@ export class WebPointerInput {
             return;
         }
         this._beginPress();
-        if (this._surface!.pointerDown(this._x(e), this._y(e), e)) {
+        if (this._connection.pointerDown(this._x(e), this._y(e), e)) {
             e.preventDefault();
         }
     };
 
     private readonly _onPressMouseMove = (e: MouseEvent) => {
         if ((e.buttons & 1) === 0) {
-            this._endPress();
             this._release(e);
             return;
         }
-        this._surface!.pointerMove(this._x(e), this._y(e), e);
+        this._connection.pointerMove(this._x(e), this._y(e), e);
     };
 
     private readonly _onPressMouseUp = (e: MouseEvent) => {
-        if (e.button === 0) {
-            this._endPress();
-        }
         this._release(e);
     };
 
     private _release(e: MouseEvent): void {
-        if (this._surface!.pointerUp(this._x(e), this._y(e), e)) {
+        this._endPress();
+        if (this._connection.pointerUp(this._x(e), this._y(e), e)) {
             e.preventDefault();
         }
     }

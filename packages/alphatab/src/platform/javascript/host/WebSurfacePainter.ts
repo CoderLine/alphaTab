@@ -1,23 +1,19 @@
-import {
-    type IRenderSurfaceHighlightListener,
-    RenderSurfaceChange,
-    type RenderSurfaceModel
-} from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
+import { RenderSurfaceChange, type RenderSurfaceModel } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 
 /**
  * Paints a {@link RenderSurfaceModel} into the `.at-surface` element: one absolutely positioned placeholder `div`
- * per layout index, showing the nodes of the image the model holds for it.
+ * per layout index, showing the nodes of the image the model holds for it. The host passes the changes and
+ * highlights of the model it receives from its connection.
  * @remarks
  * The size of the surface element is written only by {@link layoutFinished}, so it changes once per layout as the
  * placeholders are complete. The overflow padding of the scroll modes follows the model at once, per axis.
  * @target web
  * @internal
  */
-export class WebSurfacePainter implements IRenderSurfaceHighlightListener {
+export class WebSurfacePainter {
     private readonly _element: HTMLElement;
     private _model: RenderSurfaceModel | null = null;
-    private _unsubscribe: (() => void)[] = [];
     private _placeholders: HTMLElement[] = [];
     private _highlighted: Element[] = [];
     private _overflowX: number = 0;
@@ -47,13 +43,10 @@ export class WebSurfacePainter implements IRenderSurfaceHighlightListener {
     }
 
     /**
-     * Starts painting `model`, beginning with the placeholders it already holds.
+     * Starts painting `model` with the placeholders it holds; painting the same model again repaints them.
      */
     public attach(model: RenderSurfaceModel): void {
-        this.detach();
         this._model = model;
-        this._unsubscribe.push(model.addChangeListener((change, index) => this._onChange(change, index)));
-        this._unsubscribe.push(model.addHighlightListener(this));
         for (let i = 0; i < model.count; i++) {
             this._layOut(i);
             this._show(i);
@@ -65,10 +58,6 @@ export class WebSurfacePainter implements IRenderSurfaceHighlightListener {
      * Stops painting; the elements stay as they are.
      */
     public detach(): void {
-        for (const u of this._unsubscribe) {
-            u();
-        }
-        this._unsubscribe = [];
         this._model = null;
     }
 
@@ -101,7 +90,13 @@ export class WebSurfacePainter implements IRenderSurfaceHighlightListener {
         this._highlighted = [];
     }
 
-    private _onChange(change: RenderSurfaceChange, index: number): void {
+    /**
+     * Paints a change of the attached model.
+     */
+    public changed(change: RenderSurfaceChange, index: number): void {
+        if (this._model === null) {
+            return;
+        }
         switch (change) {
             case RenderSurfaceChange.Added:
                 this._layOut(index);

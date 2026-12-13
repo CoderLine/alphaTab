@@ -20,7 +20,7 @@ export class FakeClock {
 
 /**
  * An image adapter recording its calls. Its images are the render results with an "image-" prefix, or the render
- * results themselves with `keepsResults`.
+ * results themselves with `keepsResults`. Hosts using it pass {@link retentionBudget} to their connection.
  * @internal
  */
 export class FakeImageAdapter implements IRenderImageAdapter {
@@ -81,9 +81,9 @@ export class TestHost implements IHostRoot, IScrollPort {
     public scrollDurations: number[] = [];
     /** The raster density the host attaches with. */
     public renderScale: number = 1;
-    /** Port units per alphaTab unit the host attaches with. */
+    /** Port units per alphaTab unit, read when the host attaches. */
     public coordinateScale: number = 1;
-    /** Whether the host reports the visibility of the placeholders itself: all visible. */
+    /** Whether the host reports the visibility of the placeholders itself: all visible. Read on attach. */
     public reportsVisibility: boolean = false;
     /** The number of times another host took the surface or the API object was destroyed. */
     public detachedCount: number = 0;
@@ -97,7 +97,8 @@ export class TestHost implements IHostRoot, IScrollPort {
         this.viewportWidth = width;
         this.viewportHeight = height;
         this.images = new FakeImageAdapter(name, log, keepsResults);
-        const connection = new SurfaceConnection(this, this, this.images);
+        const connection = new SurfaceConnection(this, this.images, this);
+        connection.retentionBudget = () => this.images.retentionBudget;
         connection.contentChanged = (change, index) => {
             if (this.reportsVisibility && change === RenderSurfaceChange.Added) {
                 connection.surface!.renderSurface.setVisibleAt(index, true);
@@ -126,7 +127,7 @@ export class TestHost implements IHostRoot, IScrollPort {
     public set width(value: number) {
         if (value !== this.viewportWidth) {
             this.viewportWidth = value;
-            this.connection.surface?.viewportChanged();
+            this.connection.viewportChanged();
         }
     }
 
@@ -137,7 +138,7 @@ export class TestHost implements IHostRoot, IScrollPort {
     public set height(value: number) {
         if (value !== this.viewportHeight) {
             this.viewportHeight = value;
-            this.connection.surface?.viewportChanged();
+            this.connection.viewportChanged();
         }
     }
 
@@ -146,9 +147,9 @@ export class TestHost implements IHostRoot, IScrollPort {
      */
     public attach(surface: AlphaTabSurface): boolean {
         if (this.reportsVisibility) {
-            surface.useViewportVisibility = false;
+            this.connection.useViewportVisibility = false;
         }
-        return this.connection.connect(surface, this.renderScale, this.coordinateScale);
+        return this.connection.connect(surface, this.renderScale);
     }
 
     /**
@@ -156,7 +157,7 @@ export class TestHost implements IHostRoot, IScrollPort {
      */
     public changeRenderScale(scale: number): void {
         this.renderScale = scale;
-        this.connection.rescale(scale, this.coordinateScale);
+        this.connection.rescale(scale);
     }
 
     public detach(): void {
@@ -173,19 +174,19 @@ export class TestHost implements IHostRoot, IScrollPort {
      */
     public changeVisibility(visible: boolean): void {
         this.isVisible = visible;
-        this.connection.surface?.rootChanged();
+        this.connection.rootChanged();
     }
 
     public pointerDown(x: number, y: number): boolean {
-        return this.surface.pointerDown(x, y);
+        return this.connection.pointerDown(x, y);
     }
 
     public pointerMove(x: number, y: number): void {
-        this.surface.pointerMove(x, y);
+        this.connection.pointerMove(x, y);
     }
 
     public pointerUp(x: number, y: number): boolean {
-        return this.surface.pointerUp(x, y);
+        return this.connection.pointerUp(x, y);
     }
 
     public scrollToX(offset: number, durationMs: number): void {

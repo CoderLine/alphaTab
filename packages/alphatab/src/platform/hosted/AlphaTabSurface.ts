@@ -73,6 +73,7 @@ export class AlphaTabSurface {
     private _pendingRequests: string[] = [];
     private _isFlushScheduled: boolean = false;
     private _isDestroyed: boolean = false;
+    private _useViewportVisibility: boolean = true;
 
     public readonly renderSurface: RenderSurfaceModel;
     public readonly cursors: CursorModel;
@@ -111,13 +112,6 @@ export class AlphaTabSurface {
     public requestScheduler: ((flush: () => void) => void) | null = null;
 
     /**
-     * Whether {@link viewportChanged} derives the visibility of the placeholders from the port: the viewport plus
-     * one viewport on each edge. Hosts reporting visibility themselves through `renderSurface.setVisibleAt` turn it
-     * off.
-     */
-    public useViewportVisibility: boolean = true;
-
-    /**
      * @param clock The monotonic time in milliseconds.
      * @param discardRenderResult Disposes a raw render result which is not converted into an image.
      */
@@ -125,6 +119,10 @@ export class AlphaTabSurface {
         this.renderSurface = new RenderSurfaceModel(discardRenderResult);
         this.cursors = new CursorModel(clock);
         this.renderSurface.requestRender = resultId => this._queueRequest(resultId);
+        this.renderSurface.retentionBudget = () => {
+            const connection = this._connection;
+            return connection === null ? 0 : connection.retentionBudget();
+        };
         this.renderSurface.addChangeListener((change, index) => {
             if (change === RenderSurfaceChange.Added) {
                 const area = this._renderArea();
@@ -213,13 +211,13 @@ export class AlphaTabSurface {
     }
 
     /**
-     * Attaches the host of `connection` (use {@link SurfaceConnection.connect}). Attaching the attached connection again
-     * applies new scales without releasing images, unless its image adapter changed.
+     * Attaches the host of `connection` (use {@link SurfaceConnection.connect}) with the coordinate scale of its port
+     * and its viewport visibility setting. Attaching the attached connection again applies new scales without
+     * releasing images, unless its image adapter changed.
      * @param renderScale The raster density the host draws images at.
-     * @param coordinateScale Port units per alphaTab unit.
      * @returns false if the API object is destroyed; nothing is attached then.
      */
-    public attach(connection: SurfaceConnection, renderScale: number, coordinateScale: number): boolean {
+    public attach(connection: SurfaceConnection, renderScale: number): boolean {
         if (this._isDestroyed) {
             return false;
         }
@@ -229,8 +227,10 @@ export class AlphaTabSurface {
         this._connection = connection;
         this._root = connection.root;
         this._port = connection.port;
+        this._useViewportVisibility = connection.useViewportVisibility;
         this.renderSurface.setImageAdapter(connection.images);
 
+        const coordinateScale = connection.port.coordinateScale;
         this._coordinateScale = coordinateScale;
         this.renderSurface.setCoordinateScale(coordinateScale);
         this.cursors.setCoordinateScale(coordinateScale);
@@ -254,7 +254,7 @@ export class AlphaTabSurface {
     }
 
     /**
-     * Tells the surface that the size or visibility of the root changed.
+     * Tells the surface that the size or visibility of the root changed (see {@link SurfaceConnection.rootChanged}).
      */
     public rootChanged(): void {
         const root = this._root;
@@ -278,8 +278,8 @@ export class AlphaTabSurface {
     }
 
     /**
-     * Tells the surface that the root, the viewport size or the scroll offsets of the attached host changed. A 0×0
-     * viewport changes no visibility.
+     * Tells the surface that the root, the viewport size or the scroll offsets of the attached host changed (see
+     * {@link SurfaceConnection.viewportChanged}). A 0×0 viewport changes no visibility.
      */
     public viewportChanged(): void {
         this.rootChanged();
@@ -322,7 +322,8 @@ export class AlphaTabSurface {
     }
 
     /**
-     * A pointer went down at the given score position (port units).
+     * A pointer went down at the given score position (port units). Hosts use {@link SurfaceConnection.pointerDown},
+     * which tracks the gesture.
      * @returns Whether a handler took the gesture, so the host prevents its default.
      */
     public pointerDown(x: number, y: number, nativeEvent: unknown = null): boolean {
@@ -406,7 +407,7 @@ export class AlphaTabSurface {
      */
     private _renderArea(): Bounds | null {
         const port = this._port;
-        if (!this.useViewportVisibility || port === null || port.viewportWidth <= 0 || port.viewportHeight <= 0) {
+        if (!this._useViewportVisibility || port === null || port.viewportWidth <= 0 || port.viewportHeight <= 0) {
             return null;
         }
         const s = this._coordinateScale;

@@ -25,6 +25,26 @@ describe('CursorModelTests', () => {
         expect(model.isBeatCursorAnimating(clock.now)).toBe(false);
     });
 
+    it('painted-beat-cursor-is-three-times-as-wide-and-centred-on-the-moving-x', () => {
+        const clock = new FakeClock();
+        const model = create(clock);
+        const painted = new Bounds();
+        expect(model.paintedBeatCursorInto(painted, 0)).toBe(false);
+
+        model.show();
+        model.setBeatCursorBounds(10, 5, 1, 20);
+        clock.now = 1000;
+        model.transitionToX(100, 60);
+        expect(model.paintedBeatCursorInto(painted, 1050)).toBe(true);
+        expect(painted.x).toBe(67);
+        expect(painted.y).toBe(10);
+        expect(painted.w).toBe(6);
+        expect(painted.h).toBe(40);
+
+        model.hide();
+        expect(model.paintedBeatCursorInto(painted, 1050)).toBe(false);
+    });
+
     it('transition-interpolates-linearly-from-the-current-position', () => {
         const clock = new FakeClock();
         const model = create(clock);

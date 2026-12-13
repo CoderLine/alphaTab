@@ -84,6 +84,7 @@ import {
     VerticalSmoothScrollHandler
 } from '@coderline/alphatab/ScrollHandlers';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { SourceApplier } from '@coderline/alphatab/SourceApplier';
 import { ActiveBeatsChangedEventArgs } from '@coderline/alphatab/synth/ActiveBeatsChangedEventArgs';
 import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
 import type { BackingTrackSyncPoint, IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
@@ -458,6 +459,21 @@ export class AlphaTabApiBase<TSettings> {
      * @internal
      */
     public readonly state: AlphaTabState;
+
+    private _sources: SourceApplier<TSettings> | null = null;
+
+    /**
+     * Applies the source and the tracks of the controls showing this API object; created on first use.
+     * @internal
+     */
+    public get sources(): SourceApplier<TSettings> {
+        let sources = this._sources;
+        if (sources === null) {
+            sources = new SourceApplier<TSettings>(this);
+            this._sources = sources;
+        }
+        return sources;
+    }
 
     /**
      * Lays out again when the root width changed. After a render scale change the visible images are requested

@@ -64,7 +64,7 @@ export interface IRenderSurfaceHighlightListener {
 /**
  * @internal
  */
-export class RenderPlaceholder {
+class RenderPlaceholder {
     public readonly index: number;
     public resultId: string = '';
     public x: number = 0;
@@ -133,6 +133,11 @@ export class RenderSurfaceModel {
      * once per render engine (see {@link setEngine}). From then on nothing is requested until the engine changes.
      */
     public cannotDraw: () => void = () => {};
+
+    /**
+     * The area (device pixels²) of images kept for placeholders that are not visible; 0 releases them at once.
+     */
+    public retentionBudget: () => number = () => 0;
 
     /**
      * Whether placeholders are rendered only while visible (`core.enableLazyLoading`).
@@ -416,7 +421,7 @@ export class RenderSurfaceModel {
         }
         const images = this._images;
         const isHidden = this.lazyLoading && !p.isVisible;
-        if (images === null || (isHidden && images.retentionBudget <= 0)) {
+        if (images === null || (isHidden && this.retentionBudget() <= 0)) {
             this._discardRenderResult(result);
             return;
         }
@@ -562,8 +567,8 @@ export class RenderSurfaceModel {
     }
 
     private _retain(index: number, p: RenderPlaceholder): void {
-        const images = this._images;
-        if (images === null || images.retentionBudget <= 0) {
+        const budget = this.retentionBudget();
+        if (this._images === null || budget <= 0) {
             this._dropImage(index, p);
             return;
         }
@@ -575,7 +580,7 @@ export class RenderSurfaceModel {
         this._retainedArea += p.retainedArea;
         this._notify(RenderSurfaceChange.Retained, index);
 
-        while (this._retainedArea > images.retentionBudget && this._retained.length > RenderSurfaceModel._minRetained) {
+        while (this._retainedArea > budget && this._retained.length > RenderSurfaceModel._minRetained) {
             const oldest = this._retained[0];
             this._dropImage(oldest, this._placeholders[oldest]);
         }

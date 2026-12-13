@@ -82,7 +82,6 @@ class ScaledCursorElement {
 export class WebCursorPainter {
     private readonly _root: HTMLElement;
     private _model: CursorModel | null = null;
-    private _unsubscribe: (() => void) | null = null;
 
     private _cursorWrapper: HTMLElement | null = null;
     private _selectionWrapper: HTMLElement | null = null;
@@ -123,12 +122,10 @@ export class WebCursorPainter {
     }
 
     /**
-     * Starts painting `model`, beginning with its current state.
+     * Starts painting `model` with its current state; painting the same model again repaints it.
      */
     public attach(model: CursorModel): void {
-        this.detach();
         this._model = model;
-        this._unsubscribe = model.addChangeListener(change => this._onChange(change));
         this._paintAll();
     }
 
@@ -136,8 +133,6 @@ export class WebCursorPainter {
      * Stops painting; the elements stay as they are.
      */
     public detach(): void {
-        this._unsubscribe?.();
-        this._unsubscribe = null;
         this._model = null;
     }
 
@@ -152,8 +147,14 @@ export class WebCursorPainter {
         }
     }
 
-    private _onChange(change: CursorModelChange): void {
-        const model = this._model!;
+    /**
+     * Paints a change of the attached model.
+     */
+    public changed(change: CursorModelChange): void {
+        const model = this._model;
+        if (model === null) {
+            return;
+        }
         if (change === CursorModelChange.Visibility || change === CursorModelChange.CoordinateScale) {
             this._paintAll();
             return;

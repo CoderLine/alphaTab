@@ -176,7 +176,7 @@ describe('RenderSurfaceModelTests', () => {
         const f = new SurfaceFixture(400, 150);
         // one partial is 200x100 device pixels at scale 2
         f.images.retentionBudget = 45000;
-        f.surface.useViewportVisibility = false;
+        f.host.connection.useViewportVisibility = false;
         f.attach(2);
         const model = f.surface.renderSurface;
         const ids = ['p0', 'p1', 'p2', 'p3'];
@@ -219,7 +219,7 @@ describe('RenderSurfaceModelTests', () => {
     it('retention-keeps-the-two-most-recent-images-regardless-of-the-budget', () => {
         const f = new SurfaceFixture(400, 150);
         f.images.retentionBudget = 1;
-        f.surface.useViewportVisibility = false;
+        f.host.connection.useViewportVisibility = false;
         f.attach(2);
         const ids = ['p0', 'p1', 'p2'];
         for (let i = 0; i < ids.length; i++) {
@@ -237,7 +237,7 @@ describe('RenderSurfaceModelTests', () => {
     it('late-result-for-a-hidden-placeholder-is-retained-while-budget-remains', () => {
         const f = new SurfaceFixture(400, 150);
         f.images.retentionBudget = 100000;
-        f.surface.useViewportVisibility = false;
+        f.host.connection.useViewportVisibility = false;
         f.attach(2);
         const model = f.surface.renderSurface;
         f.add('a', 0, 0);
@@ -385,7 +385,7 @@ describe('RenderSurfaceModelTests', () => {
         f.surface.renderScaleChanged.on(() => {
             scaleChanges++;
         });
-        f.host.connection.connect(f.surface, 3, 2);
+        f.host.connection.connect(f.surface, 3);
         expect(scaleChanges).toBe(1);
 
         // the shown image stays until its replacement arrives; b is still requested
@@ -415,7 +415,7 @@ describe('RenderSurfaceModelTests', () => {
         f.add('a', 0, 0);
         f.attach(2);
         f.fill('a');
-        f.host.connection.connect(f.surface, 3, 2);
+        f.host.connection.connect(f.surface, 3);
         f.requested.splice(0, f.requested.length);
 
         // the relayout reuses the result id of the rescaled image
@@ -431,7 +431,7 @@ describe('RenderSurfaceModelTests', () => {
         f.add('a', 0, 0);
         f.attach(2);
         f.fill('a');
-        f.host.connection.connect(f.surface, 3, 2);
+        f.host.connection.connect(f.surface, 3);
         expect(f.requested.join(',')).toBe('a');
         expect(model.isImageStale(0)).toBe(false);
         model.fill(SurfaceFixture.rendered('a'), f.session, 1);
@@ -492,7 +492,7 @@ describe('RenderSurfaceModelTests', () => {
     it('highlights-are-applied-to-shown-images-and-reapplied-on-fill-and-restore', () => {
         const f = new SurfaceFixture(400, 150);
         f.images.retentionBudget = 100000;
-        f.surface.useViewportVisibility = false;
+        f.host.connection.useViewportVisibility = false;
         const highlights = new RecordingHighlightListener();
         const model = f.surface.renderSurface;
         const remove = model.addHighlightListener(highlights);

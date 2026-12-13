@@ -16,9 +16,4 @@ export interface IRenderImageAdapter {
      * Frees an image returned by {@link create} which is no longer drawn.
      */
     release(image: unknown): void;
-
-    /**
-     * The area (device pixels²) of images kept for placeholders that are not visible. 0 releases them at once.
-     */
-    readonly retentionBudget: number;
 }

@@ -12,12 +12,13 @@ import { WebVisibilityFeeder } from '@coderline/alphatab/platform/javascript/hos
 
 /**
  * Displays an {@link AlphaTabSurface} in the DOM of an alphaTab element: placeholders in `.at-surface`, cursors in
- * `.at-cursors`, scrolling through `player.scrollElement` and mouse input on the surface element.
+ * `.at-cursors`, scrolling through `player.scrollElement` and mouse input on the surface element. Everything goes
+ * through its {@link SurfaceConnection}; the placeholder visibility comes from its own observers.
  * @remarks
  * The `.at-surface` element is created and appended to the alphaTab element on construction. Every global
  * (observers, animation frames, media queries, device pixel ratio) is taken from the element's window, so a host in
  * another window (e.g. the print popup) uses that window's. The host attaches with the window's device pixel ratio
- * as render scale and attaches again when it changes; coordinates are CSS pixels (coordinate scale 1).
+ * as render scale and attaches again when it changes; port units are CSS pixels (coordinate scale 1).
  * @target web
  * @internal
  */
@@ -53,26 +54,37 @@ export class WebHost {
         rootElement.appendChild(surfaceElement);
         this.surfaceElement = surfaceElement;
 
-        this.root = new WebHostRoot(rootElement, this._window, () => this._connection.surface?.rootChanged());
-        this.port = new WebScrollPort(rootElement, this._window, player, () =>
-            this._connection.surface?.viewportChanged()
-        );
+        this.root = new WebHostRoot(rootElement, this._window, () => this._connection.rootChanged());
+        this.port = new WebScrollPort(rootElement, this._window, player, () => this._connection.viewportChanged());
         this.images = new WebRenderImageAdapter(
             rootElement.ownerDocument,
             () => this._connection.surface?.renderScale ?? 1
         );
-        this.painter = new WebSurfacePainter(surfaceElement);
-        this.cursors = new WebCursorPainter(rootElement);
-        this._input = new WebPointerInput(surfaceElement);
+        const painter = new WebSurfacePainter(surfaceElement);
+        const cursors = new WebCursorPainter(rootElement);
+        this.painter = painter;
+        this.cursors = cursors;
 
-        const connection = new SurfaceConnection(this.root, this.port, this.images);
-        connection.contentChanged = change => {
+        const connection = new SurfaceConnection(this.port, this.images, this.root);
+        connection.useViewportVisibility = false;
+        connection.retentionBudget = () => this.images.retentionBudget;
+        connection.connected = () => {
+            const surface = connection.surface!;
+            painter.attach(surface.renderSurface);
+            cursors.attach(surface.cursors);
+        };
+        connection.contentChanged = (change, index) => {
+            painter.changed(change, index);
             if (change === RenderSurfaceChange.LayoutFinished) {
                 this._layoutFinished();
             }
         };
+        connection.cursorsChanged = change => cursors.changed(change);
+        connection.highlighted = (index, groupId) => painter.highlight(index, groupId);
+        connection.highlightsCleared = () => painter.clearHighlights();
         connection.disconnected = () => this._stop();
         this._connection = connection;
+        this._input = new WebPointerInput(surfaceElement, connection);
     }
 
     public get isAttached(): boolean {
@@ -87,40 +99,32 @@ export class WebHost {
     }
 
     /**
-     * Attaches to `surface`, which reports placeholder visibility from this host from now on. Does nothing for a
-     * destroyed API object.
+     * Attaches to `surface`. Does nothing for a destroyed API object.
      */
     public attach(surface: AlphaTabSurface): void {
         if (this._connection.surface === surface || surface.isDestroyed) {
             return;
         }
         this.detach();
-        surface.useViewportVisibility = false;
 
         const feeder = new WebVisibilityFeeder(this._window, surface.renderSurface, this.images);
         this._feeder = feeder;
         this.painter.placeholderLaidOut = (element, index) => feeder.observe(element, index);
         this.painter.placeholderRemoved = element => feeder.unobserve(element);
-        this.painter.attach(surface.renderSurface);
-        this.cursors.attach(surface.cursors);
-        this._input.attach(surface);
+        this._input.attach();
         this.root.start();
         this.port.start();
 
         const renderScale = this._window.devicePixelRatio;
         this._watchRenderScale(renderScale);
-        this._connection.connect(surface, renderScale, 1);
+        this._connection.connect(surface, renderScale);
     }
 
     /**
      * Detaches from the surface: its images are released, the layout and the elements stay.
      */
     public detach(): void {
-        const surface = this._connection.surface;
-        if (surface !== null) {
-            this._connection.disconnect();
-            surface.useViewportVisibility = true;
-        }
+        this._connection.disconnect();
     }
 
     /**
@@ -155,7 +159,7 @@ export class WebHost {
     private readonly _onRenderScaleChanged = () => {
         const renderScale = this._window.devicePixelRatio;
         this._watchRenderScale(renderScale);
-        this._connection.rescale(renderScale, 1);
+        this._connection.rescale(renderScale);
     };
 
     /**

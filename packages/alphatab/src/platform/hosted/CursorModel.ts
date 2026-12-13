@@ -45,13 +45,15 @@ export enum CursorModelChange {
  * @remarks
  * Values are stored in alphaTab units and read in port units (`coordinateScale`). The beat cursor moves linearly
  * from {@link beatCursorStartX} to {@link beatCursorTargetX} over {@link beatCursorTransitionDuration} milliseconds,
- * starting at {@link beatCursorTransitionStart} on the clock of {@link currentTime}. The visual width of the beat
- * cursor is up to the painter.
+ * starting at {@link beatCursorTransitionStart} on the clock of {@link currentTime}. Native painters draw the beat
+ * cursor as {@link paintedBeatCursorInto} gives it.
  *
  * All members are used on the UI thread; listeners are notified synchronously after every mutator call.
  * @internal
  */
 export class CursorModel {
+    private static readonly _paintedBeatCursorWidthFactor: number = 3;
+
     private readonly _clock: () => number;
     private _listeners: ((change: CursorModelChange) => void)[] = [];
     private _coordinateScale: number = 1;
@@ -138,6 +140,24 @@ export class CursorModel {
             return false;
         }
         this._projectInto(this._beat, target);
+        return true;
+    }
+
+    /**
+     * Writes the rect (port units) native hosts draw for the beat cursor at `timeMs` into `target`: three times the
+     * placed width, centred on {@link beatCursorX}.
+     * @returns Whether the beat cursor was placed since the cursors were shown; `target` is unchanged otherwise.
+     */
+    public paintedBeatCursorInto(target: Bounds, timeMs: number): boolean {
+        if (!this._hasBeatCursor) {
+            return false;
+        }
+        const s = this._coordinateScale;
+        const width = this._beat.w * CursorModel._paintedBeatCursorWidthFactor * s;
+        target.x = this._beatXAt(timeMs) * s - width / 2;
+        target.y = this._beat.y * s;
+        target.w = width;
+        target.h = this._beat.h * s;
         return true;
     }
 

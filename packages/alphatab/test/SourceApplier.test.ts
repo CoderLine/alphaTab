@@ -4,7 +4,7 @@ import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
-import { SourceApplier } from '@coderline/alphatab/SourceApplier';
+import type { SourceApplier } from '@coderline/alphatab/SourceApplier';
 import { TrackSelection } from '@coderline/alphatab/TrackSelection';
 import { DeferredLoadPlatformFacade } from 'test/DeferredLoadPlatformFacade';
 import { ManualDispatcher } from 'test/TestPlatformFacade';
@@ -30,7 +30,7 @@ class ApplierFixture {
         this.settings = settings;
         this.facade.dispatcher = new ManualDispatcher();
         this.api = TestUiFacade.createTestApi(this.facade, settings);
-        this.applier = new SourceApplier<unknown>(this.api);
+        this.applier = this.api.sources;
         this.api.scoreLoaded.on(_ => {
             this.scoresLoaded++;
         });
@@ -62,6 +62,11 @@ class ApplierFixture {
 }
 
 describe('SourceApplierTests', () => {
+    it('the-api-object-keeps-one-applier', () => {
+        const f = new ApplierFixture();
+        expect(f.api.sources).toBe(f.applier);
+    });
+
     const multiTrackTex = '\\track "A" C4.4 | \\track "B" D4.4 | \\track "C" E4.4';
 
     it('source-and-tracks-apply-like-the-controls', async () => {

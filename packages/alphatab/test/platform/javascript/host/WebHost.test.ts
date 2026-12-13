@@ -815,7 +815,6 @@ describe('WebHost', () => {
         expect(window.mediaQueries.map(q => q.media)).toEqual(['(resolution: 1.5dppx)']);
         expect(f.surface.renderScale).toBe(1.5);
         expect(f.surface.coordinateScale).toBe(1);
-        expect(f.surface.useViewportVisibility).toBe(false);
     });
 
     it('attaches-again-when-the-device-pixel-ratio-changes', () => {
@@ -919,7 +918,6 @@ describe('WebHost', () => {
         f.fill(results[0]);
         f.host.detach();
         expect(f.surface.isAttached).toBe(false);
-        expect(f.surface.useViewportVisibility).toBe(true);
         expect(f.placeholder(0).children.length).toBe(0);
         expect(f.surfaceElement.children.length).toBe(2);
         expect(f.surface.renderSurface.count).toBe(2);

@@ -26,7 +26,8 @@ describe('AlphaTabSurfaceTests', () => {
 
         f.requested.splice(0, f.requested.length);
         const next = new TestHost('B', f.log, 400, 1200);
-        next.connection.connect(surface, 2, 2);
+        next.coordinateScale = 2;
+        next.connection.connect(surface, 2);
         expect(f.requested.join(',')).toBe('a,b,c');
     });
 
@@ -59,7 +60,8 @@ describe('AlphaTabSurfaceTests', () => {
         f.addColumn();
         f.attach(2);
         const second = new TestHost('B', f.log, 800, 600);
-        second.connection.connect(f.surface, 2, 2);
+        second.coordinateScale = 2;
+        second.connection.connect(f.surface, 2);
         expect(f.host.stops).toBe(1);
         f.fill('a');
 
@@ -80,7 +82,8 @@ describe('AlphaTabSurfaceTests', () => {
         f.log.splice(0, f.log.length);
 
         const second = new TestHost('B', f.log, 800, 600);
-        second.connection.connect(f.surface, 2, 2);
+        second.coordinateScale = 2;
+        second.connection.connect(f.surface, 2);
         expect(f.log.join(',')).toBe('A.stop,A.release:image-a,A.detached,request:a');
         expect(f.detachedCount).toBe(1);
         expect(f.host.connection.surface).toBeNull();
@@ -135,12 +138,12 @@ describe('AlphaTabSurfaceTests', () => {
         f.add('a', 0, 0);
         f.attach(1);
         f.fill('a');
-        const second = new SurfaceConnection(f.host, f.host, new FakeImageAdapter('B', f.log));
+        const second = new SurfaceConnection(f.host, new FakeImageAdapter('B', f.log), f.host);
         let lost = 0;
         second.disconnected = () => {
             lost++;
         };
-        expect(second.connect(f.surface, 1, 1)).toBe(true);
+        expect(second.connect(f.surface, 1)).toBe(true);
         expect(f.images.released.join(',')).toBe('image-a');
         expect(f.detachedCount).toBe(1);
         expect(f.requested.join(',')).toBe('a,a');
@@ -172,7 +175,7 @@ describe('AlphaTabSurfaceTests', () => {
         // re-attach of another host with the same size
         f.host.detach();
         const next = new TestHost('B', f.log, 500, 600);
-        next.connection.connect(f.surface, 1, 1);
+        next.connection.connect(f.surface, 1);
         expect(resizes).toBe(2);
     });
 

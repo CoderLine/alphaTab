@@ -51,6 +51,10 @@ export class WebScrollPort implements IScrollPort {
         return element;
     }
 
+    public get coordinateScale(): number {
+        return 1;
+    }
+
     public get viewportWidth(): number {
         return this.element.getBoundingClientRect().width;
     }
