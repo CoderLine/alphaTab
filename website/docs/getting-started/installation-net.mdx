@@ -54,7 +54,7 @@ Every control loads a score from its `Source` property, renders the tracks of `T
 | Operating systems | Windows, Linux, macOS | Android 8.0 (API 26) and later | Windows |
 | Synthesizer audio | WASAPI on Windows, ALSA on Linux, none on macOS | `AudioTrack` | DirectSound |
 | Backing tracks | Windows: the Media Foundation formats and Ogg Vorbis. Linux: WAV and Ogg Vorbis. macOS: none | The `MediaPlayer` formats | The Media Foundation formats and Ogg Vorbis |
-| Default SoundFont | `sonivox.sf3`, embedded | `sonivox.sf3`, embedded | `sonivox.sf3`, embedded |
+| Default SoundFont | `GeneralUser-GS-GM.sf3`, embedded | `GeneralUser-GS-GM.sf3`, embedded | `GeneralUser-GS-GM.sf3`, embedded |
 
 - On macOS, the Avalonia control renders, and the player runs without sound and reports an error until you give the engine an audio device of your own, see [Audio](/docs/features/extend/avalonia-control#audio).
 - On Linux, ALSA plays with a fixed output latency of about 93 ms (4 × 1024 frames at 44.1 kHz). The cursor and the position follow the audio you hear.

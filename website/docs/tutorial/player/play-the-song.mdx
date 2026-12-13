@@ -126,7 +126,7 @@ Api = new AlphaTabApi(ControlDefaults.CreateSettings(), (sink, sampleRate) => Ma
 
 <Platform only="kotlin">
 
-On Android, there is nothing to change: `rememberAlphaTabState()` creates the engine with `PlayerMode.EnabledAutomatic` and enables the cursor, seeking by tap and the selection of a range. alphaTab loads its default SoundFont (Sonivox, an `.sf3` file) from the assets of the library and plays through the `AudioTrack` of Android. [`loadSoundFont`](/docs/reference/api/loadsoundfont) of `alphaTab.api` loads a different one.
+On Android, there is nothing to change: `rememberAlphaTabState()` creates the engine with `PlayerMode.EnabledAutomatic` and enables the cursor, seeking by tap and the selection of a range. alphaTab loads its default SoundFont (GeneralUser GS, an `.sf3` file) from the assets of the library and plays through the `AudioTrack` of Android. [`loadSoundFont`](/docs/reference/api/loadsoundfont) of `alphaTab.api` loads a different one.
 
 To change these defaults, pass a block to `rememberAlphaTabState { player.enableCursor = false }`. It runs once, when the engine is created.
 

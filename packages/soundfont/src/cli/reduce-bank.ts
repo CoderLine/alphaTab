@@ -1,60 +1,55 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { BuildCache } from 'src/build/Ffmpeg';
-import { type Bank, readBank, stripBank, writeBank } from 'src/reduce/Bank';
 import { lowestInaudibleQuality } from 'src/reduce/Adaptive';
 import { closedLoopQualities, type ItemVerdict } from 'src/reduce/Assign';
+import { type Bank, readBank, stripBank, writeBank } from 'src/reduce/Bank';
 import type { Difference } from 'src/reduce/Compare';
 import { encodeBank, repackBank, trimAfterLoop } from 'src/reduce/Encode';
+import { ClosedLoopNote, type ReduceManifest } from 'src/reduce/Manifest';
+import { GeneralUserManifest } from 'src/reduce/manifests/GeneralUser';
+import { fetchSource } from 'src/sources/Fetch';
 
 /** npm runs workspace scripts in the package directory; relative arguments refer to where npm was started. */
 const invokedFrom = process.env.INIT_CWD ?? process.cwd();
+const packageRoot = resolve(import.meta.dirname, '../..');
+const Manifests: Record<string, ReduceManifest> = { [GeneralUserManifest.name]: GeneralUserManifest };
 
 const { values } = parseArgs({
     options: {
+        manifest: { type: 'string', default: GeneralUserManifest.name },
+        sources: { type: 'string', default: resolve(packageRoot, 'cache/sources') },
         sf2: { type: 'string' },
         sf3: { type: 'string' },
         out: { type: 'string' },
         qualities: { type: 'string', default: '2,3,4,5,6' },
-        steps: { type: 'string', default: '1,2,3' },
+        steps: { type: 'string', default: 'shipped' },
         relabel: { type: 'string' },
         'trim-qualities': { type: 'string', default: '' },
         verdicts: { type: 'string', default: '' }
     }
 });
-if (!values.sf2 || !values.sf3 || !values.out) {
+const manifest = Manifests[values.manifest];
+const steps = new Set(values.steps.split(','));
+const needsSf3 = steps.has('1') || steps.has('2');
+if (!manifest || !values.out || (needsSf3 && !values.sf3)) {
     console.error(
-        'usage: reduce-bank --sf2 <GeneralUser.sf2> --sf3 <GeneralUser.sf3> --out <dir> [--qualities 2,3,...]'
+        `usage: reduce-bank --out <dir> [--manifest ${Object.keys(Manifests).join('|')}] [--steps shipped,1,2,3,adaptive,closed-loop] [--sf2 <source.sf2>] [--sf3 <source.sf3>, for steps 1 and 2] [--qualities 2,3,...] [--verdicts a.json,...]`
     );
     process.exit(2);
 }
 const out = resolve(invokedFrom, values.out);
 mkdirSync(out, { recursive: true });
 const cache = new BuildCache(join(out, 'cache'));
-const SourceCommit = '684543d5e5efaef08d02be50dcda8d552478fa60';
-const License = join(dirname(resolve(invokedFrom, values.sf2)), 'LICENSE.txt');
-const gm = (bank: number, program: number): boolean => (bank === 0 && program < 128) || (bank === 128 && program === 0);
+const fetched = (spec: ReduceManifest['source']): string =>
+    fetchSource(spec, resolve(invokedFrom, values.sources), { sha256: { ...manifest.sha256 }, masters: {} }).path;
+const license = fetched(manifest.license);
 const sizes: Array<Record<string, unknown>> = [];
 
-/** INFO of a reduced bank: GeneralUser's name, author credit and licence text, with what was changed. */
-function subsetInfo(bank: Bank, note: string): Bank {
-    return {
-        ...bank,
-        info: {
-            ...bank.info,
-            name: 'GeneralUser GS 2.0.3 (alphaTab GM subset)',
-            engineers: 'S. Christian Collins',
-            copyright: bank.info.copyright.length > 0 ? bank.info.copyright : '1997-2025 by S. Christian Collins',
-            software: 'alphaTab reduce-bank',
-            comment: `Reduced repack of GeneralUser GS 2.0.3 by S. Christian Collins: General MIDI bank 0 programs 0-127 and drum kit 128:0 only; ${note}. Original bank: https://github.com/mrbumpy409/GeneralUser-GS (commit ${SourceCommit}), https://www.schristiancollins.com. Original licence follows.\n\n${bank.info.comment.slice(bank.info.comment.indexOf('***'))}`
-        }
-    };
-}
-
 function emit(name: string, bank: Bank, sf3: boolean, note: string): void {
-    const { bytes, stats } = writeBank(subsetInfo(bank, note), sf3);
-    copyFileSync(License, join(out, 'LICENSE.txt'));
+    const { bytes, stats } = writeBank({ ...bank, info: manifest.relabel(bank.info, note) }, sf3);
+    copyFileSync(license, join(out, 'LICENSE.txt'));
     writeFileSync(join(out, name), bytes);
     const decodedBytes = bank.samples.reduce((n, s) => n + (s.pcm.length + 4) * 2, 0);
     sizes.push({ name, ...stats, mb: stats.bytes / 1e6, decodedMb: decodedBytes / 1e6, note });
@@ -71,25 +66,42 @@ if (values.relabel) {
     process.exit(0);
 }
 
-const fullSf2 = readBank(resolve(invokedFrom, values.sf2));
-const fullSf3 = readBank(resolve(invokedFrom, values.sf3));
-const gmSf2 = stripBank(fullSf2, gm);
-const gmSf3 = stripBank(fullSf3, gm);
+const fullSf2 = readBank(values.sf2 ? resolve(invokedFrom, values.sf2) : fetched(manifest.source));
+const gmSf2 = stripBank(fullSf2, manifest.keep);
 console.log(
-    `GeneralUser: ${fullSf2.hydra.presetHeaders.length - 1} presets, ${fullSf2.hydra.instHeaders.length - 1} instruments, ${fullSf2.samples.length} samples; GM set: ${gmSf2.hydra.presetHeaders.length - 1} presets, ${gmSf2.hydra.instHeaders.length - 1} instruments, ${gmSf2.samples.length} samples`
+    `source: ${fullSf2.hydra.presetHeaders.length - 1} presets, ${fullSf2.hydra.instHeaders.length - 1} instruments, ${fullSf2.samples.length} samples; kept: ${gmSf2.hydra.presetHeaders.length - 1} presets, ${gmSf2.hydra.instHeaders.length - 1} instruments, ${gmSf2.samples.length} samples`
 );
-const frameMismatch = gmSf2.samples.filter((s, i) => s.pcm.length !== gmSf3.samples[i].pcm.length).length;
-console.log(`SF3 vs SF2 sample length mismatches: ${frameMismatch}`);
+const gmSf3 = values.sf3 ? stripBank(readBank(resolve(invokedFrom, values.sf3)), manifest.keep) : null;
+if (gmSf3) {
+    const frameMismatch = gmSf2.samples.filter((s, i) => s.pcm.length !== gmSf3.samples[i].pcm.length).length;
+    console.log(`SF3 vs SF2 sample length mismatches: ${frameMismatch}`);
+}
 
-const steps = new Set(values.steps.split(','));
+if (steps.has('shipped')) {
+    const names = new Set(gmSf2.samples.map(s => s.name));
+    const unassigned = [...names].filter(n => manifest.qualities[n] === undefined);
+    const unknown = Object.keys(manifest.qualities).filter(n => !names.has(n));
+    if (unassigned.length > 0 || unknown.length > 0) {
+        console.error(
+            `the stored qualities do not match the kept samples: without quality ${unassigned.join(', ') || '-'}; unknown ${unknown.join(', ') || '-'}`
+        );
+        process.exit(1);
+    }
+    emit(
+        manifest.output,
+        encodeBank(gmSf2, s => manifest.qualities[s.name], cache),
+        true,
+        ClosedLoopNote
+    );
+}
 if (steps.has('1')) {
     emit('step1-gm.sf2', gmSf2, false, 'GM set, original PCM');
-    emit('step1-gm.sf3', gmSf3, true, "GM set, GeneralUser's streams unchanged");
+    emit('step1-gm.sf3', gmSf3!, true, "GM set, GeneralUser's streams unchanged");
 }
 if (steps.has('2')) {
     emit(
         'step2-gm-repack.sf3',
-        repackBank(gmSf3, 'alphaSynth+ffmpeg'),
+        repackBank(gmSf3!, 'alphaSynth+ffmpeg'),
         true,
         'streams re-packed losslessly, storage rule'
     );
@@ -158,17 +170,13 @@ if (steps.has('closed-loop')) {
     );
     writeFileSync(
         join(out, 'closed-loop-quality.json'),
-        JSON.stringify(
-            gmSf2.samples.map((s, i) => ({ name: s.name, quality: qualities[i] })),
-            null,
-            1
-        )
+        `${JSON.stringify(Object.fromEntries(gmSf2.samples.map((s, i) => [s.name, qualities[i]])), null, 4)}\n`
     );
     emit(
         'step3-gm-closed-loop.sf3',
         encodeBank(gmSf2, (_, i) => qualities[i], cache),
         true,
-        'samples re-encoded per sample with the lowest libvorbis quality at which every program or drum key using the sample renders within the masking threshold, re-packed losslessly'
+        ClosedLoopNote
     );
 }
 writeFileSync(join(out, `sizes-${values.steps.replaceAll(',', '')}.json`), JSON.stringify(sizes, null, 2));

@@ -56,7 +56,7 @@ android {
         getByName("main") {
             assets.srcDirs(
                 "../../../alphatab/font/bravura",
-                "../../../alphatab/font/sonivox"
+                "../../../alphatab/font/generaluser"
             )
         }
     }
