@@ -130,7 +130,7 @@ describe('SurfaceConnectionTests', () => {
             events.push(`move:${e.x}:${e.y}`);
         });
         f.surface.pointerReleased.on(e => {
-            events.push(`up:${e.x}:${e.y}:${e.nativeEvent}`);
+            events.push(`up:${e.x}:${e.y}:${e.nativeEvent === null ? 'none' : 'event'}`);
             e.preventDefault();
         });
         const connection = f.host.connection;
@@ -154,7 +154,7 @@ describe('SurfaceConnectionTests', () => {
         events.splice(0, events.length);
         connection.pointerDown(10, 20);
         expect(connection.pointerUp(12, 22)).toBe(true);
-        expect(events.join(',')).toBe('down:5:10,up:6:11:null');
+        expect(events.join(',')).toBe('down:5:10,up:6:11:none');
 
         // a disconnect ends the gesture without a release
         events.splice(0, events.length);
