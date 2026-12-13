@@ -5,6 +5,7 @@ import alphaTab.AlphaTabSourceKind
 import alphaTab.TrackSelection
 import alphaTab.collections.DoubleList
 import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.model.Track
 import androidx.compose.runtime.saveable.Saver
 import android.net.Uri as AndroidUri
 
@@ -35,6 +36,13 @@ public fun TrackSelection.Companion.indexes(vararg indexes: Int): TrackSelection
  */
 public fun TrackSelection.Companion.indexes(indexes: Iterable<Int>): TrackSelection =
     TrackSelection.indexes(DoubleList().also { list -> indexes.forEach { list.push(it.toDouble()) } })
+
+/**
+ * The given tracks, e.g. tracks picked from `Score.tracks`, see [TrackSelection.tracks].
+ * @since 1.10.0
+ */
+public fun TrackSelection.Companion.tracks(tracks: Iterable<Track>): TrackSelection =
+    TrackSelection.indexes(DoubleList().also { list -> tracks.forEach { list.push(it.index) } })
 
 /**
  * Saves URL, asset and alphaTex sources for `rememberSaveable`; other sources are not saved, so
