@@ -13,7 +13,9 @@
         "calibrate": "tsx src/cli/calibrate.ts",
         "listen": "tsx src/cli/listen.ts",
         "prepare-sources": "tsx src/cli/prepare-sources.ts",
-        "analyze": "tsx src/cli/analyze.ts"
+        "analyze": "tsx src/cli/analyze.ts",
+        "reduce-bank": "tsx src/cli/reduce-bank.ts",
+        "reduce-compare": "tsx src/cli/reduce-compare.ts"
     },
     "dependencies": {
         "@coderline/alphasynth": "^1.10.0"
