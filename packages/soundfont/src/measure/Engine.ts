@@ -6,6 +6,7 @@ import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import { DecodeRequestPlanner } from '@coderline/alphasynth/player/DecodeRequestPlanner';
 import { MidiParser } from '@coderline/alphasynth/player/MidiParser';
 import { MidiSequencer } from '@coderline/alphasynth/player/MidiSequencer';
+import type { MidiFile } from '@coderline/alphasynth/player/MidiTypes';
 import { PercussionBank } from 'src/manifest/Tiers';
 import { channelFor, type Phrase } from 'src/measure/Phrase';
 
@@ -153,5 +154,62 @@ export class AlphaSynthEngine {
         }
         synth.destroy();
         return { samples: out.slice(0, b * block.length), nanSamples: nan };
+    }
+
+    /**
+     * Plays `[startSeconds, startSeconds + seconds)` of a parsed MIDI file as {@link renderSong} does:
+     * channel state is replayed up to `startSeconds - prerollSeconds` (clamped to 0), the preroll is
+     * rendered and dropped. `voices` holds the active voice count per 128-frame block of the window.
+     */
+    renderWindow(
+        file: MidiFile,
+        startSeconds: number,
+        seconds: number,
+        prerollSeconds: number,
+        effects: boolean = true
+    ): RenderResult & { voices: Int32Array } {
+        const decoder = new VorbisDecoder();
+        for (const r of DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs)) {
+            const req = new SampleDecodeRequest();
+            req.midiBank = r.midiBank;
+            req.midiProgram = r.midiProgram;
+            req.keys = r.keys;
+            this._source.decodeSamples(req, decoder);
+        }
+        const synth = new Synthesizer(this.sampleRate);
+        synth.shareSoundBanks(this._source);
+        synth.reset();
+        synth.setReverbType(effects ? 4 : -1);
+        synth.setChorusType(effects ? 0 : -1);
+        const sequencer = new MidiSequencer();
+        sequencer.load(file, this.sampleRate);
+        sequencer.play();
+        const from = Math.max(0, startSeconds - prerollSeconds);
+        const prerollBlocks = Math.round(((startSeconds - from) * this.sampleRate) / BlockFrames);
+        const windowBlocks = Math.round((seconds * this.sampleRate) / BlockFrames);
+        if (from > 0 && sequencer.converter !== null) {
+            sequencer.seek(sequencer.converter.samplesToTicks(Math.round(from * this.sampleRate)), synth);
+        }
+        const block = new Float32Array(BlockFrames * 2);
+        const out = new Float32Array(windowBlocks * block.length);
+        const voices = new Int32Array(windowBlocks);
+        let nan = 0;
+        for (let b = 0; b < prerollBlocks + windowBlocks; b++) {
+            sequencer.advance(synth, BlockFrames);
+            synth.synthesize(block);
+            const w = b - prerollBlocks;
+            if (w < 0) {
+                continue;
+            }
+            for (let i = 0; i < block.length; i++) {
+                if (Number.isNaN(block[i])) {
+                    nan++;
+                }
+            }
+            out.set(block, w * block.length);
+            voices[w] = synth.activeVoiceCount;
+        }
+        synth.destroy();
+        return { samples: out, nanSamples: nan, voices };
     }
 }

@@ -12,7 +12,8 @@
         "measure": "tsx src/cli/measure.ts",
         "calibrate": "tsx src/cli/calibrate.ts",
         "listen": "tsx src/cli/listen.ts",
-        "prepare-sources": "tsx src/cli/prepare-sources.ts"
+        "prepare-sources": "tsx src/cli/prepare-sources.ts",
+        "analyze": "tsx src/cli/analyze.ts"
     },
     "dependencies": {
         "@coderline/alphasynth": "^1.10.0"
