@@ -20,13 +20,13 @@ The result is 4.31 MB, against 32.3 MB of the original SF2 and 9.1 MB of the com
 
 ## Rebuilding
 
-The reduction is reproducible from the alphaTab repository: `packages/soundfont` pins the source and stores the quality per sample (`src/reduce/manifests/`).
+The reduction is reproducible from the alphaTab repository: `packages/default-soundfont` pins the source and stores the quality per sample (`src/generaluser.quality.json`).
 
 ```
-npm run reduce-bank -w packages/soundfont -- --out out/generaluser
+npm run build-default-soundfont
 ```
 
-The command writes `default.sf3` and `default-LICENSE.txt`. See `packages/soundfont/README.md`, section "Reducing an existing bank", for how the qualities were searched and how to run the search again.
+The command rebuilds `default.sf3`, `default-LICENSE.txt` and this README in place. `packages/default-soundfont/README.md` lists its requirements and describes how the qualities were searched and how to run the search again.
 
 ## Licence summary
 
