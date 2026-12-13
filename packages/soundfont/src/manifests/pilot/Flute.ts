@@ -4,6 +4,7 @@ import type { FileSampleSpec, InstrumentZoneSpec, ManifestPart } from 'src/manif
 import { DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
 import {
     fineTuneFor,
+    familySends,
     gmSends,
     noteKey,
     partData,
@@ -78,9 +79,10 @@ export const FlutePart: ManifestPart = {
             global: {
                 generators: {
                     [GeneratorType.SampleModes]: LoopMode.Loop,
-                    [GeneratorType.InitialAttenuation]: 215,
+                    [GeneratorType.InitialAttenuation]: 163,
                     [GeneratorType.InitialFilterFc]: 12000,
-                    [GeneratorType.ReleaseVolEnv]: timecents(0.15)
+                    [GeneratorType.ReleaseVolEnv]: timecents(0.3),
+                    ...familySends('pipe')
                 },
                 modulators: [
                     ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -2400),

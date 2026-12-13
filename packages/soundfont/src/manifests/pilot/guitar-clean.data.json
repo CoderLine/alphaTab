@@ -41,7 +41,7 @@
             },
             "length": 74710,
             "cents": -1,
-            "loopSlopeDb": -8.15
+            "loopSlopeDb": -8.23
         },
         "fsbs-clean-small/B4f.wav": {
             "start": 0,
@@ -52,7 +52,7 @@
             },
             "length": 55260,
             "cents": -0.4,
-            "loopSlopeDb": -10.76
+            "loopSlopeDb": -11.2
         },
         "fsbs-clean-small/C2f.wav": {
             "start": 0,
@@ -63,7 +63,7 @@
             },
             "length": 115381,
             "cents": -4.6,
-            "loopSlopeDb": -1.34
+            "loopSlopeDb": -1.31
         },
         "fsbs-clean-small/C3f.wav": {
             "start": 10,
@@ -74,7 +74,7 @@
             },
             "length": 82228,
             "cents": -3.4,
-            "loopSlopeDb": -3.22
+            "loopSlopeDb": -4.72
         },
         "fsbs-clean-small/Cs6f.wav": {
             "start": 0,
@@ -85,7 +85,7 @@
             },
             "length": 39673,
             "cents": -1.6,
-            "loopSlopeDb": -20.74
+            "loopSlopeDb": -20.25
         },
         "fsbs-clean-small/D5f.wav": {
             "start": 0,
@@ -96,7 +96,7 @@
             },
             "length": 39430,
             "cents": 3.5,
-            "loopSlopeDb": -10.68
+            "loopSlopeDb": -11.16
         },
         "fsbs-clean-small/E3f.wav": {
             "start": 0,
@@ -107,7 +107,7 @@
             },
             "length": 78966,
             "cents": 4.2,
-            "loopSlopeDb": -5.62
+            "loopSlopeDb": -5.77
         },
         "fsbs-clean-small/E4f.wav": {
             "start": 0,
@@ -118,7 +118,7 @@
             },
             "length": 48295,
             "cents": -0.9,
-            "loopSlopeDb": -10.17
+            "loopSlopeDb": -10.11
         },
         "fsbs-clean-small/F2f.wav": {
             "start": 233,
@@ -129,7 +129,7 @@
             },
             "length": 95756,
             "cents": -0.4,
-            "loopSlopeDb": -4.71
+            "loopSlopeDb": -2.74
         },
         "fsbs-clean-small/Gs5f.wav": {
             "start": 13,
@@ -140,7 +140,7 @@
             },
             "length": 37435,
             "cents": 0.7,
-            "loopSlopeDb": -6.43
+            "loopSlopeDb": -7.1
         },
         "fsbs-clean/A2f.wav": {
             "start": 0,
@@ -151,7 +151,7 @@
             },
             "length": 152006,
             "cents": 3.5,
-            "loopSlopeDb": -1.2
+            "loopSlopeDb": -1.81
         },
         "fsbs-clean/A2p.wav": {
             "start": 1697,
@@ -162,7 +162,7 @@
             },
             "length": 130281,
             "cents": -18.2,
-            "loopSlopeDb": 5.46
+            "loopSlopeDb": 0.31
         },
         "fsbs-clean/As5f.wav": {
             "start": 0,
@@ -173,7 +173,7 @@
             },
             "length": 64273,
             "cents": 3.4,
-            "loopSlopeDb": -16.21
+            "loopSlopeDb": -16.27
         },
         "fsbs-clean/B3f.wav": {
             "start": 0,
@@ -184,7 +184,7 @@
             },
             "length": 74854,
             "cents": -0.4,
-            "loopSlopeDb": -13.43
+            "loopSlopeDb": -13.12
         },
         "fsbs-clean/B3p.wav": {
             "start": 70,
@@ -195,7 +195,7 @@
             },
             "length": 118965,
             "cents": 4.3,
-            "loopSlopeDb": -7.07
+            "loopSlopeDb": -6.99
         },
         "fsbs-clean/B4f.wav": {
             "start": 0,
@@ -206,7 +206,7 @@
             },
             "length": 55260,
             "cents": 1.3,
-            "loopSlopeDb": -8.45
+            "loopSlopeDb": -8.56
         },
         "fsbs-clean/C2f.wav": {
             "start": 0,
@@ -217,7 +217,7 @@
             },
             "length": 115381,
             "cents": -4.7,
-            "loopSlopeDb": -5.08
+            "loopSlopeDb": -4.45
         },
         "fsbs-clean/C2p.wav": {
             "start": 0,
@@ -228,7 +228,7 @@
             },
             "length": 131802,
             "cents": -2.3,
-            "loopSlopeDb": -1.64
+            "loopSlopeDb": -2
         },
         "fsbs-clean/C3f.wav": {
             "start": 10,
@@ -239,7 +239,7 @@
             },
             "length": 107290,
             "cents": -5.7,
-            "loopSlopeDb": -1.44
+            "loopSlopeDb": -1.06
         },
         "fsbs-clean/C3p.wav": {
             "start": 463,
@@ -250,7 +250,7 @@
             },
             "length": 134675,
             "cents": -1.4,
-            "loopSlopeDb": -2.86
+            "loopSlopeDb": -2.87
         },
         "fsbs-clean/C5f.wav": {
             "start": 0,
@@ -261,7 +261,7 @@
             },
             "length": 82714,
             "cents": -0.2,
-            "loopSlopeDb": -13.5
+            "loopSlopeDb": -13.57
         },
         "fsbs-clean/Cs4f.wav": {
             "start": 127,
@@ -272,7 +272,7 @@
             },
             "length": 110475,
             "cents": -2.8,
-            "loopSlopeDb": -9.07
+            "loopSlopeDb": -9.15
         },
         "fsbs-clean/Cs4p.wav": {
             "start": 43,
@@ -283,7 +283,7 @@
             },
             "length": 120655,
             "cents": 2.7,
-            "loopSlopeDb": -2.4
+            "loopSlopeDb": -2.45
         },
         "fsbs-clean/Cs6f.wav": {
             "start": 0,
@@ -294,7 +294,7 @@
             },
             "length": 46368,
             "cents": -1.5,
-            "loopSlopeDb": -28.54
+            "loopSlopeDb": -29.4
         },
         "fsbs-clean/D3f.wav": {
             "start": 0,
@@ -305,7 +305,7 @@
             },
             "length": 155894,
             "cents": -2,
-            "loopSlopeDb": -3.3
+            "loopSlopeDb": -3.25
         },
         "fsbs-clean/D3p.wav": {
             "start": 314,
@@ -316,7 +316,7 @@
             },
             "length": 102073,
             "cents": -4.5,
-            "loopSlopeDb": 6.08
+            "loopSlopeDb": 6.42
         },
         "fsbs-clean/D5f.wav": {
             "start": 0,
@@ -327,7 +327,7 @@
             },
             "length": 63824,
             "cents": 3.8,
-            "loopSlopeDb": -4.53
+            "loopSlopeDb": -4.87
         },
         "fsbs-clean/E2f.wav": {
             "start": 0,
@@ -338,7 +338,7 @@
             },
             "length": 177018,
             "cents": 1.7,
-            "loopSlopeDb": -1.74
+            "loopSlopeDb": -2.72
         },
         "fsbs-clean/E2p.wav": {
             "start": 758,
@@ -349,7 +349,7 @@
             },
             "length": 126628,
             "cents": -7.2,
-            "loopSlopeDb": 4.13
+            "loopSlopeDb": 2.91
         },
         "fsbs-clean/E3f.wav": {
             "start": 0,
@@ -360,7 +360,7 @@
             },
             "length": 141225,
             "cents": 2.1,
-            "loopSlopeDb": -3.57
+            "loopSlopeDb": -3.53
         },
         "fsbs-clean/E3p.wav": {
             "start": 191,
@@ -371,7 +371,7 @@
             },
             "length": 139600,
             "cents": 0.4,
-            "loopSlopeDb": -2.99
+            "loopSlopeDb": -2.93
         },
         "fsbs-clean/E4f.wav": {
             "start": 0,
@@ -382,7 +382,7 @@
             },
             "length": 79324,
             "cents": -1.5,
-            "loopSlopeDb": 1.44
+            "loopSlopeDb": 1.18
         },
         "fsbs-clean/E4p.wav": {
             "start": 0,
@@ -393,7 +393,7 @@
             },
             "length": 88626,
             "cents": -2,
-            "loopSlopeDb": -1.44
+            "loopSlopeDb": -1.52
         },
         "fsbs-clean/F2f.wav": {
             "start": 233,
@@ -404,7 +404,7 @@
             },
             "length": 190296,
             "cents": -2,
-            "loopSlopeDb": -0.42
+            "loopSlopeDb": -0.46
         },
         "fsbs-clean/F2p.wav": {
             "start": 329,
@@ -415,7 +415,7 @@
             },
             "length": 133622,
             "cents": 0.2,
-            "loopSlopeDb": 0.94
+            "loopSlopeDb": -7.91
         },
         "fsbs-clean/F5f.wav": {
             "start": 0,
@@ -426,7 +426,7 @@
             },
             "length": 81788,
             "cents": 3.2,
-            "loopSlopeDb": -14.42
+            "loopSlopeDb": -14.9
         },
         "fsbs-clean/G3f.wav": {
             "start": 0,
@@ -437,7 +437,7 @@
             },
             "length": 124160,
             "cents": -2.8,
-            "loopSlopeDb": -3.66
+            "loopSlopeDb": -3.72
         },
         "fsbs-clean/G3p.wav": {
             "start": 1172,
@@ -448,7 +448,7 @@
             },
             "length": 78604,
             "cents": -2.4,
-            "loopSlopeDb": 1.46
+            "loopSlopeDb": 2.18
         },
         "fsbs-clean/G4f.wav": {
             "start": 0,
@@ -459,7 +459,7 @@
             },
             "length": 102168,
             "cents": 0.7,
-            "loopSlopeDb": -7.83
+            "loopSlopeDb": -8.03
         },
         "fsbs-clean/Gs5f.wav": {
             "start": 13,
@@ -470,7 +470,7 @@
             },
             "length": 61182,
             "cents": -0.5,
-            "loopSlopeDb": -14.82
+            "loopSlopeDb": -14.95
         }
     }
 }

@@ -3,7 +3,7 @@ import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTy
 import type { GeneratorAmounts, ManifestPart, ZoneSpecBase } from 'src/manifest/Model';
 import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
 import { type SampledRoot, sampledPart, sampledSet } from 'src/manifests/pilot/Sampled';
-import { gmSends, noteKey, timecents, velocityToAttenuation } from 'src/manifests/pilot/Shared';
+import { familySends, gmSends, noteKey, timecents, velocityToAttenuation } from 'src/manifests/pilot/Shared';
 
 /** VSCO and VCSL name middle C `C3`. */
 const NameC4Key = 72;
@@ -23,11 +23,19 @@ function roots(
     }));
 }
 
-const envelope: GeneratorAmounts = {
-    [GeneratorType.SampleModes]: LoopMode.Loop,
-    [GeneratorType.AttackVolEnv]: timecents(0.01),
-    [GeneratorType.ReleaseVolEnv]: timecents(0.25)
-};
+/**
+ * A held wind note that settles `sustainDb` below its attack within a few seconds (the decay spans
+ * 100 dB in `decaySeconds`) and fades out over `releaseSeconds`.
+ */
+function windEnvelope(sustainDb: number, decaySeconds: number, releaseSeconds: number): GeneratorAmounts {
+    return {
+        [GeneratorType.SampleModes]: LoopMode.Loop,
+        [GeneratorType.AttackVolEnv]: timecents(0.01),
+        [GeneratorType.DecayVolEnv]: timecents(decaySeconds),
+        [GeneratorType.SustainVolEnv]: Math.round(sustainDb * 10),
+        [GeneratorType.ReleaseVolEnv]: timecents(releaseSeconds)
+    };
+}
 
 /** Delayed vibrato for takes recorded without it (the default modulation-wheel modulator deepens it). */
 const vibrato: GeneratorAmounts = {
@@ -37,6 +45,7 @@ const vibrato: GeneratorAmounts = {
 };
 
 function globals(
+    envelope: GeneratorAmounts,
     medium: GeneratorAmounts,
     attenuation: [number, number]
 ): { mediumGlobal: ZoneSpecBase; smallGlobal: ZoneSpecBase } {
@@ -97,13 +106,19 @@ export const FrenchHornPart: ManifestPart = sampledPart(
         loop: sustainLoop,
         loopCrossfade: { seconds: 0.15, curve: 'auto' }
     }),
-    { id: 'horn', name: 'French Horn', ...globals({}, [285, 233]), presets: [{ name: 'French Horn', program: 60 }], dataFile: hornData }
+    {
+        id: 'horn',
+        name: 'French Horn',
+        ...globals({ ...windEnvelope(5, 20, 0.83), ...familySends('brass') }, {}, [239, 187]),
+        presets: [{ name: 'French Horn', program: 60 }],
+        dataFile: hornData
+    }
 );
 
 const clarinetData = join(import.meta.dirname, 'clarinet.data.json');
 
 /**
- * Clarinet (72) from the VSCO 2 CE clarinet long sustains: 11 zones, medium mono at 32 kHz with the
+ * Clarinet (71) from the VSCO 2 CE clarinet long sustains: 11 zones, medium mono at 32 kHz with the
  * softest and loudest take. The takes named F#5 sound F5 (measured 1 semitone flat).
  */
 export const ClarinetPart: ManifestPart = sampledPart(
@@ -133,7 +148,13 @@ export const ClarinetPart: ManifestPart = sampledPart(
         loop: sustainLoop,
         loopCrossfade: { seconds: 0.15, curve: 'auto' }
     }),
-    { id: 'clarinet', name: 'Clarinet', ...globals(vibrato, [260, 238]), presets: [{ name: 'Clarinet', program: 72 }], dataFile: clarinetData }
+    {
+        id: 'clarinet',
+        name: 'Clarinet',
+        ...globals({ ...windEnvelope(5, 25, 0.45), ...familySends('reed') }, vibrato, [285, 263]),
+        presets: [{ name: 'Clarinet', program: 71 }],
+        dataFile: clarinetData
+    }
 );
 
 const saxData = join(import.meta.dirname, 'soprano-sax.data.json');
@@ -172,8 +193,39 @@ export const SopranoSaxPart: ManifestPart = sampledPart(
     {
         id: 'sopsax',
         name: 'Soprano Sax',
-        ...globals(vibrato, [305, 378]),
+        ...globals({ ...windEnvelope(6, 17, 0.45), ...familySends('reed') }, vibrato, [278, 301]),
         presets: [{ name: 'Soprano Sax', program: 64 }],
         dataFile: saxData
+    }
+);
+
+const piccoloData = join(import.meta.dirname, 'piccolo.data.json');
+
+/**
+ * Piccolo (72) from the VSCO 2 CE piccolo sustains (one take per note, every fourth or fifth from G4
+ * to G6 in VSCO names): 5 zones, medium mono at 32 kHz, small the same roots, with a delayed vibrato.
+ */
+export const PiccoloPart: ManifestPart = sampledPart(
+    sampledSet({
+        source: 'vsco2-ce',
+        url: Vsco,
+        cacheDir: 'vsco2-ce',
+        dataFile: piccoloData,
+        dir: 'vsco-piccolo',
+        prefix: 'Picc',
+        masterRate: 44100,
+        roots: roots(['G4', 'C5', 'G5', 'C6', 'G6'], (n, take) => `Woodwinds/Piccolo/Sus/piccolo_${n}_${take}.wav`),
+        medium: { layers: [{ take: 'sustain1', vel: [0, 127] }], mono: true, options: medium32k },
+        small: { take: 'sustain1', every: 1 },
+        seconds: (_, small) => (small ? 1 : 1.5),
+        loop: sustainLoop,
+        loopCrossfade: { seconds: 0.15, curve: 'auto' }
+    }),
+    {
+        id: 'piccolo',
+        name: 'Piccolo',
+        ...globals({ ...windEnvelope(8, 30, 0.49), ...familySends('pipe') }, vibrato, [239, 217]),
+        presets: [{ name: 'Piccolo', program: 72 }],
+        dataFile: piccoloData
     }
 );

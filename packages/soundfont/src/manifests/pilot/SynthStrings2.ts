@@ -48,7 +48,7 @@ const zones: Array<InstrumentZoneSpec> = splits.flatMap(s =>
 /**
  * GM 51 SynthStrings 2: per octave one seamless loop of three detuned saws and a detuned pulse, played
  * twice per key panned apart, through a half key-tracked low-pass that opens with the attack and
- * with velocity. Brighter and faster than Pad 2 (warm): 90 ms attack, 0.6 s release, a delayed
+ * with velocity. Brighter and faster than Pad 2 (warm): 90 ms attack, 2.5 s release, a delayed
  * vibrato and a chorus send.
  */
 export const SynthStrings2: ManifestPart = {
@@ -64,7 +64,7 @@ export const SynthStrings2: ManifestPart = {
                     [GeneratorType.AttackVolEnv]: timecents(0.09),
                     [GeneratorType.DecayVolEnv]: timecents(2.5),
                     [GeneratorType.SustainVolEnv]: 40,
-                    [GeneratorType.ReleaseVolEnv]: timecents(0.6),
+                    [GeneratorType.ReleaseVolEnv]: timecents(2.5),
                     [GeneratorType.InitialFilterFc]: absoluteCents(700),
                     [GeneratorType.InitialFilterQ]: 30,
                     [GeneratorType.AttackModEnv]: timecents(0.12),
@@ -75,8 +75,8 @@ export const SynthStrings2: ManifestPart = {
                     [GeneratorType.FreqVibLFO]: absoluteCents(5.2),
                     [GeneratorType.DelayVibLFO]: timecents(0.45),
                     [GeneratorType.VibLfoToPitch]: 7,
-                    [GeneratorType.ReverbEffectsSend]: 300,
-                    [GeneratorType.ChorusEffectsSend]: 400
+                    [GeneratorType.ReverbEffectsSend]: 140,
+                    [GeneratorType.ChorusEffectsSend]: 70
                 },
                 modulators: [
                     ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1500),

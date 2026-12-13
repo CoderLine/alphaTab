@@ -1,4 +1,4 @@
-import type { DriveSpec } from 'src/sources/Model';
+import type { DriveSpec, EqBand } from 'src/sources/Model';
 import type { Audio } from 'src/sources/Prepare';
 
 /** RBJ biquad coefficients, normalised by `a0`. */
@@ -10,15 +10,27 @@ interface Biquad {
     a2: number;
 }
 
-type BiquadKind = 'highpass' | 'lowpass' | 'peak';
-
-function biquad(kind: BiquadKind, hz: number, q: number, sampleRate: number, gainDb: number = 0): Biquad {
+function biquad(kind: EqBand['kind'], hz: number, q: number, sampleRate: number, gainDb: number = 0): Biquad {
     const w = (2 * Math.PI * hz) / sampleRate;
     const cos = Math.cos(w);
     const alpha = Math.sin(w) / (2 * q);
     let b: [number, number, number];
     let a: [number, number, number];
-    if (kind === 'peak') {
+    if (kind === 'lowShelf' || kind === 'highShelf') {
+        const A = 10 ** (gainDb / 40);
+        const s = 2 * Math.sqrt(A) * alpha;
+        const sign = kind === 'lowShelf' ? 1 : -1;
+        b = [
+            A * (A + 1 - sign * (A - 1) * cos + s),
+            sign * 2 * A * (A - 1 - sign * (A + 1) * cos),
+            A * (A + 1 - sign * (A - 1) * cos - s)
+        ];
+        a = [
+            A + 1 + sign * (A - 1) * cos + s,
+            -sign * 2 * (A - 1 + sign * (A + 1) * cos),
+            A + 1 + sign * (A - 1) * cos - s
+        ];
+    } else if (kind === 'peak') {
         const A = 10 ** (gainDb / 40);
         b = [1 + alpha * A, -2 * cos, 1 - alpha * A];
         a = [1 + alpha / A, -2 * cos, 1 - alpha / A];
@@ -118,8 +130,7 @@ export function driveAmp(audio: Audio, spec: DriveSpec): Audio {
         biquad('peak', 400, 1, rate, -3),
         biquad('peak', 2200, 1, rate, 3),
         biquad('highpass', 80, 0.9, rate),
-        biquad('lowpass', 5000, 0.54, rate),
-        biquad('lowpass', 5000, 1.31, rate)
+        biquad('lowpass', 7500, Math.SQRT1_2, rate)
     ];
     const channels = audio.channels.map(src => {
         const x = Float64Array.from(src);
@@ -137,4 +148,20 @@ export function driveAmp(audio: Audio, spec: DriveSpec): Audio {
         return Float32Array.from(y);
     });
     return { sampleRate: rate, channels };
+}
+
+/**
+ * `bands` applied in order to every channel of `audio` (see `EqBand`); a new `Audio` of the same
+ * rate and length. Deterministic.
+ */
+export function equalize(audio: Audio, bands: ReadonlyArray<EqBand>): Audio {
+    const filters = bands.map(b => biquad(b.kind, b.hz, b.q ?? Math.SQRT1_2, audio.sampleRate, b.gainDb ?? 0));
+    const channels = audio.channels.map(src => {
+        const x = Float64Array.from(src);
+        for (const f of filters) {
+            filter(x, f);
+        }
+        return Float32Array.from(x);
+    });
+    return { sampleRate: audio.sampleRate, channels };
 }

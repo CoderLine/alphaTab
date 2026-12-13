@@ -1,6 +1,6 @@
 import type { FileSampleSpec, InstrumentZoneSpec, KeyRange } from 'src/manifest/Model';
 import { fineTuneFor, loopEnvelope, noteKey, partData, splitKeyboard } from 'src/manifests/pilot/Shared';
-import type { AnalysisSpec, DriveSpec, LoopCrossfade, MasterSpec } from 'src/sources/Model';
+import type { AnalysisSpec, DriveSpec, EqBand, LoopCrossfade, MasterSpec } from 'src/sources/Model';
 
 /** A FreePats FSBS electric guitar variant: one repository per amp treatment, all from the same takes. */
 export interface FsbsVariant {
@@ -31,6 +31,8 @@ export interface FsbsTake {
     flattenLoop?: boolean;
     /** Re-amps each master (`MasterSpec.drive`), given whether it is a soft take. */
     drive?: (soft: boolean) => DriveSpec;
+    /** Preparation equaliser of every master (`MasterSpec.eq`), after the drive. */
+    eq?: Array<EqBand>;
 }
 
 interface FsbsRoot {
@@ -107,6 +109,7 @@ export function fsbsSet(variant: FsbsVariant, take: FsbsTake, singleTake: (zone:
             loopCrossfade: take.loopCrossfade,
             flattenLoop: take.flattenLoop,
             drive: take.drive?.(soft),
+            eq: take.eq,
             analysis: { loop: take.loop(kept), pitchHz: 440 * 2 ** ((key - 69) / 12) }
         });
         const analysis = data.masters[file];
@@ -120,7 +123,9 @@ export function fsbsSet(variant: FsbsVariant, take: FsbsTake, singleTake: (zone:
             fineTune: fineTuneFor(analysis),
             loop: analysis?.loop ? { start: analysis.loop.start, end: analysis.loop.end } : undefined
         });
-        return take.flattenLoop ? { sample: id, generators: loopEnvelope(analysis, MasterRate, take.loopCrossfade.seconds) } : { sample: id };
+        return take.flattenLoop
+            ? { sample: id, generators: loopEnvelope(analysis, MasterRate, take.loopCrossfade.seconds) }
+            : { sample: id };
     };
 
     const mediumZones: Array<InstrumentZoneSpec> = [];

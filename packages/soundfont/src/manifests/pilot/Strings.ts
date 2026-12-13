@@ -3,7 +3,14 @@ import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTy
 import type { GeneratorAmounts, ManifestPart } from 'src/manifest/Model';
 import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
 import { type SampledRoot, sampledPart, sampledSet } from 'src/manifests/pilot/Sampled';
-import { gmSends, noteKey, timecents, velocityToAttenuation } from 'src/manifests/pilot/Shared';
+import {
+    familySends,
+    gmSends,
+    NarrowStereoWidth,
+    noteKey,
+    timecents,
+    velocityToAttenuation
+} from 'src/manifests/pilot/Shared';
 
 const DataFile = join(import.meta.dirname, 'strings.data.json');
 /** VSCO names middle C `C3`. */
@@ -25,9 +32,24 @@ function section(
 
 /** Celli up to F3, violas to F4, violins above: each section plays the register it leads in. */
 const roots: Array<SampledRoot> = [
-    ...section('vc', ['C1', 'E1', 'G1', 'B1', 'D2', 'F2'], (n, v) => `Strings/Cello Section/susvib/susvib_${n}_${v}_1.wav`, 'v3'),
-    ...section('va', ['G2', 'B2', 'D3', 'F3'], (n, v) => `Strings/Viola Section/susvib/ViolaEns_susvib_${n}_${v}_1.wav`, 'v2'),
-    ...section('vn', ['A3', 'C4', 'E4', 'G4', 'B4', 'D5'], (n, v) => `Strings/Violin Section/susVib/VlnEns_susVib_${n}_${v}.wav`, 'v2')
+    ...section(
+        'vc',
+        ['C1', 'E1', 'G1', 'B1', 'D2', 'F2'],
+        (n, v) => `Strings/Cello Section/susvib/susvib_${n}_${v}_1.wav`,
+        'v3'
+    ),
+    ...section(
+        'va',
+        ['G2', 'B2', 'D3', 'F3'],
+        (n, v) => `Strings/Viola Section/susvib/ViolaEns_susvib_${n}_${v}_1.wav`,
+        'v2'
+    ),
+    ...section(
+        'vn',
+        ['A3', 'C4', 'E4', 'G4', 'B4', 'D5'],
+        (n, v) => `Strings/Violin Section/susVib/VlnEns_susVib_${n}_${v}.wav`,
+        'v2'
+    )
 ];
 
 const set = sampledSet({
@@ -44,7 +66,8 @@ const set = sampledSet({
             { take: 'soft', vel: [0, 84] },
             { take: 'loud', vel: [85, 127] }
         ],
-        options: { sampleRate: 32000 }
+        options: { sampleRate: 32000 },
+        stereoWidth: NarrowStereoWidth
     },
     small: { take: 'loud' },
     seconds: (_, small) => (small ? 2 : 2.4),
@@ -52,10 +75,15 @@ const set = sampledSet({
     loopCrossfade: { seconds: 0.25, curve: 'auto' }
 });
 
+/** Release times as GeneralUser GS's: the tail carries into the next chord. */
+const StringsRelease = 1.45;
+const SlowStringsRelease = 1.7;
+
 const envelope: GeneratorAmounts = {
     [GeneratorType.SampleModes]: LoopMode.Loop,
     [GeneratorType.AttackVolEnv]: timecents(0.03),
-    [GeneratorType.ReleaseVolEnv]: timecents(0.5)
+    [GeneratorType.ReleaseVolEnv]: timecents(StringsRelease),
+    ...familySends('strings')
 };
 
 const mediumGlobal = {
@@ -77,7 +105,8 @@ const smallGlobal = {
 
 /**
  * String Ensemble 1 (48) and Slow Strings (49) from the VSCO 2 CE sections (sustain with vibrato):
- * celli, violas and violins split by register, 16 zones; medium stereo at 32 kHz with the soft and
+ * celli, violas and violins split by register, 16 zones; medium stereo (narrowed to
+ * `NarrowStereoWidth`) at 32 kHz with the soft and
  * loud takes, small mono with the loud take on every other root. Slow Strings plays the same zones
  * with a slower attack and a longer release.
  */
@@ -94,7 +123,7 @@ export const StringsPart: ManifestPart = sampledPart(set, {
             zone: {
                 generators: {
                     [GeneratorType.AttackVolEnv]: 4800,
-                    [GeneratorType.ReleaseVolEnv]: 1200,
+                    [GeneratorType.ReleaseVolEnv]: timecents(SlowStringsRelease) - timecents(StringsRelease),
                     [GeneratorType.InitialAttenuation]: -12
                 }
             }

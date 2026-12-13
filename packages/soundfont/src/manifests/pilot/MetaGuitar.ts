@@ -2,6 +2,7 @@ import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTy
 import type { GeneratorAmounts, KeyRange } from 'src/manifest/Model';
 import { type SampledSet, sampledSet } from 'src/manifests/pilot/Sampled';
 import { FullyOpenFilterFc, noteKey, timecents } from 'src/manifests/pilot/Shared';
+import type { EqBand } from 'src/sources/Model';
 
 /** One instrument of the Meta Open Sound collection, published as a zip of 48 kHz WAV takes per release. */
 export interface MetaGuitarSpec {
@@ -27,6 +28,8 @@ export interface MetaGuitarSpec {
     layers: ReadonlyArray<{ take: string; vel: KeyRange }>;
     /** The take of the small output. */
     smallTake: string;
+    /** Preparation equaliser of every master (`MasterSpec.eq`). */
+    eq?: Array<EqBand>;
 }
 
 /** Seconds of natural decay kept: 2.2 s at middle C, doubling every 30 keys down, at most 3.6 s; small keeps 45 %. */
@@ -69,7 +72,8 @@ export function metaGuitarSet(spec: MetaGuitarSpec): SampledSet {
             starts: 128
         }),
         loopCrossfade: { seconds: 0.08, curve: 'auto' },
-        flattenLoop: true
+        flattenLoop: true,
+        eq: spec.eq
     });
 }
 

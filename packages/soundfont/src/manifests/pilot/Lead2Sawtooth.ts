@@ -52,8 +52,8 @@ export const Lead2Sawtooth: ManifestPart = {
                     [GeneratorType.ModEnvToFilterFc]: 2400,
                     [GeneratorType.FreqVibLFO]: absoluteCents(5.6),
                     [GeneratorType.DelayVibLFO]: timecents(0.05),
-                    [GeneratorType.ReverbEffectsSend]: 200,
-                    [GeneratorType.ChorusEffectsSend]: 100
+                    [GeneratorType.ReverbEffectsSend]: 100,
+                    [GeneratorType.ChorusEffectsSend]: 140
                 },
                 modulators: [
                     ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1800),

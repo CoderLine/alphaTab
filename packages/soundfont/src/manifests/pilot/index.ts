@@ -17,10 +17,33 @@ import { SteelGuitarPart } from 'src/manifests/pilot/SteelGuitar';
 import { StringsPart } from 'src/manifests/pilot/Strings';
 import { SynthStrings2 } from 'src/manifests/pilot/SynthStrings2';
 import { VoiceOohsPart } from 'src/manifests/pilot/VoiceOohs';
-import { ClarinetPart, FrenchHornPart, SopranoSaxPart } from 'src/manifests/pilot/Winds';
+import { ClarinetPart, FrenchHornPart, PiccoloPart, SopranoSaxPart } from 'src/manifests/pilot/Winds';
 
 /** The pilot programs, one manifest part per program file. */
-export const PilotParts: Array<ManifestPart> = [PianoPart, BassPart, FlutePart, Lead2Sawtooth, Pad2Warm, ElectricGuitarCleanPart, DistortionGuitarPart, DrumsPart, ChoirAahsPart, VoiceOohsPart, NylonGuitarPart, SteelGuitarPart, PickedBassPart, StringsPart, FrenchHornPart, ClarinetPart, SopranoSaxPart, VibraphonePart, TimpaniPart, OverdrivenGuitarPart, SynthStrings2];
+export const PilotParts: Array<ManifestPart> = [
+    PianoPart,
+    BassPart,
+    FlutePart,
+    Lead2Sawtooth,
+    Pad2Warm,
+    ElectricGuitarCleanPart,
+    DistortionGuitarPart,
+    DrumsPart,
+    ChoirAahsPart,
+    VoiceOohsPart,
+    NylonGuitarPart,
+    SteelGuitarPart,
+    PickedBassPart,
+    StringsPart,
+    FrenchHornPart,
+    ClarinetPart,
+    PiccoloPart,
+    SopranoSaxPart,
+    VibraphonePart,
+    TimpaniPart,
+    OverdrivenGuitarPart,
+    SynthStrings2
+];
 
 /** The pilot bank: every part of `PilotParts`. */
 export const PilotManifest: BankManifest = {

@@ -8,7 +8,7 @@ import {
     type RangeReader,
     savePartData
 } from 'src/sources/Fetch';
-import { driveAmp } from 'src/sources/Drive';
+import { driveAmp, equalize } from 'src/sources/Drive';
 import {
     findLoop,
     flattenLoop,
@@ -284,10 +284,11 @@ function alignMixes(
     return result;
 }
 
-/** The master of `spec` derived from `source` (see `deriveMaster`) with its `drive` applied. */
+/** The master of `spec` derived from `source` (see `deriveMaster`) with its `drive` and `eq` applied. */
 function derived(source: Audio, spec: MasterSpec, analysis: MasterAnalysis | undefined, start: number): Audio {
     const master = deriveMaster(source, trimmed(spec, analysis), start);
-    return spec.drive ? driveAmp(master, spec.drive) : master;
+    const driven = spec.drive ? driveAmp(master, spec.drive) : master;
+    return spec.eq ? equalize(driven, spec.eq) : driven;
 }
 
 /** The spec with a stored loop trim applied: shorter master, fade-out confined to the tail after the loop. */

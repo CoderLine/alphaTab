@@ -39,7 +39,7 @@
             },
             "length": 38669,
             "cents": 11.6,
-            "loopSlopeDb": -22.75
+            "loopSlopeDb": -22.72
         },
         "nylon-small/As4.wav": {
             "start": 0,
@@ -50,7 +50,7 @@
             },
             "length": 26506,
             "cents": -0.1,
-            "loopSlopeDb": -17.21
+            "loopSlopeDb": -17.79
         },
         "nylon-small/As5.wav": {
             "start": 11,
@@ -61,7 +61,7 @@
             },
             "length": 19899,
             "cents": 4.3,
-            "loopSlopeDb": -36.82
+            "loopSlopeDb": -36.94
         },
         "nylon-small/B1.wav": {
             "start": 0,
@@ -72,7 +72,7 @@
             },
             "length": 56688,
             "cents": 1,
-            "loopSlopeDb": -7.53
+            "loopSlopeDb": -7.5
         },
         "nylon-small/B2.wav": {
             "start": 0,
@@ -83,7 +83,7 @@
             },
             "length": 34915,
             "cents": 7.8,
-            "loopSlopeDb": -4.44
+            "loopSlopeDb": -4.47
         },
         "nylon-small/D3.wav": {
             "start": 0,
@@ -94,7 +94,7 @@
             },
             "length": 43414,
             "cents": 3.7,
-            "loopSlopeDb": -6.38
+            "loopSlopeDb": -6.4
         },
         "nylon-small/D4.wav": {
             "start": 0,
@@ -105,7 +105,7 @@
             },
             "length": 25595,
             "cents": 7.6,
-            "loopSlopeDb": -13.32
+            "loopSlopeDb": -13.37
         },
         "nylon-small/D5.wav": {
             "start": 0,
@@ -116,7 +116,7 @@
             },
             "length": 18997,
             "cents": 10.4,
-            "loopSlopeDb": -12.98
+            "loopSlopeDb": -13.97
         },
         "nylon-small/Ds2.wav": {
             "start": 0,
@@ -138,7 +138,7 @@
             },
             "length": 29142,
             "cents": 2.5,
-            "loopSlopeDb": -12.8
+            "loopSlopeDb": -12.92
         },
         "nylon-small/Fs4.wav": {
             "start": 0,
@@ -149,7 +149,7 @@
             },
             "length": 25318,
             "cents": 3,
-            "loopSlopeDb": -11.11
+            "loopSlopeDb": -11.32
         },
         "nylon-small/Fs5.wav": {
             "start": 0,
@@ -160,7 +160,7 @@
             },
             "length": 17385,
             "cents": 1,
-            "loopSlopeDb": -27.22
+            "loopSlopeDb": -27.97
         },
         "nylon-small/G1.wav": {
             "start": 0,
@@ -171,7 +171,7 @@
             },
             "length": 90051,
             "cents": 6.3,
-            "loopSlopeDb": -3.86
+            "loopSlopeDb": -3.87
         },
         "nylon-small/G2.wav": {
             "start": 0,
@@ -182,7 +182,7 @@
             },
             "length": 40177,
             "cents": 8.8,
-            "loopSlopeDb": -10.22
+            "loopSlopeDb": -10.25
         },
         "nylon/A1-mf.wav": {
             "start": 0,
@@ -193,7 +193,7 @@
             },
             "length": 170875,
             "cents": -1.5,
-            "loopSlopeDb": -3.66
+            "loopSlopeDb": -3.65
         },
         "nylon/A2-mf.wav": {
             "start": 0,
@@ -204,7 +204,7 @@
             },
             "length": 132420,
             "cents": -0.6,
-            "loopSlopeDb": -4.56
+            "loopSlopeDb": -4.59
         },
         "nylon/As3-mf.wav": {
             "start": 0,
@@ -215,7 +215,7 @@
             },
             "length": 75117,
             "cents": 9.9,
-            "loopSlopeDb": -26.67
+            "loopSlopeDb": -26.57
         },
         "nylon/As4-mf.wav": {
             "start": 0,
@@ -226,7 +226,7 @@
             },
             "length": 52726,
             "cents": -0.8,
-            "loopSlopeDb": -13.71
+            "loopSlopeDb": -13.88
         },
         "nylon/As5-mf.wav": {
             "start": 11,
@@ -237,7 +237,7 @@
             },
             "length": 29384,
             "cents": 4.2,
-            "loopSlopeDb": -42.64
+            "loopSlopeDb": -42.68
         },
         "nylon/B1-mf.wav": {
             "start": 0,
@@ -248,7 +248,7 @@
             },
             "length": 175995,
             "cents": 0.2,
-            "loopSlopeDb": 1.07
+            "loopSlopeDb": 1.03
         },
         "nylon/B2-mf.wav": {
             "start": 0,
@@ -259,7 +259,7 @@
             },
             "length": 123911,
             "cents": 8.5,
-            "loopSlopeDb": -11.97
+            "loopSlopeDb": -11.95
         },
         "nylon/C3-mf.wav": {
             "start": 0,
@@ -270,7 +270,7 @@
             },
             "length": 122245,
             "cents": -1.2,
-            "loopSlopeDb": -7.73
+            "loopSlopeDb": -7.76
         },
         "nylon/C4-mf.wav": {
             "start": 0,
@@ -281,7 +281,7 @@
             },
             "length": 70564,
             "cents": 7.9,
-            "loopSlopeDb": -24.42
+            "loopSlopeDb": -24.22
         },
         "nylon/C5-mf.wav": {
             "start": 0,
@@ -292,7 +292,7 @@
             },
             "length": 43294,
             "cents": 9.6,
-            "loopSlopeDb": -25.83
+            "loopSlopeDb": -26.01
         },
         "nylon/C6-mf.wav": {
             "start": 0,
@@ -303,7 +303,7 @@
             },
             "length": 27771,
             "cents": 3.8,
-            "loopSlopeDb": -22.37
+            "loopSlopeDb": -24.24
         },
         "nylon/Cs2-mf.wav": {
             "start": 0,
@@ -336,7 +336,7 @@
             },
             "length": 47275,
             "cents": 6.9,
-            "loopSlopeDb": -7.87
+            "loopSlopeDb": -8.06
         },
         "nylon/D5-mf.wav": {
             "start": 0,
@@ -347,7 +347,7 @@
             },
             "length": 38329,
             "cents": 10.4,
-            "loopSlopeDb": -35.16
+            "loopSlopeDb": -35.4
         },
         "nylon/Ds2-mf.wav": {
             "start": 0,
@@ -358,7 +358,7 @@
             },
             "length": 129015,
             "cents": -0.2,
-            "loopSlopeDb": -4.03
+            "loopSlopeDb": -4.07
         },
         "nylon/E3-mf.wav": {
             "start": 0,
@@ -369,7 +369,7 @@
             },
             "length": 68693,
             "cents": 3,
-            "loopSlopeDb": -10.11
+            "loopSlopeDb": -10.09
         },
         "nylon/E4-mf.wav": {
             "start": 0,
@@ -380,7 +380,7 @@
             },
             "length": 77298,
             "cents": -1,
-            "loopSlopeDb": -9.64
+            "loopSlopeDb": -9.65
         },
         "nylon/E5-mf.wav": {
             "start": 0,
@@ -391,7 +391,7 @@
             },
             "length": 47289,
             "cents": 3.6,
-            "loopSlopeDb": -41.42
+            "loopSlopeDb": -42
         },
         "nylon/F2-mf.wav": {
             "start": 0,
@@ -402,7 +402,7 @@
             },
             "length": 150263,
             "cents": 8.4,
-            "loopSlopeDb": -7.83
+            "loopSlopeDb": -7.82
         },
         "nylon/Fs3-mf.wav": {
             "start": 0,
@@ -413,7 +413,7 @@
             },
             "length": 59413,
             "cents": 3.4,
-            "loopSlopeDb": -10.28
+            "loopSlopeDb": -10.3
         },
         "nylon/Fs4-mf.wav": {
             "start": 0,
@@ -424,7 +424,7 @@
             },
             "length": 68399,
             "cents": 2.6,
-            "loopSlopeDb": -15.96
+            "loopSlopeDb": -16
         },
         "nylon/Fs5-mf.wav": {
             "start": 0,
@@ -435,7 +435,7 @@
             },
             "length": 33178,
             "cents": 0.1,
-            "loopSlopeDb": -13.68
+            "loopSlopeDb": -13.96
         },
         "nylon/G1-mf.wav": {
             "start": 0,
@@ -468,7 +468,7 @@
             },
             "length": 42787,
             "cents": 2.9,
-            "loopSlopeDb": -9.95
+            "loopSlopeDb": -10.06
         },
         "nylon/Gs3-mf.wav": {
             "start": 0,
@@ -479,7 +479,7 @@
             },
             "length": 72938,
             "cents": 8.6,
-            "loopSlopeDb": -15.24
+            "loopSlopeDb": -15.25
         },
         "nylon/Gs5-mf.wav": {
             "start": 0,
@@ -490,7 +490,7 @@
             },
             "length": 30367,
             "cents": -2.7,
-            "loopSlopeDb": -23.84
+            "loopSlopeDb": -24.34
         }
     }
 }

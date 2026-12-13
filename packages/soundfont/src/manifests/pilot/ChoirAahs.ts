@@ -1,6 +1,7 @@
 import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
 import { absoluteCents, timecents } from 'src/gen/KeySplits';
 import type { ManifestPart } from 'src/manifest/Model';
+import { familySends } from 'src/manifests/pilot/Shared';
 import { ensembleModulators, vocalEnsemble } from 'src/manifests/pilot/VocalEnsemble';
 
 /**
@@ -23,8 +24,8 @@ export const ChoirAahsPart: ManifestPart = vocalEnsemble({
         { shape: 'impulse', cents: -15, level: 0.7, phase: 0.37, formantScale: 0.94 }
     ],
     sides: [
-        { pan: -350, cents: -3, vibratoHz: 4.9 },
-        { pan: 350, cents: 3, vibratoHz: 5.4 }
+        { pan: -250, cents: -3, vibratoHz: 4.9 },
+        { pan: 250, cents: 3, vibratoHz: 5.4 }
     ],
     breath: 0.12,
     layouts: {
@@ -32,12 +33,13 @@ export const ChoirAahsPart: ManifestPart = vocalEnsemble({
         small: { lowRoot: 30, highRoot: 96, step: 3, maxLoopSeconds: 1 }
     },
     generators: {
-        [GeneratorType.InitialAttenuation]: 375,
+        [GeneratorType.InitialAttenuation]: 421,
         [GeneratorType.AttackVolEnv]: timecents(0.3),
         [GeneratorType.DecayVolEnv]: timecents(4),
         [GeneratorType.SustainVolEnv]: 25,
-        [GeneratorType.ReleaseVolEnv]: timecents(0.5),
+        [GeneratorType.ReleaseVolEnv]: timecents(1.5),
         [GeneratorType.InitialFilterFc]: absoluteCents(3000),
+        ...familySends('ensemble'),
         [GeneratorType.AttackModEnv]: -12000,
         [GeneratorType.DecayModEnv]: timecents(0.2),
         [GeneratorType.SustainModEnv]: 1000,

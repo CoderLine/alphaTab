@@ -1,7 +1,16 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
-import { loopEnvelope, noteKey, splitKeyboard, timecents } from 'src/manifests/pilot/Shared';
+import {
+    familySends,
+    filterCents,
+    loopEnvelope,
+    noteKey,
+    PilotOutputs,
+    presetLayers,
+    splitKeyboard,
+    timecents
+} from 'src/manifests/pilot/Shared';
 import { FetchError, fetchSource, loadPartData, savePartData } from 'src/sources/Fetch';
 import {
     findLoop,
@@ -15,11 +24,13 @@ import type { CompressSpec, MasterSpec, PartData } from 'src/sources/Model';
 import {
     compressDynamics,
     crossfadeLoop,
+    decodeSource,
     deriveMaster,
     detectOnset,
     segmentCorrelation,
     wav24
 } from 'src/sources/Prepare';
+import { prepareSources } from 'src/sources/Sources';
 import { removeDir, tempDir } from 'test/Fixtures';
 import { describe, expect, it } from 'vitest';
 
@@ -272,6 +283,89 @@ describe('pilot helpers', () => {
             [23, 25],
             [26, 127]
         ]);
+    });
+
+    it('doubles a preset zone into a detuned, panned pair 3 dB down each', () => {
+        expect(presetLayers('a')).toEqual([{ instrument: 'a' }]);
+        const pair = presetLayers('a', { cents: 5, pan: 80 }, { generators: { [GeneratorType.CoarseTune]: 12 } });
+        expect(pair.map(z => z.generators)).toEqual([
+            {
+                [GeneratorType.CoarseTune]: 12,
+                [GeneratorType.FineTune]: -5,
+                [GeneratorType.Pan]: -80,
+                [GeneratorType.InitialAttenuation]: 30
+            },
+            {
+                [GeneratorType.CoarseTune]: 12,
+                [GeneratorType.FineTune]: 5,
+                [GeneratorType.Pan]: 80,
+                [GeneratorType.InitialAttenuation]: 30
+            }
+        ]);
+        expect(pair.every(z => z.instrument === 'a')).toBe(true);
+    });
+
+    it('converts cutoffs and family sends to generator units', () => {
+        expect(filterCents(8.176)).toBe(0);
+        expect(filterCents(8.176 * 2 ** 10)).toBe(12000);
+        expect(familySends('piano')).toEqual({
+            [GeneratorType.ReverbEffectsSend]: 70,
+            [GeneratorType.ChorusEffectsSend]: 0
+        });
+    });
+});
+
+describe('prepareSources', () => {
+    it('applies the master equaliser before writing the master', () => {
+        const dir = tempDir('prepare-eq');
+        try {
+            const rate = 48000;
+            const tone = (hz: number): Float32Array => sine(hz, rate, rate / 2);
+            const low = tone(50);
+            const high = tone(2000);
+            const mixed = low.map((v, i) => 0.5 * (v + high[i]));
+            const url = 'https://example.org/eq.wav';
+            const masters: Array<MasterSpec> = [
+                { file: 'plain.wav', from: { url, path: 'eq.wav' }, start: 0, length: rate / 2, fadeOutFrames: 0 },
+                {
+                    file: 'eq.wav',
+                    from: { url, path: 'eq.wav' },
+                    start: 0,
+                    length: rate / 2,
+                    fadeOutFrames: 0,
+                    eq: [{ kind: 'highpass', hz: 300 }]
+                }
+            ];
+            prepareSources(
+                {
+                    name: 'eq',
+                    outputs: PilotOutputs,
+                    parts: [{ sources: { dataFile: join(dir, 'data.json'), masters } }]
+                },
+                {
+                    sourcesDir: join(dir, 'sources'),
+                    mastersRoot: join(dir, 'masters'),
+                    analyze: false,
+                    download: (_url, dest) => writeFileSync(dest, wav24({ sampleRate: rate, channels: [mixed] }))
+                }
+            );
+            const energy = (file: string, hz: number): number => {
+                const x = decodeSource(join(dir, 'masters', file)).channels[0];
+                let re = 0;
+                let im = 0;
+                for (let i = x.length / 2; i < x.length; i++) {
+                    re += x[i] * Math.cos((2 * Math.PI * hz * i) / rate);
+                    im += x[i] * Math.sin((2 * Math.PI * hz * i) / rate);
+                }
+                return Math.hypot(re, im);
+            };
+            const lowDb = 20 * Math.log10(energy('eq.wav', 50) / energy('plain.wav', 50));
+            const highDb = 20 * Math.log10(energy('eq.wav', 2000) / energy('plain.wav', 2000));
+            expect(lowDb).toBeLessThan(-30);
+            expect(Math.abs(highDb)).toBeLessThan(0.5);
+        } finally {
+            removeDir(dir);
+        }
     });
 });
 

@@ -1,6 +1,18 @@
 import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
-import type { GeneratorAmounts, KeyRange, OutputName, OutputSpec } from 'src/manifest/Model';
-import { DefaultModulator, type ModulatorSpec, overrideDefaultModulator } from 'src/manifest/Modulators';
+import type {
+    GeneratorAmounts,
+    KeyRange,
+    OutputName,
+    OutputSpec,
+    PresetZoneSpec,
+    ZoneSpecBase
+} from 'src/manifest/Model';
+import {
+    DefaultModulator,
+    GeneralController,
+    type ModulatorSpec,
+    overrideDefaultModulator
+} from 'src/manifest/Modulators';
 import { loadPartData } from 'src/sources/Fetch';
 import type { MasterAnalysis, PartData } from 'src/sources/Model';
 
@@ -42,6 +54,74 @@ export function gmSends(): Array<ModulatorSpec> {
     ];
 }
 
+/** Instrument families that share one reverb and chorus send level. */
+export type SendFamily =
+    | 'piano'
+    | 'acousticGuitar'
+    | 'cleanGuitar'
+    | 'drivenGuitar'
+    | 'bass'
+    | 'strings'
+    | 'ensemble'
+    | 'brass'
+    | 'reed'
+    | 'pipe';
+
+/**
+ * Reverb and chorus send generators in 0.1 % per family, GeneralUser GS's per-program values. They add
+ * to the `gmSends` modulators, so at the default CC91 = 40, CC93 = 0 a piano sends 7 % + 11 % to the reverb.
+ */
+const FamilySends: Readonly<Record<SendFamily, { reverb: number; chorus: number }>> = {
+    piano: { reverb: 70, chorus: 0 },
+    acousticGuitar: { reverb: 50, chorus: 0 },
+    cleanGuitar: { reverb: 70, chorus: 140 },
+    drivenGuitar: { reverb: 30, chorus: 70 },
+    bass: { reverb: 30, chorus: 50 },
+    strings: { reverb: 70, chorus: 0 },
+    ensemble: { reverb: 140, chorus: 0 },
+    brass: { reverb: 140, chorus: 0 },
+    reed: { reverb: 70, chorus: 0 },
+    pipe: { reverb: 70, chorus: 0 }
+};
+
+/** `InstrumentZoneSpec.stereoWidth` of the medium stereo pairs (piano, strings): ±25 % around the zone's pan. */
+export const NarrowStereoWidth: number = 250;
+
+/** The send generators of `family` (see `FamilySends`). */
+export function familySends(family: SendFamily): GeneratorAmounts {
+    const s = FamilySends[family];
+    return { [GeneratorType.ReverbEffectsSend]: s.reverb, [GeneratorType.ChorusEffectsSend]: s.chorus };
+}
+
+/** A second take simulated by playing the instrument twice, detuned and panned apart. */
+export interface Doubling {
+    /** Detune of each copy, one up and one down. */
+    cents: number;
+    /** Pan of each copy to either side, in 0.1 %. */
+    pan: number;
+}
+
+/**
+ * Preset zones that play `instrument` once, or twice per note with `doubling`: the copies are tuned
+ * ±`cents` and panned ±`pan`, each 3 dB down so the pair keeps the level of one uncorrelated take.
+ * `zone` applies to every copy.
+ */
+export function presetLayers(instrument: string, doubling?: Doubling, zone?: ZoneSpecBase): Array<PresetZoneSpec> {
+    if (doubling === undefined) {
+        return [{ ...zone, instrument }];
+    }
+    return [-1, 1].map(side => ({
+        ...zone,
+        instrument,
+        generators: {
+            ...zone?.generators,
+            [GeneratorType.FineTune]: side * doubling.cents,
+            [GeneratorType.Pan]: side * doubling.pan,
+            [GeneratorType.InitialAttenuation]: 30
+        }
+    }));
+}
+
 /** Velocity to attenuation with the default concave curve at `amount` centibels (GeneralUser: 800). */
 export function velocityToAttenuation(amount: number): Array<ModulatorSpec> {
     return overrideDefaultModulator(DefaultModulator.VelocityToAttenuation, amount);
@@ -59,6 +139,34 @@ export function fineTuneFor(analysis: MasterAnalysis | undefined): number {
 }
 
 export const FullyOpenFilterFc: number = 13500;
+
+/** SF2 absolute cents (`InitialFilterFc`) of a cutoff frequency. */
+export function filterCents(hz: number): number {
+    return Math.round(1200 * Math.log2(hz / 8.176));
+}
+
+/**
+ * Low-pass of the electric basses, as GeneralUser GS's: `hz`, opened at the attack by a modulation
+ * envelope sweep of 1200 cents that closes within `pluckSeconds`; `BassVelocityToPluck` widens the
+ * sweep with velocity.
+ */
+export function bassFilter(hz: number, pluckSeconds: number): GeneratorAmounts {
+    return {
+        [GeneratorType.InitialFilterFc]: filterCents(hz),
+        [GeneratorType.ModEnvToFilterFc]: 1200,
+        [GeneratorType.AttackModEnv]: -12000,
+        [GeneratorType.DecayModEnv]: timecents(pluckSeconds),
+        [GeneratorType.SustainModEnv]: 1000,
+        [GeneratorType.ReleaseModEnv]: timecents(pluckSeconds)
+    };
+}
+
+/** Up to 1800 cents more pluck sweep (`bassFilter`) at full velocity. */
+export const BassVelocityToPluck: ModulatorSpec = {
+    source: { index: GeneralController.NoteOnVelocity },
+    destination: GeneratorType.ModEnvToFilterFc,
+    amount: 1800
+};
 
 /** Longest decay the volume envelope can express (SF2 caps decay at 8000 timecents, about 100 s). */
 const MaxDecayTimecents = 8000;

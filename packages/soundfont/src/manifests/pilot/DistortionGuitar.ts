@@ -3,7 +3,15 @@ import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTy
 import type { GeneratorAmounts, InstrumentSpec, ManifestPart, ZoneSpecBase } from 'src/manifest/Model';
 import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
 import { fsbsSet } from 'src/manifests/pilot/Fsbs';
-import { FullyOpenFilterFc, gmSends, timecents, velocityToAttenuation } from 'src/manifests/pilot/Shared';
+import {
+    type Doubling,
+    FullyOpenFilterFc,
+    familySends,
+    gmSends,
+    presetLayers,
+    timecents,
+    velocityToAttenuation
+} from 'src/manifests/pilot/Shared';
 
 const KeptSeconds = 2;
 const SmallKeptSeconds = 1.4;
@@ -27,7 +35,13 @@ const set = fsbsSet(
             trim: true,
             starts: 128
         }),
-        loopCrossfade: { seconds: 0.1, curve: 'auto' }
+        loopCrossfade: { seconds: 0.1, curve: 'auto' },
+        eq: [
+            { kind: 'highpass', hz: 100 },
+            { kind: 'highpass', hz: 100 },
+            { kind: 'peak', hz: 250, q: 1, gainDb: -2.5 },
+            { kind: 'highShelf', hz: 5000, gainDb: 12 }
+        ]
     },
     zone => {
         zone.modulators = overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -900);
@@ -40,13 +54,16 @@ const envelope: GeneratorAmounts = {
     [GeneratorType.HoldVolEnv]: timecents(1.5),
     [GeneratorType.DecayVolEnv]: timecents(40),
     [GeneratorType.SustainVolEnv]: 1000,
-    [GeneratorType.ReleaseVolEnv]: timecents(0.2),
-    [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
+    [GeneratorType.ReleaseVolEnv]: timecents(0.36),
+    [GeneratorType.InitialFilterFc]: FullyOpenFilterFc,
+    ...familySends('drivenGuitar')
 };
+
+const Doubled: Doubling = { cents: 6, pan: 60 };
 
 /** Medium: soft and normal takes carry the attack up to E4; the single-take zones above get a mild velocity filter. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 268 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 347 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
         ...velocityToAttenuation(250),
@@ -56,7 +73,7 @@ const mediumGlobal: ZoneSpecBase = {
 
 /** Small: the normal take only; a distorted tone keeps its brightness at low velocity, so the filter acts less than on the clean guitar. */
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 258 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 337 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1200),
         ...velocityToAttenuation(300),
@@ -78,7 +95,8 @@ const instruments: Array<InstrumentSpec> = [
 /**
  * Distortion Guitar (30) from the FreePats FSBS dist1 set (Fender, bridge pickup, recorded through a
  * distorted amp, mono mix): medium 19 zones about every third semitone, soft and normal takes up to
- * E4; small 10 zones, normal take. A crossfaded loop in the sustain holds the note.
+ * E4; small 10 zones, normal take. A crossfaded loop in the sustain holds the note. Preparation cuts
+ * the lows and lifts the highs; the preset plays every note as a detuned, panned pair.
  */
 export const DistortionGuitarPart: ManifestPart = {
     samples: set.samples,
@@ -88,7 +106,7 @@ export const DistortionGuitarPart: ManifestPart = {
             name: 'Distortion Guitar',
             bank: 0,
             program: 30,
-            zones: [{ instrument: 'eg-dist-medium' }, { instrument: 'eg-dist-small' }]
+            zones: [...presetLayers('eg-dist-medium', Doubled), ...presetLayers('eg-dist-small', Doubled)]
         }
     ],
     sources: { dataFile: join(import.meta.dirname, 'guitar-dist.data.json'), masters: set.masters }
