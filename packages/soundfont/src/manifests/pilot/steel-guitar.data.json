@@ -1,486 +1,717 @@
 {
     "sha256": {
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a2_vl2_rr1_1.wav": "3c4ab62e46dd49ecac42367019d1d32b87db7a77864ba9ef50f43e723cf4d38c",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a2_vl3_rr1_1.wav": "2eec9cdc43a79058401158c6fe29362c2ec10208c8a8c52bb321de980eb6eba9",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a2_vl4_rr1_1.wav": "9c99ffc7051083d40141ed1b677f1b387329e98f2be646ea21918b162c10b3bb",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl2_rr1_1.wav": "741db64b4c52ed7b11d1d8cd5e177785ddfe32db67fc23e829cef2428edccdc8",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl3_rr1_1.wav": "19f33205cacc60b262a7effbd89fce37b2b03069e9c80f7c60a068a53df226d0",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a3_vl4_rr1_1.wav": "ec9ecefdc840a5225ee1fde884c2316fdb92acd024f8f8e543e9d3ad2a3c23aa",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl2_rr1_1.wav": "d6303b4169046808deb79a311372a267246547abeee1f8546da77d6be605664a",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl3_rr1_1.wav": "faeda4085d3f5a8b3a890b1c8fa9185faa3133acbc3a58423432161861f9b693",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a4_vl4_rr1_1.wav": "75f3e9b262b2cd1de4123cff88314c31cd752dab5ef2e166c1376387dfba016d",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl2_rr1_1.wav": "614cc221f46054cb38e960faacdbd97662d46a8dfd94a447aab0300f544fa5ea",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl3_rr1_1.wav": "7f0a594904f09e0b267be4ed2d524c8c0c561f6b6ca00f6a3cff118067e37e5e",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/a5_vl4_rr1_1.wav": "82ab5fa9c26b4625e6a5cc32d0526f7a7cc203bd8f898bb287ba996deb10e23d",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c3_vl2_rr1_1.wav": "8cd5e5abce0542de03502f58e987281b94151e638f96b66be69c28ad8a83a9dc",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c3_vl4_rr1_1.wav": "e8a8b01b6d9fb465f32cbfa4627383bc870f89111537a2bd7370796453c30b51",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c4_vl2_rr1_1.wav": "6b3d07ff68144d4f5d5ac42350e5c4250f625c4a2e909fc19ae9d4e944d80eb1",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c4_vl4_rr1_1.wav": "713db2d000c5adb612b6e7898112f1f1f83f961842f01fe4382fef9810d36c8d",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c5_vl2_rr1_1.wav": "84051ad0042396b83a72f2341c58238f46ba2c28b9ea4ec1cd8db45e1e132a53",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c5_vl4_rr1_1.wav": "6865f50da674c7ca0fabf04c26ff4f5358fa17e6fcef8878dbe416e9cae3fd5f",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c6_vl2_rr1_1.wav": "c6742d02a90cbc3f51672dd46a5f1e32fd52725a8887dcdb6f050975963c174c",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/c6_vl4_rr1_1.wav": "a6b4553b1080c2dd3a5d3d15858d4aa24df7341afa6b2fff3451d639b49360fb",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/e2_vl2_rr1_1.wav": "b354f29d6813e5cb3b3e35b5643b0dce22ae984109aafe821a0e04847747c7a2",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/e2_vl3_rr1_1.wav": "47c975087b22897c3da370ec715d5bec1d4b27b791ba1c001531fbb28ba57e03",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/e2_vl4_rr1_1.wav": "49e491307f5c9fde6629766d37b6e926e43f149053193dd0ea8b675a1d00ab64",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl2_rr1_1.wav": "bc56fe9bf9f981dca8538f39e40c71f502edd9099ab314ed2b45b918ce44c566",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl3_rr1_1.wav": "d7e6c674bb26169e838b9caa343ec2e5b6b01355789eb4e34aa9c3ac2f075e24",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb3_vl4_rr1_1.wav": "8e9a74f82f4256591b4aaa49a4bb3bda6ae91d198f69c4ad8be428d03ed6fe4d",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb4_vl2_rr1_1.wav": "21e8973f550525084e3995839f9490eda34036efbe1597a18157e0cbb07839be",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb4_vl3_rr1_1.wav": "d9bfb23d3fbe40915843e4cdfe8c5341214b1ee602589dac6b18fa1d56d0457f",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb4_vl4_rr1_1.wav": "f6965dfec30193a74168641dbee4e0624b9ce0afd8b727f4826cb750000fc3bf",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl2_rr1_1.wav": "22e442f6203bb326c22748f2332d0ac41dcade554ad4b2916cdfc9c7c529b456",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl3_rr1_1.wav": "9c405ad2d5a4859a8cbb66526d70bc277a1682bd17cd7296cfa81f0610c208de",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/eb5_vl4_rr1_1.wav": "e8becce8a87abef591baed4f8e07379e40ee6f0c4fee8361fe298f54c1ccaada",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb2_vl2_rr1_1.wav": "9522cbb09acd8d71ad123d0ba061fc9dbd1100fceb3718e7317fa50cb17282b7",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb2_vl4_rr1_1.wav": "f4508f07fc7aa77d0bb8d2edde88a55b5d07acfdeb36cc54f6b1c05af6615785",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb3_vl2_rr1_1.wav": "43194873c7eddc291b93e2c15453996cc27994bd7b2a68181dabea08812d6193",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb3_vl4_rr1_1.wav": "1895a1d27b5144868b8cb305fe68cdbef057e38d599e9d2e64d6672d3648423b",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb4_vl2_rr1_1.wav": "55b558cf9f2a29a7a48ba4d93c98000dab4f7af8168940942bf811c92eb39195",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb4_vl4_rr1_1.wav": "8888486aeb89d2ac0a92d6a8184a837fd5b48b10f0cd8ff9e0b8b1c3fc7c7803",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb5_vl2_rr1_1.wav": "476739ec0bef18f293e428d8839666cd9300df251d3b8925dd9d12fda2532bd9",
-        "https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples/acoustic/gb5_vl4_rr1_1.wav": "bd9ecf9b46b13ae9ccabfb4e5ed0c3ee89cd919a16cbfe2ff8cf828bbbc38b0c"
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringA_Vel01_A2_01.wav": "a455c0f9bcff6afd45e0cdbf3d77e49765cca938e4fee3b9921b385155c69abe",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringA_Vel01_C3_01.wav": "c69ad760ae1b5929b0c4153ad02a4cc6f09ba11e85e48e4f26add6c06203c7ec",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringA_Vel02_A2_01.wav": "275e3f7738d5cfe28b44d4e648d2cd50514a2aa8ea8a45284ffaea3e2d0535fc",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringA_Vel02_C3_01.wav": "bcf10e28cbae32e8754bf373d242365ec233ff2267a3afaa309b6e3d3f62bff1",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringA_Vel03_A2_01.wav": "7976e0ff2832e6184ff2d579de3f389eb0e254ec15077ce90a9b24bf97816510",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringA_Vel03_C3_01.wav": "22aaa0cad1bb71af9ade9ce12bbdd4cfd81c18814b1316f838ffaa0bba4416fe",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringB_Vel01_C4_01.wav": "b41cc4804904778b72d5f63d2faf10baec467f330eed365312701a1f0746f2dd",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringB_Vel01_Ds4_01.wav": "c7793d29045d16b4cbfae3ad83a62c7e02d671bbba5ae73db0a167cd10f6f0f1",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringB_Vel02_C4_01.wav": "506224350316123aa38dd9a314d1e010865be65c6a504d6f313f3d06c1ff5a40",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringB_Vel02_Ds4_01.wav": "6603ee39a3f1a67d9c58a81d02b1c03149d7e5d306586dc80ddf757aa051d2dc",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringB_Vel03_C4_01.wav": "b255865bf26bf5db73e1f45c588b6e8768097234316bfc0a76f30e1ee99d0082",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringB_Vel03_Ds4_01.wav": "d8e65d7c597aa66baa66732e5f1bed04ccc1212407637340cec6e46d902eff5c",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringD_Vel01_D3_01.wav": "c6f3c1d9167bb57c34bfd9d4342979a180103bd4f0c6caf9149e46404f476c0d",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringD_Vel01_F3_01.wav": "9570b7a0a8a128a171970dad07f34aac235901c350d1365aa1a8582715ac6c3b",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringD_Vel02_D3_01.wav": "a45b53560d1c8d479df82ebc2f20b9c1e1f69103f14fb03c409a044d7855e925",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringD_Vel02_F3_01.wav": "d4fbcfeea9681dfff2bab5167f1d515446768ec4c5d0304b3b30387deffb271b",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringD_Vel03_D3_01.wav": "e7672d44f05443fb788752e537b5c59b718436040d6cbd9a6117a67182c2c19a",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringD_Vel03_F3_01.wav": "97ebbd4448e8c7691ddea08612ef584819a64d4b9d5abe02ee73fd6a0a8a9b50",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringG_Vel01_As3_01.wav": "41d99073f5f7cede23d4d790c5d12ed77a1cc8b3e5149fcb06fa72e0d9fac1e8",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringG_Vel01_G3_01.wav": "14b57df3e2ecd0c7c8e6eefd667984656baa73e8a057fafa0b77873a84fdd269",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringG_Vel02_As3_01.wav": "4cadc3d3d4a58248165897f2c34bb1867702d62c69515c7324cc562d7001eabc",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringG_Vel02_G3_01.wav": "57542b61014c441cd5d19ae1c4b650a249d058d0eeb7464ecc30ac9b3e8888c7",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringG_Vel03_As3_01.wav": "12e5959b02913f44962679e4d2cd07fa942ead04dc6492b4fe9b1f0c3a97aeae",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringG_Vel03_G3_01.wav": "e51d3ca5901955f7f34cdafcc47d40ac5dd7353b90c19e945a0ec5f285e6ee33",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel01_A4_01.wav": "67a31667539d30707be2ffb71e6582265128c04d53ea1879cd28b23cd259f9e9",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel01_A5_01.wav": "8eab6ffc03fdcc908e6a20dfda3d0ba168b2e617f61acc5590b3da7768670d72",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel01_C5_01.wav": "3855175bdf21eaea5380e08c0781ffdd35208f7ad8813f277723e8312c8f25d6",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel01_C6_01.wav": "bb523a0fb0149fb5adfe2590cc6aa8c90a7fdaff666be3fa9e511173cd7e15fc",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel01_Ds5_01.wav": "ad55fde55e51a1399fea524b2148e3eec6e09463c06152d417cbef735ca044dc",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel01_Fs4_01.wav": "a5d8e23cfa2e109809aeda782b835c6667c10a82ed129caa15b382f5b489a3ca",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel01_Fs5_01.wav": "8215be9a1232bbc1beb53a29ccfe8381986a7add0a51958d0fa5d2a2ccb019cd",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel02_A4_01.wav": "f545e8b6838be366494f37fb8e83dccc7994ac63fcc4cd455e36e2d67256229e",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel02_A5_01.wav": "00909c6e1426b50124a2c0e86affde29df7fe12638c466fef5a39a35166311be",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel02_C5_01.wav": "ff435ca50b292ce10eae7c97379bd2343291f1f05e3e0a268e3af2319ab21016",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel02_C6_01.wav": "761b66943373f523aeef62485b1f1a91844b47867812993e8438e8b42a2087ab",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel02_Ds5_01.wav": "1991ba3e681cf5691746894d390446a18f2bb3e868822981cdafe63585628416",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel02_Fs4_01.wav": "893bcb1a5f547da6d5256190560bf6670e43c638cfe487aacbca6bb1c638c01b",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel02_Fs5_01.wav": "d0a673f975144061da4de607831238280000c1804c9b7b9ba4edfd9eed197239",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel03_A4_01.wav": "6d01c7e36d4fa190507f7d8efd833569a46a6a70731051096554946e3dedce41",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel03_A5_01.wav": "b178c26af02732eeab54b80b0342b36e964cf0c73cb28731eac0833c88207384",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel03_C5_01.wav": "429eea7d8cf4d99134816da48ad4ba9f06c186009411d64cc1b28477ec11bc04",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel03_C6_01.wav": "aaf6d88e13db07f3fd930cd382e4f3773ff3e8aa254e04cb0ee99c75278b70b2",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel03_Ds5_01.wav": "19c8351fca1863b014bd774f4d1cd8b64b86f1913599468d1caca5504a4c76a3",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel03_Fs4_01.wav": "c9d9caeb4a4a721525b416e48ff8f88e6cb665ed554765b5beb60dc6ea2c96d0",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringHighE_Vel03_Fs5_01.wav": "dca25927be79fbe33bbee90adea17ea74ad4f93d525bcada7d55fd170a7ac317",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringLowE_Vel01_E2_01.wav": "2aec683465b451489a8c6970332552303d45f16a1a89f1887ac3dd2cea02e218",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringLowE_Vel01_G2_01.wav": "13d062dc94e3e8a66df9cd49722fa06f681c8f144695387754432e9e58c23a36",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringLowE_Vel02_E2_01.wav": "31be9f8e68f541dca017ad0ef3ed3476112b9266f9db4e356c02d9d96a2f312d",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringLowE_Vel02_G2_01.wav": "ca08e222c62b3c16624c14ff61007a9609a20bca0bbdb8111401dfe53ba3ba4a",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringLowE_Vel03_E2_01.wav": "f9f16cc9ab353fa2b19988ee3ddff9e2c2fca75e02264ab047ec4b3ec767436b",
+        "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip#INSGuitarSteel_StringLowE_Vel03_G2_01.wav": "a604215614cd8c5c1d52d4e35f1bd859a6528ff58fe5e9a907ff9117cde8fa20"
     },
     "masters": {
-        "shiny-small/a2.wav": {
+        "meta-steel-small/A2.wav": {
             "start": 0,
             "loop": {
-                "start": 60183,
-                "end": 65813,
-                "error": 0.01503
+                "start": 40050,
+                "end": 46155,
+                "error": 0.01307
             },
-            "length": 65829,
-            "cents": -2.8,
-            "loopSlopeDb": -9.63
-        },
-        "shiny-small/a3.wav": {
-            "start": 0,
-            "loop": {
-                "start": 44295,
-                "end": 49718,
-                "error": 0.00766
-            },
-            "length": 49734,
-            "cents": -2.9,
-            "loopSlopeDb": -5.93
-        },
-        "shiny-small/a4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 29781,
-                "end": 35098,
-                "error": 0.08581
-            },
-            "length": 35114,
-            "cents": -0.8,
-            "loopSlopeDb": -21.96
-        },
-        "shiny-small/a5.wav": {
-            "start": 0,
-            "loop": {
-                "start": 22881,
-                "end": 28192,
-                "error": 0.07418
-            },
-            "length": 28208,
+            "length": 46171,
             "cents": 1,
-            "loopSlopeDb": -23.29
+            "loopSlopeDb": -3.98
         },
-        "shiny-small/e2.wav": {
+        "meta-steel-small/C4.wav": {
             "start": 0,
             "loop": {
-                "start": 68914,
-                "end": 74275,
-                "error": 0.02908
+                "start": 36437,
+                "end": 42268,
+                "error": 0.00938
             },
-            "length": 74291,
-            "cents": 0.2,
-            "loopSlopeDb": -9.09
+            "length": 42284,
+            "cents": 14,
+            "loopSlopeDb": -10.36
         },
-        "shiny-small/eb3.wav": {
+        "meta-steel-small/C5.wav": {
+            "start": 657,
+            "loop": {
+                "start": 28760,
+                "end": 34824,
+                "error": 0.06955
+            },
+            "length": 34840,
+            "cents": -0.7,
+            "loopSlopeDb": -14.14
+        },
+        "meta-steel-small/C6.wav": {
+            "start": 1563,
+            "loop": {
+                "start": 19806,
+                "end": 25607,
+                "error": 0.09406
+            },
+            "length": 25623,
+            "cents": -6.3,
+            "loopSlopeDb": -34.18
+        },
+        "meta-steel-small/D3.wav": {
+            "start": 55,
+            "loop": {
+                "start": 38912,
+                "end": 44792,
+                "error": 0.00623
+            },
+            "length": 44808,
+            "cents": 1.4,
+            "loopSlopeDb": -4.3
+        },
+        "meta-steel-small/E2.wav": {
+            "start": 166,
+            "loop": {
+                "start": 67712,
+                "end": 73534,
+                "error": 0.03283
+            },
+            "length": 73550,
+            "cents": 3,
+            "loopSlopeDb": -6.94
+        },
+        "meta-steel-small/Fs4.wav": {
             "start": 0,
             "loop": {
-                "start": 45635,
-                "end": 51025,
-                "error": 0.01223
+                "start": 33774,
+                "end": 39723,
+                "error": 0.03492
             },
-            "length": 51041,
-            "cents": -0.9,
-            "loopSlopeDb": -5.14
+            "length": 39739,
+            "cents": 5.9,
+            "loopSlopeDb": -18.7
         },
-        "shiny-small/eb4.wav": {
+        "meta-steel-small/Fs5.wav": {
+            "start": 621,
+            "loop": {
+                "start": 17664,
+                "end": 23448,
+                "error": 0.07731
+            },
+            "length": 23464,
+            "cents": -3.1,
+            "loopSlopeDb": -15.62
+        },
+        "meta-steel-small/G3.wav": {
+            "start": 75,
+            "loop": {
+                "start": 44392,
+                "end": 50263,
+                "error": 0.03574
+            },
+            "length": 50279,
+            "cents": 3.5,
+            "loopSlopeDb": -11.23
+        },
+        "meta-steel/A2-Vel01.wav": {
+            "start": 475,
+            "loop": {
+                "start": 142170,
+                "end": 148280,
+                "error": 0.02007
+            },
+            "length": 148296,
+            "cents": 0,
+            "loopSlopeDb": -7.27
+        },
+        "meta-steel/A2-Vel02.wav": {
             "start": 0,
             "loop": {
-                "start": 22757,
-                "end": 28142,
-                "error": 0.29742
+                "start": 139621,
+                "end": 145734,
+                "error": 0.0094
             },
-            "length": 28158,
-            "cents": 1.8,
-            "loopSlopeDb": -17.15
+            "length": 145750,
+            "cents": -0.3,
+            "loopSlopeDb": -5.12
         },
-        "shiny-small/eb5.wav": {
+        "meta-steel/A2-Vel03.wav": {
+            "start": 48,
+            "loop": {
+                "start": 127509,
+                "end": 133624,
+                "error": 0.00859
+            },
+            "length": 133640,
+            "cents": -1.3,
+            "loopSlopeDb": -4.34
+        },
+        "meta-steel/A4-Vel01.wav": {
+            "start": 1975,
+            "loop": {
+                "start": 46494,
+                "end": 52382,
+                "error": 0.01179
+            },
+            "length": 52398,
+            "cents": 1.1,
+            "loopSlopeDb": -11.45
+        },
+        "meta-steel/A4-Vel02.wav": {
+            "start": 436,
+            "loop": {
+                "start": 57205,
+                "end": 62982,
+                "error": 0.03162
+            },
+            "length": 62998,
+            "cents": 1.4,
+            "loopSlopeDb": -14.75
+        },
+        "meta-steel/A4-Vel03.wav": {
             "start": 0,
             "loop": {
-                "start": 21278,
-                "end": 26585,
-                "error": 0.19994
+                "start": 78515,
+                "end": 84292,
+                "error": 0.02089
             },
-            "length": 26601,
-            "cents": 4.4,
-            "loopSlopeDb": -17.93
+            "length": 84308,
+            "cents": 2.8,
+            "loopSlopeDb": -11.85
         },
-        "shiny/a2-vl2.wav": {
+        "meta-steel/A5-Vel01.wav": {
+            "start": 962,
+            "loop": {
+                "start": 54683,
+                "end": 60961,
+                "error": 0.06152
+            },
+            "length": 60977,
+            "cents": 6.6,
+            "loopSlopeDb": -10.81
+        },
+        "meta-steel/A5-Vel02.wav": {
+            "start": 288,
+            "loop": {
+                "start": 40963,
+                "end": 46747,
+                "error": 0.03567
+            },
+            "length": 46763,
+            "cents": -0.7,
+            "loopSlopeDb": -20.81
+        },
+        "meta-steel/A5-Vel03.wav": {
             "start": 0,
             "loop": {
-                "start": 75324,
-                "end": 80960,
-                "error": 0.00879
+                "start": 32548,
+                "end": 38330,
+                "error": 0.03301
             },
-            "length": 80976,
-            "cents": -7,
-            "loopSlopeDb": -9.43
+            "length": 38346,
+            "cents": -0.3,
+            "loopSlopeDb": -17.95
         },
-        "shiny/a2-vl4.wav": {
+        "meta-steel/As3-Vel01.wav": {
+            "start": 1133,
+            "loop": {
+                "start": 96587,
+                "end": 102968,
+                "error": 0.00631
+            },
+            "length": 102984,
+            "cents": 1.5,
+            "loopSlopeDb": -14.54
+        },
+        "meta-steel/As3-Vel02.wav": {
             "start": 0,
             "loop": {
-                "start": 120883,
-                "end": 126513,
-                "error": 0.00429
+                "start": 92290,
+                "end": 98254,
+                "error": 0.01574
             },
-            "length": 126529,
-            "cents": -6.1,
-            "loopSlopeDb": -8.58
+            "length": 98270,
+            "cents": 3.5,
+            "loopSlopeDb": -6.93
         },
-        "shiny/a3-vl2.wav": {
-            "start": 0,
+        "meta-steel/As3-Vel03.wav": {
+            "start": 20,
             "loop": {
-                "start": 91820,
-                "end": 97246,
-                "error": 0.00256
+                "start": 98275,
+                "end": 104442,
+                "error": 0.01609
             },
-            "length": 97262,
-            "cents": -4.2,
-            "loopSlopeDb": -5.14
+            "length": 104458,
+            "cents": 3.9,
+            "loopSlopeDb": -8.77
         },
-        "shiny/a3-vl4.wav": {
-            "start": 0,
+        "meta-steel/C3-Vel01.wav": {
+            "start": 153,
             "loop": {
-                "start": 106747,
-                "end": 112177,
-                "error": 0.00725
+                "start": 117776,
+                "end": 123652,
+                "error": 0.00178
             },
-            "length": 112193,
-            "cents": -5.5,
-            "loopSlopeDb": -7.05
-        },
-        "shiny/a4-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 77786,
-                "end": 83106,
-                "error": 0.02579
-            },
-            "length": 83122,
-            "cents": -2.3,
-            "loopSlopeDb": -13.82
-        },
-        "shiny/a4-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 79095,
-                "end": 84510,
-                "error": 0.03045
-            },
-            "length": 84526,
-            "cents": 0.8,
-            "loopSlopeDb": -8.12
-        },
-        "shiny/a5-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 33608,
-                "end": 38920,
-                "error": 0.05096
-            },
-            "length": 38936,
-            "cents": 0.2,
-            "loopSlopeDb": -17.98
-        },
-        "shiny/a5-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 55871,
-                "end": 61185,
-                "error": 0.06476
-            },
-            "length": 61201,
-            "cents": -0.2,
-            "loopSlopeDb": -21.45
-        },
-        "shiny/c3-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 88451,
-                "end": 93866,
-                "error": 0.06411
-            },
-            "length": 93882,
-            "cents": -7,
-            "loopSlopeDb": -10.47
-        },
-        "shiny/c3-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 112587,
-                "end": 117994,
-                "error": 0.01636
-            },
-            "length": 118010,
-            "cents": -4.6,
-            "loopSlopeDb": -9.85
-        },
-        "shiny/c4-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 77814,
-                "end": 83217,
-                "error": 0.02485
-            },
-            "length": 83233,
-            "cents": -2.7,
-            "loopSlopeDb": -11.06
-        },
-        "shiny/c4-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 86987,
-                "end": 92390,
-                "error": 0.03953
-            },
-            "length": 92406,
-            "cents": -2.1,
-            "loopSlopeDb": -11.51
-        },
-        "shiny/c5-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 70888,
-                "end": 76213,
-                "error": 0.01461
-            },
-            "length": 76229,
-            "cents": -4.1,
-            "loopSlopeDb": -11.9
-        },
-        "shiny/c5-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 65091,
-                "end": 78376,
-                "error": 0.04209
-            },
-            "length": 78392,
-            "cents": -1.1,
-            "loopSlopeDb": -30.05
-        },
-        "shiny/c6-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 31524,
-                "end": 36840,
-                "error": 0.15844
-            },
-            "length": 36856,
+            "length": 123668,
             "cents": -1.7,
-            "loopSlopeDb": -25.18
+            "loopSlopeDb": -3.41
         },
-        "shiny/c6-vl4.wav": {
+        "meta-steel/C3-Vel02.wav": {
             "start": 0,
             "loop": {
-                "start": 30420,
-                "end": 35737,
-                "error": 0.21663
+                "start": 127949,
+                "end": 133824,
+                "error": 0.00503
             },
-            "length": 35753,
-            "cents": -2.2,
-            "loopSlopeDb": -31.46
+            "length": 133840,
+            "cents": -0.6,
+            "loopSlopeDb": -3.32
         },
-        "shiny/e2-vl2.wav": {
+        "meta-steel/C3-Vel03.wav": {
             "start": 0,
             "loop": {
-                "start": 127452,
-                "end": 132811,
-                "error": 0.01118
+                "start": 130160,
+                "end": 136032,
+                "error": 0.00841
             },
-            "length": 132827,
-            "cents": -3.5,
-            "loopSlopeDb": -9.06
+            "length": 136048,
+            "cents": 0.8,
+            "loopSlopeDb": -3.86
         },
-        "shiny/e2-vl4.wav": {
+        "meta-steel/C4-Vel01.wav": {
+            "start": 1386,
+            "loop": {
+                "start": 53158,
+                "end": 58999,
+                "error": 0.00536
+            },
+            "length": 59015,
+            "cents": 8.6,
+            "loopSlopeDb": -6.74
+        },
+        "meta-steel/C4-Vel02.wav": {
             "start": 0,
             "loop": {
-                "start": 91191,
-                "end": 96540,
-                "error": 0.00033
+                "start": 78168,
+                "end": 84000,
+                "error": 0.0058
             },
-            "length": 96556,
-            "cents": 0.7,
-            "loopSlopeDb": 4.17
-        },
-        "shiny/eb3-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 92196,
-                "end": 97592,
-                "error": 0.0156
-            },
-            "length": 97608,
-            "cents": -2.9,
-            "loopSlopeDb": -5.06
-        },
-        "shiny/eb3-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 115034,
-                "end": 120453,
-                "error": 0.01632
-            },
-            "length": 120469,
-            "cents": -10.1,
+            "length": 84016,
+            "cents": 11.8,
             "loopSlopeDb": -4.66
         },
-        "shiny/eb4-vl2.wav": {
-            "start": 0,
+        "meta-steel/C4-Vel03.wav": {
+            "start": 63,
             "loop": {
-                "start": 85972,
-                "end": 96046,
-                "error": 0.15696
+                "start": 90110,
+                "end": 95942,
+                "error": 0.00735
             },
-            "length": 96062,
-            "cents": 0.1,
-            "loopSlopeDb": -14.2
+            "length": 95958,
+            "cents": 11.7,
+            "loopSlopeDb": -4.84
         },
-        "shiny/eb4-vl4.wav": {
-            "start": 0,
+        "meta-steel/C5-Vel01.wav": {
+            "start": 343,
             "loop": {
-                "start": 89160,
-                "end": 97260,
-                "error": 0.14767
+                "start": 42613,
+                "end": 48401,
+                "error": 0.00537
             },
-            "length": 97276,
-            "cents": -0.4,
-            "loopSlopeDb": -13.37
+            "length": 48417,
+            "cents": -3,
+            "loopSlopeDb": -5.04
         },
-        "shiny/eb5-vl2.wav": {
-            "start": 0,
+        "meta-steel/C5-Vel02.wav": {
+            "start": 657,
             "loop": {
-                "start": 67949,
-                "end": 73261,
-                "error": 0.0712
+                "start": 43366,
+                "end": 49980,
+                "error": 0.01269
             },
-            "length": 73277,
-            "cents": 1.8,
-            "loopSlopeDb": -13.17
+            "length": 49996,
+            "cents": -2.1,
+            "loopSlopeDb": -4.9
         },
-        "shiny/eb5-vl4.wav": {
+        "meta-steel/C5-Vel03.wav": {
             "start": 0,
             "loop": {
-                "start": 67899,
-                "end": 73209,
-                "error": 0.0604
+                "start": 46393,
+                "end": 52175,
+                "error": 0.02676
             },
-            "length": 73225,
-            "cents": 2.9,
+            "length": 52191,
+            "cents": 0.3,
+            "loopSlopeDb": -11.67
+        },
+        "meta-steel/C6-Vel01.wav": {
+            "start": 943,
+            "loop": {
+                "start": 41244,
+                "end": 59010,
+                "error": 0.06592
+            },
+            "length": 59026,
+            "cents": -11.6,
+            "loopSlopeDb": -13.62
+        },
+        "meta-steel/C6-Vel02.wav": {
+            "start": 1563,
+            "loop": {
+                "start": 51711,
+                "end": 57512,
+                "error": 0.0621
+            },
+            "length": 57528,
+            "cents": -6.4,
+            "loopSlopeDb": -31.64
+        },
+        "meta-steel/C6-Vel03.wav": {
+            "start": 927,
+            "loop": {
+                "start": 48591,
+                "end": 54390,
+                "error": 0.04253
+            },
+            "length": 54406,
+            "cents": -6,
+            "loopSlopeDb": -31.32
+        },
+        "meta-steel/D3-Vel01.wav": {
+            "start": 607,
+            "loop": {
+                "start": 123866,
+                "end": 129751,
+                "error": 0.00546
+            },
+            "length": 129767,
+            "cents": -0.2,
+            "loopSlopeDb": -3.95
+        },
+        "meta-steel/D3-Vel02.wav": {
+            "start": 55,
+            "loop": {
+                "start": 102574,
+                "end": 108455,
+                "error": 0.00661
+            },
+            "length": 108471,
+            "cents": 0.9,
+            "loopSlopeDb": -5.06
+        },
+        "meta-steel/D3-Vel03.wav": {
+            "start": 0,
+            "loop": {
+                "start": 124488,
+                "end": 130371,
+                "error": 0.00674
+            },
+            "length": 130387,
+            "cents": 0.7,
+            "loopSlopeDb": -4.86
+        },
+        "meta-steel/Ds4-Vel01.wav": {
+            "start": 1337,
+            "loop": {
+                "start": 74969,
+                "end": 80830,
+                "error": 0.00112
+            },
+            "length": 80846,
+            "cents": 0.6,
+            "loopSlopeDb": -3.77
+        },
+        "meta-steel/Ds4-Vel02.wav": {
+            "start": 0,
+            "loop": {
+                "start": 85503,
+                "end": 91358,
+                "error": 0.00276
+            },
+            "length": 91374,
+            "cents": 2.7,
+            "loopSlopeDb": -3.16
+        },
+        "meta-steel/Ds4-Vel03.wav": {
+            "start": 0,
+            "loop": {
+                "start": 82862,
+                "end": 88870,
+                "error": 0.00518
+            },
+            "length": 88886,
+            "cents": 3.3,
+            "loopSlopeDb": -7.38
+        },
+        "meta-steel/Ds5-Vel01.wav": {
+            "start": 1273,
+            "loop": {
+                "start": 40873,
+                "end": 47897,
+                "error": 0.06986
+            },
+            "length": 47913,
+            "cents": -0.1,
+            "loopSlopeDb": -8.93
+        },
+        "meta-steel/Ds5-Vel02.wav": {
+            "start": 981,
+            "loop": {
+                "start": 66723,
+                "end": 73425,
+                "error": 0.02956
+            },
+            "length": 73441,
+            "cents": 2.3,
+            "loopSlopeDb": -14.89
+        },
+        "meta-steel/Ds5-Vel03.wav": {
+            "start": 109,
+            "loop": {
+                "start": 66290,
+                "end": 72063,
+                "error": 0.05406
+            },
+            "length": 72079,
+            "cents": 4.3,
+            "loopSlopeDb": -17.1
+        },
+        "meta-steel/E2-Vel01.wav": {
+            "start": 1144,
+            "loop": {
+                "start": 158175,
+                "end": 164015,
+                "error": 0.00727
+            },
+            "length": 164031,
+            "cents": -1.3,
+            "loopSlopeDb": -0.47
+        },
+        "meta-steel/E2-Vel02.wav": {
+            "start": 166,
+            "loop": {
+                "start": 137722,
+                "end": 143559,
+                "error": 0.00945
+            },
+            "length": 143575,
+            "cents": -1.4,
+            "loopSlopeDb": -1.1
+        },
+        "meta-steel/E2-Vel03.wav": {
+            "start": 44,
+            "loop": {
+                "start": 124724,
+                "end": 130551,
+                "error": 0.01305
+            },
+            "length": 130567,
+            "cents": 1.1,
+            "loopSlopeDb": -2.75
+        },
+        "meta-steel/F3-Vel01.wav": {
+            "start": 1783,
+            "loop": {
+                "start": 99761,
+                "end": 105809,
+                "error": 0.01606
+            },
+            "length": 105825,
+            "cents": -0.8,
+            "loopSlopeDb": -15.91
+        },
+        "meta-steel/F3-Vel02.wav": {
+            "start": 0,
+            "loop": {
+                "start": 98035,
+                "end": 103806,
+                "error": 0.01125
+            },
+            "length": 103822,
+            "cents": 0.5,
+            "loopSlopeDb": -9.1
+        },
+        "meta-steel/F3-Vel03.wav": {
+            "start": 770,
+            "loop": {
+                "start": 107195,
+                "end": 112968,
+                "error": 0.01581
+            },
+            "length": 112984,
+            "cents": 0,
+            "loopSlopeDb": -8.56
+        },
+        "meta-steel/Fs4-Vel01.wav": {
+            "start": 390,
+            "loop": {
+                "start": 80809,
+                "end": 86891,
+                "error": 0.0091
+            },
+            "length": 86907,
+            "cents": 4.5,
+            "loopSlopeDb": -10.55
+        },
+        "meta-steel/Fs4-Vel02.wav": {
+            "start": 0,
+            "loop": {
+                "start": 70447,
+                "end": 76397,
+                "error": 0.01621
+            },
+            "length": 76413,
+            "cents": 5.4,
+            "loopSlopeDb": -11.91
+        },
+        "meta-steel/Fs4-Vel03.wav": {
+            "start": 0,
+            "loop": {
+                "start": 70466,
+                "end": 76542,
+                "error": 0.0242
+            },
+            "length": 76558,
+            "cents": 6.8,
+            "loopSlopeDb": -12.96
+        },
+        "meta-steel/Fs5-Vel01.wav": {
+            "start": 554,
+            "loop": {
+                "start": 47988,
+                "end": 64294,
+                "error": 0.04351
+            },
+            "length": 64310,
+            "cents": -5.7,
+            "loopSlopeDb": -10.44
+        },
+        "meta-steel/Fs5-Vel02.wav": {
+            "start": 621,
+            "loop": {
+                "start": 55691,
+                "end": 61476,
+                "error": 0.06531
+            },
+            "length": 61492,
+            "cents": -3.4,
+            "loopSlopeDb": -18.1
+        },
+        "meta-steel/Fs5-Vel03.wav": {
+            "start": 0,
+            "loop": {
+                "start": 53971,
+                "end": 59951,
+                "error": 0.07864
+            },
+            "length": 59967,
+            "cents": -3.2,
+            "loopSlopeDb": -12.88
+        },
+        "meta-steel/G2-Vel01.wav": {
+            "start": 1902,
+            "loop": {
+                "start": 148211,
+                "end": 154547,
+                "error": 0.02954
+            },
+            "length": 154563,
+            "cents": 6.7,
+            "loopSlopeDb": -7.25
+        },
+        "meta-steel/G2-Vel02.wav": {
+            "start": 228,
+            "loop": {
+                "start": 147447,
+                "end": 153299,
+                "error": 0.0149
+            },
+            "length": 153315,
+            "cents": 8,
+            "loopSlopeDb": -5.13
+        },
+        "meta-steel/G2-Vel03.wav": {
+            "start": 60,
+            "loop": {
+                "start": 136835,
+                "end": 142681,
+                "error": 0.01399
+            },
+            "length": 142697,
+            "cents": 9.9,
             "loopSlopeDb": -5.31
         },
-        "shiny/gb2-vl2.wav": {
-            "start": 0,
+        "meta-steel/G3-Vel01.wav": {
+            "start": 267,
             "loop": {
-                "start": 152131,
-                "end": 157892,
-                "error": 0.07763
+                "start": 106503,
+                "end": 113357,
+                "error": 0.00606
             },
-            "length": 157908,
-            "cents": -6.8,
-            "loopSlopeDb": -9.4
+            "length": 113373,
+            "cents": 1.3,
+            "loopSlopeDb": -2.58
         },
-        "shiny/gb2-vl4.wav": {
-            "start": 0,
+        "meta-steel/G3-Vel02.wav": {
+            "start": 75,
             "loop": {
-                "start": 86015,
-                "end": 91744,
-                "error": 0.02896
+                "start": 111311,
+                "end": 117183,
+                "error": 0.01033
             },
-            "length": 91760,
-            "cents": -2.4,
-            "loopSlopeDb": -13.11
+            "length": 117199,
+            "cents": 2.3,
+            "loopSlopeDb": -4.49
         },
-        "shiny/gb3-vl2.wav": {
-            "start": 0,
+        "meta-steel/G3-Vel03.wav": {
+            "start": 31,
             "loop": {
-                "start": 112829,
-                "end": 118305,
-                "error": 0.00982
+                "start": 110945,
+                "end": 116819,
+                "error": 0.02576
             },
-            "length": 118321,
-            "cents": 1.8,
-            "loopSlopeDb": -8.05
-        },
-        "shiny/gb3-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 106782,
-                "end": 112258,
-                "error": 0.00932
-            },
-            "length": 112274,
-            "cents": 1.9,
-            "loopSlopeDb": -8.35
-        },
-        "shiny/gb4-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 85182,
-                "end": 90536,
-                "error": 0.01138
-            },
-            "length": 90552,
-            "cents": 3.6,
-            "loopSlopeDb": -7.47
-        },
-        "shiny/gb4-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 84908,
-                "end": 90266,
-                "error": 0.01106
-            },
-            "length": 90282,
-            "cents": 2.8,
-            "loopSlopeDb": -7.28
-        },
-        "shiny/gb5-vl2.wav": {
-            "start": 0,
-            "loop": {
-                "start": 62736,
-                "end": 68039,
-                "error": 0.01579
-            },
-            "length": 68055,
-            "cents": 0.6,
-            "loopSlopeDb": -9.31
-        },
-        "shiny/gb5-vl4.wav": {
-            "start": 0,
-            "loop": {
-                "start": 63227,
-                "end": 68591,
-                "error": 0.02853
-            },
-            "length": 68607,
-            "cents": 0.5,
-            "loopSlopeDb": -9.85
+            "length": 116835,
+            "cents": 2.4,
+            "loopSlopeDb": -6.55
         }
     }
 }

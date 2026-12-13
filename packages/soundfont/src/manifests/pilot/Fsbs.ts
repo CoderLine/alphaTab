@@ -1,6 +1,6 @@
 import type { FileSampleSpec, InstrumentZoneSpec, KeyRange } from 'src/manifest/Model';
 import { fineTuneFor, loopEnvelope, noteKey, partData, splitKeyboard } from 'src/manifests/pilot/Shared';
-import type { AnalysisSpec, LoopCrossfade, MasterSpec } from 'src/sources/Model';
+import type { AnalysisSpec, DriveSpec, LoopCrossfade, MasterSpec } from 'src/sources/Model';
 
 /** A FreePats FSBS electric guitar variant: one repository per amp treatment, all from the same takes. */
 export interface FsbsVariant {
@@ -16,6 +16,8 @@ export interface FsbsVariant {
     dir: string;
     /** Sample id and `shdr` name prefix, at most 7 characters. */
     prefix: string;
+    /** File extension of the takes. Default `flac`. */
+    extension?: string;
 }
 
 /** How long each master keeps the recording and where its loop is searched. */
@@ -27,6 +29,8 @@ export interface FsbsTake {
     loopCrossfade: LoopCrossfade;
     /** Flattens each loop (`MasterSpec.flattenLoop`); every zone then carries the matching `loopEnvelope`. */
     flattenLoop?: boolean;
+    /** Re-amps each master (`MasterSpec.drive`), given whether it is a soft take. */
+    drive?: (soft: boolean) => DriveSpec;
 }
 
 interface FsbsRoot {
@@ -87,7 +91,7 @@ export function fsbsSet(variant: FsbsVariant, take: FsbsTake, singleTake: (zone:
     const add = (root: FsbsRoot, soft: boolean, small: boolean): InstrumentZoneSpec => {
         const key = noteKey(root.note);
         const kept = take.seconds(key, small);
-        const name = `${root.note}_s${root.string}${soft ? '_soft' : ''}_01.flac`;
+        const name = `${root.note}_s${root.string}${soft ? '_soft' : ''}_01.${variant.extension ?? 'flac'}`;
         const stem = `${root.note.replace('#', 's')}${soft ? 'p' : 'f'}`;
         const file = `${variant.dir}${small ? '-small' : ''}/${stem}.wav`;
         masters.push({
@@ -102,6 +106,7 @@ export function fsbsSet(variant: FsbsVariant, take: FsbsTake, singleTake: (zone:
             normalize: { group: `${small ? 'small ' : ''}${root.note}`, peakDb: -1 },
             loopCrossfade: take.loopCrossfade,
             flattenLoop: take.flattenLoop,
+            drive: take.drive?.(soft),
             analysis: { loop: take.loop(kept), pitchHz: 440 * 2 ** ((key - 69) / 12) }
         });
         const analysis = data.masters[file];

@@ -1,65 +1,59 @@
 import { join } from 'node:path';
-import { GeneratorType, LoopMode } from '@coderline/alphasynth/core/core/SynthTypes';
-import type { GeneratorAmounts, ManifestPart } from 'src/manifest/Model';
+import { GeneratorType } from '@coderline/alphasynth/core/core/SynthTypes';
+import type { ManifestPart } from 'src/manifest/Model';
 import { cancelDefaultModulator, DefaultModulator, overrideDefaultModulator } from 'src/manifest/Modulators';
-import { sampledPart, sampledSet } from 'src/manifests/pilot/Sampled';
-import { FullyOpenFilterFc, gmSends, noteKey, timecents, velocityToAttenuation } from 'src/manifests/pilot/Shared';
+import { metaGuitarSet, PluckedEnvelope } from 'src/manifests/pilot/MetaGuitar';
+import { sampledPart } from 'src/manifests/pilot/Sampled';
+import { gmSends, velocityToAttenuation } from 'src/manifests/pilot/Shared';
 
 const DataFile = join(import.meta.dirname, 'steel-guitar.data.json');
-/** Every minor third from the low E string up. */
-const Notes = ['e2', 'gb2', 'a2', 'c3', 'eb3', 'gb3', 'a3', 'c4', 'eb4', 'gb4', 'a4', 'c5', 'eb5', 'gb5', 'a5', 'c6'];
 
-/** Seconds of natural decay kept: 2.4 s at middle C, doubling every 30 keys down; small keeps 45 %. */
-const kept = (key: number, small: boolean): number => Math.min(4.5, 2.4 * 2 ** ((60 - key) / 30)) * (small ? 0.45 : 1);
-
-const set = sampledSet({
-    source: 'karoryfer-shinyguitar',
-    url: 'https://raw.githubusercontent.com/sfzinstruments/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/',
-    cacheDir: 'karoryfer-shinyguitar',
+const set = metaGuitarSet({
+    source: 'meta-steel-guitar',
+    release: 'meta-steel-guitar-v1.0.0',
+    asset: 'meta-open-sound-meta-steel-guitar-wav.zip',
+    stem: 'INSGuitarSteel',
     dataFile: DataFile,
-    dir: 'shiny',
+    dir: 'meta-steel',
     prefix: 'Steel',
-    masterRate: 44100,
-    roots: Notes.map(n => ({
-        stem: n,
-        key: noteKey(n),
-        path: take => `Samples/acoustic/${n}_${take}_rr1_1.wav`
-    })),
-    medium: {
-        layers: [
-            { take: 'vl2', vel: [0, 88] },
-            { take: 'vl4', vel: [89, 127] }
-        ],
-        mono: true
-    },
-    small: { take: 'vl3' },
-    seconds: kept,
-    loop: seconds => ({ from: seconds * 0.5, to: seconds - 0.02, minSeconds: 0.12, maxSeconds: 0.4, trim: true, starts: 128 }),
-    loopCrossfade: { seconds: 0.08, curve: 'auto' },
-    flattenLoop: true
+    roots: [
+        ['E2', 'LowE'],
+        ['G2', 'LowE'],
+        ['A2', 'A'],
+        ['C3', 'A'],
+        ['D3', 'D'],
+        ['F3', 'D'],
+        ['G3', 'G'],
+        ['A#3', 'G'],
+        ['C4', 'B'],
+        ['D#4', 'B'],
+        ['F#4', 'HighE'],
+        ['A4', 'HighE'],
+        ['C5', 'HighE'],
+        ['D#5', 'HighE'],
+        ['F#5', 'HighE'],
+        ['A5', 'HighE'],
+        ['C6', 'HighE']
+    ],
+    layers: [
+        { take: 'Vel01', vel: [0, 79] },
+        { take: 'Vel02', vel: [80, 104] },
+        { take: 'Vel03', vel: [105, 127] }
+    ],
+    smallTake: 'Vel02'
 });
 
-const envelope: GeneratorAmounts = {
-    [GeneratorType.SampleModes]: LoopMode.Loop,
-    [GeneratorType.HoldVolEnv]: timecents(2),
-    [GeneratorType.DecayVolEnv]: timecents(12),
-    [GeneratorType.SustainVolEnv]: 1000,
-    [GeneratorType.ReleaseVolEnv]: timecents(0.4),
-    [GeneratorType.InitialFilterFc]: FullyOpenFilterFc
-};
-
 /**
- * Acoustic Guitar (steel) (25), a stand-in: the register holds no cleared steel-string acoustic
- * recording, so this plays the microphone takes of Karoryfer Shinyguitar, a black archtop (an acoustic
- * f-hole guitar with steel strings). Medium 16 zones in minor thirds with two of its four dynamics,
- * small 8 zones with one. A level-flattened late-decay loop continues under a volume envelope at the
- * measured decay rate.
+ * Acoustic Guitar (steel) (25) from Meta Open Sound's steel-string guitar (one take per string and
+ * fret, three dynamics, no round robins): medium 17 roots about every third semitone, each from the
+ * string that plays it in first position, with all three dynamics; small every other root with the
+ * middle one.
  */
 export const SteelGuitarPart: ManifestPart = sampledPart(set, {
     id: 'steelgt',
     name: 'Steel Guitar',
     mediumGlobal: {
-        generators: { ...envelope, [GeneratorType.InitialAttenuation]: 230 },
+        generators: { ...PluckedEnvelope, [GeneratorType.InitialAttenuation]: 273 },
         modulators: [
             ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
             ...velocityToAttenuation(500),
@@ -67,7 +61,7 @@ export const SteelGuitarPart: ManifestPart = sampledPart(set, {
         ]
     },
     smallGlobal: {
-        generators: { ...envelope, [GeneratorType.InitialAttenuation]: 260 },
+        generators: { ...PluckedEnvelope, [GeneratorType.InitialAttenuation]: 323 },
         modulators: [
             ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1800),
             ...velocityToAttenuation(650),

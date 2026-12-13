@@ -1,6 +1,14 @@
 import { join } from 'node:path';
 import type { BankManifest } from 'src/manifest/Model';
-import { curlDownloader, type Downloader, fetchSource, loadPartData, savePartData } from 'src/sources/Fetch';
+import {
+    curlDownloader,
+    type Downloader,
+    fetchSource,
+    loadPartData,
+    type RangeReader,
+    savePartData
+} from 'src/sources/Fetch';
+import { driveAmp } from 'src/sources/Drive';
 import {
     findLoop,
     flattenLoop,
@@ -42,6 +50,7 @@ export interface PrepareOptions {
     /** Re-run onset, loop and pitch searches and store the results in each part's data file. */
     analyze: boolean;
     download?: Downloader;
+    ranges?: RangeReader;
 }
 
 export interface PreparedMaster {
@@ -85,11 +94,11 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
         const pending: Array<{ spec: MasterSpec; master: Audio }> = [];
         const download = options.download ?? curlDownloader;
         const decode = (from: FetchSpec): Audio =>
-            decodeSource(fetchSource(from, options.sourcesDir, data, download).path);
+            decodeSource(fetchSource(from, options.sourcesDir, data, download, options.ranges).path);
         try {
             const aligned = alignMixes(set.masters, data, options.analyze, decode);
             for (const spec of set.masters) {
-                const fetched = fetchSource(spec.from, options.sourcesDir, data, download);
+                const fetched = fetchSource(spec.from, options.sourcesDir, data, download, options.ranges);
                 const stored = data.masters[spec.file];
                 const alignment = aligned.get(spec.file) ?? stored?.mix;
                 const source = mixSources([
@@ -116,7 +125,7 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
                     analysis.mix = alignment;
                     data.masters[spec.file] = analysis;
                 }
-                let master = deriveMaster(source, trimmed(spec, analysis), start!);
+                let master = derived(source, spec, analysis, start!);
                 if (analysis !== stored && spec.analysis !== undefined) {
                     const a = spec.analysis;
                     const rate = master.sampleRate;
@@ -145,7 +154,7 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
                         analysis!.cents = Number(cents.toFixed(1));
                     }
                     data.masters[spec.file] = analysis!;
-                    master = deriveMaster(source, trimmed(spec, analysis), start!);
+                    master = derived(source, spec, analysis, start!);
                 }
                 const loop = analysis?.loop;
                 let junction: PreparedMaster['junction'];
@@ -273,6 +282,12 @@ function alignMixes(
         });
     }
     return result;
+}
+
+/** The master of `spec` derived from `source` (see `deriveMaster`) with its `drive` applied. */
+function derived(source: Audio, spec: MasterSpec, analysis: MasterAnalysis | undefined, start: number): Audio {
+    const master = deriveMaster(source, trimmed(spec, analysis), start);
+    return spec.drive ? driveAmp(master, spec.drive) : master;
 }
 
 /** The spec with a stored loop trim applied: shorter master, fade-out confined to the tail after the loop. */
