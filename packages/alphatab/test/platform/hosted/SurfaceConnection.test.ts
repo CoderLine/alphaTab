@@ -130,7 +130,7 @@ describe('SurfaceConnectionTests', () => {
             events.push(`move:${e.x}:${e.y}`);
         });
         f.surface.pointerReleased.on(e => {
-            events.push(`up:${e.x}:${e.y}:${e.nativeEvent === null ? 'none' : 'event'}`);
+            events.push(`up:${e.x}:${e.y}:${e.nativeEvent ?? 'none'}`);
             e.preventDefault();
         });
         const connection = f.host.connection;
