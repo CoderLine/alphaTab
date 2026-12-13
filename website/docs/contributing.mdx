@@ -95,7 +95,7 @@ Every contribution requires agreeing to the [Contributor License Agreement](http
 You will need:
 
 - [Node.js](https://nodejs.org/) 20 or newer — for TypeScript builds, tests, and workspace management
-- [.NET SDK](https://dotnet.microsoft.com/download) 8.0 or newer — only if you plan to build or test the C# port
+- [.NET SDK](https://dotnet.microsoft.com/download) 11, plus the .NET 8 and .NET 10 runtimes the tests run on — only if you plan to build or test the C# port
 - [Java 17+](https://adoptium.net/) and the [Android SDK](https://developer.android.com/studio) — only if you plan to build or test the Kotlin port
 
 Any modern web-focused IDE works. Visual Studio Code is a good default — the repository ships editor settings and recommended extensions it picks up automatically.
@@ -141,6 +141,18 @@ npm run test-web    # run every web-workspace test suite
 ```bash
 npm run build-csharp   # transpile TypeScript to C#, then run dotnet build
 npm run test-csharp    # run the .NET unit tests via dotnet test
+```
+
+The build also creates the NuGet packages of `AlphaTab`, `AlphaTab.Windows` and `AlphaTab.Avalonia`, in the `bin/Release` folder of each project, as CI does. These projects pack during the build, so `dotnet pack` on them does not build: it packs whatever the last build left there. To collect fresh packages in one folder, for example as a local NuGet feed, build the solution after the transpile with an absolute output path:
+
+```bash
+dotnet build packages/csharp/src/AlphaTab.sln -c Release -p:PackageOutputPath=/path/to/feed
+```
+
+The MAUI project is not part of the solution. It needs the `maui-android` workload, and `dotnet pack` builds it:
+
+```bash
+dotnet pack packages/csharp/src/AlphaTab.Maui/AlphaTab.Maui.csproj -c Release -p:AndroidSdkDirectory=/path/to/android-sdk -p:PackageOutputPath=/path/to/feed
 ```
 
 **Kotlin**
