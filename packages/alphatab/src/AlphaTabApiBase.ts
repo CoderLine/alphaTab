@@ -971,7 +971,7 @@ export class AlphaTabApiBase<TSettings> {
                 }
             } else {
                 for (const index of trackIndexes) {
-                    if (index >= 0 && index <= score.tracks.length) {
+                    if (index >= 0 && index < score.tracks.length) {
                         tracks.push(score.tracks[index]);
                     }
                 }
