@@ -91,13 +91,7 @@ export class TestHost implements IHostRoot, IScrollPort {
     /**
      * @param keepsResults Whether the images are the render results, see {@link FakeImageAdapter}.
      */
-    public constructor(
-        name: string,
-        log: string[],
-        width: number,
-        height: number,
-        keepsResults: boolean = false
-    ) {
+    public constructor(name: string, log: string[], width: number, height: number, keepsResults: boolean = false) {
         this._name = name;
         this._log = log;
         this.viewportWidth = width;
