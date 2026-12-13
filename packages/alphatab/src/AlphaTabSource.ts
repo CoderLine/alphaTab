@@ -36,8 +36,8 @@ export enum AlphaTabSourceKind {
  * The score a control displays. Sources are compared by value ({@link isSameAs}): passing an equal source again
  * does not load the score again.
  * @remarks
- * The source of the .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android Compose control. Every API
- * object, also on the web, loads a source passed to `load` the same way.
+ * The source of the .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android controls (View and Compose). Every
+ * API object, also on the web, loads a source passed to `load` the same way.
  * @since 1.10.0
  * @partial
  * @public
@@ -76,8 +76,9 @@ export class AlphaTabSource {
 
     /**
      * A file in the assets of the app, resolved by the platform and read and parsed asynchronously: on Android an
-     * asset of the app, on .NET a file or resource of the app (WPF and WinForms: relative to the app directory;
-     * Avalonia: an `AvaloniaResource`; MAUI: a file of the app package), on the web a URL relative to the page.
+     * asset of the app, on .NET a file or resource of the app (WPF: an application resource, else a file relative to the
+     * app directory; WinForms: a file relative to the app directory; Avalonia: an `AvaloniaResource`; MAUI: a file of
+     * the app package), on the web a URL relative to the page.
      * @param path The path of the asset.
      */
     public static asset(path: string): AlphaTabSource {

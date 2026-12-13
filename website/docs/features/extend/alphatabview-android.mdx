@@ -99,6 +99,33 @@ class MainActivity : ComponentActivity() {
 * `api.applySettings { … }` changes the settings, applies them and renders the loaded score once.
 * `asFlow()` turns any event into a Kotlin `Flow`; collecting it subscribes, cancelling the collection unsubscribes. Events that replay their last value, like `scoreLoaded`, emit it first. Collect on the main thread, and use `conflate()` for frequent events like `playerPositionChanged`.
 
+## Source, tracks and state
+
+Instead of calling `api.load`, an app can set what the view shows, with the same types as the Compose control:
+
+```kotlin
+import alphaTab.AlphaTabSource
+import alphaTab.AlphaTabStateProperty
+import alphaTab.TrackSelection
+import alphaTab.indexes
+import alphaTab.url
+
+val view = findViewById<AlphaTabView>(R.id.alphatab_view)
+view.source = AlphaTabSource.url(uri)
+view.trackSelection = TrackSelection.indexes(0, 1)
+
+view.state.changed.on { property ->
+    if (property == AlphaTabStateProperty.IsReadyForPlayback) {
+        playButton.isEnabled = view.state.isReadyForPlayback
+    }
+}
+```
+
+* `source` takes an `AlphaTabSource`: `url` for an `android.net.Uri` or a URI string, `asset`, `bytes`, `open` for a function opening an `InputStream`, `score` and `tex`. A new source loads; an equal source does nothing while the score it loaded is displayed. After the app displayed another score through `view.api`, setting the source again loads it again.
+* `trackSelection` takes a `TrackSelection`: `first` (the default), `all`, `indexes(…)` or `tracks(…)`. A change alone renders the displayed score again with the new tracks, also a score the app loaded through `view.api`.
+* The XML attributes `file`, `tex` and `tracks`, the `tracks` property and `renderTracks()` go through the same path, so the last assignment wins.
+* `state` is the `alphaTab.AlphaTabState` of the engine: the score, the rendered tracks, whether a render runs, the player state, the position, the playback range, the readiness for playback and the last error, with one `changed` event naming the value that changed.
+
 ## Lifetime
 
 The engine behind `view.api` is not tied to the view instance:
@@ -119,11 +146,11 @@ findViewById<AlphaTabView>(R.id.alphatab_view).attachApi(viewModel.api)
 
 Removing the view from the window (a `RecyclerView`, a `ViewPager2`, the fragment back stack, a reused Compose `AndroidView`) only detaches it from the engine. Attaching it again shows the score without reloading.
 
-The view also saves its state with the instance state: the scroll position, the rendered tracks, the playback position, the playback range, looping and the playback speed. After the process was killed in the background, it reloads the score of its `file` or `tex` attribute (or `tracks` set on it) and re-applies that state. A score the app loads itself through `view.api` is not saved: load it again in `onCreate`, the scroll position is restored either way. Playback never resumes on its own.
+The view also saves its state with the instance state: the scroll position, the rendered tracks, the playback position, the playback range, looping and the playback speed. After the process was killed in the background, it reloads the score of its `source` (a URL, an asset or alphaTex) or of its `file` or `tex` attribute with the saved tracks, and re-applies that state. A score the app loads itself through `view.api` is not saved: load it again in `onCreate`, the scroll position is restored either way. Playback never resumes on its own.
 
 ## Playback and audio focus
 
-While playing, the engine holds the audio focus. It pauses when another app takes the focus (resuming after a short interruption such as a notification sound) and when the headphones are unplugged. Apps that manage the focus themselves, for example through a `MediaSession`, turn this off with `view.handleAudioFocus = false`. With `view.pauseOnStop = true`, playback pauses when the app goes to the background, but not on rotation.
+While playing, the engine holds the audio focus. It pauses when another app takes the focus (resuming after a short interruption such as a notification sound) and when the headphones are unplugged. Apps that manage the focus themselves, for example through a `MediaSession`, turn this off with `view.handleAudioFocus = false`. With `view.pauseOnBackground = true`, playback pauses when the app goes to the background, but not on rotation. It is `false` by default, so playback continues in the background as in 1.9.
 
 ## Scrolling and gestures
 

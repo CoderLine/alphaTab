@@ -143,7 +143,7 @@ view.Api!.ApplySettings(s =>
 
 ## Playback and state
 
-`State` (on the engine and on the view) is an `AlphaTabState` with `Score`, `PlayerState`, `IsReadyForPlayback`, `Position` and `Error`, which raise `PropertyChanged` on the UI thread, and `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand`, which can execute once the SoundFont and the song are loaded. The engine itself is the full alphaTab API: `TickPosition`, `IsLooping`, `PlaybackRange`, `PlaybackSpeed`, `ChangeTrackMute`, every event, and so on. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
+`State` (on the engine and on the view) is an `AlphaTabState` with `Score`, `Tracks`, `IsRendering`, `PlayerState`, `IsReadyForPlayback`, `Position`, `PlaybackRange` and `Error`, which raise `PropertyChanged` on the UI thread, and `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand`, which can execute once the SoundFont and the song are loaded. The engine itself is the full alphaTab API: `TickPosition`, `IsLooping`, `PlaybackRange`, `PlaybackSpeed`, `ChangeTrackMute`, every event, and so on. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
 
 The player starts with the embedded SoundFont `sonivox.sf3`; load another one with `Api.LoadSoundFont`, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts).
 

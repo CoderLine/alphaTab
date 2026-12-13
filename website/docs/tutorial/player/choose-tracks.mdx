@@ -141,7 +141,7 @@ The names differ per platform:
 
 - Web: [`api.renderTracks(tracks)`](/docs/reference/api/rendertracks) renders the given tracks of the loaded score, and [`api.tracks`](/docs/reference/api/tracks) returns the tracks alphaTab currently renders.
 - .NET: the `TrackSelection` property of `AlphaTabView` takes a `TrackSelection`: `TrackSelection.First` (the default), `TrackSelection.All`, `TrackSelection.Indexes(…)` with track indexes or `TrackSelection.Tracks(…)` with tracks of the score.
-- Android: the `tracks` parameter of `AlphaTab` takes a `TrackSelection`: `TrackSelection.first` (the default), `TrackSelection.all`, `TrackSelection.indexes(…)` with track indexes or `TrackSelection.tracks(…)` with tracks.
+- Android: the `trackSelection` parameter of `AlphaTab` takes a `TrackSelection`: `TrackSelection.first` (the default), `TrackSelection.all`, `TrackSelection.indexes(…)` with track indexes or `TrackSelection.tracks(…)` with tracks.
 
 On .NET and Android the selection is a value, like the source: setting an equal selection again renders nothing. A new song starts with the first track again.
 
@@ -266,7 +266,7 @@ Api.ScoreLoaded.On(score => SelectedTrack = score.Tracks[0]);
 public void OpenFile(Uri file)
 {
     TrackSelection = TrackSelection.Indexes(0);
-    Source = AlphaTabSource.FromUri(file);
+    Source = AlphaTabSource.Url(file);
 }
 ```
 
@@ -416,14 +416,14 @@ AlphaTab(
     state = alphaTab,
     modifier = Modifier.fillMaxSize(),
     source = source,
-    tracks = TrackSelection.indexes(controls.selectedTrack)
+    trackSelection = TrackSelection.indexes(controls.selectedTrack)
 )
 ```
 
 A new song starts with the first track again. Reset the selection where the picker sets the new source:
 
 ```kotlin title="MainActivity.kt"
-source = AlphaTabSource.uri(uri)
+source = AlphaTabSource.url(uri)
 viewModel.selectTrack(0)
 ```
 
@@ -457,7 +457,7 @@ if (showControls) {
 }
 ```
 
-The new imports of `MainActivity.kt` are `alphaTab.TrackSelection`, `alphaTab.compose.indexes`, `androidx.compose.ui.text.style.TextOverflow` and `androidx.lifecycle.viewmodel.compose.viewModel`.
+The new imports of `MainActivity.kt` are `alphaTab.TrackSelection`, `alphaTab.indexes`, `androidx.compose.ui.text.style.TextOverflow` and `androidx.lifecycle.viewmodel.compose.viewModel`.
 
 </Platform>
 
@@ -620,11 +620,11 @@ fun ControlsSheet(
 The screen passes all selected indexes, resets them for a new song, and the bottom bar joins the names of all selected tracks:
 
 ```kotlin title="MainActivity.kt"
-tracks = TrackSelection.indexes(controls.selectedTracks.sorted())
+trackSelection = TrackSelection.indexes(controls.selectedTracks.sorted())
 ```
 
 ```kotlin title="MainActivity.kt"
-source = AlphaTabSource.uri(uri)
+source = AlphaTabSource.url(uri)
 viewModel.resetTracks()
 ```
 
@@ -1049,7 +1049,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public void OpenFile(Uri file)
     {
         TrackSelection = TrackSelection.Indexes(0);
-        Source = AlphaTabSource.FromUri(file);
+        Source = AlphaTabSource.Url(file);
     }
 
     public void Dispose()
@@ -1159,9 +1159,9 @@ import alphaTab.TrackSelection
 import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
-import alphaTab.compose.indexes
+import alphaTab.indexes
 import alphaTab.compose.rememberAlphaTabState
-import alphaTab.compose.uri
+import alphaTab.url
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -1235,7 +1235,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            source = AlphaTabSource.uri(uri)
+            source = AlphaTabSource.url(uri)
             viewModel.selectTrack(0)
         }
     }
@@ -1294,7 +1294,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
                 state = alphaTab,
                 modifier = Modifier.fillMaxSize(),
                 source = source,
-                tracks = TrackSelection.indexes(controls.selectedTrack)
+                trackSelection = TrackSelection.indexes(controls.selectedTrack)
             )
             if (isLoading) {
                 Box(

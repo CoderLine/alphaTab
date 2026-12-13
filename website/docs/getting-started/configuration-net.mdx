@@ -200,19 +200,20 @@ var score = new AlphaTabControl { Dock = DockStyle.Fill, Api = presenter.Engine 
 
 `Source` sets the score the control displays, `TrackSelection` the tracks it renders. A control applies them like this:
 
-- a new source loads it; setting an equal source again does nothing;
+- a new source loads it; setting an equal source again does nothing while the score it loaded is displayed;
+- after the app displayed another score through the engine, setting the source again loads it again;
 - a change of `TrackSelection` alone renders the displayed score again with the new tracks, also a score the app loaded through the engine;
-- `null` keeps the displayed score and the source applied last, so code can load scores through the engine as well;
+- `null` keeps the displayed score, so code can load scores through the engine as well;
 - while a source loads, the selection current when the load completes is rendered;
 - both are applied at the end of the UI turn: setting `Source` and `TrackSelection` one after another, in any order, loads or renders once.
 
 | Source | Loads |
 |---|---|
-| `AlphaTabSource.FromUri(uri)` | A file behind a `System.Uri`, read and parsed on the thread pool. Every control reads `file:` and `http(s):`; see the tabs below for the other schemes. In XAML, a string converts to this source. |
+| `AlphaTabSource.Url(uri)` | A file behind a `System.Uri`, read and parsed on the thread pool. Every control reads `file:` and `http(s):`; see the tabs below for the other schemes. In XAML, a string converts to this source. |
 | `AlphaTabSource.Url(url)` | The same for a URI given as a string. |
 | `AlphaTabSource.Asset(path)` | A file shipped with the app, read and parsed on the thread pool. |
-| `AlphaTabSource.Bytes(bytes)` | The content of a file in any format alphaTab reads, parsed on the UI thread. Equal when the bytes are equal. |
-| `AlphaTabSource.FromStream(open)` | The content of the stream `open` returns, for example an embedded resource, parsed on the UI thread; the stream is disposed afterwards. Equal when the delegate is the same instance. |
+| `AlphaTabSource.Bytes(bytes)` | The content of a file in any format alphaTab reads, a `byte[]` (converted implicitly) or `Uint8Array`, parsed on the UI thread. Equal when the bytes are equal. |
+| `AlphaTabSource.Open(open)` | The content of the stream `open` returns, for example an embedded resource. `open` is a `Func<Stream>` or a `Func<CancellationToken, Task<Stream>>`; it runs and the stream is read on the thread pool, and the stream is disposed afterwards. A newer load cancels the token. Equal when the delegate is the same instance. |
 | `AlphaTabSource.Score(score)` | A `Score` the app loaded or built itself, compared by identity. |
 | `AlphaTabSource.Tex(tex)` | alphaTex, parsed on the UI thread. |
 
@@ -280,7 +281,10 @@ The controls draw images of the Skia engine, the default; the WPF and WinForms c
 | `Score` | The loaded score, `null` before the first load. |
 | `PlayerState` | Playing or paused. |
 | `IsReadyForPlayback` | The SoundFont and the song are loaded, so `Play()` of the engine starts playback. |
-| `Position` | The latest playback position (`CurrentTime`, `EndTime`, `CurrentTick`, …). It changes many times per second while playing. |
+| `Tracks` | The rendered tracks, empty before the first render. It changes when a render of other tracks starts, not on a resize. |
+| `IsRendering` | `true` from the start of a render until all its parts are drawn. |
+| `Position` | The latest playback position (`CurrentTime`, `EndTime`, `CurrentTick`, …), never `null`: the start before the first song, and the start of a song with its end time once it is loaded. It changes many times per second while playing. |
+| `PlaybackRange` | The range of the song the player is limited to, `null` for the whole song. |
 | `Error` | The latest error of loading, rendering or playback; `null` again after a score loads. |
 | `Changed` | Raised with an `AlphaTabStateProperty` after one of the values above changed. |
 | `PlayCommand`, `PauseCommand`, `PlayPauseCommand`, `StopCommand` | `Play()`, `Pause()`, `PlayPause()` and `Stop()` of the engine as `ICommand`s; they can execute while `IsReadyForPlayback` is `true`. |
@@ -320,7 +324,7 @@ The control also exposes the state of the displayed engine as the read-only depe
 </TabItem>
 <TabItem value="winforms" label="WinForms">
 
-The control exposes the state of the displayed engine as `State`; for an engine from `CreateApi`, `Engine.GetState()` returns the same object. Buttons take its commands, other controls bind to its properties:
+The control exposes the state of the displayed engine as `State`, `null` in the designer; for an engine from `CreateApi`, `Engine.GetState()` returns the same object. Buttons take its commands, other controls bind to its properties:
 
 ```csharp
 playPause.Command = score.State.PlayPauseCommand;

@@ -916,7 +916,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public void OpenFile(Uri file)
     {
         TrackSelection = TrackSelection.Indexes(0);
-        Source = AlphaTabSource.FromUri(file);
+        Source = AlphaTabSource.Url(file);
     }
 
     public void Dispose()
@@ -1044,9 +1044,9 @@ import alphaTab.TrackSelection
 import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
-import alphaTab.compose.indexes
+import alphaTab.indexes
 import alphaTab.compose.rememberAlphaTabState
-import alphaTab.compose.uri
+import alphaTab.url
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -1120,7 +1120,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            source = AlphaTabSource.uri(uri)
+            source = AlphaTabSource.url(uri)
             viewModel.selectTrack(0)
         }
     }
@@ -1179,7 +1179,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
                 state = alphaTab,
                 modifier = Modifier.fillMaxSize(),
                 source = source,
-                tracks = TrackSelection.indexes(controls.selectedTrack)
+                trackSelection = TrackSelection.indexes(controls.selectedTrack)
             )
             if (isLoading) {
                 Box(

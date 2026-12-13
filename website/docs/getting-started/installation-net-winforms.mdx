@@ -98,7 +98,7 @@ internal static class Program
 dotnet run
 ```
 
-- `AlphaTabSource.Asset` names a file relative to the directory of the app. `AlphaTabSource.FromUri` takes `file:` and `http(s):` URIs. The file is read and parsed on the thread pool.
+- `AlphaTabSource.Asset` names a file relative to the directory of the app. `AlphaTabSource.Url` takes `file:` and `http(s):` URIs. The file is read and parsed on the thread pool.
 - `TrackSelection.All` renders every track; `TrackSelection.Indexes(0, 2)` renders the given ones. Without it, the control renders the first track.
 - The control creates its engine on the first use of `State`, `Api`, `Source` or the tracks, so the form wires up the button before the control has a window handle.
 - `State.PlayPauseCommand` can execute once the SoundFont and the song are loaded, so the button stays disabled until playback can start.

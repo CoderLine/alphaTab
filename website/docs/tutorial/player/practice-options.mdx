@@ -90,7 +90,7 @@ api.midiLoaded.on(showPosition);
 
 `Api.State.Position` holds the latest position, so the view binds it with a converter that formats the time.
 
-`Position` is the latest `PlayerPositionChanged` event, `null` before the player reported one. A third converter formats it. Add it to `PlayerConverters`, together with `using System;` at the top of the file for `TimeSpan`; `PositionChangedEventArgs` is in `AlphaTab.Synth` as well:
+`Position` is the latest `PlayerPositionChanged` event; before the player reports one, it is the start of the song, with the length of the song once it is loaded. A third converter formats it; it gets `null` only while the binding has no engine yet. Add it to `PlayerConverters`, together with `using System;` at the top of the file for `TimeSpan`; `PositionChangedEventArgs` is in `AlphaTab.Synth` as well:
 
 ```csharp
 public static readonly IValueConverter Time =
@@ -132,7 +132,7 @@ BottomAppBar {
             Text("Player is loading", style = MaterialTheme.typography.bodySmall)
         } else {
             Text(
-                position?.let { "${formatTime(it.currentTime)} / ${formatTime(it.endTime)}" } ?: "",
+                "${formatTime(position.currentTime)} / ${formatTime(position.endTime)}",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -1392,7 +1392,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public void OpenFile(Uri file)
     {
         TrackSelection = TrackSelection.Indexes(0);
-        Source = AlphaTabSource.FromUri(file);
+        Source = AlphaTabSource.Url(file);
     }
 
     public void Dispose()
@@ -1593,9 +1593,9 @@ import alphaTab.TrackSelection
 import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
-import alphaTab.compose.indexes
+import alphaTab.indexes
 import alphaTab.compose.rememberAlphaTabState
-import alphaTab.compose.uri
+import alphaTab.url
 import alphaTab.synth.PlayerState
 import android.content.Intent
 import android.os.Bundle
@@ -1677,7 +1677,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            source = AlphaTabSource.uri(uri)
+            source = AlphaTabSource.url(uri)
             viewModel.selectTrack(0)
         }
     }
@@ -1735,7 +1735,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
                         Text("Player is loading", style = MaterialTheme.typography.bodySmall)
                     } else {
                         Text(
-                            position?.let { "${formatTime(it.currentTime)} / ${formatTime(it.endTime)}" } ?: "",
+                            "${formatTime(position.currentTime)} / ${formatTime(position.endTime)}",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -1752,7 +1752,7 @@ fun TutorialScreen(viewModel: MainViewModel = viewModel()) {
                 state = alphaTab,
                 modifier = Modifier.fillMaxSize(),
                 source = source,
-                tracks = TrackSelection.indexes(controls.selectedTrack)
+                trackSelection = TrackSelection.indexes(controls.selectedTrack)
             )
             if (isLoading) {
                 Box(

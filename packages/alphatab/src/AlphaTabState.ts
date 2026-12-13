@@ -55,8 +55,8 @@ export enum AlphaTabStateProperty {
  * events, so the handlers of an app read the state of the event they handle. Everything not covered here is
  * available on the API object.
  *
- * The .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android Compose control expose it; the web API object
- * does not in 1.x, where the events of the API object carry the same values.
+ * The .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android controls (View and Compose) expose it; the web API
+ * object does not in 1.x, where the events of the API object carry the same values.
  * @since 1.10.0
  * @partial
  * @public

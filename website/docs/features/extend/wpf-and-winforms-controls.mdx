@@ -53,9 +53,9 @@ dotnet add package AlphaTab.Windows
 </Window>
 ```
 
-`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing, a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score and the source applied last. The control applies both at the end of the UI turn, so setting them one after another, in any order, loads or renders once. In XAML, `Source` is a URI: `pack:`, `file:` or `http(s):`, or a path relative to the app, which names an application resource (`Resource` item) or else a file in the directory of the app. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
+`Source` and `TrackSelection` are declarative: a new source loads it, an equal source does nothing while the score it loaded is displayed (after the app displayed another score through the engine, it loads again), a change of the tracks alone renders the displayed score again, and `null` keeps the displayed score. The control applies both at the end of the UI turn, so setting them one after another, in any order, loads or renders once. In XAML, `Source` is a URI: `pack:`, `file:` or `http(s):`, or a path relative to the app, which names an application resource (`Resource` item) or else a file in the directory of the app. Files are read and parsed on the thread pool. In code, `AlphaTabSource` also takes bytes, a stream, a `Score` or alphaTex; [Source and tracks](/docs/getting-started/configuration-net#source-and-tracks) lists every variant.
 
-The `Tracks` property stays available: setting it renders the given tracks of their score, and after every render the control writes the rendered tracks back. Its bindings are one-way by default, so a binding to a read-only view-model property keeps working.
+The `Tracks` property stays available: setting it renders the given tracks of their score through the same path as `Source` and `TrackSelection`, as an `AlphaTabSource.Score(score)` with `TrackSelection.Tracks(tracks)`, so whichever of them is set last decides what the control shows. After every render the control writes the rendered tracks back. Its bindings are one-way by default, so a binding to a read-only view-model property keeps working.
 
 ### In a view model
 
@@ -148,7 +148,7 @@ public sealed class MainForm : Form
 }
 ```
 
-`AlphaTabSource.Asset` names a file relative to the directory of the app; `AlphaTabSource.FromUri` takes `file:` and `http(s):` URIs and paths relative to the directory of the app. `Source`, `TrackSelection`, `Tracks` and `State` can be used before the control has a window handle: the control creates its engine on their first use.
+`AlphaTabSource.Asset` names a file relative to the directory of the app; `AlphaTabSource.Url` takes `file:` and `http(s):` URIs and paths relative to the directory of the app. `Source`, `TrackSelection`, `Tracks` and `State` can be used before the control has a window handle: the control creates its engine on their first use.
 
 ### With a presenter and data binding
 
@@ -209,7 +209,7 @@ public sealed class SongForm : Form
             using var dialog = new OpenFileDialog();
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
-                _presenter.Source = AlphaTabSource.FromUri(new Uri(dialog.FileName));
+                _presenter.Source = AlphaTabSource.Url(new Uri(dialog.FileName));
             }
         };
 
@@ -237,7 +237,7 @@ public sealed class SongForm : Form
 }
 ```
 
-In the Windows Forms designer, the control paints a placeholder and creates no engine. The designer serializes `NotationBackColor` and the cursor colors when they differ from their defaults, but not `Settings`, `Source`, `TrackSelection`, `Tracks` or `Api`.
+In the Windows Forms designer, the control paints a placeholder and creates no engine; `State` is `null` there. The designer serializes `NotationBackColor` and the cursor colors when they differ from their defaults, but not `Settings`, `Source`, `TrackSelection`, `Tracks` or `Api`.
 
 ## Settings
 
@@ -257,7 +257,7 @@ The controls draw the images of the Skia engine (the default) and of the GDI+ en
 
 ## Playback and state
 
-`State` is an `AlphaTabState` for the displayed engine, `null` while there is none (WPF). It has `Score`, `PlayerState`, `IsReadyForPlayback`, `Position` and `Error`, which raise `PropertyChanged` on the UI thread, and `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand`, which can execute once the SoundFont and the song are loaded. WPF exposes it as a read-only dependency property; in WinForms, buttons take its commands through `Button.Command`. The engine itself is the full alphaTab API: `TickPosition`, `IsLooping`, `PlaybackRange`, `PlaybackSpeed`, `ChangeTrackMute`, every event, and so on. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
+`State` is an `AlphaTabState` for the displayed engine, `null` while there is none (WPF) and in the designer (WinForms). It has `Score`, `Tracks`, `IsRendering`, `PlayerState`, `IsReadyForPlayback`, `Position`, `PlaybackRange` and `Error`, which raise `PropertyChanged` on the UI thread, and `PlayCommand`, `PauseCommand`, `PlayPauseCommand` and `StopCommand`, which can execute once the SoundFont and the song are loaded. WPF exposes it as a read-only dependency property; in WinForms, buttons take its commands through `Button.Command`. The engine itself is the full alphaTab API: `TickPosition`, `IsLooping`, `PlaybackRange`, `PlaybackSpeed`, `ChangeTrackMute`, every event, and so on. [State and commands](/docs/getting-started/configuration-net#state-and-commands) lists the members.
 
 The player starts with the embedded SoundFont `sonivox.sf3`; load another one with `Api.LoadSoundFont`, see [Custom SoundFonts](/docs/features/play-sync/custom-soundfonts).
 

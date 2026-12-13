@@ -486,7 +486,7 @@ openInput.addEventListener('change', async () => {
 
 <Platform only="net">
 
-`AlphaTabView` loads whatever you bind to its `Source`: an `AlphaTabSource` such as `AlphaTabSource.FromUri` for a file, `AlphaTabSource.Bytes` for the content of a file, `AlphaTabSource.Tex` for alphaTex or `AlphaTabSource.Score` for a score built in code. Sources are compared by value: setting an equal source again loads nothing.
+`AlphaTabView` loads whatever you bind to its `Source`: an `AlphaTabSource` such as `AlphaTabSource.Url` for a file, `AlphaTabSource.Bytes` for the content of a file, `AlphaTabSource.Tex` for alphaTex or `AlphaTabSource.Score` for a score built in code. Sources are compared by value: setting an equal source again loads nothing.
 
 `AlphaTabView` displays the engine you bind to its `Api`, and loads the song you bind to its `Source`. Put the view into the `Panel` of the viewport:
 
@@ -503,7 +503,7 @@ public partial AlphaTabSource? Source { get; set; }
 
 public void OpenFile(Uri file)
 {
-    Source = AlphaTabSource.FromUri(file);
+    Source = AlphaTabSource.Url(file);
 }
 ```
 
@@ -556,11 +556,11 @@ public partial class MainWindow : Window
 
 <Platform only="kotlin">
 
-`AlphaTab` loads whatever you pass as `source`: an `AlphaTabSource` such as `AlphaTabSource.uri` for a file the user picked, `AlphaTabSource.asset` for a file in the assets of the app, `AlphaTabSource.bytes`, `AlphaTabSource.tex` for alphaTex or `AlphaTabSource.score`. The parameter is reactive: a new source loads it, and passing an equal source again loads nothing, so recompositions and rotations do not load the file again.
+`AlphaTab` loads whatever you pass as `source`: an `AlphaTabSource` such as `AlphaTabSource.url` for a file the user picked, `AlphaTabSource.asset` for a file in the assets of the app, `AlphaTabSource.bytes`, `AlphaTabSource.tex` for alphaTex or `AlphaTabSource.score`. The parameter is reactive: a new source loads it, and passing an equal source again loads nothing, so recompositions and rotations do not load the file again.
 
 Keep the source in a `rememberSaveable` with the `AlphaTabSource.Saver` of alphaTab. When Android ends the app in the background, the source is restored when the user returns, and alphaTab loads the file again.
 
-The open button starts the document picker of Android with `ActivityResultContracts.OpenDocument()`. The picked file arrives as a `Uri`, which `AlphaTabSource.uri` wraps:
+The open button starts the document picker of Android with `ActivityResultContracts.OpenDocument()`. The picked file arrives as a `Uri`, which `AlphaTabSource.url` wraps:
 
 ```kotlin title="MainActivity.kt"
 val alphaTab = rememberAlphaTabState()
@@ -572,7 +572,7 @@ val context = LocalContext.current
 val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) {
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        source = AlphaTabSource.uri(uri)
+        source = AlphaTabSource.url(uri)
     }
 }
 ```
@@ -597,7 +597,7 @@ AlphaTab(
 )
 ```
 
-The new imports are `alphaTab.AlphaTabSource`, `alphaTab.compose.Saver`, `alphaTab.compose.uri`, `android.content.Intent`, `androidx.activity.compose.rememberLauncherForActivityResult`, `androidx.activity.result.contract.ActivityResultContracts`, `androidx.compose.runtime.getValue`, `androidx.compose.runtime.mutableStateOf`, `androidx.compose.runtime.saveable.rememberSaveable`, `androidx.compose.runtime.setValue` and `androidx.compose.ui.platform.LocalContext`.
+The new imports are `alphaTab.AlphaTabSource`, `alphaTab.compose.Saver`, `alphaTab.url`, `android.content.Intent`, `androidx.activity.compose.rememberLauncherForActivityResult`, `androidx.activity.result.contract.ActivityResultContracts`, `androidx.compose.runtime.getValue`, `androidx.compose.runtime.mutableStateOf`, `androidx.compose.runtime.saveable.rememberSaveable`, `androidx.compose.runtime.setValue` and `androidx.compose.ui.platform.LocalContext`.
 
 </Platform>
 
@@ -842,7 +842,7 @@ The top bar shows the open button, the music sheet fills the space between the t
 - The window stays empty and no error appears: check that the view binds `Api="{Binding Api}"` and that the window gets the view model as `DataContext`.
 - Events never arrive or throw cross-thread exceptions: create the engine on the UI thread; alphaTab raises its events on the thread that created it.
 
-- The music sheet does not appear and no error shows, the overlay stays hidden: check that `Source="{Binding Source}"` is on the `AlphaTabView` and that `OpenFile` assigns a new `AlphaTabSource.FromUri`.
+- The music sheet does not appear and no error shows, the overlay stays hidden: check that `Source="{Binding Source}"` is on the `AlphaTabView` and that `OpenFile` assigns a new `AlphaTabSource.Url`.
 - The file picker does not offer your file: pick the filter "All" in the dialog. The extensions in `MusicFiles` only filter the list; alphaTab detects the format from the content of the file.
 - The footer shows "No compatible importer found for file": the file is no music file alphaTab reads, or it is a format alphaTab does not support, such as the older binary Capella format `.cap`. alphaTab reads Capella files only as `.capx`.
 
@@ -875,13 +875,13 @@ alphaTab renders in a Web Worker and sends the finished chunks to the page, wher
 
 <Platform only="net">
 
-`AlphaTabSource.FromUri` reads and parses the file on the thread pool; layout and drawing run on a background thread as well. The view draws the chunks that intersect the visible area of its scroll viewer.
+`AlphaTabSource.Url` reads and parses the file on the thread pool; layout and drawing run on a background thread as well. The view draws the chunks that intersect the visible area of its scroll viewer.
 
 </Platform>
 
 <Platform only="kotlin">
 
-`AlphaTabSource.uri` reads and parses the file in the background; layout and drawing run on a background thread as well. The composable draws the chunks that intersect its visible area and supports flinging and nested scrolling.
+`AlphaTabSource.url` reads and parses the file in the background; layout and drawing run on a background thread as well. The composable draws the chunks that intersect its visible area and supports flinging and nested scrolling.
 
 </Platform>
 
@@ -1126,7 +1126,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     public void OpenFile(Uri file)
     {
-        Source = AlphaTabSource.FromUri(file);
+        Source = AlphaTabSource.Url(file);
     }
 
     public void Dispose()
@@ -1279,7 +1279,7 @@ import alphaTab.asFlow
 import alphaTab.compose.AlphaTab
 import alphaTab.compose.Saver
 import alphaTab.compose.rememberAlphaTabState
-import alphaTab.compose.uri
+import alphaTab.url
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -1347,7 +1347,7 @@ fun TutorialScreen() {
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            source = AlphaTabSource.uri(uri)
+            source = AlphaTabSource.url(uri)
         }
     }
 
