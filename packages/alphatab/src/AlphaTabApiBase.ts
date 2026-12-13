@@ -183,9 +183,12 @@ export class AlphaTabApiBase<TSettings> {
      * The UI facade used for interacting with the user interface (like the browser).
      * @remarks
      * The implementation depends on the platform alphaTab is running in (e.g. the web version in the browser, WPF in .net etc.)
+     *
+     * In 1.x a custom scroll handler ({@link customScrollHandler}) scrolls through its scroll members
+     * (`getScrollContainer`, `getOffset`, `scrollToX`, `scrollToY`, `stopScrolling`); 2.0 replaces them. Its other
+     * members are deprecated.
      * @category Properties - Core
      * @since 0.9.4
-     * @deprecated The UI facade is part of the platform integration of alphaTab and will be removed in 2.0.
      */
     public readonly uiFacade: IUiFacade<TSettings>;
 

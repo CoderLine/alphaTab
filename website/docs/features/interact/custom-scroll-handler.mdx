@@ -70,8 +70,9 @@ api.customScrollHandler = {
 ```
 
 `getAlphaTabContainer()` is a placeholder for the platform-specific step of
-obtaining the render target. Every other line runs unchanged on all three
-runtimes.
+obtaining the render target.
+
+On .NET and Android the handler scrolls the control through the scroll members of [`api.uiFacade`](/docs/reference/api/uifacade): `getScrollContainer()` returns the scroll container, whose `scrollTop` and `scrollLeft` are the scroll offsets of the control, and `scrollToY(container, offset, speed)` and `scrollToX(container, offset, speed)` scroll it. They are how a custom scroll handler scrolls in alphaTab 1.x; alphaTab 2.0 replaces them.
 
 ## Where to look next
 

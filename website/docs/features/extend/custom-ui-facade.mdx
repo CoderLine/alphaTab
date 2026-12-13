@@ -14,17 +14,17 @@ keywords:
 
 alphaTab 1.10 does not support custom UI facades or custom hosts. The layer through which the shipped controls attach to the API object stays internal until the public design of alphaTab 2.0 has settled. A facade written for alphaTab 1.9 does not work with 1.10.
 
-`IUiFacade` remains as a deprecated interface that keeps only the members app code calls. The members a facade had to implement are removed. The `AlphaTabApiBase` constructor still takes an `IUiFacade`, but only the facade the shipped `AlphaTabApi` classes and controls pass: any other implementation throws an error. On .NET, `ManagedUiFacade` is internal.
+`IUiFacade` remains with only the members app code calls. The members a facade had to implement are removed. The `AlphaTabApiBase` constructor still takes an `IUiFacade`, but only the facade the shipped `AlphaTabApi` classes and controls pass: any other implementation throws an error. On .NET, `ManagedUiFacade` is internal.
 
 ## What still works
 
-[`api.uiFacade`](/docs/reference/api/uifacade), deprecated as well, returns the facade of the platform with the deprecated members:
+[`api.uiFacade`](/docs/reference/api/uifacade) returns the facade of the platform with these members:
 
-- `getScrollContainer()`, `getOffset(scrollElement, container)`, `scrollToX(container, offset, speed)`, `scrollToY(container, offset, speed)` and `stopScrolling(container)`, which [custom scroll handlers](/docs/features/interact/custom-scroll-handler) use.
-- `rootContainer`, the same object as [`api.container`](/docs/reference/api/container).
-- `rootContainerBecameVisible`, `canRender`, `canRenderChanged`, `beginInvoke`, `throttle`, `resizeThrottle` and `areWorkersSupported`.
+- `getScrollContainer()`, `getOffset(scrollElement, container)`, `scrollToX(container, offset, speed)`, `scrollToY(container, offset, speed)` and `stopScrolling(container)`. They are how [custom scroll handlers](/docs/features/interact/custom-scroll-handler) scroll in alphaTab 1.x and are not deprecated.
+- `rootContainer`, the same object as [`api.container`](/docs/reference/api/container), deprecated.
+- `rootContainerBecameVisible`, `canRender`, `canRenderChanged`, `beginInvoke`, `throttle`, `resizeThrottle` and `areWorkersSupported`, deprecated.
 
-On the web, the scroll members work with any DOM element, as before. On .NET and Android they work with the container that `getScrollContainer()` returns and ignore any other container.
+On the web, the scroll members work with any DOM element, as before. On .NET and Android, as in 1.9, `getScrollContainer()` returns the root container `api.container`, whose `scrollTop` and `scrollLeft` are the scroll offsets of the control, and the scroll members scroll the control whatever container they get.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -51,7 +51,7 @@ api.customScrollHandler = {
 };
 ```
 
-The members stay until alphaTab 2.0.
+The members stay until alphaTab 2.0, which replaces them.
 
 ## What to use instead
 

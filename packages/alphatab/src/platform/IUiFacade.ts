@@ -6,8 +6,9 @@ import type { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
  * The UI services of an alphaTab API object, as `AlphaTabApiBase.uiFacade` provides them.
  * @remarks
  * Since 1.10 alphaTab creates the UI facade of its controls itself: custom implementations of this interface are
- * not supported. The remaining members are kept for code calling them, such as custom scroll handlers, and are
- * deprecated.
+ * not supported. The remaining members are kept for code calling them. The scroll members (`getScrollContainer`,
+ * `getOffset`, `scrollToX`, `scrollToY`, `stopScrolling`) are how a custom scroll handler scrolls in 1.x; 2.0
+ * replaces them. The other members are deprecated.
  * @param <TSettings> The type of that holds the settings passed from the UI layer.
  * @public
  */
@@ -62,7 +63,8 @@ export interface IUiFacade<TSettings> {
     /**
      * Gets the UI element that is used for scrolling during playback.
      * @returns
-     * @deprecated Will be removed in 2.0.
+     * @remarks
+     * This is how a custom scroll handler (`AlphaTabApiBase.customScrollHandler`) scrolls in 1.x; 2.0 replaces it.
      */
     getScrollContainer(): IContainer;
 
@@ -71,7 +73,8 @@ export interface IUiFacade<TSettings> {
      * @param scrollElement The parent scroll element to which the relative position is computed.
      * @param container The container element for which the relative position is calculated.
      * @returns
-     * @deprecated Will be removed in 2.0.
+     * @remarks
+     * This is how a custom scroll handler (`AlphaTabApiBase.customScrollHandler`) scrolls in 1.x; 2.0 replaces it.
      */
     getOffset(scrollElement: IContainer | null, container: IContainer): Bounds;
 
@@ -80,7 +83,8 @@ export interface IUiFacade<TSettings> {
      * @param scrollElement The element on which the scrolling should happen.
      * @param offset The absolute scroll offset to which scrolling should happen.
      * @param speed How fast the scrolling from the current offset to the given one should happen in milliseconds.
-     * @deprecated Will be removed in 2.0.
+     * @remarks
+     * This is how a custom scroll handler (`AlphaTabApiBase.customScrollHandler`) scrolls in 1.x; 2.0 replaces it.
      */
     scrollToY(scrollElement: IContainer, offset: number, speed: number): void;
 
@@ -89,14 +93,16 @@ export interface IUiFacade<TSettings> {
      * @param scrollElement The element on which the scrolling should happen.
      * @param offset The absolute scroll offset to which scrolling should happen.
      * @param speed How fast the scrolling from the current offset to the given one should happen in milliseconds.
-     * @deprecated Will be removed in 2.0.
+     * @remarks
+     * This is how a custom scroll handler (`AlphaTabApiBase.customScrollHandler`) scrolls in 1.x; 2.0 replaces it.
      */
     scrollToX(scrollElement: IContainer, offset: number, speed: number): void;
 
     /**
      * Stops any ongoing scrolling of the given element.
      * @param scrollElement The element which might be scrolling dynamically.
-     * @deprecated Will be removed in 2.0.
+     * @remarks
+     * This is how a custom scroll handler (`AlphaTabApiBase.customScrollHandler`) scrolls in 1.x; 2.0 replaces it.
      */
     stopScrolling(scrollElement: IContainer): void;
 
