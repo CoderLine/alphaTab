@@ -475,6 +475,7 @@ Converts raw hydra data into flat, resolved `Sf2Region` arrays per preset (SF2 �
 3. **Zone structure** (SF2 §7.3-§7.9): a `keyRange` that is not the first generator and a `velRange` that is neither first nor directly after `keyRange` are ignored; generators after `Instrument`/`SampleID` are ignored; only the first zone may be global, later zones without the terminal generator are dropped; presets without zones are ignored; of presets with identical bank/program the first wins.
 3a. **Samples and stereo**: one region per instrument zone. Left and right zones of a stereo pair are voiced independently from their own `shdr` and generators (pan, key range, tuning come from the font, as FluidSynth); nothing is synthesised from `wSampleLink`. Samples with the ROM bit (15) or unknown `sfSampleType` flags are skipped. Root key: `OverridingRootKey`, else `byOriginalPitch`, where 128-255 mean 60.
 4. **Key/velocity ranges**: stored as `[lo, hi]` pairs on each region; used by `Sf2Preset.findRegions` for O(n) linear scan.
+5. **Sample bounds** (`Sf2Region.resolveBounds`, the one rule for SF2 and SF3): the region keeps the sample's own range `[dataStart, dataEnd]` (`dwStart`/`dwEnd`, the last readable pool index for a sample without guard points) and adds the address offset generators (gens 0–4, 12, 45, 50) to the header points. Start and end are clamped to the sample range with start ≤ end; loop start and end are clamped to the sample range independently of the start and end offsets, with loop start ≤ loop end. A start offset beyond the loop start therefore plays from the offset into the loop end and then loops the sample's loop (GeneralUser GS program 97: start 25000, loop 1488..32943), and a start pushed below `dwStart` (velocity → `startAddrsOffset`, GeneralUser GS program 39) starts at `dwStart` instead of reading the previous sample, as FluidSynth `fluid_rvoice_check_sample_sanity` does. `Oscillator.applyOffsets` clamps the modulated offsets to the same range, and the cubic taps read from the lower of start and loop start up to the higher of end and loop end.
 
 ### Bank & Preset Lookup (`SoundBankManager`)
 
@@ -502,6 +503,8 @@ SF3 files store samples as OGG/Vorbis streams instead of raw PCM. Each SF3 regio
 Differences from SF2 sample addressing in SF3:
 - Sample offsets are in bytes (not 16-bit words).
 - Loop points are 0-based relative to the sample start (not absolute pool positions).
+
+After decoding, `decodeSamplesForPreset` resolves the region with `resolveBounds(0, decodedLength, startLoop, endLoop)`, so an SF3 region plays the same points as the same sample stored as SF2 PCM (pinned by `test/core/sample-bounds.test.ts`, SPEC-1003). A loop end past the decoded length (GeneralUser GS "Orchestra Hit-2xt": loop end 5102 of 5101 points, the sample FluidSynth reports as "invalid sample loops were sanitized" for every GeneralUser SF3) is clamped to the decoded length like any SF2 loop end past `dwEnd`.
 
 ### OGG/Vorbis Decoder (`src/audio/ogg/`)
 

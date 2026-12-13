@@ -1,5 +1,6 @@
 import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
 import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
+import { InterpolationMode } from '@coderline/alphasynth/core/core/SynthTypes';
 import { Synthesizer } from '@coderline/alphasynth/core/synthesis/Synthesizer';
 import { Sf2Builder } from 'test/test-helpers/Sf2Builder';
 import { TestData } from 'test/test-helpers/TestData';
@@ -80,6 +81,73 @@ class SampleBoundsHelpers {
             m = Math.max(m, Math.abs(a[n] - a[n + lag]));
         }
         return m;
+    }
+
+    /**
+     * Renders key 60 at velocity 127 (no reverb/chorus) from `buffer` after decoding preset 0:0 and returns
+     * the left channel.
+     */
+    static renderDecoded(buffer: ArrayBuffer, frames: number, mode: InterpolationMode): Float32Array {
+        const synth = new Synthesizer(SampleBoundsHelpers.Rate);
+        synth.loadSoundBank(buffer);
+        synth.decodeSamples(new SampleDecodeRequest(), new VorbisDecoder());
+        synth.setInterpolationMode(mode);
+        synth.controlChange(0, 91, 0);
+        synth.controlChange(0, 93, 0);
+        synth.controlChange(0, 7, 127);
+        synth.noteOn(0, 60, 127);
+        const out = new Float32Array(frames * 2);
+        synth.synthesize(out);
+        const l = new Float32Array(frames);
+        for (let i = 0; i < frames; i++) {
+            l[i] = out[2 * i];
+        }
+        return l;
+    }
+
+    /**
+     * One preset playing `sine440.ogg`: as an SF3 Vorbis sample when `ogg` is set, otherwise as the SF2
+     * PCM of its decoded points, with the sample header loop `loopStart..loopEnd` (sample-relative) and the
+     * zone's address offset generators `gens` (operator, amount pairs) and an optional
+     * velocity → startAddrsOffset modulator.
+     */
+    static sineBank(
+        ogg: boolean,
+        loopStart: number,
+        loopEnd: number,
+        gens: Int32Array,
+        velocityToStart: number
+    ): ArrayBuffer {
+        const bytes = TestData.loadBytes('test-data/core/sine440.ogg');
+        let b: Sf2Builder;
+        let s: number;
+        if (ogg) {
+            b = new Sf2Builder().setVersion(3, 1);
+            s = b.addSample({
+                data: new Int16Array(0),
+                sampleType: 0x11,
+                headerStart: 0,
+                headerEnd: bytes.length,
+                headerLoopStart: loopStart,
+                headerLoopEnd: loopEnd
+            });
+            b.setSmplOverride(bytes);
+        } else {
+            b = new Sf2Builder();
+            s = b.addSample({
+                data: new VorbisDecoder().decode(bytes),
+                headerLoopStart: loopStart,
+                headerLoopEnd: loopEnd
+            });
+        }
+        const zone = b.addSimplePreset('Sine', 0, 0, s).gen(54, 1);
+        for (let i = 0; i < gens.length; i += 2) {
+            zone.gen(gens[i], gens[i + 1]);
+        }
+        if (velocityToStart !== 0) {
+            zone.mod(0x0002, 0, velocityToStart);
+        }
+        return b.toArrayBuffer();
     }
 
     /** A synthesizer with `FluidR3Mono_GM.sf3` loaded and the given presets decoded. */
@@ -200,5 +268,65 @@ describe('Sample header bounds sanitisation', () => {
         }
         expect(nonFinite).toBe(0);
         expect(secondPeak).toBeGreaterThan(0.01);
+    });
+});
+
+describe('Address offsets stay within the sample', () => {
+    it('[SPEC-1003] a start offset beyond the loop start keeps the sample loop', () => {
+        // FluidSynth fluid_rvoice_check_sample_sanity clamps the loop to the sample, not to the playback start:
+        // playback starts at 1500, then loops 100..2900 (2800 points).
+        const b = new Sf2Builder();
+        const s = b.addSample({ data: SampleBoundsHelpers.noise(3000, 8000, 5), loopStart: 100, loopEnd: 2900 });
+        b.addSimplePreset('StartBeyondLoop', 0, 0, s).gen(54, 1).gen(0, 1500);
+        const l = SampleBoundsHelpers.renderLeft(b.toArrayBuffer(), 20000);
+        const level = SampleBoundsHelpers.peak(l, 3000, 5000);
+        expect(SampleBoundsHelpers.periodError(l, 3000, 15000, 2800) / level).toBeLessThan(1e-5);
+        expect(SampleBoundsHelpers.periodError(l, 3000, 15000, 1400) / level).toBeGreaterThan(0.1);
+    });
+
+    it('[SPEC-1003] a modulated start offset below dwStart starts at the first point of the sample', () => {
+        // Velocity 127 moves the start by -992 points from 100, 892 points before dwStart into the previous
+        // sample (constant +20000); playback must start at dwStart of the negative sample instead.
+        const b = new Sf2Builder();
+        b.addSample({ data: Sf2Builder.constant(1000, 20000) });
+        const s = b.addSample({ data: Sf2Builder.constant(2000, -20000) });
+        b.addSimplePreset('ModStartBelow', 0, 0, s).gen(0, 100).mod(0x0002, 0, -1000);
+        const l = SampleBoundsHelpers.renderLeft(b.toArrayBuffer(), 1500);
+        let max = -1;
+        for (let i = 0; i < l.length; i++) {
+            max = Math.max(max, l[i]);
+        }
+        expect(max).toBeLessThanOrEqual(0);
+        expect(SampleBoundsHelpers.peak(l, 100, 1500)).toBeGreaterThan(0.1);
+    });
+
+    it('[SPEC-1003] an SF3 sample plays every address offset exactly like the same points in SF2', () => {
+        // SF3 loop points are relative to the sample; the bounds rule is the same, so the renders are identical.
+        // sine440.ogg decodes to 22050 points.
+        const loopStarts = new Int32Array([1000, 1000, 1000, 1000, 1000]);
+        const loopEnds = new Int32Array([20000, 20000, 22051, 21000, 20000]);
+        const gens: Array<Int32Array> = [
+            new Int32Array([0, 5000]),
+            new Int32Array([0, 300]),
+            new Int32Array([0, 0]),
+            new Int32Array([1, -3000]),
+            new Int32Array([2, 500, 3, -700])
+        ];
+        const velocityToStart = new Int32Array([0, -1000, 0, 0, 0]);
+        const modes: Array<InterpolationMode> = [InterpolationMode.Linear, InterpolationMode.Cubic];
+        for (let c = 0; c < gens.length; c++) {
+            const sf2 = SampleBoundsHelpers.sineBank(false, loopStarts[c], loopEnds[c], gens[c], velocityToStart[c]);
+            const sf3 = SampleBoundsHelpers.sineBank(true, loopStarts[c], loopEnds[c], gens[c], velocityToStart[c]);
+            for (const mode of modes) {
+                const a = SampleBoundsHelpers.renderDecoded(sf2, 60000, mode);
+                const d = SampleBoundsHelpers.renderDecoded(sf3, 60000, mode);
+                let diff = 0;
+                for (let i = 0; i < a.length; i++) {
+                    diff = Math.max(diff, Math.abs(a[i] - d[i]));
+                }
+                expect(SampleBoundsHelpers.peak(a, 0, a.length)).toBeGreaterThan(0.01);
+                expect(diff).toBe(0);
+            }
+        }
     });
 });
