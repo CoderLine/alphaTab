@@ -1,6 +1,5 @@
 package alphaTab.compose
 
-import alphaTab.platform.hosted.IHostRoot
 import alphaTab.platform.hosted.IScrollPort
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
@@ -22,18 +21,13 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The scroll position of an [AlphaTab] and the root and scroll port its surface sees: the offsets
+ * The scroll position of an [AlphaTab] and the scroll port its surface sees: the offsets
  * and the viewport are snapshot state, so the host redraws when they change. Values are pixels.
  *
  * Deltas follow the convention of `scrollable2D`: positive values move the content right or
  * down, which decreases the scroll offsets.
- *
- * @param onViewportChanged Called when the viewport size, the padding or the reported scroll
- *   offsets changed.
  */
-internal class AlphaTabScroller(
-    private val onViewportChanged: () -> Unit = {}
-) : IHostRoot, IScrollPort, Scrollable2DState {
+internal class AlphaTabScroller : IScrollPort, Scrollable2DState {
     private val _mutex = MutatorMutex()
     private var _x by mutableFloatStateOf(0f)
     private var _y by mutableFloatStateOf(0f)
@@ -43,6 +37,15 @@ internal class AlphaTabScroller(
 
     private var _pendingX = -1
     private var _pendingY = -1
+
+    /**
+     * Called when the viewport size, the padding or the reported scroll offsets changed; set by the
+     * composable showing the surface.
+     */
+    var onViewportChanged: () -> Unit = {}
+
+    /** Pixels per alphaTab unit, the density of the composable showing the surface. */
+    var density: Double = 1.0
 
     var viewportWidthState by mutableIntStateOf(0)
         private set
@@ -76,10 +79,7 @@ internal class AlphaTabScroller(
     override val scrollY: Double get() = _y.roundToInt().toDouble()
     override val contentLeft: Double get() = paddingLeft.toDouble()
     override val contentTop: Double get() = paddingTop.toDouble()
-
-    override val width: Double get() = viewportWidth
-    override val height: Double get() = viewportHeight
-    override val isVisible: Boolean get() = viewportWidth > 0
+    override val coordinateScale: Double get() = density
 
     /**
      * The scope scroll animations run in: the one of the composable showing the surface, `null`

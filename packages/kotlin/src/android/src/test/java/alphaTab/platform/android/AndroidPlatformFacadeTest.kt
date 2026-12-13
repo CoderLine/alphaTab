@@ -225,14 +225,14 @@ class AndroidPlatformFacadeTest {
             deleteOnExit()
         }
         val source = AlphaTabSource.url(Uri.fromFile(file).toString())
-        facade.sources.apply(source, TrackSelection.first)
+        api.sources.apply(source, TrackSelection.first)
         idle()
         assertEquals(1, scoresLoaded)
-        assertSame(source, facade.sources.displayedSource)
+        assertSame(source, api.sources.displayedSource)
 
         api.load(scoreBytes())
         idle()
-        assertEquals(null, facade.sources.displayedSource)
+        assertEquals(null, api.sources.displayedSource)
     }
 
     @Test

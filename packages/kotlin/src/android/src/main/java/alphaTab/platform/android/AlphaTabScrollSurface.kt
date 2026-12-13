@@ -1,7 +1,6 @@
 package alphaTab.platform.android
 
 import alphaTab.platform.hosted.AlphaTabSurface
-import alphaTab.platform.hosted.IHostRoot
 import alphaTab.platform.hosted.IRenderImageAdapter
 import alphaTab.platform.hosted.IScrollPort
 import alphaTab.platform.hosted.RenderSurfaceChange
@@ -35,7 +34,7 @@ import kotlin.math.roundToInt
 @SuppressLint("ViewConstructor")
 internal class AlphaTabScrollSurface(
     context: Context,
-    images: IRenderImageAdapter = AndroidImageAdapter
+    images: IRenderImageAdapter = AndroidRenderImages
 ) : View(context), NestedScrollingChild3 {
     /** The surface to show while attached to a window. */
     private var _surface: AlphaTabSurface? = null
@@ -47,7 +46,6 @@ internal class AlphaTabScrollSurface(
     private val _gestures = GestureDetector(context, GestureListener())
     private var _scrollAnimationX: ValueAnimator? = null
     private var _scrollAnimationY: ValueAnimator? = null
-    private var _isSelecting = false
     private val _consumed = IntArray(2)
     private val _offsetInWindow = IntArray(2)
 
@@ -65,14 +63,10 @@ internal class AlphaTabScrollSurface(
         setWillNotDraw(false)
     }
 
-    /** The root and the scroll port the surface sees: the padding scrolls with the score, which is laid out between it. */
-    private val _port = object : IHostRoot, IScrollPort {
-        override val width: Double
-            get() = viewportWidth
-        override val height: Double
-            get() = viewportHeight
-        override val isVisible: Boolean
-            get() = viewportWidth > 0
+    /** The scroll port the surface sees, in pixels: the padding scrolls with the score, which is laid out between it. */
+    private val _port = object : IScrollPort {
+        override val coordinateScale: Double
+            get() = _density.toDouble()
         override val viewportWidth: Double
             get() = max(0, this@AlphaTabScrollSurface.width - paddingLeft - paddingRight).toDouble()
         override val viewportHeight: Double
@@ -110,7 +104,7 @@ internal class AlphaTabScrollSurface(
      * usually outlives the view (its API object is retained across activities), so the view stops observing it when
      * it leaves the window or another host takes the surface.
      */
-    private val _connection = SurfaceConnection(_port, _port, images).also {
+    private val _connection = SurfaceConnection(_port, images).also {
         it.connected = { onContentChanged() }
         it.contentChanged = { change, _ ->
             when (change) {
@@ -141,8 +135,7 @@ internal class AlphaTabScrollSurface(
 
     private fun connect(surface: AlphaTabSurface) {
         _density = resources.displayMetrics.density
-        val density = _density.toDouble()
-        _connection.connect(surface, density, density)
+        _connection.connect(surface, _density.toDouble())
     }
 
     private fun release() {
@@ -173,19 +166,19 @@ internal class AlphaTabScrollSurface(
         val density = newConfig.densityDpi / DisplayMetrics.DENSITY_DEFAULT.toFloat()
         if (shown != null && density > 0f && density != _density) {
             _density = density
-            _connection.rescale(density.toDouble(), density.toDouble())
+            _connection.rescale(density.toDouble())
         }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         scrollClamped(scrollX, scrollY)
-        shown?.viewportChanged()
+        _connection.viewportChanged()
     }
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
         super.onScrollChanged(l, t, oldl, oldt)
-        shown?.viewportChanged()
+        _connection.viewportChanged()
     }
 
     private fun onContentChanged() {
@@ -295,11 +288,11 @@ internal class AlphaTabScrollSurface(
                 )
             }
             val beat = _bounds
-            if (cursors.beatCursorInto(beat)) {
-                val now = cursors.currentTime
-                val x = cursors.beatCursorX(now).toFloat()
-                val half = (beat.w * BEAT_CURSOR_WIDTH / 2).toFloat()
-                canvas.drawRect(x - half, beat.y.toFloat(), x + half, (beat.y + beat.h).toFloat(), beatCursorPaint)
+            val now = cursors.currentTime
+            if (cursors.paintedBeatCursorInto(beat, now)) {
+                canvas.drawRect(
+                    beat.x.toFloat(), beat.y.toFloat(), (beat.x + beat.w).toFloat(), (beat.y + beat.h).toFloat(), beatCursorPaint
+                )
                 if (cursors.isBeatCursorAnimating(now)) {
                     postInvalidateOnAnimation()
                 }
@@ -313,26 +306,27 @@ internal class AlphaTabScrollSurface(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val surface = shown
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 _scroller.forceFinished(true)
                 _pendingScrollX = -1
                 _pendingScrollY = -1
-                _isSelecting = false
                 startNestedScroll(ViewCompat.SCROLL_AXIS_HORIZONTAL or ViewCompat.SCROLL_AXIS_VERTICAL, ViewCompat.TYPE_TOUCH)
             }
 
-            MotionEvent.ACTION_MOVE -> if (_isSelecting) {
-                surface?.pointerMove(contentX(event), contentY(event))
+            MotionEvent.ACTION_MOVE -> if (_connection.isPointerDown) {
+                _connection.pointerMove(contentX(event), contentY(event))
                 return true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 stopNestedScroll(ViewCompat.TYPE_TOUCH)
-                if (_isSelecting) {
-                    _isSelecting = false
-                    surface?.pointerUp(contentX(event), contentY(event))
+                if (_connection.isPointerDown) {
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        _connection.pointerUp(contentX(event), contentY(event))
+                    } else {
+                        _connection.pointerCancel()
+                    }
                     return true
                 }
             }
@@ -388,19 +382,22 @@ internal class AlphaTabScrollSurface(
         }
 
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-            val surface = shown ?: return false
-            surface.pointerDown(contentX(e), contentY(e))
-            surface.pointerUp(contentX(e), contentY(e))
+            if (shown == null) {
+                return false
+            }
+            _connection.pointerDown(contentX(e), contentY(e))
+            _connection.pointerUp(contentX(e), contentY(e))
             performClick()
             return true
         }
 
         override fun onLongPress(e: MotionEvent) {
-            val surface = shown ?: return
+            if (shown == null) {
+                return
+            }
             stopNestedScroll(ViewCompat.TYPE_TOUCH)
             parent?.requestDisallowInterceptTouchEvent(true)
-            _isSelecting = true
-            surface.pointerDown(contentX(e), contentY(e))
+            _connection.pointerDown(contentX(e), contentY(e))
         }
     }
 
@@ -452,9 +449,4 @@ internal class AlphaTabScrollSurface(
 
     override fun dispatchNestedPreFling(velocityX: Float, velocityY: Float): Boolean =
         _nested.dispatchNestedPreFling(velocityX, velocityY)
-
-    private companion object {
-        /** The drawn width of the beat cursor per unit of the width the cursor placement gives it. */
-        const val BEAT_CURSOR_WIDTH = 3.0
-    }
 }

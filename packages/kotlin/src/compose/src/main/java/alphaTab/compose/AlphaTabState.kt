@@ -5,10 +5,8 @@ import alphaTab.AlphaTabStateProperty
 import alphaTab.ControlDefaults
 import alphaTab.PlaybackRestore
 import alphaTab.Settings
-import alphaTab.SourceApplier
 import alphaTab.model.Score
 import alphaTab.model.Track
-import alphaTab.platform.hosted.RenderSurfaceChange
 import alphaTab.synth.PlaybackRange
 import alphaTab.synth.PlayerState
 import alphaTab.synth.PositionChangedEventArgs
@@ -17,19 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.currentCompositeKeyHashCode
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.math.ceil
 
 /**
  * The engine of an [AlphaTab] and the state it displays, created with [rememberAlphaTabState].
@@ -86,16 +80,7 @@ public class AlphaTabState internal constructor(
     /** The latest error of loading, rendering or playback; `null` again after a score loads. */
     public val error: StateFlow<Throwable?> = _error.asStateFlow()
 
-    internal val scroller: AlphaTabScroller = AlphaTabScroller { api.surface.viewportChanged() }
-    internal val sources: SourceApplier<Settings> = SourceApplier(api)
-
-    /** Changes whenever the rendered partials change; read by the drawing of the host. */
-    internal var contentVersion by mutableIntStateOf(0)
-        private set
-
-    /** Changes whenever the cursors or the selection change; read by the drawing of the host. */
-    internal var cursorVersion by mutableIntStateOf(0)
-        private set
+    internal val scroller: AlphaTabScroller = AlphaTabScroller()
 
     private var _isComposed = false
     private var _restored: AlphaTabViewState? = null
@@ -112,17 +97,6 @@ public class AlphaTabState internal constructor(
                 AlphaTabStateProperty.IsRendering -> _isRendering.value = _values.isRendering
                 AlphaTabStateProperty.Error -> _error.value = _values.error
             }
-        }
-        val surface = api.surface
-        surface.renderSurface.addChangeListener { change, _ ->
-            if (change == RenderSurfaceChange.ContentSize || change == RenderSurfaceChange.LayoutFinished) {
-                val model = surface.renderSurface
-                scroller.setContentSize(ceil(model.contentWidth).toInt(), ceil(model.contentHeight).toInt())
-            }
-            contentVersion++
-        }
-        surface.cursors.addChangeListener {
-            cursorVersion++
         }
     }
 

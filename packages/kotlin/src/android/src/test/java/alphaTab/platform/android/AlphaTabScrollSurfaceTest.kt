@@ -38,9 +38,6 @@ private class RecordingImages : IRenderImageAdapter {
     override fun release(image: Any?) {
         released++
     }
-
-    override val retentionBudget: Double
-        get() = 0.0
 }
 
 /**
@@ -231,7 +228,7 @@ class AlphaTabScrollSurfaceTest {
         val errors = ArrayList<Throwable>()
         api.error.on { errors.add(it) }
         api.tex(tex)
-        val view = show(800, 600, AndroidImageAdapter)
+        val view = show(800, 600, AndroidRenderImages)
         assertEquals(1, errors.size)
         assertTrue(errors[0].message!!.contains("\"$RASTER_ENGINE\""))
 

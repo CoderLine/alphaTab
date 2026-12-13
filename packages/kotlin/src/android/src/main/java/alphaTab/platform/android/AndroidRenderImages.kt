@@ -2,6 +2,7 @@
 
 package alphaTab.platform.android
 
+import alphaTab.platform.hosted.IRenderImageAdapter
 import alphaTab.platform.skia.AlphaSkiaImage
 import alphaTab.rendering.RenderFinishedEventArgs
 import android.graphics.Bitmap
@@ -21,16 +22,17 @@ public class RenderedBitmap internal constructor(
 
 /**
  * The rendered partials as the Android hosts draw them: the conversion of render results into
- * [RenderedBitmap]s, their release and their drawing.
+ * [RenderedBitmap]s, their release and their drawing. It is the image adapter of the Android
+ * hosts; images of hidden partials are released at once.
  * @since 1.10.0
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public object AndroidRenderImages {
+public object AndroidRenderImages : IRenderImageAdapter {
     /**
      * Takes the raw result of [result] and returns its [RenderedBitmap], or `null` for results
      * that are no raster image (e.g. of the SVG engine), which are freed.
      */
-    public fun create(result: RenderFinishedEventArgs): RenderedBitmap? {
+    override fun create(result: RenderFinishedEventArgs): RenderedBitmap? {
         val raw = result.renderResult
         result.renderResult = null
         val bitmap = when (raw) {
@@ -42,7 +44,7 @@ public object AndroidRenderImages {
     }
 
     /** Frees an image returned by [create]. */
-    public fun release(image: Any?) {
+    override fun release(image: Any?) {
         (image as? RenderedBitmap)?.bitmap?.recycle()
     }
 

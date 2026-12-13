@@ -317,7 +317,7 @@ public class AlphaTabView : RelativeLayout {
     }
 
     private fun applySource(api: AlphaTabApiBase<AlphaTabView>) {
-        facadeOf(api).sources.apply(_source, _trackSelection)
+        api.sources.apply(_source, _trackSelection)
     }
 
     /** Renders [tracks] of their score. */
@@ -331,7 +331,7 @@ public class AlphaTabView : RelativeLayout {
             }
         }
         val api = resolveApi()
-        facadeOf(api).sources.apply(AlphaTabSource.score(score), TrackSelection.indexes(indexes))
+        api.sources.apply(AlphaTabSource.score(score), TrackSelection.indexes(indexes))
     }
 
     override fun onAttachedToWindow() {
@@ -394,7 +394,7 @@ public class AlphaTabView : RelativeLayout {
                 state.tracks = TrackSelection.indexes(DoubleList().also { list -> tracks.forEach { list.push(it.index) } })
             }
             state.playback = PlaybackRestore.capture(api)
-            state.source = facadeOf(api).sources.displayedSource
+            state.source = api.sources.displayedSource
         }
         return state
     }

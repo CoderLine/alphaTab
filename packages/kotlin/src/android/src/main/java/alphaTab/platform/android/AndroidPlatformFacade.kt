@@ -5,14 +5,12 @@ package alphaTab.platform.android
 import alphaTab.AlphaTabApiBase
 import alphaTab.EventEmitter
 import alphaTab.IEventEmitter
-import alphaTab.SourceApplier
 import alphaTab.core.ecmaScript.Error
 import alphaTab.core.ecmaScript.Uint8Array
 import alphaTab.importer.ScoreLoader
 import alphaTab.model.Score
 import alphaTab.platform.IPlatformFacade
 import alphaTab.platform.InitialSource
-import alphaTab.platform.hosted.IRenderImageAdapter
 import alphaTab.platform.jvm.JavaSynthPlayerOutputFactory
 import alphaTab.platform.jvm.JavaThreadAlphaTabRendererWorker
 import alphaTab.platform.jvm.MediaPlayerSoundFont
@@ -38,18 +36,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.InputStream
-
-/** The images of the Android hosts: bitmaps, none kept for hidden partials. */
-internal object AndroidImageAdapter : IRenderImageAdapter {
-    override fun create(result: RenderFinishedEventArgs): Any? = AndroidRenderImages.create(result)
-
-    override fun release(image: Any?) {
-        AndroidRenderImages.release(image)
-    }
-
-    override val retentionBudget: Double
-        get() = 0.0
-}
 
 /**
  * The platform services of the Android API objects, independent of the host displaying them.
@@ -113,9 +99,6 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
         _scope.cancel()
         _audioFocus.release()
     }
-
-    /** Applies the source and the tracks of the views showing the API object, see [SourceApplier]. */
-    internal val sources: SourceApplier<TSettings> by lazy { SourceApplier(_api) }
 
     override fun createWorkerRenderer(): IScoreRenderer {
         val worker = JavaThreadAlphaTabRendererWorker(this::postToUi)
