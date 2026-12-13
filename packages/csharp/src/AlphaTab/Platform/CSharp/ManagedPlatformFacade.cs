@@ -229,10 +229,11 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
     /// <summary>
     /// Loads a score from <paramref name="data"/>: a <see cref="Score"/>, a <see cref="Uint8Array"/> or
     /// <c>byte[]</c>, a <see cref="Stream"/>, a function opening a stream (<see cref="AlphaTabSource.FromStream"/>),
-    /// a <see cref="Uri"/>, a string holding a URI or a rooted file path, or an <see cref="AlphaTabSource"/>.
+    /// a <see cref="Uri"/>, a string holding a URI or a rooted file path, or an asset source
+    /// (<see cref="AlphaTabSource.Asset"/>), which the API object passes for it.
     /// </summary>
     /// <remarks>
-    /// Scores, bytes, streams and alphaTex are parsed before this method returns. URIs and assets are read and parsed on the
+    /// Scores, bytes and streams are parsed before this method returns. URIs and assets are read and parsed on the
     /// <see cref="LoadScheduler"/>, and <paramref name="success"/> or <paramref name="error"/> is posted to the UI
     /// thread. A later load, and another score displayed by any means, cancels a pending read.
     /// </remarks>
@@ -269,25 +270,10 @@ internal class ManagedPlatformFacade<TSettings> : IPlatformFacade<TSettings>
             case string text:
                 var parsed = ParseUri(text);
                 return parsed != null && LoadDeferred(ResolveUri(parsed), success, error);
-            case AlphaTabSource source:
-                return LoadSource(source, success, error);
+            case AlphaTabSource { Kind: AlphaTabSourceKind.Asset, Value: string path }:
+                return LoadDeferred(ResolveAsset(path), success, error);
             default:
                 return false;
-        }
-    }
-
-    private bool LoadSource(AlphaTabSource source, Action<Score> success, Action<Error> error)
-    {
-        switch (source.Kind)
-        {
-            case AlphaTabSourceKind.Asset:
-                return source.Value is string path && LoadDeferred(ResolveAsset(path), success, error);
-            case AlphaTabSourceKind.Tex:
-                CancelPendingRead();
-                success(ScoreLoader.LoadAlphaTex((string)source.Value!, Api.Settings));
-                return true;
-            default:
-                return source.Value is not AlphaTabSource && Load(source.Value, success, error);
         }
     }
 

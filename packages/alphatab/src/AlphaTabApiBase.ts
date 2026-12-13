@@ -1,5 +1,5 @@
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
-import { type AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
+import { AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
 import { AlphaTabState } from '@coderline/alphatab/AlphaTabState';
 import type { CoreSettings } from '@coderline/alphatab/CoreSettings';
 import type { ICursorHandler } from '@coderline/alphatab/CursorHandler';
@@ -815,6 +815,7 @@ export class AlphaTabApiBase<TSettings> {
      * * A `alphaTab.model.Score` instance (all platforms)
      * * A `ArrayBuffer` or `Uint8Array` containing one of the supported file formats (all platforms, native byte array or input streams on other platforms)
      * * A url from where to download the binary data of one of the supported file formats (browser only)
+     * * An {@link AlphaTabSource} of any kind; alphaTex sources are parsed like {@link tex} (all platforms) {@since 1.10.0}
      *
      * @param trackIndexes The indexes of the tracks from the song that should be rendered. If not provided, the first track of the
      * song will be shown.
@@ -848,6 +849,9 @@ export class AlphaTabApiBase<TSettings> {
      * ```
      */
     public load(scoreData: unknown, trackIndexes?: number[]): boolean {
+        if (scoreData instanceof AlphaTabSource) {
+            return this.loadSource(scoreData, _ => trackIndexes);
+        }
         try {
             return this._load(scoreData, _ => trackIndexes);
         } catch (e) {

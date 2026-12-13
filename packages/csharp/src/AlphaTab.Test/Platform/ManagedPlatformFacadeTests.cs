@@ -316,6 +316,33 @@ public class ManagedPlatformFacadeTests
     }
 
     [TestMethod]
+    public void LoadOfATexSourceRendersLikeTexWithTheGivenTracks()
+    {
+        var scheduler = new ManualTaskScheduler();
+        _platform.LoadScheduler = scheduler;
+        var file = ScoreFile("Late");
+        try
+        {
+            Assert.IsTrue(_api.Load(new Uri(file)));
+            Assert.IsTrue(_api.Load(AlphaTabSource.Tex("\\track \"A\" C4.4 \\track \"B\" D4.4"),
+                new double[] { 1 }));
+            Assert.IsFalse(_api.IsLoadPending);
+            Assert.AreEqual(1, _scoresLoaded);
+            Assert.AreEqual(1, _api.Tracks.Count);
+            Assert.AreEqual(1.0, _api.Tracks[0].Index);
+
+            scheduler.RunAll();
+            Idle();
+            Assert.AreEqual(1, _scoresLoaded);
+            Assert.AreEqual(0, _errors.Count, string.Join("; ", _errors));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [TestMethod]
     public void LoadErrorsReachTheErrorEvent()
     {
         Assert.IsTrue(_api.Load(new Uri("file:///does/not/exist.gp")));
