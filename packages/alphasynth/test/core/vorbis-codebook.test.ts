@@ -213,13 +213,20 @@ describe('VorbisCodebook', () => {
             const book = new VorbisCodebook();
             book.parse(new VorbisBitReader(VorbisCodebookTestHelpers.packBits(bits)));
 
-            // Decode entry 0 (codeword bit 0b0, len=1).
+            // Entry 0 (codeword 0, len 1), then entry 1 (codeword 10, len 2, sent LSB first).
             const dataBits: Array<number> = [];
-            VorbisCodebookTestHelpers.writeBits(dataBits, 0b0, 1); // entry 0
-            const vec = book.decodeVQ(new VorbisBitReader(VorbisCodebookTestHelpers.packBits(dataBits)));
-            expect(vec).not.toBeNull();
-            expect(vec![0]).toBeCloseTo(0, 5);
-            expect(vec![1]).toBeCloseTo(1, 5);
+            VorbisCodebookTestHelpers.writeBits(dataBits, 0b0, 1);
+            VorbisCodebookTestHelpers.writeBits(dataBits, 0b01, 2);
+            const reader = new VorbisBitReader(VorbisCodebookTestHelpers.packBits(dataBits));
+            const out = new Float32Array([10, 20, 30, 40]);
+            book.addVQ(reader, out, 0, 4);
+            expect(out[0]).toBe(10);
+            expect(out[1]).toBe(21);
+            expect(out[2]).toBe(30);
+            // The vector [2, 3] is cut at `end`.
+            book.addVQ(reader, out, 2, 3);
+            expect(out[2]).toBe(32);
+            expect(out[3]).toBe(40);
         });
     });
 });

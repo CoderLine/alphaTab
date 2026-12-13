@@ -516,23 +516,21 @@ A from-scratch Vorbis I decoder implementing the [Vorbis I specification](https:
 bitstream → mode/window flags
          → floor decode (piecewise-linear spectral envelope via Floor1)
          → residue decode (spectral detail via partition cascade)
-         → floor × residue = spectrum
+         → floor × residue = spectrum (in place in the residue vector)
          → IMDCT (frequency → time domain)
-         → windowing (asymmetric raised-cosine with flat center)
-         → overlap-add with previous packet
-         → float → Int16 PCM output
+         → windowing, overlap-add with the previous packet, float → Int16 PCM (one pass)
 ```
 
 **Key components:**
 
 | File | Spec section | Responsibility |
 |------|-------------|----------------|
-| `OggReader` | Appendix A | OGG page demuxing, CRC-32 verification, packet reassembly |
+| `OggReader` | Appendix A | OGG page demuxing, CRC-32 verification, packet reassembly (in place; only page-spanning packets are copied) |
 | `VorbisBitReader` | §2 | LSB-first bit extraction with 24-bit accumulator |
 | `VorbisCodebook` | §3 | Huffman decode (fast table of up to 12 index bits + overflow list), VQ vector lookup |
 | `VorbisFloor1` | §7.2 | Amplitude curve: delta-encoded control points → inverse dB table |
 | `VorbisResidue` | §8.6 | Partition cascade with interleaved classification/data passes |
-| `VorbisMdct` | — | Inverse MDCT via split-radix FFT (ported from stb_vorbis) |
+| `VorbisMdct` | — | Inverse MDCT, the split-radix factorisation of stb_vorbis in three passes |
 | `VorbisLookupTables` | §4.3, §9.2 | Block windows, floor inverse dB table, OGG CRC table |
 
 **Implementation notes:**
@@ -540,7 +538,10 @@ bitstream → mode/window flags
 - Block windows are pre-computed for all 5 transition types (1 short, 4 long) at decode start.
 - The overlap-add tracks packet start/valid/total indices matching the spec §4.3.1 window boundaries.
 - Floor1 `_renderFloor` must update `lx`/`ly` before breaking out of the segment loop, otherwise the flat fill overwrites the last Bresenham segment.
-- Floor1 `decode()` returns a `slice()` (copy), not `subarray()` (view), to prevent aliasing when the same floor instance serves multiple channels.
+- Floor1 `decode()` writes into a buffer of the calling channel: the same floor instance can serve several channels.
+- **No allocation per packet.** The bit reader, the floor, residue, time-domain and overlap buffers and the residue's classification and type-2 scratch are allocated by the setup phase, sized from `blocksize1` and the channel count; residue VQ vectors are added straight from the codebook's table (`addVQRange`, one call per partition).
+- **IMDCT on a buffer of N/2 floats:** one pass for the pre-twiddle fused with the first butterfly level (stb_vorbis steps 0–2), the generic butterfly levels in pairs as radix-4 passes, the last three levels as one pass (`_step3InnerSLoopLd654`), and the bit-reverse permutation fused with the C and B post-twiddles (steps 4–8), which writes the output. Fused stages round their intermediate values with `Math.fround` exactly where the step-by-step formulation stores to a `Float32Array`; together with the transpiler's double arithmetic on all targets this keeps the PCM bit-identical across the factorisations and across TypeScript, C# and Kotlin. Window, overlap-add and PCM conversion run only over the samples a packet emits or keeps for the next one; a muted channel skips the IMDCT, and so does every channel that is not emitted.
+- **Bit-exactness check:** `npm run check:vorbis-pcm -w packages/alphasynth-bench` hashes the PCM of every stream of `FluidR3Mono_GM.sf3`, `default.sf3` and the website's `GeneralUser-GS.v2.0.3.sf3` against recorded values. Measured against the decoder before these changes (default.sf3, audio packets only, warm, best of runs): Node 609 → 376 ms, .NET 852 → 441 ms, JVM 417 → 265 ms; the audio packets of the .NET build allocated 347 MB before and allocate nothing now.
 - Ordered codebook parsing reads the 5-bit initial codeword length per spec §3.2.1 (`readBits(5) + 1`).
 - The decoder is synchronous and runs off the audio thread; results are cached in `DecodedSampleData`. Per-sample transient allocation is dominated by the codebook decode tables (~0.4 MB for a typical sample); the fast table index width is capped at 12 bits because a 15-bit table costs 128 KB per codebook, and a typical FluidR3 sample holds ~35 codebooks.
 - SF2 banks keep the whole file resident: `Sf2SampleData` views the `smpl` chunk without copying, and `smpl` is ~100% of a typical file, so copying the pool would not reduce resident memory. SF3 keeps the compressed file (FluidR3Mono_GM.sf3: 13.9 MB) plus decoded PCM for the presets requested.

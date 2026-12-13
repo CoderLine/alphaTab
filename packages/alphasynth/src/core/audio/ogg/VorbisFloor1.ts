@@ -10,9 +10,9 @@ import { VorbisLookupTables } from '@coderline/alphasynth/core/audio/ogg/VorbisL
  * and Y amplitude values decoded per audio packet. The Y values for non-endpoint
  * positions are encoded as delta values relative to linearly interpolated neighbours.
  *
- * The output is a Float32Array of length n/2 (same size as the residue vector)
- * containing linear amplitude multipliers ready to be dot-producted with the residue.
- * Returns null when the channel is muted (floor 0 flag).
+ * The output is written to a caller-owned buffer of at least n/2 elements (the size of the
+ * residue vector): linear amplitude multipliers ready to be dot-producted with the residue.
+ * A muted channel (floor 0 flag) writes nothing.
  *
  * @internal
  */
@@ -25,7 +25,7 @@ export class VorbisFloor1 {
     private _classMasterbooks: Uint8Array = new Uint8Array(0);
     // Flat table: [class][subclass] → codebook index (-1 = unused).
     private _subclassBooks: Int32Array = new Int32Array(0);
-    private _multiplier: number = 0;
+    private _multiplier: int32 = 0;
     // Sorted unique X positions of floor points (includes 0 and n/2).
     private _xs: Int32Array = new Int32Array(0);
     // Per-point sorted index: _sortedOrder[i] gives the original _xs index at sorted position i.
@@ -35,10 +35,9 @@ export class VorbisFloor1 {
     private _lowNeighborOf: Int32Array = new Int32Array(0);
     private _highNeighborOf: Int32Array = new Int32Array(0);
 
-    // Reusable scratch buffers (sized to max N/2 after setup).
+    // Reusable scratch buffers (sized to the number of floor points after setup).
     private _finalY: Int32Array = new Int32Array(0);
     private _step2Flag: Uint8Array = new Uint8Array(0);
-    private _floorOutput: Float32Array = new Float32Array(0);
 
     // Codebook references (owned by VorbisDecoder/VorbisSetup).
     private _codebooks: Array<VorbisCodebook> = [];
@@ -48,9 +47,8 @@ export class VorbisFloor1 {
      *
      * @param reader    Bit reader positioned at the start of this floor config.
      * @param codebooks Global codebook array from the setup header.
-     * @param maxN      Maximum block size (blocksize1) — used to size scratch buffers.
      */
-    parse(reader: VorbisBitReader, codebooks: Array<VorbisCodebook>, maxN: number): void {
+    parse(reader: VorbisBitReader, codebooks: Array<VorbisCodebook>): void {
         this._codebooks = codebooks;
         this._partitions = reader.readBits(5);
         this._partitionClassList = new Uint8Array(this._partitions);
@@ -83,7 +81,7 @@ export class VorbisFloor1 {
             }
         }
 
-        this._multiplier = reader.readBits(2) + 1;
+        this._multiplier = (reader.readBits(2) + 1) | 0;
         const rangeBits = reader.readBits(4);
 
         // Count total floor points: 2 implicit endpoints + partition dimensions.
@@ -130,10 +128,8 @@ export class VorbisFloor1 {
         }
 
         // Allocate scratch buffers.
-        const maxHalfN = maxN >> 1;
         this._finalY = new Int32Array(numPoints);
         this._step2Flag = new Uint8Array(numPoints);
-        this._floorOutput = new Float32Array(maxHalfN);
     }
 
     /**
@@ -141,12 +137,13 @@ export class VorbisFloor1 {
      *
      * @param reader Bit reader positioned within the current audio packet.
      * @param n      Current block size.
-     * @returns Linear amplitude curve of length n/2, or null if the channel is muted.
+     * @param output Receives the linear amplitude curve in its first n/2 elements.
+     * @returns False if the channel is muted; `output` is then left unchanged.
      */
-    decode(reader: VorbisBitReader, n: number): Float32Array | null {
+    decode(reader: VorbisBitReader, n: number, output: Float32Array): boolean {
         const nonzero = reader.readFlag();
         if (!nonzero) {
-            return null;
+            return false;
         }
 
         const numPoints = this._xs.length;
@@ -226,38 +223,38 @@ export class VorbisFloor1 {
         }
 
         // Render the piecewise-linear floor curve into the output buffer.
-        const halfN = n >> 1;
-        this._renderFloor(halfN);
-        return this._floorOutput.slice(0, halfN);
+        this._renderFloor(n >> 1, output);
+        return true;
     }
 
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
 
-    /** Renders the piecewise-linear curve into `_floorOutput[0..halfN)`. */
-    private _renderFloor(halfN: number): void {
+    /** Renders the piecewise-linear curve into `output[0..halfN)`. */
+    private _renderFloor(halfN: int32, output: Float32Array): void {
         const floorDb = VorbisLookupTables.floorDb;
-        const numPoints = this._xs.length;
-        const multiplier = this._multiplier;
+        const numPoints: int32 = this._xs.length;
+        const multiplier: int32 = this._multiplier;
 
         // Walk sorted points left to right, drawing line segments.
         // Y values are pre-multiplied so that the Bresenham stepper
         // operates in the multiplied domain and the table lookup is direct.
-        let lx = 0;
-        let ly = this._finalY[this._sortedOrder[0]] * multiplier;
+        let lx: int32 = 0;
+        const firstPoint: int32 = this._sortedOrder[0] | 0;
+        let ly: int32 = this._finalY[firstPoint] * multiplier;
 
         for (let si = 1; si < numPoints; si++) {
-            const oi = this._sortedOrder[si];
+            const oi: int32 = this._sortedOrder[si];
             if (this._step2Flag[oi] === 0) {
                 continue;
             }
 
-            const rx = this._xs[oi];
-            const ry = this._finalY[oi] * multiplier;
+            const rx: int32 = this._xs[oi];
+            const ry: int32 = this._finalY[oi] * multiplier;
 
-            const clampedRx = rx < halfN ? rx : halfN;
-            VorbisFloor1._renderLineSegment(lx, ly, clampedRx, ry, floorDb, this._floorOutput);
+            const clampedRx: int32 = rx < halfN ? rx : halfN;
+            VorbisFloor1._renderLineSegment(lx, ly, clampedRx, ry, floorDb, output);
             lx = rx;
             ly = ry;
             if (rx >= halfN) {
@@ -269,7 +266,7 @@ export class VorbisFloor1 {
         if (lx < halfN) {
             const amp = floorDb[ly < 256 ? ly : 255];
             for (let x = lx; x < halfN; x++) {
-                this._floorOutput[x] = amp;
+                output[x] = amp;
             }
         }
     }
@@ -279,29 +276,29 @@ export class VorbisFloor1 {
      * Uses midpoint Bresenham with pre-multiplied Y values as dB table indices.
      */
     private static _renderLineSegment(
-        x0: number,
-        y0: number,
-        x1: number,
-        y1: number,
+        x0: int32,
+        y0: int32,
+        x1: int32,
+        y1: int32,
         floorDb: Float32Array,
         output: Float32Array
     ): void {
-        const dy = y1 - y0;
-        const adx = x1 - x0;
+        const dy: int32 = y1 - y0;
+        const adx: int32 = x1 - x0;
         if (adx <= 0) {
             return;
         }
-        let ady = dy < 0 ? -dy : dy;
-        const b = (dy / adx) | 0;
-        const sy = dy < 0 ? -1 : 1;
-        let err = -adx;
+        let ady: int32 = dy < 0 ? -dy : dy;
+        const b: int32 = (dy / adx) | 0;
+        const sy: int32 = dy < 0 ? -1 : 1;
+        let err: int32 = -adx;
 
         // Process first point before the loop.
         output[x0] = floorDb[y0 < 256 ? y0 : 255];
         ady -= (b < 0 ? -b : b) * adx;
 
-        let x = x0;
-        let y = y0;
+        let x: int32 = x0;
+        let y: int32 = y0;
         while (++x < x1) {
             y += b;
             err += ady;
