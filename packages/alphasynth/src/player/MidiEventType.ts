@@ -81,4 +81,9 @@ export interface SerializedDecodeRequest {
     midiProgram: number;
     /** Keys actually played in the MIDI file, or `null` to decode all keys. */
     keys: Int32Array | null;
+    /**
+     * The velocity each entry of {@link keys} is played with, or `null` to decode every velocity
+     * layer of the keys.
+     */
+    velocities: Int32Array | null;
 }

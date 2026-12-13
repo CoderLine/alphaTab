@@ -114,11 +114,12 @@ export class AlphaSynthEngine {
     renderSong(midi: Uint8Array, effects: boolean = true, tailSeconds: number = 3): RenderResult {
         const file = MidiParser.parse(midi.slice().buffer as ArrayBuffer);
         const decoder = new VorbisDecoder();
-        for (const r of DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs)) {
+        for (const r of DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs, null)) {
             const req = new SampleDecodeRequest();
             req.midiBank = r.midiBank;
             req.midiProgram = r.midiProgram;
             req.keys = r.keys;
+            req.velocities = r.velocities;
             this._source.decodeSamples(req, decoder);
         }
         const synth = new Synthesizer(this.sampleRate);
@@ -169,11 +170,12 @@ export class AlphaSynthEngine {
         effects: boolean = true
     ): RenderResult & { voices: Int32Array } {
         const decoder = new VorbisDecoder();
-        for (const r of DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs)) {
+        for (const r of DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs, null)) {
             const req = new SampleDecodeRequest();
             req.midiBank = r.midiBank;
             req.midiProgram = r.midiProgram;
             req.keys = r.keys;
+            req.velocities = r.velocities;
             this._source.decodeSamples(req, decoder);
         }
         const synth = new Synthesizer(this.sampleRate);

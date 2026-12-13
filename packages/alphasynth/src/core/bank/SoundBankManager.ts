@@ -148,6 +148,7 @@ export class SoundBankManager {
         effective.midiBank = preset.midiBank;
         effective.midiProgram = preset.midiProgram;
         effective.keys = request.keys;
+        effective.velocities = request.velocities;
         effective.maxStreams = request.maxStreams;
         effective.maxPackets = request.maxPackets;
         effective.resumeJob = request.resumeJob;
