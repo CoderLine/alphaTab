@@ -136,12 +136,16 @@ export class Sf2SoundBank implements ISoundBank {
         for (let i = 0; i < this._tempAllRegions.length; i++) {
             const region = this._tempAllRegions[i] as Sf2Region;
 
-            // Key filter: skip regions that don't cover any of the requested keys.
             if (request.keys !== null) {
+                const velocities = request.velocities;
                 let keyMatches = false;
                 for (let k = 0; k < request.keys.length; k++) {
                     const key = request.keys[k];
-                    if (key >= region.keyLo && key <= region.keyHi) {
+                    if (
+                        key >= region.keyLo &&
+                        key <= region.keyHi &&
+                        (velocities === null || (velocities[k] >= region.velLo && velocities[k] <= region.velHi))
+                    ) {
                         keyMatches = true;
                         break;
                     }

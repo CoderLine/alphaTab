@@ -174,7 +174,7 @@ describe('SynthWorkerHandler — Vorbis decoder injection', () => {
         });
         handler.handleMessage({
             cmd: 'alphasynth.decodeSamples',
-            requests: [{ midiBank: 0, midiProgram: 0, keys: null }]
+            requests: [{ midiBank: 0, midiProgram: 0, keys: null, velocities: null }]
         });
 
         expect(output.count('alphasynth.bankLoaded')).toBe(1);
@@ -191,7 +191,7 @@ describe('SynthWorkerHandler — Vorbis decoder injection', () => {
         handler.handleMessage({ cmd: 'alphasynth.loadBank', buffer: SynthWorkerDecodeHelpers.sf3() });
         handler.handleMessage({
             cmd: 'alphasynth.decodeSamples',
-            requests: [{ midiBank: 0, midiProgram: 0, keys: null }]
+            requests: [{ midiBank: 0, midiProgram: 0, keys: null, velocities: null }]
         });
         output.drain();
 
@@ -212,8 +212,8 @@ describe('SynthWorkerHandler — incremental SF3 decode', () => {
         handler.handleMessage({
             cmd: 'alphasynth.decodeSamples',
             requests: [
-                { midiBank: 0, midiProgram: 0, keys: null },
-                { midiBank: 0, midiProgram: 40, keys: null }
+                { midiBank: 0, midiProgram: 0, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 40, keys: null, velocities: null }
             ]
         });
 
@@ -262,7 +262,7 @@ describe('SynthWorkerHandler — incremental SF3 decode', () => {
 
         const requests: Array<SerializedDecodeRequest> = [];
         for (let program = 0; program < 10; program++) {
-            requests.push({ midiBank: 0, midiProgram: program, keys: null });
+            requests.push({ midiBank: 0, midiProgram: program, keys: null, velocities: null });
         }
         handler.handleMessage({ cmd: 'alphasynth.decodeSamples', requests: requests });
         expect(handler.pendingDecodeRequests).toBe(11);
@@ -282,8 +282,8 @@ describe('SynthWorkerHandler — incremental SF3 decode', () => {
         handler.handleMessage({
             cmd: 'alphasynth.decodeSamples',
             requests: [
-                { midiBank: 0, midiProgram: 0, keys: null },
-                { midiBank: 0, midiProgram: 40, keys: null }
+                { midiBank: 0, midiProgram: 0, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 40, keys: null, velocities: null }
             ]
         });
         output.drain();
@@ -293,10 +293,10 @@ describe('SynthWorkerHandler — incremental SF3 decode', () => {
         handler.handleMessage({
             cmd: 'alphasynth.decodeSamples',
             requests: [
-                { midiBank: 0, midiProgram: 0, keys: null },
-                { midiBank: 0, midiProgram: 40, keys: null },
-                { midiBank: 0, midiProgram: 0, keys: null },
-                { midiBank: 0, midiProgram: 40, keys: null }
+                { midiBank: 0, midiProgram: 0, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 40, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 0, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 40, keys: null, velocities: null }
             ]
         });
         expect(handler.pendingDecodeRequests).toBe(5);
@@ -319,11 +319,11 @@ describe('SynthWorkerHandler — incremental SF3 decode', () => {
         handler.handleMessage({
             cmd: 'alphasynth.decodeSamples',
             requests: [
-                { midiBank: 0, midiProgram: 40, keys: null },
-                { midiBank: 0, midiProgram: 40, keys: null },
-                { midiBank: 0, midiProgram: 0, keys: null },
-                { midiBank: 0, midiProgram: 40, keys: null },
-                { midiBank: 0, midiProgram: 0, keys: null }
+                { midiBank: 0, midiProgram: 40, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 40, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 0, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 40, keys: null, velocities: null },
+                { midiBank: 0, midiProgram: 0, keys: null, velocities: null }
             ]
         });
 
@@ -355,7 +355,7 @@ describe('SynthWorkerHandler — incremental SF3 decode', () => {
         SynthWorkerDecodeHelpers.loadSimpleMidi(handler);
         handler.handleMessage({
             cmd: 'alphasynth.decodeSamples',
-            requests: [{ midiBank: 0, midiProgram: 0, keys: null }]
+            requests: [{ midiBank: 0, midiProgram: 0, keys: null, velocities: null }]
         });
 
         handler.handleMessage({ cmd: 'alphasynth.transport', action: TransportAction.Play, tick: 0, generation: 1 });

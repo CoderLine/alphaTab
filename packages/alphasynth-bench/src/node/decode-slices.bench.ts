@@ -62,11 +62,16 @@ for (let p = 0; p < midi.portCount; p++) {
     banks[p * 16 + 9] = 128;
 }
 const seen = new Set<number>();
-const requests: Array<{ midiBank: number; midiProgram: number; keys: Int32Array | null }> = [];
+const requests: Array<{
+    midiBank: number;
+    midiProgram: number;
+    keys: Int32Array | null;
+    velocities: Int32Array | null;
+}> = [];
 const want = (b: number, p: number): void => {
     if (!seen.has(b * 256 + p)) {
         seen.add(b * 256 + p);
-        requests.push({ midiBank: b, midiProgram: p, keys: null });
+        requests.push({ midiBank: b, midiProgram: p, keys: null, velocities: null });
     }
 };
 for (const ev of midi.events) {

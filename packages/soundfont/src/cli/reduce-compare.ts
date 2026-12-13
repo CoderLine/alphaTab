@@ -77,7 +77,7 @@ const record = (item: string, render: (e: AlphaSynthEngine) => Float32Array): vo
 for (const path of songPaths) {
     const song = loadSong(resolve(invokedFrom, path));
     const file = MidiParser.parse(song.midi.slice().buffer as ArrayBuffer);
-    requests[song.name] = DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs).map(
+    requests[song.name] = DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs, null).map(
         r => `${r.midiBank}:${r.midiProgram}`
     );
     console.log(`${song.name}: requests ${requests[song.name].join(' ')}`);
@@ -105,11 +105,12 @@ function measureDecode(
     const file = MidiParser.parse(midi.slice().buffer as ArrayBuffer);
     const decoder = new VorbisDecoder();
     const t0 = performance.now();
-    for (const r of DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs)) {
+    for (const r of DecodeRequestPlanner.fromEvents(file.events, file.portCount, BankSelectMode.Gs, null)) {
         const req = new SampleDecodeRequest();
         req.midiBank = r.midiBank;
         req.midiProgram = r.midiProgram;
         req.keys = r.keys;
+        req.velocities = r.velocities;
         synth.decodeSamples(req, decoder);
     }
     const decodeMs = performance.now() - t0;
