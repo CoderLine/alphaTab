@@ -43,7 +43,7 @@ The same engine plays [`playBeat` and `playNote`](playing-a-beat-or-note) on top
 - Several SoundFonts can be loaded at once; for a preset that more than one of them contains, the SoundFont loaded last wins. See [Combining multiple SoundFonts](combining-multiple-soundfonts).
 - When the loaded SoundFonts lack the requested bank, the synthesizer falls back to the same program in bank 0, then to program 0. Percussion tracks play bank 128, the drum kits of the SoundFont.
 
-alphaTab ships a compact General MIDI SoundFont derived from the Sonivox set that covers all GM instruments and the drums, as `sonivox.sf3` and `sonivox.sf3`. In the browser, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to its URL; the npm package contains both files. The .NET controls (Avalonia, MAUI, WPF and WinForms) and the Android controls embed `sonivox.sf3` and load it on their own. For better guitars, pianos or drums, load a different SoundFont, see [Custom SoundFonts](custom-soundfonts).
+alphaTab ships a compact General MIDI SoundFont derived from the Sonivox set that covers all GM instruments and the drums, as `sonivox.sf3` and `sonivox.sf3`. In the browser, set [`player.soundFont`](/docs/reference/settings/player/soundfont) to its URL; the npm package contains both files. The .NET controls (Avalonia, MAUI, WPF and WinForms) and the Android controls embed `GeneralUser-GS-GM.sf3`, the General MIDI set of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) 2.0.3 by S. Christian Collins (4.3 MB), and load it on their own. For better guitars, pianos or drums, load a different SoundFont, see [Custom SoundFonts](custom-soundfonts).
 
 ### SF2 or SF3 {#sf2-or-sf3}
 

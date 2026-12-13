@@ -89,7 +89,7 @@ public sealed class MyHostUiFacade : HostedUiFacade<Settings>
     }
 
     protected override Stream? OpenDefaultSoundFont() =>
-        typeof(MyHostUiFacade).Assembly.GetManifestResourceStream("MyHost.sonivox.sf3");
+        typeof(MyHostUiFacade).Assembly.GetManifestResourceStream("MyHost.default.sf3");
 
     protected override ISynthAudioDevice? OpenSynthAudioDevice(SpscAudioSink sink, int sampleRate) =>
         new MyAudioDevice(sink, sampleRate);

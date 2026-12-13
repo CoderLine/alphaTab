@@ -24,7 +24,7 @@
 
     <ItemGroup>
         <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\" />
-        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf3" Link="default.sf3" LogicalName="AlphaTab.Maui.default.sf3" />
+        <EmbeddedResource Include="..\..\..\alphatab\font\generaluser\GeneralUser-GS-GM.sf3" Link="default.sf3" LogicalName="AlphaTab.Maui.default.sf3" />
     </ItemGroup>
 
     <ItemGroup Condition="'$(TargetPlatformIdentifier)' != ''">

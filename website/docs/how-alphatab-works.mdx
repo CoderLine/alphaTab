@@ -375,7 +375,7 @@ Laying out a long song and synthesizing audio take time, so alphaTab moves both 
 <TabItem value="net" label=".NET (Avalonia)">
 
 - The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. The engine posts its results and all events to the dispatcher of the thread that created it: create the engine on the UI thread, and your event handlers can update the UI directly.
-- The Bravura music font is embedded in the `AlphaTab` package, and the Avalonia control embeds the Sonivox SoundFont and loads it when the player starts. Nothing needs to be copied or configured.
+- The Bravura music font is embedded in the `AlphaTab` package, and the Avalonia control embeds the default SoundFont (GeneralUser GS, General MIDI set) and loads it when the player starts. Nothing needs to be copied or configured.
 - The synthesizer plays through WASAPI on Windows and ALSA on Linux. On macOS there is no built-in audio device: the player runs silently and reports an error unless the app passes one to the `AlphaTabApi` constructor.
 
 [Configuration (.NET)](getting-started/configuration-net), [Avalonia control](features/extend/avalonia-control), [Selecting an output device](features/play-sync/selecting-an-output-device)
@@ -384,7 +384,7 @@ Laying out a long song and synthesizing audio take time, so alphaTab moves both 
 <TabItem value="kotlin" label="Android (Compose)">
 
 - The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. alphaTab raises its events on the main thread; collect the flows of the state (or `event.asFlow()`) there.
-- The Android package brings the Bravura music font and the Sonivox SoundFont as assets of the app; the player loads the SoundFont when it starts. Nothing needs to be copied or configured.
+- The Android package brings the Bravura music font and the default SoundFont (GeneralUser GS, General MIDI set) as assets of the app; the player loads the SoundFont when it starts. Nothing needs to be copied or configured.
 - The engine requests the audio focus when playback starts and pauses when another app takes it or the headphones are unplugged (`api.handleAudioFocus`).
 
 [Compose on Android](features/extend/compose-android), [AudioTrack on Android](features/play-sync/audiotrack-android)

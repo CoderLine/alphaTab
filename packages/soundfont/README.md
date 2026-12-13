@@ -11,6 +11,7 @@ npm run prepare-sources -w packages/soundfont -- --manifest pilot   # fetch sour
 npm run build-bank -w packages/soundfont -- --manifest pilot  # the pilot bank (default: demo)
 npm run measure -w packages/soundfont -- out/<bank>.sf3       # per-program loudness vs. the reference curve
 npm run calibrate -w packages/soundfont -- --manifest pilot out/<bank>.sf3   # InitialAttenuation change per program to meet the reference
+npm run reduce-bank -w packages/soundfont -- --out out/generaluser   # alphaTab's default SoundFont, see below
 npm run listen -w packages/soundfont -- --banks <[label=]a.sf3[+b.sf3...],...> --songs <a.mid,b.gp,...> --out <dir>
 npm test -w packages/soundfont
 ```
@@ -46,6 +47,27 @@ A stereo master becomes a linked left/right sample pair whose zones are panned `
 ## Sample storage
 
 A sample is stored as Vorbis only when its re-packed Ogg stream is smaller than its raw 16-bit PCM; otherwise it stays PCM. Uncompressed samples precede the Ogg streams in `smpl`. The re-packer (`src/vorbis`) rebuilds each stream's codebooks from the codewords it actually uses. It is lossless: the decoded PCM is identical, and the build checks this for every stream.
+
+## Reducing an existing bank
+
+alphaTab's bundled default SoundFont (`packages/alphatab/font/generaluser/GeneralUser-GS-GM.sf3`) is GeneralUser GS 2.0.3 reduced to the General MIDI programs of bank 0 and drum kit 128:0. A reduce manifest (`src/reduce/manifests/GeneralUser.ts`) pins the source bank and its licence (URL at a commit, sha256), the presets kept, the INFO of the result and the libvorbis quality of every kept sample (`generaluser.quality.json`). Rebuilding it needs no measurement:
+
+```
+npm run reduce-bank -w packages/soundfont -- --out out/generaluser
+```
+
+This downloads the source into `cache/sources/` (rejected when the sha256 differs), keeps the presets with the instruments and samples they use, encodes each sample from the original PCM with libvorbis at its stored quality, re-packs the streams losslessly, applies the storage rule and writes `GeneralUser-GS-GM.sf3` and `LICENSE.txt`. With libvorbis 1.3.7 (through ffmpeg 8.1) the bank is byte-identical to the shipped one; another libvorbis version can encode differently.
+
+The stored qualities come from a closed-loop search. `reduce-compare` renders every item with a reference and a candidate bank through alphaSynth and compares them with a PEAQ-style masking model (`src/reduce/Compare.ts`); an item passes when at most 1 % of its audible frames have a band whose noise exceeds the mask by more than 1.5 dB and its total noise-to-mask ratio is at most −10 dB. The items are a solo phrase per program (3 keys × 3 velocities and a triad) and every key 27-87 of the drum kit at 3 velocities. Each sample gets the lowest quality from which on every item that plays it passes at that and every higher quality; an item that fails even at q6 asks for q6, a sample no item plays gets q4. To run the search again:
+
+```
+npm run reduce-bank -w packages/soundfont -- --steps 3 --qualities 0,1,2,3,4,5,6 --out out/gu-search
+npm run reduce-compare -w packages/soundfont -- --reference cache/sources/generaluser/<commit>/GeneralUser-GS.sf2 --banks q0=out/gu-search/step3-gm-q0.sf3,q1=out/gu-search/step3-gm-q1.sf3,...,q6=out/gu-search/step3-gm-q6.sf3 --phrases --out out/gu-search/phrases.json
+npm run reduce-bank -w packages/soundfont -- --steps closed-loop --verdicts out/gu-search/phrases.json --out out/gu-search
+cp out/gu-search/closed-loop-quality.json src/reduce/manifests/generaluser.quality.json
+```
+
+The `closed-loop` step reads only the rows of banks labelled `q<n>`. `reduce-compare --songs <a.gp,...>` compares whole songs with GS reverb and chorus as alphaTab plays them; `--memory` reports the decoded PCM and decode time per song. Steps `1` and `2` (the kept presets with the source's own SF3 streams, unchanged and re-packed) also need `--sf3 <GeneralUser-GS.sf3>`.
 
 ## Requirements
 
