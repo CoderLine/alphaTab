@@ -3,6 +3,9 @@ import { Settings } from '@coderline/alphatab/Settings';
 
 /**
  * The defaults the alphaTab controls apply to the API objects they create.
+ * @remarks
+ * The .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android controls (View and Compose) apply them; the web
+ * API object does not use them in 1.x.
  * @since 1.10.0
  * @public
  */

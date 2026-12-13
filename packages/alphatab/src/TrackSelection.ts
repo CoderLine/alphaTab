@@ -4,6 +4,9 @@ import type { Track } from '@coderline/alphatab/model/Track';
 /**
  * The tracks of the score a control renders. Selections are compared by value ({@link isSameAs}): passing an equal
  * selection again does not render again.
+ * @remarks
+ * The track selection of the .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android Compose control. The web
+ * API object takes no track selection in 1.x; it renders tracks with `renderScore` and `renderTracks`.
  * @since 1.10.0
  * @partial
  * @public

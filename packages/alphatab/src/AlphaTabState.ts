@@ -39,6 +39,9 @@ export enum AlphaTabStateProperty {
  * The values follow the events of the API object, which creates its state before anyone else can subscribe to its
  * events, so the handlers of an app read the state of the event they handle. Everything not covered here is
  * available on the API object.
+ *
+ * The .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android Compose control expose it; the web API object
+ * does not in 1.x, where the events of the API object carry the same values.
  * @since 1.10.0
  * @partial
  * @public
@@ -121,8 +124,8 @@ export class AlphaTabState {
     }
 
     /**
-     * The latest playback position the player reported, starting with its position when the API object was created.
-     * It changes many times per second while playing.
+     * The latest playback position the player reported. Until the player reports one it is the start of the song
+     * (tick and time 0). It changes many times per second while playing.
      */
     public get position(): PositionChangedEventArgs | null {
         return this._position;

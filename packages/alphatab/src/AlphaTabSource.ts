@@ -35,6 +35,9 @@ export enum AlphaTabSourceKind {
 /**
  * The score a control displays. Sources are compared by value ({@link isSameAs}): passing an equal source again
  * does not load the score again.
+ * @remarks
+ * The source of the .NET controls (WPF, WinForms, Avalonia, MAUI) and the Android Compose control. The web API
+ * object takes no source in 1.x; it loads with `load` and `tex`.
  * @since 1.10.0
  * @partial
  * @public
