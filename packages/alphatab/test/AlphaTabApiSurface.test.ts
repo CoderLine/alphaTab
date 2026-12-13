@@ -619,6 +619,29 @@ describe('AlphaTabApiSurfaceTests', () => {
         expect(renderer.resizeRenders).toBe(1);
         expect(renderer.width).toBe(600);
         expect(platform.throttled.pending).toBe(0);
+        // the relayout replaces the partials, so the outdated ones are not requested again
+        expect(renderer.requested).toEqual(['a']);
+
+        api.destroy();
+    });
+
+    it('requests-the-visible-images-on-a-scale-change-with-a-resize-the-layout-ignores', async () => {
+        const platform = new ManualThrottlePlatform();
+        const settings = rasterWorkerSettings();
+        settings.display.layoutMode = LayoutMode.Horizontal;
+        const api = TestUiFacade.createTestApi(platform, settings);
+        await turn(platform);
+        const renderer = platform.renderer;
+        renderer.startLayout();
+        renderer.layout('a', 1, 0);
+        renderer.finishLayout(1);
+        renderer.rendered('a', 1, 0);
+
+        platform.host.changeRenderScale(2);
+        platform.host.width = 600;
+        platform.throttled.runAll();
+        expect(renderer.resizeRenders).toBe(1);
+        expect(renderer.requested).toEqual(['a', 'a']);
 
         api.destroy();
     });

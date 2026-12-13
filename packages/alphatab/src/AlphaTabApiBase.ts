@@ -459,8 +459,8 @@ export class AlphaTabApiBase<TSettings> {
 
     /**
      * Lays out again when the root width changed. After a render scale change the visible images are requested
-     * again, or without lazy loading the score is rendered again unless a resize of the same turn does it; a pure
-     * scale change fires no `resize` event.
+     * again unless a relayout of the same turn replaces them, or without lazy loading the score is rendered again
+     * unless a resize of the same turn does it; a pure scale change fires no `resize` event.
      */
     private _onSurfaceChanged(): void {
         if (this._isDestroyed) {
@@ -476,7 +476,13 @@ export class AlphaTabApiBase<TSettings> {
         this._isRenderScaleChanged = false;
         const model = this.surface.renderSurface;
         if (model.lazyLoading) {
-            model.requestVisible();
+            const isRelayout =
+                isResize &&
+                this.surface.isVisible &&
+                Environment.getLayoutEngineFactory(this.settings.display.layoutMode).supportsResize;
+            if (!isRelayout) {
+                model.requestVisible();
+            }
         } else if (!isResize && model.isRenderScaleSensitive && this.score) {
             this.render();
         }

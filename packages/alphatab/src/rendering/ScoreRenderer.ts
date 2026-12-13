@@ -244,7 +244,7 @@ export class ScoreRenderer implements IScoreRenderer {
         if (this._recreateLayout() || this._recreateCanvas() || this._renderedTracks !== this.tracks || !this.tracks) {
             Logger.debug('Rendering', 'Starting full rerendering due to layout or canvas change');
             finished = this._renderProfiled();
-        } else if (this.layout!.supportsResize) {
+        } else if (Environment.getLayoutEngineFactory(this._currentLayoutMode).supportsResize) {
             Logger.debug('Rendering', 'Starting optimized rerendering for resize');
             this.boundsWriter.begin(false);
             this._onPreRender(true);

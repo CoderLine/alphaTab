@@ -111,10 +111,6 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         (this.renderer.partialLayoutFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(args);
     }
 
-    public get supportsResize(): boolean {
-        return true;
-    }
-
     public get firstBarX(): number {
         let x = this.pagePadding![0];
         if (this._systems.length > 0) {

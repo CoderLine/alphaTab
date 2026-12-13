@@ -99,12 +99,21 @@ export class LayoutEngineFactory {
      */
     public readonly vertical: boolean;
     /**
+     * Whether a width change lays the score out again; otherwise a resize keeps the layout as it is.
+     */
+    public readonly supportsResize: boolean;
+    /**
      * Creates a new layout instance.
      */
     public readonly createLayout: (renderer: ScoreRenderer) => ScoreLayout;
 
-    public constructor(vertical: boolean, createLayout: (renderer: ScoreRenderer) => ScoreLayout) {
+    public constructor(
+        vertical: boolean,
+        supportsResize: boolean,
+        createLayout: (renderer: ScoreRenderer) => ScoreLayout
+    ) {
         this.vertical = vertical;
+        this.supportsResize = supportsResize;
         this.createLayout = createLayout;
     }
 }
@@ -635,19 +644,19 @@ export class Environment {
         // default layout engines
         engines.set(
             LayoutMode.Page,
-            new LayoutEngineFactory(true, r => {
+            new LayoutEngineFactory(true, true, r => {
                 return new PageViewLayout(r);
             })
         );
         engines.set(
             LayoutMode.Horizontal,
-            new LayoutEngineFactory(false, r => {
+            new LayoutEngineFactory(false, false, r => {
                 return new HorizontalScreenLayout(r);
             })
         );
         engines.set(
             LayoutMode.Parchment,
-            new LayoutEngineFactory(true, r => {
+            new LayoutEngineFactory(true, true, r => {
                 return new ParchmentLayout(r);
             })
         );
