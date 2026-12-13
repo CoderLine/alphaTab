@@ -1,0 +1,9 @@
+AlphaTab is licensed under the Mozilla Public License 2.0. The assembly embeds a
+third-party asset under its own licence:
+
+    Asset: Bravura music font (the embedded resource Bravura.otf)
+    License: SIL Open Font License, Version 1.1, see font/Bravura-OFL.txt
+    Copyright: Copyright (c) 2015, Steinberg Media Technologies GmbH,
+               with Reserved Font Name "Bravura"
+    URL: https://github.com/steinbergmedia/bravura
+    Details: font/Bravura-FONTLOG.txt

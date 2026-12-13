@@ -418,10 +418,10 @@ The new synthesizer makes the packages larger. The numbers compare the published
 
 * Web: `alphaTab.core.min.mjs` in the npm package is 1335 KiB, or 359 KiB with gzip and 292 KiB with Brotli. That is 158 KiB more than in 1.9, or 56 KiB with gzip and 48 KiB with Brotli. The synthesizer and alphaTab's code around it take about 198 KiB of the minified file, where the old synthesizer took 104 KiB; the rest of the growth comes from the other new features of this release. The UMD file `alphaTab.min.js` grows by the same amount.
 * npm: the `@coderline/alphatab` package is 20.82 MB unpacked, against 14.41 MB for 1.9.0. Of the growth, 4.31 MB is the new default SoundFont `default.sf3`; the deprecated `sonivox.sf2` and `sonivox.sf3` stay in the package until 2.0.
-* Android: an app installs the `alphaTab` AAR (0.51 MB, including the Bravura font), `alphaTab-soundfont` (3.77 MB, the default SoundFont `default.sf3`) and `alphaTab-core` (4.47 MB), together 8.75 MB, 77 % more than the 4.95 MB of the 1.9 AAR. Without `alphaTab-soundfont` they are 4.98 MB, 1 % more. Of the compressed code, the new synthesizer adds about 0.42 MB after removing the old one, and the other new features of this release about 0.25 MB.
+* Android: an app installs the `alphaTab` AAR (0.53 MB, including the Bravura font and its licence), `alphaTab-soundfont` (3.77 MB, the default SoundFont `default.sf3`) and `alphaTab-core` (4.47 MB), together 8.77 MB, 77 % more than the 4.95 MB of the 1.9 AAR. Without `alphaTab-soundfont` they are 5.00 MB, 1 % more. Of the compressed code, the new synthesizer adds about 0.42 MB after removing the old one, and the other new features of this release about 0.25 MB.
 * Compose: Compose apps add the `alphaTab-compose` AAR (0.11 MB) to the Android libraries.
 * JVM: `alphaTab-core` is 4.47 MB. It contains no font or SoundFont files.
-* .NET: the `AlphaTab` package is 3.78 MB with its three builds, against 1.19 MB for the single build of 1.9. `AlphaTab.xml` is 547 KB for each build, down from 834 KB.
+* .NET: the `AlphaTab` package is 3.80 MB with its three builds, against 1.19 MB for the single build of 1.9. `AlphaTab.xml` is 547 KB for each build, down from 834 KB.
 * .NET UI packages: `AlphaTab.Windows` is 0.04 MB, `AlphaTab.Avalonia` 0.03 MB and `AlphaTab.Maui` 0.04 MB with its `net11.0` and `net11.0-android` builds; none of them contains a SoundFont. `AlphaTab.SoundFont` is 3.76 MB, nearly all of it `default.sf3`, which an app embeds once (4.31 MB).
 
 Web sizes are measured on the files, compressed with gzip at level 9 and Brotli at quality 11 (1 KiB = 1024 bytes); package sizes are the sizes of the AAR, JAR and nupkg files (1 MB = 1,000,000 bytes).
@@ -471,6 +471,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * platform: in the WPF and WinForms controls, setting the volume of a backing track works, the position follows a seek, and a paused backing track stays paused when the output device changes. Before, setting the volume threw an exception, the position was wrong after a seek, and a paused track started playing on a device change.
 * platform: a backing track that Media Foundation cannot decode reports an error through the [`error`](/docs/reference/api/error) event. Before, it crashed the app.
 * platform: in the WPF and WinForms controls, [`PlayerMode.EnabledBackingTrack`](/docs/features/play-sync/backing-track-audio) plays the Ogg Vorbis audio of Guitar Pro 8 files, decoded by alphaTab's own Vorbis decoder. Before, Media Foundation could not open these files, so backing-track mode failed with them. The Avalonia control plays them as well, and on Linux the Avalonia control plays WAV and Ogg Vorbis backing tracks.
+* packages: the `AlphaTab` NuGet package and the `alphaTab` AAR ship the licence of the Bravura font they contain, `Bravura-OFL.txt`, and its `Bravura-FONTLOG.txt`, as the npm package does. In the NuGet package they are in `font/` next to a `THIRD-PARTY-NOTICES.txt`, in the AAR they are assets next to `Bravura.otf`, and the POM of `alphaTab` lists the font licence. Before, both packages contained the font without its licence.
 
 ### Upgrade Notes
 

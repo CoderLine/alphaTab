@@ -60,19 +60,20 @@ android {
         }
     }
 
+    // Bravura.otf ships with its licence (Bravura-OFL.txt) and Bravura-FONTLOG.txt, which the font asks to be
+    // distributed along with it; the other formats, the metadata and the OFL FAQ stay out.
     androidResources {
-        ignoreAssetsPattern = arrayOf(
+        ignoreAssetsPattern = (arrayOf(
             "eot",
             "ttf",
             "svg",
             "woff",
             "woff2",
             "json",
-            "txt",
             "md",
             "sf2"
         //noinspection WrongGradleMethod
-        ).joinToString(":") { "!*.${it}" }
+        ).map { "!*.${it}" } + "!*-FAQ.txt").joinToString(":")
     }
 }
 
@@ -127,5 +128,12 @@ mavenPublishing {
     )
     pom {
         name = "alphaTab"
+        licenses {
+            license {
+                name = "OFL-1.1"
+                url = "https://openfontlicense.org/open-font-license-official-text/"
+                comments = "Applies to the Bravura font, the asset Bravura.otf (licence text: the asset Bravura-OFL.txt)."
+            }
+        }
     }
 }
