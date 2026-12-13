@@ -208,7 +208,8 @@ export class Sf2SoundBank implements ISoundBank {
         // Re-resolve sample bounds now that decoded lengths are known.
         for (let i = 0; i < this._tempAllRegions.length; i++) {
             const region = this._tempAllRegions[i] as Sf2Region;
-            if (!region.sampleData.isReady()) {
+            // PCM samples of an SF3 bank are ready from the start and keep their bounds.
+            if (!(region.sampleData instanceof DecodedSampleData) || !region.sampleData.isReady()) {
                 continue;
             }
 

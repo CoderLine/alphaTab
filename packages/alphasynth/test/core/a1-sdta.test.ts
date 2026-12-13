@@ -1,3 +1,5 @@
+import { VorbisDecoder } from '@coderline/alphasynth/core/audio/ogg/VorbisDecoder';
+import { SampleDecodeRequest } from '@coderline/alphasynth/core/audio/SampleDecodeRequest';
 import type { IRegion } from '@coderline/alphasynth/core/bank/IRegion';
 import { SoundBankFormat } from '@coderline/alphasynth/core/core/SynthTypes';
 import { Sf2SoundBank } from '@coderline/alphasynth/core/soundfont/Sf2SoundBank';
@@ -55,6 +57,43 @@ describe('A1 gaps — sdta list (smpl/sm24) and SF3 detection', () => {
         b.addSimplePreset('Pcm', 0, 0, pcm);
         b.addSimplePreset('Vorbis', 1, 0, compressed);
         expect(Sf2SoundBank.load(b.toArrayBuffer()).format).toBe(SoundBankFormat.SF3);
+    });
+
+    it('[SPEC-108] decoding the preset of a PCM sample in an SF3 file keeps the sample and its bounds', () => {
+        const b = new Sf2Builder().setVersion(3, 1);
+        const pcmData = Sf2Builder.sine(100, 25);
+        const pcm = b.addSample({ data: pcmData });
+        const pcmBytes = (100 + 46) * 2;
+        const smpl = new Uint8Array(pcmBytes + 4);
+        for (let i = 0; i < 100; i++) {
+            smpl[i * 2] = pcmData[i] & 0xff;
+            smpl[i * 2 + 1] = (pcmData[i] >> 8) & 0xff;
+        }
+        smpl.set(new Uint8Array([0x4f, 0x67, 0x67, 0x53]), pcmBytes);
+        const compressed = b.addSample({
+            data: new Int16Array(0),
+            sampleType: 0x11,
+            headerStart: pcmBytes,
+            headerEnd: pcmBytes + 3,
+            headerLoopStart: 0,
+            headerLoopEnd: 0
+        });
+        b.setSmplOverride(smpl);
+        b.addSimplePreset('Pcm', 0, 0, pcm);
+        b.addSimplePreset('Vorbis', 1, 0, compressed);
+        const bank = Sf2SoundBank.load(b.toArrayBuffer());
+        const regions: Array<IRegion> = [];
+        bank.findPreset(0, 0)?.findRegions(60, 100, regions);
+        const region = regions[0];
+        const bounds = [region.sampleStart, region.sampleEnd, region.loopStart, region.loopEnd];
+
+        const request = new SampleDecodeRequest();
+        bank.decodeSamplesForPreset(request, new VorbisDecoder());
+
+        expect(request.decodedStreams).toBe(0);
+        expect(region.sampleData.isReady()).toBe(true);
+        expect([region.sampleStart, region.sampleEnd, region.loopStart, region.loopEnd]).toEqual(bounds);
+        expect(region.sampleData.getSample(25)).toBe(pcmData[25]);
     });
 
     it('[SPEC-108] an SF2 (ifil 2.x) whose first sample point bytes spell "OggS" stays SF2 PCM', () => {
