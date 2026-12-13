@@ -24,8 +24,11 @@ describe('AlphaTabStateTests', () => {
         expect(state.score).toBe(null);
         expect(state.playerState).toBe(PlayerState.Paused);
         expect(state.isReadyForPlayback).toBe(false);
-        expect(state.position!.currentTime).toBe(0);
+        expect(state.position.currentTime).toBe(0);
         expect(state.error).toBe(null);
+        expect(state.tracks.length).toBe(0);
+        expect(state.isRendering).toBe(false);
+        expect(state.playbackRange).toBe(null);
         api.destroy();
     });
 
@@ -34,7 +37,9 @@ describe('AlphaTabStateTests', () => {
         const state = api.state;
         const changed: AlphaTabStateProperty[] = [];
         state.changed.on(p => {
-            changed.push(p);
+            if (p === AlphaTabStateProperty.Score || p === AlphaTabStateProperty.Error) {
+                changed.push(p);
+            }
         });
 
         api.load(new Uint8Array([1, 2, 3]));
@@ -79,6 +84,38 @@ describe('AlphaTabStateTests', () => {
         expect(stateScores[1]).toBe(loadedScores[1]);
         expect(raisedErrors.length).toBe(1);
         expect(stateErrors[0]).toBe(raisedErrors[0]);
+        api.destroy();
+    });
+
+    it('follows-the-rendered-tracks-and-the-rendering', () => {
+        const api = createApi();
+        const state = api.state;
+        const changed: AlphaTabStateProperty[] = [];
+        const renderingAtStart: boolean[] = [];
+        state.changed.on(p => {
+            changed.push(p);
+        });
+        api.renderStarted.on(_ => {
+            renderingAtStart.push(state.isRendering);
+        });
+
+        api.tex('\\track "A" C4.4 | \\track "B" D4.4', [0, 1]);
+        expect(renderingAtStart).toEqual([true]);
+        expect(state.isRendering).toBe(false);
+        expect(state.tracks).toEqual(api.tracks);
+        expect(state.tracks.length).toBe(2);
+        expect(changed.filter(p => p === AlphaTabStateProperty.Tracks).length).toBe(1);
+        expect(changed.filter(p => p === AlphaTabStateProperty.IsRendering).length).toBe(2);
+
+        const tracks = state.tracks;
+        api.renderTracks([api.score!.tracks[0], api.score!.tracks[1]]);
+        expect(state.tracks).toBe(tracks);
+        expect(changed.filter(p => p === AlphaTabStateProperty.Tracks).length).toBe(1);
+
+        api.renderTracks([api.score!.tracks[1]]);
+        expect(state.tracks.length).toBe(1);
+        expect(state.tracks[0]).toBe(api.score!.tracks[1]);
+        expect(changed.filter(p => p === AlphaTabStateProperty.Tracks).length).toBe(2);
         api.destroy();
     });
 });

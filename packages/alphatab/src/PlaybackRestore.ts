@@ -46,15 +46,13 @@ export class PlaybackRestore {
      * loaded (`midiLoaded`). A song loaded before is not the one this state belongs to.
      */
     public applyTo<TSettings>(api: AlphaTabApiBase<TSettings>): void {
-        api.isLooping = this.isLooping;
-        api.playbackSpeed = this.playbackSpeed;
-        let isWaiting = false;
+        this.applyLoopingAndSpeedTo(api);
         let unsubscribe: (() => void) | null = null;
+        // midiLoaded replays the song loaded before while unsubscribe is still null
         unsubscribe = api.midiLoaded.on(_ => {
-            if (!isWaiting) {
+            if (unsubscribe === null) {
                 return;
             }
-            isWaiting = false;
             unsubscribe!();
             if (this.rangeStartTick >= 0) {
                 const range = new PlaybackRange();
@@ -64,6 +62,14 @@ export class PlaybackRestore {
             }
             api.tickPosition = this.tickPosition;
         });
-        isWaiting = true;
+    }
+
+    /**
+     * Applies looping and the speed to `api` now, without the position and the playback range, which belong to the
+     * song this state was captured with.
+     */
+    public applyLoopingAndSpeedTo<TSettings>(api: AlphaTabApiBase<TSettings>): void {
+        api.isLooping = this.isLooping;
+        api.playbackSpeed = this.playbackSpeed;
     }
 }

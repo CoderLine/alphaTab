@@ -1,8 +1,10 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { EventEmitterOfT, type IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { Score } from '@coderline/alphatab/model/Score';
+import type { Track } from '@coderline/alphatab/model/Track';
+import type { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PlayerState } from '@coderline/alphatab/synth/PlayerState';
-import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
+import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 
 /**
  * The values of an {@link AlphaTabState}, as its {@link AlphaTabState.changed} event names them.
@@ -29,12 +31,25 @@ export enum AlphaTabStateProperty {
     /**
      * {@link AlphaTabState.error}
      */
-    Error = 4
+    Error = 4,
+    /**
+     * {@link AlphaTabState.playbackRange}
+     */
+    PlaybackRange = 5,
+    /**
+     * {@link AlphaTabState.tracks}
+     */
+    Tracks = 6,
+    /**
+     * {@link AlphaTabState.isRendering}
+     */
+    IsRendering = 7
 }
 
 /**
- * The observable state of an alphaTab API object, for data binding in UI frameworks: the loaded score, the player
- * state and position, the readiness for playback and the latest error.
+ * The observable state of an alphaTab API object, for data binding in UI frameworks: the loaded score and the
+ * rendered tracks, whether a render runs, the player state, position and playback range, the readiness for playback
+ * and the latest error.
  * @remarks
  * The values follow the events of the API object, which creates its state before anyone else can subscribe to its
  * events, so the handlers of an app read the state of the event they handle. Everything not covered here is
@@ -50,12 +65,16 @@ export class AlphaTabState {
     private _score: Score | null;
     private _playerState: PlayerState;
     private _isReadyForPlayback: boolean;
-    private _position: PositionChangedEventArgs | null = null;
+    private _position: PositionChangedEventArgs = new PositionChangedEventArgs(0, 0, 0, 0, false, 120, 120);
     private _error: Error | null = null;
+    private _playbackRange: PlaybackRange | null = null;
+    private _tracks: Track[];
+    private _isRendering: boolean = false;
     private readonly _changed: EventEmitterOfT<AlphaTabStateProperty> = new EventEmitterOfT<AlphaTabStateProperty>();
 
-    private constructor(score: Score | null, playerState: PlayerState, isReadyForPlayback: boolean) {
+    private constructor(score: Score | null, tracks: Track[], playerState: PlayerState, isReadyForPlayback: boolean) {
         this._score = score;
+        this._tracks = tracks;
         this._playerState = playerState;
         this._isReadyForPlayback = isReadyForPlayback;
     }
@@ -66,7 +85,7 @@ export class AlphaTabState {
      * @internal
      */
     public static create<TSettings>(api: AlphaTabApiBase<TSettings>): AlphaTabState {
-        const state = new AlphaTabState(api.score, api.playerState, api.isReadyForPlayback);
+        const state = new AlphaTabState(api.score, api.tracks, api.playerState, api.isReadyForPlayback);
         api.scoreLoaded.on(score => {
             state._setScore(score);
             state._setError(null);
@@ -83,8 +102,21 @@ export class AlphaTabState {
         api.midiLoad.on(_ => {
             state._setReadyForPlayback(api.isReadyForPlayback);
         });
-        api.midiLoaded.on(_ => {
+        api.midiLoaded.on(e => {
             state._setReadyForPlayback(api.isReadyForPlayback);
+            state._setPosition(e);
+        });
+        api.playbackRangeChanged.on(e => {
+            state._setPlaybackRange(e.playbackRange);
+        });
+        api.renderStarted.on(resize => {
+            if (!resize) {
+                state._setTracks(api.tracks);
+            }
+            state._setRendering(true);
+        });
+        api.postRenderFinished.on(() => {
+            state._setRendering(false);
         });
         api.soundFontLoaded.on(() => {
             state._setReadyForPlayback(api.isReadyForPlayback);
@@ -124,11 +156,34 @@ export class AlphaTabState {
     }
 
     /**
-     * The latest playback position the player reported. Until the player reports one it is the start of the song
-     * (tick and time 0). It changes many times per second while playing.
+     * The tracks being rendered, empty before the first render. They change when a render starts that is not a
+     * resize, and only if other tracks are rendered.
      */
-    public get position(): PositionChangedEventArgs | null {
+    public get tracks(): Track[] {
+        return this._tracks;
+    }
+
+    /**
+     * Whether a render runs: from its start until all its parts are rendered (`postRenderFinished`).
+     */
+    public get isRendering(): boolean {
+        return this._isRendering;
+    }
+
+    /**
+     * The latest playback position the player reported, at the start (tick and time 0) before the first one. When a
+     * song is loaded it is the start of that song, with its end time and end tick. It changes many times per second
+     * while playing.
+     */
+    public get position(): PositionChangedEventArgs {
         return this._position;
+    }
+
+    /**
+     * The range of the song the player is limited to, `null` for the whole song.
+     */
+    public get playbackRange(): PlaybackRange | null {
+        return this._playbackRange;
     }
 
     /**
@@ -159,7 +214,7 @@ export class AlphaTabState {
         }
     }
 
-    private _setPosition(value: PositionChangedEventArgs | null): void {
+    private _setPosition(value: PositionChangedEventArgs): void {
         if (this._position !== value) {
             this._position = value;
             this._raise(AlphaTabStateProperty.Position);
@@ -170,6 +225,39 @@ export class AlphaTabState {
         if (this._error !== value) {
             this._error = value;
             this._raise(AlphaTabStateProperty.Error);
+        }
+    }
+
+    private _setPlaybackRange(value: PlaybackRange | null): void {
+        if (this._playbackRange !== value) {
+            this._playbackRange = value;
+            this._raise(AlphaTabStateProperty.PlaybackRange);
+        }
+    }
+
+    private _setTracks(value: Track[]): void {
+        if (!AlphaTabState._sameTracks(this._tracks, value)) {
+            this._tracks = value;
+            this._raise(AlphaTabStateProperty.Tracks);
+        }
+    }
+
+    private static _sameTracks(a: Track[], b: Track[]): boolean {
+        if (a.length !== b.length) {
+            return false;
+        }
+        for (let i = 0; i < a.length; i++) {
+            if (a[i] !== b[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private _setRendering(value: boolean): void {
+        if (this._isRendering !== value) {
+            this._isRendering = value;
+            this._raise(AlphaTabStateProperty.IsRendering);
         }
     }
 

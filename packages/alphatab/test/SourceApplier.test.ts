@@ -123,6 +123,9 @@ describe('SourceApplierTests', () => {
         f.api.tex('\\title "App" C4.4');
         expect(f.applier.displayedSource).toBeNull();
         expect(f.applier.source).toBe(source);
+
+        await f.apply(source, TrackSelection.first);
+        expect(f.applier.displayedSource).toBe(source);
         f.api.destroy();
     });
 
@@ -187,14 +190,58 @@ describe('SourceApplierTests', () => {
         f.facade.loads[0].success(ScoreLoader.loadAlphaTex('\\title "Applier" C4.4', f.settings));
         expect(f.api.score).toBe(displayed);
 
-        // the applier's load is gone: its tracks apply to the displayed score at once
-        await f.apply(source, TrackSelection.all);
-        expect(f.trackIndexes()).toEqual([0, 1, 2]);
-        expect(f.api.isLoadPending).toBe(true);
-
         f.facade.loads[1].success(ScoreLoader.loadAlphaTex('\\title "App" C4.4', f.settings));
         expect(f.api.score!.title).toBe('App');
+
+        // the applier's load is gone: applying its source again loads it
+        await f.apply(source, TrackSelection.all);
+        expect(f.facade.loads.length).toBe(3);
+        f.facade.loads[2].success(ScoreLoader.loadAlphaTex(multiTrackTex, f.settings));
+        expect(f.trackIndexes()).toEqual([0, 1, 2]);
+        expect(f.applier.displayedSource).toBe(source);
         expect(f.errors.length).toBe(0);
+        f.api.destroy();
+    });
+
+    it('a-source-loads-again-after-the-app-showed-another-score', async () => {
+        const f = new ApplierFixture();
+        const source = AlphaTabSource.tex('\\title "Source" C4.4');
+        await f.apply(source, TrackSelection.first);
+        f.api.tex('\\title "App" C4.4');
+        expect(f.scoresLoaded).toBe(2);
+
+        await f.apply(AlphaTabSource.tex('\\title "Source" C4.4'), TrackSelection.first);
+        expect(f.scoresLoaded).toBe(3);
+        expect(f.api.score!.title).toBe('Source');
+
+        // the displayed score is the source's again: an equal source is a no-op
+        await f.apply(source, TrackSelection.first);
+        expect(f.scoresLoaded).toBe(3);
+        f.api.destroy();
+    });
+
+    it('an-equal-source-during-its-own-pending-load-loads-once', async () => {
+        const f = new ApplierFixture();
+        f.api.tex('\\title "Old" C4.4');
+        const source = AlphaTabSource.url('deferred:song');
+        await f.apply(source, TrackSelection.first);
+        await f.apply(AlphaTabSource.url('deferred:song'), TrackSelection.first);
+        expect(f.facade.loads.length).toBe(1);
+        expect(f.applier.displayedSource).toBeNull();
+        f.api.destroy();
+    });
+
+    it('a-failed-load-does-not-count-as-displayed', async () => {
+        const f = new ApplierFixture();
+        const first = AlphaTabSource.tex('\\title "First" C4.4');
+        await f.apply(first, TrackSelection.first);
+        const broken = AlphaTabSource.url('deferred:broken');
+        await f.apply(broken, TrackSelection.first);
+        f.facade.loads[0].error(new Error('broken'));
+        expect(f.applier.displayedSource).toBe(first);
+
+        await f.apply(broken, TrackSelection.first);
+        expect(f.facade.loads.length).toBe(2);
         f.api.destroy();
     });
 

@@ -75,7 +75,9 @@ export class AlphaTabSource {
     }
 
     /**
-     * A file in the assets of the app, resolved by the platform and read and parsed asynchronously.
+     * A file in the assets of the app, resolved by the platform and read and parsed asynchronously: on Android an
+     * asset of the app, on .NET a file or resource of the app (WPF and WinForms: relative to the app directory;
+     * Avalonia: an `AvaloniaResource`; MAUI: a file of the app package), on the web a URL relative to the page.
      * @param path The path of the asset.
      */
     public static asset(path: string): AlphaTabSource {

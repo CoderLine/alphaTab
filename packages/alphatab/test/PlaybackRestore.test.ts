@@ -91,4 +91,21 @@ describe('PlaybackRestoreTests', () => {
         expect(source.api.playbackRange).toBeNull();
         source.api.destroy();
     });
+
+    it('looping-and-speed-alone-leave-the-next-song-untouched', async () => {
+        const restore = new PlaybackRestore();
+        restore.tickPosition = 1920;
+        restore.rangeStartTick = 960;
+        restore.rangeEndTick = 2880;
+        restore.isLooping = true;
+        restore.playbackSpeed = 0.5;
+        const target = await createApi();
+        restore.applyLoopingAndSpeedTo(target.api);
+        expect(target.api.isLooping).toBe(true);
+        expect(target.api.playbackSpeed).toBe(0.5);
+        await load(target.api, target.output);
+        expect(target.api.playbackRange).toBeNull();
+        expect(target.api.tickPosition).toBe(0);
+        target.api.destroy();
+    });
 });

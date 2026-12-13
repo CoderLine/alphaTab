@@ -5,10 +5,11 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import { TrackSelection } from '@coderline/alphatab/TrackSelection';
 
 /**
- * Applies the source and the track selection of a control to an API object: a new source loads, a change of the
- * tracks only renders the displayed score again (also one the app loaded through the API object), and an unchanged
- * combination does nothing. `null` keeps the displayed score and the source applied last, so passing that source
- * again later loads nothing.
+ * Applies the source and the track selection of a control to an API object: a source loads unless the displayed
+ * score is the one it loaded, or its own load of an equal source is pending; a change of the tracks only renders the
+ * displayed score again, and an unchanged combination does nothing. A source loads again after the app displayed
+ * another score through the API object. `null` keeps the displayed score (also one the app loaded) and only applies
+ * the tracks.
  * @remarks
  * The calls of one UI turn apply together once the platform runs its deferred UI work: the tracks of the last call
  * and the last source other than `null`. A load renders the tracks applied last once it completes, as long as no
@@ -25,7 +26,8 @@ export class SourceApplier<TSettings> {
     private _pendingTracks: TrackSelection = TrackSelection.first;
     private _isApplyPending: boolean = false;
     private _sourceLoadGeneration: number = -1;
-    private _sourceScore: Score | null = null;
+    private _loadedSource: AlphaTabSource | null = null;
+    private _loadedScore: Score | null = null;
 
     public constructor(api: AlphaTabApiBase<TSettings>) {
         this._api = api;
@@ -39,12 +41,12 @@ export class SourceApplier<TSettings> {
     }
 
     /**
-     * The source applied last if the displayed score is the one it loaded, `null` otherwise (e.g. after the app
+     * The source that loaded the displayed score, `null` if the score did not come from this applier (e.g. the app
      * loaded another score through the API object).
      */
     public get displayedSource(): AlphaTabSource | null {
         const score = this._api.score;
-        return score !== null && score === this._sourceScore ? this._source : null;
+        return score !== null && score === this._loadedScore ? this._loadedSource : null;
     }
 
     /**
@@ -74,7 +76,7 @@ export class SourceApplier<TSettings> {
         this._pendingSource = null;
         this._isApplyPending = false;
 
-        const isSameSource = this._hasApplied && (!source || (this._source !== null && this._source.isSameAs(source)));
+        const isSameSource = source ? this._isShownOrLoading(source) : this._hasApplied;
         const tracksChanged = !this._hasApplied || !this._tracks.isSameAs(tracks);
         this._hasApplied = true;
         if (source) {
@@ -95,13 +97,19 @@ export class SourceApplier<TSettings> {
         }
     }
 
+    private _isShownOrLoading(source: AlphaTabSource): boolean {
+        const current = this._isOwnLoadPending() ? this._source : this.displayedSource;
+        return current !== null && current.isSameAs(source);
+    }
+
     private _isOwnLoadPending(): boolean {
         return this._api.isLoadPending && this._api.loadGeneration === this._sourceLoadGeneration;
     }
 
     private _load(source: AlphaTabSource): void {
         const accepted = this._api.loadSource(source, score => {
-            this._sourceScore = score;
+            this._loadedSource = source;
+            this._loadedScore = score;
             return this._tracks.resolve(score);
         });
         if (!accepted) {

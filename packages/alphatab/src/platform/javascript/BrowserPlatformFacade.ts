@@ -1,6 +1,6 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
-import { AlphaTabSource } from '@coderline/alphatab/AlphaTabSource';
+import { AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
 import { CoreSettings, FontFileFormat } from '@coderline/alphatab/CoreSettings';
 import { Environment } from '@coderline/alphatab/Environment';
 import {
@@ -233,6 +233,10 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
         }
         if (typeof data === 'string') {
             ScoreLoader.loadScoreAsync(data, success, error, this._api.settings);
+            return true;
+        }
+        if (data instanceof AlphaTabSource && data.kind === AlphaTabSourceKind.Asset) {
+            ScoreLoader.loadScoreAsync(data.value as string, success, error, this._api.settings);
             return true;
         }
         return false;
