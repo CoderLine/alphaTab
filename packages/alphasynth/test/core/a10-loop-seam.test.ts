@@ -106,6 +106,8 @@ class A10GapSampleData implements ISampleData {
 /** @internal */
 class A10GapRegion implements IRegion {
     readonly generators: Float64Array = new Float64Array(61);
+    dataStart: number = 0;
+    dataEnd: number;
     sampleStart: number = 0;
     sampleEnd: number;
     loopStart: number;
@@ -122,6 +124,7 @@ class A10GapRegion implements IRegion {
     constructor(data: Int16Array, sampleEnd: number, loopStart: number, loopEnd: number, rate: number) {
         this.sampleData = new A10GapSampleData(data);
         this.sampleEnd = sampleEnd;
+        this.dataEnd = sampleEnd;
         this.loopStart = loopStart;
         this.loopEnd = loopEnd;
         this.sampleRate = rate;

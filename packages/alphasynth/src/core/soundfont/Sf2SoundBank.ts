@@ -136,12 +136,16 @@ export class Sf2SoundBank implements ISoundBank {
         for (let i = 0; i < this._tempAllRegions.length; i++) {
             const region = this._tempAllRegions[i] as Sf2Region;
 
-            // Key filter: skip regions that don't cover any of the requested keys.
             if (request.keys !== null) {
+                const velocities = request.velocities;
                 let keyMatches = false;
                 for (let k = 0; k < request.keys.length; k++) {
                     const key = request.keys[k];
-                    if (key >= region.keyLo && key <= region.keyHi) {
+                    if (
+                        key >= region.keyLo &&
+                        key <= region.keyHi &&
+                        (velocities === null || (velocities[k] >= region.velLo && velocities[k] <= region.velHi))
+                    ) {
                         keyMatches = true;
                         break;
                     }
@@ -208,7 +212,8 @@ export class Sf2SoundBank implements ISoundBank {
         // Re-resolve sample bounds now that decoded lengths are known.
         for (let i = 0; i < this._tempAllRegions.length; i++) {
             const region = this._tempAllRegions[i] as Sf2Region;
-            if (!region.sampleData.isReady()) {
+            // PCM samples of an SF3 bank are ready from the start and keep their bounds.
+            if (!(region.sampleData instanceof DecodedSampleData) || !region.sampleData.isReady()) {
                 continue;
             }
 
@@ -218,13 +223,9 @@ export class Sf2SoundBank implements ISoundBank {
                 continue;
             }
 
+            // SF3 loop points are relative to the sample's first point.
             const shdr = this._sampleHeaders[shdrIdx];
-            const gens = region.generators;
-            // 0-based indices: sampleStart = 0, sampleEnd = decoded length
-            region.sampleStart = gens[0] + gens[4] * 32768;
-            region.sampleEnd = dsd.decodedLength + gens[1] + gens[12] * 32768;
-            region.loopStart = shdr.startLoop + gens[2] + gens[45] * 32768;
-            region.loopEnd = shdr.endLoop + gens[3] + gens[50] * 32768;
+            region.resolveBounds(0, dsd.decodedLength, shdr.startLoop, shdr.endLoop);
         }
     }
 

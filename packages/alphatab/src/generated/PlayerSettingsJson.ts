@@ -24,6 +24,10 @@ export interface PlayerSettingsJson {
      * @category Player - JavaScript Specific
      * @remarks
      * When the player is enabled the soundfont from this URL will be loaded automatically after the player is ready.
+     *
+     * The npm package contains the default sound font as `dist/soundfont/default.sf3`; the bundler plugins copy it
+     * to `soundfont/default.sf3` in the build output. `sonivox.sf2` and `sonivox.sf3` in the same folder are deprecated
+     * and removed in 2.0; loading one of them logs a warning once per URL.
      */
     soundFont?: string | null;
     /**

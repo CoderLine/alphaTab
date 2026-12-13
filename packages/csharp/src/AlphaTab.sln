@@ -15,6 +15,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AlphaTab.Avalonia", "AlphaT
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AlphaTab.Avalonia.Test", "AlphaTab.Avalonia.Test\AlphaTab.Avalonia.Test.csproj", "{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AlphaTab.SoundFont", "AlphaTab.SoundFont\AlphaTab.SoundFont.csproj", "{526868A5-D138-4369-BD52-A8A6E1511245}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -45,6 +47,10 @@ Global
 		{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3AEB4D96-0187-44F8-985E-CFF0AFF1D106}.Release|Any CPU.Build.0 = Release|Any CPU
+		{526868A5-D138-4369-BD52-A8A6E1511245}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{526868A5-D138-4369-BD52-A8A6E1511245}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{526868A5-D138-4369-BD52-A8A6E1511245}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{526868A5-D138-4369-BD52-A8A6E1511245}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

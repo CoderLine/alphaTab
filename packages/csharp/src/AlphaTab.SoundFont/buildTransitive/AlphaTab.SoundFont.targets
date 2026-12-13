@@ -1,0 +1,15 @@
+<Project>
+  <!-- AlphaTabDefaultSoundFont: whether the project embeds the default SoundFont of alphaTab (true/false).
+       Unset, apps and test projects embed it and libraries do not; the controls look the resource up in the
+       entry assembly, then in the loaded assemblies. An Android app turns its OutputType Exe into Library
+       before this file, AndroidApplication tells it apart. -->
+  <PropertyGroup>
+    <AlphaTabDefaultSoundFont Condition="'$(AlphaTabDefaultSoundFont)' == '' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(AndroidApplication)' == 'true' or '$(IsTestProject)' == 'true')">true</AlphaTabDefaultSoundFont>
+    <_AlphaTabDefaultSoundFontFile Condition="'$(_AlphaTabDefaultSoundFontFile)' == ''">$(MSBuildThisFileDirectory)..\soundfont\default.sf3</_AlphaTabDefaultSoundFontFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(AlphaTabDefaultSoundFont)' == 'true'">
+    <!-- the controls look the resource up by this name -->
+    <EmbeddedResource Include="$(_AlphaTabDefaultSoundFontFile)" LogicalName="AlphaTab.SoundFont.default.sf3" Visible="false" />
+  </ItemGroup>
+</Project>

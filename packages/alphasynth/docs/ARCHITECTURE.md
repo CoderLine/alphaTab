@@ -475,6 +475,7 @@ Converts raw hydra data into flat, resolved `Sf2Region` arrays per preset (SF2 �
 3. **Zone structure** (SF2 §7.3-§7.9): a `keyRange` that is not the first generator and a `velRange` that is neither first nor directly after `keyRange` are ignored; generators after `Instrument`/`SampleID` are ignored; only the first zone may be global, later zones without the terminal generator are dropped; presets without zones are ignored; of presets with identical bank/program the first wins.
 3a. **Samples and stereo**: one region per instrument zone. Left and right zones of a stereo pair are voiced independently from their own `shdr` and generators (pan, key range, tuning come from the font, as FluidSynth); nothing is synthesised from `wSampleLink`. Samples with the ROM bit (15) or unknown `sfSampleType` flags are skipped. Root key: `OverridingRootKey`, else `byOriginalPitch`, where 128-255 mean 60.
 4. **Key/velocity ranges**: stored as `[lo, hi]` pairs on each region; used by `Sf2Preset.findRegions` for O(n) linear scan.
+5. **Sample bounds** (`Sf2Region.resolveBounds`, the one rule for SF2 and SF3): the region keeps the sample's own range `[dataStart, dataEnd]` (`dwStart`/`dwEnd`, the last readable pool index for a sample without guard points) and adds the address offset generators (gens 0–4, 12, 45, 50) to the header points. Start and end are clamped to the sample range with start ≤ end; loop start and end are clamped to the sample range independently of the start and end offsets, with loop start ≤ loop end. A start offset beyond the loop start therefore plays from the offset into the loop end and then loops the sample's loop (GeneralUser GS program 97: start 25000, loop 1488..32943), and a start pushed below `dwStart` (velocity → `startAddrsOffset`, GeneralUser GS program 39) starts at `dwStart` instead of reading the previous sample, as FluidSynth `fluid_rvoice_check_sample_sanity` does. `Oscillator.applyOffsets` clamps the modulated offsets to the same range, and the cubic taps read from the lower of start and loop start up to the higher of end and loop end.
 
 ### Bank & Preset Lookup (`SoundBankManager`)
 
@@ -503,6 +504,8 @@ Differences from SF2 sample addressing in SF3:
 - Sample offsets are in bytes (not 16-bit words).
 - Loop points are 0-based relative to the sample start (not absolute pool positions).
 
+After decoding, `decodeSamplesForPreset` resolves the region with `resolveBounds(0, decodedLength, startLoop, endLoop)`, so an SF3 region plays the same points as the same sample stored as SF2 PCM (pinned by `test/core/sample-bounds.test.ts`, SPEC-1003). A loop end past the decoded length (GeneralUser GS "Orchestra Hit-2xt": loop end 5102 of 5101 points, the sample FluidSynth reports as "invalid sample loops were sanitized" for every GeneralUser SF3) is clamped to the decoded length like any SF2 loop end past `dwEnd`.
+
 ### OGG/Vorbis Decoder (`src/audio/ogg/`)
 
 A from-scratch Vorbis I decoder implementing the [Vorbis I specification](https://xiph.org/vorbis/doc/Vorbis_I_spec.html). Each decode is self-contained: it parses the OGG container, processes three Vorbis header packets, then decodes all audio packets into 16-bit signed PCM. `VorbisDecoder.beginDecode()` returns the resumable `VorbisDecodeJob` (the state machine and all decode logic); `decode()` steps one to completion.
@@ -513,33 +516,35 @@ A from-scratch Vorbis I decoder implementing the [Vorbis I specification](https:
 bitstream → mode/window flags
          → floor decode (piecewise-linear spectral envelope via Floor1)
          → residue decode (spectral detail via partition cascade)
-         → floor × residue = spectrum
+         → floor × residue = spectrum (in place in the residue vector)
          → IMDCT (frequency → time domain)
-         → windowing (asymmetric raised-cosine with flat center)
-         → overlap-add with previous packet
-         → float → Int16 PCM output
+         → windowing, overlap-add with the previous packet, float → Int16 PCM (one pass)
 ```
 
 **Key components:**
 
 | File | Spec section | Responsibility |
 |------|-------------|----------------|
-| `OggReader` | Appendix A | OGG page demuxing, CRC-32 verification, packet reassembly |
+| `OggReader` | Appendix A | OGG page demuxing, CRC-32 verification, packet reassembly (in place; only page-spanning packets are copied) |
 | `VorbisBitReader` | §2 | LSB-first bit extraction with 24-bit accumulator |
-| `VorbisCodebook` | §3 | Huffman decode (fast table of up to 12 index bits + overflow list), VQ vector lookup |
+| `VorbisCodebook` | §3 | Huffman decode (fast table of up to 10 index bits + overflow list), VQ vector lookup |
 | `VorbisFloor1` | §7.2 | Amplitude curve: delta-encoded control points → inverse dB table |
 | `VorbisResidue` | §8.6 | Partition cascade with interleaved classification/data passes |
-| `VorbisMdct` | — | Inverse MDCT via split-radix FFT (ported from stb_vorbis) |
-| `VorbisLookupTables` | §4.3, §9.2 | Block windows, floor inverse dB table, OGG CRC table |
+| `VorbisMdct` | — | Inverse MDCT, the split-radix factorisation of stb_vorbis in three passes |
+| `VorbisLookupTables` | §4.3, §9.2 | Window ramps, floor inverse dB table, OGG CRC table |
 
 **Implementation notes:**
-- Huffman codewords are assigned in entry-index order per spec §3.2.1 (not length-sorted canonical order).
-- Block windows are pre-computed for all 5 transition types (1 short, 4 long) at decode start.
+- Huffman codewords are assigned in entry-index order per spec §3.2.1 (not length-sorted canonical order), in one pass that writes each codeword, kept LSB-first like the bit stream, straight into the fast table or the overflow list; the overflow list is ordered by length with a counting sort. Lookup type 1 VQ vectors are built from the dequantised multiplicands with a per-dimension digit counter, only for entries that have a codeword.
+- Every stream of an SF3 bank carries its own setup header, so setup cost is paid per stream. The scratch arrays of codebook parsing (codeword lengths, per-length counts, free codewords, multiplicands) belong to the decode job and are reused for each of its codebooks; a codebook keeps only its fast table, overflow list and VQ table.
+- The window (spec §4.3.1) is not materialised: each decode job builds the rising ramps of half the short and half the long block size once, and the overlap-add multiplies by the left ramp, by 1 in the flat part and by the right ramp reversed.
 - The overlap-add tracks packet start/valid/total indices matching the spec §4.3.1 window boundaries.
 - Floor1 `_renderFloor` must update `lx`/`ly` before breaking out of the segment loop, otherwise the flat fill overwrites the last Bresenham segment.
-- Floor1 `decode()` returns a `slice()` (copy), not `subarray()` (view), to prevent aliasing when the same floor instance serves multiple channels.
+- Floor1 `decode()` writes into a buffer of the calling channel: the same floor instance can serve several channels.
+- **No allocation per packet.** The bit reader, the floor, residue, time-domain and overlap buffers and the residue's classification and type-2 scratch are allocated by the setup phase, sized from `blocksize1` and the channel count; residue VQ vectors are added straight from the codebook's table (`addVQRange`, one call per partition).
+- **IMDCT on a buffer of N/2 floats:** one pass for the pre-twiddle fused with the first butterfly level (stb_vorbis steps 0–2), the generic butterfly levels in pairs as radix-4 passes, the last three levels as one pass (`_step3InnerSLoopLd654`), and the bit-reverse permutation fused with the C and B post-twiddles (steps 4–8), which writes the output. Fused stages round their intermediate values with `Math.fround` exactly where the step-by-step formulation stores to a `Float32Array`; together with the transpiler's double arithmetic on all targets this keeps the PCM bit-identical across the factorisations and across TypeScript, C# and Kotlin. Window, overlap-add and PCM conversion run only over the samples a packet emits or keeps for the next one; a muted channel skips the IMDCT, and so does every channel that is not emitted.
+- **Bit-exactness check:** `npm run check:vorbis-pcm -w packages/alphasynth-bench` hashes the PCM of every stream of `FluidR3Mono_GM.sf3`, `default.sf3` and the website's `GeneralUser-GS.v2.0.3.sf3` against recorded values. Measured against the decoder before these changes (default.sf3, audio packets only, warm, best of runs): Node 609 → 376 ms, .NET 852 → 441 ms, JVM 417 → 265 ms; the audio packets of the .NET build allocated 347 MB before and allocate nothing now.
 - Ordered codebook parsing reads the 5-bit initial codeword length per spec §3.2.1 (`readBits(5) + 1`).
-- The decoder is synchronous and runs off the audio thread; results are cached in `DecodedSampleData`. Per-sample transient allocation is dominated by the codebook decode tables (~0.4 MB for a typical sample); the fast table index width is capped at 12 bits because a 15-bit table costs 128 KB per codebook, and a typical FluidR3 sample holds ~35 codebooks.
+- The decoder is synchronous and runs off the audio thread; results are cached in `DecodedSampleData`. Per-sample transient allocation is dominated by the codebook decode tables; the fast table index width is capped at 10 bits (as in stb_vorbis): a 12-bit table costs 16 KB per codebook and a typical sample holds ~35 codebooks, while the codewords longer than 10 bits stay rare (1–2 % of the decoded scalars of the three test banks).
 - SF2 banks keep the whole file resident: `Sf2SampleData` views the `smpl` chunk without copying, and `smpl` is ~100% of a typical file, so copying the pool would not reduce resident memory. SF3 keeps the compressed file (FluidR3Mono_GM.sf3: 13.9 MB) plus decoded PCM for the presets requested.
 
 ---

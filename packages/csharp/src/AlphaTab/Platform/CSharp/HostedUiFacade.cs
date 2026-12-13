@@ -14,8 +14,7 @@ namespace AlphaTab.Platform.CSharp;
 /// <remarks>
 /// The facade reads the <see cref="Settings"/> from the settings container once in
 /// <see cref="Initialize"/> and keeps no reference to the container or to any control. Hosts derive from
-/// it to provide the default sound font, the audio device, the backing-track player and their URI
-/// schemes and assets (see <see cref="ManagedUiFacade{TSettings}.Load"/>).
+/// it to provide the audio device, the backing-track player and their URI schemes and assets (see <see cref="ManagedUiFacade{TSettings}.Load"/>).
 ///
 /// The facade is created on the UI thread; its models change only there.
 /// </remarks>
@@ -204,10 +203,13 @@ public class HostedUiFacade<TSettings> : ManagedUiFacade<TSettings>
         }
     }
 
-    /// <summary>The default sound font of the player; none by default.</summary>
+    /// <summary>
+    /// The default sound font of the player: the resource the AlphaTab.SoundFont package embeds into the app,
+    /// <c>null</c> when the app has none.
+    /// </summary>
     protected override Stream? OpenDefaultSoundFont()
     {
-        return null;
+        return DefaultSoundFont.Open();
     }
 
     /// <summary>The player of <see cref="PlayerMode.EnabledBackingTrack"/>; none by default.</summary>

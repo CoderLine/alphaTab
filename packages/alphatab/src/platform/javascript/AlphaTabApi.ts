@@ -14,12 +14,15 @@ import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Logger } from '@coderline/alphatab/Logger';
 import { FileLoadError } from '@coderline/alphatab/FileLoadError';
+import { DeprecatedSoundFontUrls } from '@coderline/alphatab/synth/DeprecatedSoundFontUrls';
 
 /**
  * @target web
  * @public
  */
 export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
+    private readonly _deprecatedSoundFontUrls: DeprecatedSoundFontUrls = new DeprecatedSoundFontUrls();
+
     /**
      * Initializes a new instance of the {@link AlphaTabApi} class.
      * @param element The HTML element into which alphaTab should be initialized.
@@ -266,6 +269,9 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * Triggers a load of the soundfont from the given URL.
      * @param url The URL from which to load the soundfont
      * @param append Whether to fully replace or append the data from the given soundfont.
+     * @remarks
+     * Loading the deprecated `sonivox.sf2` or `sonivox.sf3` logs a warning once per URL; use `default.sf3`
+     * from the same folder of the package instead.
      * @category Methods - Player
      * @since 0.9.4
      */
@@ -274,6 +280,8 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
         if (!player) {
             return;
         }
+
+        this._deprecatedSoundFontUrls.check(url);
 
         Logger.debug('AlphaSynth', `Start loading Soundfont from url ${url}`);
         const request: XMLHttpRequest = new XMLHttpRequest();

@@ -12,7 +12,7 @@ import alphaTab.synth.player.SynthPlayerAdapter
  */
 internal object MediaPlayerSoundFont {
     /**
-     * Loads the sound font of [readSoundFont] into [player] once it is ready and whenever its
+     * Loads the sound font of [readSoundFont], if it returns one, into [player] once it is ready and whenever its
      * synthesizer is enabled without a sound font, in a later action of [postToUiThread]: a media
      * player is ready while it is created, and the load waits until the API holds it and applied
      * the synthesizer switch of its mode.
@@ -23,13 +23,13 @@ internal object MediaPlayerSoundFont {
         player: IAlphaSynth,
         @Suppress("UNUSED_PARAMETER") settings: Settings,
         postToUiThread: (() -> Unit) -> Unit,
-        readSoundFont: () -> Uint8Array
+        readSoundFont: () -> Uint8Array?
     ): IAlphaSynth {
         val adapter = player as? SynthPlayerAdapter ?: return player
         val load = {
             postToUiThread {
                 if (adapter.isReady && adapter.claimSoundFontRequest()) {
-                    adapter.loadSoundFont(readSoundFont(), false)
+                    readSoundFont()?.let { adapter.loadSoundFont(it, false) }
                 }
             }
         }

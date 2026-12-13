@@ -35,7 +35,7 @@ export interface SoundFontSwitcherProps {
   showCode?: boolean;
 }
 
-const DEFAULT_OPTIONS: SoundFontOption[] = [{ label: 'Sonivox (bundled)' }];
+const DEFAULT_OPTIONS: SoundFontOption[] = [{ label: 'Bundled default' }];
 
 const SoundFontControls: React.FC<{
   options: SoundFontOption[];
@@ -46,7 +46,7 @@ const SoundFontControls: React.FC<{
   const api = useAlphaTabApi();
   const [selected, setSelected] = useState(0);
   const [customUrl, setCustomUrl] = useState('');
-  const [status, setStatus] = useState('bundled Sonivox active');
+  const [status, setStatus] = useState('bundled default SoundFont active');
   const [loading, setLoading] = useState(false);
 
   useAlphaTabEvent(
@@ -75,7 +75,7 @@ const SoundFontControls: React.FC<{
     if (!api) { return; }
     if (!opt.url) {
       setLoading(true);
-      setStatus('loading bundled Sonivox…');
+      setStatus('loading bundled default SoundFont…');
       api.loadSoundFont(bundledUrl, false);
       return;
     }
@@ -148,7 +148,7 @@ export const SoundFontSwitcher: React.FC<SoundFontSwitcherProps> = ({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   showCode = true,
 }) => {
-  const bundledUrl = useBaseUrl('/soundfont/sonivox.sf3');
+  const bundledUrl = useBaseUrl('/soundfont/default.sf3');
   const settings = useMemo(() => ({ player: { soundFont: bundledUrl } }), [bundledUrl]);
   const site = useSiteAlphaTabSettings({ player: true, settings });
   return (

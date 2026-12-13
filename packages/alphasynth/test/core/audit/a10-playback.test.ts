@@ -221,6 +221,8 @@ class A10SampleData implements ISampleData {
  */
 class A10Region implements IRegion {
     readonly generators: Float64Array = new Float64Array(61);
+    dataStart: number = 0;
+    dataEnd: number;
     sampleStart: number;
     sampleEnd: number;
     loopStart: number;
@@ -239,6 +241,7 @@ class A10Region implements IRegion {
         this.sampleData = new A10SampleData(data);
         this.sampleStart = 0;
         this.sampleEnd = sampleEnd;
+        this.dataEnd = sampleEnd;
         this.loopStart = loopStart;
         this.loopEnd = loopEnd;
         this.sampleRate = rate;
