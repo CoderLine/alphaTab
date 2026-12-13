@@ -9,15 +9,25 @@ import {
     measureLevelSlope,
     playedJunctionError
 } from 'src/sources/Loop';
-import { LoopTailFrames, type MasterAnalysis, type MasterSpec } from 'src/sources/Model';
 import {
+    type FetchSpec,
+    LoopTailFrames,
+    type MasterAnalysis,
+    type MasterSpec,
+    type MixAlignment,
+    type PartData
+} from 'src/sources/Model';
+import {
+    type AlignmentCurve,
     type Audio,
+    alignmentCurve,
     crossfadeFrames,
     crossfadeLoop,
     decodeSource,
     deriveMaster,
     detectOnset,
     limitPeaks,
+    measureAlignment,
     mixDown,
     mixSources,
     peakDb,
@@ -73,18 +83,24 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
         }
         const data = loadPartData(set.dataFile);
         const pending: Array<{ spec: MasterSpec; master: Audio }> = [];
+        const download = options.download ?? curlDownloader;
+        const decode = (from: FetchSpec): Audio =>
+            decodeSource(fetchSource(from, options.sourcesDir, data, download).path);
         try {
+            const aligned = alignMixes(set.masters, data, options.analyze, decode);
             for (const spec of set.masters) {
-                const download = options.download ?? curlDownloader;
                 const fetched = fetchSource(spec.from, options.sourcesDir, data, download);
+                const stored = data.masters[spec.file];
+                const alignment = aligned.get(spec.file) ?? stored?.mix;
                 const source = mixSources([
                     { audio: decodeSource(fetched.path), gainDb: 0 },
-                    ...(spec.mix ?? []).map(m => ({
-                        audio: decodeSource(fetchSource(m.from, options.sourcesDir, data, download).path),
-                        gainDb: m.gainDb ?? 0
+                    ...(spec.mix ?? []).map((m, i) => ({
+                        audio: decode(m.from),
+                        gainDb: m.gainDb ?? 0,
+                        delayFrames: m.delayFrames ?? alignment?.[i]?.delayFrames,
+                        invert: m.invert ?? alignment?.[i]?.invert
                     }))
                 ]);
-                const stored = data.masters[spec.file];
                 let analysis: MasterAnalysis | undefined = stored;
                 let start = spec.start ?? stored?.start;
                 if (options.analyze || start === undefined) {
@@ -95,6 +111,10 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
                     const onset = detectOnset(source.channels, a.onsetDb ?? -50);
                     start = spec.start ?? Math.max(0, onset - (a.preRoll ?? 32));
                     analysis = { start };
+                }
+                if (alignment !== undefined && analysis !== undefined) {
+                    analysis.mix = alignment;
+                    data.masters[spec.file] = analysis;
                 }
                 let master = deriveMaster(source, trimmed(spec, analysis), start!);
                 if (analysis !== stored && spec.analysis !== undefined) {
@@ -133,7 +153,10 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
                     const before = playedJunctionError(master.channels, loop.start, loop.end);
                     const levelJumpBefore = loopLevelJumpDb(master.channels, master.sampleRate, loop.start, loop.end);
                     if (spec.flattenLoop) {
-                        const from = Math.min(loop.start, Math.round((spec.analysis?.loop?.from ?? 0) * master.sampleRate));
+                        const from = Math.min(
+                            loop.start,
+                            Math.round((spec.analysis?.loop?.from ?? 0) * master.sampleRate)
+                        );
                         const slope = measureLevelSlope(master.channels, master.sampleRate, from, loop.end);
                         analysis!.loopSlopeDb = Number(slope.toFixed(2));
                         data.masters[spec.file] = analysis!;
@@ -199,6 +222,57 @@ export function prepareSources(manifest: BankManifest, options: PrepareOptions):
         }
     }
     return results;
+}
+
+/**
+ * Measures the lag and polarity of every mix entry with an `alignGroup` (see `measureAlignment`), one
+ * result per group and mix position, when `analyze` is set or a master has no stored result.
+ *
+ * @returns the results per master file; empty when nothing was measured.
+ */
+function alignMixes(
+    masters: Array<MasterSpec>,
+    data: PartData,
+    analyze: boolean,
+    decode: (from: FetchSpec) => Audio
+): Map<string, Array<MixAlignment | null>> {
+    const result = new Map<string, Array<MixAlignment | null>>();
+    const wanted = masters.filter(m => m.mix?.some(x => x.alignGroup !== undefined));
+    if (!analyze && wanted.every(m => data.masters[m.file]?.mix !== undefined)) {
+        return result;
+    }
+    const groups = new Map<string, Array<{ file: string; index: number; curve: AlignmentCurve }>>();
+    for (const spec of wanted) {
+        result.set(
+            spec.file,
+            spec.mix!.map(() => null)
+        );
+        const ref = decode(spec.from);
+        spec.mix!.forEach((m, index) => {
+            if (m.alignGroup === undefined) {
+                return;
+            }
+            const key = `${m.alignGroup}\u0000${index}`;
+            const members = groups.get(key) ?? [];
+            members.push({
+                file: spec.file,
+                index,
+                curve: alignmentCurve(ref, decode(m.from), spec.analysis?.onsetDb ?? -50)
+            });
+            groups.set(key, members);
+        });
+    }
+    for (const members of groups.values()) {
+        const r = measureAlignment(members.map(m => m.curve));
+        members.forEach((m, i) => {
+            result.get(m.file)![m.index] = {
+                delayFrames: Number(r.delayFrames.toFixed(3)),
+                invert: r.invert,
+                correlation: Number(r.correlations[i].toFixed(3))
+            };
+        });
+    }
+    return result;
 }
 
 /** The spec with a stored loop trim applied: shorter master, fade-out confined to the tail after the loop. */

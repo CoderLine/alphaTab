@@ -38,13 +38,22 @@ export function mixDown(channels: Array<Float32Array>): Float32Array {
     return out;
 }
 
+/** One decoded file of a mix: its gain, the frames it lags the mix (it is shifted that much earlier) and its polarity. */
+export interface MixPart {
+    audio: Audio;
+    gainDb: number;
+    delayFrames?: number;
+    invert?: boolean;
+}
+
 /**
- * Sums decoded files of one sample rate at their gains. The result is as long as the longest part and
- * has the channels of the widest; a mono part feeds every channel at its full gain.
+ * Sums decoded files of one sample rate at their gains, each shifted earlier by its `delayFrames`
+ * (see `advance`) and flipped when `invert` is set. The result is as long as the longest part and has
+ * the channels of the widest; a mono part feeds every channel at its full gain.
  *
  * @throws Error when the parts differ in sample rate.
  */
-export function mixSources(parts: Array<{ audio: Audio; gainDb: number }>): Audio {
+export function mixSources(parts: Array<MixPart>): Audio {
     const sampleRate = parts[0].audio.sampleRate;
     if (parts.some(p => p.audio.sampleRate !== sampleRate)) {
         throw new Error(
@@ -54,16 +63,142 @@ export function mixSources(parts: Array<{ audio: Audio; gainDb: number }>): Audi
     const width = Math.max(...parts.map(p => p.audio.channels.length));
     const frames = Math.max(...parts.map(p => p.audio.channels[0].length));
     const channels = Array.from({ length: width }, () => new Float32Array(frames));
-    for (const { audio, gainDb } of parts) {
-        const gain = 10 ** (gainDb / 20);
+    for (const { audio, gainDb, delayFrames, invert } of parts) {
+        const gain = 10 ** (gainDb / 20) * (invert ? -1 : 1);
+        const shifted = audio.channels.map(ch => advance(ch, delayFrames ?? 0));
         channels.forEach((out, c) => {
-            const src = audio.channels[c % audio.channels.length];
+            const src = shifted[c % shifted.length];
             for (let i = 0; i < src.length; i++) {
                 out[i] += src[i] * gain;
             }
         });
     }
     return { sampleRate, channels };
+}
+
+/** Half length of the interpolation kernel of `advance`, in frames. */
+const SincHalfTaps = 16;
+
+/**
+ * `src` shifted `frames` earlier (later when negative), same length, zero-padded: output frame `i`
+ * is the band-limited value of `src` at `i + frames`, interpolated with a Blackman-windowed sinc of
+ * 2 × 16 taps when `frames` is fractional.
+ */
+export function advance(src: Float32Array, frames: number): Float32Array {
+    const out = new Float32Array(src.length);
+    const whole = Math.floor(frames);
+    const frac = frames - whole;
+    if (frac === 0) {
+        for (let i = 0; i < out.length; i++) {
+            const at = i + whole;
+            out[i] = at >= 0 && at < src.length ? src[at] : 0;
+        }
+        return out;
+    }
+    const taps = new Float64Array(2 * SincHalfTaps);
+    for (let k = 0; k < taps.length; k++) {
+        const x = k - SincHalfTaps + 1 - frac;
+        const w = (x + SincHalfTaps) / (2 * SincHalfTaps);
+        const blackman = 0.42 - 0.5 * Math.cos(2 * Math.PI * w) + 0.08 * Math.cos(4 * Math.PI * w);
+        taps[k] = (Math.sin(Math.PI * x) / (Math.PI * x)) * blackman;
+    }
+    for (let i = 0; i < out.length; i++) {
+        let v = 0;
+        for (let k = 0; k < taps.length; k++) {
+            const at = i + whole + k - SincHalfTaps + 1;
+            if (at >= 0 && at < src.length) {
+                v += src[at] * taps[k];
+            }
+        }
+        out[i] = v;
+    }
+    return out;
+}
+
+/** Window and lag range of `alignmentCurve`, in seconds. */
+export const AlignmentWindow = { preRoll: 0.0005, length: 0.005, minLag: -0.001, maxLag: 0.008 } as const;
+
+/** Mean correlation at the pooled peak from which `measureAlignment` aligns a microphone pair. */
+export const CoherentCorrelation: number = 0.6;
+
+/**
+ * Normalised cross-correlation of the transient of `ref` (the `AlignmentWindow` from its onset at
+ * `onsetDb` dBFS, channels averaged) with `other` at every whole-frame lag of the window's range;
+ * entry `j` is lag `minLag + j` frames, positive when `other` lags. A short window follows the first
+ * arrival: over longer windows the tonal body of a drum correlates as strongly half a period away
+ * with the opposite polarity.
+ */
+export function alignmentCurve(ref: Audio, other: Audio, onsetDb: number): AlignmentCurve {
+    const rate = ref.sampleRate;
+    const a = mixDown(ref.channels);
+    const b = mixDown(other.channels);
+    const start = Math.max(0, detectOnset([a], onsetDb) - Math.round(AlignmentWindow.preRoll * rate));
+    const n = Math.round(AlignmentWindow.length * rate);
+    const minLag = Math.round(AlignmentWindow.minLag * rate);
+    const maxLag = Math.round(AlignmentWindow.maxLag * rate);
+    const at = (x: Float32Array, i: number): number => (i >= 0 && i < x.length ? x[i] : 0);
+    let aa = 0;
+    for (let i = 0; i < n; i++) {
+        aa += at(a, start + i) ** 2;
+    }
+    const values = new Float64Array(maxLag - minLag + 1);
+    for (let j = 0; j < values.length; j++) {
+        let ab = 0;
+        let bb = 0;
+        for (let i = 0; i < n; i++) {
+            const y = at(b, start + i + minLag + j);
+            ab += at(a, start + i) * y;
+            bb += y * y;
+        }
+        values[j] = aa > 0 && bb > 0 ? ab / Math.sqrt(aa * bb) : 0;
+    }
+    return { minLag, values };
+}
+
+/** Correlation per whole-frame lag: `values[j]` is lag `minLag + j`. */
+export interface AlignmentCurve {
+    minLag: number;
+    values: Float64Array;
+}
+
+/**
+ * Lag and polarity of a microphone pair from its `curves` (one per take, equal lag ranges): the
+ * strongest peak of the summed curves, refined to a fraction of a frame by a parabola through the
+ * peak and its neighbours. Below a mean correlation of `CoherentCorrelation` at that peak the pair
+ * shares too little waveform for its sum to comb-filter (cymbals: the microphones hear different
+ * parts of the plate), while lining up its transients would raise the peak; it is then summed as
+ * recorded (lag 0, polarity kept). `correlations` are each take's values at the peak's whole-frame
+ * lag, after the polarity flip.
+ */
+export function measureAlignment(curves: Array<AlignmentCurve>): {
+    delayFrames: number;
+    invert: boolean;
+    correlations: Array<number>;
+} {
+    const sum = new Float64Array(curves[0].values.length);
+    for (const c of curves) {
+        c.values.forEach((v, j) => {
+            sum[j] += v;
+        });
+    }
+    let best = 0;
+    for (let j = 1; j < sum.length; j++) {
+        if (Math.abs(sum[j]) > Math.abs(sum[best])) {
+            best = j;
+        }
+    }
+    const invert = sum[best] < 0;
+    const correlations = curves.map(c => (invert ? -c.values[best] : c.values[best]));
+    if (Math.abs(sum[best]) / curves.length < CoherentCorrelation) {
+        return { delayFrames: 0, invert: false, correlations };
+    }
+    let frac = 0;
+    if (best > 0 && best < sum.length - 1) {
+        const [y0, y1, y2] = [Math.abs(sum[best - 1]), Math.abs(sum[best]), Math.abs(sum[best + 1])];
+        const d = y0 - 2 * y1 + y2;
+        frac = d < 0 ? (0.5 * (y0 - y2)) / d : 0;
+    }
+    return { delayFrames: curves[0].minLag + best + frac, invert, correlations };
 }
 
 /** First frame at which any channel reaches `thresholdDb` dBFS, or 0 when none does. */

@@ -4,7 +4,15 @@ import { PercussionBank } from 'src/manifest/Tiers';
 import { DrumsPart, keyAttenuation, sourceLayer } from 'src/manifests/pilot/Drums';
 import { PilotOutputs } from 'src/manifests/pilot/Shared';
 import { AttenuationScale } from 'src/measure/Calibrate';
-import { type Audio, limitPeaks, mixSources, peakDb } from 'src/sources/Prepare';
+import {
+    type Audio,
+    advance,
+    alignmentCurve,
+    limitPeaks,
+    measureAlignment,
+    mixSources,
+    peakDb
+} from 'src/sources/Prepare';
 import { describe, expect, it } from 'vitest';
 
 function audio(...channels: Array<Array<number>>): Audio {
@@ -29,6 +37,14 @@ describe('mixSources', () => {
         });
     });
 
+    it('shifts a part earlier by its delay and flips its polarity before summing', () => {
+        const mixed = mixSources([
+            { audio: audio([1, 0, 0, 0]), gainDb: 0 },
+            { audio: audio([0, 0, 0.5, 0]), gainDb: 0, delayFrames: 2, invert: true }
+        ]);
+        expect(Array.from(mixed.channels[0])).toEqual([0.5, 0, 0, 0]);
+    });
+
     it('rejects parts of different sample rates', () => {
         expect(() =>
             mixSources([
@@ -36,6 +52,43 @@ describe('mixSources', () => {
                 { audio: { sampleRate: 2000, channels: [new Float32Array(1)] }, gainDb: 0 }
             ])
         ).toThrow(/sample rates/);
+    });
+});
+
+describe('microphone alignment', () => {
+    const rate = 44100;
+    /** A decaying 3 kHz burst with a sharp onset, `delay` frames late. */
+    const burst = (delay: number, sign: number): Audio => {
+        const x = new Float32Array(4410);
+        for (let i = 0; i < 1000; i++) {
+            x[200 + delay + i] = sign * Math.sin((2 * Math.PI * 3000 * i) / rate) * Math.exp(-i / 120);
+        }
+        return { sampleRate: rate, channels: [x] };
+    };
+
+    it('interpolates fractional delays with a band-limited kernel', () => {
+        const x = new Float32Array(400).map((_, i) => Math.sin((2 * Math.PI * 1000 * i) / rate));
+        const shifted = advance(x, 2.5);
+        for (let i = 50; i < 350; i++) {
+            expect(shifted[i]).toBeCloseTo(Math.sin((2 * Math.PI * 1000 * (i + 2.5)) / rate), 3);
+        }
+        expect(Array.from(advance(Float32Array.from([1, 2, 3]), -1))).toEqual([0, 1, 2]);
+    });
+
+    it('finds the lag and polarity of a delayed, inverted copy and pools takes', () => {
+        const ref = burst(0, 1);
+        const curves = [alignmentCurve(ref, burst(37, -1), -50), alignmentCurve(ref, burst(37, -1), -50)];
+        const r = measureAlignment(curves);
+        expect(r.delayFrames).toBeCloseTo(37, 0);
+        expect(r.invert).toBe(true);
+        expect(r.correlations[0]).toBeGreaterThan(0.6);
+    });
+
+    it('leaves an incoherent pair as recorded', () => {
+        const values = new Float64Array(11).fill(0.1);
+        values[7] = -0.4;
+        const r = measureAlignment([{ minLag: -2, values }]);
+        expect(r).toEqual({ delayFrames: 0, invert: false, correlations: [0.4] });
     });
 });
 
@@ -105,7 +158,8 @@ describe('pilot drum kit', () => {
 
     it('pans in audience perspective: hi-hat right, floor tom left', () => {
         const inst = resolved.instruments.get('drums-medium')!;
-        const pan = (key: number): number => inst.zones.find(z => z.keyRange![0] === key)!.generators![GeneratorType.Pan]!;
+        const pan = (key: number): number =>
+            inst.zones.find(z => z.keyRange![0] === key)!.generators![GeneratorType.Pan]!;
         expect(pan(42)).toBeGreaterThan(0);
         expect(pan(41)).toBeLessThan(0);
         expect(pan(50)).toBeGreaterThan(0);

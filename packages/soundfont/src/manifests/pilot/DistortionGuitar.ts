@@ -46,20 +46,20 @@ const envelope: GeneratorAmounts = {
 
 /** Medium: soft and normal takes carry the attack up to E4; the single-take zones above get a mild velocity filter. */
 const mediumGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 240 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 268 },
     modulators: [
         ...cancelDefaultModulator(DefaultModulator.VelocityToFilterCutoff),
-        ...velocityToAttenuation(500),
+        ...velocityToAttenuation(250),
         ...gmSends()
     ]
 };
 
 /** Small: the normal take only; a distorted tone keeps its brightness at low velocity, so the filter acts less than on the clean guitar. */
 const smallGlobal: ZoneSpecBase = {
-    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 225 },
+    generators: { ...envelope, [GeneratorType.InitialAttenuation]: 258 },
     modulators: [
         ...overrideDefaultModulator(DefaultModulator.VelocityToFilterCutoff, -1200),
-        ...velocityToAttenuation(600),
+        ...velocityToAttenuation(300),
         ...gmSends()
     ]
 };

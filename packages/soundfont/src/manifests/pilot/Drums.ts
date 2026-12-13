@@ -46,7 +46,10 @@ const Virtuosity: Repo = {
 interface Piece {
     id: string;
     repo: Repo;
-    /** Source path of one microphone of velocity layer `vl`, relative to the repo's `Samples/`. */
+    /**
+     * Source path of one microphone of velocity layer `vl`, relative to the repo's `Samples/`. The first
+     * is the close microphone the others are time-aligned to (lag and polarity measured per piece).
+     */
     mics: Array<{ path: (vl: number) => string; gainDb: number }>;
     /** Velocity layers the source has, evenly splitting 0-127. */
     layers: number;
@@ -56,9 +59,11 @@ interface Piece {
     bright?: boolean;
     /** Medium keeps the overhead pair in stereo (small stores the mean); otherwise one mono mix. */
     stereo?: boolean;
+    /** `MasterSpec.limitDb`: lowers the peaks of a close-miked hit so its loudness target is reachable at `InitialAttenuation` ≥ 0. */
+    limitDb?: number;
 }
 
-/** Big Rusty Drums mic mixes after the publisher's "basic" program defaults. */
+/** A Big Rusty Drums piece; `mics` are directory and gain relative to the close microphone. */
 function brd(
     id: string,
     dir: string,
@@ -68,7 +73,8 @@ function brd(
     kept: number,
     fade: number,
     bright?: boolean,
-    stereo?: boolean
+    stereo?: boolean,
+    limitDb?: number
 ): Piece {
     return {
         id,
@@ -78,18 +84,20 @@ function brd(
         keptSeconds: kept,
         fadeSeconds: fade,
         bright,
-        stereo
+        stereo,
+        limitDb
     };
 }
 
+/** Top dominant; the bottom adds the wires' snap, the overhead a little room. */
 const SnareMics: Array<[string, number]> = [
-    ['btm', 0],
-    ['top', -8.2],
-    ['oh', -4.5]
+    ['top', 0],
+    ['btm', -9],
+    ['oh', -12]
 ];
 const TomMics: Array<[string, number]> = [
     ['cl', 0],
-    ['oh', -3.1]
+    ['oh', -12]
 ];
 const HatMics: Array<[string, number]> = [
     ['cl', 0],
@@ -101,10 +109,10 @@ const CymbalMics: Array<[string, number]> = [
 ];
 
 const Pieces: ReadonlyArray<Piece> = [
-    brd('kick', 'kick_24/kick', 'k', [['kick', 0]], 14, 1.2, 0.3),
-    brd('kickopen', 'kick_24_nodamp/kick', 'k_nodamp', [['kick', 0]], 6, 1.6, 0.4),
-    brd('snare', 'snare_14/center', 'sn_center', SnareMics, 10, 1.2, 0.3),
-    brd('rimshot', 'snare_14/rimshot', 'sn_rims', SnareMics, 6, 1.2, 0.3),
+    brd('kick', 'kick_24/kick', 'k', [['kick', 0]], 14, 1.2, 0.3, false, false, 3),
+    brd('kickopen', 'kick_24_nodamp/kick', 'k_nodamp', [['kick', 0]], 6, 1.6, 0.4, false, false, 3),
+    brd('snare', 'snare_14/center', 'sn_center', SnareMics, 10, 1.2, 0.3, false, false, 6),
+    brd('rimshot', 'snare_14/rimshot', 'sn_rims', SnareMics, 6, 1.2, 0.3, false, false, 6),
     brd('sidestick', 'snare_14/sidestick', 'sn_ss', SnareMics, 4, 0.5, 0.15),
     brd('tom22', 'tom_22/center', 't22', TomMics, 7, 2.4, 0.6),
     brd('tom18', 'tom_18/center', 't18', TomMics, 8, 2.1, 0.5),
@@ -196,9 +204,15 @@ interface DrumKey {
     /** Fades the note out within this many seconds (volume envelope decay to silence). */
     chokeSeconds?: number;
     exclusiveClass?: number;
+    /** Reverb send in 0.1 % instead of the kit's `KitReverbSend`. */
+    reverbSend?: number;
 }
 
 const HiHatClass = 1;
+
+/** Reverb sends in 0.1 %. GeneralUser GS sends 35 % on its drums and 5.8 % on its kicks; ours carry the room of the overheads. */
+const KitReverbSend = 300;
+const KickReverbSend = 58;
 
 /**
  * Half the pan distance between the overhead channels of a stereo piece. Negative: Big Rusty's
@@ -207,31 +221,31 @@ const HiHatClass = 1;
 const OverheadWidth = -250;
 
 const Keys: ReadonlyArray<DrumKey> = [
-    { key: 35, piece: 'kickopen', medium: 4, small: 1, pan: 0, gainDb: [-2, 0] },
-    { key: 36, piece: 'kick', medium: 4, small: 2, pan: 0, gainDb: [-1.4, 0] },
-    { key: 37, piece: 'sidestick', medium: 2, small: 1, pan: 0, gainDb: [-8.6, -10] },
-    { key: 38, piece: 'snare', medium: 4, small: 2, pan: 0, gainDb: [-5.8, -5] },
-    { key: 39, piece: 'clap', medium: 1, small: 1, pan: -93, gainDb: [-3.3, -1.7] },
-    { key: 40, piece: 'rimshot', medium: 3, small: 1, pan: 0, gainDb: [-5.4, -3.5] },
-    { key: 41, piece: 'tom22', medium: 3, small: 1, pan: -300, gainDb: [-7.2, -4.5] },
-    { key: 42, piece: 'hhclosed', medium: 4, small: 1, pan: 176, gainDb: [-13.9, -9.8], exclusiveClass: HiHatClass },
-    { key: 43, piece: 'tom18', medium: 3, small: 1, pan: -200, gainDb: [-10.8, -10.4] },
+    { key: 35, piece: 'kickopen', medium: 4, small: 1, pan: 0, gainDb: [-2.5, 0], reverbSend: KickReverbSend },
+    { key: 36, piece: 'kick', medium: 4, small: 2, pan: 0, gainDb: [-2.1, -0.2], reverbSend: KickReverbSend },
+    { key: 37, piece: 'sidestick', medium: 2, small: 1, pan: 0, gainDb: [-8, -9.2] },
+    { key: 38, piece: 'snare', medium: 4, small: 2, pan: 0, gainDb: [-2, -1.1] },
+    { key: 39, piece: 'clap', medium: 1, small: 1, pan: -93, gainDb: [-3.2, -1.7] },
+    { key: 40, piece: 'rimshot', medium: 3, small: 1, pan: 0, gainDb: [-1, 0] },
+    { key: 41, piece: 'tom22', medium: 3, small: 1, pan: -300, gainDb: [-7.1, -4] },
+    { key: 42, piece: 'hhclosed', medium: 4, small: 1, pan: 176, gainDb: [-13.8, -9.8], exclusiveClass: HiHatClass },
+    { key: 43, piece: 'tom18', medium: 3, small: 1, pan: -200, gainDb: [-9.4, -9] },
     { key: 44, piece: 'hhpedal', medium: 4, small: 1, pan: 176, gainDb: [-27.8, -16.6], exclusiveClass: HiHatClass },
-    { key: 45, piece: 'tom15', medium: 3, small: 1, pan: -70, gainDb: [-10.1, -7.6], coarseTune: -2 },
+    { key: 45, piece: 'tom15', medium: 3, small: 1, pan: -70, gainDb: [-9.6, -7.3], coarseTune: -2 },
     { key: 46, piece: 'hhopen', medium: 4, small: 1, pan: 176, gainDb: [-14.5, -13.6], exclusiveClass: HiHatClass },
-    { key: 47, piece: 'tom15', medium: 3, small: 1, pan: 70, gainDb: [-8.7, -6.6] },
-    { key: 48, piece: 'tom14', medium: 3, small: 1, pan: 200, gainDb: [-5.9, -4.1] },
-    { key: 49, piece: 'crash', medium: 3, small: 1, pan: 210, gainDb: [-4.4, -1.5] },
-    { key: 50, piece: 'tom14', medium: 3, small: 1, pan: 300, gainDb: [-8.2, -6.1], coarseTune: 3 },
-    { key: 51, piece: 'ride', medium: 3, small: 1, pan: -206, gainDb: [-20.6, -15.9] },
+    { key: 47, piece: 'tom15', medium: 3, small: 1, pan: 70, gainDb: [-8.1, -5.9] },
+    { key: 48, piece: 'tom14', medium: 3, small: 1, pan: 200, gainDb: [-5.3, -3.4] },
+    { key: 49, piece: 'crash', medium: 3, small: 1, pan: 210, gainDb: [-4.4, -1.6] },
+    { key: 50, piece: 'tom14', medium: 3, small: 1, pan: 300, gainDb: [-7.4, -5], coarseTune: 3 },
+    { key: 51, piece: 'ride', medium: 3, small: 1, pan: -206, gainDb: [-20.9, -16.5] },
     { key: 52, piece: 'china', medium: 3, small: 1, pan: -196, gainDb: [-11.5, -6.4] },
-    { key: 53, piece: 'ridebell', medium: 3, small: 1, pan: -206, gainDb: [-11.6, -10.3] },
+    { key: 53, piece: 'ridebell', medium: 3, small: 1, pan: -206, gainDb: [-11.6, -10.6] },
     { key: 54, piece: 'tambourine', medium: 2, small: 1, pan: 98, gainDb: [-12, -6.2] },
-    { key: 55, piece: 'crash', medium: 3, small: 1, pan: -104, gainDb: [-8, -5.5], coarseTune: 7, chokeSeconds: 2.5 },
-    { key: 56, piece: 'cowbell', medium: 2, small: 1, pan: 176, gainDb: [-13, -11.3] },
-    { key: 57, piece: 'crashsizzle', medium: 3, small: 1, pan: -200, gainDb: [-14, -7.4] },
+    { key: 55, piece: 'crash', medium: 3, small: 1, pan: -104, gainDb: [-8.1, -5.5], coarseTune: 7, chokeSeconds: 2.5 },
+    { key: 56, piece: 'cowbell', medium: 2, small: 1, pan: 176, gainDb: [-14.5, -12.7] },
+    { key: 57, piece: 'crashsizzle', medium: 3, small: 1, pan: -200, gainDb: [-14.1, -7.4] },
     { key: 58, piece: 'vibraslap', medium: 1, small: 1, pan: -343, gainDb: [-10.8, -8.9] },
-    { key: 59, piece: 'ridesizzle', medium: 3, small: 1, pan: -186, gainDb: [-25.8, -18.5] }
+    { key: 59, piece: 'ridesizzle', medium: 3, small: 1, pan: -186, gainDb: [-26.5, -19.5] }
 ];
 
 /** Source take of a zone: the layer that holds three quarters into the zone's velocity range. */
@@ -261,12 +275,13 @@ function sampleFor(piece: Piece, vl: number, output: OutputName): string {
         masters.push({
             file,
             from: main.from,
-            mix: rest.map(m => ({ from: m.from, gainDb: m.gainDb - main.gainDb })),
+            mix: rest.map(m => ({ from: m.from, gainDb: m.gainDb - main.gainDb, alignGroup: piece.id })),
             mono: piece.stereo !== true,
             length: Math.round(piece.keptSeconds * MasterRate),
             fadeOutFrames: Math.round(piece.fadeSeconds * MasterRate),
             gainDb: main.gainDb,
             normalize: { group: piece.id, peakDb: -1 },
+            limitDb: piece.limitDb,
             analysis: { onsetDb: -50, preRoll: 32 }
         });
         sample = {
@@ -317,6 +332,10 @@ function zonesFor(output: OutputName): Array<InstrumentZoneSpec> {
                 keyRange: [k.key, k.key],
                 velRange: vel,
                 generators,
+                modulators:
+                    k.reverbSend === undefined
+                        ? undefined
+                        : overrideDefaultModulator(DefaultModulator.ReverbSend, k.reverbSend),
                 stereoWidth: piece.stereo ? OverheadWidth : undefined,
                 sample: sampleFor(piece, sourceLayer(vel, piece.layers), output)
             });
@@ -325,9 +344,9 @@ function zonesFor(output: OutputName): Array<InstrumentZoneSpec> {
     return zones;
 }
 
-/** Reverb send as GeneralUser GS sets it for its drums; no chorus on drums. */
+/** No chorus on drums. */
 const sends = [
-    ...overrideDefaultModulator(DefaultModulator.ReverbSend, 300),
+    ...overrideDefaultModulator(DefaultModulator.ReverbSend, KitReverbSend),
     ...cancelDefaultModulator(DefaultModulator.ChorusSend)
 ];
 
