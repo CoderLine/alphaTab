@@ -27,6 +27,8 @@ The core job of the language server is to listen for [document changes](https://
 
 The server implements [Pull Diagnostics](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_pullDiagnostics). It does not [Publish Diagnostics](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_publishDiagnostics).
 
+Every diagnostic carries its code, such as `AT001`, and links it to the code's entry on the [troubleshooting page](./troubleshooting) through `codeDescription`. Editors show the code as a link to that entry.
+
 <img src="/img/alphatex/lsp/diagnostics.png" />
 
 ## Code Completions

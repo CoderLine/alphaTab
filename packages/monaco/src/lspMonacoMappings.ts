@@ -47,11 +47,21 @@ export function lspToMonacoMarker(diagnostic: Diagnostic): monaco.editor.IMarker
         severity: lspToMonacoSeverity(diagnostic.severity),
         message: typeof diagnostic.message === 'string' ? diagnostic.message : diagnostic.message.value,
         ...lspToMonacoRange(diagnostic.range),
-        code: diagnostic.code?.toString(),
+        code: lspToMonacoDiagnosticCode(diagnostic),
         tags: diagnostic.tags,
         source: diagnostic.source,
         relatedInformation: diagnostic.relatedInformation?.map(lspToMonacoRelatedInformation)
     };
+}
+
+export function lspToMonacoDiagnosticCode(diagnostic: Diagnostic): monaco.editor.IMarkerData['code'] {
+    if (diagnostic.code === undefined) {
+        return undefined;
+    }
+    const value = diagnostic.code.toString();
+    return diagnostic.codeDescription
+        ? { value, target: monaco.Uri.parse(diagnostic.codeDescription.href) }
+        : value;
 }
 
 export function lspToMonacoRange(range: Range): monaco.Range {
