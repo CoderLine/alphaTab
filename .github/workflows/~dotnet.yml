@@ -72,7 +72,15 @@ jobs:
           path: |
             ${{ env.CSHARP_SRC }}/AlphaTab/bin/Release/*.nupkg
             ${{ env.CSHARP_SRC }}/AlphaTab/bin/Release/*.snupkg
-            ${{ env.CSHARP_SRC }}/AlphaTab.SoundFont/bin/Release/*.nupkg
+          if-no-files-found: error
+          retention-days: 1
+      # an artifact of its own: one with several folders keeps them as subfolders, and the publish job reads the
+      # merged artifacts as one flat folder
+      - if: inputs.pack
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages-soundfont
+          path: ${{ env.CSHARP_SRC }}/AlphaTab.SoundFont/bin/Release/*.nupkg
           if-no-files-found: error
           retention-days: 1
       - uses: actions/upload-artifact@v7
