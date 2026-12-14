@@ -31,7 +31,8 @@ export interface ITimelineClockInput {
 
     /**
      * The timeline moved itself to `tick`, at `syncTimeMs` in media time (a seek of the user, a
-     * loop restart, a range start); the input follows it.
+     * loop restart, a range start, new sync points while not following a playing media); the input
+     * follows it.
      */
     seek(tick: number, syncTimeMs: number): void;
 

@@ -2427,6 +2427,11 @@ export class AlphaTabApiBase<TSettings> {
      * Triggers an update of the sync points for the current score after modification within the data model
      * @remarks
      * The player gets the sync points in every player mode; with {@link useSyncPoints} set to `false` it gets none.
+     *
+     * While a backing track or external media plays, the media keeps its time and the position moves to the tick
+     * the media time has on the new sync points. Otherwise, also while the synthesizer plays without a media, the
+     * position stays and the media is sent to the new media time of the position. {@link useSyncPoints} follows the
+     * same rule.
      * @category Methods - Player
      * @since 1.6.0
      */

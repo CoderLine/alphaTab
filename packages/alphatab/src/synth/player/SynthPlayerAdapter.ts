@@ -860,14 +860,12 @@ export class SynthPlayerAdapter implements IAlphaSynth {
 
     /**
      * Sets the time axis of every mode: the media's times are read on it and the synthesizer
-     * renders along it. An empty list plays at the score tempo.
+     * renders along it. An empty list plays at the score tempo. While an enabled media plays, it
+     * keeps its time and the position moves to the tick of that time on the new axis; otherwise
+     * the tick stays and the media is sent to its new media time.
      */
     public updateSyncPoints(syncPoints: BackingTrackSyncPoint[]): void {
         this._player.updateSyncPoints(SynthMidiConverter.convertSyncPoints(syncPoints));
-        if (this._backingTrackOutput) {
-            // the media is sent to the media time of the position on the new axis
-            this._player.seek(this._player.tickPosition);
-        }
     }
 
     // ---- mixer ------------------------------------------------------------

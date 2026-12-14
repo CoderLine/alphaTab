@@ -582,6 +582,9 @@ export interface IAlphaSynth {
 
     /**
      * Updates the points used to synchronize the backing track with the synthesized audio for correct cursor placement.
+     * @remarks
+     * While an enabled media plays, it keeps its time and the position moves to the tick of that time on the new
+     * sync points. Otherwise the position stays and the media is sent to its new media time.
      * @param syncPoints
      */
     updateSyncPoints(syncPoints: BackingTrackSyncPoint[]): void;
