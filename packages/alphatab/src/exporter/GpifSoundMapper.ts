@@ -278,6 +278,159 @@ export class GpifSoundMapper {
         [127, new GpifMidiProgramInfo(GpifIconIds.Fx, 'Timpani')]
     ]);
 
+    /**
+     * The path Guitar Pro 8 gives a pitched sound when the file names no path it knows, indexed by MIDI program.
+     */
+    private static readonly _soundPaths: string[] = [
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Electric Piano',
+        'Orchestra/Keyboard/Electric Piano',
+        'Orchestra/Keyboard/Clavinet',
+        'Orchestra/Keyboard/Clavinet',
+        'Orchestra/Other/Celesta',
+        'Orchestra/Other/Celesta',
+        'Orchestra/Other/Vibraphone',
+        'Orchestra/Other/Vibraphone',
+        'Orchestra/Other/Xylophone',
+        'Orchestra/Other/Xylophone',
+        'Orchestra/Other/Vibraphone',
+        'Stringed/Other Stringed Instruments/Banjo',
+        'Orchestra/Keyboard/Organ',
+        'Orchestra/Keyboard/Organ',
+        'Orchestra/Keyboard/Organ',
+        'Orchestra/Keyboard/Organ',
+        'Orchestra/Winds/Other Winds',
+        'Stringed/Acoustic Guitars/Steel Guitar',
+        'Orchestra/Winds/Harmonica',
+        'Stringed/Acoustic Guitars/Steel Guitar',
+        'Stringed/Acoustic Guitars/Nylon Guitar',
+        'Stringed/Acoustic Guitars/Steel Guitar',
+        'Stringed/Electric Guitars/Jazz Guitar',
+        'Stringed/Electric Guitars/Clean Guitar',
+        'Stringed/Electric Guitars/Clean Guitar',
+        'Stringed/Electric Guitars/Overdrive Guitar',
+        'Stringed/Electric Guitars/Distortion Guitar',
+        'Stringed/Electric Guitars/Distortion Guitar',
+        'Stringed/Basses/Acoustic Bass',
+        'Stringed/Basses/Clean Bass',
+        'Stringed/Basses/Clean Bass',
+        'Stringed/Basses/Fretless Bass',
+        'Stringed/Basses/Slap Bass',
+        'Stringed/Basses/Slap Bass',
+        'Stringed/Basses/Synth Bass',
+        'Orchestra/Synth/Bass',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Viola',
+        'Orchestra/Strings/Cello',
+        'Orchestra/Strings/Contrabass',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Harp',
+        'Orchestra/Other/Timpani',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Other/Singer',
+        'Orchestra/Other/Singer',
+        'Orchestra/Other/Singer',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Winds/Trumpet',
+        'Orchestra/Winds/Trombone',
+        'Orchestra/Winds/Tuba',
+        'Orchestra/Winds/Trumpet',
+        'Orchestra/Winds/Other Winds',
+        'Orchestra/Winds/Other Winds',
+        'Orchestra/Synth/Brass',
+        'Orchestra/Synth/Brass',
+        'Orchestra/Winds/Saxophone',
+        'Orchestra/Winds/Saxophone',
+        'Orchestra/Winds/Saxophone',
+        'Orchestra/Winds/Saxophone',
+        'Orchestra/Winds/Other Winds',
+        'Orchestra/Winds/Other Winds',
+        'Orchestra/Winds/Bassoon',
+        'Orchestra/Winds/Clarinet',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Winds/Flute',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Pad',
+        'Orchestra/Synth/Sequencer',
+        'Orchestra/Other/Celesta',
+        'Orchestra/Synth/Sequencer',
+        'Orchestra/Synth/Sequencer',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Lead',
+        'Orchestra/Synth/Brass',
+        'Stringed/Electric Guitars/Clean Guitar',
+        'Stringed/Other Stringed Instruments/Banjo',
+        'Stringed/Other Stringed Instruments/Ukulele',
+        'Stringed/Other Stringed Instruments/Banjo',
+        'Orchestra/Other/Xylophone',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Strings/Violin',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Drums/Drums/Drumkit',
+        'Stringed/Acoustic Guitars/Steel Guitar',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Drums/Idiophone Percussion/Maracas',
+        'Orchestra/Keyboard/Acoustic Piano',
+        'Drums/Idiophone Percussion/Hand Clap',
+        'Drums/Idiophone Percussion/Maracas'
+    ];
+
+    private static readonly _drumKitSoundPath = 'Drums/Drums/Drumkit';
+
+    /**
+     * The RSE patch of the Guitar Pro drum kits.
+     */
+    public static readonly drumKitSoundbankPatch = 'Drumkit-Master';
+
+    /**
+     * The path of the Guitar Pro sound of a track for a MIDI program.
+     */
+    public static getSoundPath(track: Track, program: number): string {
+        if (track.isPercussion) {
+            return GpifSoundMapper._drumKitSoundPath;
+        }
+        return program >= 0 && program < GpifSoundMapper._soundPaths.length
+            ? GpifSoundMapper._soundPaths[program]
+            : GpifSoundMapper._soundPaths[0];
+    }
+
     // To update the following generated code, use the GpExporterTest.sound-mapper unit test
     // which will generate the new code to copy for here.
     // We could also use an NPM script for that but for now this is enough.

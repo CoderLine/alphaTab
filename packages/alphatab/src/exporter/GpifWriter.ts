@@ -1,5 +1,6 @@
 import { GpifSoundMapper } from '@coderline/alphatab/exporter/GpifSoundMapper';
 import { VersionInfo } from '@coderline/alphatab/generated/VersionInfo';
+import { GpifParser } from '@coderline/alphatab/importer/GpifParser';
 import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { Logger } from '@coderline/alphatab/Logger';
 import { GeneralMidi } from '@coderline/alphatab/midi/GeneralMidi';
@@ -124,7 +125,7 @@ class GpifSoundList {
         sound.program = program;
         sound.bank = bank;
         sound.label = this._track.isPercussion ? 'Drumkit' : GeneralMidi.getName(program);
-        sound.path = `Midi/${program}`;
+        sound.path = GpifSoundMapper.getSoundPath(this._track, program);
         const count = this._labelCount.has(sound.label) ? this._labelCount.get(sound.label)! : 0;
         sound.name = count === 0 ? sound.label : `${sound.label}(${count})`;
         this._labelCount.set(sound.label, count + 1);
@@ -133,13 +134,18 @@ class GpifSoundList {
         const soundNode = this._soundsNode.addElement('Sound');
         soundNode.addElement('Name').setCData(sound.name);
         soundNode.addElement('Label').setCData(sound.label);
-        soundNode.addElement('Path').setCData(sound.path);
-        soundNode.addElement('Role').setCData(sound.role);
+        // Guitar Pro reads the path and role only from text, the names and the automation value only from CDATA
+        soundNode.addElement('Path').innerText = sound.path;
+        soundNode.addElement('Role').innerText = sound.role;
         const midi = soundNode.addElement('MIDI');
         const lsbMsb = GeneralMidi.bankToLsbMsb(bank);
         midi.addElement('LSB').innerText = lsbMsb[0].toString();
         midi.addElement('MSB').innerText = lsbMsb[1].toString();
         midi.addElement('Program').innerText = program.toString();
+        if (this._track.isPercussion) {
+            // without an RSE patch Guitar Pro takes the path of the program, a piano for program 0
+            soundNode.addElement('RSE').addElement('SoundbankPatch').innerText = GpifSoundMapper.drumKitSoundbankPatch;
+        }
         return sound;
     }
 }
@@ -1348,7 +1354,7 @@ export class GpifWriter {
                             ) {
                                 continue;
                             }
-                            const position = beat.playbackStart / MidiUtils.QuarterTime;
+                            const position = GpifWriter._soundChangePosition(beat);
                             const key = `${bar.index}:${position}`;
                             let change: GpifWriterSoundChange;
                             if (changesByPosition.has(key)) {
@@ -1370,6 +1376,28 @@ export class GpifWriter {
         }
         changes.sort((a, b) => (a.barIndex !== b.barIndex ? a.barIndex - b.barIndex : a.position - b.position));
         return changes;
+    }
+
+    /**
+     * The position of a sound change on a beat in quarter notes from the bar start, for a grace note before a beat
+     * the one Guitar Pro gives it.
+     */
+    private static _soundChangePosition(beat: Beat): number {
+        const group = beat.graceGroup;
+        if (beat.graceType === GraceType.BeforeBeat && group && group.isComplete) {
+            const main = group.beats[group.beats.length - 1].nextBeat;
+            if (main && main.voice === beat.voice) {
+                const position = GpifParser.graceSoundChangePosition(
+                    main.playbackStart / MidiUtils.QuarterTime,
+                    beat.graceIndex,
+                    group.beats.length
+                );
+                if (position >= 0) {
+                    return position;
+                }
+            }
+        }
+        return beat.playbackStart / MidiUtils.QuarterTime;
     }
 
     private _writeMidiConnectionNode(trackNode: XmlNode, track: Track) {

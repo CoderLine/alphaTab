@@ -138,6 +138,13 @@ export class GpifParser {
     // Downsampling a 44100hz ogg to 8000hz and using it in as audio track resulted in the same frame offset when placing sync points.
     private static readonly _sampleRate = 44100;
 
+    /**
+     * The ticks per quarter note of the Guitar Pro timeline, and the ticks the grace notes before a beat share
+     * in it right before their beat.
+     */
+    private static readonly _ticksPerQuarter = 480;
+    private static readonly _graceGroupTicks = 15;
+
     public score!: Score;
     private _backingTrackAssetId: string | undefined;
 
@@ -839,8 +846,9 @@ export class GpifParser {
 
     /**
      * The beat that plays a sound change at the given tick of a bar: the first beat played at or after it,
-     * on any staff and voice of the track. A position just before a beat with grace notes before the beat
-     * belongs to the nearest of these grace notes.
+     * on any staff and voice of the track. A position before a beat with grace notes before the beat belongs to
+     * the last of these grace notes whose position (see {@link graceSoundChangePosition}) is at or before it, else
+     * to the first one.
      */
     private static _soundChangeBeat(track: Track, barIndex: number, tick: number): Beat | null {
         if (track.staves.length === 0 || barIndex >= track.staves[0].bars.length) {
@@ -876,18 +884,35 @@ export class GpifParser {
             return bar.voices.length > 0 && bar.voices[0].beats.length > 0 ? bar.voices[0].beats[0] : null;
         }
 
-        if (atOrAfter.playbackStart > tick && atOrAfter.graceGroup) {
-            let nearest: Beat | null = null;
-            for (const grace of atOrAfter.graceGroup.beats) {
-                if (!nearest || Math.abs(grace.playbackStart - tick) < Math.abs(nearest.playbackStart - tick)) {
-                    nearest = grace;
+        if (atOrAfter.playbackStart > tick && atOrAfter.graceGroup && atOrAfter.graceGroup.beats.length > 0) {
+            const graces = atOrAfter.graceGroup.beats;
+            const beatPosition = atOrAfter.playbackStart / MidiUtils.QuarterTime;
+            // Guitar Pro writes positions with 6 significant digits, whole ticks compare them exactly
+            const ticks = Math.round((tick / MidiUtils.QuarterTime) * GpifParser._ticksPerQuarter);
+            let grace = graces[0];
+            for (let i = 1; i < graces.length; i++) {
+                const graceTicks = Math.round(
+                    GpifParser.graceSoundChangePosition(beatPosition, i, graces.length) * GpifParser._ticksPerQuarter
+                );
+                if (graceTicks <= ticks) {
+                    grace = graces[i];
                 }
             }
-            if (nearest) {
-                return nearest;
-            }
+            return grace;
         }
         return atOrAfter;
+    }
+
+    /**
+     * The position Guitar Pro gives a sound change on a grace note before a beat, in quarter notes from the bar
+     * start: the grace notes of a group share the 15 ticks (of 480 per quarter) before their beat evenly.
+     * @param beatPosition The position of the beat the grace notes are played before.
+     * @param graceIndex The index of the grace note in its group.
+     * @param graceCount The number of grace notes in the group.
+     */
+    public static graceSoundChangePosition(beatPosition: number, graceIndex: number, graceCount: number): number {
+        const offset = Math.floor((graceIndex * GpifParser._graceGroupTicks) / graceCount) - GpifParser._graceGroupTicks;
+        return beatPosition + offset / GpifParser._ticksPerQuarter;
     }
 
     private _parseNotationPatch(track: Track, node: XmlNode) {

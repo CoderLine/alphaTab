@@ -380,9 +380,8 @@ describe('Gp7ExporterTest', () => {
         });
 
         it('positions-in-bar', async () => {
-            const score = (await loadScore('guitarpro8/sound-change-positions.gp'))!;
-            // the grace note before the beat plays at its own position in alphaTab, Guitar Pro writes 0.96875
-            expect(soundChanges(readGpif(exportGp7(score)), 0)).toEqual([
+            // a change on a grace note before the beat sits 1/32 quarter before the beat
+            await expectSameSoundChanges('guitarpro8/sound-change-positions.gp', [
                 [0, 0, 25, 0],
                 [1, 2, 0, 0],
                 [2, 2, 25, 0],
@@ -390,8 +389,28 @@ describe('Gp7ExporterTest', () => {
                 [4, 1.5, 25, 0],
                 [5, 0.5, 0, 0],
                 [6, 1, 25, 0],
-                [7, 0.875, 0, 0]
+                [7, 0.96875, 0, 0]
             ]);
+        });
+
+        it('positions-in-grace-groups', async () => {
+            // the grace notes of a group share the 15 ticks (of 480 per quarter) before their beat
+            const inTicks = (changes: number[][]): number[][] => {
+                const result: number[][] = [];
+                for (const c of changes) {
+                    result.push([c[0], Math.round(c[1] * 480), c[2], c[3]]);
+                }
+                return result;
+            };
+            const expected = [
+                [0, 0, 25, 0],
+                [0, 465, 0, 0],
+                [1, 472, 25, 0],
+                [2, 470, 0, 0]
+            ];
+            expect(inTicks(soundChanges(await gpifOfFile('guitarpro8/sound-grace-group.gp'), 0))).toEqual(expected);
+            const score = (await loadScore('guitarpro8/sound-grace-group.gp'))!;
+            expect(inTicks(soundChanges(readGpif(exportGp7(score)), 0))).toEqual(expected);
         });
 
         it('gp5-first-beat-instrument', async () => {
@@ -484,6 +503,39 @@ describe('Gp7ExporterTest', () => {
                 ]
             ]);
             expect(soundChanges(readGpif(exportGp7(reimported)), 0)).toEqual(expected);
+        });
+
+        it('sound-xml-as-guitar-pro-reads-it', () => {
+            // checked with Guitar Pro 8.1.5: it reads names and automation values only from CDATA, path and role
+            // only from text, and replaces a path it does not know by the path of the program, without an RSE
+            // patch also on drum tracks
+            const score = ScoreLoader.loadAlphaTex(`
+                \\track { instrument distortionguitar }
+                c4.4 c4 c4 {instrument acousticguitarnylon} c4
+                \\track { instrument percussion }
+                \\instrument percussion
+                \\articulation defaults
+                SnareHit.4 SnareHit SnareHit SnareHit
+            `);
+            const tracks = readGpif(exportGp7(score)).firstElement!.findChildElement('Tracks')!.childElements();
+            const sound = (track: number, index: number) =>
+                tracks[track].findChildElement('Sounds')!.childElements()[index];
+            const guitar = sound(0, 0);
+            expect(guitar.findChildElement('Name')!.isCData).toBe(true);
+            expect(guitar.findChildElement('Label')!.isCData).toBe(true);
+            expect(guitar.findChildElement('Path')!.isCData).toBe(false);
+            expect(guitar.findChildElement('Role')!.isCData).toBe(false);
+            expect(guitar.findChildElement('Path')!.innerText).toBe('Stringed/Electric Guitars/Distortion Guitar');
+            expect(sound(0, 1).findChildElement('Path')!.innerText).toBe('Stringed/Acoustic Guitars/Nylon Guitar');
+            for (const automation of tracks[0].findChildElement('Automations')!.childElements()) {
+                expect(automation.findChildElement('Value')!.isCData).toBe(true);
+            }
+
+            const drums = sound(1, 0);
+            expect(drums.findChildElement('Path')!.innerText).toBe('Drums/Drums/Drumkit');
+            expect(drums.findChildElement('RSE')!.findChildElement('SoundbankPatch')!.innerText).toBe(
+                'Drumkit-Master'
+            );
         });
 
         it('alphatex-change-on-another-staff', () => {
@@ -1244,9 +1296,7 @@ describe('Gp7ExporterTest', () => {
         for (let i = 0; i < expected.tracks.length; i++) {
             const expectedTuning = expected.tracks[i].staves[0].stringTuning;
             const actualTuning = actual.tracks[i].staves[0].stringTuning;
-            expect(actualTuning.pitches.map(p => p.toString())).toEqual(
-                expectedTuning.pitches.map(p => p.toString())
-            );
+            expect(actualTuning.pitches.map(p => p.toString())).toEqual(expectedTuning.pitches.map(p => p.toString()));
         }
     });
 

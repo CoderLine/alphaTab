@@ -515,6 +515,26 @@ describe('Gp8ImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[7].voices[0].beats[1].graceType).toBe(GraceType.BeforeBeat);
     });
 
+    it('sound-grace-group', async () => {
+        // the grace notes of a group share the 15 ticks (of 480 per quarter) before their beat
+        const score = (await prepareImporterWithFile('guitarpro8/sound-grace-group.gp')).readScore();
+        const changes: number[][] = [];
+        for (const bar of score.tracks[0].staves[0].bars) {
+            for (const beat of bar.voices[0].beats) {
+                const instrument = beat.getAutomation(AutomationType.Instrument);
+                if (instrument) {
+                    expect(beat.graceType).toBe(GraceType.BeforeBeat);
+                    changes.push([bar.index, beat.index, instrument.value]);
+                }
+            }
+        }
+        expect(changes).toEqual([
+            [0, 1, 0],
+            [1, 2, 25],
+            [2, 2, 0]
+        ]);
+    });
+
     it('sound-bank-change-in-bar', async () => {
         const score = (await prepareImporterWithFile('guitarpro8/sound-bank-change-in-bar.gp')).readScore();
         const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[1];
