@@ -27,7 +27,7 @@ A channel-strip mixer — one row per track, each with a volume fader, a Solo an
 
 Each call takes effect immediately, even during playback. Passing an empty array is a no-op.
 
-The values stay when alphaTab loads the MIDI or the SoundFont of the same score again, for example after [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) or a setting change that regenerates the MIDI. A new score starts with the notated mix: volume factor `1`, no solo, no mute and no extra transposition. alphaTab resets them before [`scoreLoaded`](/docs/reference/api/scoreloaded) fires, so values you set in `scoreLoaded`, as in the example below, apply to the new score.
+The values stay when alphaTab loads the MIDI or the SoundFont of the same score again, for example after [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) or a setting change that regenerates the MIDI. A new score starts with the notated mix: volume factor `1`, no solo, no mute and no extra transposition. alphaTab resets them before [`scoreLoaded`](/docs/reference/api/scoreloaded) fires, so values you set in `scoreLoaded`, as in the example below, apply to the new score. alphaTab cannot tell how a new score relates to the previous one, for example whether tracks were reordered, added or reconfigured, so carrying mixer settings over is up to your app: keep them per track and apply them again in `scoreLoaded`.
 
 ## When to reach for each
 
