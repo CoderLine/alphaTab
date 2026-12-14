@@ -301,6 +301,111 @@ describe('Gp7ExporterTest', () => {
         expect(actual.tracks[0].staves[0].bars[0].voices[0].beats[3].notes[0].percussionArticulation).toBe(1);
     });
 
+    describe('sounds', () => {
+        /**
+         * The sound automations of a track as [bar, position, program, bank], resolved through its sounds.
+         */
+        function soundChanges(gpif: XmlDocument, trackIndex: number): number[][] {
+            const track = gpif.firstElement!.findChildElement('Tracks')!.childElements()[trackIndex];
+            const sounds = new Map<string, number[]>();
+            for (const sound of track.findChildElement('Sounds')!.childElements()) {
+                const midi = sound.findChildElement('MIDI')!;
+                const key = `${sound.findChildElement('Path')!.innerText};${sound.findChildElement('Name')!.innerText};${sound.findChildElement('Role')!.innerText}`;
+                sounds.set(key, [
+                    Number.parseInt(midi.findChildElement('Program')!.innerText, 10),
+                    Number.parseInt(midi.findChildElement('MSB')!.innerText, 10) * 128 +
+                        Number.parseInt(midi.findChildElement('LSB')!.innerText, 10)
+                ]);
+            }
+            const changes: number[][] = [];
+            for (const automation of track.findChildElement('Automations')!.childElements()) {
+                if (automation.findChildElement('Type')!.innerText !== 'Sound') {
+                    continue;
+                }
+                const sound = sounds.get(automation.findChildElement('Value')!.innerText)!;
+                changes.push([
+                    Number.parseInt(automation.findChildElement('Bar')!.innerText, 10),
+                    Number.parseFloat(automation.findChildElement('Position')!.innerText),
+                    sound[0],
+                    sound[1]
+                ]);
+            }
+            return changes;
+        }
+
+        function firstSoundProgram(gpif: XmlDocument, trackIndex: number): number {
+            const track = gpif.firstElement!.findChildElement('Tracks')!.childElements()[trackIndex];
+            const sound = track.findChildElement('Sounds')!.childElements()[0];
+            return Number.parseInt(sound.findChildElement('MIDI')!.findChildElement('Program')!.innerText, 10);
+        }
+
+        async function gpifOfFile(name: string): Promise<XmlDocument> {
+            const doc = new XmlDocument();
+            doc.parse(GpImporterTestHelper.extractGpif(await TestPlatform.loadFile(`test-data/${name}`)));
+            return doc;
+        }
+
+        async function expectSameSoundChanges(name: string, expected: number[][]): Promise<void> {
+            expect(soundChanges(await gpifOfFile(name), 0)).toEqual(expected);
+            const score = (await loadScore(name))!;
+            const exported = readGpif(exportGp7(score));
+            expect(soundChanges(exported, 0)).toEqual(expected);
+            // the first sound is the starting sound
+            expect(firstSoundProgram(exported, 0)).toBe(expected[0][2]);
+            const reimported = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            expect(soundChanges(readGpif(exportGp7(reimported)), 0)).toEqual(expected);
+        }
+
+        it('starting-sound-not-first', async () => {
+            await expectSameSoundChanges('guitarpro8/sound-start-not-first.gp', [
+                [0, 0, 25, 0],
+                [2, 0, 30, 0]
+            ]);
+        });
+
+        it('bank-change-in-bar', async () => {
+            await expectSameSoundChanges('guitarpro8/sound-bank-change-in-bar.gp', [
+                [0, 0, 25, 0],
+                [0, 1, 25, 256]
+            ]);
+            const exported = readGpif(exportGp7((await loadScore('guitarpro8/sound-bank-change-in-bar.gp'))!));
+            const names = exported
+                .firstElement!.findChildElement('Tracks')!
+                .childElements()[0]
+                .findChildElement('Sounds')!
+                .childElements()
+                .map(sound => sound.findChildElement('Name')!.innerText);
+            expect(names).toEqual(['acousticguitarsteel', 'acousticguitarsteel(1)']);
+        });
+
+        it('positions-in-bar', async () => {
+            const score = (await loadScore('guitarpro8/sound-change-positions.gp'))!;
+            // the grace note before the beat plays at its own position in alphaTab, Guitar Pro writes 0.96875
+            expect(soundChanges(readGpif(exportGp7(score)), 0)).toEqual([
+                [0, 0, 25, 0],
+                [1, 2, 0, 0],
+                [2, 2, 25, 0],
+                [3, 1.5, 0, 0],
+                [4, 1.5, 25, 0],
+                [5, 0.5, 0, 0],
+                [6, 1, 25, 0],
+                [7, 0.875, 0, 0]
+            ]);
+        });
+
+        it('alphatex-change-on-another-staff', () => {
+            const score = ScoreLoader.loadAlphaTex(`
+                \\track { instrument acousticguitarsteel }
+                \\staff c4.1 | c4.1
+                \\staff c4.2 c4 {instrument distortionguitar} | c4.1
+            `);
+            expect(soundChanges(readGpif(exportGp7(score)), 0)).toEqual([
+                [0, 0, 25, 0],
+                [0, 2, 30, 0]
+            ]);
+        });
+    });
+
     it('gp7-lyrics-null', async () => {
         await testRoundTripEqual('guitarpro7/lyrics-null.gp', null);
     });

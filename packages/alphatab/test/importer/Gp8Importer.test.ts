@@ -6,6 +6,7 @@ import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { Direction } from '@coderline/alphatab/model/Direction';
 import { Duration } from '@coderline/alphatab/model/Duration';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import {
     BarNumberDisplay,
     BracketExtendMode,
@@ -476,6 +477,47 @@ describe('Gp8ImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].getAutomation(AutomationType.Bank)?.value).toBe(
             256
         );
+    });
+
+    it('sound-start-not-first', async () => {
+        // the automation at the start of bar 1 names the starting sound, here the second of the list
+        const score = (await prepareImporterWithFile('guitarpro8/sound-start-not-first.gp')).readScore();
+        expect(score.tracks[0].playbackInfo.program).toBe(25);
+        expect(
+            score.tracks[0].staves[0].bars[2].voices[0].beats[0].getAutomation(AutomationType.Instrument)?.value
+        ).toBe(30);
+    });
+
+    it('sound-change-positions', async () => {
+        // positions are quarter notes from the bar start; a change on a grace note sits just before its beat
+        const score = (await prepareImporterWithFile('guitarpro8/sound-change-positions.gp')).readScore();
+        const changes: number[][] = [];
+        for (const bar of score.tracks[0].staves[0].bars) {
+            for (const beat of bar.voices[0].beats) {
+                const instrument = beat.getAutomation(AutomationType.Instrument);
+                if (instrument) {
+                    changes.push([bar.index, beat.index, instrument.value]);
+                }
+            }
+        }
+        expect(changes).toEqual([
+            [0, 0, 25],
+            [1, 2, 0],
+            [2, 1, 25],
+            [3, 3, 0],
+            [4, 1, 25],
+            [5, 1, 0],
+            [6, 2, 25],
+            [7, 1, 0]
+        ]);
+        expect(score.tracks[0].staves[0].bars[7].voices[0].beats[1].graceType).toBe(GraceType.BeforeBeat);
+    });
+
+    it('sound-bank-change-in-bar', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/sound-bank-change-in-bar.gp')).readScore();
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[1];
+        expect(beat.getAutomation(AutomationType.Bank)?.value).toBe(256);
+        expect(beat.getAutomation(AutomationType.Instrument)?.value).toBe(25);
     });
 
     it('extend-bar-lines', async () => {

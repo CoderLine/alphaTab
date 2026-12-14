@@ -58,6 +58,93 @@ import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import { XmlNode, XmlNodeType } from '@coderline/alphatab/xml/XmlNode';
 
 /**
+ * An instrument or bank change of a track at a position, -1 for the part it does not change.
+ * @internal
+ */
+class GpifWriterSoundChange {
+    public barIndex: number;
+    /**
+     * The position in quarter notes from the start of the bar.
+     */
+    public position: number;
+    public program: number = -1;
+    public bank: number = -1;
+
+    public constructor(barIndex: number, position: number) {
+        this.barIndex = barIndex;
+        this.position = position;
+    }
+
+    /**
+     * The sound playing after this change of the given sound.
+     */
+    public soundAfter(sounds: GpifSoundList, current: GpifSoundEntry): GpifSoundEntry {
+        return sounds.get(
+            this.program >= 0 ? this.program : current.program,
+            this.bank >= 0 ? this.bank : current.bank
+        );
+    }
+}
+
+/**
+ * @internal
+ */
+class GpifSoundEntry {
+    public name: string = '';
+    public label: string = '';
+    public path: string = '';
+    public role: string = 'User';
+    public program: number = 0;
+    public bank: number = 0;
+}
+
+/**
+ * The `<Sounds>` of a track, one per program and bank, written as they are first used.
+ * Names are unique: a further sound with the label of an earlier one is named like Guitar Pro does, `label(1)`.
+ * @internal
+ */
+class GpifSoundList {
+    private readonly _track: Track;
+    private readonly _soundsNode: XmlNode;
+    private readonly _byKey: Map<string, GpifSoundEntry> = new Map<string, GpifSoundEntry>();
+    private readonly _labelCount: Map<string, number> = new Map<string, number>();
+
+    public constructor(track: Track, soundsNode: XmlNode) {
+        this._track = track;
+        this._soundsNode = soundsNode;
+    }
+
+    public get(program: number, bank: number): GpifSoundEntry {
+        const key = `${program};${bank}`;
+        if (this._byKey.has(key)) {
+            return this._byKey.get(key)!;
+        }
+
+        const sound = new GpifSoundEntry();
+        sound.program = program;
+        sound.bank = bank;
+        sound.label = this._track.isPercussion ? 'Drumkit' : GeneralMidi.getName(program);
+        sound.path = `Midi/${program}`;
+        const count = this._labelCount.has(sound.label) ? this._labelCount.get(sound.label)! : 0;
+        sound.name = count === 0 ? sound.label : `${sound.label}(${count})`;
+        this._labelCount.set(sound.label, count + 1);
+        this._byKey.set(key, sound);
+
+        const soundNode = this._soundsNode.addElement('Sound');
+        soundNode.addElement('Name').setCData(sound.name);
+        soundNode.addElement('Label').setCData(sound.label);
+        soundNode.addElement('Path').setCData(sound.path);
+        soundNode.addElement('Role').setCData(sound.role);
+        const midi = soundNode.addElement('MIDI');
+        const lsbMsb = GeneralMidi.bankToLsbMsb(bank);
+        midi.addElement('LSB').innerText = lsbMsb[0].toString();
+        midi.addElement('MSB').innerText = lsbMsb[1].toString();
+        midi.addElement('Program').innerText = program.toString();
+        return sound;
+    }
+}
+
+/**
  * This class can write a score.gpif XML from a given score model.
  * @internal
  */
@@ -1179,100 +1266,28 @@ export class GpifWriter {
         this._writeSoundsAndAutomations(trackNode, track);
     }
 
-    private _writeSoundAndAutomation(
-        soundsNode: XmlNode,
-        automationsNode: XmlNode,
-        name: string,
-        path: string,
-        role: string,
-        barIndex: number,
-        program: number,
-        bank: number,
-        ratioPosition: number = 0
-    ) {
-        const soundNode = soundsNode.addElement('Sound');
-        soundNode.addElement('Name').setCData(name);
-        soundNode.addElement('Label').setCData(name);
-        soundNode.addElement('Path').setCData(path);
-        soundNode.addElement('Role').setCData(role);
-
-        const midi = soundNode.addElement('MIDI');
-        const lsbMsb = GeneralMidi.bankToLsbMsb(bank);
-        midi.addElement('LSB').innerText = lsbMsb[0].toString();
-        midi.addElement('MSB').innerText = lsbMsb[1].toString();
-        midi.addElement('Program').innerText = program.toString();
-
-        const automationNode = automationsNode.addElement('Automation');
-        automationNode.addElement('Type').innerText = 'Sound';
-        automationNode.addElement('Linear').innerText = 'false';
-        automationNode.addElement('Bar').innerText = barIndex.toString();
-        automationNode.addElement('Position').innerText = ratioPosition.toString();
-        automationNode.addElement('Visible').innerText = 'true';
-        automationNode.addElement('Value').setCData(`${path};${name};${role}`);
-    }
-
     private _writeSoundsAndAutomations(trackNode: XmlNode, track: Track) {
         const soundsNode = trackNode.addElement('Sounds');
         const automationsNode = trackNode.addElement('Automations');
 
         if (track.staves.length > 0 && track.staves[0].bars.length > 0) {
-            const trackSoundName = `Track_${track.index}_Initial`;
-            const trackSoundPath = `Midi/${track.playbackInfo.program}`;
-            const trackSoundRole = 'Factory';
-            let trackSoundWritten = false;
+            // the playback information is the first sound, as in the files Guitar Pro writes
+            const sounds = new GpifSoundList(track, soundsNode);
+            let current = sounds.get(track.playbackInfo.program, track.playbackInfo.bank);
 
-            let bank = track.playbackInfo.bank;
+            // the automation at the start of the first bar names the starting sound; a change at the very
+            // start of the track is the sound it starts with
+            const changes = GpifWriter._collectSoundChanges(track);
+            let firstChange = 0;
+            if (changes.length > 0 && changes[0].barIndex === 0 && changes[0].position <= 0) {
+                current = changes[0].soundAfter(sounds, current);
+                firstChange = 1;
+            }
+            GpifWriter._writeSoundAutomation(automationsNode, 0, 0, current);
 
-            for (const staff of track.staves) {
-                for (const bar of staff.bars) {
-                    for (const voice of bar.voices) {
-                        for (const beat of voice.beats) {
-                            const soundAutomation = beat.getAutomation(AutomationType.Instrument);
-                            const isTrackSound = bar.index === 0 && beat.index === 0;
-
-                            const bankAutomation = beat.getAutomation(AutomationType.Bank);
-                            if (bankAutomation) {
-                                bank = bankAutomation.value;
-                            }
-
-                            if (soundAutomation) {
-                                const name = isTrackSound ? trackSoundName : `ProgramChange_${beat.id}`;
-                                const path = isTrackSound ? trackSoundPath : `Midi/${soundAutomation.value}`;
-                                const role = isTrackSound ? trackSoundRole : 'User';
-
-                                if (!isTrackSound && !trackSoundWritten) {
-                                    this._writeSoundAndAutomation(
-                                        soundsNode,
-                                        automationsNode,
-                                        trackSoundName,
-                                        trackSoundPath,
-                                        trackSoundRole,
-                                        track.staves[0].bars[0].index,
-                                        track.playbackInfo.program,
-                                        track.playbackInfo.bank
-                                    );
-                                    trackSoundWritten = true;
-                                }
-
-                                this._writeSoundAndAutomation(
-                                    soundsNode,
-                                    automationsNode,
-                                    name,
-                                    path,
-                                    role,
-                                    bar.index,
-                                    soundAutomation.value,
-                                    bank,
-                                    soundAutomation.ratioPosition
-                                );
-
-                                if (isTrackSound) {
-                                    trackSoundWritten = true;
-                                }
-                            }
-                        }
-                    }
-                }
+            for (let i = firstChange; i < changes.length; i++) {
+                current = changes[i].soundAfter(sounds, current);
+                GpifWriter._writeSoundAutomation(automationsNode, changes[i].barIndex, changes[i].position, current);
             }
         }
 
@@ -1298,6 +1313,63 @@ export class GpifWriter {
                 }
             }
         }
+    }
+
+    private static _writeSoundAutomation(
+        automationsNode: XmlNode,
+        barIndex: number,
+        position: number,
+        sound: GpifSoundEntry
+    ) {
+        const automationNode = automationsNode.addElement('Automation');
+        automationNode.addElement('Type').innerText = 'Sound';
+        automationNode.addElement('Linear').innerText = 'false';
+        automationNode.addElement('Bar').innerText = barIndex.toString();
+        automationNode.addElement('Position').innerText = position.toString();
+        automationNode.addElement('Visible').innerText = 'true';
+        automationNode.addElement('Value').setCData(`${sound.path};${sound.name};${sound.role}`);
+    }
+
+    /**
+     * The instrument and bank changes of all staves and voices of the track in the order they are played,
+     * one per position.
+     */
+    private static _collectSoundChanges(track: Track): GpifWriterSoundChange[] {
+        const changes: GpifWriterSoundChange[] = [];
+        const changesByPosition = new Map<string, GpifWriterSoundChange>();
+        for (const staff of track.staves) {
+            for (const bar of staff.bars) {
+                for (const voice of bar.voices) {
+                    for (const beat of voice.beats) {
+                        for (const automation of beat.automations) {
+                            if (
+                                automation.type !== AutomationType.Instrument &&
+                                automation.type !== AutomationType.Bank
+                            ) {
+                                continue;
+                            }
+                            const position = beat.playbackStart / MidiUtils.QuarterTime;
+                            const key = `${bar.index}:${position}`;
+                            let change: GpifWriterSoundChange;
+                            if (changesByPosition.has(key)) {
+                                change = changesByPosition.get(key)!;
+                            } else {
+                                change = new GpifWriterSoundChange(bar.index, position);
+                                changesByPosition.set(key, change);
+                                changes.push(change);
+                            }
+                            if (automation.type === AutomationType.Instrument) {
+                                change.program = automation.value;
+                            } else {
+                                change.bank = automation.value;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        changes.sort((a, b) => (a.barIndex !== b.barIndex ? a.barIndex - b.barIndex : a.position - b.position));
+        return changes;
     }
 
     private _writeMidiConnectionNode(trackNode: XmlNode, track: Track) {
