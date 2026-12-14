@@ -1,5 +1,32 @@
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
+import type { Score } from '@coderline/alphatab/model/Score';
+import { MusicXmlImporterTestHelper } from 'test/importer/MusicXmlImporterTestHelper';
 import { describe, expect, it } from 'vitest';
+
+function expectTrackOwnsArticulations(first: Score, second: Score) {
+    const articulations = first.tracks[0].percussionArticulations;
+    expect(articulations.length).toBeGreaterThan(0);
+    for (let i = 0; i < articulations.length; i++) {
+        const articulation = articulations[i];
+        const defaultArticulation = PercussionMapper.getArticulationById(articulation.id)!;
+        expect(defaultArticulation.uniqueId).toBe(articulation.uniqueId);
+        expect(articulation).not.toBe(defaultArticulation);
+
+        const defaultName = defaultArticulation.name;
+        const defaultOutputMidiNumber = defaultArticulation.outputMidiNumber;
+        expect(articulation.name).toBe(defaultName);
+
+        articulation.name = 'Changed';
+        articulation.outputMidiNumber = 127;
+
+        expect(defaultArticulation.name).toBe(defaultName);
+        expect(defaultArticulation.outputMidiNumber).toBe(defaultOutputMidiNumber);
+        expect(PercussionMapper.instrumentArticulations.get(articulation.uniqueId)!.name).toBe(defaultName);
+        expect(second.tracks[0].percussionArticulations[i].name).toBe(defaultName);
+        expect(second.tracks[0].percussionArticulations[i].outputMidiNumber).toBe(defaultOutputMidiNumber);
+    }
+}
 
 describe('PercussionMapperTests', () => {
     it('names-the-default-kit', () => {
@@ -18,5 +45,18 @@ describe('PercussionMapperTests', () => {
         expect(PercussionMapper.getArticulationById(36)!.name).toBe('Kick (hit)');
         expect(PercussionMapper.instrumentArticulations.get('Charley.46')!.name).toBe('Hi-Hat (open)');
         expect(PercussionMapper.getArticulationById(-5)).toBeNull();
+    });
+
+    it('alphatex-tracks-own-articulations', () => {
+        const tex = '\\instrument percussion . 38 49 42 36';
+        expectTrackOwnsArticulations(ScoreLoader.loadAlphaTex(tex), ScoreLoader.loadAlphaTex(tex));
+    });
+
+    it('musicxml-tracks-own-articulations', async () => {
+        const file = 'test-data/musicxml4/percussion-articulation.xml';
+        expectTrackOwnsArticulations(
+            await MusicXmlImporterTestHelper.loadFile(file),
+            await MusicXmlImporterTestHelper.loadFile(file)
+        );
     });
 });

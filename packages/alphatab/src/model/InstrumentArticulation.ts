@@ -26,6 +26,7 @@ export enum TechniqueSymbolPlacement {
 
 /**
  * Describes an instrument articulation which is used for percussions.
+ * @cloneable
  * @json
  * @json_strict
  * @public

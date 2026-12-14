@@ -20,7 +20,8 @@ export class PercussionMapper {
      * The articulations of the default drum kit by their {@link InstrumentArticulation.uniqueId}, in the order
      * of the Guitar Pro drum kit.
      * @remarks
-     * The map and its articulations are shared by all scores, treat them as read-only.
+     * The map and its articulations are shared by all scores, treat them as read-only. Tracks register copies of
+     * them in {@link Track.percussionArticulations}.
      * @since 1.10.0
      */
     // BEGIN generated articulations

@@ -724,9 +724,8 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                     if (this._state.articulationUniqueIdToIndex.has(articulationValue)) {
                         articulationIndex = this._state.articulationUniqueIdToIndex.get(articulationValue)!;
                     } else {
-                        articulationIndex = this._state.currentTrack!.percussionArticulations.length;
                         const articulation = PercussionMapper.getInstrumentArticulationByUniqueId(articulationValue);
-                        if (articulation === null) {
+                        if (!articulation) {
                             this.addSemanticDiagnostic({
                                 code: AlphaTexDiagnosticCode.AT209,
                                 message: `Unexpected articulation value '${numericValue}', expected: oneOf(${Array.from(PercussionMapper.instrumentArticulations.keys()).join(',')}).`,
@@ -737,7 +736,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                             return;
                         }
 
-                        this._state.currentTrack!.percussionArticulations.push(articulation!);
+                        articulationIndex = this._state.currentTrack!.getOrRegisterPercussionArticulation(articulation);
                         this._state.articulationUniqueIdToIndex.set(articulationValue, articulationIndex);
                     }
                     note.percussionArticulation = articulationIndex;

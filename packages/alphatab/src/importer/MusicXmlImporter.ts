@@ -32,6 +32,7 @@ import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
+import { InstrumentArticulationCloner } from '@coderline/alphatab/generated/model/InstrumentArticulationCloner';
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
@@ -244,18 +245,8 @@ class TrackInfo {
 
         const staffLine = musicXmlStaffSteps - stepDifference;
 
-        const newArticulation = InstrumentArticulation.create(
-            articulation.id,
-            articulation.elementType,
-            articulation.name,
-            staffLine,
-            articulation.outputMidiNumber,
-            articulation.noteHeadDefault,
-            articulation.noteHeadHalf,
-            articulation.noteHeadWhole,
-            articulation.techniqueSymbol,
-            articulation.techniqueSymbolPlacement
-        );
+        const newArticulation = InstrumentArticulationCloner.clone(articulation);
+        newArticulation.staffLine = staffLine;
 
         this._instrumentIdToArticulationIndex.set(lookup, index);
         this.track.percussionArticulations.push(newArticulation);
