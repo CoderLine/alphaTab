@@ -9,6 +9,7 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import type { Score } from '@coderline/alphatab/model/Score';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import {
@@ -168,6 +169,38 @@ describe('SeekTimeAxesTests', () => {
             rig.player.destroy();
         });
     }
+
+    /** A position set in `midiLoaded` of a reload survives the backing track and sync points loaded after it. */
+    function testMidiLoadedPositionSurvivesReload(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            let reloading = false;
+            rig.player.midiLoaded.on(() => {
+                if (reloading) {
+                    rig.player.tickPosition = 5760;
+                }
+            });
+            reloading = true;
+            rig.reload();
+            reloading = false;
+            expect(rig.player.tickPosition).toBe(5760);
+            if (rig.hasMedia) {
+                expectMediaAt(rig, 5000);
+            }
+            expectSynthesizerAt(rig, 5760);
+            rig.player.destroy();
+        });
+    }
+
+    it('mode-2-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledSynthesizer));
+    it('mode-3-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledBackingTrack));
+    it('mode-4-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledExternalMedia));
+    it('mode-5-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledBackingTrackWithSynthesizer));
+    it('mode-6-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledExternalMediaWithSynthesizer));
 
     it('mode-2-api-seek-by-tick', () => testApiSeekByTick(PlayerMode.EnabledSynthesizer));
     it('mode-2-api-seek-by-time', () => testApiSeekByTime(PlayerMode.EnabledSynthesizer));
@@ -411,6 +444,8 @@ class SeekAxesTestRig {
     public readonly hasMedia: boolean;
     public readonly reports: SeekAxesTestReport[] = [];
     public isMediaEnabled: boolean = true;
+    public midi: MidiFile | null = null;
+    public score: Score | null = null;
     private readonly _media: SeekAxesTestMedia | null = null;
     private readonly _handler: SeekAxesTestHandler | null = null;
 
@@ -445,9 +480,9 @@ class SeekAxesTestRig {
         score.backingTrack = backingTrack;
         const midi = new MidiFile();
         new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi)).generate();
-        rig.player.loadMidiFile(midi);
-        rig.player.loadBackingTrack(score);
-        rig.player.updateSyncPoints(SeekAxesTestMap.syncPoints());
+        rig.midi = midi;
+        rig.score = score;
+        rig.reload();
         rig.player.positionChanged.on(e => {
             rig.reports.push({ tick: e.currentTick, isSeek: e.isSeek });
         });
@@ -464,6 +499,13 @@ class SeekAxesTestRig {
             rig.reports.splice(0, rig.reports.length);
             return rig;
         });
+    }
+
+    /** Loads the song, the backing track and the sync points in the order of the API's MIDI generation. */
+    public reload(): void {
+        this.player.loadMidiFile(this.midi!);
+        this.player.loadBackingTrack(this.score!);
+        this.player.updateSyncPoints(SeekAxesTestMap.syncPoints());
     }
 
     /** The synthesizer playing the song, once created. */

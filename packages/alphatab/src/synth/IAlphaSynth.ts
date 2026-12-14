@@ -573,6 +573,9 @@ export interface IAlphaSynth {
 
     /**
      * Loads the synchronization information from the given score (used for backing tracks and external media).
+     * @remarks
+     * The position stays: a media is sent to the media time of the current position, so a position set in
+     * {@link midiLoaded} survives.
      * @param score
      */
     loadBackingTrack(score: Score): void;

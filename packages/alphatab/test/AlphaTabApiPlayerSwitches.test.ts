@@ -1,5 +1,6 @@
 import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { PlaybackRestore } from '@coderline/alphatab/PlaybackRestore';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import {
@@ -76,6 +77,19 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
             f.handler.report(3800);
             // song time 2800 ms: tick 5376
             expect(f.api.tickPosition).toBe(5376);
+            f.api.destroy();
+        });
+    });
+
+    it('a-position-restored-in-midi-loaded-survives-a-reload-with-external-media', () => {
+        return createApi(PlayerMode.EnabledExternalMedia).then(f => {
+            f.api.tickPosition = 5760;
+            PlaybackRestore.capture(f.api).applyTo(f.api);
+            f.api.loadMidiForScore();
+            expect(f.api.tickPosition).toBe(5760);
+            const seekTime = f.handler.seekTimes[f.handler.seekTimes.length - 1];
+            expect(seekTime).toBeCloseTo(f.api.tickCache!.tickToTime(5760, true), 6);
+            expect(seekTime).toBeCloseTo(4000, 6);
             f.api.destroy();
         });
     });

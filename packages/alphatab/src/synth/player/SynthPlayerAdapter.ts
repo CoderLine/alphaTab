@@ -841,6 +841,10 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         }
     }
 
+    /**
+     * Loads the backing track of `score` into the media and sends the media to the media time of the
+     * current position, which stays: a position set in `midiLoaded` survives.
+     */
     public loadBackingTrack(score: Score): void {
         const output = this._backingTrackOutput;
         const backingTrack = score.backingTrack;
@@ -850,7 +854,7 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         if (output && backingTrack) {
             output.loadBackingTrack(backingTrack);
             this._backingTrackDuration = -1;
-            this.timePosition = 0;
+            this._player.seek(this._player.tickPosition);
         }
     }
 
