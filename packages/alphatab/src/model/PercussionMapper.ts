@@ -1039,7 +1039,7 @@ export class PercussionMapper {
 
     public static articulationFromElementVariation(element: number, variation: number): number {
         if (element < PercussionMapper._gp6ElementAndVariationToArticulation.length) {
-            if (variation >= PercussionMapper._gp6ElementAndVariationToArticulation.length) {
+            if (variation >= PercussionMapper._gp6ElementAndVariationToArticulation[element].length) {
                 variation = 0;
             }
             return PercussionMapper._gp6ElementAndVariationToArticulation[element][variation];

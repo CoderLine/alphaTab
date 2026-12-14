@@ -1230,6 +1230,45 @@ export class Note {
         return noteIdLookup.get(id)!;
     }
 
+    /**
+     * Removes the tie, slur, slide and hammer-on/pull-off links between this note and other notes, on both sides.
+     * @internal
+     */
+    public unlink(): void {
+        if (this.tieOrigin !== null) {
+            this.tieOrigin.tieDestination = null;
+            this.tieOrigin = null;
+        }
+        if (this.tieDestination !== null) {
+            this.tieDestination.tieOrigin = null;
+            this.tieDestination = null;
+        }
+        if (this.slurOrigin !== null) {
+            this.slurOrigin.slurDestination = null;
+            this.slurOrigin = null;
+        }
+        if (this.slurDestination !== null) {
+            this.slurDestination.slurOrigin = null;
+            this.slurDestination = null;
+        }
+        if (this.slideOrigin !== null) {
+            this.slideOrigin.slideTarget = null;
+            this.slideOrigin = null;
+        }
+        if (this.slideTarget !== null) {
+            this.slideTarget.slideOrigin = null;
+            this.slideTarget = null;
+        }
+        if (this.hammerPullOrigin !== null) {
+            this.hammerPullOrigin.hammerPullDestination = null;
+            this.hammerPullOrigin = null;
+        }
+        if (this.hammerPullDestination !== null) {
+            this.hammerPullDestination.hammerPullOrigin = null;
+            this.hammerPullDestination = null;
+        }
+    }
+
     private _noteIdBag: NoteIdBag | null = null;
     public chain(sharedDataBag: Map<string, unknown> | null = null) {
         // mainly for backwards compat in case we reach this code from somewhere outside.
