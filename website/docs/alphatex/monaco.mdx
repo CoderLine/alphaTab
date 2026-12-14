@@ -119,7 +119,9 @@ lsp.dispose();
 lspWorker.terminate();
 ```
 
-The integration answers only for the editor's model, so every editor on a page can have its own language server. `completionRange` sets the range a completion replaces, for example the word being typed. Disposing the result removes the providers and markers and closes the connection; terminating the worker is up to you.
+The integration answers only for the editor's model, so every editor on a page can have its own language server. Disposing the result removes the providers and markers and closes the connection; terminating the worker is up to you.
+
+Accepting a completion replaces what you typed of it: after `\ti`, the completion `\title` gives `\title`. The language server sends the range of the tag, property or value under the cursor with every completion it can place. Other completions replace the word at the cursor, which the [language configuration](./lsp#language-configuration) of alphaTex defines to include the backslash of a metadata tag. `completionRange` sets the range for these completions yourself.
 
 The alphaTex editor on the [alphaTab landing page](/) is built on this stack.
 
