@@ -10,7 +10,16 @@ export {
 } from './environment';
 
 export { encodeWav, exportWav, type WavExportOptions } from './state/audio-export';
-export { downloadBytes, downloadMidi, exportAlphaTex, exportGp7, withExtension } from './state/exports';
+export {
+    createScoreExportSettings,
+    downloadBytes,
+    downloadMidi,
+    exportAlphaTex,
+    exportGp7,
+    type ScoreExportSettings,
+    type ScoreExportSettingsJson,
+    withExtension
+} from './state/exports';
 export {
     bindExternalMedia,
     type ExternalMediaTarget,

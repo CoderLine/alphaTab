@@ -2,7 +2,7 @@ import { useAlphaTabApi } from '@coderline/alphatab-react';
 import * as alphaTab from '@coderline/alphatab';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { downloadBytes, downloadMidi, exportAlphaTex, exportGp7, withExtension } from '../../state/exports';
+import { downloadBytes, downloadMidi, withExtension } from '../../state/exports';
 import { IconClose, IconCode, IconDownload, IconFileMusic, IconPrinter, IconWaveform } from '../icons';
 import { usePlayerControls, usePlayerSelector } from '../PlayerProvider';
 import { IconButton } from '../primitives/icon-button';
@@ -21,7 +21,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({ fileName = 'score' }) =>
     const api = useAlphaTabApi();
     const store = usePlayerControls();
     const currentScore = usePlayerSelector((s) => s.currentScore);
-    const disabled = !api || !currentScore;
+    const disabled = !api || !store || !currentScore;
     const [audioProgress, setAudioProgress] = useState<number | null>(null);
     const abortRef = useRef<AbortController | null>(null);
     useEffect(() => () => abortRef.current?.abort(), []);
@@ -73,7 +73,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({ fileName = 'score' }) =>
                             title="Guitar Pro 7+, including the backing track and sync points"
                             onSelect={() => {
                                 close();
-                                downloadBytes(withExtension(fileName, 'gp'), exportGp7(api!));
+                                downloadBytes(withExtension(fileName, 'gp'), store!.exportGp7());
                             }}
                         >
                             Guitar Pro
@@ -83,7 +83,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({ fileName = 'score' }) =>
                             detail=".alphatex"
                             onSelect={() => {
                                 close();
-                                downloadBytes(withExtension(fileName, 'alphatex'), exportAlphaTex(api!), 'text/plain');
+                                downloadBytes(withExtension(fileName, 'alphatex'), store!.exportAlphaTex(), 'text/plain');
                             }}
                         >
                             alphaTex

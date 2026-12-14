@@ -1,12 +1,11 @@
 import type React from 'react';
 import { useRef } from 'react';
-import { useAlphaTabApi } from '@coderline/alphatab-react';
-import { usePlayerSelector } from '../player/PlayerProvider';
+import { usePlayerControls, usePlayerSelector } from '../player/PlayerProvider';
 import { AlphaTexEditor, type AlphaTexEditorHandle } from './AlphaTexEditor';
 import { RenderStatus, describeScore } from './render-status';
 import { IconClose, IconCode, IconFileMusic } from '../player/icons';
 import { NOT_DESKTOP_QUERY, useMediaQuery } from '../player/primitives/use-media-query';
-import { exportAlphaTex, withExtension } from '../state/exports';
+import { withExtension } from '../state/exports';
 import type { ScoreDocumentState } from './use-score-document';
 import styles from './tex-editor-pane.module.scss';
 
@@ -78,13 +77,13 @@ export const TexEditorPane: React.FC<TexEditorPaneProps> = ({ doc, onClose }) =>
 };
 
 const ConvertPlaceholder: React.FC<{ doc: ScoreDocumentState }> = ({ doc }) => {
-    const api = useAlphaTabApi();
+    const store = usePlayerControls();
     const score = usePlayerSelector((s) => s.currentScore);
     const fileName = doc.document?.fileName ?? 'score';
 
     const convert = () => {
-        if (!api?.score) { return; }
-        doc.openTex(withExtension(fileName, 'alphatex'), exportAlphaTex(api));
+        if (!store?.getApi().score) { return; }
+        doc.openTex(withExtension(fileName, 'alphatex'), store.exportAlphaTex());
     };
 
     return (

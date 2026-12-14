@@ -11,6 +11,7 @@ import {
     useSyncExternalStore
 } from 'react';
 import { type UiEnvironment, useUiEnvironment } from '../environment';
+import type { ScoreExportSettingsJson } from '../state/exports';
 import type { ScoreSource } from '../state/playback/score-source';
 import { applyBaseSettings, type BaseSettingsOptions, type ScoreFonts } from '../state/settings';
 import { registerForSpacebar } from '../state/spacebar-playback';
@@ -45,6 +46,11 @@ export interface PlayerProviderProps {
      */
     settings?: alphaTab.json.SettingsJson;
     /**
+     * The export options of the store over alphaTab's defaults, see `PlayerStore.exportSettings`.
+     * Read when the API is created.
+     */
+    exportSettings?: ScoreExportSettingsJson;
+    /**
      * Enables playback, `true` by default. `false` keeps the player disabled, for pages that only
      * render, which skips the audio setup and the SoundFont download.
      */
@@ -62,6 +68,7 @@ export interface PlayerProviderProps {
 interface LatestProps {
     env: UiEnvironment;
     settings: alphaTab.json.SettingsJson | undefined;
+    exportSettings: ScoreExportSettingsJson | undefined;
     player: boolean;
     fonts: ScoreFonts;
     ownSoundFont: boolean;
@@ -112,6 +119,7 @@ export function PlayerProvider({
     tex,
     tracks,
     settings,
+    exportSettings,
     player = true,
     fonts = 'default',
     ownSoundFont = false,
@@ -121,8 +129,8 @@ export function PlayerProvider({
     const [store, setStore] = useState<PlayerStore | null>(null);
 
     // The API is created with the props of the render that precedes it.
-    const latest = useRef<LatestProps>({ env, settings, player, fonts, ownSoundFont, file, tex, tracks });
-    latest.current = { env, settings, player, fonts, ownSoundFont, file, tex, tracks };
+    const latest = useRef<LatestProps>({ env, settings, exportSettings, player, fonts, ownSoundFont, file, tex, tracks });
+    latest.current = { env, settings, exportSettings, player, fonts, ownSoundFont, file, tex, tracks };
     const loaded = useRef<{ file?: string; tex?: string }>({});
 
     const configureSettings = useCallback((s: alphaTab.Settings) => {
@@ -139,7 +147,8 @@ export function PlayerProvider({
                 ownSoundFont: ownsSoundFont(current),
                 soundFonts: current.env.soundFonts,
                 preferences: current.env.playbackPreferences
-            }
+            },
+            exportSettings: current.exportSettings
         });
         loaded.current = { file: current.file, tex: current.tex };
         const source = sourceOf(current.file, current.tex);
