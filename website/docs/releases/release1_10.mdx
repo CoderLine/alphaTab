@@ -49,6 +49,11 @@ MusicXML files get a fixed systems layout when they are loaded, and the [Parchme
 
 Details: [Systems from MusicXML files](/docs/features/render/parchment-layout#musicxml).
 
+#### importer: links between alphaTex source and score
+https://github.com/CoderLine/alphaTab/issues/3127
+
+Editors that show alphaTex next to the rendered score can link the two. With [`recordSourceNodes`](/docs/alphatex/importer#source-links) on the `AlphaTexImporter`, the importer records the syntax node each beat, note and voice of the score comes from, in `beatNodes`, `noteNodes` and `voiceNodes` of its `state`. Beats repeated with a multiplier like `C4 * 4` map to the node they repeat, and the placeholder beat of an empty bar maps to the bar. An editor moves its caret to a beat clicked in the score, or marks the playing beat in the text. Without the option, nothing is recorded.
+
 ### Music Notation
 
 #### render: transposed tabs on playable strings
