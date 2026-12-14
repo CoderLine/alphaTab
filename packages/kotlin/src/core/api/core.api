@@ -7008,13 +7008,20 @@ public final class alphaTab/rendering/utils/BarBounds {
 	public static synthetic fun finish$default (LalphaTab/rendering/utils/BarBounds;DILjava/lang/Object;)V
 	public final fun getBar ()LalphaTab/model/Bar;
 	public final fun getBeats ()LalphaTab/collections/List;
+	public final fun getFirstLineY ()D
+	public final fun getLineSpacing ()D
+	public final fun getLineY (D)D
 	public final fun getMasterBarBounds ()LalphaTab/rendering/utils/MasterBarBounds;
 	public final fun getRealBounds ()LalphaTab/rendering/utils/Bounds;
+	public final fun getStaffId ()Ljava/lang/String;
 	public final fun getVisualBounds ()LalphaTab/rendering/utils/Bounds;
 	public final fun setBar (LalphaTab/model/Bar;)V
 	public final fun setBeats (LalphaTab/collections/List;)V
+	public final fun setFirstLineY (D)V
+	public final fun setLineSpacing (D)V
 	public final fun setMasterBarBounds (LalphaTab/rendering/utils/MasterBarBounds;)V
 	public final fun setRealBounds (LalphaTab/rendering/utils/Bounds;)V
+	public final fun setStaffId (Ljava/lang/String;)V
 	public final fun setVisualBounds (LalphaTab/rendering/utils/Bounds;)V
 }
 

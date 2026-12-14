@@ -14,14 +14,49 @@ export class BarBounds {
     public masterBarBounds!: MasterBarBounds;
 
     /**
-     * Gets or sets the bounds covering all visually visible elements spanning this bar.
+     * Gets or sets the bounds of the staff body of this bar: the full width of the bar, from the top to the
+     * bottom of the staff. Effect bands above or below the staff and ink reaching out of the staff (ledger
+     * lines, stems) are not included.
+     * @remarks
+     * The visual and real bounds of a bar are the same.
      */
     public visualBounds!: Bounds;
 
     /**
-     * Gets or sets the actual bounds of the elements in this bar including whitespace areas.
+     * Gets or sets the bounds of the staff body of this bar, the same as {@link visualBounds}.
      */
     public realBounds!: Bounds;
+
+    /**
+     * Gets or sets the kind of staff this bar is rendered on: `score` (standard notation), `tab` (tablature),
+     * `slash` (slash notation) or `numbered` (numbered notation).
+     * @remarks
+     * A staff shown as standard notation and tablature renders every bar twice: both bar bounds reference the
+     * same {@link bar} and differ in their staff kind.
+     *
+     * The staff kind defines the number of staff lines: `Staff.standardNotationLineCount` for `score`,
+     * the number of strings (`Staff.tuning`) for `tab`, one line for `slash` and none for `numbered`.
+     *
+     * Empty for bounds loaded through `BoundsLookup.fromJson` from JSON written by an older version.
+     * @since 1.10.0
+     */
+    public staffId: string = '';
+
+    /**
+     * Gets or sets the absolute y position of the top staff line (the middle of its stroke).
+     * @remarks
+     * Slash notation has a single line, in the middle of the staff body. Numbered notation draws no lines:
+     * this is the vertical middle of the first row, rows of further voices are placed below.
+     * @since 1.10.0
+     */
+    public firstLineY: number = 0;
+
+    /**
+     * Gets or sets the distance between two neighbouring staff lines. On standard notation a step (a line
+     * or a space) is half of it.
+     * @since 1.10.0
+     */
+    public lineSpacing: number = 0;
 
     /**
      * Gets or sets the bar related to this boundaries.
@@ -32,6 +67,17 @@ export class BarBounds {
      * Gets or sets a list of the beats contained in this lookup.
      */
     public beats: BeatBounds[] = [];
+
+    /**
+     * Gets the absolute y position of a staff line (the middle of its stroke).
+     * @param line The index of the line, 0 being the top line. Fractional values address the spaces between
+     * the lines, values outside of the staff the positions of ledger lines.
+     * @returns The y position of the line.
+     * @since 1.10.0
+     */
+    public getLineY(line: number): number {
+        return this.firstLineY + line * this.lineSpacing;
+    }
 
     /**
      * Adds a new beat to this lookup.
@@ -66,6 +112,8 @@ export class BarBounds {
     public finish(scale: number = 1): void {
         this.realBounds.scaleWith(scale);
         this.visualBounds.scaleWith(scale);
+        this.firstLineY *= scale;
+        this.lineSpacing *= scale;
 
         this.sortBeats();
         for (const b of this.beats) {

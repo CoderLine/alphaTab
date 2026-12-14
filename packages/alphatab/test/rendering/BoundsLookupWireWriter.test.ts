@@ -118,7 +118,7 @@ describe('BoundsLookupWireWriter', () => {
             w.beginStaffSystem(0, y, 800, 90, 100);
             for (let m = 0; m < masterBarCount; m++) {
                 masterBar(w, firstMasterBar + m, m * 100, y);
-                w.addBar(guitarBar, m * 100, y, 100, 40);
+                w.addBar(guitarBar, 'tab', m * 100, y, 100, 40, y + 2, 13);
                 w.addBeat(voice1[1], m * 100 + 10, 10, m * 100 + 5, 20, m * 100 + 12);
                 w.endBar();
             }
@@ -145,17 +145,17 @@ describe('BoundsLookupWireWriter', () => {
                 w.begin(false);
                 w.beginStaffSystem(0, 0, 800, 300, 320);
                 masterBar(w, 0, 0);
-                w.addBar(pianoLowerBar, 0, 200, 100, 40);
+                w.addBar(pianoLowerBar, 'score', 0, 200, 100, 40, 202, 9);
                 w.endBar();
-                w.addBar(pianoBar, 0, 100, 100, 40);
+                w.addBar(pianoBar, 'score', 0, 100, 100, 40, 102, 9);
                 w.endBar();
                 // same position: the order of the calls is kept
-                w.addBar(guitarBar, 0, 0, 100, 40);
+                w.addBar(guitarBar, 'tab', 0, 0, 100, 40, 2, 13);
                 w.endBar();
-                w.addBar(score.tracks[0].staves[0].bars[1], 0, 0, 100, 40);
+                w.addBar(score.tracks[0].staves[0].bars[1], 'score', 0, 0, 100, 40, 2, 9);
                 w.endBar();
                 // same y, ordered by x
-                w.addBar(pianoBar, 50, 100, 50, 40);
+                w.addBar(pianoBar, 'score', 50, 100, 50, 40, 102, 9);
                 w.endBar();
                 w.endStaffSystem();
                 w.finish(1);
@@ -170,7 +170,7 @@ describe('BoundsLookupWireWriter', () => {
                     w.begin(false);
                     w.beginStaffSystem(0, 0, 800, 90, 100);
                     masterBar(w, 0, 0);
-                    w.addBar(guitarBar, 0, 0, 400, 40);
+                    w.addBar(guitarBar, 'tab', 0, 0, 400, 40, 2, 13);
                     // the voices are written one after the other, their beats interleave by position
                     const positions = [
                         [voice1[0], 40],
@@ -189,7 +189,7 @@ describe('BoundsLookupWireWriter', () => {
                     }
                     w.endBar();
                     // a bar without beats, like a multi-bar rest
-                    w.addBar(pianoBar, 0, 100, 400, 40);
+                    w.addBar(pianoBar, 'score', 0, 100, 400, 40, 102, 9);
                     w.endBar();
                     w.endStaffSystem();
                     w.finish(1);
@@ -206,7 +206,7 @@ describe('BoundsLookupWireWriter', () => {
                 w.beginStaffSystem(0, 0, 800, 190, 200);
                 for (let m = 0; m < 3; m++) {
                     masterBar(w, m, m * 100);
-                    w.addBar(score.tracks[0].staves[0].bars[m], m * 100, 0, 100, 40);
+                    w.addBar(score.tracks[0].staves[0].bars[m], 'score', m * 100, 0, 100, 40, 2, 9);
                     w.endBar();
                 }
                 // the next staff adds its bars to the master bars of the first: with a matching hint,
@@ -222,7 +222,7 @@ describe('BoundsLookupWireWriter', () => {
                     if (!found) {
                         masterBar(w, index, index * 100);
                     }
-                    w.addBar(score.tracks[1].staves[0].bars[index], index * 100, 100, 100, 40);
+                    w.addBar(score.tracks[1].staves[0].bars[index], 'score', index * 100, 100, 100, 40, 102, 9);
                     w.endBar();
                 }
                 w.endStaffSystem();
@@ -300,7 +300,7 @@ describe('BoundsLookupWireWriter', () => {
                 for (let m = 0; m < 4; m++) {
                     const index = systemIndex * 4 + m;
                     masterBar(w, index, m * 200, systemIndex * 1000);
-                    w.addBar(bars[index], m * 200, systemIndex * 1000, 200, 40);
+                    w.addBar(bars[index], 'score', m * 200, systemIndex * 1000, 200, 40, systemIndex * 1000 + 2, 9);
                     for (let b = 0; b < 60; b++) {
                         w.addBeat(chord, 0, 1, (b * 37) % 60, 1, 0);
                         for (const note of chord.notes) {

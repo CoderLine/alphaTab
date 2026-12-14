@@ -199,6 +199,13 @@ The size tables remain as the last resort, for environments without a text engin
 
 Each renderer measures a text in a font once per layout, with every render engine, also a custom [`ICanvas`](/docs/reference/types/platform/icanvas). Short texts of up to four characters, such as fret numbers, bar numbers and effect labels, are reused across resizes, re-renders and newly loaded files, until fonts are registered or loaded or `Environment.textMeasurer` changes. Lyrics are measured once per layout instead of three times. alphaTab never modifies the `MeasuredText` that `measureText` returns and reads it only until the next `measureText` call, so a canvas may reuse one object for all measurements.
 
+#### render: staff kind and staff lines in bar bounds
+https://github.com/CoderLine/alphaTab/issues/3126
+
+[`BarBounds`](/docs/reference/types/rendering/barbounds) report the staff kind they are rendered on and the position of their staff lines. `staffId` is `score`, `tab`, `slash` or `numbered`, so a click on the tablature of a staff shown as standard notation and tablature can be told apart from a click on its standard notation. `firstLineY`, `lineSpacing` and `getLineY(line)` give the y of the staff lines as they are drawn, to map a pointer to a string or a step of the staff. The values are the same in the main thread, from the background worker and after `BoundsLookup.toJson` and `fromJson`.
+
+The bounds lookup page now describes bar bounds as the staff body of a bar and explains where the beats of a bar start. Details: [Staff kinds and staff lines](/docs/features/interact/bounds-lookup#staff-kinds-and-staff-lines) and [Where the beats of a bar start](/docs/features/interact/bounds-lookup#where-the-beats-of-a-bar-start).
+
 ### Player
 
 #### player: a new synthesizer

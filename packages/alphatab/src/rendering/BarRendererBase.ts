@@ -1161,11 +1161,34 @@ export class BarRendererBase {
         // canvas.strokeRect(cx + this.x, cy + this.y - this.topOverflow, this.width, this.height + this.topOverflow + this.bottomOverflow);
     }
 
+    /**
+     * The y position of the top staff line relative to the renderer.
+     */
+    protected get staffLinesTop(): number {
+        return 0;
+    }
+
+    /**
+     * The distance between two staff lines.
+     */
+    protected get staffLineSpacing(): number {
+        return 0;
+    }
+
     public buildBoundingsLookup(writer: IBoundsLookupWriter, cx: number, cy: number): void {
         const scale = this.settings.display.scale;
         const x = cx + this.x;
         const y = cy + this.y;
-        writer.addBar(this.bar, x * scale, y * scale, this.width * scale, this.height * scale);
+        writer.addBar(
+            this.bar,
+            this.staff!.staffId,
+            x * scale,
+            y * scale,
+            this.width * scale,
+            this.height * scale,
+            (y + this.staffLinesTop) * scale,
+            this.staffLineSpacing * scale
+        );
         this.voiceContainer.buildBoundingsLookup(writer, x, y);
         writer.endBar();
     }
