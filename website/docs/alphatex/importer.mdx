@@ -25,7 +25,7 @@ The importer is the main component for loading alphaTex into a full [data model]
 import * as alphaTab from '@coderline/alphatab';
 
 // create importer
-const importer = new alphaTab.importer.AlphaTabImporter();
+const importer = new alphaTab.importer.AlphaTexImporter();
 importer.initFromString(`
 \\title "Hello World"
 C4 * 4
@@ -40,14 +40,16 @@ console.log(score.title); // will print "Hello World"
 
 The importer runs in two phases:
 
-1. Parse the AST using `alphaTab.importer.alphaTex.AlphaTexImporter`.
+1. Parse the AST using `alphaTab.importer.alphaTex.AlphaTexParser`.
 2. Map the AST to the data model.
 
-On success the importer returns the score and exposes non-error diagnostics for inspection. On failure it throws an exception and returns no score.
+On success the importer returns the score and exposes non-error diagnostics for inspection. On failure it throws an exception and returns no score. Which exception depends on the phase that failed:
 
-The exception is always an `alphaTab.importer.UnsupportedFormatError` with a short textual description of the failure. When the failure came from error diagnostics (parse errors, for example), the inner exception (`cause`) is an `alphaTab.importer.AlphaTexErrorWithDiagnostics` that exposes every diagnostic.
+* Errors while parsing (lexer or parser diagnostics): an `alphaTab.importer.UnsupportedFormatError`. Its inner exception (`cause`) is an `alphaTab.importer.AlphaTexErrorWithDiagnostics` that exposes every diagnostic.
+* Errors while mapping the AST to the data model (semantic diagnostics): an `alphaTab.importer.AlphaTexErrorWithDiagnostics`, thrown directly.
+* Semantic errors in a source without any valid alphaTex content: an `alphaTab.importer.UnsupportedFormatError` without inner exception.
 
-These exceptions exist for callers that go through the higher-level loader. When you call the importer or parser yourself, read the diagnostics off the importer directly.
+The `UnsupportedFormatError` lets `alphaTab.importer.ScoreLoader.loadScoreFromBytes` move on to the next importer when the data is no alphaTex. When you call the importer or parser yourself, read the diagnostics off the importer directly.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -57,7 +59,7 @@ function printDiagnostic(a:alphaTab.importer.alphaTex.AlphaTexDiagnostic) {
 
     const startText = a.start ? `Ln ${a.start.Line}, Col ${a.start.col}`: '';
     const endText = a.end ? `Ln ${a.end.Line}, Col ${a.end.col}`: '';
-    const fullMessage = `[${severityText}] [AT${a.code}] ${a.message} (${startText} -> ${endText})`;
+    const fullMessage = `[${severityText}] [AT${a.code.toString().padStart(3, '0')}] ${a.message} (${startText} -> ${endText})`;
     
     switch(a.severity) {
         case alphaTab.importer.alphaTex.AlphaTexDiagnosticsSeverity.Hint:
@@ -73,7 +75,7 @@ function printDiagnostic(a:alphaTab.importer.alphaTex.AlphaTexDiagnostic) {
 }
 
 // create importer
-const importer = new alphaTab.importer.AlphaTabImporter();
+const importer = new alphaTab.importer.AlphaTexImporter();
 importer.initFromString(`
 \\invalid alphatex
 `, new alphaTab.Settings());
