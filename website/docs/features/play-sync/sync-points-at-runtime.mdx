@@ -38,6 +38,11 @@ The `Score` model has two helpers for this shape: `applyFlatSyncPoints(list)` re
 
 After applying the list, call `api.updateSyncPoints()` to regenerate the internal midi-time mapping. Without that call, alphaTab keeps using the sync points that existed at load time.
 
+The new sync points move either the media or the cursor, never both:
+
+- While a backing track or external media plays, the media keeps its time: it does not seek, so the audio does not jump and a video does not buffer again. The cursor jumps to the beat the media plays according to the new sync points. In the modes with the synthesizer, the synthesizer continues at that beat.
+- While playback is paused or stopped, the score position stays on its beat, and alphaTab sends the media to the new time of that beat. The same applies while the synthesizer plays without a media, for example with [`isMediaEnabled`](/docs/reference/api/ismediaenabled) set to `false`.
+
 ## Sync points in every mode {#every-mode}
 
 Sync points apply in every player mode, also in `EnabledSynthesizer`: the synthesizer plays the song in the timing of the recording, and the cursor, the audio, the events and the metronome follow the sync points. Set [`api.useSyncPoints`](/docs/reference/api/usesyncpoints) to `false` to play at the score's tempo instead; setting it to `true` again re-applies the score's sync points. The value also applies whenever alphaTab regenerates the MIDI. With `false`, `api.updateSyncPoints()` does nothing.

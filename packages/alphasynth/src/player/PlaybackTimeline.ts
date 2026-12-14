@@ -302,8 +302,7 @@ export class PlaybackTimeline {
             case 'alphasynth.updateSyncPoints':
                 this._sequencer.setSyncPoints(msg.syncPoints);
                 if (!this._input.rendersAhead) {
-                    // the mapping of the media time to the song changed: report the position anew
-                    this._emitPosition(this._positionSyncMs, true);
+                    this._onSyncPointsChanged();
                 }
                 break;
             case 'alphasynth.exporter.create':
@@ -737,6 +736,30 @@ export class PlaybackTimeline {
     private _moveInputTo(tick: number): void {
         const syncTimeMs = this._syncTimeOfTick(tick);
         this._positionSyncMs = syncTimeMs;
+        this._input.seek(tick, syncTimeMs);
+    }
+
+    /**
+     * New sync points for an input that does not render ahead. A playing timeline following a media
+     * keeps the media time and jumps to its tick on the new axis. Otherwise the tick stays and the
+     * input is moved to its new media time; during a count-in the input starts there when it ends.
+     */
+    private _onSyncPointsChanged(): void {
+        const sequencer = this._sequencer;
+        if (sequencer.converter === null) {
+            return;
+        }
+        if (this._playing && this._input instanceof MediaClockInput) {
+            this.jumpTo(this._positionSyncMs);
+            return;
+        }
+        const tick = sequencer.currentTick;
+        const syncTimeMs = this._syncTimeOfTick(tick);
+        this._positionSyncMs = syncTimeMs;
+        if (this._inCountIn) {
+            return;
+        }
+        this._emitPosition(syncTimeMs, true);
         this._input.seek(tick, syncTimeMs);
     }
 
