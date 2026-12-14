@@ -54,8 +54,10 @@ export class Synthesizer implements ISynthesizer {
      *
      * Assigning a new value kills all active voices, resets the effects chain,
      * and rebuilds the channel and program arrays so that the total channel range
-     * becomes `0 … portCount×16−1`. Safe to call between `synthesize` calls;
-     * never assign during a render call.
+     * becomes `0 … portCount×16−1`. The channels in both ranges keep their mix
+     * controls (`mixVolume`, `muted`, `solo`, `transposeSemitones`), as a
+     * controller reset does. Safe to call between `synthesize` calls; never
+     * assign during a render call.
      *
      * The value is clamped to ≥ 1.
      */
@@ -65,6 +67,8 @@ export class Synthesizer implements ISynthesizer {
 
     set portCount(count: number) {
         const n = count < 1 ? 1 : count;
+        const previous = this._channels;
+        const previousCount = this._channelCount;
         this._portCount = n;
         this._channelCount = n * SynthConstants.MidiChannelsPerPort;
         this._metronomeChannelIndex = this._channelCount;
@@ -79,7 +83,15 @@ export class Synthesizer implements ISynthesizer {
 
         this._channels = new Array<Channel>(this._channelCount + 1);
         for (let i = 0; i <= this._channelCount; i++) {
-            this._channels[i] = new Channel(i);
+            const channel = new Channel(i);
+            if (i < this._channelCount && i < previousCount) {
+                const kept = previous[i];
+                channel.mixVolume = kept.mixVolume;
+                channel.muted = kept.muted;
+                channel.solo = kept.solo;
+                channel.transposeSemitones = kept.transposeSemitones;
+            }
+            this._channels[i] = channel;
         }
         this._initPercussionDefaults();
         // Metronome channel starts silent; the host calls setMetronomeVolume to enable.

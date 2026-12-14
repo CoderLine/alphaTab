@@ -612,13 +612,6 @@ export class AlphaTabApiBase<TSettings> {
         });
         player.readyForPlayback.on(() => {
             this._onPlayerReady();
-            if (this.tracks) {
-                for (const track of this.tracks) {
-                    const volume: number = track.playbackInfo.volume / 16;
-                    player.setChannelVolume(track.playbackInfo.primaryChannel, volume);
-                    player.setChannelVolume(track.playbackInfo.secondaryChannel, volume);
-                }
-            }
         });
         player.soundFontLoaded.on(this._onSoundFontLoaded.bind(this));
         player.soundFontLoadFailed.on(e => {
@@ -1064,6 +1057,7 @@ export class AlphaTabApiBase<TSettings> {
                 this._trackIndexes.push(track.index);
             }
             this._trackIndexLookup = new Set<number>(this._trackIndexes);
+            this._resetTrackMix(score);
             let generateMidi = this._onScoreLoaded(score);
             if (generateMidi && !this._canRenderBeforeMidi(score)) {
                 this.loadMidiForScore();
@@ -1083,6 +1077,19 @@ export class AlphaTabApiBase<TSettings> {
             this._trackIndexLookup = new Set<number>(this._trackIndexes);
 
             this.render(renderHints);
+        }
+    }
+
+    /**
+     * Starts a new score with the notated mix: no mute, solo or live transposition, and a mix factor of 1 on the
+     * channels of its tracks. Before `scoreLoaded`, so mixer changes made there apply.
+     */
+    private _resetTrackMix(score: Score): void {
+        const player = this._player;
+        player.resetChannelStates();
+        for (const track of score.tracks) {
+            player.setChannelVolume(track.playbackInfo.primaryChannel, 1);
+            player.setChannelVolume(track.playbackInfo.secondaryChannel, 1);
         }
     }
 
@@ -2446,11 +2453,18 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * Changes the volume of the given tracks.
      * @param tracks The tracks for which the volume should be changed.
-     * @param volume The volume to set for all tracks in percent (0-1)
+     * @param volume The factor applied on top of the notated volume of the tracks: `1` (the default) plays them at
+     * their notated volume, `0` silences them, values above `1` make them louder.
      *
      * @remarks
      * This will result in a volume change of the primary and secondary midi channel that the track uses for playback.
      * If the track shares the channels with another track, all related tracks will be changed as they cannot be distinguished.
+     *
+     * The factor stays when the MIDI or the SoundFont of the same score is loaded again, for example by
+     * {@link loadMidiForScore}. A new score starts with the factor `1` for its tracks, before {@link scoreLoaded}
+     * fires, so a factor set in `scoreLoaded` applies to it. The same applies to {@link changeTrackSolo},
+     * {@link changeTrackMute} and {@link changeTrackTranspositionPitch}: a new score starts without solo, mute and
+     * live transposition.
      * @category Methods - Player
      * @since 0.9.4
      *
