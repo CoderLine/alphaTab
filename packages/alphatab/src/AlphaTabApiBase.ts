@@ -146,6 +146,8 @@ export class AlphaTabApiBase<TSettings> {
     /** The resolved player mode whose preset the switches of {@link player} started from. */
     private _switchPresetMode: PlayerMode = PlayerMode.Disabled;
     private _useSyncPoints: boolean = true;
+    /** The player instance {@link loadMidiForScore} handed its MIDI to last. */
+    private _midiPlayer: IAlphaSynth | undefined = undefined;
     private readonly _player: AlphaSynthWrapper;
     private _renderer: ScoreRendererWrapper;
     private readonly _binding: PlatformBinding<TSettings>;
@@ -608,7 +610,10 @@ export class AlphaTabApiBase<TSettings> {
     private _setupPlayerWrapper() {
         const player = this._player;
         player.ready.on(() => {
-            this.loadMidiForScore();
+            // a player keeps a MIDI it received before it became ready
+            if (player.instance !== this._midiPlayer) {
+                this.loadMidiForScore();
+            }
         });
         player.readyForPlayback.on(() => {
             this._onPlayerReady();
@@ -2402,6 +2407,7 @@ export class AlphaTabApiBase<TSettings> {
         const player = this._player;
         player.midiTickShift = handler.tickShift;
         player.midiTimeShift = tickCache.timeShift;
+        this._midiPlayer = player.instance;
         player.loadMidiFile(midiFile);
         player.loadBackingTrack(score);
         player.updateSyncPoints(syncPoints);

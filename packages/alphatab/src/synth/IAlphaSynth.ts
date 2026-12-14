@@ -567,6 +567,8 @@ export interface IAlphaSynth {
 
     /**
      * Loads the given midi file structure.
+     * @remarks
+     * Also called before the player is {@link ready}: the player keeps the MIDI and loads it once it is ready.
      * @param midi
      */
     loadMidiFile(midi: MidiFile): void;
