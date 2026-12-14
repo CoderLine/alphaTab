@@ -393,6 +393,56 @@ describe('Gp7ExporterTest', () => {
             ]);
         });
 
+        it('gp5-first-beat-instrument', async () => {
+            // Guitar Pro plays a first-beat change from the start, its own conversion names it at bar 1
+            const expected = [[0, 0, 30, 0]];
+            expect(soundChanges(await gpifOfFile('guitarpro8/first-beat-instrument-from-gp5.gp'), 0)).toEqual(expected);
+            const score = (await loadScore('guitarpro5/first-beat-instrument.gp5'))!;
+            expect(score.tracks[0].playbackInfo.program).toBe(30);
+            expect(soundChanges(readGpif(exportGp7(score)), 0)).toEqual(expected);
+        });
+
+        it('musicxml-sound-changes', () => {
+            const musicXml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1">
+      <part-name>Guitar</part-name>
+      <score-instrument id="P1-I1"><instrument-name>Guitar</instrument-name></score-instrument>
+      <midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>26</midi-program></midi-instrument>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <sound><midi-instrument id="P1-I1"><midi-program>31</midi-program></midi-instrument></sound>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>half</type></note>
+      <sound><midi-instrument id="P1-I1"><midi-bank>3</midi-bank></midi-instrument></sound>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>half</type></note>
+    </measure>
+    <measure number="2">
+      <sound><midi-instrument id="P1-I1"><midi-program>26</midi-program></midi-instrument></sound>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>`;
+            const score = ScoreLoader.loadScoreFromBytes(IOHelper.stringToBytes(musicXml));
+            // a sound on the first beat is the sound the part starts with
+            expect(score.tracks[0].playbackInfo.program).toBe(30);
+            const exported = readGpif(exportGp7(score));
+            expect(soundChanges(exported, 0)).toEqual([
+                [0, 0, 30, 0],
+                [0, 2, 30, 2],
+                [1, 0, 25, 2]
+            ]);
+            expect(firstSoundProgram(exported, 0)).toBe(30);
+        });
+
         it('alphatex-change-on-another-staff', () => {
             const score = ScoreLoader.loadAlphaTex(`
                 \\track { instrument acousticguitarsteel }

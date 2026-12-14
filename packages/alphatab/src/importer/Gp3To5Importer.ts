@@ -1471,11 +1471,16 @@ export class Gp3To5Importer extends ScoreImporter {
             beat.automations.push(balanceAutomation);
         }
         if (tableChange.instrument >= 0) {
-            const instrumentAutomation: Automation = new Automation();
-            instrumentAutomation.isLinear = true;
-            instrumentAutomation.type = AutomationType.Instrument;
-            instrumentAutomation.value = tableChange.instrument;
-            beat.automations.push(instrumentAutomation);
+            if (beat.index === 0 && beat.voice.bar.index === 0) {
+                // Guitar Pro plays a change on the first beat from the start: it is the starting sound
+                beat.voice.bar.staff.track.playbackInfo.program = tableChange.instrument;
+            } else {
+                const instrumentAutomation: Automation = new Automation();
+                instrumentAutomation.isLinear = true;
+                instrumentAutomation.type = AutomationType.Instrument;
+                instrumentAutomation.value = tableChange.instrument;
+                beat.automations.push(instrumentAutomation);
+            }
         }
         if (tableChange.tempo >= 0) {
             const tempoAutomation: Automation = new Automation();

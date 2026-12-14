@@ -351,6 +351,7 @@ A track starts with the instrument of its playback information, [`playbackInfo.p
 * Guitar Pro export writes the starting sound first, one sound per program and bank, and a sound automation for every instrument or bank change, on any staff or voice. Bank changes without a new program and changes inside a bar keep their position.
 * Setting `track.playbackInfo.program` or `bank` and generating the MIDI again plays the new instrument. A repeat or a da capo back to the first bar plays the starting instrument again; a jump back to a later bar keeps the instrument that was playing, as in Guitar Pro. A bank select is sent only when the bank changes, together with a program change.
 * [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play with the instrument and tempo in effect at the beat.
+* Guitar Pro 3 to 5, MusicXML, alphaTex and TablEdit: an instrument change on the first beat of a track is the instrument the track starts with, as Guitar Pro plays it.
 
 ### Platforms and Packages
 

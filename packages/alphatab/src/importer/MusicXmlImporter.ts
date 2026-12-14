@@ -3510,8 +3510,17 @@ export class MusicXmlImporter extends ScoreImporter {
         const automations = this._nextBeatAutomations;
         this._nextBeatAutomations = null;
         if (automations !== null) {
+            // a sound on the first beat of a part is the sound the part starts with
+            const isPartStart = voice.bar.index === 0 && voice.beats.length === 0;
+            const playbackInfo = voice.bar.staff.track.playbackInfo;
             for (const automation of automations) {
-                newBeat.automations.push(automation);
+                if (isPartStart && automation.type === AutomationType.Instrument) {
+                    playbackInfo.program = automation.value;
+                } else if (isPartStart && automation.type === AutomationType.Bank) {
+                    playbackInfo.bank = automation.value;
+                } else {
+                    newBeat.automations.push(automation);
+                }
             }
         }
 

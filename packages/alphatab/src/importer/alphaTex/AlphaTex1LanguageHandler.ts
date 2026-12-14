@@ -1869,6 +1869,13 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         return this._knownNoteProperties;
     }
 
+    /**
+     * Whether a sound change on the beat is the sound the track starts with.
+     */
+    private static _isTrackStart(beat: Beat): boolean {
+        return beat.index === 0 && beat.voice.bar.index === 0;
+    }
+
     public applyBeatProperty(importer: IAlphaTexImporter, beat: Beat, p: AlphaTexPropertyNode): ApplyNodeResult {
         const tag = p.property.text.toLowerCase();
         const result = this._checkArgumentTypes(
@@ -2293,18 +2300,27 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                         break;
                 }
 
-                const instrumentAutomation = new Automation();
-                instrumentAutomation.isLinear = false;
-                instrumentAutomation.type = AutomationType.Instrument;
-                instrumentAutomation.value = program;
-                beat.automations.push(instrumentAutomation);
+                if (AlphaTex1LanguageHandler._isTrackStart(beat)) {
+                    beat.voice.bar.staff.track.playbackInfo.program = program;
+                } else {
+                    const instrumentAutomation = new Automation();
+                    instrumentAutomation.isLinear = false;
+                    instrumentAutomation.type = AutomationType.Instrument;
+                    instrumentAutomation.value = program;
+                    beat.automations.push(instrumentAutomation);
+                }
                 return ApplyNodeResult.Applied;
             case 'bank':
-                const bankAutomation = new Automation();
-                bankAutomation.isLinear = false;
-                bankAutomation.type = AutomationType.Bank;
-                bankAutomation.value = (p.arguments!.arguments[0] as AlphaTexNumberLiteral).value;
-                beat.automations.push(bankAutomation);
+                const bank = (p.arguments!.arguments[0] as AlphaTexNumberLiteral).value;
+                if (AlphaTex1LanguageHandler._isTrackStart(beat)) {
+                    beat.voice.bar.staff.track.playbackInfo.bank = bank;
+                } else {
+                    const bankAutomation = new Automation();
+                    bankAutomation.isLinear = false;
+                    bankAutomation.type = AutomationType.Bank;
+                    bankAutomation.value = bank;
+                    beat.automations.push(bankAutomation);
+                }
                 return ApplyNodeResult.Applied;
             case 'fermata':
                 const fermataType = AlphaTex1LanguageHandler._parseEnumValue(
