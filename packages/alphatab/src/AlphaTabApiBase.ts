@@ -2372,8 +2372,72 @@ export class AlphaTabApiBase<TSettings> {
      * Re-creates the midi for the current score and loads it.
      * @remarks
      * This will result in the player to stop playback. Some setting changes require re-genration of the midi song.
+     *
+     * The loaded song starts at its beginning. alphaTab cannot keep the position itself: after an edit of the score
+     * only the application knows where the position has moved to. To continue playback, remember the position and
+     * the play state, set the position again in {@link midiLoaded}, and call {@link play} once this method returned,
+     * as the examples show. A new handler of `midiLoaded` is called at once with the song loaded before; the handler
+     * skips this call.
      * @category Methods - Player
      * @since 1.6.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const tick = api.tickPosition; // or the tick the edit moved the position to
+     * const wasPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
+     * let unsubscribe = null;
+     * unsubscribe = api.midiLoaded.on(() => {
+     *     if (!unsubscribe) {
+     *         return;
+     *     }
+     *     unsubscribe();
+     *     api.tickPosition = tick;
+     * });
+     * api.loadMidiForScore();
+     * if (wasPlaying) {
+     *     api.play();
+     * }
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var tick = api.TickPosition;
+     * var wasPlaying = api.PlayerState == PlayerState.Playing;
+     * Action? unsubscribe = null;
+     * unsubscribe = api.MidiLoaded.On(e =>
+     * {
+     *     if (unsubscribe == null)
+     *     {
+     *         return;
+     *     }
+     *     unsubscribe();
+     *     api.TickPosition = tick;
+     * });
+     * api.LoadMidiForScore();
+     * if (wasPlaying)
+     * {
+     *     api.Play();
+     * }
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val tick = api.tickPosition
+     * val wasPlaying = api.playerState == PlayerState.Playing
+     * var unsubscribe: (() -> Unit)? = null
+     * unsubscribe = api.midiLoaded.on { _ ->
+     *     val u = unsubscribe ?: return@on
+     *     u()
+     *     api.tickPosition = tick
+     * }
+     * api.loadMidiForScore()
+     * if (wasPlaying) {
+     *     api.play()
+     * }
+     * ```
      */
     public loadMidiForScore(): void {
         if (!this.score) {

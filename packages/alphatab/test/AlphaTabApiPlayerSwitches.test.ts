@@ -94,6 +94,45 @@ describe('AlphaTabApiPlayerSwitchesTests', () => {
         });
     });
 
+    /** Reloads the MIDI of a playing API as the docs show it; the position is bar 1 (media 3000 ms). */
+    function testReloadDuringPlayback(mode: PlayerMode): Promise<void> {
+        return createApi(mode).then(f => {
+            const api = f.api;
+            api.tickPosition = 3840;
+            api.play();
+
+            const tick = api.tickPosition;
+            const wasPlaying = api.playerState === PlayerState.Playing;
+            let unsubscribe: (() => void) | null = null;
+            unsubscribe = api.midiLoaded.on(() => {
+                if (unsubscribe === null) {
+                    return;
+                }
+                unsubscribe!();
+                api.tickPosition = tick;
+            });
+            api.loadMidiForScore();
+            if (wasPlaying) {
+                api.play();
+            }
+
+            expect(wasPlaying).toBe(true);
+            expect(api.tickPosition).toBe(3840);
+            expect(api.playerState).toBe(PlayerState.Playing);
+            if (mode === PlayerMode.EnabledExternalMedia) {
+                expect(f.handler.seekTimes[f.handler.seekTimes.length - 1]).toBeCloseTo(3000, 6);
+                f.handler.report(3500);
+                expect(api.tickPosition).toBe(3840 + 960);
+            }
+            api.destroy();
+        });
+    }
+
+    it('reloading-during-playback-with-the-synthesizer', () => testReloadDuringPlayback(PlayerMode.EnabledSynthesizer));
+
+    it('reloading-during-playback-with-external-media', () =>
+        testReloadDuringPlayback(PlayerMode.EnabledExternalMedia));
+
     /**
      * The media seek time of a tick and the reported time agree with the tick cache.
      */
