@@ -2421,8 +2421,8 @@ describe('TablEditImporterTest', () => {
                 beats(score, bar).map(b => b.automations.map(a => [a.type as number, a.value] as number[]));
             expect(automations(10)).toEqual([[[AutomationType.Instrument, 29]], [], [], []]);
             expect(single(beats(score, 10)[0]).string).toBe(5);
-            expect(automations(0)[0]).toEqual([[AutomationType.Instrument, 25]]);
-            for (const bar of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13]) {
+            expect(score.tracks[0].playbackInfo.program).toBe(25);
+            for (const bar of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13]) {
                 expect(
                     automations(bar).every(a => a.length === 0),
                     `bar ${bar}`
@@ -2537,9 +2537,8 @@ describe('TablEditImporterTest', () => {
                 const markerBar = bar === 1 || bar === 3 || bar === 5 || bar === 8;
                 expect(single(b[0]).string).toBe(markerBar ? 5 : 6);
                 expect(b.every(x => x.text === null && x.chordId === null)).toBe(true);
-                expect(b.map(x => x.automations.map(a => [a.type, a.value]))).toEqual(
-                    bar === 0 ? [[[AutomationType.Instrument, 25]], [], [], []] : [[], [], [], []]
-                );
+                const none: number[][][] = [[], [], [], []];
+                expect(b.map(x => x.automations.map(a => [a.type as number, a.value]))).toEqual(none);
             }
         });
     });

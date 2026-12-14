@@ -36,6 +36,33 @@ The playback position, the cursor and [`midiEventsPlayed`](/docs/reference/api/m
 
 The same engine plays [`playBeat` and `playNote`](playing-a-beat-or-note) on top of the song, plays together with a [backing track](backing-track-audio#with-the-synthesizer) or a [video](video-sync#with-the-synthesizer) in the player modes with the synthesizer, and renders [audio exports](/docs/features/export/export-audio-to-wav).
 
+## Instruments and instrument changes {#instrument-changes}
+
+A track starts with the instrument of its playback information: the MIDI program [`track.playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) and the bank [`track.playbackInfo.bank`](/docs/reference/types/model/playbackinformation#bank). On a percussion track the program selects the drum kit. Instrument and bank changes later in the song are automations on beats ([`AutomationType.Instrument`](/docs/reference/types/model/automationtype) and `AutomationType.Bank`). A change on any staff or voice applies to the whole track.
+
+To play a track with another instrument, set its program in [`scoreLoaded`](/docs/reference/api/scoreloaded), before alphaTab generates the MIDI. To change it later, call [`loadMidiForScore()`](/docs/reference/api/loadmidiforscore) after the change.
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const api = new alphaTab.AlphaTabApi(document.getElementById('alphaTab'), {
+  core: { file: '/scores/song.gp' },
+  player: {
+    playerMode: alphaTab.PlayerMode.EnabledSynthesizer,
+    soundFont: '/soundfont/default.sf3',
+  },
+});
+
+api.scoreLoaded.on((score) => {
+  score.tracks[0].playbackInfo.program = 30; // distortion guitar
+});
+```
+
+Playback applies a change when it passes it, as Guitar Pro does. Repeats and jumps follow from that:
+
+- A repeat or a da capo back to the first bar plays the starting instrument of the track again.
+- A repeat or a dal segno back to a later bar keeps the instrument that was playing before the jump, also when an earlier change is in effect at that bar in the notation.
+
 ## SoundFonts {#soundfonts}
 
 - **SoundFont 2** files are read as specified, including the 24-bit samples of SoundFont 2.04 files, stereo samples, loops, exclusive classes (such as an open hi-hat that a closed one cuts off) and the preset and instrument zones with their generators and modulators.

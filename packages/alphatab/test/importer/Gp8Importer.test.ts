@@ -464,11 +464,8 @@ describe('Gp8ImporterTest', () => {
         expect(score.tracks[0].playbackInfo.program).toBe(25);
         expect(score.tracks[0].playbackInfo.bank).toBe(0);
 
-        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].automations.length).toBe(1);
-        expect(
-            score.tracks[0].staves[0].bars[0].voices[0].beats[0].getAutomation(AutomationType.Instrument)?.value
-        ).toBe(25);
-        // expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].getAutomation(AutomationType.Bank)?.value).toBe(0); skipped
+        // the sound at the start is the playback information of the track
+        expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].automations.length).toBe(0);
 
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].automations.length).toBe(2);
         expect(
@@ -501,7 +498,6 @@ describe('Gp8ImporterTest', () => {
             }
         }
         expect(changes).toEqual([
-            [0, 0, 25],
             [1, 2, 0],
             [2, 1, 25],
             [3, 3, 0],

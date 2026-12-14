@@ -1,3 +1,5 @@
+import type { AutomationType } from '@coderline/alphatab/model/Automation';
+
 /**
  * This public class stores the midi specific information of a track needed
  * for playback.
@@ -22,12 +24,21 @@ export class PlaybackInformation {
     public port: number = 1;
 
     /**
-     * Gets or sets the midi program to use.
+     * The MIDI program the track starts with.
+     * @remarks
+     * Instrument automations on the beats of any staff and voice of the track change the program from their
+     * position on ({@link AutomationType.Instrument}). The starting program is sent at the start of playback and
+     * again whenever playback passes the start of the first bar, e.g. on a repeat or a da capo jump back to it.
+     *
+     * On percussion tracks the program selects the drum kit (General MIDI 2 / GS kit numbers, 0 = standard kit).
      */
     public program: number = 0;
 
     /**
-     * The midi bank to use. 
+     * The MIDI bank the track starts with.
+     * @remarks
+     * Bank automations ({@link AutomationType.Bank}) change it the same way as instrument automations change
+     * {@link program}.
      */
     public bank: number = 0;
 
