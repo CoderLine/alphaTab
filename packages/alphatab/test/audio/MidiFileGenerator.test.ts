@@ -185,6 +185,41 @@ describe('MidiFileGeneratorTest', () => {
             ]);
         });
 
+        it('plays a beat with the sound and tempo in effect at the beat', () => {
+            const score = parseTex(
+                '\\instrument 25 \\tempo 90 . :4 c4 c4 {instrument 30} c4 {bank 256} c4 | \\tempo 60 c4 c4 c4 c4'
+            );
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            const beatAt = (bar: number, beat: number) => score.tracks[0].staves[0].bars[bar].voices[0].beats[beat];
+            const tempos = (handler: FlatMidiEventGenerator) =>
+                handler.midiEvents.filter(e => e instanceof FlatTempoEvent).map(e => (e as FlatTempoEvent).tempo);
+
+            const first = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, first).generateSingleBeat(beatAt(0, 0));
+            expect(programChanges(first, channel)).toEqual([[0, 25]]);
+            expect(tempos(first)).toEqual([90]);
+
+            const changed = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, changed).generateSingleBeat(beatAt(0, 1));
+            expect(programChanges(changed, channel)).toEqual([
+                [0, 25],
+                [0, 30]
+            ]);
+
+            const later = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, later).generateSingleNote(beatAt(1, 2).notes[0]);
+            expect(programChanges(later, channel)).toEqual([
+                [0, 25],
+                [0, 30]
+            ]);
+            expect(bankSelects(later, channel)).toEqual([
+                [0, ControllerType.BankSelectCoarse, 0],
+                [0, ControllerType.BankSelectFine, 0],
+                [0, ControllerType.BankSelectCoarse, 2],
+                [0, ControllerType.BankSelectFine, 0]
+            ]);
+            expect(tempos(later)).toEqual([60]);
+        });
     });
 
     it('scales note duration and staccato, and keeps let ring to the rest', () => {

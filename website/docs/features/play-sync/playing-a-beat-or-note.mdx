@@ -24,7 +24,7 @@ A score editor lets the user click a chord and hear it. An ear-training drill pr
 
 Both methods generate a one-time MIDI file and hand it to the synth, which renders the sound on a synthesizer of its own and mixes it on top of whatever plays. The main playback keeps running: the tick position, the cursor, `playerStateChanged`, `playerPositionChanged` and `midiEventsPlayed` behave as if nothing had happened — the audition is a side-channel, not a seek. To hear the audition alone, call `pause()` first.
 
-The audition sounds as in the song: with the master volume, the track volume, the track transposition and the playback speed. Track mute and solo, the metronome and the count-in do not apply, so a note clicked on a muted track still sounds. A new audition replaces one that is still sounding.
+The audition sounds as in the song: with the master volume, the track volume, the track transposition and the playback speed, and with the instrument and tempo in effect at the beat. The instrument is the latest instrument and bank change up to the beat in the beat's own voice and staff; a change on another staff or voice of the track does not apply to the audition. Track mute and solo, the metronome and the count-in do not apply, so a note clicked on a muted track still sounds. A new audition replaces one that is still sounding.
 
 ## Wiring auditions to clicks
 

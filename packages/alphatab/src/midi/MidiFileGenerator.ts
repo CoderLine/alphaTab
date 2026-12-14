@@ -2529,49 +2529,54 @@ export class MidiFileGenerator {
 
     public prepareSingleBeat(beat: Beat) {
         this._setTickShift(0);
-        // collect tempo and program at given beat
-        let tempo = -1;
-        let program = -1;
+        const track = beat.voice.bar.staff.track;
+        const masterBar = beat.voice.bar.masterBar;
 
-        // traverse to previous beats until we maybe hit the automations needed
+        // the sound in effect: the latest instrument and bank changes up to the beat along its beat chain
+        let program = -1;
+        let bank = -1;
         let currentBeat: Beat | null = beat;
-        while (currentBeat && (tempo === -1 || program === -1)) {
-            for (const automation of beat.automations) {
-                switch (automation.type) {
-                    case AutomationType.Instrument:
-                        program = automation.value;
-                        break;
-                    case AutomationType.Tempo:
-                        tempo = automation.value;
-                        break;
+        while (currentBeat && (program === -1 || bank === -1)) {
+            const automations = currentBeat.automations;
+            for (let i = automations.length - 1; i >= 0; i--) {
+                const automation = automations[i];
+                if (automation.type === AutomationType.Instrument && program === -1) {
+                    program = (automation.value | 0) & 0xff;
+                } else if (automation.type === AutomationType.Bank && bank === -1) {
+                    bank = automation.value;
                 }
             }
             currentBeat = currentBeat.previousBeat;
         }
 
-        const track = beat.voice.bar.staff.track;
-        const masterBar = beat.voice.bar.masterBar;
+        // the tempo in effect: the latest tempo change up to the beat
+        let tempo = -1;
+        const positionRatio = ModelUtils.tickToRatioPosition(masterBar, beat.playbackStart);
+        let currentMasterBar: MasterBar | null = masterBar;
+        while (currentMasterBar && tempo === -1) {
+            const tempoAutomations = currentMasterBar.tempoAutomations;
+            for (let i = tempoAutomations.length - 1; i >= 0; i--) {
+                if (currentMasterBar !== masterBar || tempoAutomations[i].ratioPosition <= positionRatio) {
+                    tempo = tempoAutomations[i].value;
+                    break;
+                }
+            }
+            currentMasterBar = currentMasterBar.previousMasterBar;
+        }
         if (tempo === -1) {
             tempo = masterBar.score.tempo;
-        }
-
-        const positionRatio = ModelUtils.tickToRatioPosition(masterBar, beat.playbackStart);
-        for (const automation of masterBar.tempoAutomations) {
-            if (automation.ratioPosition <= positionRatio) {
-                tempo = automation.value;
-            } else {
-                break;
-            }
-        }
-
-        if (program === -1) {
-            program = track.playbackInfo.program;
         }
 
         const volume = track.playbackInfo.volume;
 
         // setup channel
         this._generateTrack(track);
+        this._addSoundChange(
+            track,
+            0,
+            bank === -1 ? track.playbackInfo.bank : bank,
+            program === -1 ? track.playbackInfo.program : program
+        );
         this._handler.addTimeSignature(0, masterBar.timeSignatureNumerator, masterBar.timeSignatureDenominator);
         this._handler.addTempo(0, tempo);
 
