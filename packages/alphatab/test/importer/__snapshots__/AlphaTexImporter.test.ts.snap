@@ -6151,6 +6151,26 @@ exports[`AlphaTexImporterTest > errors > at219 > firstsystemtracknameorientation
 
 exports[`AlphaTexImporterTest > errors > at219 > firstsystemtracknameorientation > semantic-diagnostics 1`] = `[]`;
 
+exports[`AlphaTexImporterTest > errors > at219 > fullbarcenteringmode > lexer-diagnostics 1`] = `[]`;
+
+exports[`AlphaTexImporterTest > errors > at219 > fullbarcenteringmode > parser-diagnostics 1`] = `
+[
+  Map {
+    "code" => 219,
+    "severity" => 2,
+    "message" => "Error parsing arguments: no overload matched arguments (). Signatures:
+(none|rests|notesandrests)",
+    "start" => Map {
+      "col" => 22,
+      "line" => 1,
+      "offset" => 21,
+    },
+  },
+]
+`;
+
+exports[`AlphaTexImporterTest > errors > at219 > fullbarcenteringmode > semantic-diagnostics 1`] = `[]`;
+
 exports[`AlphaTexImporterTest > errors > at219 > gracetype > lexer-diagnostics 1`] = `[]`;
 
 exports[`AlphaTexImporterTest > errors > at219 > gracetype > parser-diagnostics 1`] = `[]`;

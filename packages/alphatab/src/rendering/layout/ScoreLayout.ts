@@ -1,5 +1,6 @@
 import { Environment } from '@coderline/alphatab/Environment';
 import type { EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Duration } from '@coderline/alphatab/model/Duration';
@@ -23,8 +24,8 @@ import { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import { TuningContainerGlyph } from '@coderline/alphatab/rendering/glyphs/TuningContainerGlyph';
 import { TuningGlyph } from '@coderline/alphatab/rendering/glyphs/TuningGlyph';
 import type { RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
-import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
 import type { BeamingBounds } from '@coderline/alphatab/rendering/LineBarRenderer';
+import { SlurRegistry } from '@coderline/alphatab/rendering/layout/SlurRegistry';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { SkylineScratch } from '@coderline/alphatab/rendering/skyline/SkylineScratch';
@@ -34,7 +35,7 @@ import { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import { StaffSystem } from '@coderline/alphatab/rendering/staves/StaffSystem';
 import type { BeamingRuleLookup } from '@coderline/alphatab/rendering/utils/BeamingRuleLookup';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
-import { TextMeasureCache } from '@coderline/alphatab/rendering/utils/TextMeasureCache';
+import type { LyricsRows } from '@coderline/alphatab/rendering/utils/LyricsRows';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { Lazy } from '@coderline/alphatab/util/Lazy';
 
@@ -124,7 +125,6 @@ export abstract class ScoreLayout {
     }
 
     public abstract get firstBarX(): number;
-    public abstract get supportsResize(): boolean;
 
     /** All staff systems currently held by the layout. Implementations may
      *  return a single-element list when the layout is single-system. */
@@ -203,9 +203,14 @@ export abstract class ScoreLayout {
     >();
 
     /**
-     * Text measurements of this layout's canvas, reset with every full layout.
+     * The height of the value labels of tablature bends, measured on first use after every full layout; -1 before.
      */
-    public readonly textMeasures: TextMeasureCache = new TextMeasureCache();
+    public tabBendLabelHeight: number = -1;
+
+    /**
+     * The lyric verse rows by staff, measured on first use after every layout of the score or of changed bars.
+     */
+    public readonly lyricsRows: Map<Staff, LyricsRows> = new Map<Staff, LyricsRows>();
 
     /**
      * The effects that can create glyphs, by `2 * RenderStaff.index` (top) and `2 * RenderStaff.index + 1`
@@ -227,6 +232,7 @@ export abstract class ScoreLayout {
     }
 
     public resize(): void {
+        this.renderer.textMeasures.beginLayout();
         this._showAttribution = this._resolveShowAttribution();
         this._lazyPartials.clear();
         this.slurRegistry.clear();
@@ -241,9 +247,11 @@ export abstract class ScoreLayout {
     public abstract doUpdateForBars(renderHints: RenderHints): boolean;
 
     public layoutAndRender(renderHints?: RenderHints): void {
+        this.renderer.textMeasures.beginLayout();
         this._showAttribution = this._resolveShowAttribution();
         this.slurRegistry.clear();
         this._compressedBars.clear();
+        this.lyricsRows.clear();
 
         const score: Score = this.renderer.score!;
 
@@ -252,7 +260,8 @@ export abstract class ScoreLayout {
         this.multiBarRestInfo = ModelUtils.buildMultiBarRestInfo(
             this.renderer.tracks,
             this.firstBarIndex,
-            this.lastBarIndex
+            this.lastBarIndex,
+            this.renderer.settings.display.layoutMode === LayoutMode.Parchment
         );
 
         // bars laid out against another reference would be spaced inconsistently
@@ -276,7 +285,7 @@ export abstract class ScoreLayout {
         this._lazyPartials.clear();
         this.beamingRuleLookups.clear();
         this.headerProfiles.clear();
-        this.textMeasures.clear();
+        this.tabBendLabelHeight = -1;
         this.activeEffects.clear();
         this._staffEffectInfos = [];
         this._barRendererLookup.clear();
@@ -322,6 +331,7 @@ export abstract class ScoreLayout {
         args.height *= scale;
         args.totalWidth *= scale;
         args.totalHeight *= scale;
+        args.renderSessionId = this.renderer.renderSessionId;
 
         if (!this.renderer.settings.core.enableLazyLoading) {
             // in case of no lazy loading -> first notify about layout, then directly render
@@ -354,6 +364,8 @@ export abstract class ScoreLayout {
         rendered.totalHeight = args.totalHeight;
         rendered.firstMasterBarIndex = args.firstMasterBarIndex;
         rendered.lastMasterBarIndex = args.lastMasterBarIndex;
+        rendered.renderSessionId = this.renderer.renderSessionId;
+        rendered.renderScale = this.renderer.renderScale;
         rendered.renderResult = canvas.endRender();
         (this.renderer.partialRenderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(rendered);
     }
@@ -582,10 +594,10 @@ export abstract class ScoreLayout {
         // every staff system has the same staves
         const staffEffectInfos = this._staffEffectInfos;
         const reuseEffectInfos = staffEffectInfos.length > 0;
-        for (let trackIndex: number = 0; trackIndex < this.renderer.tracks!.length; trackIndex++) {
+        for (let trackIndex = 0; trackIndex < this.renderer.tracks!.length; trackIndex++) {
             const track: Track = this.renderer.tracks![trackIndex];
 
-            for (let staffIndex: number = 0; staffIndex < track.staves.length; staffIndex++) {
+            for (let staffIndex = 0; staffIndex < track.staves.length; staffIndex++) {
                 const staff = track.staves[staffIndex];
 
                 let sharedTopEffects: EffectBandInfo[] = [];

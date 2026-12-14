@@ -2,8 +2,9 @@ import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { FullBarCenteringMode } from '@coderline/alphatab/model/RenderStylesheet';
 import type { TupletGroup } from '@coderline/alphatab/model/TupletGroup';
-import { VoiceSubElement } from '@coderline/alphatab/model/Voice';
+import { type Voice, VoiceSubElement } from '@coderline/alphatab/model/Voice';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
@@ -62,11 +63,11 @@ export class MultiVoiceContainerGlyph extends Glyph {
 
     /**
      * `true` when every voice/track/staff contributes exactly one beat, of uniform duration,
-     * spanning the bar's entire duration - i.e. a single full-bar note/rest. Common engraving
-     * practice centers such notes horizontally within the bar rather than anchoring them right
-     * after the pre-beat content (Behind Bars, p. 41; see #2464).
+     * spanning the bar's entire duration - i.e. the bar holds a single beat per voice that fills it.
+     * Traditional engraving centers such notes horizontally within the bar rather than anchoring them
+     * right after the pre-beat content (Behind Bars, p. 41; see #2464).
      */
-    private _isCenteredFullBar(): boolean {
+    private _isFullBarBeat(): boolean {
         // single spring which starts at start and spans the whole bar?
         // also ensure we do not have any grace notes
         const masterBar = this.renderer.bar.masterBar;
@@ -81,34 +82,58 @@ export class MultiVoiceContainerGlyph extends Glyph {
         return spring.allDurations.size === 1 && spring.longestDuration === masterBar.calculateDuration(false);
     }
 
+    /**
+     * `true` when the voice is a bar rest: a sole whole rest filling the bar in any time signature, drawn by
+     * the beat's own container. A bar rest is centered in the free space of its bar regardless of other voices
+     * and staves (Behind Bars, pp. 159-160).
+     */
+    private static _isBarRest(beatGlyphs: BeatContainerGlyphBase[], voice: Voice): boolean {
+        if (beatGlyphs.length !== 1) {
+            return false;
+        }
+        const beat = voice.beats[0];
+        // multi-bar rests and numbered dashes use containers of their own (beatId -1)
+        return beat.isFullBarRest && !beat.isEmpty && beatGlyphs[0].beatId === beat.id;
+    }
+
     private _scaleToForce(force: number): void {
-        this.width = this.renderer.layoutingInfo.calculateVoiceWidth(force);
+        const layoutingInfo = this.renderer.layoutingInfo;
+        this.width = layoutingInfo.calculateVoiceWidth(force);
 
-        if (this._isCenteredFullBar()) {
-            // Sole full-bar beat: keep x=0/width=full-bar so bounds lookups, hit-testing and
-            // skyline emission still span the whole bar, and shift only the ink via
-            // applyCenterOffset instead of moving the container itself (which would leave the
-            // bar's left portion outside this beat's bounds).
+        const bar = this.renderer.bar;
+        const centeringMode = bar.staff.track.score.stylesheet.fullBarCenteringMode;
+        const centerFullBarBeats = centeringMode === FullBarCenteringMode.NotesAndRests && this._isFullBarBeat();
+        // centred between the bar header content (or start barline) and the end barline
+        const centerTarget = (this.width - layoutingInfo.preBeatTrailingSpace) / 2;
 
-            // centred between the bar header content (or start barline) and the end barline
-            const target = (this.width - this.renderer.layoutingInfo.preBeatTrailingSpace) / 2;
-            for (const beatGlyphs of this.beatGlyphs) {
-                if (beatGlyphs.length === 0) {
-                    continue;
-                }
+        let positions: number[] | null = null;
+        for (let voiceIndex = 0; voiceIndex < this.beatGlyphs.length; voiceIndex++) {
+            const beatGlyphs = this.beatGlyphs[voiceIndex];
+            if (beatGlyphs.length === 0) {
+                continue;
+            }
+
+            if (
+                centerFullBarBeats ||
+                (centeringMode !== FullBarCenteringMode.None &&
+                    MultiVoiceContainerGlyph._isBarRest(beatGlyphs, bar.voices[voiceIndex]))
+            ) {
+                // Sole full-bar beat: keep x=0/width=full-bar so bounds lookups, hit-testing and
+                // skyline emission still span the whole bar, and shift only the ink via
+                // applyCenterOffset instead of moving the container itself (which would leave the
+                // bar's left portion outside this beat's bounds).
                 const soleBeatGlyph = beatGlyphs[0];
                 soleBeatGlyph.x = 0;
-                soleBeatGlyph.applyCenterOffset(target);
+                soleBeatGlyph.applyCenterOffset(centerTarget);
                 soleBeatGlyph.scaleToWidth(this.width);
                 this._emitBeatContainerSkyline(soleBeatGlyph);
+                continue;
             }
-            return;
-        }
 
-        const layoutingInfo = this.renderer.layoutingInfo;
-        const positions = layoutingInfo.buildOnTimePositions(force);
-        for (const beatGlyphs of this.beatGlyphs) {
-            for (let i: number = 0, j: number = beatGlyphs.length; i < j; i++) {
+            if (positions === null) {
+                positions = layoutingInfo.buildOnTimePositions(force);
+            }
+            for (let i = 0, j = beatGlyphs.length; i < j; i++) {
                 const currentBeatGlyph = beatGlyphs[i];
 
                 switch (currentBeatGlyph.graceType) {
@@ -462,7 +487,7 @@ export class MultiVoiceContainerGlyph extends Glyph {
             const voice = this.renderer.bar.voices[v];
             const previousColor = ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, voice, true);
             try {
-                for (let i: number = 0, j: number = beatGlyphs.length; i < j; i++) {
+                for (let i = 0, j = beatGlyphs.length; i < j; i++) {
                     beatGlyphs[i].paint(x, y, canvas);
                 }
             } finally {

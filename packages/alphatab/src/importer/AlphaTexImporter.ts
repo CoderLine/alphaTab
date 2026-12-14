@@ -36,13 +36,14 @@ import { UnsupportedFormatError } from '@coderline/alphatab/importer/Unsupported
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { Logger } from '@coderline/alphatab/Logger';
-import type { FlatSyncPoint } from '@coderline/alphatab/model/Automation';
+import { Automation, type FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { Bar, type SustainPedalMarker } from '@coderline/alphatab/model/Bar';
 import { Beat } from '@coderline/alphatab/model/Beat';
 import { Clef } from '@coderline/alphatab/model/Clef';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import type { Lyrics } from '@coderline/alphatab/model/Lyrics';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MasterBar } from '@coderline/alphatab/model/MasterBar';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Note } from '@coderline/alphatab/model/Note';
@@ -156,6 +157,7 @@ class AlphaTexImportState implements IAlphaTexImporterState {
 
     public readonly slurs = new Map<string, Note>();
     public readonly lyrics = new Map<number, Lyrics[]>();
+    public readonly beatLyrics = new Map<Beat, Lyrics>();
     public readonly sustainPedalToBeat = new Map<SustainPedalMarker, Beat>();
     public readonly staffTuningApplied = new Set<Staff>();
     public readonly staffNoteKind = new Map<Staff, AlphaTexStaffNoteKind>();
@@ -292,11 +294,22 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         ModelUtils.consolidate(this._state.score);
         this._state.score.finish(this.settings);
+        this._ensureInitialTempo();
         ModelUtils.trimEmptyBarsAtEnd(this._state.score);
         this._state.score.rebuildRepeatGroups();
         this._state.score.applyFlatSyncPoints(this._state.syncPoints);
         for (const [track, lyrics] of this._state.lyrics) {
             this._state.score.tracks[track].applyLyrics(lyrics);
+        }
+        for (const [beat, syllables] of this._state.beatLyrics) {
+            const staff = beat.voice.bar.staff;
+            for (let i = 0; i < syllables.syllableCount; i++) {
+                const text = syllables.getSyllable(i);
+                const connector = syllables.getConnector(i);
+                if (text.length > 0 || connector !== LyricsConnector.None) {
+                    staff.getOrAddVerse(beat.voice.index, i, beat.voice.bar.index).setSyllableAt(beat, text, connector);
+                }
+            }
         }
         for (const [sustainPedal, beat] of this._state.sustainPedalToBeat) {
             if (sustainPedal.ratioPosition < 1) {
@@ -304,6 +317,19 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             }
         }
         return this._state.score;
+    }
+
+    /**
+     * Ensures the song starts with a tempo: without `\tempo` it plays at 120 BPM until the first beat tempo change.
+     * @remarks
+     * Beat tempo changes get their position only when the score is finished, so {@link ModelUtils.consolidate}
+     * takes a change on a later beat of the first bar for the initial tempo.
+     */
+    private _ensureInitialTempo(): void {
+        const firstBar = this._state.score.masterBars[0];
+        if (!firstBar.tempoAutomations.some(a => a.ratioPosition === 0)) {
+            firstBar.tempoAutomations.splice(0, 0, Automation.buildTempoAutomation(false, 0, 120, 2, false));
+        }
     }
 
     private _createDefaultScore(): void {
@@ -440,7 +466,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             this._beatEffects(beat, node.beatEffects!);
         }
 
-        for (let i: number = 0; i < beatRepeat - 1; i++) {
+        for (let i = 0; i < beatRepeat - 1; i++) {
             voice.addBeat(BeatCloner.clone(beat));
         }
     }

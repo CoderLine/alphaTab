@@ -14,7 +14,7 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 import * as Riffs from '@site/src/tex-riffs';
 
 
-Skia is the default rendering engine on .NET and Kotlin — reach for it when building a WPF or MAUI desktop app, an Android app hosting `AlphaTabView`, a JVM service, or any pipeline where you need PNG bytes off a native runtime. alphaTab renders through [alphaSkia](https://github.com/CoderLine/alphaSkia), a thin wrapper around Google's [Skia](https://skia.org/) library, so the same score produces identical glyph metrics across Windows, macOS, Linux, and Android.
+Skia is the default rendering engine on .NET and Kotlin — reach for it when building an Avalonia, .NET MAUI, WPF or WinForms app, an Android app hosting `AlphaTabView`, a JVM service, or any pipeline where you need PNG bytes off a native runtime. alphaTab renders through [alphaSkia](https://github.com/CoderLine/alphaSkia), a thin wrapper around Google's [Skia](https://skia.org/) library, so the same score produces identical glyph metrics across Windows, macOS, Linux, and Android.
 
 The preview below is a browser-side SVG rendering; the code snippet configures the exact same pipeline on .NET or Kotlin, where Skia takes over and produces raster output.
 
@@ -23,7 +23,7 @@ The preview below is a browser-side SVG rendering; the code snippet configures t
 ## What Skia gets you
 
 - **Native raster on every non-web target.** Skia is the default engine on .NET and Kotlin, so leaving `engine` unset already picks it. Setting it explicitly makes intent clear.
-- **Consistent output across platforms.** The same score renders identically on WPF, MAUI, and Android — no more platform-specific font hinting differences.
+- **Consistent output across platforms.** The same score renders identically on Windows, Linux, macOS and Android, in every .NET control and on the JVM — no platform-specific font hinting differences. The Avalonia and MAUI controls draw Skia images only.
 - **PNG export.** The alphaSkia canvas exposes `toPng()`, which is what powers the [Node.js headless rendering](nodejs-headless-rendering) workflow.
 - **Custom font support.** Register `.ttf` / `.otf` files with `Environment.registerAlphaSkiaCustomFont` and use them in `display.resources`. See [Custom fonts on Skia](/docs/features/render/custom-fonts-on-skia).
 
@@ -43,7 +43,7 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — an `AlphaTab` control on .NET or an `AlphaTabView` on Android. On desktop .NET you typically embed the WPF or WinForms control; on Android you place `AlphaTabView` in a layout.
+`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — a .NET control (`AlphaTabView` for Avalonia and MAUI, `AlphaTab` for WPF, `AlphaTabControl` for WinForms) or an `AlphaTabView` on Android. On .NET, set `Settings.Core.Engine` on the settings of the engine; a console app passes them to `ScoreRenderer`, see [Render from a console app](/docs/getting-started/installation-net#render-from-a-console-app).
 
 For a Node.js pipeline that renders to PNG on the server, see [Node.js headless rendering](nodejs-headless-rendering). For the JVM, see [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
 

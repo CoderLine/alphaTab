@@ -35,11 +35,10 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Collections
 {
     public fun makeList(): alphaTab.collections.DoubleList{
@@ -71,6 +70,24 @@ public class Collections
      */
     public fun lookup(m: alphaTab.collections.ObjectDoubleMap<String>, key: String): Double{
         return m.get(key) ?: 0.0
+    }
+    
+    public constructor()
+}
+
+/**
+ * `new Array(n)` creates n elements.
+ */
+public class SizedArrays
+{
+    /**
+     */
+    public fun filled(n: Double): alphaTab.collections.DoubleList{
+        return alphaTab.collections.DoubleList((n).toInt()).fill(1.0)
+    }
+    
+    public fun literalSize(): alphaTab.collections.DoubleList{
+        return alphaTab.collections.DoubleList((31.0).toInt()).fill(40.0)
     }
     
     public constructor()

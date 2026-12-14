@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -44,8 +45,6 @@ import alphaTab.core.*
  * support Symbol.dispose computed method names; the `dispose()` method
  * below is what the emitter understands.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Resource
 {
     public fun dispose(): Unit{
@@ -57,8 +56,6 @@ public class Resource
 /**
  * Minimal async-disposable resource for the `await using` fixture.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class AsyncResource
 {
     public suspend fun disposeAsync(): Unit{
@@ -71,8 +68,6 @@ public class AsyncResource
  * Covers `using` and `await using` declarations introduced by ECMAScript
  * explicit resource management.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class UsingExample
 {
     public fun doStuff(): Unit{

@@ -134,7 +134,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
         if (this._numberHeight === 0) {
             const canvas = this.scoreRenderer.canvas!;
             canvas.font = this.resources.numberedNotationFont;
-            this._numberHeight = this.scoreRenderer.layout!.textMeasures.measureText(canvas, '1').height;
+            this._numberHeight = this.scoreRenderer.textMeasures.measure(canvas, '1').height;
         }
         return this._numberHeight;
     }
@@ -294,7 +294,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
         if (h.beats.length === 0 || h.graceType !== GraceType.None) {
             return;
         }
-        for (let i: number = 0, j: number = h.beats.length; i < j; i++) {
+        for (let i = 0, j = h.beats.length; i < j; i++) {
             const beat: Beat = h.beats[i];
 
             const previousColor = ElementStyleHelper.applyBeat(canvas, flagsElement, beat);
@@ -325,7 +325,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
                     this.calculateBeamY(h, beatLineX) -
                     (container ? container.underlinesHeight : 0) +
                     2 * this.beamSpacing;
-                for (let barIndex: number = 0; barIndex < barCount; barIndex++) {
+                for (let barIndex = 0; barIndex < barCount; barIndex++) {
                     const barY: number = barStart + barIndex * barSpacing;
 
                     LineBarRenderer.paintSingleBar(

@@ -121,7 +121,7 @@ export class IOHelper {
     public static read8BitStringLength(input: IReadable, length: number): string {
         let s: string = '';
         let z: number = -1;
-        for (let i: number = 0; i < length; i++) {
+        for (let i = 0; i < length; i++) {
             const c: number = input.readByte();
             if (c === 0 && z === -1) {
                 z = i;
@@ -219,7 +219,12 @@ export class IOHelper {
         o.write(b, 0, b.length);
     }
 
-    public static *iterateCodepoints(input: string) {
+    /**
+     * The code points of the given string: a leading surrogate and the code unit after it form one
+     * code point, any other code unit is a code point of its own.
+     */
+    public static toCodepoints(input: string): number[] {
+        const codepoints: number[] = [];
         let i = 0;
         while (i < input.length) {
             let c = input.charCodeAt(i);
@@ -229,8 +234,9 @@ export class IOHelper {
             }
 
             i++;
-            yield c;
+            codepoints.push(c);
         }
+        return codepoints;
     }
 
     // https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#leading-surrogate

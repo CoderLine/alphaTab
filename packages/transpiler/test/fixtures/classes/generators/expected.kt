@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -45,18 +46,16 @@ import alphaTab.core.*
  *  - Generator<T> return type
  *  - empty generator with bare return
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Generators
 {
     /**
      */
     public fun range(n: Double): kotlin.collections.Iterator<Double> = iterator{
         if (true) {
-            var i: Double = 0.0
+            var i: Int = 0
             
             while(i < n){
-                yield(i)
+                yield(i.toDouble())
                 i++
             }
         }

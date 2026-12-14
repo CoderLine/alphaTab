@@ -5,7 +5,7 @@
  *
  * @internal
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
@@ -15,7 +15,7 @@ import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
-import type { EffectBand } from '@coderline/alphatab/rendering/EffectBand';
+import type { EffectBand, EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
 import { EffectBarGlyphSizing } from '@coderline/alphatab/rendering/EffectBarGlyphSizing';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
@@ -23,9 +23,9 @@ import type { Skyline } from '@coderline/alphatab/rendering/skyline/Skyline';
 import type { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import type { StaffSystem } from '@coderline/alphatab/rendering/staves/StaffSystem';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from '../TestUiFacade';
 import { VisualTestHelper } from '../VisualTestHelper';
-import type { EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
 
 /**
  * @internal
@@ -92,7 +92,9 @@ export class PlacementInspectorHelper {
         const parts: string[] = [];
         sky.forEachSegment((xStart, xEnd, height) => {
             if (height > 0) {
-                parts.push(`(${PlacementInspectorHelper.n(xStart)},${PlacementInspectorHelper.n(xEnd)},${PlacementInspectorHelper.n(height)})`);
+                parts.push(
+                    `(${PlacementInspectorHelper.n(xStart)},${PlacementInspectorHelper.n(xEnd)},${PlacementInspectorHelper.n(height)})`
+                );
             }
         });
         const max = sky.maxHeight();
@@ -142,8 +144,12 @@ export class PlacementInspectorHelper {
                 `  topOverflow=${PlacementInspectorHelper.n(renderer.topOverflow)} (content=${PlacementInspectorHelper.n(contentTop)}, effects=${PlacementInspectorHelper.n(renderer.topEffects.height)})` +
                 `  bottomOverflow=${PlacementInspectorHelper.n(renderer.bottomOverflow)} (content=${PlacementInspectorHelper.n(contentBottom)}, effects=${PlacementInspectorHelper.n(renderer.bottomEffects.height)})`
         );
-        lines.push(PlacementInspectorHelper.dumpSegments('barLocal.up', renderer.barLocalSkyline.upSky, `${indent}    `));
-        lines.push(PlacementInspectorHelper.dumpSegments('barLocal.down', renderer.barLocalSkyline.downSky, `${indent}    `));
+        lines.push(
+            PlacementInspectorHelper.dumpSegments('barLocal.up', renderer.barLocalSkyline.upSky, `${indent}    `)
+        );
+        lines.push(
+            PlacementInspectorHelper.dumpSegments('barLocal.down', renderer.barLocalSkyline.downSky, `${indent}    `)
+        );
 
         const topBands = renderer.topEffects.bands;
         lines.push(`${indent}    topBands[${topBands.length}]:`);
@@ -215,8 +221,8 @@ export class PlacementInspectorHelper {
      * The `matchVisualTest` flag (default `true`) mirrors the settings the
      * MusicXML / non-tex visual test suites apply, so the layout numbers in the
      * report match what the reference PNG would render at the given width:
-     *   - `justifyLastSystem = true` when the score has > 4 master bars;
-     *   - `layoutMode = Parchment` when any track has an explicit systems layout;
+     *   - `layoutMode = Parchment` and no stretched last system when any track has an explicit systems layout;
+     *   - otherwise the page layout, with `justifyLastSystem = true` when the score has > 4 master bars;
      *   - all tracks rendered.
      */
     public static async inspectScoreFromBytes(
@@ -241,18 +247,20 @@ export class PlacementInspectorHelper {
 
         let tracks: number[] | undefined;
         if (matchVisualTest) {
-            settings.display.justifyLastSystem = score.masterBars.length > 4;
             if (score.tracks.some(t => t.systemsLayout.length > 0)) {
                 settings.display.layoutMode = LayoutMode.Parchment;
+                settings.display.lastSystemFillThreshold = 1;
+            } else {
+                settings.display.justifyLastSystem = score.masterBars.length > 4;
             }
             tracks = score.tracks.map(t => t.index);
         } else {
             tracks = [0];
         }
 
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = width;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = width;
+        const api = TestUiFacade.createTestApi(platform, settings);
 
         let report = '';
         try {

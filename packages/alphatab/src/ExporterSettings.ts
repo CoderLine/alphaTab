@@ -21,5 +21,14 @@ export class ExporterSettings {
      * @category Exporter
      */
     public comments: boolean = false;
+
+    /**
+     * Requests that Guitar Pro open the backing track panel when it opens an exported
+     * `.gp` file with embedded backing audio.
+     * @since 1.10.0
+     * @defaultValue `false`
+     * @category Exporter
+     */
+    public guitarProShowBackingTrackPanel: boolean = false;
 }
 

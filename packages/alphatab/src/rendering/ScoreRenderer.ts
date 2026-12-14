@@ -10,6 +10,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Track } from '@coderline/alphatab/model/Track';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
+import { RenderScaleCanvas } from '@coderline/alphatab/platform/RenderScaleCanvas';
 import { Profiler } from '@coderline/alphatab/profiling/Profiler';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { ScoreLayout } from '@coderline/alphatab/rendering/layout/ScoreLayout';
@@ -17,6 +18,7 @@ import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFin
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import { BoundsLookupObjectWriter } from '@coderline/alphatab/rendering/utils/BoundsLookupObjectWriter';
 import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IBoundsLookupWriter';
+import { TextMeasures } from '@coderline/alphatab/rendering/utils/TextMeasures';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -44,7 +46,38 @@ export class ScoreRenderer implements IScoreRenderer {
      * @internal
      */
     public boundsWriter: IBoundsLookupWriter;
+    /**
+     * Measures all texts of the layout, in place of {@link ICanvas.measureText}.
+     * @internal
+     */
+    public readonly textMeasures: TextMeasures = new TextMeasures();
     public width: number = 0;
+
+    /**
+     * The render session of the results produced now; it advances right before every `preRender`.
+     * @internal
+     */
+    public renderSessionId: number = 0;
+
+    private _renderScale: number = 0;
+    private _layoutRenderScale: number = 0;
+
+    /**
+     * The raster density of the built-in raster canvases, which the results are stamped with. Without a set
+     * density (0) it is `Environment.highDpiFactor`.
+     * @internal
+     */
+    public get renderScale(): number {
+        return this._renderScale > 0 ? this._renderScale : Environment.highDpiFactor;
+    }
+
+    /**
+     * @internal
+     */
+    public set renderScale(value: number) {
+        this._renderScale = value;
+        this._applyRenderScale();
+    }
 
     /**
      * Initializes a new instance of the {@link ScoreRenderer} class.
@@ -61,6 +94,7 @@ export class ScoreRenderer implements IScoreRenderer {
         this.score = null;
         this.canvas?.destroy();
         this.canvas = null;
+        this.textMeasures.clear();
         this.layout = null;
         this.boundsLookup = null;
         this.tracks = null;
@@ -71,9 +105,17 @@ export class ScoreRenderer implements IScoreRenderer {
             this.canvas?.destroy();
             this.canvas = Environment.getRenderEngineFactory(this.settings.core.engine).createCanvas();
             this._currentRenderEngine = this.settings.core.engine;
+            this._applyRenderScale();
             return true;
         }
         return false;
+    }
+
+    private _applyRenderScale(): void {
+        const canvas: unknown = this.canvas;
+        if (canvas instanceof RenderScaleCanvas) {
+            canvas.renderScale = this._renderScale;
+        }
     }
 
     private _recreateLayout(): boolean {
@@ -179,16 +221,16 @@ export class ScoreRenderer implements IScoreRenderer {
 
         if (!this.tracks || this.tracks.length === 0 || !this.score) {
             Logger.debug('Rendering', 'Clearing rendered tracks because no score or tracks are set');
-            (this.preRender as EventEmitterOfT<boolean>).trigger(false);
+            this._onPreRender(false);
             this._renderedTracks = null;
             Logger.trace('Rendering', 'Clearing finished');
         } else {
             Logger.debug('Rendering', `Rendering ${this.tracks.length} tracks`);
-            for (let i: number = 0; i < this.tracks.length; i++) {
+            for (let i = 0; i < this.tracks.length; i++) {
                 const track: Track = this.tracks[i];
                 Logger.trace('Rendering', `Track ${i}: ${track.name}`);
             }
-            (this.preRender as EventEmitterOfT<boolean>).trigger(false);
+            this._onPreRender(false);
             this._recreateLayout();
             this._layoutAndRender(renderHints);
             Logger.trace('Rendering', 'Rendering finished');
@@ -202,15 +244,19 @@ export class ScoreRenderer implements IScoreRenderer {
         if (this._recreateLayout() || this._recreateCanvas() || this._renderedTracks !== this.tracks || !this.tracks) {
             Logger.debug('Rendering', 'Starting full rerendering due to layout or canvas change');
             finished = this._renderProfiled();
-        } else if (this.layout!.supportsResize) {
+        } else if (Environment.getLayoutEngineFactory(this._currentLayoutMode).supportsResize) {
             Logger.debug('Rendering', 'Starting optimized rerendering for resize');
             this.boundsWriter.begin(false);
-            (this.preRender as EventEmitterOfT<boolean>).trigger(true);
+            this._onPreRender(true);
             this.canvas!.settings = this.settings;
             Profiler.begin('resize.layoutResize');
             this.layout!.resize();
             Profiler.end('resize.layoutResize');
+            this._layoutRenderScale = this.renderScale;
             finished = true;
+        } else if (!this.settings.core.enableLazyLoading && this._layoutRenderScale !== this.renderScale) {
+            Logger.debug('Rendering', 'Starting full rerendering due to a render scale change without lazy loading');
+            finished = this._renderProfiled();
         } else {
             Logger.debug('Rendering', 'Current layout does not support dynamic resizing, nothing was done');
         }
@@ -227,6 +273,7 @@ export class ScoreRenderer implements IScoreRenderer {
         this.layout!.layoutAndRender(renderHints);
         Profiler.end('render.layoutAndRender');
         this._renderedTracks = this.tracks;
+        this._layoutRenderScale = this.renderScale;
     }
 
     private _notifyRenderFinished() {
@@ -244,9 +291,16 @@ export class ScoreRenderer implements IScoreRenderer {
     public readonly postRenderFinished: IEventEmitter = new EventEmitter();
     public readonly error: IEventEmitterOfT<Error> = new EventEmitterOfT<Error>();
 
+    private _onPreRender(resize: boolean) {
+        this.renderSessionId++;
+        (this.preRender as EventEmitterOfT<boolean>).trigger(resize);
+    }
+
     private _onRenderFinished() {
         this.boundsWriter.finish(this.settings.display.scale);
         const e = new RenderFinishedEventArgs();
+        e.renderSessionId = this.renderSessionId;
+        e.renderScale = this.renderScale;
         e.totalHeight = this.layout!.height;
         e.totalWidth = this.layout!.width;
         e.renderResult = this.canvas!.onRenderFinished();

@@ -16,27 +16,26 @@ export interface AlphaTexTextDocument extends TextDocument {
     diagnosticsResultId?: string;
 }
 
-export { type RemoteConsole, type TextDocumentPositionParams, TextDocuments } from 'vscode-languageserver';
-
-export {
-    type DocumentDiagnosticReport,
-    DocumentDiagnosticReportKind,
-    type InitializeParams,
-    type InitializeResult,
-    PositionEncodingKind,
-    TextDocumentSyncKind
-} from 'vscode-languageserver-protocol';
-export { TextDocument } from 'vscode-languageserver-textdocument';
 export {
     type CompletionItem,
     CompletionItemKind,
     type Diagnostic,
     DiagnosticSeverity,
+    type DocumentDiagnosticReport,
+    DocumentDiagnosticReportKind,
     type Hover,
+    type InitializeParams,
+    type InitializeResult,
     InsertTextFormat,
     ParameterInformation,
+    PositionEncodingKind,
+    type RemoteConsole,
     type SignatureHelp,
     SignatureInformation,
+    type TextDocumentPositionParams,
+    TextDocumentSyncKind,
+    TextDocuments,
     TextEdit,
     uinteger
-} from 'vscode-languageserver-types';
+} from 'vscode-languageserver';
+export { TextDocument } from 'vscode-languageserver-textdocument';

@@ -38,12 +38,9 @@ function signatures(api: AlphaTabApi | null) {
             a => a.timePosition
         )
     ).toEqualTypeOf<number | undefined>();
+    const selectTitle = (s: model.Score) => s.title;
     // @ts-expect-error read must yield the value type of select
-    bindings.useAlphaTabEventValue(
-        'scoreLoaded',
-        s => s.title,
-        a => a.tracks
-    );
+    bindings.useAlphaTabEventValue('scoreLoaded', selectTitle, a => a.tracks);
 }
 
 describe('public types', () => {

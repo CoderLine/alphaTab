@@ -14,6 +14,7 @@ import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { Slur } from '@coderline/alphatab/model/Slur';
 import type { SlurSegment } from '@coderline/alphatab/model/SlurSegment';
 import { SlurSegmentKind } from '@coderline/alphatab/model/SlurSegmentKind';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
@@ -471,9 +472,27 @@ export class Note {
     public isDead: boolean = false;
 
     /**
-     * Gets or sets whether the note is played as staccato.
+     * Gets a value indicating whether the note is played as (plain) staccato.
+     * @deprecated Use `staccato`
+     * @json_read_only
      */
-    public isStaccato: boolean = false;
+    public get isStaccato(): boolean {
+        return this.staccato === StaccatoType.Staccato;
+    }
+
+    /**
+     * Sets a value indicating whether the note is played as (plain) staccato.
+     * @deprecated Use `staccato`
+     */
+    public set isStaccato(value: boolean) {
+        this.staccato = value ? StaccatoType.Staccato : StaccatoType.None;
+    }
+
+    /**
+     * Gets or sets the staccato articulation this note is played with.
+     * @since 1.10.0
+     */
+    public staccato: StaccatoType = StaccatoType.None;
 
     /**
      * Gets or sets the slide-in type this note is played with.
@@ -570,7 +589,9 @@ export class Note {
     public isTrillStart: boolean = false;
 
     /**
-     * Gets or sets the percentual duration of the note relative to the overall beat duration.
+     * Multiplies the sounding duration of this note. A value of 1 leaves the duration unchanged.
+     * For tied notes and legato slides the value of the first note applies to the whole sound,
+     * a let ring note always sounds its full length.
      */
     public durationPercent: number = 1;
 
@@ -590,6 +611,35 @@ export class Note {
      * Gets or sets the dynamics for this note.
      */
     public dynamics: DynamicValue = DynamicValue.F;
+
+    /**
+     * The MIDI note-on velocity before applying {@link playbackVelocityGain}.
+     * Use 1 to 127 for an explicit base velocity, or null to derive it from the dynamics.
+     * Articulation and gain adjustments apply to either value.
+     * @since 1.10.0
+     */
+    public playbackVelocity: number | null = null;
+
+    /**
+     * Relative playback gain in decibels. MIDI generation approximates it with a velocity adjustment.
+     * @since 1.10.0
+     */
+    public playbackVelocityGain: number = 0;
+
+    /**
+     * Shifts the playback start by this many ticks (960 ticks per quarter note).
+     * Has no effect on notes that continue a tie or legato slide.
+     * @since 1.10.0
+     */
+    public playbackStartOffset: number = 0;
+
+    /**
+     * Shifts the playback end, in playback ticks, after applying {@link durationPercent}.
+     * This offset is independent of {@link playbackStartOffset}.
+     * For tied notes and legato slides the value of the first note moves the end of the whole sound.
+     * @since 1.10.0
+     */
+    public playbackEndOffset: number = 0;
 
     /**
      * @clone_ignore
@@ -1161,6 +1211,25 @@ export class Note {
 
     private static _noteIdLookupKey = 'NoteIdLookup';
 
+    /**
+     * The origin note with the given id. Origins in earlier voices and bars are registered already, an origin
+     * in a later voice of the same bar (e.g. a tie from another voice) is not chained yet.
+     */
+    private _linkedNote(noteIdLookup: Map<number, Note>, id: number): Note {
+        if (!noteIdLookup.has(id)) {
+            for (const voice of this.beat.voice.bar.voices) {
+                for (const beat of voice.beats) {
+                    for (const note of beat.notes) {
+                        if (note.id === id) {
+                            noteIdLookup.set(id, note);
+                        }
+                    }
+                }
+            }
+        }
+        return noteIdLookup.get(id)!;
+    }
+
     private _noteIdBag: NoteIdBag | null = null;
     public chain(sharedDataBag: Map<string, unknown> | null = null) {
         // mainly for backwards compat in case we reach this code from somewhere outside.
@@ -1191,23 +1260,22 @@ export class Note {
                 noteIdLookup.set(this.id, this);
             }
 
-            // on any effect destiniation, lookup the origin which should already be
-            // registered
+            // on any effect destiniation, lookup the origin
             if (this._noteIdBag.hammerPullOriginNoteId !== -1) {
-                this.hammerPullOrigin = noteIdLookup.get(this._noteIdBag.hammerPullOriginNoteId)!;
+                this.hammerPullOrigin = this._linkedNote(noteIdLookup, this._noteIdBag.hammerPullOriginNoteId);
                 this.hammerPullOrigin.hammerPullDestination = this;
             }
             if (this._noteIdBag.tieOriginNoteId !== -1) {
-                this.tieOrigin = noteIdLookup.get(this._noteIdBag.tieOriginNoteId)!;
+                this.tieOrigin = this._linkedNote(noteIdLookup, this._noteIdBag.tieOriginNoteId);
                 this.tieOrigin.tieDestination = this;
             }
             if (this._noteIdBag.slurOriginNoteId !== -1) {
-                this.slurOrigin = noteIdLookup.get(this._noteIdBag.slurOriginNoteId)!;
+                this.slurOrigin = this._linkedNote(noteIdLookup, this._noteIdBag.slurOriginNoteId);
                 this.slurOrigin.slurDestination = this;
             }
 
             if (this._noteIdBag.slideOriginNoteId !== -1) {
-                this.slideOrigin = noteIdLookup.get(this._noteIdBag.slideOriginNoteId)!;
+                this.slideOrigin = this._linkedNote(noteIdLookup, this._noteIdBag.slideOriginNoteId);
                 this.slideOrigin.slideTarget = this;
             }
 

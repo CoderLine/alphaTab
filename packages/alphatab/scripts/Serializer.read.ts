@@ -1,3 +1,4 @@
+import type { API } from 'typescript/sync';
 import {
     findSerializerModule,
     type Importer,
@@ -15,7 +16,7 @@ import type { TypeProperty, TypeSchema, TypeWithNullableInfo } from './TypeSchem
 /**
  * The typed reader call for a value of the given type, a cast `readValue` for everything without a typed call.
  */
-function readValueExpr(type: TypeWithNullableInfo, r: string): string {
+function readValueExpr(api: API, type: TypeWithNullableInfo, r: string): string {
     if (type.isPrimitiveType && !isNullableOrOptional(type)) {
         switch (type.typeAsString) {
             case 'number':
@@ -27,8 +28,8 @@ function readValueExpr(type: TypeWithNullableInfo, r: string): string {
         }
     }
     return isNullableOrOptional(type)
-        ? `${r}.readValue() as ${printTypeNode(type)}`
-        : `${r}.readValue()! as ${printTypeNode(type)}`;
+        ? `${r}.readValue() as ${printTypeNode(api, type)}`
+        : `${r}.readValue()! as ${printTypeNode(api, type)}`;
 }
 
 function enumExpr(type: TypeWithNullableInfo, value: string, importer: Importer): string {
@@ -75,7 +76,7 @@ function childRead(type: TypeWithNullableInfo, target: string, r: string, ctx: R
     }
 }
 
-function mapRead(prop: TypeProperty, ctx: ReadContext, importer: Importer): string {
+function mapRead(api: API, prop: TypeProperty, ctx: ReadContext, importer: Importer): string {
     const type = prop.type;
     const field = `obj.${prop.name}`;
     const keyType = type.typeArguments![0];
@@ -95,7 +96,7 @@ function mapRead(prop: TypeProperty, ctx: ReadContext, importer: Importer): stri
     if (valueType.isEnumType) {
         value = enumExpr(valueType, 'rr.readValue()', importer);
     } else if (isPrimitiveForSerialization(valueType)) {
-        value = readValueExpr(valueType, 'rr');
+        value = readValueExpr(api, valueType, 'rr');
     } else if (valueType.isJsonImmutable) {
         importer(valueType.typeAsString, valueType.modulePath);
         value = `${valueType.typeAsString}.fromJson(rr.readValue())${isNullableOrOptional(valueType) ? '' : '!'}`;
@@ -111,7 +112,7 @@ function mapRead(prop: TypeProperty, ctx: ReadContext, importer: Importer): stri
 
     const create = prop.isReadOnly
         ? ''
-        : `${field} = new Map<${printTypeNode(keyType)}, ${printTypeNode(valueType)}>();\n`;
+        : `${field} = new Map<${printTypeNode(api, keyType)}, ${printTypeNode(api, valueType)}>();\n`;
     return `${create}r.readObject((k, rr) => {\n${prepare}${set}\nreturn true;\n});`;
 }
 
@@ -166,7 +167,7 @@ function isFlexibleNested(prop: TypeProperty): boolean {
     );
 }
 
-function propertyRead(serializable: TypeSchema, prop: TypeProperty, importer: Importer): string {
+function propertyRead(api: API, serializable: TypeSchema, prop: TypeProperty, importer: Importer): string {
     const type = prop.type;
     const ctx: ReadContext = serializable.isStrict ? 'strict' : 'nonStrict';
     const field = `obj.${prop.name}`;
@@ -175,10 +176,10 @@ function propertyRead(serializable: TypeSchema, prop: TypeProperty, importer: Im
         return `${field} = r.isNullish() ? Number.NaN : r.readNumber();`;
     }
     if (!prop.asRaw && type.isUnionType) {
-        return `${field} = ${isNullableOrOptional(type) ? 'r.readValue()' : 'r.readValue()!'} as ${printTypeNode(type)};`;
+        return `${field} = ${isNullableOrOptional(type) ? 'r.readValue()' : 'r.readValue()!'} as ${printTypeNode(api, type)};`;
     }
     if (prop.asRaw || isPrimitiveForSerialization(type)) {
-        return `${field} = ${readValueExpr(type, 'r')};`;
+        return `${field} = ${readValueExpr(api, type, 'r')};`;
     }
     if (type.isEnumType) {
         return `${field} = ${enumExpr(type, 'r.readValue()', importer)};`;
@@ -186,7 +187,7 @@ function propertyRead(serializable: TypeSchema, prop: TypeProperty, importer: Im
     if (type.isArray) {
         const itemType = type.arrayItemType!;
         if (!itemType.isOwnType || itemType.isEnumType) {
-            return `${field} = ${readValueExpr(type, 'r')};`;
+            return `${field} = ${readValueExpr(api, type, 'r')};`;
         }
         if (itemType.isJsonImmutable) {
             importer(itemType.typeAsString, itemType.modulePath);
@@ -199,7 +200,7 @@ function propertyRead(serializable: TypeSchema, prop: TypeProperty, importer: Im
         return isNullableOrOptional(type) ? `if (!r.isNullish()) {\n${read}\n}` : read;
     }
     if (type.isMap) {
-        return mapRead(prop, ctx, importer);
+        return mapRead(api, prop, ctx, importer);
     }
     if (type.isSet) {
         return setRead(prop, importer);
@@ -272,7 +273,12 @@ function createFlexibleMethods(className: string, serializable: TypeSchema, impo
     }`;
 }
 
-export function createReadMethods(className: string, serializable: TypeSchema, importer: Importer): string {
+export function createReadMethods(
+    api: API,
+    className: string,
+    serializable: TypeSchema,
+    importer: Importer
+): string {
     importer('IObjectReader', '@coderline/alphatab/io/IObjectReader', true);
     importer('RecordFields', '@coderline/alphatab/io/RecordFields');
     const serializer = `${className}Serializer`;
@@ -292,7 +298,7 @@ export function createReadMethods(className: string, serializable: TypeSchema, i
     const fields = serializedFields(serializable);
     for (let id = 0; id < fields.length; id++) {
         const prop = fields[id];
-        let code = propertyRead(serializable, prop, importer);
+        let code = propertyRead(api, serializable, prop, importer);
         if (code.includes('=>')) {
             const helper = `_read${prop.name.charAt(0).toUpperCase()}${prop.name.substring(1)}`;
             const target = prop.target ? '/**\n * @target web\n */\n' : '';

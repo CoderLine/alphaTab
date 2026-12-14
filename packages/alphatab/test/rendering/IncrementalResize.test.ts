@@ -37,7 +37,8 @@ describe('IncrementalResize', () => {
         source: string,
         width: number,
         hideEmptyStaves: boolean,
-        barCount: number
+        barCount: number,
+        trackCount: number
     ): Promise<ScoreRenderer> {
         const settings = createSettings(barCount);
         const score = await loadScore(source, settings);
@@ -46,7 +47,9 @@ describe('IncrementalResize', () => {
         renderer.width = width;
         const tracks: number[] = [];
         for (const t of score.tracks) {
-            tracks.push(t.index);
+            if (trackCount < 0 || t.index < trackCount) {
+                tracks.push(t.index);
+            }
         }
         renderer.renderScore(score, tracks);
         return renderer;
@@ -107,20 +110,21 @@ describe('IncrementalResize', () => {
 
     /**
      * @param source A test data file path, or alphaTex starting with a backslash.
+     * @param trackCount How many tracks to render from the first one on, -1 for all.
      */
-    async function checkSequence(source: string, hideEmptyStaves: boolean, barCount: number) {
-        const resized = await createRenderer(source, 1300, hideEmptyStaves, barCount);
+    async function checkSequence(source: string, hideEmptyStaves: boolean, barCount: number, trackCount: number = -1) {
+        const resized = await createRenderer(source, 1300, hideEmptyStaves, barCount, trackCount);
         for (let i = 0; i < widths.length; i++) {
             resized.width = widths[i];
             resized.resizeRender();
-            const fresh = await createRenderer(source, widths[i], hideEmptyStaves, barCount);
+            const fresh = await createRenderer(source, widths[i], hideEmptyStaves, barCount, trackCount);
             expect(resized.layout!.systems.length).toBe(fresh.layout!.systems.length);
             expectNear(flatten(resized.boundsLookup!), flatten(fresh.boundsLookup!), i);
         }
     }
 
     it('single-track', async () => {
-        await checkSequence('test-data/guitarpro5/canon.gp5', false, -1);
+        await checkSequence('test-data/guitarpro5/canon.gp5', false, -1, 1);
     });
 
     it('multi-track-hidden-empty-staves', async () => {

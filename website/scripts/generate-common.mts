@@ -1,11 +1,15 @@
 import path from "path";
 import fs from "fs";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import type { Symbol as TsSymbol } from "typescript/sync";
 import {
   GenerateContext,
   getTypeWithNullableInfo,
   TypeWithNullableInfo,
   valueOrFirstDeclarationInDts,
+  type NamedDeclaration,
+  type DeclarationStatement,
+  type MemberDeclaration,
 } from "./typeschema.mjs";
 import { styleText } from "util";
 import { FileStream, openFileStream, rewriteLegacyDocLinks, toPascalCase } from "./util.mjs";
@@ -59,7 +63,7 @@ export function isEvent(context: GenerateContext, node: ts.Node): boolean {
 
 export function isTargetWeb(context: GenerateContext, node: ts.Node): boolean {
   let isWebOnly = !!getJSDocTags(context, node).find(
-    (t) => t.tagName.text === "target" && t.comment === "web"
+    (t) => t.tagName.text === "target" && ts.getTextOfJSDocComment(t.comment) === "web"
   );
 
   if (!isWebOnly) {
@@ -211,9 +215,9 @@ function getBaseTypeList(
       if (clauses) {
         for (const h of clauses) {
           for (const t of h.types) {
-            const type = context.checker.getTypeAtLocation(t);
-            if (type.symbol) {
-              const decl = valueOrFirstDeclarationInDts(context, type.symbol);
+            const symbol = context.checker.getTypeAtLocation(t).getSymbol();
+            if (symbol) {
+              const decl = valueOrFirstDeclarationInDts(context, symbol);
               if (
                 decl &&
                 (ts.isClassDeclaration(decl) || ts.isInterfaceDeclaration(decl))
@@ -264,10 +268,10 @@ function findBaseOfDeclaration<T>(
       );
 
       for (const t of baseTypes) {
-        const member = t.members.find(
+        const member = (t.members as readonly MemberDeclaration[]).find(
           (m) =>
             m.name?.getText() ===
-            (node as ts.ClassElement | ts.TypeElement).name?.getText()
+            (node as MemberDeclaration).name?.getText()
         );
         if (member) {
           const v = selector(member);
@@ -402,13 +406,13 @@ export function getFullDescription(context: GenerateContext, node: ts.Node) {
       path.basename(context.dts);
     if (isOwn && warnOnMissingDescription) {
       let name =
-        "name" in node ? (node.name as ts.Node).getText() : node.getText();
+        (node as NamedDeclaration).name?.getText() ?? node.getText();
 
-      if (ts.isParameter(node)) {
+      if (ts.isParameterDeclaration(node)) {
         name =
-          (node.parent.parent as ts.NamedDeclaration).name!.getText() +
+          (node.parent.parent as NamedDeclaration).name!.getText() +
           "." +
-          node.parent.name!.getText() +
+          (node.parent as NamedDeclaration).name!.getText() +
           "(" +
           name +
           ")";
@@ -448,15 +452,13 @@ function rewriteJsDocText(s: string): string {
 
 export function jsDocCommentToMarkdown(
   context: GenerateContext,
-  comment: ts.JSDoc["comment"] | ts.JSDocComment,
+  comment: ts.NodeArray<ts.JSDocComment> | ts.JSDocComment | undefined,
   resolveLinks: boolean = true
 ) {
   if (comment !== undefined) {
     let text = "";
 
-    if (typeof comment === "string") {
-      text += rewriteJsDocText(comment);
-    } else if ("kind" in comment) {
+    if ("kind" in comment) {
       switch (comment.kind) {
         case ts.SyntaxKind.JSDocText:
           text += rewriteJsDocText(comment.text);
@@ -473,22 +475,18 @@ export function jsDocCommentToMarkdown(
             }
             if (resolveLinks) {
               // workaround for https://github.com/microsoft/TypeScript/issues/61433
-              let symbol: ts.Symbol | undefined;
+              let symbol: TsSymbol | undefined;
               if (comment.name.getText().endsWith(".name")) {
                 // resolve parent
                 if (ts.isQualifiedName(comment.name)) {
                   symbol = context.checker.getSymbolAtLocation(
                     comment.name.left
                   );
-                } else if (ts.isJSDocMemberName(comment.name)) {
-                  symbol = context.checker.getSymbolAtLocation(
-                    comment.name.left
-                  );
                 }
 
-                symbol = symbol?.members?.get(
-                  ts.escapeLeadingUnderscores("name")
-                );
+                symbol = symbol
+                  ?.getMembers()
+                  .get(ts.escapeLeadingUnderscores("name"));
               } else {
                 symbol = context.checker.getSymbolAtLocation(comment.name);
               }
@@ -526,20 +524,20 @@ export function jsDocCommentToMarkdown(
 
 function tryGetSettingsUrl(
   context: GenerateContext,
-  symbol: ts.Symbol
+  symbol: TsSymbol
 ): string | undefined {
   if (!symbol) {
     return undefined;
   }
 
-  if ("parent" in symbol && symbol.parent) {
-    const parentSymbol = symbol.parent as ts.Symbol;
+  const parentSymbol = symbol.getParent();
+  if (parentSymbol) {
     if (parentSymbol.name.endsWith("Settings")) {
       const settingsProp = context.settings.members.find(
-        (m) =>
+        (m): m is ts.PropertyDeclaration =>
           ts.isPropertyDeclaration(m) &&
-          m.type &&
-          context.checker.getTypeAtLocation(m.type).symbol === symbol.parent
+          !!m.type &&
+          context.checker.getTypeAtLocation(m.type).getSymbol() === parentSymbol
       );
       if (settingsProp) {
         return `/docs/reference/settings/${settingsProp
@@ -582,7 +580,7 @@ function getDeclarationReferenceUrl(
     case ts.SyntaxKind.EnumDeclaration:
     case ts.SyntaxKind.InterfaceDeclaration:
     case ts.SyntaxKind.TypeAliasDeclaration:
-      let name = (element as ts.DeclarationStatement).name!.getText();
+      let name = (element as DeclarationStatement).name!.getText();
       if (context.nameToExportName.has(name)) {
         name = context.nameToExportName.get(name)!;
         if (name.startsWith("alphaTab.")) {
@@ -606,7 +604,7 @@ function getDeclarationReferenceUrl(
     case ts.SyntaxKind.SetAccessor:
     case ts.SyntaxKind.PropertyDeclaration:
     case ts.SyntaxKind.PropertySignature:
-      let page = (element as ts.ClassElement).name!.getText().toLowerCase();
+      let page = (element as MemberDeclaration).name!.getText().toLowerCase();
       return (
         getDeclarationReferenceUrl(
           context,
@@ -674,7 +672,7 @@ function getTypeReferenceUrl(
   } else if (element.isOwnType) {
     let declaration = valueOrFirstDeclarationInDts(context, element.symbol!);
     if (declaration) {
-      return getTypeReferenceUrl(context, declaration as any);
+      return getDeclarationReferenceUrl(context, declaration);
     }
   } else if (element.typeArguments) {
     // currently we mostly have one own type in generics (e.g. maps, sets etc.)
@@ -771,7 +769,7 @@ export async function writeEventDetails(
   fileStream: FileStream,
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
   member:
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.PropertyDeclaration
     | ts.GetAccessorDeclaration,
   referenceDoc: boolean = false
@@ -791,7 +789,7 @@ export async function writeEventSignatures(
   context: GenerateContext,
   fileStream: FileStream,
   member:
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.PropertyDeclaration
     | ts.GetAccessorDeclaration
 ) {
@@ -802,7 +800,7 @@ export async function writeMethodDetails(
   context: GenerateContext,
   fileStream: FileStream,
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
-  member: ts.MethodDeclaration | ts.MethodSignature,
+  member: ts.MethodDeclaration | ts.MethodSignatureDeclaration,
   referenceDoc: boolean = false
 ) {
   await writeCommonDescription(context, fileStream, parent, member, referenceDoc);
@@ -821,7 +819,7 @@ export async function writeMethodDetails(
 async function writeMethodReturn(
   context: GenerateContext,
   fileStream: FileStream,
-  m: ts.MethodDeclaration | ts.MethodSignature,
+  m: ts.MethodDeclaration | ts.MethodSignatureDeclaration,
   level: number
 ) {
   const returnsDoc = getJsDocTagText(context, m, "returns");
@@ -871,7 +869,7 @@ export async function endParameterTable(
 export async function writeMethodParameters(
   context: GenerateContext,
   fileStream: FileStream,
-  m: ts.MethodDeclaration | ts.MethodSignature
+  m: ts.MethodDeclaration | ts.MethodSignatureDeclaration
 ) {
   if (m.parameters.length > 0) {
     await beginParameterTable(fileStream);
@@ -892,7 +890,7 @@ export async function writeMethodParameters(
 export async function writeMethodSignatures(
   context: GenerateContext,
   fileStream: FileStream,
-  m: ts.MethodDeclaration | ts.MethodSignature
+  m: ts.MethodDeclaration | ts.MethodSignatureDeclaration
 ) {
   const isWebOnly = isTargetWeb(context, m);
   const builder = new TypeReferencedCodeBuilder(context);
@@ -1066,7 +1064,7 @@ export async function writeCommonImports(fileStream: FileStream, additionals: st
 function getInheritenceInfo(
   context: GenerateContext,
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
-  member: ts.ClassElement | ts.TypeElement
+  member: MemberDeclaration
 ) {
   let info = "";
   // inheritence info
@@ -1077,7 +1075,7 @@ function getInheritenceInfo(
       member.parent as ts.ClassDeclaration | ts.InterfaceDeclaration
     );
 
-    let name = (member.parent as ts.NamedDeclaration).name!.getText();
+    let name = (member.parent as NamedDeclaration).name!.getText();
     if (context.nameToExportName.has(name)) {
       name = context.nameToExportName.get(name)!;
     }
@@ -1094,7 +1092,7 @@ async function writeCommonDescription(
   context: GenerateContext,
   fileStream: FileStream,
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
-  member: ts.TypeElement | ts.ClassElement,
+  member: MemberDeclaration,
   referenceDoc: boolean
 ) {
   await fileStream.write(getDeprecationNotice(context, member));
@@ -1108,7 +1106,7 @@ async function writeCommonDescription(
 
 export async function writeManualDocs(
   fileStream: FileStream,
-  member: ts.TypeElement | ts.ClassElement
+  member: MemberDeclaration
 ) {
   try {
     const importFile = path.join(
@@ -1134,7 +1132,7 @@ export async function writePropertyDetails(
   fileStream: FileStream,
   parent: ts.ClassDeclaration | ts.InterfaceDeclaration,
   member:
-    | ts.PropertySignature
+    | ts.PropertySignatureDeclaration
     | ts.PropertyDeclaration
     | ts.GetAccessorDeclaration,
   referenceDoc: boolean = false
@@ -1180,7 +1178,7 @@ export const cconsole = {
 
 function shouldGenerateMember(
   context: GenerateContext,
-  m: ts.TypeElement | ts.ClassElement
+  m: MemberDeclaration
 ) {
   if (!m.name) {
     // e.g. constructors
@@ -1203,7 +1201,7 @@ function shouldGenerateMember(
     return false;
   }
 
-  if (isInternal(context, m) || ts.isSetAccessor(m)) {
+  if (isInternal(context, m) || ts.isSetAccessorDeclaration(m)) {
     return false;
   }
 
@@ -1212,13 +1210,14 @@ function shouldGenerateMember(
 
 export function collectMembers(
   context: GenerateContext,
-  members: Map<string, ts.ClassElement | ts.TypeElement>,
+  members: Map<string, MemberDeclaration>,
   exportedType: ts.ClassDeclaration | ts.InterfaceDeclaration,
   collectBase: boolean = true
 ) {
   for (const m of exportedType.members) {
-    if (shouldGenerateMember(context, m) && !members.has(m.name!.getText())) {
-      members.set(m.name!.getText(), m);
+    const name = ts.getNameOfDeclaration(m);
+    if (shouldGenerateMember(context, m) && !members.has(name!.getText())) {
+      members.set(name!.getText(), m);
     }
   }
 
@@ -1226,25 +1225,26 @@ export function collectMembers(
     (c) => c.token === ts.SyntaxKind.ExtendsKeyword
   );
   if (extendsClause && collectBase) {
-    const symbol = context.checker.getTypeAtLocation(
-      extendsClause.types[0]
-    ).symbol;
+    const symbol = context.checker
+      .getTypeAtLocation(extendsClause.types[0])
+      .getSymbol();
     const baseType = valueOrFirstDeclarationInDts(context, symbol);
     if (
       baseType &&
       (ts.isClassDeclaration(baseType) || ts.isInterfaceDeclaration(baseType))
     ) {
       collectMembers(context, members, baseType);
-    } else if (symbol?.members) {
-      for (const [_, member] of symbol.members) {
+    } else if (symbol) {
+      for (const [_, member] of symbol.getMembers()) {
         const decl = valueOrFirstDeclarationInDts(context, member);
         if (decl) {
           if (ts.isClassElement(decl) || ts.isTypeElement(decl)) {
+            const name = ts.getNameOfDeclaration(decl);
             if (
               shouldGenerateMember(context, decl) &&
-              !members.has(decl.name!.getText())
+              !members.has(name!.getText())
             ) {
-              members.set(decl.name!.getText(), decl);
+              members.set(name!.getText(), decl);
             }
           }
         }
@@ -1256,7 +1256,7 @@ export function collectMembers(
 async function writePropertySignatures(
   context: GenerateContext,
   fileStream: FileStream,
-  m: ts.PropertySignature | ts.PropertyDeclaration | ts.GetAccessorDeclaration
+  m: ts.PropertySignatureDeclaration | ts.PropertyDeclaration | ts.GetAccessorDeclaration
 ) {
   const isWebOnly = isTargetWeb(context, m);
   const builder = new TypeReferencedCodeBuilder(context);
@@ -1279,9 +1279,9 @@ async function writePropertySignatures(
   }
 
   const isReadonlyAccessor =
-    ts.isGetAccessor(m) &&
+    ts.isGetAccessorDeclaration(m) &&
     !(m.parent as ts.ClassDeclaration | ts.InterfaceDeclaration).members.some(
-      (p) => ts.isSetAccessor(p) && p.name.getText() === m.name.getText()
+      (p) => ts.isSetAccessorDeclaration(p) && p.name.getText() === m.name.getText()
     );
 
   if (isReadonlyAccessor) {
@@ -1290,7 +1290,7 @@ async function writePropertySignatures(
   }
 
   builder.identifier(m.name.getText());
-  if (m.questionToken) {
+  if (m.postfixToken?.kind === ts.SyntaxKind.QuestionToken) {
     builder.token("?");
   }
   builder.token(":");
@@ -1303,7 +1303,7 @@ async function writePropertySignatures(
   if (defaultValueIsCode) {
     defaultValue = defaultValue.substring(1, defaultValue.length - 1);
   }
-  if ((m.parent as ts.NamedDeclaration).name!?.getText().endsWith("Json")) {
+  if ((m.parent as NamedDeclaration).name!?.getText().endsWith("Json")) {
     defaultValue = "";
   }
 
@@ -1323,11 +1323,11 @@ async function writePropertySignatures(
   if (!isWebOnly) {
     const isReadonly =
       m.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword) ||
-      (ts.isGetAccessor(m) &&
+      (ts.isGetAccessorDeclaration(m) &&
         !(
           m.parent as ts.ClassDeclaration | ts.InterfaceDeclaration
         ).members.some(
-          (p) => ts.isSetAccessor(p) && p.name.getText() === m.name.getText()
+          (p) => ts.isSetAccessorDeclaration(p) && p.name.getText() === m.name.getText()
         ));
     const isStatic = m.modifiers?.some(
       (mod) => mod.kind === ts.SyntaxKind.StaticKeyword
@@ -1470,7 +1470,7 @@ export class TypeReferencedCodeBuilder {
     this.chunks.push({ kind: "type", content: t });
   }
 
-  public declaration(t: ts.NamedDeclaration, linkText?: string) {
+  public declaration(t: NamedDeclaration, linkText?: string) {
     linkText ??= t.name?.getText() ?? "UnknownReference";
 
     if (!this.links) {
@@ -1495,7 +1495,7 @@ export class TypeReferencedCodeBuilder {
     }
   }
 
-  public settingOrDeclaration(s: ts.Symbol, text: string) {
+  public settingOrDeclaration(s: TsSymbol, text: string) {
     const settingsLink = tryGetSettingsUrl(this.context, s);
     if (settingsLink) {
       this.chunks.push({
@@ -1510,7 +1510,7 @@ export class TypeReferencedCodeBuilder {
           return;
         }
 
-        this.declaration(declaration! as ts.NamedDeclaration);
+        this.declaration(declaration! as NamedDeclaration);
       } else {
         cconsole.error(
           `Could not resolve setting or declaration link ${text} for symbol `,

@@ -17,12 +17,14 @@ export class ResolveTypesPass implements IrPass {
     public readonly name = 'resolve-types';
 
     public run(files: readonly cs.SourceFile[], _context: EmitterContextBase): void {
+        // shared across files: `TypeReference.reference` links into declarations of other files
+        const seen = new Set<cs.Node>();
         for (const file of files) {
-            this._primeLazyTypeRefs(file);
+            this._primeLazyTypeRefs(file, seen);
         }
     }
 
-    private _primeLazyTypeRefs(root: cs.Node): void {
+    private _primeLazyTypeRefs(root: cs.Node, seen: Set<cs.Node>): void {
         // Depth-first walk over the IR. Visits every value reachable
         // through own object/array properties on each Node; recurses
         // into anything that looks like a Node (has a `nodeType`
@@ -30,7 +32,6 @@ export class ResolveTypesPass implements IrPass {
         // compiler interop fields (`tsNode`, `tsType`, `tsSymbol`)
         // to avoid stepping outside the IR.
         const stack: cs.Node[] = [root];
-        const seen = new Set<cs.Node>();
 
         while (stack.length > 0) {
             const node = stack.pop()!;

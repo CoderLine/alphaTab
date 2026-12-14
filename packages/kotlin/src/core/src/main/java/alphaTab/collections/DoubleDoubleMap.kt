@@ -63,7 +63,7 @@ public class DoubleDoubleMap : MapBase<DoubleDoubleMapEntry, DoubleDoubleMapEntr
             key,
             { entry, k -> sameValueZero(entry.key, k) })
         if (i >= 0) {
-            return entries[i].value
+            return entries[i]!!.value
         }
         return null
     }
@@ -98,20 +98,9 @@ public class DoubleDoubleMap : MapBase<DoubleDoubleMapEntry, DoubleDoubleMapEntr
     }
 
 
-    override fun createEntries(size: Int): Array<DoubleDoubleMapEntryInternal> {
-        return Array(size) {
-            DoubleDoubleMapEntryInternal()
-        }
-    }
+    override fun createEntries(size: Int): Array<DoubleDoubleMapEntryInternal?> = arrayOfNulls(size)
 
-    override fun createEntries(
-        size: Int,
-        old: Array<DoubleDoubleMapEntryInternal>
-    ): Array<DoubleDoubleMapEntryInternal> {
-        return Array(size) {
-            if (it < old.size) old[it] else DoubleDoubleMapEntryInternal()
-        }
-    }
+    override fun createEntry(): DoubleDoubleMapEntryInternal = DoubleDoubleMapEntryInternal()
 
     private class ValueCollection(private val map: DoubleDoubleMap) : IDoubleIterable {
         override fun iterator(): DoubleIterator {

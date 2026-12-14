@@ -1,7 +1,10 @@
-import { isEnumType, isNumberType, isPrimitiveType } from '@coderline/alphatab-transpiler/src/BuilderHelpers';
 import path from 'node:path';
 import url from 'node:url';
-import ts from 'typescript';
+import { isEnumType, isNumberType, isPrimitiveType } from '@coderline/alphatab-transpiler/src/BuilderHelpers';
+import * as ts from 'typescript/ast';
+import * as factory from 'typescript/ast/factory';
+import { type Type, TypeFlags, type TypeReference } from 'typescript/sync';
+import type { GeneratorContext } from './EmitterBase';
 
 export type TypeWithNullableInfo = {
     readonly isNullable: boolean;
@@ -29,7 +32,7 @@ export type TypeWithNullableInfo = {
 
 type Writeable<T> = { -readonly [P in keyof T]: T[P] };
 
-export function buildTypeSchema(program: ts.Program, input: ts.ClassDeclaration | ts.InterfaceDeclaration) {
+export function buildTypeSchema(context: GeneratorContext, input: ts.ClassDeclaration | ts.InterfaceDeclaration) {
     const schema: TypeSchema = {
         properties: [],
         isStrict: !!ts.getJSDocTags(input).find(t => t.tagName.text === 'json_strict'),
@@ -46,11 +49,11 @@ export function buildTypeSchema(program: ts.Program, input: ts.ClassDeclaration 
     const handleMember = (
         cls: ts.ClassDeclaration | ts.InterfaceDeclaration,
         member: ts.ClassElement | ts.TypeElement,
-        typeArgumentMapping: Map<string, ts.Type> | undefined
+        typeArgumentMapping: Map<string, Type> | undefined
     ) => {
         if (
             ts.isPropertyDeclaration(member) ||
-            ts.isPropertySignature(member) ||
+            ts.isPropertySignatureDeclaration(member) ||
             ts.isGetAccessorDeclaration(member)
         ) {
             // Only the getter side of an accessor pair contributes a schema entry; the setter is
@@ -79,8 +82,8 @@ export function buildTypeSchema(program: ts.Program, input: ts.ClassDeclaration 
                     const isReadonly = !!jsDoc.find(t => t.tagName.text === 'json_read_only');
                     const isAccessor = ts.isGetAccessorDeclaration(member);
                     const isOptional =
-                        (ts.isPropertyDeclaration(member) || ts.isPropertySignature(member)) &&
-                        !!member.questionToken;
+                        (ts.isPropertyDeclaration(member) || ts.isPropertySignatureDeclaration(member)) &&
+                        member.postfixToken?.kind === ts.SyntaxKind.QuestionToken;
 
                     // Heuristic: a deprecated getter+setter pair is almost always a
                     // backwards-compat alias for a canonical property — round-tripping it via
@@ -110,7 +113,7 @@ export function buildTypeSchema(program: ts.Program, input: ts.ClassDeclaration 
                         asRaw,
                         isUnsetAsNaN,
                         partialNames: !!jsDoc.find(t => t.tagName.text === 'json_partial_names'),
-                        target: jsDoc.find(t => t.tagName.text === 'target')?.comment as string,
+                        target: ts.getTextOfJSDocComment(jsDoc.find(t => t.tagName.text === 'target')?.comment),
                         isJsonReadOnly: isReadonly,
                         isReadOnly: isAccessor
                             ? false
@@ -118,8 +121,8 @@ export function buildTypeSchema(program: ts.Program, input: ts.ClassDeclaration 
                         name: (member.name as ts.Identifier).text,
                         jsDocTags: jsDoc,
                         type: getTypeWithNullableInfo(
-                            program,
-                            member.type ?? program.getTypeChecker().getTypeAtLocation(member.name),
+                            context,
+                            member.type ?? context.checker.getTypeAtLocation(member.name),
                             asRaw || isReadonly,
                             isOptional,
                             typeArgumentMapping
@@ -143,21 +146,26 @@ export function buildTypeSchema(program: ts.Program, input: ts.ClassDeclaration 
     };
 
     let hierarchy: ts.ClassDeclaration | ts.InterfaceDeclaration | undefined = input;
-    let typeArgumentMapping: Map<string, ts.Type> | undefined;
-    const checker = program.getTypeChecker();
+    let typeArgumentMapping: Map<string, Type> | undefined;
+    const checker = context.checker;
     while (hierarchy) {
         for (const x of hierarchy.members) {
             handleMember(hierarchy, x, typeArgumentMapping);
         }
 
-        const extendsClause = hierarchy.heritageClauses?.find(c => c.token === ts.SyntaxKind.ExtendsKeyword);
+        const extendsClause: ts.HeritageClause | undefined = hierarchy.heritageClauses?.find(
+            c => c.token === ts.SyntaxKind.ExtendsKeyword
+        );
         if (extendsClause?.types.length === 1) {
-            const baseType = checker.getTypeAtLocation(extendsClause.types[0]);
-            if (baseType.symbol?.valueDeclaration && ts.isClassDeclaration(baseType.symbol?.valueDeclaration)) {
-                hierarchy = baseType.symbol?.valueDeclaration;
+            const baseDeclaration: ts.Node | undefined = checker
+                .getTypeAtLocation(extendsClause.types[0])
+                .getSymbol()
+                ?.valueDeclaration?.resolve();
+            if (baseDeclaration && ts.isClassDeclaration(baseDeclaration)) {
+                hierarchy = baseDeclaration;
 
                 if (extendsClause.types[0].typeArguments) {
-                    typeArgumentMapping = new Map<string, ts.Type>();
+                    typeArgumentMapping = new Map<string, Type>();
 
                     const typeArgs = extendsClause.types[0].typeArguments;
                     for (let i = 0; i < typeArgs.length; i++) {
@@ -180,14 +188,18 @@ export function buildTypeSchema(program: ts.Program, input: ts.ClassDeclaration 
     return schema;
 }
 
+function isTypeNode(node: ts.TypeNode | Type): node is ts.TypeNode {
+    return (node as Partial<ts.TypeNode>).kind !== undefined;
+}
+
 export function getTypeWithNullableInfo(
-    program: ts.Program,
-    node: ts.TypeNode | ts.Type,
+    context: GeneratorContext,
+    node: ts.TypeNode | Type,
     allowUnion: boolean,
     isOptionalFromDeclaration: boolean,
-    typeArgumentMapping: Map<string, ts.Type> | undefined
+    typeArgumentMapping: Map<string, Type> | undefined
 ): TypeWithNullableInfo {
-    const checker = program.getTypeChecker();
+    const checker = context.checker;
 
     let typeInfo: Writeable<TypeWithNullableInfo> = {
         isNullable: false,
@@ -210,24 +222,21 @@ export function getTypeWithNullableInfo(
             return undefined!;
         }
     };
-    let mainType: ts.Type | undefined;
+    let mainType: Type | undefined;
 
-    const fillBaseInfoFrom = (tsType: ts.Type) => {
+    const fillBaseInfoFrom = (tsType: Type) => {
+        const symbol = tsType.getSymbol();
         // For interfaces (e.g. @record types), there is no valueDeclaration; fall back to
         // the first declaration if it is an InterfaceDeclaration. We intentionally do NOT
         // fall back for generic classes etc., because picking up arbitrary declarations
         // would mis-resolve type parameters and break unrelated emitters.
-        let valueDeclaration: ts.Declaration | undefined = tsType.symbol?.valueDeclaration;
-        if (!valueDeclaration && tsType.symbol?.declarations) {
-            const interfaceDecl = tsType.symbol.declarations.find(d => ts.isInterfaceDeclaration(d));
-            if (interfaceDecl) {
-                valueDeclaration = interfaceDecl;
-            }
-        }
+        const valueDeclaration = (
+            symbol?.valueDeclaration ?? symbol?.declarations.find(d => d.kind === ts.SyntaxKind.InterfaceDeclaration)
+        )?.resolve();
         mainType = tsType;
 
-        typeInfo.typeAsString = checker.typeToString(tsType, undefined, undefined);
-        typeInfo.modulePath = findModule(tsType, program.getCompilerOptions());
+        typeInfo.typeAsString = checker.typeToString(tsType);
+        typeInfo.modulePath = findModule(tsType, context.projectDir);
         typeInfo.isOwnType =
             !!typeInfo.modulePath && (!typeInfo.modulePath.includes('node_modules') || typeInfo.modulePath.includes('@coderline/alphatab')) && !!valueDeclaration;
 
@@ -244,23 +253,23 @@ export function getTypeWithNullableInfo(
                 typeInfo.isRecord = !!typeInfo.jsDocTags.find(t => t.tagName.text === 'record');
             }
 
-            if (tsType.flags & ts.ObjectFlags.Reference) {
-                typeInfo.typeArguments = (tsType as ts.TypeReference).typeArguments?.map(p =>
-                    getTypeWithNullableInfo(program, p, allowUnion, false, typeArgumentMapping)
+            if (tsType.isTypeReference()) {
+                typeInfo.typeArguments = checker.getTypeArguments(tsType).map(p =>
+                    getTypeWithNullableInfo(context, p, allowUnion, false, typeArgumentMapping)
                 );
             }
         } else if (checker.isArrayType(tsType)) {
             typeInfo.isArray = true;
             typeInfo.arrayItemType = getTypeWithNullableInfo(
-                program,
-                (tsType as ts.TypeReference).typeArguments![0],
+                context,
+                checker.getTypeArguments(tsType as TypeReference)[0],
                 allowUnion,
                 false,
                 typeArgumentMapping
             );
-        } else if (tsType.symbol) {
-            typeInfo.typeAsString = tsType.symbol.name;
-            switch (tsType.symbol.name) {
+        } else if (symbol) {
+            typeInfo.typeAsString = symbol.name;
+            switch (symbol.name) {
                 case 'Uint8Array':
                 case 'Uint16Array':
                 case 'Uint32Array':
@@ -288,27 +297,27 @@ export function getTypeWithNullableInfo(
                         isSet: false,
                         isArray: false,
                         createTypeNode(): ts.TypeNode {
-                            return ts.factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword);
+                            return factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword);
                         }
                     };
                     break;
                 case 'Map':
                     typeInfo.isMap = true;
-                    typeInfo.typeArguments = (tsType as ts.TypeReference).typeArguments!.map(p =>
-                        getTypeWithNullableInfo(program, p, allowUnion, false, typeArgumentMapping)
+                    typeInfo.typeArguments = checker.getTypeArguments(tsType as TypeReference).map(p =>
+                        getTypeWithNullableInfo(context, p, allowUnion, false, typeArgumentMapping)
                     );
                     break;
                 case 'Set':
                     typeInfo.isSet = true;
-                    typeInfo.typeArguments = (tsType as ts.TypeReference).typeArguments!.map(p =>
-                        getTypeWithNullableInfo(program, p, allowUnion, false, typeArgumentMapping)
+                    typeInfo.typeArguments = checker.getTypeArguments(tsType as TypeReference).map(p =>
+                        getTypeWithNullableInfo(context, p, allowUnion, false, typeArgumentMapping)
                     );
                     break;
                 default:
                     if (tsType.isTypeParameter()) {
                         if (typeArgumentMapping?.has(typeInfo.typeAsString)) {
                             typeInfo = getTypeWithNullableInfo(
-                                program,
+                                context,
                                 typeArgumentMapping.get(typeInfo.typeAsString)!,
                                 allowUnion,
                                 false,
@@ -317,9 +326,9 @@ export function getTypeWithNullableInfo(
                         } else {
                             throw new Error(`Unresolved type parameters ${typeInfo.typeAsString}`);
                         }
-                    } else if ((tsType as ts.Type).flags & ts.ObjectFlags.Reference) {
-                        typeInfo.typeArguments = (tsType as ts.TypeReference).typeArguments?.map(p =>
-                            getTypeWithNullableInfo(program, p, allowUnion, false, typeArgumentMapping)
+                    } else if (tsType.isTypeReference()) {
+                        typeInfo.typeArguments = checker.getTypeArguments(tsType).map(p =>
+                            getTypeWithNullableInfo(context, p, allowUnion, false, typeArgumentMapping)
                         );
                     }
                     break;
@@ -327,7 +336,7 @@ export function getTypeWithNullableInfo(
         }
     };
 
-    if ('kind' in node) {
+    if (isTypeNode(node)) {
         if (ts.isUnionTypeNode(node)) {
             for (const t of node.types) {
                 if (t.kind === ts.SyntaxKind.NullKeyword) {
@@ -343,12 +352,12 @@ export function getTypeWithNullableInfo(
                 } else if (allowUnion) {
                     if (!typeInfo.unionTypes) {
                         typeInfo.unionTypes = [
-                            getTypeWithNullableInfo(program, mainType, false, false, typeArgumentMapping)
+                            getTypeWithNullableInfo(context, mainType, false, false, typeArgumentMapping)
                         ];
                     }
 
                     (typeInfo.unionTypes as TypeWithNullableInfo[]).push(
-                        getTypeWithNullableInfo(program, t, false, false, typeArgumentMapping)
+                        getTypeWithNullableInfo(context, t, false, false, typeArgumentMapping)
                     );
                 } else {
                     throw new Error(
@@ -367,18 +376,18 @@ export function getTypeWithNullableInfo(
         // use typeArgumentMapping
         if (isPrimitiveType(node) || isEnumType(node)) {
             fillBaseInfoFrom(node);
-        } else if (node.isUnion()) {
-            for (const t of node.types) {
-                if (t === checker.getNullType()) {
+        } else if (node.isUnionType()) {
+            for (const t of node.getTypes()) {
+                if (t.flags & TypeFlags.Null) {
                     typeInfo.isNullable = true;
-                } else if (t === checker.getUndefinedType()) {
+                } else if (t.flags & TypeFlags.Undefined) {
                     typeInfo.isOptional = true;
                 } else if (!mainType) {
                     fillBaseInfoFrom(t);
                 } else if (allowUnion) {
                     typeInfo.unionTypes ??= [];
                     (typeInfo.unionTypes as TypeWithNullableInfo[]).push(
-                        getTypeWithNullableInfo(program, t, false, false, typeArgumentMapping)
+                        getTypeWithNullableInfo(context, t, false, false, typeArgumentMapping)
                     );
                 } else {
                     throw new Error(`Multi union types on not supported at this location: ${typeInfo.typeAsString}`);
@@ -394,13 +403,13 @@ export function getTypeWithNullableInfo(
             const types: ts.TypeNode[] = [type];
 
             if (typeInfo.isNullable) {
-                types.push(ts.factory.createLiteralTypeNode(ts.factory.createNull()));
+                types.push(factory.createLiteralTypeNode(factory.createKeywordExpression(ts.SyntaxKind.NullKeyword)));
             }
             if (typeInfo.isOptional) {
-                types.push(ts.factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword));
+                types.push(factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword));
             }
 
-            return ts.factory.createUnionTypeNode(types);
+            return factory.createUnionTypeNode(types);
         }
 
         return type;
@@ -410,12 +419,12 @@ export function getTypeWithNullableInfo(
         typeInfo.createTypeNode = () => {
             const types: ts.TypeNode[] = typeInfo.unionTypes!.map(t => t.createTypeNode());
             if (typeInfo.isNullable) {
-                types.push(ts.factory.createLiteralTypeNode(ts.factory.createNull()));
+                types.push(factory.createLiteralTypeNode(factory.createKeywordExpression(ts.SyntaxKind.NullKeyword)));
             }
             if (typeInfo.isOptional) {
-                types.push(ts.factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword));
+                types.push(factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword));
             }
-            return ts.factory.createUnionTypeNode(types);
+            return factory.createUnionTypeNode(types);
         };
     } else if (typeInfo.isPrimitiveType) {
         typeInfo.createTypeNode = () => {
@@ -423,13 +432,13 @@ export function getTypeWithNullableInfo(
         };
     } else if (typeInfo.isArray) {
         typeInfo.createTypeNode = () => {
-            return applyNullableAndUndefined(ts.factory.createArrayTypeNode(typeInfo.arrayItemType!.createTypeNode()));
+            return applyNullableAndUndefined(factory.createArrayTypeNode(typeInfo.arrayItemType!.createTypeNode()));
         };
     } else {
         typeInfo.createTypeNode = () => {
             return applyNullableAndUndefined(
-                ts.factory.createTypeReferenceNode(
-                    ts.factory.createIdentifier(typeInfo.typeAsString),
+                factory.createTypeReferenceNode(
+                    factory.createIdentifier(typeInfo.typeAsString),
                     typeInfo.typeArguments?.map(t => t.createTypeNode())
                 )
             );
@@ -480,18 +489,10 @@ export function toImportPath(fileName: string) {
     return `@${removeExtension(path.relative(root, fileName)).replaceAll('\\', '/')}`.replace('@src/', '@coderline/alphatab/');
 }
 
-function findModule(type: ts.Type, options: ts.CompilerOptions) {
-    if (type.symbol && type.symbol.declarations) {
-        for (const decl of type.symbol.declarations) {
-            const file = decl.getSourceFile();
-            if (file) {
-                const relative = path.relative(path.dirname(options.configFilePath as string), path.resolve(file.fileName));
-                return toImportPath(relative);
-            }
-        }
-
-        return `./${type.symbol.name}`;
+function findModule(type: Type, projectDir: string) {
+    const declaration = type.getSymbol()?.declarations[0]?.resolve();
+    if (!declaration) {
+        return '';
     }
-
-    return '';
+    return toImportPath(path.relative(projectDir, path.resolve(declaration.getSourceFile().fileName)));
 }

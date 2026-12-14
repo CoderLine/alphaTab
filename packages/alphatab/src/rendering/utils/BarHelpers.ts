@@ -62,12 +62,12 @@ export class BarHelpers {
         const beamHelperLookup = new Array<BeamingHelper[]>(bar.voices.length);
         this._beamHelperLookup = beamHelperLookup;
         const beamHelpers = new Array<BeamingHelper[]>(bar.voices.length);
-        for (let i: number = 0, j: number = bar.voices.length; i < j; i++) {
+        for (let i = 0, j = bar.voices.length; i < j; i++) {
             const v: Voice = bar.voices[i];
             let voiceHelpers: BeamingHelper[] | null = null;
             const helperByBeat = new Array<BeamingHelper>(v.beats.length);
             beamHelperLookup[i] = helperByBeat;
-            for (let k: number = 0, l: number = v.beats.length; k < l; k++) {
+            for (let k = 0, l = v.beats.length; k < l; k++) {
                 const b: Beat = v.beats[k];
                 let helperForBeat: BeamingHelper | null;
                 if (b.graceType !== GraceType.None) {

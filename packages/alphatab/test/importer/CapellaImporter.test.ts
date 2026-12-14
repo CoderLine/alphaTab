@@ -2,6 +2,7 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { Clef } from '@coderline/alphatab/model/Clef';
 import { Duration } from '@coderline/alphatab/model/Duration';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -64,7 +65,20 @@ describe('CapellaImporterTests', () => {
             [43, 47, 48]
         ]);
         expect(rightHand.bars[1].voices[0].beats[2].duration).toBe(Duration.Half);
-        expect(rightHand.bars[0].voices[0].beats.map(b => b.lyrics![0])).toEqual(['Twin-', 'kle,', 'twin-', 'kle,']);
+        const verse = rightHand.lyrics![0];
+        expect(rightHand.bars[0].voices[0].beats.map(b => verse.getSyllableAt(b))).toEqual([
+            'Twin',
+            'kle,',
+            'twin',
+            'kle,'
+        ]);
+        expect(rightHand.bars[0].voices[0].beats.map(b => verse.getConnectorAt(b))).toEqual([
+            LyricsConnector.Hyphen,
+            LyricsConnector.None,
+            LyricsConnector.Hyphen,
+            LyricsConnector.None
+        ]);
+        expect(verse.text.startsWith('Twin-kle, twin-kle, lit-tle star,')).toBe(true);
     });
 
     it('whole-notes-and-rests', () => {

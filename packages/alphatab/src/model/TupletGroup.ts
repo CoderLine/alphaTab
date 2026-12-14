@@ -58,7 +58,7 @@ export class TupletGroup {
         if (this.beats.length === 0) {
             // accept first beat
             this.beats.push(beat);
-            this.totalDuration += beat.playbackDuration;
+            this.totalDuration += beat.displayDuration;
             return true;
         }
         if (beat.graceType !== GraceType.None) {

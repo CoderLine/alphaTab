@@ -33,7 +33,7 @@ Keep alphaTab out of the bundle and let the browser load its ES modules instead.
     "assets": [
         { "glob": "**/*", "input": "public" },
         { "glob": "**/*", "input": "node_modules/@coderline/alphatab/dist/font", "output": "font" },
-        { "glob": "sonivox.sf3", "input": "node_modules/@coderline/alphatab/dist/soundfont", "output": "soundfont" },
+        { "glob": "default.sf3", "input": "node_modules/@coderline/alphatab/dist/soundfont", "output": "soundfont" },
         {
             "glob": "alphaTab.{min.mjs,core.min.mjs,worker.min.mjs,worklet.min.mjs}",
             "input": "node_modules/@coderline/alphatab/dist",
@@ -88,7 +88,7 @@ export class App {
                 player: {
                     enablePlayer: true,
                     enableCursor: true,
-                    soundFont: '/soundfont/sonivox.sf3'
+                    soundFont: '/soundfont/default.sf3'
                 }
             });
             api.playerReady.on(() => this.playerReady.set(true));

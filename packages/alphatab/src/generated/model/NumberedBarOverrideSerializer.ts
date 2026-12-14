@@ -3,22 +3,29 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { NumberedBarOverride } from "@coderline/alphatab/model/BarOverrides";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { ElementDisplaySerializer } from "@coderline/alphatab/generated/model/ElementDisplaySerializer";
-import { BarNumberDisplay } from "@coderline/alphatab/model/RenderStylesheet";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { NumberedBarOverride } from '@coderline/alphatab/model/BarOverrides';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { ElementDisplaySerializer } from '@coderline/alphatab/generated/model/ElementDisplaySerializer';
+import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class NumberedBarOverrideSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["timesignature", "barnumber"]);
+    private static readonly _fields: RecordFields = new RecordFields(['timesignature', 'barnumber']);
     public static read(obj: NumberedBarOverride, reader: IObjectReader): void {
-        reader.readRecord(NumberedBarOverrideSerializer._fields, (id, k, rr) => NumberedBarOverrideSerializer._readField(obj, id, rr, false));
+        reader.readRecord(NumberedBarOverrideSerializer._fields, (id, k, rr) =>
+            NumberedBarOverrideSerializer._readField(obj, id, rr, false)
+        );
     }
-    public static readProperty(obj: NumberedBarOverride, property: string, r: IObjectReader, flexible: boolean): boolean {
+    public static readProperty(
+        obj: NumberedBarOverride,
+        property: string,
+        r: IObjectReader,
+        flexible: boolean
+    ): boolean {
         const id = NumberedBarOverrideSerializer._fields.idOf(property);
         return id >= 0 ? NumberedBarOverrideSerializer._readField(obj, id, r, flexible) : false;
     }
@@ -27,8 +34,7 @@ export class NumberedBarOverrideSerializer {
             case 0:
                 if (r.isNullish()) {
                     obj.timeSignature = undefined;
-                }
-                else {
+                } else {
                     obj.timeSignature = {};
                     ElementDisplaySerializer.read(obj.timeSignature, r);
                 }
@@ -40,17 +46,23 @@ export class NumberedBarOverrideSerializer {
         return false;
     }
     public static readFlexible(obj: NumberedBarOverride, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? NumberedBarOverrideSerializer._readField(obj, id, rr, false) : NumberedBarOverrideSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? NumberedBarOverrideSerializer._readField(obj, id, rr, false)
+                : NumberedBarOverrideSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: NumberedBarOverride, property: string, r: IObjectReader): boolean {
-        if (["timesignature"].indexOf(property) < 0 && NumberedBarOverrideSerializer.readProperty(obj, property, r, true)) {
+        if (
+            ['timesignature'].indexOf(property) < 0 &&
+            NumberedBarOverrideSerializer.readProperty(obj, property, r, true)
+        ) {
             return true;
         }
-        if (["timesignature"].indexOf(property) >= 0) {
+        if (['timesignature'].indexOf(property) >= 0) {
             if (r.isNullish()) {
                 obj.timeSignature = undefined;
-            }
-            else {
+            } else {
                 obj.timeSignature = {};
                 ElementDisplaySerializer.readFlexible(obj.timeSignature, r);
             }

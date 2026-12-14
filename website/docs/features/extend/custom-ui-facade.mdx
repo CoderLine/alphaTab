@@ -1,6 +1,6 @@
 ---
 title: "Custom UI facade"
-description: "Implement `IUiFacade` for a host alphaTab does not know about."
+description: "Custom UI facades and hosts are not supported in alphaTab 1.10; what still works of `IUiFacade` and what to use instead."
 sidebar_custom_props:
   feature_chapter: hosting
   feature_order: 30
@@ -12,76 +12,52 @@ keywords:
   - extension
 ---
 
-import { AlphaTab } from '@site/src/components/AlphaTab';
-import * as Riffs from '@site/src/tex-riffs';
+alphaTab 1.10 does not support custom UI facades or custom hosts. The layer through which the shipped controls attach to the API object stays internal until the public design of alphaTab 2.0 has settled. A facade written for alphaTab 1.9 does not work with 1.10.
 
+`IUiFacade` remains with only the members app code calls. The members a facade had to implement are removed. The `AlphaTabApiBase` constructor still takes an `IUiFacade`, but only the facade the shipped `AlphaTabApi` classes and controls pass: any other implementation throws an error. On .NET, `ManagedUiFacade` is internal.
 
-Hosting alphaTab in a UI framework it does not know about — WinUI, MAUI, Avalonia, Swing or JavaFX on the JVM, a mobile framework, a game engine, a custom canvas layer — means implementing `IUiFacade`, the contract alphaTab uses to talk to its host. Every shipped platform already provides one: `BrowserUiFacade` on the web, WPF and WinForms facades on .NET, `AndroidUiFacade` on Android. Ship your own facade to reach anywhere else.
+## What still works
 
-<AlphaTab tex={true}>{Riffs.AM_VERSE_CHORUS}</AlphaTab>
+[`api.uiFacade`](/docs/reference/api/uifacade) returns the facade of the platform with these members:
 
-Rendered here through [`BrowserUiFacade`](https://github.com/CoderLine/alphaTab/blob/main/packages/alphatab/src/platform/javascript/BrowserUiFacade.ts) — the browser's implementation of the interface. On any other host, your own `IUiFacade` produces the same output through the same `AlphaTabApiBase`. This page is a meta demo: you are looking at the interface you will implement, as implemented by alphaTab for the browser.
+- `getScrollContainer()`, `getOffset(scrollElement, container)`, `scrollToX(container, offset, speed)`, `scrollToY(container, offset, speed)` and `stopScrolling(container)`. They are how [custom scroll handlers](/docs/features/interact/custom-scroll-handler) scroll in alphaTab 1.x and are not deprecated.
+- `rootContainer`, the same object as [`api.container`](/docs/reference/api/container), deprecated.
+- `rootContainerBecameVisible`, `canRender`, `canRenderChanged`, `beginInvoke`, `throttle`, `resizeThrottle` and `areWorkersSupported`, deprecated.
 
-## What the facade does
+On the web, the scroll members work with any DOM element, as before. On .NET and Android, as in 1.9, `getScrollContainer()` returns the root container `api.container`, whose `scrollTop` and `scrollLeft` are the scroll offsets of the control, and the scroll members scroll the control whatever container they get.
 
-The facade is the platform-specific glue between the framework-agnostic engine and the host UI. Everything else — score model, importers, layout, synthesis, event dispatch — is portable and lives above this line. The facade covers eight concerns:
+```js
+import * as alphaTab from '@coderline/alphatab';
 
-- **Root container and canvas.** `rootContainer` exposes the host's root element. `createCanvasElement` returns the container into which alphaTab appends partial render results.
-- **Lifecycle.** `initialize` receives the `AlphaTabApiBase` and settings when the API boots. `destroy` tears down whatever the facade wired up.
-- **Render output.** `beginAppendRenderResults` and `beginUpdateRenderResults` receive `RenderFinishedEventArgs` batches and translate them into host draw operations. `createWorkerRenderer` returns the `IScoreRenderer` — worker-based if `areWorkersSupported` is true, main-thread otherwise.
-- **Playback pipeline.** `createWorkerPlayer`, `createWorkerAudioExporter`, and `createBackingTrackPlayer` build the synth and export workers. Return `null` where a facility is unavailable.
-- **Cursors and highlights.** `createCursors`, `destroyCursors`, `highlightElements`, and `removeHighlights` maintain the moving playback cursor and beat highlights.
-- **Scroll and selection.** `getScrollContainer`, `getOffset`, `scrollToX`, `scrollToY`, `stopScrolling`, `setCanvasOverflow`, and `createSelectionElement` cover auto-scroll behavior and click-drag selection.
-- **Async and threading.** `beginInvoke` marshals work onto the UI thread. `throttle` produces a debounced action used by `resizeThrottle`.
-- **Score and SoundFont ingest.** `load` and `loadSoundFont` accept host-native data objects (file handles, streams) and dispatch to the appropriate importer.
+const element = document.getElementById('alphaTab');
+const api = new alphaTab.AlphaTabApi(element, {
+  core: { file: '/scores/song.gp' },
+  player: { playerMode: alphaTab.PlayerMode.EnabledAutomatic },
+});
 
-Two events round out the contract: `canRenderChanged` fires once every asset the host needs (fonts, images) is ready, and `rootContainerBecameVisible` fires when a previously hidden root enters the layout.
+const scrollToBar = (beatBounds, speed) => {
+  const scroll = api.uiFacade.getScrollContainer();
+  api.uiFacade.scrollToY(scroll, beatBounds.barBounds.masterBarBounds.realBounds.y, speed);
+};
 
-## Show it in code
-
-The full interface has around thirty members. This sketch outlines the skeleton — a real implementation copies the structure of `BrowserUiFacade` and swaps the browser primitives for your host:
-
-```ts
-import * as alphaTab from '@coderline/alphatab/core';
-
-class CustomUiFacade implements alphaTab.platform.IUiFacade<alphaTab.Settings> {
-  public readonly rootContainer: alphaTab.platform.IContainer;
-  public readonly areWorkersSupported = false;
-  public readonly resizeThrottle = 10;
-  public readonly canRenderChanged = new alphaTab.EventEmitter();
-  public readonly rootContainerBecameVisible = new alphaTab.EventEmitter();
-
-  private _api!: alphaTab.AlphaTabApiBase<alphaTab.Settings>;
-
-  public constructor(root: alphaTab.platform.IContainer) {
-    this.rootContainer = root;
-  }
-
-  public get canRender() { return true; }
-
-  public initialize(
-    api: alphaTab.AlphaTabApiBase<alphaTab.Settings>,
-    settings: alphaTab.Settings,
-  ) {
-    this._api = api;
-  }
-
-  public destroy() { /* release host resources */ }
-  public createCanvasElement() { /* return host container */ }
-  public beginAppendRenderResults(r) { /* draw partial */ }
-  // ...remaining members
-}
-
-const container = getAlphaTabContainer();
-const facade = new CustomUiFacade(container);
-const api = new alphaTab.AlphaTabApiBase(facade, new alphaTab.Settings());
+api.customScrollHandler = {
+  forceScrollTo(currentBeatBounds) {
+    scrollToBar(currentBeatBounds, 0);
+  },
+  onBeatCursorUpdating(startBeat) {
+    scrollToBar(startBeat, 300);
+  },
+  [Symbol.dispose]() {},
+};
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific step of obtaining the render target — on a custom host, this is whatever container object your facade wraps.
+The members stay until alphaTab 2.0, which replaces them.
 
-## Where to look next
+## What to use instead
 
-- [`IUiFacade`](/docs/reference/types/platform/iuifacade) — every method, every property, every event.
-- [`BrowserUiFacade` source](https://github.com/CoderLine/alphaTab/blob/main/packages/alphatab/src/platform/javascript/BrowserUiFacade.ts) — the reference implementation to model yours after.
-- [AlphaTabView on Android](/docs/features/extend/alphatabview-android) and [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls) — the sibling native hosts, each backed by its own facade.
-- [Worker and worklet initialization](/docs/features/extend/worker-and-worklet-initialization) — if your host supports Web Workers, wire them here alongside the facade.
+- On the web, [`AlphaTabApi`](/docs/getting-started/installation-web) on any DOM element.
+- On Android, the [`AlphaTabView`](/docs/features/extend/alphatabview-android) and the [Jetpack Compose control](/docs/features/extend/compose-android).
+- On .NET, the [Avalonia control](/docs/features/extend/avalonia-control), the [.NET MAUI control](/docs/features/extend/maui-control) and the [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls).
+- For any other UI framework, a game engine or a server, the public [low-level APIs](/docs/guides/lowlevel-apis): `ScoreLoader` loads files, [`ScoreRenderer`](/docs/guides/lowlevel-apis#rendering-files-via-scorerenderer) renders the score into images or SVG that your host draws, and [`AlphaSynth`](/docs/guides/lowlevel-apis#alphasynth) plays it through the audio output of the platform or a device of your own. On the JVM, see [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm).
+
+If you need alphaTab in a UI framework it has no control for, describe your case in an issue on [GitHub](https://github.com/CoderLine/alphaTab/issues), so it can inform the public hosting design of alphaTab 2.0.

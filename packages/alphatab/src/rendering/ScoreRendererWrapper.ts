@@ -5,8 +5,10 @@ import {
     type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
 import type { Score } from '@coderline/alphatab/model/Score';
+import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
 import type { IScoreRenderer, RenderHints } from '@coderline/alphatab/rendering/IScoreRenderer';
 import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
+import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import type { BoundsLookup } from '@coderline/alphatab/rendering/utils/BoundsLookup';
 import type { Settings } from '@coderline/alphatab/Settings';
 
@@ -23,6 +25,10 @@ export class ScoreRendererWrapper implements IScoreRenderer {
     private _width: number = 0;
     private _score: Score | null = null;
     private _trackIndexes: number[] | null = null;
+    private _renderSessionId: number = 0;
+    /** The render session the current instance started at; its results are forwarded with ids above it. */
+    private _sessionOffset: number = 0;
+    private _renderScale: number = 1;
 
     public get instance(): IScoreRenderer | undefined {
         return this._instance;
@@ -30,6 +36,7 @@ export class ScoreRendererWrapper implements IScoreRenderer {
 
     public set instance(value: IScoreRenderer | undefined) {
         this._instance = value;
+        this._sessionOffset = this._renderSessionId;
 
         // unregister all events from previous instance
         const unregister = this._instanceEventUnregister;
@@ -42,21 +49,30 @@ export class ScoreRendererWrapper implements IScoreRenderer {
         if (value) {
             // regsiter to events of new player and forward them to existing listeners
             const newUnregister: (() => void)[] = [];
-            newUnregister.push(value.preRender.on(v => (this.preRender as EventEmitterOfT<boolean>).trigger(v)));
+            const sessionOffset = this._sessionOffset;
             newUnregister.push(
-                value.renderFinished.on(v =>
-                    (this.renderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v)
-                )
+                value.preRender.on(v => {
+                    this._renderSessionId++;
+                    (this.preRender as EventEmitterOfT<boolean>).trigger(v);
+                })
             );
             newUnregister.push(
-                value.partialRenderFinished.on(v =>
-                    (this.partialRenderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v)
-                )
+                value.renderFinished.on(v => {
+                    v.renderSessionId += sessionOffset;
+                    (this.renderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v);
+                })
             );
             newUnregister.push(
-                value.partialLayoutFinished.on(v =>
-                    (this.partialLayoutFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v)
-                )
+                value.partialRenderFinished.on(v => {
+                    v.renderSessionId += sessionOffset;
+                    (this.partialRenderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v);
+                })
+            );
+            newUnregister.push(
+                value.partialLayoutFinished.on(v => {
+                    v.renderSessionId += sessionOffset;
+                    (this.partialLayoutFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(v);
+                })
             );
             newUnregister.push(value.postRenderFinished.on(() => (this.postRenderFinished as EventEmitter).trigger()));
             newUnregister.push(value.error.on(v => (this.error as EventEmitterOfT<Error>).trigger(v)));
@@ -66,12 +82,47 @@ export class ScoreRendererWrapper implements IScoreRenderer {
             if (this._settings) {
                 value.updateSettings(this._settings!);
             }
+            this._applyRenderScale(value);
             value.width = this._width;
             if (this._score !== null) {
                 value.renderScore(this._score, this._trackIndexes);
             }
         } else {
             this._instanceEventUnregister = undefined;
+        }
+    }
+
+    /**
+     * The render session of the last `preRender`. It never repeats, also across instances: the wrapper forwards the
+     * results of an instance with their session ids moved past the sessions of the instances before, so results of
+     * older sessions can be told apart on delivery.
+     * @internal
+     */
+    public get renderSessionId(): number {
+        return this._renderSessionId;
+    }
+
+    /**
+     * The raster density the instance renders and stamps its results at.
+     * @internal
+     */
+    public get renderScale(): number {
+        return this._renderScale;
+    }
+
+    public set renderScale(value: number) {
+        this._renderScale = value;
+        const instance = this._instance;
+        if (instance) {
+            this._applyRenderScale(instance);
+        }
+    }
+
+    private _applyRenderScale(instance: IScoreRenderer): void {
+        if (instance instanceof ScoreRenderer) {
+            instance.renderScale = this._renderScale;
+        } else if (instance instanceof AlphaTabWorkerScoreRenderer) {
+            instance.renderScale = this._renderScale;
         }
     }
 

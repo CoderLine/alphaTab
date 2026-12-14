@@ -1,28 +1,24 @@
 import * as monaco from 'monaco-editor';
 import {
-    CompletionTriggerKind,
-    SignatureHelpTriggerKind,
-    type TextDocumentContentChangeEvent
-} from 'vscode-languageserver-protocol';
-import type {
-    CompletionItem,
-    Diagnostic,
-    DiagnosticRelatedInformation,
-    Hover,
-    ParameterInformation,
-    Range,
-    SignatureHelp,
-    SignatureInformation,
-    TextEdit
-} from 'vscode-languageserver-types';
-import {
+    type CompletionItem,
     CompletionItemKind,
     CompletionItemTag,
+    CompletionTriggerKind,
+    type Diagnostic,
+    type DiagnosticRelatedInformation,
     DiagnosticSeverity,
+    type Hover,
     InsertTextFormat,
     MarkedString,
-    MarkupContent
-} from 'vscode-languageserver-types';
+    MarkupContent,
+    type ParameterInformation,
+    type Range,
+    type SignatureHelp,
+    SignatureHelpTriggerKind,
+    type SignatureInformation,
+    type TextDocumentContentChangeEvent,
+    type TextEdit
+} from 'vscode-languageserver-protocol';
 
 export function lspToMonacoSeverity(severity: DiagnosticSeverity | undefined): monaco.MarkerSeverity {
     if (severity === undefined) {

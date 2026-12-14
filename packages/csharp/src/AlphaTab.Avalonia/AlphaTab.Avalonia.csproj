@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>AlphaTab.Avalonia</RootNamespace>
+        <AssemblyName>AlphaTab.Avalonia</AssemblyName>
+        <PackageId>AlphaTab.Avalonia</PackageId>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageTags>$(PackageTags);avalonia</PackageTags>
+        <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <NoWarn>$(NoWarn);NU5105</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlphaTab\AlphaTab.csproj" />
+        <!-- the package dependency that embeds the default SoundFont into apps; its assembly is empty -->
+        <ProjectReference Include="..\AlphaTab.SoundFont\AlphaTab.SoundFont.csproj" Private="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="12.2.1" />
+        <PackageReference Include="NAudio.Core" Version="3.3.0" />
+        <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+        <PackageReference Include="NAudio.Alsa" Version="3.3.0" />
+        <PackageReference Include="AlphaSkia.Native.Windows" Version="4.1.157" />
+        <PackageReference Include="AlphaSkia.Native.Linux" Version="4.1.157" />
+        <PackageReference Include="AlphaSkia.Native.MacOs" Version="4.1.157" />
+    </ItemGroup>
+
+</Project>

@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -42,8 +43,6 @@ import alphaTab.core.*
  * Inner type used by the optional-chaining test below. Kept as a named
  * class because the transformer rejects anonymous object-literal types.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Inner
 {
     public var value: Double = 0.0
@@ -57,8 +56,6 @@ public class Inner
  * holds an optional Inner; both the wrapper and Inner.value participate
  * in the optional-chaining expression.
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Wrapper
 {
     public var `inner`: alphaTab.Inner? = null
@@ -72,8 +69,6 @@ public class Wrapper
  * non-null assertion (`!`), nullish coalescing (`??`),
  * and optional chaining (`?.`).
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class NullableAndUnion
 {
     public var optional: String? = null

@@ -43,7 +43,7 @@ export class GlyphGroup extends Glyph {
         }
         let w: number = 0;
         let h = 0;
-        for (let i: number = 0, j: number = this.glyphs.length; i < j; i++) {
+        for (let i = 0, j = this.glyphs.length; i < j; i++) {
             const g: Glyph = this.glyphs[i];
             g.renderer = this.renderer;
             g.doLayout();

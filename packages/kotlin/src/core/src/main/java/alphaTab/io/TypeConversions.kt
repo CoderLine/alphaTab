@@ -1,8 +1,9 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.io
 
 import alphaTab.core.ecmaScript.Uint8Array
 
-@ExperimentalUnsignedTypes
 internal class TypeConversions {
     companion object {
         public fun uint16ToInt16(v: Double): Double {

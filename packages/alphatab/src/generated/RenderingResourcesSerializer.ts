@@ -3,24 +3,58 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { RenderingResources } from "@coderline/alphatab/RenderingResources";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { EngravingSettingsSerializer } from "@coderline/alphatab/generated/EngravingSettingsSerializer";
-import { Font } from "@coderline/alphatab/model/Font";
-import { NotationElement } from "@coderline/alphatab/NotationSettings";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { Color } from "@coderline/alphatab/model/Color";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { RenderingResources } from '@coderline/alphatab/RenderingResources';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { EngravingSettingsSerializer } from '@coderline/alphatab/generated/EngravingSettingsSerializer';
+import { Font } from '@coderline/alphatab/model/Font';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { Color } from '@coderline/alphatab/model/Color';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class RenderingResourcesSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["smuflfontfamilyname", "engravingsettings", "copyrightfont", "titlefont", "subtitlefont", "wordsfont", "timerfont", "directionsfont", "fretboardnumberfont", "fingeringfont", "inlinefingeringfont", "markerfont", "effectfont", "barnumberfont", "elementfonts", "numberednotationfont", "numberednotationgracefont", "tablaturefont", "gracefont", "stafflinecolor", "barseparatorcolor", "barnumbercolor", "mainglyphcolor", "secondaryglyphcolor", "scoreinfocolor", "tabunplayablefretcolor"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'smuflfontfamilyname',
+        'engravingsettings',
+        'copyrightfont',
+        'titlefont',
+        'subtitlefont',
+        'wordsfont',
+        'timerfont',
+        'directionsfont',
+        'fretboardnumberfont',
+        'fingeringfont',
+        'inlinefingeringfont',
+        'markerfont',
+        'effectfont',
+        'barnumberfont',
+        'elementfonts',
+        'numberednotationfont',
+        'numberednotationgracefont',
+        'tablaturefont',
+        'gracefont',
+        'stafflinecolor',
+        'barseparatorcolor',
+        'barnumbercolor',
+        'mainglyphcolor',
+        'secondaryglyphcolor',
+        'scoreinfocolor',
+        'tabunplayablefretcolor'
+    ]);
     public static read(obj: RenderingResources, reader: IObjectReader): void {
-        reader.readRecord(RenderingResourcesSerializer._fields, (id, k, rr) => RenderingResourcesSerializer._readField(obj, id, rr, false));
+        reader.readRecord(RenderingResourcesSerializer._fields, (id, k, rr) =>
+            RenderingResourcesSerializer._readField(obj, id, rr, false)
+        );
     }
-    public static readProperty(obj: RenderingResources, property: string, r: IObjectReader, flexible: boolean): boolean {
+    public static readProperty(
+        obj: RenderingResources,
+        property: string,
+        r: IObjectReader,
+        flexible: boolean
+    ): boolean {
         const id = RenderingResourcesSerializer._fields.idOf(property);
         return id >= 0 ? RenderingResourcesSerializer._readField(obj, id, r, flexible) : false;
     }
@@ -109,18 +143,28 @@ export class RenderingResourcesSerializer {
     }
     private static _readElementFonts(obj: RenderingResources, r: IObjectReader, flexible: boolean): void {
         r.readObject((k, rr) => {
-            obj.elementFonts.set(JsonHelper.parseEnum<NotationElement>(k, NotationElement)!, Font.fromJson(rr.readValue())!);
+            obj.elementFonts.set(
+                JsonHelper.parseEnum<NotationElement>(k, NotationElement)!,
+                Font.fromJson(rr.readValue())!
+            );
             return true;
         });
     }
     public static readFlexible(obj: RenderingResources, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? RenderingResourcesSerializer._readField(obj, id, rr, false) : RenderingResourcesSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? RenderingResourcesSerializer._readField(obj, id, rr, false)
+                : RenderingResourcesSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: RenderingResources, property: string, r: IObjectReader): boolean {
-        if (["engravingsettings"].indexOf(property) < 0 && RenderingResourcesSerializer.readProperty(obj, property, r, true)) {
+        if (
+            ['engravingsettings'].indexOf(property) < 0 &&
+            RenderingResourcesSerializer.readProperty(obj, property, r, true)
+        ) {
             return true;
         }
-        if (["engravingsettings"].indexOf(property) >= 0) {
+        if (['engravingsettings'].indexOf(property) >= 0) {
             EngravingSettingsSerializer.readFlexible(obj.engravingSettings, r);
             return true;
         }

@@ -40,7 +40,7 @@ export class TextGlyph extends EffectGlyph {
         const c = this.renderer.scoreRenderer.canvas!;
         for (const line of this._lines) {
             c.font = this.font;
-            const size = c!.measureText(line);
+            const size = this.renderer.scoreRenderer.textMeasures.measure(c, line);
             const h = size.height;
             this._lineHeights.push(h);
             this.height += h;

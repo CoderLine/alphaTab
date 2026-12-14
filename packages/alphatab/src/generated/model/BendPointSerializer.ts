@@ -3,15 +3,15 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { BendPoint } from "@coderline/alphatab/model/BendPoint";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class BendPointSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["offset", "value"]);
+    private static readonly _fields: RecordFields = new RecordFields(['offset', 'value']);
     public static read(obj: BendPoint, reader: IObjectReader): void {
         reader.readRecord(BendPointSerializer._fields, (id, k, r) => {
             switch (id) {

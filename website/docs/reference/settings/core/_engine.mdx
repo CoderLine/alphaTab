@@ -1,0 +1,3 @@
+## Text measurement
+
+The `svg` engine writes text as `<text>` elements and measures it with a separate text engine: a canvas in browsers, alphaSkia on .NET and Kotlin and in Node.js once enabled, or your own measurer in [`Environment.textMeasurer`](/docs/reference/types/environment#textmeasurer). All other engines measure text with the engine they draw with. Details: [How SVG measures text](/docs/features/render/svg-output#text-measurement).

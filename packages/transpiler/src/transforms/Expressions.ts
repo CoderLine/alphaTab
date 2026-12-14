@@ -13,8 +13,6 @@ export {
     getDeclarationOrAssignmentType,
     isBind,
     isEnumFromOrToString,
-    makeDouble,
-    makeInt,
     makeMemberAccess,
     makeTruthy,
     mapOperator,

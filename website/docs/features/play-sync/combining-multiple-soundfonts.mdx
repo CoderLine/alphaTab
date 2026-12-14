@@ -26,7 +26,7 @@ Pair a rock drum kit with an acoustic guitar pack. Layer a percussion library ov
 
 Start playback, then click **Append** — the second SoundFont merges its presets on top without dropping the first. `loadSoundFont(url, /* append */ true)` always layers instead of replacing.
 
-The in-repo demo layers [GeneralUser GS](https://schristiancollins.com/generaluser.php) (about 9 MB as compressed SF3, richer piano and guitar samples) on top of the bundled Sonivox. Because both banks define the same GM programs, the later file wins the collision on every program and you hear the whole score re-voiced with GeneralUser's presets. That is the point of the mechanism, not a limitation of it — a real app would layer *disjoint* SoundFonts (guitars-only atop drums-only) so appending genuinely widens the palette instead of overriding existing presets.
+The in-repo demo layers the complete [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) (about 9 MB as compressed SF3) on top of the bundled default SoundFont, which is its General MIDI set. Because both banks define the same GM programs, the later file wins the collision on every program, and the complete bank adds the GS variation instruments and drum kits the bundled file leaves out. That is the point of the mechanism, not a limitation of it — a real app would layer *disjoint* SoundFonts (guitars-only atop drums-only) so appending genuinely widens the palette instead of overriding existing presets.
 
 <CodeBlock language="js">{`import * as alphaTab from '@coderline/alphatab';
 
@@ -35,7 +35,7 @@ const api = new alphaTab.AlphaTabApi(container, {
   player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer },
 });
 
-// First append — merges into the bundled Sonivox presets already loaded.
+// First append — merges into the bundled presets already loaded.
 const guitarBytes = await readScoreFile('/assets/guitars.sf2');
 api.loadSoundFont(guitarBytes, /* append */ true);
 
@@ -117,6 +117,6 @@ Every appended SoundFont stays resident in the synth. On long-running sessions w
 ## Where to look next
 
 - [Custom SoundFonts](custom-soundfonts) — the single-file replacement path.
-- [SoundFont2 with TinySoundFont](soundfont2-with-tinysoundfont) — how the synth resolves preset banks.
+- [Synthesizer](synthesizer) — how the synth resolves preset banks.
 - [Reacting to a loaded score](/docs/features/import-load/reacting-to-loaded-score) — the `scoreLoaded` hook the layering strategy fires from.
 - [`api.loadSoundFont`](/docs/reference/api/loadsoundfont), [`api.resetSoundFonts`](/docs/reference/api/resetsoundfonts), and [`api.soundFontLoaded`](/docs/reference/api/soundfontloaded) in the reference.

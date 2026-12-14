@@ -19,7 +19,7 @@ class FontParserToken {
 /**
  * @internal
  */
-class FontParser {
+export class FontParser {
     public style: string = 'normal';
     public variant: string = 'normal';
     public weight: string = 'normal';
@@ -590,7 +590,7 @@ export class Font {
     }
 
     public static toJson(font: Font | undefined): Map<string, unknown> | undefined {
-        if(!font) {
+        if (!font) {
             return undefined;
         }
         const o = new Map<string, unknown>();

@@ -3,9 +3,9 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { MusicFontSymbol } from "@coderline/alphatab/model/MusicFontSymbol";
-import { EngravingStemInfoJson } from "@coderline/alphatab/generated/EngravingStemInfoJson";
-import { Duration } from "@coderline/alphatab/model/Duration";
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import { EngravingStemInfoJson } from '@coderline/alphatab/generated/EngravingStemInfoJson';
+import { Duration } from '@coderline/alphatab/model/Duration';
 /**
  * This class holds all all spacing, thickness and scaling metrics
  * related to engraving the music notation.
@@ -100,6 +100,13 @@ export interface EngravingSettingsJson {
      */
     legerLineExtension?: number;
     /**
+     * The thickness of the lyric extender line which shows that a syllable is held over several notes.
+     * With `0` (default) the line follows the lyrics font: 1/16 of its size, about the weight of a text
+     * underline, so it matches the syllables it extends instead of the staff lines.
+     * @since 1.10.0
+     */
+    lyricLineThickness?: number;
+    /**
      * The thickness of the dashed line used for an octave line
      * @smufl 1.4
      */
@@ -163,17 +170,26 @@ export interface EngravingSettingsJson {
      * Holds information about where to place upwards pointing stems on glyphs.
      * @smufl 1.4
      */
-    stemUp?: Map<MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>, EngravingStemInfoJson>;
+    stemUp?: Map<
+        MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>,
+        EngravingStemInfoJson
+    >;
     /**
      * Holds information about where to place downwards pointing stems on glyphs.
      * @smufl 1.4
      */
-    stemDown?: Map<MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>, EngravingStemInfoJson>;
+    stemDown?: Map<
+        MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>,
+        EngravingStemInfoJson
+    >;
     /**
      * Holds the x-coordinate offsets for glyphs which are drawn repeatedly (like vibrato waves).
      * @smufl 1.4
      */
-    repeatOffsetX?: Map<MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>, number>;
+    repeatOffsetX?: Map<
+        MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>,
+        number
+    >;
     /**
      * The standard stem length of a quarter note.
      * @smufl 1.4
@@ -205,7 +221,10 @@ export interface EngravingSettingsJson {
      * A lookup for the heights of the visual bounding box for the glyphs.
      * @smufl 1.4
      */
-    glyphHeights?: Map<MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>, number>;
+    glyphHeights?: Map<
+        MusicFontSymbol | keyof typeof MusicFontSymbol | Lowercase<keyof typeof MusicFontSymbol>,
+        number
+    >;
     /**
      * The size of the bars drawn in numbered notation to indicate the durations.
      */

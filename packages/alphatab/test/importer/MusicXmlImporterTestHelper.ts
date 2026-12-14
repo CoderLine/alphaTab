@@ -65,11 +65,13 @@ export class MusicXmlImporterTestHelper {
         }
 
         if (render) {
-            settings.display.justifyLastSystem = score.masterBars.length > 4;
-            if (score.tracks.some(t => t.systemsLayout.length > 0)) {
+            // the importer fills the systems layout only from layout information of the file
+            if (score.systemsLayout.length > 0) {
                 settings.display.layoutMode = LayoutMode.Parchment;
+                settings.display.lastSystemFillThreshold = 1;
+            } else {
+                settings.display.justifyLastSystem = score.masterBars.length > 4;
             }
-
             prepare?.(settings);
             const testOptions = new VisualTestOptions(
                 score,

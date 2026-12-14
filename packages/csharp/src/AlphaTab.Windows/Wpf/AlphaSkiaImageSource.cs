@@ -7,10 +7,12 @@ namespace AlphaTab.Wpf
 {
     internal static class AlphaSkiaImageSource
     {
-        public static BitmapSource Create(AlphaSkiaImage imageBridge)
+        /// <summary>A frozen copy of <paramref name="imageBridge"/>; its DPI is its render scale, so its size is in device independent pixels.</summary>
+        public static BitmapSource Create(AlphaSkiaImage imageBridge, double renderScale)
         {
             var image = imageBridge.Image;
-            var bitmap = new WriteableBitmap(image.Width, image.Height, 96, 96, PixelFormats.Pbgra32, null);
+            var dpi = 96 * renderScale;
+            var bitmap = new WriteableBitmap(image.Width, image.Height, dpi, dpi, PixelFormats.Pbgra32, null);
             bitmap.Lock();
             // copy
             image.ReadPixels(bitmap.BackBuffer, (ulong)bitmap.BackBufferStride);

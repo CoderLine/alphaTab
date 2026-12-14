@@ -36,7 +36,7 @@ export class AlternateEndingsGlyph extends EffectGlyph {
             this.renderer.resources.elementFonts.get(NotationElement.EffectAlternateEndings)!.size +
             this.renderer.smuflMetrics.alternateEndingsPadding * 2;
         let endingsStrings: string = '';
-        for (let i: number = 0, j: number = this._endings.length; i < j; i++) {
+        for (let i = 0, j = this._endings.length; i < j; i++) {
             endingsStrings += this._endings[i] + 1;
             endingsStrings += '. ';
         }

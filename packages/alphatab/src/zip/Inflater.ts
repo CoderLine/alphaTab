@@ -18,8 +18,8 @@ import { DeflateFormat } from '@coderline/alphatab/zip/DeflateFormat';
  */
 export class Inflater {
     private _input: IReadable;
-    private _bitBuffer: number = 0;
-    private _bitCount: number = 0;
+    private _bitBuffer: int32 = 0;
+    private _bitCount: int32 = 0;
     private _literals: Int32Array | null = null;
     private _distances: Int32Array | null = null;
     private _fixedLiterals: Int32Array | null = null;
@@ -45,7 +45,7 @@ export class Inflater {
 
         // the hint comes from the file, so it only decides the initial size up to a sane limit
         let output: Uint8Array = new Uint8Array(Math.min(Math.min(sizeHint > 0 ? sizeHint : 65536, maxSize), 1048576));
-        let pos = 0;
+        let pos: int32 = 0;
 
         const lengthTable = DeflateFormat.lengthTable;
         const distanceTable = DeflateFormat.distanceTable;
@@ -58,7 +58,7 @@ export class Inflater {
                 // stored block: the buffered bits are the rest of the current byte, skip to the byte boundary
                 this._bitBuffer = 0;
                 this._bitCount = 0;
-                const length = this._readBits(16);
+                const length: int32 = this._readBits(16);
                 if ((length ^ this._readBits(16)) !== 0xffff) {
                     throw Inflater._invalid();
                 }
@@ -91,7 +91,7 @@ export class Inflater {
                 const literals = this._literals!;
                 const distances = this._distances!;
                 while (true) {
-                    let symbol = this._decodeSymbol(literals);
+                    let symbol: int32 = this._decodeSymbol(literals);
                     if (symbol < 256) {
                         if (pos === output.length) {
                             const grown = Inflater._grow(output, pos, pos + 1, maxSize);
@@ -108,20 +108,20 @@ export class Inflater {
                         if (symbol >= 29) {
                             throw Inflater._invalid();
                         }
-                        let entry = lengthTable[symbol];
-                        const length = (entry >> 4) + this._readBits(entry & 15);
+                        let entry: int32 = lengthTable[symbol];
+                        const length: int32 = (entry >> 4) + this._readBits(entry & 15);
 
                         symbol = this._decodeSymbol(distances);
                         if (symbol >= 30) {
                             throw Inflater._invalid();
                         }
                         entry = distanceTable[symbol];
-                        const distance = (entry >> 4) + this._readBits(entry & 15);
+                        const distance: int32 = (entry >> 4) + this._readBits(entry & 15);
                         if (distance > pos) {
                             throw Inflater._invalid();
                         }
 
-                        const end = pos + length;
+                        const end: int32 = pos + length;
                         if (end > output.length) {
                             const grown = Inflater._grow(output, pos, end, maxSize);
                             if (!grown) {
@@ -130,7 +130,7 @@ export class Inflater {
                             output = grown;
                         }
                         // byte-wise to support overlapping copies (distance < length)
-                        let from = pos - distance;
+                        let from: int32 = pos - distance;
                         while (pos < end) {
                             output[pos++] = output[from++];
                         }
@@ -250,35 +250,36 @@ export class Inflater {
         return table;
     }
 
-    private _decodeSymbol(table: Int32Array): number {
+    private _decodeSymbol(table: Int32Array): int32 {
+        const size: int32 = table.length;
         while (true) {
             // bits not read yet are zero, the entry is reliable once its code length is covered by read bits
-            const entry = table[this._bitBuffer & (table.length - 1)];
-            const length = entry & 15;
+            const entry: int32 = table[this._bitBuffer & (size - 1)];
+            const length: int32 = entry & 15;
             if (length !== 0 && length <= this._bitCount) {
                 this._bitBuffer = this._bitBuffer >> length;
                 this._bitCount -= length;
                 return entry >> 4;
             }
-            if (length === 0 && 1 << this._bitCount >= table.length) {
+            if (length === 0 && 1 << this._bitCount >= size) {
                 throw Inflater._invalid();
             }
             this._readByte();
         }
     }
 
-    private _readBits(count: number): number {
+    private _readBits(count: int32): int32 {
         while (this._bitCount < count) {
             this._readByte();
         }
-        const value = this._bitBuffer & ((1 << count) - 1);
+        const value: int32 = this._bitBuffer & ((1 << count) - 1);
         this._bitBuffer = this._bitBuffer >> count;
         this._bitCount -= count;
         return value;
     }
 
     private _readByte() {
-        const b = this._input.readByte();
+        const b: int32 = this._input.readByte() | 0;
         if (b < 0) {
             throw Inflater._invalid();
         }

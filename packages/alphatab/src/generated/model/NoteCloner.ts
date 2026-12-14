@@ -3,8 +3,8 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Note } from "@coderline/alphatab/model/Note";
-import { BendPointCloner } from "@coderline/alphatab/generated/model/BendPointCloner";
+import { Note } from '@coderline/alphatab/model/Note';
+import { BendPointCloner } from '@coderline/alphatab/generated/model/BendPointCloner';
 /**
  * @internal
  */
@@ -38,7 +38,7 @@ export class NoteCloner {
         clone.isLetRing = original.isLetRing;
         clone.isPalmMute = original.isPalmMute;
         clone.isDead = original.isDead;
-        clone.isStaccato = original.isStaccato;
+        clone.staccato = original.staccato;
         clone.slideInType = original.slideInType;
         clone.slideOutType = original.slideOutType;
         clone.vibrato = original.vibrato;
@@ -51,6 +51,10 @@ export class NoteCloner {
         clone.durationPercent = original.durationPercent;
         clone.accidentalMode = original.accidentalMode;
         clone.dynamics = original.dynamics;
+        clone.playbackVelocity = original.playbackVelocity;
+        clone.playbackVelocityGain = original.playbackVelocityGain;
+        clone.playbackStartOffset = original.playbackStartOffset;
+        clone.playbackEndOffset = original.playbackEndOffset;
         clone.ornament = original.ornament;
         return clone;
     }

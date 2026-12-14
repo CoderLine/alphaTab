@@ -1,8 +1,21 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { createApiDtsFiles, unresolvedRelativeImports } from '../src/typescript';
+import { API } from 'typescript/sync';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createApiDtsFiles, numericFamilyTypeReferences, unresolvedRelativeImports } from '../src/typescript';
+
+let api: API;
+beforeAll(() => {
+    api = new API();
+});
+afterAll(() => {
+    api.close();
+});
+
+function parse(file: string, content: string) {
+    return api.createSourceFile(file, content).sourceFile;
+}
 
 describe('createApiDtsFiles', () => {
     let projectDir = '';
@@ -11,10 +24,14 @@ describe('createApiDtsFiles', () => {
         fs.rmSync(projectDir, { recursive: true, force: true });
     });
 
-    async function run(entry: string, extraFiles: Record<string, string> = {}) {
+    async function run(entry: string, extraFiles: Record<string, string> = {}, sources: Record<string, string> = {}) {
         projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alphatab-dts-'));
         const typesDir = path.join(projectDir, 'types');
         fs.mkdirSync(typesDir);
+        fs.mkdirSync(path.join(projectDir, 'src'));
+        for (const [name, content] of Object.entries(sources)) {
+            fs.writeFileSync(path.join(projectDir, 'src', name), content);
+        }
         fs.writeFileSync(path.join(projectDir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true } }));
         const files: Record<string, string> = {
             'internal.d.ts':
@@ -72,6 +89,39 @@ describe('createApiDtsFiles', () => {
         expect(written('sideEffect.d.ts')).toBe(true);
     });
 
+    it('drops files whose source exports only declarations stripped as internal', async () => {
+        const errors = await run(
+            '/**\n * @public\n */\nexport declare function f(): void;\n',
+            { 'stripped.d.ts': 'export {};\n', 'sideEffect.d.ts': 'export {};\n' },
+            {
+                'stripped.ts': '/**\n * @internal\n */\nexport function g() {}\n',
+                'sideEffect.ts': 'console.log(1);\nexport {};\n'
+            }
+        );
+        expect(errors).toEqual([]);
+        expect(written('stripped.d.ts')).toBe(false);
+        expect(written('sideEffect.d.ts')).toBe(true);
+    });
+
+    it('removes private members', async () => {
+        const errors = await run(
+            '/**\n * @public\n */\nexport declare class C {\n    a: number;\n    private _b;\n    /** doc */\n    private _c;\n    d(): void;\n}\n'
+        );
+        expect(errors).toEqual([]);
+        expect(fs.readFileSync(path.join(projectDir, 'out', 'entry.d.ts'), 'utf8')).toBe(
+            '/**\n * @public\n */\nexport declare class C {\n    a: number;\n    d(): void;\n}\n'
+        );
+    });
+
+    it('rejects public declarations that reference a declaration stripped at emit', async () => {
+        const errors = await run(
+            "import type { Stripped } from './stripped';\n/**\n * @public\n */\nexport declare function f(): Stripped;\n",
+            { 'stripped.d.ts': 'export {};\n' }
+        );
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain("'Stripped' is still referenced");
+    });
+
     it('rejects relative imports of files that are not shipped', async () => {
         const errors = await run(
             "import type { Shown } from './internal';\nimport type { Other } from '../../other/src/types';\n/**\n * @public\n */\nexport declare function f(a: Other): Shown;\n"
@@ -95,7 +145,8 @@ describe('unresolvedRelativeImports', () => {
         fs.writeFileSync(path.join(rootDir, 'sub', 'index.d.ts'), '');
         const content =
             "import type { A } from './a';\nexport * from './sub';\nexport type B = import('./a.js').B;\nimport type { C } from 'pkg/sub';\n";
-        expect(unresolvedRelativeImports(path.join(rootDir, 'entry.d.ts'), content, rootDir)).toEqual([]);
+        const file = path.join(rootDir, 'entry.d.ts');
+        expect(unresolvedRelativeImports(file, parse(file, content), rootDir)).toEqual([]);
     });
 
     it('rejects relative imports that leave the root or point at nothing', () => {
@@ -103,10 +154,30 @@ describe('unresolvedRelativeImports', () => {
         fs.writeFileSync(path.join(rootDir, 'source.ts'), '');
         const content =
             "import type { A } from '../outside';\nexport type B = import('./missing').B;\nimport type { C } from './source';\n";
-        expect(unresolvedRelativeImports(path.join(rootDir, 'entry.d.ts'), content, rootDir)).toEqual([
+        const file = path.join(rootDir, 'entry.d.ts');
+        expect(unresolvedRelativeImports(file, parse(file, content), rootDir)).toEqual([
             '../outside',
             './missing',
             './source'
         ]);
+    });
+});
+
+describe('numericFamilyTypeReferences', () => {
+    it('reports type references to the numeric family aliases', () => {
+        const content =
+            'export declare class A {\n    count: int32;\n    items: Array<uint8>;\n    cb: (x: float32) => int | null;\n}\n';
+        expect(numericFamilyTypeReferences(parse('/a.d.ts', content))).toEqual([
+            'int32 (2:12)',
+            'uint8 (3:18)',
+            'float32 (4:13)',
+            'int (4:25)'
+        ]);
+    });
+
+    it('ignores comments, identifiers, qualified names and names the file declares', () => {
+        const content =
+            '/** an int32 value */\nexport declare class B<int16> {\n    int32: number;\n    a: int16;\n    b: ns.int8;\n}\ntype uint32 = string;\nexport declare const c: uint32;\n';
+        expect(numericFamilyTypeReferences(parse('/b.d.ts', content))).toEqual([]);
     });
 });

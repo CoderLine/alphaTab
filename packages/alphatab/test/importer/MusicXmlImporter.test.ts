@@ -1,7 +1,10 @@
+import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
+import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { BendType } from '@coderline/alphatab/model/BendType';
@@ -15,16 +18,52 @@ import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Note } from '@coderline/alphatab/model/Note';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
 import { FlatMidiEventGenerator, FlatNoteEvent, FlatTempoEvent } from 'test/audio/FlatMidiEventGenerator';
 import { MusicXmlImporterTestHelper } from 'test/importer/MusicXmlImporterTestHelper';
+import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
 describe('MusicXmlImporterTests', () => {
+    it('imports per-note velocity and independent attack and release offsets', () => {
+        const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+    <part id="P1"><measure number="1">
+        <attributes><divisions>480</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>
+        <note dynamics="50" attack="12" release="-24">
+            <pitch><step>C</step><octave>4</octave></pitch><duration>480</duration><type>quarter</type>
+        </note>
+        <note dynamics="0">
+            <pitch><step>D</step><octave>4</octave></pitch><duration>480</duration><type>quarter</type>
+        </note>
+    </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        const fromGuitarPro = ScoreLoader.loadScoreFromBytes(new Gp7Exporter().export(score));
+        for (const candidate of [score, fromGuitarPro]) {
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(candidate, null, handler).generate();
+            const notes: number[][] = [];
+            for (const event of handler.midiEvents) {
+                if (event instanceof FlatNoteEvent) {
+                    notes.push([event.velocity, event.tick, event.length]);
+                }
+            }
+            const expected: number[][] = [
+                [45, 24, 888],
+                [1, 960, 960]
+            ];
+            expect(notes).toEqual(expected);
+        }
+    });
+
     it('midi-instrument-volume-pan', async () => {
         const score: Score = await MusicXmlImporterTestHelper.testReferenceFile(
             'test-data/musicxml4/part-volume-pan.xml',
@@ -618,6 +657,33 @@ describe('MusicXmlImporterTests', () => {
         expect(notes[0].hammerPullDestination).toBe(notes[1]);
         expect(notes[1].hammerPullDestination).toBe(notes[2]);
         expect(notes[3].isHammerPullDestination).toBe(false);
+    });
+
+    it('staccato-articulations', () => {
+        const note = (articulations: string) =>
+            '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type>' +
+            `<notations><articulations>${articulations}</articulations></notations></note>`;
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+    ${note('')}
+    ${note('<staccato/>')}
+    ${note('<staccatissimo/>')}
+    ${note('<staccatissimo/><accent/>')}
+  </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        const notes = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
+
+        expect(notes.map(n => n.staccato)).toEqual([
+            StaccatoType.None,
+            StaccatoType.Staccato,
+            StaccatoType.Staccatissimo,
+            StaccatoType.Staccatissimo
+        ]);
+        expect(notes[3].accentuated).toBe(AccentuationType.Normal);
     });
 
     it('harmonics', () => {
@@ -2135,6 +2201,745 @@ describe('MusicXmlImporterTests', () => {
                 'test-data/musicxml-testsuite/43f-MultiStaff-Lyrics.xml'
             );
             expect(multiStaff.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Below);
+        });
+    });
+    describe('lyrics', () => {
+        function score(notes: string): Score {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>P1</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>${notes}</measure></part></score-partwise>`;
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+        function note(lyric: string, chord: boolean = false): string {
+            return `<note>${chord ? '<chord/>' : ''}<pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type>${lyric}</note>`;
+        }
+
+        async function verseTexts(name: string): Promise<string[]> {
+            const loaded = await MusicXmlImporterTestHelper.loadFile(`test-data/musicxml-testsuite/${name}.xml`);
+            const texts: string[] = [];
+            for (const staff of loaded.tracks[0].staves) {
+                for (const verse of staff.lyrics ?? []) {
+                    texts.push(`${staff.index}/${verse.voice}: ${verse.text}`);
+                }
+            }
+            return texts;
+        }
+
+        it('hidden-notes', async () => {
+            // notes without print-object are sung: their lyrics stay
+            const xml = note('<lyric><text>shown</text></lyric>').replace('<note>', '<note print-object="no">');
+            const verses = score(note('<lyric><text>a</text></lyric>') + xml).tracks[0].staves[0].lyrics!;
+            expect(verses[0].getSyllable(1)).toBe('shown');
+        });
+
+        it('melisma', async () => {
+            // begin/middle give a hyphen, extend an extender; notes in between have empty syllables
+            // an extend on the last syllable holds it up to the next rest
+            expect(await verseTexts('61d-Lyrics-Melisma')).toEqual(['0/0: Me-[]   lis-[] ma._  ']);
+            expect(await verseTexts('61k-Lyrics-SpannersExtenders')).toEqual(['0/0: A_  b-[]  CC_   e_   ']);
+        });
+
+        it('extend-stop', () => {
+            const rest = '<note><rest/><duration>1</duration><type>quarter</type></note>';
+            const stopped = score(
+                note('<lyric number="1"><text>a</text><extend type="start"/></lyric>') +
+                    note('<lyric number="1"><extend type="stop"/></lyric>') +
+                    note('') +
+                    note('')
+            ).tracks[0].staves[0].lyrics![0];
+            // the stop holds the syllable up to its note
+            expect(stopped.syllableCount).toBe(2);
+            expect(stopped.getConnector(0)).toBe(LyricsConnector.Extender);
+
+            const open = score(note('<lyric number="1"><text>a</text><extend/></lyric>') + note('') + rest + note(''))
+                .tracks[0].staves[0].lyrics![0];
+            expect(open.syllableCount).toBe(2);
+
+            const unheld = score(
+                note('<lyric number="1"><text>a</text></lyric>') +
+                    note('<lyric number="1"><extend type="stop"/></lyric>')
+            ).tracks[0].staves[0].lyrics![0];
+            expect(unheld.syllableCount).toBe(1);
+        });
+
+        it('elisions', async () => {
+            // elided parts are joined with U+203F whatever symbol the file uses, without a space
+            expect(await verseTexts('61j-Lyrics-Elisions')).toEqual(['0/0: a b+c d~e f~g~h']);
+        });
+
+        it('verses-per-staff-and-voice', async () => {
+            expect(await verseTexts('42a-MultiVoice-TwoVoicesOnStaff-Lyrics')).toEqual([
+                '0/0: This is the lyrics of Voice1',
+                '0/1: This is the lyrics of Voice2'
+            ]);
+            expect(await verseTexts('43f-MultiStaff-Lyrics')).toEqual([
+                '0/0: This is the lyrics of Voice1',
+                '1/0: This is the lyrics of Voice2'
+            ]);
+        });
+
+        it('rests-chords-literal-dash', () => {
+            const loaded = score(
+                note('<lyric number="1"><syllabic>begin</syllabic><text>-re</text><extend/></lyric>') +
+                    note('<lyric number="1"><text>second</text></lyric>', true) +
+                    '<note><rest/><duration>1</duration><type>quarter</type><lyric number="1"><text>rest</text></lyric></note>' +
+                    note('<lyric number="1"><syllabic>end</syllabic><text>ceive</text><extend type="stop"/></lyric>') +
+                    note('<lyric number="1"><extend type="continue"/></lyric>')
+            );
+            const verse = loaded.tracks[0].staves[0].lyrics![0];
+            const beats = loaded.tracks[0].staves[0].bars[0].voices[0].beats;
+            // the first chord note wins, a held syllable inside a word keeps its hyphen
+            expect(verse.getSyllableAt(beats[0])).toBe('-re');
+            expect(verse.getConnectorAt(beats[0])).toBe(LyricsConnector.Hyphen);
+            // lyrics on rests are dropped
+            expect(verse.getSyllableIndex(beats[1])).toBe(-1);
+            expect(verse.getSyllableAt(beats[2])).toBe('ceive');
+            expect(verse.getConnectorAt(beats[2])).toBe(LyricsConnector.None);
+            expect(verse.syllableCount).toBe(2);
+            // a leading dash of a text stays literal
+            expect(verse.text).toBe('\\-re-ceive');
+        });
+    });
+    describe('systems-layout', () => {
+        const allBreaksHint = '<supports element="print" attribute="new-system" type="yes"/>';
+        const noBreaksHint = '<supports element="print" attribute="new-system" type="no"/>';
+        const fullShare = 0.9999;
+
+        // a 1100 wide page with margins of 50: systems are 1000 wide
+        function page(width: number = 1100, left: number = 50, right: number = 50, type: string = 'both'): string {
+            return `<page-layout><page-width>${width}</page-width><page-margins type="${type}"><left-margin>${left}</left-margin><right-margin>${right}</right-margin></page-margins></page-layout>`;
+        }
+
+        function systemLayout(left: number, right: number): string {
+            return `<system-layout><system-margins><left-margin>${left}</left-margin><right-margin>${right}</right-margin></system-margins></system-layout>`;
+        }
+
+        // a whole note, positioned at the given default-x unless it is NaN
+        function wholeNote(defaultX: number = Number.NaN): string {
+            const x = Number.isNaN(defaultX) ? '' : ` default-x="${defaultX}"`;
+            return `<note${x}><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type></note>`;
+        }
+
+        // a measure with the given content, else a whole note; the width is not written if it is NaN
+        function measure(index: number, width: number, content: string = ''): string {
+            const widthAttribute = Number.isNaN(width) ? '' : ` width="${width}"`;
+            let attributes = '';
+            if (index === 0) {
+                attributes =
+                    '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>';
+            }
+            const body = content.length > 0 ? content : wholeNote();
+            return `<measure number="${index + 1}"${widthAttribute}>${attributes}${body}</measure>`;
+        }
+
+        function newSystem(): string {
+            return '<print new-system="yes"/>';
+        }
+
+        // measures of whole notes with the given widths, starting a system at the given bars
+        function measures(widths: number[], breaks: number[]): string[] {
+            const result: string[] = [];
+            for (let i = 0; i < widths.length; i++) {
+                result.push(measure(i, widths[i], (breaks.indexOf(i) >= 0 ? newSystem() : '') + wholeNote()));
+            }
+            return result;
+        }
+
+        function unmeasured(count: number, breaks: number[]): string[] {
+            const widths: number[] = [];
+            for (let i = 0; i < count; i++) {
+                widths.push(Number.NaN);
+            }
+            return measures(widths, breaks);
+        }
+
+        function load(parts: string[][], encoding: string = '', defaults: string = '', version: string = '4.0'): Score {
+            const versionAttribute = version.length > 0 ? ` version="${version}"` : '';
+            let xml = `<?xml version="1.0" encoding="UTF-8"?><score-partwise${versionAttribute}>`;
+            if (encoding.length > 0) {
+                xml += `<identification><encoding>${encoding}</encoding></identification>`;
+            }
+            if (defaults.length > 0) {
+                xml += `<defaults>${defaults}</defaults>`;
+            }
+            xml += '<part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<score-part id="P${i + 1}"><part-name>P${i + 1}</part-name></score-part>`;
+            }
+            xml += '</part-list>';
+            for (let i = 0; i < parts.length; i++) {
+                xml += `<part id="P${i + 1}">${parts[i].join('')}</part>`;
+            }
+            xml += '</score-partwise>';
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        function expectSystems(score: Score, expected: number[]) {
+            expect(score.systemsLayout).toEqual(expected);
+            expect(score.defaultSystemsLayout).toBe(3);
+            for (const track of score.tracks) {
+                expect(track.systemsLayout).toEqual(expected);
+                expect(track.systemsLayout).not.toBe(score.systemsLayout);
+                expect(track.defaultSystemsLayout).toBe(3);
+            }
+        }
+
+        function expectLineBreaks(score: Score, expected: number[]) {
+            for (const track of score.tracks) {
+                if (expected.length === 0) {
+                    expect(track.lineBreaks).toBeUndefined();
+                } else {
+                    expect(Array.from(track.lineBreaks!).sort((a, b) => a - b)).toEqual(expected);
+                }
+            }
+        }
+
+        function expectScales(score: Score, expected: number[]) {
+            expect(score.masterBars.length).toBe(expected.length);
+            for (let i = 0; i < expected.length; i++) {
+                expect(score.masterBars[i].displayScale).toBeCloseTo(expected[i], 9);
+                for (const track of score.tracks) {
+                    for (const staff of track.staves) {
+                        expect(staff.bars[i].displayScale).toBe(score.masterBars[i].displayScale);
+                    }
+                }
+            }
+        }
+
+        function ones(count: number): number[] {
+            const result: number[] = [];
+            for (let i = 0; i < count; i++) {
+                result.push(1);
+            }
+            return result;
+        }
+
+        function expectNothingWritten(score: Score) {
+            expectSystems(score, []);
+            expectLineBreaks(score, []);
+            expectScales(score, ones(score.masterBars.length));
+        }
+
+        function lastSystemScaleSum(score: Score): number {
+            const counts = score.systemsLayout;
+            let sum = 0;
+            for (let i = score.masterBars.length - counts[counts.length - 1]; i < score.masterBars.length; i++) {
+                sum += score.masterBars[i].displayScale;
+            }
+            return sum;
+        }
+
+        describe('combinations', () => {
+            it('no-breaks-declared-without-breaks', () => {
+                // the page and every width are not used when the file declares it writes no system breaks
+                const score = load([measures([400, 400, 400, 400], [])], noBreaksHint, page());
+                expectNothingWritten(score);
+            });
+
+            it('no-breaks-declared-with-breaks', () => {
+                // segments 4 and 3 get the default split; the page is not used, so the last system is not scaled
+                const score = load([measures([100, 200, 150, 300, 100, 100, 100], [4])], noBreaksHint, page());
+                expectSystems(score, [2, 2, 3]);
+                expectLineBreaks(score, [4]);
+                expectScales(score, [1, 2, 1, 2, 1, 1, 1]);
+            });
+
+            it('declared-breaks-hint', () => {
+                // every segment is one system, also one wider than the page; the last system takes 600 of the page
+                const score = load([measures([600, 600, 600, 300, 300], [3])], allBreaksHint, page());
+                expectSystems(score, [3, 2]);
+                expectLineBreaks(score, [3]);
+                expectScales(score, [1, 1, 1, 0.3, 0.3]);
+            });
+
+            it('declared-breaks-before-version-2', () => {
+                for (const version of ['1.0', '1.1', '']) {
+                    const score = load([unmeasured(12, [5, 9])], '', '', version);
+                    expectSystems(score, [5, 4, 3]);
+                    expectLineBreaks(score, [5, 9]);
+                    expectScales(score, ones(12));
+                }
+            });
+
+            it('undeclared-breaks-geometry', () => {
+                // MusicXML 2.0 or later without the hint: the widths split the first segment, the second one fits;
+                // the last system takes 600 of the 800 the first system ends at
+                const score = load([measures([400, 400, 400, 300, 300], [3])], '', page(), '2.0');
+                expectSystems(score, [2, 1, 2]);
+                expectLineBreaks(score, [3]);
+                expectScales(score, [1, 1, 1, 0.375, 0.375]);
+            });
+
+            it('undeclared-breaks-default-split', () => {
+                // segments of 15, 7 and 11 bars without widths
+                const score = load([unmeasured(33, [15, 22])]);
+                expectSystems(score, [3, 3, 3, 3, 3, 3, 2, 2, 3, 3, 3, 2]);
+                expectLineBreaks(score, [15, 22]);
+                expectScales(score, ones(33));
+            });
+
+            it('undeclared-breaks-per-segment', () => {
+                // the first segment has every width and uses the page, the second one has none and gets the default split
+                const widths = [400, 400, 400, Number.NaN, Number.NaN, Number.NaN, Number.NaN];
+                const score = load([measures(widths, [3])], '', page());
+                expectSystems(score, [2, 1, 2, 2]);
+                expectLineBreaks(score, [3]);
+                expectScales(score, ones(7));
+            });
+
+            it('no-breaks-geometry', () => {
+                const score = load([measures([500, 500, 500, 498], [])], '', page());
+                expectSystems(score, [2, 2]);
+                expectLineBreaks(score, []);
+                expectScales(score, [1, 1, (fullShare * 500) / 998, (fullShare * 498) / 998]);
+            });
+
+            it('no-breaks-geometry-with-hint', () => {
+                // the widths still decide the systems of a file with the hint but without breaks
+                const score = load([measures([500, 500, 500, 498], [])], allBreaksHint, page());
+                expectSystems(score, [2, 2]);
+                expectLineBreaks(score, []);
+            });
+
+            it('hint-without-page', () => {
+                // one system; without a page the last system keeps its natural width
+                const score = load([measures([100, 200, 300], [])], allBreaksHint);
+                expectSystems(score, [3]);
+                expectLineBreaks(score, []);
+                expectScales(score, [1, 1, 1]);
+            });
+
+            it('hint-without-widths', () => {
+                const score = load([unmeasured(5, [])], allBreaksHint, page());
+                expectSystems(score, [5]);
+                expectScales(score, ones(5));
+            });
+
+            it('nothing-without-hint-breaks-or-page-and-widths', () => {
+                expectNothingWritten(load([unmeasured(5, [])]));
+                // page without every width
+                expectNothingWritten(load([measures([400, 400, Number.NaN, 400], [])], '', page()));
+                // widths without page
+                expectNothingWritten(load([measures([400, 400, 400, 400], [])]));
+            });
+
+            it('hint-with-value-no-is-no-hint', () => {
+                const encoding = '<supports element="print" attribute="new-system" type="yes" value="no"/>';
+                expectNothingWritten(load([unmeasured(5, [])], encoding));
+            });
+        });
+
+        describe('geometry', () => {
+            it('tolerance', () => {
+                // 2 bars may exceed the available width by (2 + 5) / 2 tenths
+                expectSystems(load([measures([500, 503.5, 100], [])], '', page()), [2, 1]);
+                expectSystems(load([measures([500, 503.6, 100], [])], '', page()), [1, 2]);
+            });
+
+            it('page-margins-both-or-odd-else-first', () => {
+                // available 900 with the odd margins, 1000 with the even ones
+                const oddFirst = `<page-layout><page-width>1100</page-width><page-margins type="even"><left-margin>50</left-margin><right-margin>50</right-margin></page-margins><page-margins type="odd"><left-margin>100</left-margin><right-margin>100</right-margin></page-margins></page-layout>`;
+                expectSystems(load([measures([450, 450, 450], [])], '', oddFirst), [2, 1]);
+                expectSystems(load([measures([500, 500, 450], [])], '', oddFirst), [1, 1, 1]);
+                const evenOnly = page(1100, 50, 50, 'even');
+                expectSystems(load([measures([500, 500, 450], [])], '', evenOnly), [2, 1]);
+            });
+
+            it('system-margins', () => {
+                // defaults: 1000 - 100 available, the print at bar 3 widens its system to 1000 again
+                const parts = [
+                    [
+                        measure(0, 450),
+                        measure(1, 450),
+                        measure(2, 500, `<print new-system="no">${systemLayout(0, 0)}</print>${wholeNote()}`),
+                        measure(3, 500)
+                    ]
+                ];
+                const score = load(parts, '', page() + systemLayout(50, 50));
+                expectSystems(score, [2, 2]);
+            });
+
+            it('system-margins-first-part-wins', () => {
+                const first = [
+                    measure(0, 500, `<print>${systemLayout(0, 200)}</print>${wholeNote()}`),
+                    measure(1, 500),
+                    measure(2, 300)
+                ];
+                const second = [
+                    measure(0, 500, `<print>${systemLayout(0, 0)}</print>${wholeNote()}`),
+                    measure(1, 500),
+                    measure(2, 300)
+                ];
+                // 800 available in the first system, 1000 in the second one
+                expectSystems(load([first, second], '', page()), [1, 2]);
+            });
+
+            it('first-part-with-width-wins', () => {
+                const first = [measure(0, Number.NaN), measure(1, 600), measure(2, 300)];
+                const second = [measure(0, 600), measure(1, 300), measure(2, 300)];
+                // widths 600, 600, 300
+                expectSystems(load([first, second], '', page()), [1, 2]);
+            });
+
+            it('multiple-rest-bars-add-nothing', () => {
+                const rest = '<note><rest measure="yes"/><duration>4</duration><voice>1</voice></note>';
+                const multipleRest = `<attributes><measure-style><multiple-rest>3</multiple-rest></measure-style></attributes>${rest}`;
+                const parts = [
+                    [
+                        measure(0, 500),
+                        measure(1, 300, multipleRest),
+                        measure(2, 300, rest),
+                        measure(3, 300, rest),
+                        measure(4, 400)
+                    ]
+                ];
+                const score = load(parts, '', page());
+                expectSystems(score, [4, 1]);
+            });
+
+            it('timewise', () => {
+                let xml = '<?xml version="1.0" encoding="UTF-8"?><score-timewise version="4.0">';
+                xml += `<defaults>${page()}</defaults>`;
+                xml += '<part-list><score-part id="P1"><part-name>P1</part-name></score-part></part-list>';
+                const widths = [400, 400, 400];
+                for (let i = 0; i < widths.length; i++) {
+                    const attributes =
+                        i === 0
+                            ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>'
+                            : '';
+                    xml += `<measure number="${i + 1}" width="${widths[i]}"><part id="P1">${attributes}${wholeNote()}</part></measure>`;
+                }
+                xml += '</score-timewise>';
+                const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(
+                    IOHelper.stringToBytes(xml)
+                ).readScore();
+                expectSystems(score, [2, 1]);
+            });
+        });
+
+        describe('breaks', () => {
+            it('page-breaks', () => {
+                const parts = [
+                    [measure(0, Number.NaN), measure(1, Number.NaN, `<print new-page="yes"/>${wholeNote()}`)]
+                ];
+                const score = load(parts, allBreaksHint);
+                expectSystems(score, [1, 1]);
+                expectLineBreaks(score, [1]);
+            });
+
+            it('breaks-of-any-part-on-all-tracks', () => {
+                const score = load([unmeasured(6, []), unmeasured(6, [3])], allBreaksHint);
+                expectSystems(score, [3, 3]);
+                expectLineBreaks(score, [3]);
+            });
+
+            it('break-at-first-bar-ignored', () => {
+                const score = load([unmeasured(4, [0, 2])], allBreaksHint);
+                expectSystems(score, [2, 2]);
+                expectLineBreaks(score, [2]);
+            });
+
+            it('new-system-no-not-read', () => {
+                // a computed start may fall on a measure with new-system="no"
+                const parts = [
+                    [measure(0, 600), measure(1, 600, `<print new-system="no"/>${wholeNote()}`), measure(2, 300)]
+                ];
+                expectSystems(load(parts, '', page()), [1, 2]);
+            });
+        });
+
+        describe('double-simile', () => {
+            const simileStart =
+                '<attributes><measure-style><measure-repeat type="start" slashes="2">2</measure-repeat></measure-style></attributes>';
+            const simileStop = '<attributes><measure-style><measure-repeat type="stop"/></measure-style></attributes>';
+
+            it('geometry-start-moves-back', () => {
+                // bars 1 and 2 are a double simile, the start computed at bar 2 moves to bar 1
+                const parts = [
+                    [
+                        measure(0, 400),
+                        measure(1, 400, simileStart + wholeNote()),
+                        measure(2, 400, wholeNote()),
+                        measure(3, 400, simileStop + wholeNote())
+                    ]
+                ];
+                const score = load(parts, '', page());
+                expect(score.tracks[0].staves[0].bars[2].simileMark).toBe(SimileMark.SecondOfDouble);
+                expectSystems(score, [1, 2, 1]);
+            });
+
+            it('geometry-merges-without-earlier-start', () => {
+                const parts = [
+                    [
+                        measure(0, 600, simileStart + wholeNote()),
+                        measure(1, 600),
+                        measure(2, 300, simileStop + wholeNote())
+                    ]
+                ];
+                expectSystems(load(parts, '', page()), [2, 1]);
+            });
+
+            it('default-split-start-moves-back', () => {
+                const parts = [
+                    [
+                        measure(0, Number.NaN),
+                        measure(1, Number.NaN, simileStart + wholeNote()),
+                        measure(2, Number.NaN),
+                        measure(3, Number.NaN, simileStop + wholeNote()),
+                        measure(4, Number.NaN, newSystem() + wholeNote())
+                    ]
+                ];
+                expectSystems(load(parts), [1, 3, 1]);
+            });
+
+            it('declared-start-not-moved', () => {
+                // a forced break overrides the keep-together in the layout
+                const parts = [
+                    [
+                        measure(0, Number.NaN),
+                        measure(1, Number.NaN, simileStart + wholeNote()),
+                        measure(2, Number.NaN, newSystem() + wholeNote()),
+                        measure(3, Number.NaN, simileStop + wholeNote())
+                    ]
+                ];
+                expectSystems(load(parts, allBreaksHint), [2, 2]);
+            });
+        });
+
+        describe('bar-sizes', () => {
+            it('content-width-relative-to-the-smallest', () => {
+                // content widths 100, 90, 100 (the note at 150 lies outside its measure) and 100 (negative position);
+                // the last system takes 300 of the 500 the first system ends at
+                const parts = [
+                    [
+                        measure(0, 200, wholeNote(100)),
+                        measure(1, 100, wholeNote(10)),
+                        measure(2, 100, wholeNote(150)),
+                        measure(3, 100, wholeNote(-5)),
+                        measure(4, 300, newSystem() + wholeNote())
+                    ]
+                ];
+                const score = load(parts, allBreaksHint, page());
+                expectSystems(score, [4, 1]);
+                expectScales(score, [100 / 90, 1, 100 / 90, 100 / 90, 0.6]);
+            });
+
+            it('measure-rests-do-not-mark-the-content-start', () => {
+                const rest = '<note default-x="10"><rest measure="yes"/><duration>4</duration><voice>1</voice></note>';
+                const parts = [
+                    [measure(0, 200, rest), measure(1, 200, wholeNote(100)), measure(2, 300, newSystem() + wholeNote())]
+                ];
+                const score = load(parts, allBreaksHint, page());
+                expectScales(score, [2, 1, 0.75]);
+            });
+
+            it('content-start-of-all-parts', () => {
+                const first = [
+                    measure(0, 200, wholeNote(100)),
+                    measure(1, 200, wholeNote(100)),
+                    measure(2, 300, newSystem() + wholeNote())
+                ];
+                const second = [
+                    measure(0, 200, wholeNote(100)),
+                    measure(1, 200, wholeNote(50)),
+                    measure(2, 300, wholeNote())
+                ];
+                const score = load([first, second], allBreaksHint, page());
+                expectScales(score, [1, 1.5, 0.75]);
+            });
+
+            it('widths-from-later-parts', () => {
+                // the first part writes no widths, the second one all
+                const first = unmeasured(3, [2]);
+                const second = [measure(0, 200), measure(1, 400), measure(2, 300, newSystem() + wholeNote())];
+                const score = load([first, second], allBreaksHint, page());
+                expectSystems(score, [2, 1]);
+                expectScales(score, [1, 2, 0.5]);
+            });
+
+            it('system-with-missing-width-keeps-scale-1', () => {
+                const score = load([measures([200, Number.NaN, 400, 300], [2, 3])], allBreaksHint, page());
+                // the first system has no right end, the second one ends at 400
+                expectSystems(score, [2, 1, 1]);
+                expectScales(score, [1, 1, 1, 0.75]);
+            });
+
+            it('last-system-with-missing-width-keeps-scale-1', () => {
+                const score = load([measures([200, 400, 300, Number.NaN], [2])], allBreaksHint, page());
+                expectScales(score, [1, 2, 1, 1]);
+            });
+        });
+
+        describe('last-system', () => {
+            it('short-takes-its-share', () => {
+                // the system header of 100 tenths is no part of the share: 200 / (1000 - 100)
+                const parts = [[measure(0, 1000), measure(1, 300, newSystem() + wholeNote(100))]];
+                const score = load(parts, allBreaksHint, page());
+                expectScales(score, [1, 200 / 900]);
+            });
+
+            it('full-is-stored-as-share-below-1', () => {
+                const score = load([measures([1000, 600, 396.5], [1])], allBreaksHint, page());
+                expectScales(score, [1, (fullShare * 600) / 996.5, (fullShare * 396.5) / 996.5]);
+                expect(lastSystemScaleSum(score)).toBeCloseTo(fullShare, 12);
+                expect(lastSystemScaleSum(score)).toBeLessThan(1 - 1e-6);
+            });
+
+            it('overfull-is-full', () => {
+                const score = load([measures([1000, 700, 700], [1])], allBreaksHint, page());
+                expect(lastSystemScaleSum(score)).toBeCloseTo(fullShare, 12);
+            });
+
+            it('single-system-against-the-page', () => {
+                expect(lastSystemScaleSum(load([measures([200, 300], [])], allBreaksHint, page()))).toBeCloseTo(
+                    0.5,
+                    12
+                );
+            });
+
+            it('reference-is-the-right-end-of-the-other-systems', () => {
+                // every system ends at 950 of 1000: a last system ending there is full, a shorter one takes its share of 950
+                expect(
+                    lastSystemScaleSum(load([measures([950, 950, 950], [1, 2])], allBreaksHint, page()))
+                ).toBeCloseTo(fullShare, 12);
+                expect(
+                    lastSystemScaleSum(load([measures([950, 950, 380], [1, 2])], allBreaksHint, page()))
+                ).toBeCloseTo(0.4, 12);
+            });
+
+            it('reference-at-most-the-page', () => {
+                // a system wider than the page does not widen the reference
+                expect(lastSystemScaleSum(load([measures([1200, 500], [1])], allBreaksHint, page()))).toBeCloseTo(
+                    0.5,
+                    12
+                );
+            });
+
+            it('reference-without-own-left-margin', () => {
+                // the last system is indented by 200 and ends at the right end of the first one
+                const parts = [
+                    [
+                        measure(0, 1000),
+                        measure(1, 800, `<print new-system="yes">${systemLayout(200, 0)}</print>${wholeNote()}`)
+                    ]
+                ];
+                expect(lastSystemScaleSum(load(parts, allBreaksHint, page()))).toBeCloseTo(fullShare, 12);
+                const shortParts = [
+                    [
+                        measure(0, 1000),
+                        measure(1, 400, `<print new-system="yes">${systemLayout(200, 0)}</print>${wholeNote()}`)
+                    ]
+                ];
+                expect(lastSystemScaleSum(load(shortParts, allBreaksHint, page()))).toBeCloseTo(0.5, 12);
+            });
+
+            it('reference-against-defaults-right-margin', () => {
+                // the defaults system margins narrow the page to 900
+                const score = load([measures([450, 450], [])], allBreaksHint, page() + systemLayout(0, 100));
+                expect(lastSystemScaleSum(score)).toBeCloseTo(fullShare, 12);
+            });
+        });
+
+        describe('files', () => {
+            it('musicxml-testsuite-undeclared-breaks', async () => {
+                const score = await MusicXmlImporterTestHelper.loadFile(
+                    'test-data/musicxml-testsuite/22a-Noteheads.xml'
+                );
+                expectSystems(score, [3, 3, 3, 3, 3, 3, 2, 2, 3, 3, 3, 2]);
+                expectLineBreaks(score, [15, 22]);
+                expectScales(score, ones(33));
+            });
+
+            it('samples', async () => {
+                const telemann = await MusicXmlImporterTestHelper.loadFile('test-data/musicxml-samples/Telemann.xml');
+                expectSystems(telemann, [12, 12, 11]);
+                expectLineBreaks(telemann, [12, 24]);
+                expect(lastSystemScaleSum(telemann)).toBeCloseTo(fullShare, 12);
+
+                const dichterliebe = await MusicXmlImporterTestHelper.loadFile(
+                    'test-data/musicxml-samples/Dichterliebe01.xml'
+                );
+                expectSystems(dichterliebe, [4, 4, 4, 4, 4, 3, 4]);
+                expectLineBreaks(dichterliebe, [4, 8, 12, 16, 20, 23]);
+                expect(lastSystemScaleSum(dichterliebe)).toBeCloseTo(fullShare, 12);
+            });
+
+            it('musescore4', async () => {
+                const pitches = await MusicXmlImporterTestHelper.loadFile(
+                    'test-data/musicxml-musescore4/01a-Pitches-Pitches.musicxml'
+                );
+                expectSystems(pitches, [5, 6, 6, 6, 5]);
+                expectLineBreaks(pitches, [5, 11, 17, 23]);
+                expect(lastSystemScaleSum(pitches)).toBeCloseTo(fullShare, 12);
+
+                const rhythm = await MusicXmlImporterTestHelper.loadFile(
+                    'test-data/musicxml-musescore4/03d-Rhythm-DottedDurations-Factors.musicxml'
+                );
+                expectSystems(rhythm, [8, 8, 1]);
+                expectLineBreaks(rhythm, [8, 16]);
+                expect(lastSystemScaleSum(rhythm)).toBeCloseTo(0.08269574115411236, 9);
+
+                const keys = await MusicXmlImporterTestHelper.loadFile(
+                    'test-data/musicxml-musescore4/13a-KeySignatures.musicxml'
+                );
+                expectSystems(keys, [9, 8, 10, 8, 10, 1]);
+                expectLineBreaks(keys, [9, 17, 27, 35, 45]);
+                expect(lastSystemScaleSum(keys)).toBeCloseTo(0.06915618777985114, 9);
+            });
+
+            it('deterministic', async () => {
+                const file = 'test-data/musicxml-musescore4/13a-KeySignatures.musicxml';
+                const first = await MusicXmlImporterTestHelper.loadFile(file);
+                const second = await MusicXmlImporterTestHelper.loadFile(file);
+                expect(second.systemsLayout).toEqual(first.systemsLayout);
+                expect(second.masterBars.map(m => m.displayScale)).toEqual(first.masterBars.map(m => m.displayScale));
+            });
+
+            it('all-files', async () => {
+                // the systems cover every bar, normal systems are scaled relative to their smallest bar and only a last
+                // system sums up to less than 1
+                const directories = [
+                    'test-data/musicxml-testsuite',
+                    'test-data/musicxml-samples',
+                    'test-data/musicxml3',
+                    'test-data/musicxml4',
+                    'test-data/musicxml-musescore4'
+                ];
+                let count = 0;
+                let written = 0;
+                for (const directory of directories) {
+                    for (const name of await TestPlatform.listDirectory(directory)) {
+                        if (!name.endsWith('.xml') && !name.endsWith('.musicxml') && !name.endsWith('.mxl')) {
+                            continue;
+                        }
+                        const score = await MusicXmlImporterTestHelper.loadFile(`${directory}/${name}`);
+                        count++;
+                        expect(score.defaultSystemsLayout, name).toBe(3);
+                        if (score.systemsLayout.length === 0) {
+                            continue;
+                        }
+                        written++;
+                        let start = 0;
+                        for (let s = 0; s < score.systemsLayout.length; s++) {
+                            const bars = score.systemsLayout[s];
+                            expect(bars, name).toBeGreaterThan(0);
+                            let smallest = Number.MAX_VALUE;
+                            let sum = 0;
+                            for (let i = start; i < start + bars; i++) {
+                                smallest = Math.min(smallest, score.masterBars[i].displayScale);
+                                sum += score.masterBars[i].displayScale;
+                            }
+                            if (s + 1 < score.systemsLayout.length) {
+                                expect(smallest, name).toBe(1);
+                            } else if (smallest !== 1) {
+                                expect(sum, name).toBeLessThan(1);
+                            }
+                            start += bars;
+                        }
+                        expect(start, name).toBe(score.masterBars.length);
+                    }
+                }
+                expect(count).toBeGreaterThan(200);
+                expect(written).toBeGreaterThan(40);
+            });
         });
     });
 });

@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using AlphaTab.Collections;
 using AlphaTab.Platform;
 using AlphaTab.Platform.CSharp;
@@ -27,11 +28,18 @@ partial class Environment
     private static void _createPlatformSpecificRenderEngines(
         IMap<string, RenderEngineFactory> renderEngines)
     {
-        renderEngines.Set(
-            "gdi",
-            new RenderEngineFactory(true, () => new GdiCanvas())
-        );
+        // System.Drawing (GDI+) is only supported on Windows; elsewhere "gdi" falls back to the default engine.
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            renderEngines.Set("gdi", _createGdiRenderEngine());
+        }
         renderEngines.Set("default", renderEngines.Get("skia")!);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static RenderEngineFactory _createGdiRenderEngine()
+    {
+        return new RenderEngineFactory(true, () => new GdiCanvas());
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -48,11 +56,6 @@ partial class Environment
 
     internal static IAlphaTabWorkerGlobalScope<T> GetGlobalWorkerScope<T>()
     {
-        if (typeof(T) == typeof(IAlphaSynthWorkerMessage))
-        {
-            return (IAlphaTabWorkerGlobalScope<T>)ManagedThreadAlphaSynthWorker.CurrentThreadWorker;
-        }
-
         if (typeof(T) == typeof(IAlphaTabWorkerMessage))
         {
             return (IAlphaTabWorkerGlobalScope<T>)ManagedThreadAlphaTabRendererWorker

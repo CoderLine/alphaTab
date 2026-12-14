@@ -444,6 +444,7 @@ export class DisplaySettings {
      *
      * ## Supported File Formats:
      * * Guitar Pro 6-8 {@since 1.3.0}
+     * * MusicXML {@since 1.10.0}
      * If you want/need support for more file formats to respect the sizing information feel free to [open a discussion](https://github.com/CoderLine/alphaTab/discussions/new?category=ideas) on GitHub.
      *
      * ## Automatic Mode
@@ -457,7 +458,7 @@ export class DisplaySettings {
      *
      * ## Model Layout mode
      *
-     * File formats like Guitar Pro embed information about the layout in the file and alphaTab can read and use this information.
+     * File formats like Guitar Pro and MusicXML embed information about the layout in the file and alphaTab can read and use this information.
      * When this mode is enabled, alphaTab will also actively use this information and try to respect it.
      *
      * alphaTab holds following information in the data model and developers can change those values (e.g. by tapping into the `scoreLoaded`) event.
@@ -495,6 +496,9 @@ export class DisplaySettings {
      * * `UseModelLayout` (and the `parchment` layout): weights come from `bar.displayScale` / `masterBar.displayScale`. An unset
      *   `displayScale` defaults to `1` and behaves identically to an explicit `1`, matching Guitar Pro (which omits the value when the
      *   author hasn't customized it).
+     *
+     * The `page` layout applies no forced line breaks (`track.lineBreaks`) in either mode. The `parchment` layout applies them, and it
+     * also differs in how it counts the systems, see {@link LayoutMode.Parchment}.
      *
      * ### Horizontal Layout
      *

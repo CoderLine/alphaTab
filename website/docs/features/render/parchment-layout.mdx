@@ -1,6 +1,6 @@
 ---
 title: "Parchment layout"
-description: "LayoutMode.Parchment; respects the systems layout from the source file (Guitar Pro embedded layout), with per-bar displayScale for relative sizing."
+description: "LayoutMode.Parchment; fixed systems from the systems layout and line breaks of the score (Guitar Pro, MusicXML, TablEdit), with per-bar displayScale for relative sizing."
 sidebar_custom_props:
   feature_chapter: layout
   feature_order: 30
@@ -9,12 +9,15 @@ keywords:
   - alphaTab
   - layout
   - parchment
+  - MusicXML
+  - TablEdit
+  - systems layout
 ---
 
 import { AlphaTab } from '@site/src/components/AlphaTab';
 import { BoundedScoreFrame } from '@site/src/components/BoundedScoreFrame';
 
-Parchment layout lays bars out page-style but honors the systems layout embedded in the source file — the row breaks and relative bar widths the engraver chose in Guitar Pro. Reach for it when publishing method books, songbooks, or educational material where the author's line breaks *are* the story — a phrase intentionally left on its own row, a coda pinned to a fresh system. The alternative — letting alphaTab re-pack the bars — would silently rewrite that engraving choice.
+Parchment layout lays bars out page-style but honors the systems layout stored in the score — the row breaks and relative bar widths the engraver chose in Guitar Pro, or the systems alphaTab derives from a MusicXML file and the line breaks of a TablEdit file. Which bars share a row depends only on the score, never on the container width. Reach for it when publishing method books, songbooks, or educational material where the author's line breaks *are* the story — a phrase intentionally left on its own row, a coda pinned to a fresh system. The alternative — letting alphaTab re-pack the bars — would silently rewrite that engraving choice.
 
 <BoundedScoreFrame>
   <AlphaTab tex={true} settings={{ display: { layoutMode: 'parchment' } }}>{`
@@ -43,8 +46,52 @@ Parchment consults per-track fields when a single track is rendered, and per-sco
 - **`systemsLayout`** — an array describing how many bars land in each row. Consumed row by row until the values run out.
 - **`defaultSystemsLayout`** — the fallback bars-per-row once `systemsLayout` is exhausted.
 - **`bar.displayScale`** (single track) / **`masterBar.displayScale`** (multi-track) — a relative weight controlling how the available row width is distributed across the bars in that row. Two bars with `displayScale = 1` share the row evenly; a bar with `displayScale = 2` gets twice the space of a `1`.
+- **`track.lineBreaks`** — bars before which a new row starts. A line break ends the current row early, and the next row takes the next value of `systemsLayout`. With multiple tracks, a row breaks where every rendered track has the line break. MusicXML system breaks and TablEdit line breaks end up here. The Page and Horizontal layouts ignore them.
 
 Prefix and postfix glyphs — clef, key signature, time signature, barlines — keep their natural width. `displayScale` distributes what's left of the row.
+
+A row that is not stretched to the full width, usually the last one, keeps its natural width while its scales sum up to 1 or more. When they sum up to less than 1, the sum is the share of the available width its bars take: a last row with two bars of `displayScale = 0.25` takes half of the width, split evenly.
+
+## How the rows are counted {#counting}
+
+- **Fixed rows.** A different container width stretches or compresses the bars of each row, but never moves a bar into another row. A narrow container compresses the rows instead of wrapping them. The last row fills the width only when it is full enough for [`display.lastSystemFillThreshold`](/docs/reference/settings/display/lastsystemfillthreshold); this changes its stretch, not its bars.
+- **Counts of `0` or less** in `systemsLayout` or `defaultSystemsLayout` are treated as `1`.
+- **Multi-bar rests.** With [multi-bar rests](./multi-bar-rests) enabled, a multi-bar rest counts as one bar of the layout. A multi-bar rest ends at a line break, so the next row starts where the score says.
+- **Double similes.** The second bar of a double simile stays in the row of the first bar, unless a line break lies between them.
+- **`display.startBar`.** The rows are counted from the first bar of the score. When rendering starts at a later bar, the first row holds the remaining bars of the row that bar belongs to, and every following row is the same as in a full render.
+
+## Systems from MusicXML files {#musicxml}
+
+MusicXML has no bars-per-row value. When it loads a MusicXML file, alphaTab builds the systems layout from what the file says. Every row is decided from the file; nothing is estimated from the music, and nothing depends on the render width. A file without layout information keeps the defaults of the data model. The importer reads:
+
+- **System and page breaks.** `new-system="yes"` and `new-page="yes"` on a `print` element of any part. alphaTab has no pages, so a page break starts a new row. `new-system="no"` is not read.
+- **The declaration of the breaks.** `<supports element="print" attribute="new-system" type="yes"/>` in the encoding says that the file writes every system break; files before MusicXML 2.0 are read the same way. `type="no"` says that the file writes no system breaks.
+- **Measure widths and the page.** The `width` of the measures (of the first part that writes one), the page width and page margins from the `page-layout` of `defaults` (the margins of both or odd pages, else the first ones), and the system margins from the `system-layout` of the `print` at the first measure of a row, else of `defaults`. With `type="no"` the page and the widths are not used.
+- **Note positions.** The smallest `default-x` of the notes of a measure, over all parts and staves, without whole-measure rests.
+
+The rows are built like this:
+
+1. **Declared breaks.** When the file declares its breaks, the measures between two breaks are one row.
+2. **Other breaks.** Otherwise every break still starts a row. When the page is known and every measure between two breaks has a width, the measures fill rows in order: a measure starts a new row when the row would get wider than the available width, the page width minus the page and system margins, by more than half a tenth per written value. The measures within a `multiple-rest` after its first one add no width. Otherwise the measures between two breaks are split into rows of `defaultSystemsLayout` bars, as equal in size as possible, larger rows first: 7 bars become rows of 3, 2 and 2.
+3. **No breaks.** When the page is known and every measure has a width, the measures fill rows in order like in 2. Otherwise, a file that declares its breaks is one row, and any other file gets no systems layout.
+
+A row computed in 2 or 3 never starts at the second bar of a double simile: the row starts one bar earlier, or the two rows merge.
+
+Within a row whose measures all have a width, the bars share the width in the proportions of the file. A MusicXML measure width includes the space for the clef, key and time signature at the start of a system and at a change. alphaTab takes the space before the first note out of the width, because it draws these glyphs at their natural width, and gives each bar its remaining width relative to the smallest one of the row.
+
+The last row of the score is measured against the width the other rows end at, at most the page. A last row that ends there fills the row in alphaTab too. A last row that ends earlier takes the same share of the available width as in the file. Without a page, or with a measure without width, the last row keeps its natural width.
+
+The importer stores the result in the model:
+
+- `score.systemsLayout` and the `systemsLayout` of every track hold the bars of every row. MusicXML has one layout for the whole score, so a single track renders with the same rows as all tracks. `defaultSystemsLayout` stays at its default.
+- The `lineBreaks` of every track hold the system and page breaks of the file, and only those.
+- `displayScale` of every bar and master bar holds the relative width. The scales of a last row that takes a share sum up to that share; a full last row is stored as the share `0.9999`, which fills the row up to a hundredth of a percent.
+
+The values of `systemsLayout` are bars of the file. With multi-bar rests enabled, Parchment reads them in displayed bars, where a multi-bar rest counts as one bar. A row can then hold more bars of the file than in the editor, and the rows still start at every system break of the file.
+
+## Line breaks from TablEdit files {#tabledit}
+
+TablEdit files store line breaks and a number of measures per line. alphaTab stores them as `lineBreaks` of every track: a line break starts a new row, and after a line break with a number of measures per line, a new row starts every that many bars up to the next line break. The importer stores no `systemsLayout`, so the bars between two line breaks fill rows of `defaultSystemsLayout` bars. The Page layout ignores the line breaks.
 
 ## Overriding the source layout
 

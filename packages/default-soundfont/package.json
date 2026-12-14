@@ -1,0 +1,23 @@
+{
+    "name": "@coderline/alphatab-default-soundfont",
+    "version": "1.10.0",
+    "private": true,
+    "type": "module",
+    "license": "MPL-2.0",
+    "scripts": {
+        "build": "tsx src/build.ts",
+        "search-qualities": "tsx src/search-qualities.ts",
+        "check": "tsc --noEmit && biome lint",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@coderline/alphasynth": "^1.10.0"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "^2.6.3",
+        "@types/node": "^26.6.5",
+        "tsx": "^4.23.15",
+        "typescript": "7.1.1-rc",
+        "vitest": "^5.0.5"
+    }
+}

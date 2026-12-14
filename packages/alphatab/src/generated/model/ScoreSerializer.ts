@@ -3,26 +3,44 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Score } from "@coderline/alphatab/model/Score";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { MasterBar } from "@coderline/alphatab/model/MasterBar";
-import { MasterBarSerializer } from "@coderline/alphatab/generated/model/MasterBarSerializer";
-import { Track } from "@coderline/alphatab/model/Track";
-import { TrackSerializer } from "@coderline/alphatab/generated/model/TrackSerializer";
-import { RenderStylesheetSerializer } from "@coderline/alphatab/generated/model/RenderStylesheetSerializer";
-import { BackingTrack } from "@coderline/alphatab/model/BackingTrack";
-import { BackingTrackSerializer } from "@coderline/alphatab/generated/model/BackingTrackSerializer";
-import { ScoreStyle } from "@coderline/alphatab/model/Score";
-import { ScoreStyleSerializer } from "@coderline/alphatab/generated/model/ScoreStyleSerializer";
-import { MapObjectReader } from "@coderline/alphatab/io/MapObjectReader";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
-import { MapObjectWriter } from "@coderline/alphatab/io/MapObjectWriter";
+import { Score } from '@coderline/alphatab/model/Score';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import { MasterBarSerializer } from '@coderline/alphatab/generated/model/MasterBarSerializer';
+import { Track } from '@coderline/alphatab/model/Track';
+import { TrackSerializer } from '@coderline/alphatab/generated/model/TrackSerializer';
+import { RenderStylesheetSerializer } from '@coderline/alphatab/generated/model/RenderStylesheetSerializer';
+import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import { BackingTrackSerializer } from '@coderline/alphatab/generated/model/BackingTrackSerializer';
+import { ScoreStyle } from '@coderline/alphatab/model/Score';
+import { ScoreStyleSerializer } from '@coderline/alphatab/generated/model/ScoreStyleSerializer';
+import { MapObjectReader } from '@coderline/alphatab/io/MapObjectReader';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
+import { MapObjectWriter } from '@coderline/alphatab/io/MapObjectWriter';
 /**
  * @internal
  */
 export class ScoreSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["album", "artist", "copyright", "instructions", "music", "notices", "subtitle", "title", "words", "tab", "masterbars", "tracks", "defaultsystemslayout", "systemslayout", "stylesheet", "backingtrack", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'album',
+        'artist',
+        'copyright',
+        'instructions',
+        'music',
+        'notices',
+        'subtitle',
+        'title',
+        'words',
+        'tab',
+        'masterbars',
+        'tracks',
+        'defaultsystemslayout',
+        'systemslayout',
+        'stylesheet',
+        'backingtrack',
+        'style'
+    ]);
     public static fromJson(obj: Score, m: unknown): void {
         if (!m) {
             return;
@@ -80,8 +98,7 @@ export class ScoreSerializer {
                 case 15:
                     if (r.isNullish()) {
                         obj.backingTrack = undefined;
-                    }
-                    else {
+                    } else {
                         obj.backingTrack = new BackingTrack();
                         BackingTrackSerializer.read(obj.backingTrack, r);
                     }
@@ -89,8 +106,7 @@ export class ScoreSerializer {
                 case 16:
                     if (r.isNullish()) {
                         obj.style = undefined;
-                    }
-                    else {
+                    } else {
                         obj.style = new ScoreStyle();
                         ScoreStyleSerializer.read(obj.style, r);
                     }

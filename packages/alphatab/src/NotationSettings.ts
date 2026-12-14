@@ -382,7 +382,12 @@ export enum NotationElement {
     /**
      * The slide text shown on slurs.
      */
-    EffectSlideText = 57
+    EffectSlideText = 57,
+
+    /**
+     * The articulation marks on notes: staccato, staccatissimo, tenuto, accent and marcato.
+     */
+    EffectArticulations = 58
 }
 
 /**

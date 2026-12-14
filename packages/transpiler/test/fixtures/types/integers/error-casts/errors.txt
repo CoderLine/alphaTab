@@ -1,0 +1,5 @@
+input.ts:13:28: `as float32` rounds in C#/Kotlin but not in JavaScript: cast Math.fround(…), a float32 or an 8/16-bit integer value.
+input.ts:14:28: `as float32` rounds in C#/Kotlin but not in JavaScript: cast Math.fround(…), a float32 or an 8/16-bit integer value.
+input.ts:7:26: `as int32` truncates in C#/Kotlin but not in JavaScript: cast an integer value, x | 0, x >>> 0 or Math.floor/ceil/round/trunc(…).
+input.ts:8:26: `as int16` truncates in C#/Kotlin but not in JavaScript: cast an integer value, x | 0, x >>> 0 or Math.floor/ceil/round/trunc(…).
+input.ts:9:25: `as int32` truncates in C#/Kotlin but not in JavaScript: cast an integer value, x | 0, x >>> 0 or Math.floor/ceil/round/trunc(…).

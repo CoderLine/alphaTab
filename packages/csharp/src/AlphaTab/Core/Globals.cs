@@ -9,6 +9,9 @@ internal static class Globals
 {
     public static Console Console { get; } = new Console();
 
+    public const double Infinity = double.PositiveInfinity;
+    public const double NaN = double.NaN;
+
 
     public static void SetImmediate(Action action)
     {

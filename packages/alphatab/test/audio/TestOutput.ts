@@ -1,11 +1,10 @@
-import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import {
     EventEmitter,
+    EventEmitterOfT,
     type IEventEmitter,
-    type IEventEmitterOfT,
-    EventEmitterOfT
+    type IEventEmitterOfT
 } from '@coderline/alphatab/EventEmitter';
-import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
+import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 
 /**
  * @internal
@@ -49,7 +48,7 @@ export class TestOutput implements ISynthOutput {
             this.samples.push(f);
         }
         this.sampleCount += f.length;
-        (this.samplesPlayed as EventEmitterOfT<number>).trigger(f.length / SynthConstants.AudioChannels);
+        (this.samplesPlayed as EventEmitterOfT<number>).trigger(f.length / 2);
     }
 
     public resetSamples(): void {

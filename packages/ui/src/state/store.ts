@@ -23,7 +23,7 @@ export interface LoopRangeBars {
 }
 
 export type StaveProfileKey = 'scoreTab' | 'score' | 'tab';
-export type LayoutModeKey = 'page' | 'scroll';
+export type LayoutModeKey = 'page' | 'parchment' | 'scroll';
 
 /** The player settings exposed by the quick-settings UI; mirrors what the store last applied. */
 export interface PlayerViewSettings {
@@ -175,9 +175,6 @@ export class PlayerStore {
     private loadToken = 0;
     private readonly settingsLayers = new Set<(settings: Settings) => void>();
     private readonly unsubscribers: (() => void)[] = [];
-    private scrollDuringPlayback = true;
-    /** The store switched `scrollMode` from `Off` for the current playback and owes the switch back. */
-    private scrollingForPlayback = false;
 
     constructor(
         private readonly api: AlphaTabApi,
@@ -320,8 +317,11 @@ export class PlayerStore {
     }
 
     setLayoutMode(mode: LayoutModeKey): void {
+        const { LayoutMode } = alphaTab;
         this.api.settings.display.layoutMode =
-            mode === 'page' ? alphaTab.LayoutMode.Page : alphaTab.LayoutMode.Horizontal;
+            mode === 'scroll'    ? LayoutMode.Horizontal :
+            mode === 'parchment' ? LayoutMode.Parchment :
+                                   LayoutMode.Page;
         this.updateView({ layoutMode: mode });
         this.scheduleApply();
     }
@@ -346,16 +346,6 @@ export class PlayerStore {
         this.api.settings.player.enableElementHighlighting = enabled;
         this.updateView({ highlight: enabled });
         this.scheduleApply();
-    }
-
-    /**
-     * While enabled (the default), a `scrollMode` of `Off` turns into `Continuous` for as long as
-     * the player plays, so only the player in use follows its cursor. Disable it where the page
-     * owns the scroll mode.
-     */
-    setScrollDuringPlayback(enabled: boolean): void {
-        this.scrollDuringPlayback = enabled;
-        this.syncPlaybackScroll();
     }
 
     /**
@@ -442,7 +432,6 @@ export class PlayerStore {
             trackMix: this.initialTrackMix(this.api.score),
         });
         this.applyTrackMix();
-        this.syncPlaybackScroll();
     }
 
     /** Renders `tracks` in score order; ignored if that would leave nothing to render. */
@@ -613,7 +602,10 @@ export class PlayerStore {
         const { display, player } = this.api.settings;
         const { StaveProfile, LayoutMode } = alphaTab;
         return {
-            layoutMode: display.layoutMode === LayoutMode.Horizontal ? 'scroll' : 'page',
+            layoutMode:
+                display.layoutMode === LayoutMode.Horizontal ? 'scroll' :
+                display.layoutMode === LayoutMode.Parchment ? 'parchment' :
+                                                              'page',
             staveProfile:
                 display.staveProfile === StaveProfile.Score ? 'score' :
                 display.staveProfile === StaveProfile.Tab ? 'tab' :
@@ -670,23 +662,6 @@ export class PlayerStore {
         });
     }
 
-    private syncPlaybackScroll(): void {
-        const player = this.api.settings.player;
-        const { ScrollMode } = alphaTab;
-        if (this.scrollDuringPlayback && this.snapshot.isPlaying) {
-            if (player.scrollMode !== ScrollMode.Off) { return; }
-            player.scrollMode = ScrollMode.Continuous;
-            this.scrollingForPlayback = true;
-        } else {
-            if (!this.scrollingForPlayback) { return; }
-            this.scrollingForPlayback = false;
-            // Someone picked a different mode during playback; keep theirs.
-            if (player.scrollMode !== ScrollMode.Continuous) { return; }
-            player.scrollMode = ScrollMode.Off;
-        }
-        this.api.updateSettings();
-    }
-
     private wireEvents(): void {
         const { synth } = alphaTab;
 
@@ -723,11 +698,9 @@ export class PlayerStore {
         this.unsubscribers.push(this.api.playerStateChanged.on((e) => {
             // A switch pauses the old player and resumes the new one; the UI keeps showing playback.
             this.update({ isPlaying: e.state === synth.PlayerState.Playing || this.playback.isResumePending });
-            this.syncPlaybackScroll();
         }));
         this.unsubscribers.push(this.api.playerFinished.on(() => {
             this.update({ isPlaying: false, currentTime: 0, currentBar: 0 });
-            this.syncPlaybackScroll();
         }));
         this.unsubscribers.push(this.api.playerPositionChanged.on((e) => {
             if (!this.playback.acceptPosition(e.currentTick)) { return; }

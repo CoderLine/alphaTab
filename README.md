@@ -2,7 +2,7 @@
 
 **Music notation, rendered as a first-class SDK.**
 
-alphaTab renders interactive sheet music and guitar tablature from Guitar Pro, MusicXML, Capella and alphaTex files, and plays it back with a built-in synthesizer or in sync with your own audio and video. One TypeScript core ships for the web, .NET and Android, with no runtime dependencies and TypeScript types included. Open source since 2010.
+alphaTab renders interactive sheet music and guitar tablature from Guitar Pro, MusicXML, Capella, TablEdit and alphaTex files, and plays it back with a built-in synthesizer or in sync with your own audio and video. One TypeScript core ships for the web, .NET and Android, with no runtime dependencies and TypeScript types included. Open source since 2010.
 
 [![npm](https://img.shields.io/npm/v/@coderline/alphatab?label=npm)](https://www.npmjs.com/package/@coderline/alphatab)
 [![npm downloads](https://img.shields.io/npm/dm/@coderline/alphatab?label=downloads)](https://www.npmjs.com/package/@coderline/alphatab)
@@ -29,7 +29,7 @@ alphaTab renders interactive sheet music and guitar tablature from Guitar Pro, M
 
 | | Formats |
 |---|---|
-| **Reads** | Guitar Pro 3–8 (`.gp3` `.gp4` `.gp5` `.gpx` `.gp`), MusicXML (`.xml` `.musicxml` `.mxl`), Capella (`.capx`), [alphaTex](https://alphatab.net/docs/alphatex/introduction) |
+| **Reads** | Guitar Pro 3–8 (`.gp3` `.gp4` `.gp5` `.gpx` `.gp`), MusicXML (`.xml` `.musicxml` `.mxl`), Capella (`.capx`), TablEdit (`.tef`), [alphaTex](https://alphatab.net/docs/alphatex/introduction) |
 | **Writes** | Guitar Pro 7+ (`.gp`), alphaTex, MIDI, audio (PCM samples) |
 
 ## Quick start
@@ -67,8 +67,10 @@ The .NET and Kotlin libraries are transpiled from the same TypeScript source, so
 | Platform | Package | Install | Guide |
 |---|---|---|---|
 | Evergreen browsers and Node.js | [`@coderline/alphatab`](https://www.npmjs.com/package/@coderline/alphatab) | `npm install @coderline/alphatab` | [Web](https://alphatab.net/docs/getting-started/installation-web) |
-| .NET Standard 2.0 | [`AlphaTab`](https://www.nuget.org/packages/AlphaTab) | `dotnet add package AlphaTab` | [.NET](https://alphatab.net/docs/getting-started/installation-net) |
-| WPF and WinForms (.NET 8) | [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows) | `dotnet add package AlphaTab.Windows` | [.NET](https://alphatab.net/docs/getting-started/installation-net) |
+| .NET Standard 2.0, .NET 8 and .NET 10 | [`AlphaTab`](https://www.nuget.org/packages/AlphaTab) | `dotnet add package AlphaTab` | [.NET](https://alphatab.net/docs/getting-started/installation-net) |
+| Avalonia (.NET 10; Windows, Linux, macOS) | [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia) | `dotnet add package AlphaTab.Avalonia` | [Avalonia](https://alphatab.net/docs/getting-started/installation-net-avalonia) |
+| .NET MAUI (.NET 11; Android) | [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui) | `dotnet add package AlphaTab.Maui` | [.NET MAUI](https://alphatab.net/docs/getting-started/installation-net-maui) |
+| WPF and WinForms (.NET 8) | [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows) | `dotnet add package AlphaTab.Windows` | [WPF](https://alphatab.net/docs/getting-started/installation-net-wpf), [WinForms](https://alphatab.net/docs/getting-started/installation-net-winforms) |
 | Android (Kotlin, API 26+) | [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) | `implementation("net.alphatab:alphaTab:<version>")` | [Android](https://alphatab.net/docs/getting-started/installation-android) |
 
 ## Packages in this repository
@@ -111,10 +113,10 @@ Scores rendered by alphaTab carry a small "♪ alphaTab.net" attribution above t
 
 ## License
 
-alphaTab is licensed under the [Mozilla Public License 2.0](https://github.com/CoderLine/alphaTab/blob/develop/LICENSE). The bundled music fonts Bravura and Petaluma (© Steinberg Media Technologies) and the Noto fonts are licensed under the SIL Open Font License. The bundled SONiVOX SoundFont is licensed under the Apache License 2.0.
+alphaTab is licensed under the [Mozilla Public License 2.0](https://github.com/CoderLine/alphaTab/blob/develop/LICENSE). The bundled music fonts Bravura and Petaluma (© Steinberg Media Technologies) and the Noto fonts are licensed under the SIL Open Font License. The bundled default SoundFont `default.sf3`, a General MIDI subset of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) by S. Christian Collins, is licensed under the GeneralUser GS License v2.0; the deprecated SONiVOX SoundFonts `sonivox.sf2` and `sonivox.sf3`, still shipped in 1.x, are licensed under the Apache License 2.0. A SoundFont's licence applies only where an application uses that SoundFont.
 
 ## Thanks
 
 - [BrowserStack](https://www.browserstack.com) for a free plan to test alphaTab on all browsers and operating systems.
-- [Bernhard Schelling](https://github.com/schellingb/TinySoundFont), author of TinySoundFont, and [Steve Folta](https://github.com/stevefolta/SFZero), author of SFZero, whose work forms the core of alphaTab's synthesizer.
+- [Bernhard Schelling](https://github.com/schellingb/TinySoundFont), author of TinySoundFont, and [Steve Folta](https://github.com/stevefolta/SFZero), author of SFZero, whose work formed the core of alphaTab's synthesizer up to version 1.9.
 - Everyone who [contributes code](https://github.com/CoderLine/alphaTab/graphs/contributors), reports bugs and suggests features.

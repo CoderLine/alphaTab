@@ -29,7 +29,7 @@ export class LineRangedGlyph extends GroupedEffectGlyph {
         const scoreRenderer = this.renderer.scoreRenderer;
         const canvas = scoreRenderer.canvas!;
         canvas.font = this.renderer.resources.elementFonts.get(this._fontElement)!;
-        const size = scoreRenderer.layout!.textMeasures.measureText(canvas, this._label);
+        const size = scoreRenderer.textMeasures.measure(canvas, this._label);
         this.height = size.height;
         this._labelWidth = size.width;
     }

@@ -4,10 +4,11 @@
  *
  * @target web
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+import type { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import type { EventEmitter, EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
+import type { InitialSource } from '@coderline/alphatab/platform/IPlatformFacade';
 import { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/RenderFinishedEventArgs';
 import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRendererWrapper';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -17,23 +18,45 @@ import { PlayerState } from '@coderline/alphatab/synth/PlayerState';
 import { PlayerStateChangedEventArgs } from '@coderline/alphatab/synth/PlayerStateChangedEventArgs';
 import { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import { TestOutput } from 'test/audio/TestOutput';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
 /**
  * @internal
  */
-class DestroyTestUiFacade extends TestUiFacade {
-    public player: AlphaSynth | null = null;
-    public initialRenderCalls = 0;
+class DestroyTestOutput extends TestOutput {
+    public destroyCalls: number = 0;
 
-    public override initialRender(): void {
+    public override destroy(): void {
+        this.destroyCalls++;
+    }
+}
+
+/**
+ * @internal
+ */
+class DestroyTestPlatform extends TestPlatformFacade {
+    public player: IAlphaSynth | null = null;
+    public initialRenderCalls = 0;
+    /** Whether the player is the deprecated {@link AlphaSynth} on a {@link DestroyTestOutput}. */
+    public useAlphaSynth: boolean = false;
+    public output: DestroyTestOutput | null = null;
+
+    public override initialSource(): InitialSource | null {
         this.initialRenderCalls++;
-        super.initialRender();
+        return super.initialSource();
     }
 
     public override createWorkerPlayer(): IAlphaSynth | null {
-        const player = new AlphaSynth(new TestOutput(), 500);
+        if (this.useAlphaSynth) {
+            const output = new DestroyTestOutput();
+            this.output = output;
+            const synth = new AlphaSynth(output, 500);
+            this.player = synth;
+            return synth;
+        }
+        const player = super.createWorkerPlayer();
         this.player = player;
         return player;
     }
@@ -47,15 +70,17 @@ describe('AlphaTabApiDestroyTests', () => {
     }
 
     async function createLoadedApi(
-        log: string[]
-    ): Promise<{ api: AlphaTabApiBase<unknown>; facade: DestroyTestUiFacade }> {
+        log: string[],
+        useAlphaSynth: boolean = false
+    ): Promise<{ api: AlphaTabApiBase<unknown>; facade: DestroyTestPlatform }> {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.player.playerMode = PlayerMode.EnabledSynthesizer;
         settings.player.enableCursor = true;
-        const facade = new DestroyTestUiFacade();
-        facade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(facade, settings);
+        const facade = new DestroyTestPlatform();
+        facade.useAlphaSynth = useAlphaSynth;
+        facade.host.width = 1300;
+        const api = TestUiFacade.createTestApi(facade, settings);
         await flush();
 
         const rendered = Promise.withResolvers<void>();
@@ -84,10 +109,10 @@ describe('AlphaTabApiDestroyTests', () => {
     it('skips-initial-render-when-destroyed-before-it-runs', async () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
-        const destroyed = new DestroyTestUiFacade();
-        new AlphaTabApiBase<unknown>(destroyed, settings).destroy();
-        const alive = new DestroyTestUiFacade();
-        const api = new AlphaTabApiBase<unknown>(alive, new Settings());
+        const destroyed = new DestroyTestPlatform();
+        TestUiFacade.createTestApi(destroyed, settings).destroy();
+        const alive = new DestroyTestPlatform();
+        const api = TestUiFacade.createTestApi(alive, new Settings());
         await flush();
 
         expect(destroyed.initialRenderCalls).toBe(0);
@@ -114,9 +139,24 @@ describe('AlphaTabApiDestroyTests', () => {
         expect((api.renderer as ScoreRendererWrapper).instance).toBe(undefined);
     });
 
-    it('ignores-late-component-events', async () => {
+    it('alphasynth-releases-player-and-output', async () => {
         const log: string[] = [];
-        const { api, facade } = await createLoadedApi(log);
+        const { api, facade } = await createLoadedApi(log, true);
+        expect(api.player !== null).toBe(true);
+        expect(facade.output!.destroyCalls).toBe(0);
+
+        api.destroy();
+
+        expect(api.player).toBe(null);
+        expect(facade.output!.destroyCalls).toBe(1);
+        // the destroyed synthesizer no longer serves its output
+        facade.output!.next();
+        expect(facade.output!.sampleCount).toBe(0);
+    });
+
+    async function testLateComponentEvents(useAlphaSynth: boolean) {
+        const log: string[] = [];
+        const { api, facade } = await createLoadedApi(log, useAlphaSynth);
         const player = facade.player!;
         const renderer = (api.renderer as ScoreRendererWrapper).instance!;
 
@@ -134,11 +174,19 @@ describe('AlphaTabApiDestroyTests', () => {
         (renderer.preRender as EventEmitterOfT<boolean>).trigger(false);
         (renderer.renderFinished as EventEmitterOfT<RenderFinishedEventArgs>).trigger(new RenderFinishedEventArgs());
         (renderer.postRenderFinished as EventEmitter).trigger();
-        facade.rootContainer.width = 800;
+        facade.host.width = 800;
         await new Promise<void>(resolve => setTimeout(resolve, 50));
         await flush();
 
         expect(log.join(',')).toBe('');
         expect(api.score).toBe(null);
+    }
+
+    it('ignores-late-component-events', async () => {
+        await testLateComponentEvents(false);
+    });
+
+    it('alphasynth-ignores-late-component-events', async () => {
+        await testLateComponentEvents(true);
     });
 });

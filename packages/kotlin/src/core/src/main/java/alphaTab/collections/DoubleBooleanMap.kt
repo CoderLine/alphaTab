@@ -54,7 +54,7 @@ public class DoubleBooleanMap : MapBase<DoubleBooleanMapEntry, DoubleBooleanMapE
         val i = findEntryInternal(key,
             { entry, k -> sameValueZero(entry.key, k) })
         if (i >= 0) {
-            return entries[i].value
+            return entries[i]!!.value
         }
         return null
     }
@@ -87,20 +87,9 @@ public class DoubleBooleanMap : MapBase<DoubleBooleanMapEntry, DoubleBooleanMapE
         return _keys!!
     }
 
-    override fun createEntries(size: Int): Array<DoubleBooleanMapEntryInternal> {
-        return Array(size) {
-            DoubleBooleanMapEntryInternal()
-        }
-    }
+    override fun createEntries(size: Int): Array<DoubleBooleanMapEntryInternal?> = arrayOfNulls(size)
 
-    override fun createEntries(
-        size: Int,
-        old: Array<DoubleBooleanMapEntryInternal>
-    ): Array<DoubleBooleanMapEntryInternal> {
-        return Array(size) {
-            if (it < old.size) old[it] else DoubleBooleanMapEntryInternal()
-        }
-    }
+    override fun createEntry(): DoubleBooleanMapEntryInternal = DoubleBooleanMapEntryInternal()
 
     private class ValueCollection(private val map: DoubleBooleanMap) : IBooleanIterable {
         override fun iterator(): BooleanIterator {

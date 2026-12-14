@@ -1,0 +1,552 @@
+---
+title: Load a file and read the score
+sidebar_position: 3
+description: Load a music file with ScoreLoader into a Score and print its title, artist, tempo, bars and tracks with their instruments and staves, to learn the alphaTab data model.
+keywords:
+  - alphaTab
+  - tutorial
+  - headless
+  - ScoreLoader
+  - loadScoreFromBytes
+  - Score
+  - Track
+  - Staff
+  - MasterBar
+  - data model
+---
+
+import { Platform, PlatformSwitch } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch variant="runtime" />
+
+In this step `score-tool` loads a music file and prints what is in it: title, artist, tempo, bars and tracks.
+
+You learn:
+
+- how `ScoreLoader` turns the bytes of a file into a `Score`, and how it reports files it cannot read;
+- how the data model is organized: score, master bars, tracks, staves;
+- what a track says about its instrument, and what a staff says about how it is drawn.
+
+## From bytes to a score
+
+alphaTab does not open files itself. Your program reads the file into memory and hands the bytes to `ScoreLoader.loadScoreFromBytes`. This keeps the loader independent of where a song comes from: a file, a database, an upload or a network response.
+
+`ScoreLoader` passes the bytes to every importer from the [previous step](set-up-the-project) in turn. The first importer that recognizes the format reads the whole song and returns a `Score`. If no importer recognizes the bytes, `loadScoreFromBytes` throws an `UnsupportedFormatError`. A file that an importer recognizes but cannot read to the end, for example a truncated download, throws the error of that importer instead. Either way, the call throws: unlike the renderer of the next step, the loader reports problems as exceptions.
+
+The second parameter of `loadScoreFromBytes` takes [settings](/docs/glossary#settings), the object that holds every option of alphaTab. A few of them control importers, such as the text encoding of old Guitar Pro files. Without settings, the loader uses the defaults.
+
+## The data model
+
+A `Score` is a tree of plain objects, the [data model](/docs/how-alphatab-works#data-model) of alphaTab. The program reads the upper levels of it:
+
+```text
+Score              title, artist, tempo
+├─ masterBars[]    one per bar: time signature, key, repeats, tempo changes
+└─ tracks[]        one per instrument: name, playbackInfo (MIDI program)
+   └─ staves[]     one per written part: tuning, standard notation, tablature
+      └─ bars[]    the notes of the staff, one bar per master bar
+```
+
+- A [score](/docs/glossary#score) is the whole song with its information: title, artist, album, copyright. `tempo` is the [tempo](/docs/glossary#tempo) at the start of the song, in beats per minute.
+- A [bar](/docs/glossary#bar) is the unit music is counted in. The things all instruments share at a bar, such as its [time signature](/docs/glossary#time-signature) and repeats, sit in a [master bar](/docs/glossary#masterbar), one per bar of the song. The number of master bars is the length of the song in bars.
+- A [track](/docs/glossary#track) is one instrument. `playbackInfo.program` is its General MIDI [program](/docs/glossary#program), the number that selects the sound in a player: 30 is a distortion guitar, 34 a picked bass. Drum tracks use no program; `isPercussion` tells them apart.
+- A [staff](/docs/glossary#staff) is one written part of a track. A guitar has one, a piano two. Each staff decides how its notes are drawn: `showStandardNotation` for [standard notation](/docs/glossary#standard-notation), `showTablature` for [tablature](/docs/glossary#tablature). A guitar staff often shows both, as two rows on the sheet. `tuning` holds the pitch of each string, so its length is the number of strings; `isStringed` tells whether the staff has strings at all.
+
+Every list in the model counts from zero, and every object knows its position as `index`. The program adds 1 for the output, as musicians count tracks and bars from 1.
+
+## Load the file and print the score
+
+<Platform only="js">
+
+Replace `index.js` with the code below. It reads the file named on the command line, or `iron-waltz.gp` without an argument, loads it and prints it.
+
+- `fs.readFileSync` returns a Node.js `Buffer`. `loadScoreFromBytes` expects a `Uint8Array`, so the code wraps the buffer in one.
+- The `try` block ends the program with a message and exit code 1 if the file is missing or alphaTab cannot read it.
+- `printScore` walks the tracks and their staves; `describeStaff` turns the display flags of a staff into text. A drum staff has no notes on strings, so its standard notation is drum notation.
+
+```js title="index.js"
+import * as fs from 'node:fs';
+import * as alphaTab from '@coderline/alphatab';
+
+const inputFile = process.argv[2] ?? 'iron-waltz.gp';
+
+let score;
+try {
+    score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(fs.readFileSync(inputFile)));
+} catch (error) {
+    console.error(`Cannot read ${inputFile}: ${error.message}`);
+    process.exit(1);
+}
+
+printScore(score);
+
+function printScore(score) {
+    const firstBar = score.masterBars[0];
+    console.log(`Title:  ${score.title}`);
+    console.log(`Artist: ${score.artist}`);
+    console.log(`Tempo:  ${score.tempo} BPM`);
+    console.log(
+        `Bars:   ${score.masterBars.length}, starting in ${firstBar.timeSignatureNumerator}/${firstBar.timeSignatureDenominator}`
+    );
+    console.log(`Tracks: ${score.tracks.length}`);
+    for (const track of score.tracks) {
+        const instrument = track.isPercussion ? 'percussion' : `MIDI program ${track.playbackInfo.program}`;
+        console.log(`  ${track.index + 1}. ${track.name} (${instrument})`);
+        for (const staff of track.staves) {
+            console.log(`     staff ${staff.index + 1}: ${describeStaff(staff)}`);
+        }
+    }
+}
+
+function describeStaff(staff) {
+    const notations = [];
+    if (staff.showStandardNotation) {
+        notations.push(staff.isPercussion ? 'drum notation' : 'standard notation');
+    }
+    if (staff.showTablature && staff.isStringed) {
+        notations.push(`tablature with ${staff.tuning.length} strings`);
+    }
+    return notations.join(' and ');
+}
+```
+
+</Platform>
+
+<Platform only="net">
+
+Replace `Program.cs` with the code below. It reads the file named on the command line, or `iron-waltz.gp` without an argument, loads it and prints it.
+
+- `File.ReadAllBytes` returns a `byte[]`, which `LoadScoreFromBytes` accepts directly.
+- The `try` block ends the program with a message and exit code 1 if the file is missing or alphaTab cannot read it.
+- `PrintScore` walks the tracks and their staves; `DescribeStaff` turns the display flags of a staff into text. A drum staff has no notes on strings, so its standard notation is drum notation.
+- The data model uses `double` for every number, also for indexes and the MIDI program. Interpolated into a string, a whole number prints without decimals.
+
+```csharp title="Program.cs"
+using AlphaTab.Importer;
+using AlphaTab.Model;
+
+var inputFile = args.Length > 0 ? args[0] : "iron-waltz.gp";
+
+Score score;
+try
+{
+    score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes(inputFile));
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine($"Cannot read {inputFile}: {e.Message}");
+    return 1;
+}
+
+PrintScore(score);
+return 0;
+
+static void PrintScore(Score score)
+{
+    var firstBar = score.MasterBars[0];
+    Console.WriteLine($"Title:  {score.Title}");
+    Console.WriteLine($"Artist: {score.Artist}");
+    Console.WriteLine($"Tempo:  {score.Tempo} BPM");
+    Console.WriteLine(
+        $"Bars:   {score.MasterBars.Count}, starting in {firstBar.TimeSignatureNumerator}/{firstBar.TimeSignatureDenominator}");
+    Console.WriteLine($"Tracks: {score.Tracks.Count}");
+    foreach (var track in score.Tracks)
+    {
+        var instrument = track.IsPercussion ? "percussion" : $"MIDI program {track.PlaybackInfo.Program}";
+        Console.WriteLine($"  {track.Index + 1}. {track.Name} ({instrument})");
+        foreach (var staff in track.Staves)
+        {
+            Console.WriteLine($"     staff {staff.Index + 1}: {DescribeStaff(staff)}");
+        }
+    }
+}
+
+static string DescribeStaff(Staff staff)
+{
+    var notations = new List<string>();
+    if (staff.ShowStandardNotation)
+    {
+        notations.Add(staff.IsPercussion ? "drum notation" : "standard notation");
+    }
+    if (staff.ShowTablature && staff.IsStringed)
+    {
+        notations.Add($"tablature with {staff.Tuning.Count} strings");
+    }
+    return string.Join(" and ", notations);
+}
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+Replace `src/main/kotlin/Main.kt` with the code below. It reads the file named on the command line, or `iron-waltz.gp` without an argument, loads it and prints it.
+
+- `Uint8Array(bytes)` wraps the `ByteArray` of `File.readBytes()` in the byte array type of alphaTab, without copying it. The second argument of `loadScoreFromBytes` is the settings; `null` uses the defaults.
+- The errors of alphaTab extend `Throwable`, not `Exception`, so the `catch` names `Throwable`. It ends the program with a message and exit code 1 if the file is missing or alphaTab cannot read it.
+- `printScore` walks the tracks and their staves; `describeStaff` turns the display flags of a staff into text. A drum staff has no notes on strings, so its standard notation is drum notation.
+- The data model uses `Double` for every number, also for indexes and the MIDI program, and its lists count with a `Double` `length`. `toInt()` prints them without decimals.
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.importer.ScoreLoader
+import alphaTab.model.Score
+import alphaTab.model.Staff
+import java.io.File
+import kotlin.system.exitProcess
+
+fun main(args: Array<String>) {
+    val inputFile = args.getOrElse(0) { "iron-waltz.gp" }
+
+    val score = try {
+        ScoreLoader.loadScoreFromBytes(Uint8Array(File(inputFile).readBytes()), null)
+    } catch (e: Throwable) {
+        System.err.println("Cannot read $inputFile: ${e.message}")
+        exitProcess(1)
+    }
+
+    printScore(score)
+}
+
+fun printScore(score: Score) {
+    val firstBar = score.masterBars[0]
+    println("Title:  ${score.title}")
+    println("Artist: ${score.artist}")
+    println("Tempo:  ${score.tempo.toInt()} BPM")
+    println(
+        "Bars:   ${score.masterBars.length.toInt()}, " +
+            "starting in ${firstBar.timeSignatureNumerator.toInt()}/${firstBar.timeSignatureDenominator.toInt()}"
+    )
+    println("Tracks: ${score.tracks.length.toInt()}")
+    for (track in score.tracks) {
+        val instrument = if (track.isPercussion) "percussion" else "MIDI program ${track.playbackInfo.program.toInt()}"
+        println("  ${track.index.toInt() + 1}. ${track.name} ($instrument)")
+        for (staff in track.staves) {
+            println("     staff ${staff.index.toInt() + 1}: ${describeStaff(staff)}")
+        }
+    }
+}
+
+fun describeStaff(staff: Staff): String {
+    val notations = mutableListOf<String>()
+    if (staff.showStandardNotation) {
+        notations.add(if (staff.isPercussion) "drum notation" else "standard notation")
+    }
+    if (staff.showTablature && staff.isStringed) {
+        notations.add("tablature with ${staff.tuning.length.toInt()} strings")
+    }
+    return notations.joinToString(" and ")
+}
+```
+
+</Platform>
+
+## Run it
+
+<Platform only="js">
+
+```bash
+node index.js
+```
+
+</Platform>
+
+<Platform only="net">
+
+```bash
+dotnet run
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+```bash
+./gradlew -q run
+```
+
+</Platform>
+
+The program prints the details of Iron Waltz:
+
+```text
+Title:  Iron Waltz
+Artist: alphaTab
+Tempo:  196 BPM
+Bars:   106, starting in 3/4
+Tracks: 5
+  1. Lead Guitar (MIDI program 30)
+     staff 1: standard notation and tablature with 6 strings
+  2. Rhythm Guitar (MIDI program 30)
+     staff 1: standard notation and tablature with 6 strings
+  3. Bass (MIDI program 34)
+     staff 1: standard notation and tablature with 4 strings
+  4. Drums (percussion)
+     staff 1: drum notation
+  5. Synth Lead (MIDI program 81)
+     staff 1: standard notation
+```
+
+Pass a file that is not a song to see the error, for example the project file:
+
+<Platform only="js">
+
+```bash
+node index.js package.json
+```
+
+```text
+Cannot read package.json: No compatible importer found for file
+```
+
+</Platform>
+
+<Platform only="net">
+
+```bash
+dotnet run -- ScoreTool.csproj
+```
+
+```text
+Cannot read ScoreTool.csproj: No compatible importer found for file
+```
+
+`--` separates the arguments of `dotnet run` from the arguments of your program.
+
+</Platform>
+
+<Platform only="kotlin">
+
+```bash
+./gradlew -q run --args="build.gradle.kts"
+```
+
+```text
+Cannot read build.gradle.kts: No compatible importer found for file
+```
+
+`--args` passes the arguments to your program, as one string split at spaces. Gradle then adds `FAILURE: Build failed with an exception`, because the program ends with exit code 1.
+
+</Platform>
+
+<details>
+<summary>If it does not work</summary>
+
+- `Cannot read iron-waltz.gp` with a message about a missing file: the program looks for the file in the folder you start it from. Start it in the project folder, or pass the full path.
+- Other files show odd values: many files leave fields such as the artist empty, and the tempo is 120 when a file sets none. Iron Waltz sets them all.
+
+<Platform only="js">
+
+- `ReferenceError: require is not defined`: the file mixes CommonJS with ES modules. Keep the `import` lines of the listing.
+
+</Platform>
+
+<Platform only="net">
+
+- `CS0246: The type or namespace name 'Score' could not be found`: the file needs `using AlphaTab.Model;` for `Score` and `Staff`, and `using AlphaTab.Importer;` for `ScoreLoader`.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- The error is not caught and Gradle prints a stack trace: the `catch` names `Exception`. alphaTab's errors extend `Throwable`; catch `Throwable`.
+- Type mismatch between `Double` and `Int`: the model uses `Double` for numbers and for the `length` of its lists. Convert with `toInt()`; to read an element, pass an `Int`: `score.masterBars[0]`.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Under the hood</summary>
+
+- The master bars and the bars of each staff run in parallel: `score.masterBars[3]` and `track.staves[0].bars[3]` describe the same moment of the song. A bar holds [voices](/docs/glossary#voice), a voice holds [beats](/docs/glossary#beat), a beat holds the [notes](/docs/glossary#note) sounding together. [Traversing and mutating the model](/docs/features/extend/traversing-and-mutating-the-model) walks down to the notes.
+- `score.tempo` reads the first tempo change of the first master bar. Tempo changes later in the song are in `masterBar.tempoAutomations`.
+- A model staff is not a row of lines: a guitar staff with standard notation and tablature draws two rows from one set of notes. [Model staff vs visual staff](/docs/how-alphatab-works#model-staff-vs-visual-staff) explains the difference.
+- Each staff stores its tuning as MIDI note numbers from the highest string to the lowest: a guitar in standard tuning has `[64, 59, 55, 50, 45, 40]`. Iron Waltz is tuned half a step down, one lower each.
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+```js title="index.js"
+import * as fs from 'node:fs';
+import * as alphaTab from '@coderline/alphatab';
+
+const inputFile = process.argv[2] ?? 'iron-waltz.gp';
+
+let score;
+try {
+    score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(fs.readFileSync(inputFile)));
+} catch (error) {
+    console.error(`Cannot read ${inputFile}: ${error.message}`);
+    process.exit(1);
+}
+
+printScore(score);
+
+function printScore(score) {
+    const firstBar = score.masterBars[0];
+    console.log(`Title:  ${score.title}`);
+    console.log(`Artist: ${score.artist}`);
+    console.log(`Tempo:  ${score.tempo} BPM`);
+    console.log(
+        `Bars:   ${score.masterBars.length}, starting in ${firstBar.timeSignatureNumerator}/${firstBar.timeSignatureDenominator}`
+    );
+    console.log(`Tracks: ${score.tracks.length}`);
+    for (const track of score.tracks) {
+        const instrument = track.isPercussion ? 'percussion' : `MIDI program ${track.playbackInfo.program}`;
+        console.log(`  ${track.index + 1}. ${track.name} (${instrument})`);
+        for (const staff of track.staves) {
+            console.log(`     staff ${staff.index + 1}: ${describeStaff(staff)}`);
+        }
+    }
+}
+
+function describeStaff(staff) {
+    const notations = [];
+    if (staff.showStandardNotation) {
+        notations.push(staff.isPercussion ? 'drum notation' : 'standard notation');
+    }
+    if (staff.showTablature && staff.isStringed) {
+        notations.push(`tablature with ${staff.tuning.length} strings`);
+    }
+    return notations.join(' and ');
+}
+```
+
+`package.json` is unchanged since [Set up the project](set-up-the-project).
+
+</Platform>
+
+<Platform only="net">
+
+```csharp title="Program.cs"
+using AlphaTab.Importer;
+using AlphaTab.Model;
+
+var inputFile = args.Length > 0 ? args[0] : "iron-waltz.gp";
+
+Score score;
+try
+{
+    score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes(inputFile));
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine($"Cannot read {inputFile}: {e.Message}");
+    return 1;
+}
+
+PrintScore(score);
+return 0;
+
+static void PrintScore(Score score)
+{
+    var firstBar = score.MasterBars[0];
+    Console.WriteLine($"Title:  {score.Title}");
+    Console.WriteLine($"Artist: {score.Artist}");
+    Console.WriteLine($"Tempo:  {score.Tempo} BPM");
+    Console.WriteLine(
+        $"Bars:   {score.MasterBars.Count}, starting in {firstBar.TimeSignatureNumerator}/{firstBar.TimeSignatureDenominator}");
+    Console.WriteLine($"Tracks: {score.Tracks.Count}");
+    foreach (var track in score.Tracks)
+    {
+        var instrument = track.IsPercussion ? "percussion" : $"MIDI program {track.PlaybackInfo.Program}";
+        Console.WriteLine($"  {track.Index + 1}. {track.Name} ({instrument})");
+        foreach (var staff in track.Staves)
+        {
+            Console.WriteLine($"     staff {staff.Index + 1}: {DescribeStaff(staff)}");
+        }
+    }
+}
+
+static string DescribeStaff(Staff staff)
+{
+    var notations = new List<string>();
+    if (staff.ShowStandardNotation)
+    {
+        notations.Add(staff.IsPercussion ? "drum notation" : "standard notation");
+    }
+    if (staff.ShowTablature && staff.IsStringed)
+    {
+        notations.Add($"tablature with {staff.Tuning.Count} strings");
+    }
+    return string.Join(" and ", notations);
+}
+```
+
+`ScoreTool.csproj` is unchanged since [Set up the project](set-up-the-project).
+
+</Platform>
+
+<Platform only="kotlin">
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.importer.ScoreLoader
+import alphaTab.model.Score
+import alphaTab.model.Staff
+import java.io.File
+import kotlin.system.exitProcess
+
+fun main(args: Array<String>) {
+    val inputFile = args.getOrElse(0) { "iron-waltz.gp" }
+
+    val score = try {
+        ScoreLoader.loadScoreFromBytes(Uint8Array(File(inputFile).readBytes()), null)
+    } catch (e: Throwable) {
+        System.err.println("Cannot read $inputFile: ${e.message}")
+        exitProcess(1)
+    }
+
+    printScore(score)
+}
+
+fun printScore(score: Score) {
+    val firstBar = score.masterBars[0]
+    println("Title:  ${score.title}")
+    println("Artist: ${score.artist}")
+    println("Tempo:  ${score.tempo.toInt()} BPM")
+    println(
+        "Bars:   ${score.masterBars.length.toInt()}, " +
+            "starting in ${firstBar.timeSignatureNumerator.toInt()}/${firstBar.timeSignatureDenominator.toInt()}"
+    )
+    println("Tracks: ${score.tracks.length.toInt()}")
+    for (track in score.tracks) {
+        val instrument = if (track.isPercussion) "percussion" else "MIDI program ${track.playbackInfo.program.toInt()}"
+        println("  ${track.index.toInt() + 1}. ${track.name} ($instrument)")
+        for (staff in track.staves) {
+            println("     staff ${staff.index.toInt() + 1}: ${describeStaff(staff)}")
+        }
+    }
+}
+
+fun describeStaff(staff: Staff): String {
+    val notations = mutableListOf<String>()
+    if (staff.showStandardNotation) {
+        notations.add(if (staff.isPercussion) "drum notation" else "standard notation")
+    }
+    if (staff.showTablature && staff.isStringed) {
+        notations.add("tablature with ${staff.tuning.length.toInt()} strings")
+    }
+    return notations.joinToString(" and ")
+}
+```
+
+`settings.gradle.kts` and `build.gradle.kts` are unchanged since [Set up the project](set-up-the-project).
+
+</Platform>
+
+</details>
+
+## Go further
+
+- [The data model](/docs/how-alphatab-works#data-model) shows the whole tree down to the notes.
+- [Load from bytes](/docs/features/import-load/load-from-bytes) and [Handling load errors](/docs/features/import-load/handling-load-errors) cover loading in apps with the API object.
+- [Direct importer use](/docs/features/import-load/direct-importer-use) calls one importer without `ScoreLoader`.
+- [Score](/docs/reference/types/model/score), [Track](/docs/reference/types/model/track) and [Staff](/docs/reference/types/model/staff) in the API reference list every property.

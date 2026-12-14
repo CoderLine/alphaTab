@@ -1,4 +1,5 @@
 import '@coderline/alphatab/alphaTab.polyfills';
+import '@coderline/alphatab/platform/javascript/JQueryAlphaTab';
 
 export { CoreSettings, FontFileFormat } from '@coderline/alphatab/CoreSettings';
 export { DisplaySettings, SystemsLayoutMode } from '@coderline/alphatab/DisplaySettings';
@@ -45,7 +46,12 @@ export { Environment, RenderEngineFactory } from '@coderline/alphatab/Environmen
 export type { IEventEmitter, IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 
 export { AlphaTabApi } from '@coderline/alphatab/platform/javascript/AlphaTabApi';
-export { AlphaTabApiBase, type PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/AlphaTabApiBase';
+export { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
+export { AlphaTabSource, AlphaTabSourceKind } from '@coderline/alphatab/AlphaTabSource';
+export { AlphaTabState, AlphaTabStateProperty } from '@coderline/alphatab/AlphaTabState';
+export { ControlDefaults } from '@coderline/alphatab/ControlDefaults';
+export { TrackSelection } from '@coderline/alphatab/TrackSelection';
+export type { PlaybackHighlightChangeEventArgs } from '@coderline/alphatab/PlaybackHighlightChangeEventArgs';
 export type { IScrollHandler } from '@coderline/alphatab/ScrollHandlers';
 export { WebPlatform } from '@coderline/alphatab/platform/javascript/WebPlatform';
 

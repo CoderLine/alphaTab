@@ -26,6 +26,8 @@ The external system can then be combined this with the [Audio & Video Sync](/doc
 > The audio export can be used regardless of the current mode the alphaTab player is in. This allows exporting audio even if an external audio backing track or video is used.
 > Just be sure to pass in the required soundfont in this case. If a synthesizer is already active, it can reuse the already loaded soundfont.
 
+Without an API object, a player of [`AlphaSynth.createWithPlatformOutput`](/docs/guides/lowlevel-apis#platform-player) exports through `player.createAudioExporter()`, and `AlphaSynthAudioExporter` renders headless, for example in Node.js. See [Audio export](/docs/guides/lowlevel-apis#audio-export) in the low-level API guide.
+
 ## How to use this?
 
 The audio exporter follows an asynchronous pull pattern:

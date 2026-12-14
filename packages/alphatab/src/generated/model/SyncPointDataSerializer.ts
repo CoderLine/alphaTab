@@ -3,15 +3,15 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { SyncPointData } from "@coderline/alphatab/model/Automation";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { SyncPointData } from '@coderline/alphatab/model/Automation';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class SyncPointDataSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["baroccurence", "millisecondoffset"]);
+    private static readonly _fields: RecordFields = new RecordFields(['baroccurence', 'millisecondoffset']);
     public static read(obj: SyncPointData, reader: IObjectReader): void {
         reader.readRecord(SyncPointDataSerializer._fields, (id, k, r) => {
             switch (id) {

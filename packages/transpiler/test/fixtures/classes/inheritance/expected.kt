@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -45,8 +46,6 @@ import alphaTab.core.*
  *  - method override with override keyword
  *  - calling super.method()
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public open class Animal
 {
     protected var name: String
@@ -61,8 +60,6 @@ public open class Animal
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Dog: alphaTab.Animal
 {
     public constructor(name: String)

@@ -21,4 +21,9 @@ internal partial class SkiaCanvas
     {
         InitializeMusicFont(AlphaSkiaTypeface.Register(bravura)!);
     }
+
+    internal static bool IsAvailable()
+    {
+        return true;
+    }
 }

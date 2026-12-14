@@ -3,21 +3,29 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { TabStaffConfig } from "@coderline/alphatab/model/StaffConfigs";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { ElementDisplaySerializer } from "@coderline/alphatab/generated/model/ElementDisplaySerializer";
-import { BarNumberDisplay } from "@coderline/alphatab/model/RenderStylesheet";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { TabRhythmMode } from "@coderline/alphatab/NotationSettings";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { TabStaffConfig } from '@coderline/alphatab/model/StaffConfigs';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { ElementDisplaySerializer } from '@coderline/alphatab/generated/model/ElementDisplaySerializer';
+import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class TabStaffConfigSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["clef", "timesignature", "barnumber", "rhythm", "rests"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'clef',
+        'timesignature',
+        'barnumber',
+        'rhythm',
+        'rests'
+    ]);
     public static read(obj: TabStaffConfig, reader: IObjectReader): void {
-        reader.readRecord(TabStaffConfigSerializer._fields, (id, k, rr) => TabStaffConfigSerializer._readField(obj, id, rr, false));
+        reader.readRecord(TabStaffConfigSerializer._fields, (id, k, rr) =>
+            TabStaffConfigSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: TabStaffConfig, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = TabStaffConfigSerializer._fields.idOf(property);
@@ -28,8 +36,7 @@ export class TabStaffConfigSerializer {
             case 0:
                 if (r.isNullish()) {
                     obj.clef = undefined;
-                }
-                else {
+                } else {
                     obj.clef = {};
                     ElementDisplaySerializer.read(obj.clef, r);
                 }
@@ -37,8 +44,7 @@ export class TabStaffConfigSerializer {
             case 1:
                 if (r.isNullish()) {
                     obj.timeSignature = undefined;
-                }
-                else {
+                } else {
                     obj.timeSignature = {};
                     ElementDisplaySerializer.read(obj.timeSignature, r);
                 }
@@ -52,8 +58,7 @@ export class TabStaffConfigSerializer {
             case 4:
                 if (r.isNullish()) {
                     obj.rests = undefined;
-                }
-                else {
+                } else {
                     obj.rests = {};
                     ElementDisplaySerializer.read(obj.rests, r);
                 }
@@ -62,37 +67,41 @@ export class TabStaffConfigSerializer {
         return false;
     }
     public static readFlexible(obj: TabStaffConfig, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? TabStaffConfigSerializer._readField(obj, id, rr, false) : TabStaffConfigSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? TabStaffConfigSerializer._readField(obj, id, rr, false)
+                : TabStaffConfigSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: TabStaffConfig, property: string, r: IObjectReader): boolean {
-        if (["clef", "timesignature", "rests"].indexOf(property) < 0 && TabStaffConfigSerializer.readProperty(obj, property, r, true)) {
+        if (
+            ['clef', 'timesignature', 'rests'].indexOf(property) < 0 &&
+            TabStaffConfigSerializer.readProperty(obj, property, r, true)
+        ) {
             return true;
         }
-        if (["clef"].indexOf(property) >= 0) {
+        if (['clef'].indexOf(property) >= 0) {
             if (r.isNullish()) {
                 obj.clef = undefined;
-            }
-            else {
+            } else {
                 obj.clef = {};
                 ElementDisplaySerializer.readFlexible(obj.clef, r);
             }
             return true;
         }
-        if (["timesignature"].indexOf(property) >= 0) {
+        if (['timesignature'].indexOf(property) >= 0) {
             if (r.isNullish()) {
                 obj.timeSignature = undefined;
-            }
-            else {
+            } else {
                 obj.timeSignature = {};
                 ElementDisplaySerializer.readFlexible(obj.timeSignature, r);
             }
             return true;
         }
-        if (["rests"].indexOf(property) >= 0) {
+        if (['rests'].indexOf(property) >= 0) {
             if (r.isNullish()) {
                 obj.rests = undefined;
-            }
-            else {
+            } else {
                 obj.rests = {};
                 ElementDisplaySerializer.readFlexible(obj.rests, r);
             }

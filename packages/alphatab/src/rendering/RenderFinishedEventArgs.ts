@@ -68,4 +68,16 @@ export class RenderFinishedEventArgs {
      * Gets or sets the render engine specific result object which contains the rendered music sheet.
      */
     public renderResult: unknown = null;
+
+    /**
+     * The render session of the renderer that produced this result: it advances with every `preRender`.
+     * @internal
+     */
+    public renderSessionId: number = 0;
+
+    /**
+     * The raster density the renderer was asked to render this result at.
+     * @internal
+     */
+    public renderScale: number = 1;
 }

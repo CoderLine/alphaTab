@@ -3,7 +3,6 @@
  * outer strings stick out of the staff and the staff must reserve the space for them,
  * otherwise content of adjacent staves can collide.
  */
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { AlphaTabError, AlphaTabErrorType } from '@coderline/alphatab/AlphaTabError';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -13,6 +12,7 @@ import type { ScoreRendererWrapper } from '@coderline/alphatab/rendering/ScoreRe
 import type { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import type { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { describe, expect, it } from 'vitest';
 import { MusicXmlImporterTestHelper } from '../importer/MusicXmlImporterTestHelper';
 import { TestPlatform } from '../TestPlatform';
@@ -27,13 +27,14 @@ class TabStaffOverflowHelper {
         await VisualTestHelper.prepareAlphaSkia();
         const settings = new Settings();
         VisualTestHelper.prepareSettingsForTest(settings);
-        const uiFacade = new TestUiFacade();
-        uiFacade.rootContainer.width = 1300;
-        const api = new AlphaTabApiBase<unknown>(uiFacade, settings);
+        const platform = new TestPlatformFacade();
+        platform.host.width = 1300;
+        const api = TestUiFacade.createTestApi(platform, settings);
         try {
             await new Promise<void>((resolve, reject) => {
                 api.renderer.postRenderFinished.on(() => {
-                    const inner = (api.renderer as unknown as ScoreRendererWrapper).instance as unknown as ScoreRenderer;
+                    const inner = (api.renderer as unknown as ScoreRendererWrapper)
+                        .instance as unknown as ScoreRenderer;
                     const staves: RenderStaff[] = [];
                     for (const system of inner.layout!.systems) {
                         for (const group of system.staves) {

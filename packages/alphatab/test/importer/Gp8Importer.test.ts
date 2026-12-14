@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { Direction } from '@coderline/alphatab/model/Direction';
@@ -15,6 +16,7 @@ import {
     TuningDisplayMode
 } from '@coderline/alphatab/model/RenderStylesheet';
 import { type Score, ScoreSubElement } from '@coderline/alphatab/model/Score';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -33,6 +35,34 @@ describe('Gp8ImporterTest', () => {
         readerBase.init(ByteBuffer.fromBuffer(buffer), new Settings());
         return readerBase;
     }
+
+    it('reads audio settings written by Guitar Pro 8', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/note-audio-settings.gp')).readScore();
+        const bars = score.tracks[0].staves[0].bars;
+        const first = bars[0].voices[0].beats;
+        const second = bars[1].voices[0].beats;
+        const third = bars[2].voices[0].beats;
+        const fourth = bars[3].voices[0].beats;
+
+        expect(first[0].notes[0].durationPercent).toBe(1);
+        expect(first[1].notes[0].durationPercent).toBe(0.5);
+        expect(first[2].notes[0].durationPercent).toBe(12);
+        // Guitar Pro writes ±60 ticks at 480 PPQN, alphaTab uses 960 PPQN.
+        expect(first[3].notes[0].playbackStartOffset).toBe(120);
+        expect(first[3].notes[0].playbackEndOffset).toBe(120);
+        expect(second[0].notes[0].playbackStartOffset).toBe(-120);
+        expect(second[0].notes[0].playbackEndOffset).toBe(-120);
+        expect(second[1].notes[0].playbackVelocityGain).toBe(6);
+        expect(second[2].notes[0].playbackVelocityGain).toBe(-2);
+        expect(second[3].notes[0].durationPercent).toBe(0.5);
+        expect(second[3].notes[0].playbackStartOffset).toBe(60);
+        expect(second[3].notes[0].playbackVelocityGain).toBe(3);
+        expect(third[1].notes[0].isTieDestination).toBe(true);
+        expect(third[1].notes[0].durationPercent).toBe(0.5);
+        expect(third[2].notes.filter(n => n.playbackVelocity === 60).map(n => n.fret)).toEqual([0]);
+        expect(fourth[1].notes[0].staccato).toBe(StaccatoType.Staccato);
+        expect(fourth[1].notes[0].durationPercent).toBe(0.5);
+    });
 
     it('layout-configuration', async () => {
         const track1 = (await prepareImporterWithFile('guitarpro8/layout-configuration-multi-track-1.gp')).readScore();
@@ -590,5 +620,25 @@ describe('Gp8ImporterTest', () => {
         expect(await lyricsPlacement('below-score-tab')).toBe(LyricsPlacement.Below);
         expect(await lyricsPlacement('below-tab')).toBe(LyricsPlacement.Below);
         expect(await lyricsPlacement('hide-score-tab')).toBe(LyricsPlacement.Hidden);
+    });
+
+    it('accentuations', async () => {
+        const score = (await prepareImporterWithFile('guitarpro8/accentuations.gp')).readScore();
+        const notes = score.tracks[0].staves[0].bars.flatMap(b => b.voices[0].beats.map(beat => beat.notes[0]));
+
+        expect(notes.map(n => n.accentuated)).toEqual([
+            AccentuationType.Normal,
+            AccentuationType.Heavy,
+            AccentuationType.None,
+            AccentuationType.None,
+            AccentuationType.Tenuto
+        ]);
+        expect(notes.map(n => n.staccato)).toEqual([
+            StaccatoType.None,
+            StaccatoType.None,
+            StaccatoType.Staccato,
+            StaccatoType.Staccatissimo,
+            StaccatoType.None
+        ]);
     });
 });

@@ -1,6 +1,6 @@
 ---
 title: "Page layout"
-description: "The default LayoutMode.Page; bars flowing into rows, when to use."
+description: "The default LayoutMode.Page; bars flowing into rows by the available width, independent of the layout stored in the file."
 sidebar_custom_props:
   feature_chapter: layout
   feature_order: 10
@@ -26,7 +26,7 @@ Page layout flows bars into rows and stacks the rows vertically, the way sheet m
 alphaTab measures the natural width of every bar, then packs as many bars as fit into the available container width. When the next bar would overflow, it opens a new system. This means:
 
 - The container width drives the row count. A wider container fits more bars per row, a narrower one fits fewer, and alphaTab reflows on resize.
-- Bar count per row is not fixed by the file. If the source is a Guitar Pro file with a saved systems layout and you want that layout honored, use [Parchment layout](./parchment-layout) instead.
+- The layout is fully automatic. The bar count per row is not fixed by the file, and forced line breaks, such as MusicXML system breaks or TablEdit line breaks, are not applied. To keep the systems of a Guitar Pro, MusicXML or TablEdit file, use [Parchment layout](./parchment-layout) instead.
 - The overall density is tunable through `display.stretchForce` and `display.spacingRatio`, and the final row can be tuned through `display.lastSystemFillThreshold`. See [Density and spacing](./density-and-spacing).
 
 ## Show it in code

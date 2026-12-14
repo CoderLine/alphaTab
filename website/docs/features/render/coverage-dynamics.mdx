@@ -1,6 +1,6 @@
 ---
 title: "Dynamics, hairpins, and accents"
-description: "ppp-fff, crescendo / decrescendo, sudden accents."
+description: "ppp-fff, crescendo / decrescendo, accents, staccato and staccatissimo."
 sidebar_custom_props:
   feature_chapter: notation-coverage
   feature_order: 30
@@ -9,6 +9,9 @@ keywords:
   - dynamics
   - hairpins
   - accents
+  - staccato
+  - staccatissimo
+  - tenuto
   - crescendo
   - decrescendo
 ---
@@ -35,15 +38,32 @@ Crescendo (`<`) and decrescendo (`>`) hairpins draw the "grow louder" and "grow 
 :4 5.3 3.3 { dy pp } :2 5.3
 `}</AlphaTab>
 
-## Accents {#accents}
+## Accents and staccato {#accents}
 
-Single-note accents mark one note as louder or longer than its neighbours — the sudden punch on a syncopated beat, the tenuto sustain on a legato line. alphaTab renders them as marks above or below the notehead and supports three levels: normal accent (`>`), heavy accent (`^`), and tenuto (`—`).
+Single-note articulations mark one note as louder, shorter or longer than its neighbours — the sudden punch on a syncopated beat, the clipped chop of a funk rhythm, the tenuto sustain on a legato line. alphaTab renders five marks above or below the notehead: staccato (`.`), staccatissimo (wedge), tenuto (`—`), accent (`>`) and heavy accent (`^`). In alphaTex, write them as the note properties `st`, `sti`, `ten`, `ac` and `hac`.
 
 <AlphaTab tex={true}>{`
 \\track "Guitar"
-:4 3.3{ac} :8 5.3 7.3 :4 8.3{hac} :8 7.3 5.3 |
-:4 5.3{ten} 3.3{ac} :2 3.3
+:4 3.3{ac} :8 5.3{st} 7.3{st} :4 8.3{hac} :8 7.3{sti} 5.3{sti} |
+:4 5.3{ten} 3.3{st ac} :2 3.3
 `}</AlphaTab>
+
+The marks of one beat stack outwards from the staff: staccato or staccatissimo closest, then tenuto, accent and heavy accent. A chord shows each mark once, however many of its notes carry it.
+
+During playback, a staccato note sounds for half of its duration and a staccatissimo note for a third. Accents and heavy accents play louder.
+
+### Without standard notation {#accents-without-score}
+
+When a staff does not show standard notation, the marks move to the first shown of tablature, slash and numbered notation, in this order. A tab-only staff shows them above the tablature; a staff with slash and numbered notation shows them above the slash notation. When standard notation is shown, only the standard notation staff carries the marks.
+
+<AlphaTab tex={true}>{`
+\\track "Guitar"
+\\staff {tabs}
+:4 3.3{st} 5.3{sti} 7.3{ten} 8.3{ac} |
+:4 8.3{hac} 7.3{st ac} (5.3{st} 7.2{ten} 5.1{hac}) (3.4{sti} 5.3{sti} 5.2{ac})
+`}</AlphaTab>
+
+All five marks belong to the notation element [`EffectArticulations`](/docs/reference/types/notationelement#effectarticulations). It is visible by default; turn it off through `notation.elements` to hide the marks on every staff.
 
 ## Show it in code
 
@@ -68,6 +88,6 @@ api.scoreLoaded.on((score) => {
 ## Where to look next
 
 - [Hiding dynamics](./hide-dynamics) — the score-wide toggle in detail, with a live checkbox.
-- [Toggling notation elements off](./coverage-toggle-elements) — hide accents or hairpins independently via `notation.elements`.
+- [Toggling notation elements off](./coverage-toggle-elements) — hide accents and staccato marks (`EffectArticulations`) or hairpins (`EffectCrescendo`) independently via `notation.elements`.
 - [`hideDynamics`](/docs/reference/types/model/renderstylesheet/#hidedynamics) on the [`RenderStylesheet`](/docs/reference/types/model/renderstylesheet) reference.
-- [`notation.elements`](/docs/reference/settings/notation/elements) and [`NotationElement`](/docs/reference/types/notationelement) — the map and enum, including `EffectDynamics` and `EffectCrescendo`.
+- [`notation.elements`](/docs/reference/settings/notation/elements) and [`NotationElement`](/docs/reference/types/notationelement) — the map and enum, including `EffectDynamics`, `EffectCrescendo` and `EffectArticulations`.

@@ -4,7 +4,6 @@ import alphaTab.collections.BooleanList
 import alphaTab.collections.DoubleList
 import alphaTab.importer.alphaTex.AlphaTexAstNode
 import alphaTab.importer.alphaTex.AlphaTexDiagnostic
-import kotlin.contracts.ExperimentalContracts
 
 class ScoreSerializerPluginPartials {
     companion object {
@@ -22,8 +21,6 @@ class ScoreSerializerPluginPartials {
 
 class AlphaTexAstNodePluginPartials {
     companion object {
-        @ExperimentalContracts
-        @ExperimentalUnsignedTypes
         fun test(arg0: Any?): Boolean {
             return arg0 is AlphaTexAstNode
         }
@@ -32,8 +29,6 @@ class AlphaTexAstNodePluginPartials {
 
 class AlphaTexDiagnosticPluginPartials {
     companion object {
-        @ExperimentalContracts
-        @ExperimentalUnsignedTypes
         fun test(arg0: Any?): Boolean {
             return arg0 is AlphaTexDiagnostic
         }

@@ -141,10 +141,10 @@ export class Tuning {
 
     private static _findPreset(strings: number[]): Tuning | null {
         const tunings: Tuning[] = Tuning.getPresetsFor(strings.length);
-        for (let t: number = 0, tc: number = tunings.length; t < tc; t++) {
+        for (let t = 0, tc = tunings.length; t < tc; t++) {
             const tuning: Tuning = tunings[t];
             let equals: boolean = true;
-            for (let i: number = 0, j: number = strings.length; i < j; i++) {
+            for (let i = 0, j = strings.length; i < j; i++) {
                 if (strings[i] !== tuning.tunings[i]) {
                     equals = false;
                     break;

@@ -3,7 +3,7 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { EngravingSettings } from "@coderline/alphatab/EngravingSettings";
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 /**
  * @internal
  */
@@ -24,6 +24,7 @@ export class EngravingSettingsCloner {
         clone.hairpinThickness = original.hairpinThickness;
         clone.legerLineThickness = original.legerLineThickness;
         clone.legerLineExtension = original.legerLineExtension;
+        clone.lyricLineThickness = original.lyricLineThickness;
         clone.octaveLineThickness = original.octaveLineThickness;
         clone.pedalLineThickness = original.pedalLineThickness;
         clone.repeatBarlineDotSeparation = original.repeatBarlineDotSeparation;

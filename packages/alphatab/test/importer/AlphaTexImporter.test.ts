@@ -5,6 +5,7 @@ import { AlphaTexDiagnosticCode, AlphaTexStaffNoteKind } from '@coderline/alphat
 import { AlphaTexErrorWithDiagnostics, AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BarreShape } from '@coderline/alphatab/model/BarreShape';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
@@ -34,6 +35,7 @@ import { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
 import {
     BarNumberDisplay,
     BracketExtendMode,
+    FullBarCenteringMode,
     LyricsPlacement,
     TrackNameMode,
     TrackNameOrientation,
@@ -44,6 +46,7 @@ import { type Score, ScoreSubElement } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
@@ -60,6 +63,7 @@ import { StaveProfile } from '@coderline/alphatab/StaveProfile';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
 import { describe, expect, it } from 'vitest';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 
 describe('AlphaTexImporterTest', () => {
     /**
@@ -100,6 +104,34 @@ describe('AlphaTexImporterTest', () => {
             throw e;
         }
     }
+
+    it('parses and exports the per-note playback properties', () => {
+        const score = parseTex(
+            ':4 0.6{durationPercent 0.75 playbackStartOffset -24 playbackEndOffset 24 playbackVelocity 72 playbackVelocityGain -2.5}'
+        );
+        const note = score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+        expect(note.durationPercent).toBe(0.75);
+        expect(note.playbackStartOffset).toBe(-24);
+        expect(note.playbackEndOffset).toBe(24);
+        expect(note.playbackVelocity).toBe(72);
+        expect(note.playbackVelocityGain).toBe(-2.5);
+        testExportRoundtrip(score);
+    });
+
+    it('reports invalid playback velocity and duration values', () => {
+        const examples: string[] = [
+            '0.6{playbackVelocity 0}',
+            '0.6{playbackVelocity 128}',
+            '0.6{durationPercent 0}',
+            '0.6{durationPercent -1}'
+        ];
+        for (const input of examples) {
+            const importer = new AlphaTexImporter();
+            importer.initFromString(input, new Settings());
+            expect(() => importer.readScore()).toThrow();
+            expect(importer.semanticDiagnostics.errors[0].code).toBe(AlphaTexDiagnosticCode.AT211);
+        }
+    });
 
     // as we often add tests here for new alphaTex features, this helper
     // directly allows testing the exporter via a roundtrip comparison
@@ -1420,6 +1452,30 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('beat-tempo-change-without-initial-tempo', () => {
+        const score = parseTex(`
+            . 1.1.4 1.1 1.1{tempo 60} 1.1 | 1.1.4*4
+        `);
+        expect(score.tempo).toBe(120);
+        expect(score.masterBars[0].tempoAutomations.length).toBe(2);
+        expect(score.masterBars[0].tempoAutomations[0].value).toBe(120);
+        expect(score.masterBars[0].tempoAutomations[0].ratioPosition).toBe(0);
+        expect(score.masterBars[0].tempoAutomations[0].isVisible).toBe(false);
+        expect(score.masterBars[0].tempoAutomations[1].value).toBe(60);
+        expect(score.masterBars[0].tempoAutomations[1].ratioPosition).toBe(0.5);
+        testExportRoundtrip(score);
+    });
+
+    it('beat-tempo-change-on-first-beat', () => {
+        const score = parseTex(`
+            . 1.1.4{tempo 60} 1.1 1.1 1.1
+        `);
+        expect(score.tempo).toBe(60);
+        expect(score.masterBars[0].tempoAutomations.length).toBe(1);
+        expect(score.masterBars[0].tempoAutomations[0].ratioPosition).toBe(0);
+        testExportRoundtrip(score);
+    });
+
     it('note-accidentals', () => {
         let tex = '. \n';
         const expectedAccidentalModes: NoteAccidentalMode[] = [];
@@ -1499,6 +1555,24 @@ describe('AlphaTexImporterTest', () => {
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[0].fade).toBe(FadeType.FadeIn);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[1].fade).toBe(FadeType.FadeOut);
         expect(score.tracks[0].staves[0].bars[0].voices[0].beats[2].fade).toBe(FadeType.VolumeSwell);
+        testExportRoundtrip(score);
+    });
+
+    it('staccato', () => {
+        const score = parseTex('3.3 3.3{st} 3.3{sti} 3.3{sti ac}');
+        const notes = score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.notes[0]);
+        expect(notes.map(n => n.staccato)).toEqual([
+            StaccatoType.None,
+            StaccatoType.Staccato,
+            StaccatoType.Staccatissimo,
+            StaccatoType.Staccatissimo
+        ]);
+        expect(notes[3].accentuated).toBe(AccentuationType.Normal);
+
+        const exported = new AlphaTexExporter().exportToString(score);
+        expect(exported).toContain('3.3{st}.4');
+        expect(exported).toContain('3.3{sti}.4');
+        expect(exported).toContain('3.3{ac sti}.4');
         testExportRoundtrip(score);
     });
 
@@ -1852,6 +1926,7 @@ describe('AlphaTexImporterTest', () => {
             \\useSystemSignSeparator
             \\tuningDisplayMode staff
             \\lyricsPlacement above
+            \\fullBarCenteringMode notesAndRests
             \\singleTrackTrackNamePolicy allsystems
             \\multiTrackTrackNamePolicy Hidden
             \\firstSystemTrackNameMode fullname
@@ -1871,6 +1946,7 @@ describe('AlphaTexImporterTest', () => {
         expect(score.stylesheet.useSystemSignSeparator).toBe(true);
         expect(score.stylesheet.tuningDisplayMode).toBe(TuningDisplayMode.Staff);
         expect(score.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Above);
+        expect(score.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.NotesAndRests);
         expect(score.stylesheet.singleTrackTrackNamePolicy).toBe(TrackNamePolicy.AllSystems);
         expect(score.stylesheet.multiTrackTrackNamePolicy).toBe(TrackNamePolicy.Hidden);
         expect(score.stylesheet.firstSystemTrackNameMode).toBe(TrackNameMode.FullName);
@@ -1887,6 +1963,23 @@ describe('AlphaTexImporterTest', () => {
         const hidden = parseTex('\\lyricsPlacement hidden .');
         expect(hidden.stylesheet.lyricsPlacement).toBe(LyricsPlacement.Hidden);
         testExportRoundtrip(hidden);
+    });
+
+    it('full-bar-centering-mode', () => {
+        const defaultMode = parseTex('.');
+        expect(defaultMode.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.Rests);
+        expect(parseTex('\\fullBarCenteringMode rests .').stylesheet.fullBarCenteringMode).toBe(
+            FullBarCenteringMode.Rests
+        );
+        expect(new AlphaTexExporter().exportToString(defaultMode)).not.toContain('fullBarCenteringMode');
+
+        const none = parseTex('\\fullBarCenteringMode none .');
+        expect(none.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.None);
+        testExportRoundtrip(none);
+
+        const notesAndRests = parseTex('\\fullBarCenteringMode notesAndRests .');
+        expect(notesAndRests.stylesheet.fullBarCenteringMode).toBe(FullBarCenteringMode.NotesAndRests);
+        testExportRoundtrip(notesAndRests);
     });
 
     it('bar-sizing', () => {
@@ -2395,6 +2488,97 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('beat-lyrics-syntax', () => {
+        const score = parseTex(`
+            \\instrument piano
+            .
+            C4 {lyrics "re-"} D4 {lyrics "ceive"} E4 {lyrics "love_"} F4 |
+            r G4 {lyrics "di~a"} A4 {lyrics 1 "C\\\\+\\\\+ fun"} B4 {lyrics "\\\\-x"}
+        `);
+        const staff = score.tracks[0].staves[0];
+        const verse = staff.lyrics![0];
+        const bar0 = staff.bars[0].voices[0].beats;
+        const bar1 = staff.bars[1].voices[0].beats;
+        expect(verse.getSyllableAt(bar0[0])).toBe('re');
+        expect(verse.getConnectorAt(bar0[0])).toBe(LyricsConnector.Hyphen);
+        expect(verse.getSyllableAt(bar0[1])).toBe('ceive');
+        expect(verse.getConnectorAt(bar0[1])).toBe(LyricsConnector.None);
+        expect(verse.getSyllableAt(bar0[2])).toBe('love');
+        expect(verse.getConnectorAt(bar0[2])).toBe(LyricsConnector.Extender);
+        expect(verse.getSyllableAt(bar1[1])).toBe('di‿a');
+        // spaces belong to the syllable of the beat, escapes are literal characters
+        expect(staff.lyrics![1].getSyllableAt(bar1[2])).toBe('C++ fun');
+        expect(verse.getSyllableAt(bar1[3])).toBe('-x');
+        expect(verse.text).toBe('re-ceive love_  di~a  \\-x');
+
+        testExportRoundtrip(score);
+        const tex = new AlphaTexExporter().exportToString(score);
+        expect(tex).toContain('\\lyrics "re-ceive love_  di~a  \\\\-x"');
+        expect(tex).not.toContain('lyrics 0');
+    });
+
+    it('lyrics-voice', () => {
+        const score = parseTex(`
+            \\instrument piano
+            \\lyrics "Glo-ri-a"
+            \\lyrics 1 "A-men" { voice 1 }
+            .
+            \\voice C5 D5 E5 F5 | C5 D5 E5 F5
+            \\voice C4.2 G3.2 | C4.2 G3.2
+        `);
+        const staff = score.tracks[0].staves[0];
+        expect(staff.lyrics!.map(v => v.voice)).toEqual([0, 1]);
+        expect(staff.lyrics!.map(v => v.startBar)).toEqual([0, 1]);
+        const second = staff.lyrics![1];
+        expect(second.getSyllableAt(staff.bars[0].voices[1].beats[0])).toBe('');
+        expect(second.getSyllableAt(staff.bars[1].voices[1].beats[0])).toBe('A');
+        expect(second.getConnectorAt(staff.bars[1].voices[1].beats[0])).toBe(LyricsConnector.Hyphen);
+        expect(second.getSyllableAt(staff.bars[1].voices[0].beats[0])).toBe('');
+        expect(staff.lyrics![0].getSyllableAt(staff.bars[0].voices[0].beats[1])).toBe('ri');
+
+        testExportRoundtrip(score);
+        const tex = new AlphaTexExporter().exportToString(score);
+        expect(tex).toContain('\\lyrics (1 "A-men") {');
+        expect(tex).toContain('voice 1');
+    });
+
+    it('lyrics-per-staff', () => {
+        const score = parseTex(`
+            \\track "Piano"
+            \\staff {score} \\instrument piano
+            \\lyrics "Up-per"
+            C5 D5 E5 F5
+            \\staff {score}
+            \\lyrics "Low-er staff"
+            C3 D3 E3 F3
+        `);
+        const track = score.tracks[0];
+        expect(track.staves[0].lyrics!.map(v => v.text)).toEqual(['Up-per']);
+        expect(track.staves[1].lyrics!.map(v => v.text)).toEqual(['Low-er staff']);
+        expect(track.staves[1].lyrics![0].getSyllableAt(track.staves[1].bars[0].voices[0].beats[2])).toBe('staff');
+
+        testExportRoundtrip(score);
+    });
+
+    it('lyrics-escapes', () => {
+        // alphaTex doubles the backslash of the lyric syntax
+        const score = parseTex(`
+            \\instrument piano
+            \\lyrics "C\\\\+\\\\+ is fun\\\\_ \\\\[x] a\\\\\\\\b"
+            .
+            C4 D4 E4 F4 G4 A4
+        `);
+        const verse = score.tracks[0].staves[0].lyrics![0];
+        const syllables: string[] = [];
+        for (let i = 0; i < verse.syllableCount; i++) {
+            syllables.push(verse.getSyllable(i));
+        }
+        expect(syllables).toEqual(['C++', 'is', 'fun_', '[x]', 'a\\b']);
+        expect(verse.getConnector(2)).toBe(LyricsConnector.None);
+
+        testExportRoundtrip(score);
+    });
+
     it('bank', () => {
         const score = parseTex(`
             \\track "Piano" { instrument electricpiano1}
@@ -2443,6 +2627,7 @@ describe('AlphaTexImporterTest', () => {
 
             it('bracketextendmode', () => importErrorTest('\\bracketextendmode invalid'));
             it('lyricsplacement', () => importErrorTest('\\lyricsplacement invalid'));
+            it('fullbarcenteringmode', () => importErrorTest('\\fullbarcenteringmode invalid'));
             it('singletracktracknamepolicy', () => importErrorTest('\\singletracktracknamepolicy invalid'));
             it('multitracktracknamepolicy', () => importErrorTest('\\multitracktracknamepolicy invalid'));
             it('firstsystemtracknamemode', () => importErrorTest('\\firstsystemtracknamemode invalid'));

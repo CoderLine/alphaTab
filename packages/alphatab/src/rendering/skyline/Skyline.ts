@@ -36,7 +36,7 @@ export class Skyline {
     }
 
     public forEachSegment(cb: (xStart: number, xEnd: number, height: number) => void): void {
-        for (let k: number = 0; k < this._count - 1; k = k + 1) {
+        for (let k = 0; k < this._count - 1; k = k + 1) {
             cb(this._xStarts[k], this._xStarts[k + 1], this._heights[k]);
         }
     }
@@ -74,7 +74,7 @@ export class Skyline {
     }
 
     public union(other: Skyline): void {
-        for (let k: number = 0; k < other._count - 1; k = k + 1) {
+        for (let k = 0; k < other._count - 1; k = k + 1) {
             const segStart: number = other._xStarts[k];
             const segEnd: number = other._xStarts[k + 1];
             const h: number = other._heights[k];
@@ -468,7 +468,7 @@ export class Skyline {
         const hs: number[] = SkylineScratch.ensureCapacity(this._heights, 0, count);
         const oXs: number[] = other._xStarts;
         const oHs: number[] = other._heights;
-        for (let k: number = 0; k < count; k = k + 1) {
+        for (let k = 0; k < count; k = k + 1) {
             xs[k] = oXs[k];
             hs[k] = oHs[k];
         }
@@ -483,7 +483,7 @@ export class Skyline {
 
     public maxHeight(): number {
         let best: number = 0;
-        for (let k: number = 0; k < this._count - 1; k = k + 1) {
+        for (let k = 0; k < this._count - 1; k = k + 1) {
             const h: number = this._heights[k];
             if (h > best) {
                 best = h;
@@ -568,7 +568,7 @@ export class Skyline {
         const count: number = kept + n - from;
         const xs: number[] = SkylineScratch.ensureCapacity(tXs, kept, count);
         const hs: number[] = SkylineScratch.ensureCapacity(tHs, kept, count);
-        for (let s: number = from; s < n; s = s + 1) {
+        for (let s = from; s < n; s = s + 1) {
             xs[kept + s - from] = nXs[s];
             hs[kept + s - from] = nHs[s];
         }
@@ -599,7 +599,7 @@ export class Skyline {
             }
         }
         let best: number = 0;
-        for (let k: number = first; k < last; k = k + 1) {
+        for (let k = first; k < last; k = k + 1) {
             if (xs[k] >= hi) {
                 break;
             }
@@ -626,7 +626,7 @@ export class Skyline {
         const hs: number[] = this._heights;
         const count: number = this._count;
         // Raise heights over the half-open index range [loIdx, hiIdx).
-        for (let i: number = loIdx; i < hiIdx; i = i + 1) {
+        for (let i = loIdx; i < hiIdx; i = i + 1) {
             if (hs[i] < newHeight) {
                 hs[i] = newHeight;
             }
@@ -642,7 +642,7 @@ export class Skyline {
             mergeHi = count - 2;
         }
         let kept: number = mergeLo;
-        for (let k: number = mergeLo + 1; k <= mergeHi; k = k + 1) {
+        for (let k = mergeLo + 1; k <= mergeHi; k = k + 1) {
             if (hs[k] !== hs[kept]) {
                 kept = kept + 1;
                 xs[kept] = xs[k];
@@ -651,7 +651,7 @@ export class Skyline {
         }
         const removed: number = mergeHi - kept;
         if (removed > 0) {
-            for (let k: number = mergeHi + 1; k < count; k = k + 1) {
+            for (let k = mergeHi + 1; k < count; k = k + 1) {
                 xs[k - removed] = xs[k];
                 hs[k - removed] = hs[k];
             }
@@ -693,7 +693,7 @@ export class Skyline {
         const hs: number[] = SkylineScratch.ensureCapacity(this._heights, count, count + 1);
         this._xStarts = xs;
         this._heights = hs;
-        for (let k: number = count; k > lo + 1; k = k - 1) {
+        for (let k = count; k > lo + 1; k = k - 1) {
             xs[k] = xs[k - 1];
             hs[k] = hs[k - 1];
         }

@@ -167,8 +167,8 @@ export class NumberedKeySignatureGlyph extends EffectGlyph {
         const settings = this.renderer.settings;
         const res = settings.display.resources;
         c.font = res.numberedNotationFont;
-        this._accidentalOffset = c.measureText(text).width;
-        const fullSize = c.measureText(text + text2);
+        this._accidentalOffset = this.renderer.scoreRenderer.textMeasures.measure(c, text).width;
+        const fullSize = this.renderer.scoreRenderer.textMeasures.measure(c, text + text2);
         this._padding =
             this.renderer.index === 0 ? settings.display.firstStaffPaddingLeft : settings.display.staffPaddingLeft;
         this.width = this._padding + fullSize.width;

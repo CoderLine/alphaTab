@@ -9,6 +9,9 @@ internal static class Math
     private static readonly Random Rnd = new Random();
     public static double PI => System.Math.PI;
     public const double SQRT2 = 1.4142135623730951;
+    public const double SQRT1_2 = 0.7071067811865476;
+    public const double LN2 = 0.6931471805599453;
+    public const double LN10 = 2.302585092994046;
 
     public static double Random()
     {
@@ -122,5 +125,26 @@ internal static class Math
     public static double Log10(double d)
     {
         return System.Math.Log10(d);
+    }
+
+    /// <summary>
+    /// 32-bit integer multiplication with ToInt32 operands and a wrapped result (ECMAScript Math.imul).
+    /// </summary>
+    public static double Imul(double a, double b)
+    {
+        return unchecked((int)(long)a * (int)(long)b);
+    }
+
+    /// <summary>
+    /// Rounds to the nearest single-precision value (ECMAScript Math.fround).
+    /// </summary>
+    public static double Trunc(double d)
+    {
+        return System.Math.Truncate(d);
+    }
+
+    public static double Fround(double d)
+    {
+        return (float)d;
     }
 }

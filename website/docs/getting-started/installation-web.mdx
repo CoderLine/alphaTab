@@ -111,13 +111,13 @@ const alphaTab = require("@coderline/alphatab");
 import * as alphaTab from '@coderline/alphatab';
 ```
 
-`AlphaTabApi` expects a DOM host, so Node.js uses the low-level APIs (`ScoreLoader`, `ScoreRenderer`, `MidiFileGenerator`) directly. They render to SVG out of the box, and to PNG once [alphaSkia](https://github.com/CoderLine/alphaSkia) is wired in. See [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering) for the pipeline and the [Node.js guide](/docs/guides/nodejs) for a complete walkthrough.
+`AlphaTabApi` expects a DOM host, so Node.js uses the low-level APIs (`ScoreLoader`, `ScoreRenderer`, `MidiFileGenerator`) directly. They render to SVG out of the box, and to PNG once [alphaSkia](https://github.com/CoderLine/alphaSkia) is wired in. See [Node.js headless rendering](/docs/features/render/nodejs-headless-rendering) for the pipeline and the tutorial [Render scores without a UI](/docs/tutorial/headless/introduction?platform=js) for a complete walkthrough.
 
 ## Dependencies {#dependencies}
 
 alphaTab has no runtime dependencies of its own. Two assets ship with the package and must be reachable at runtime:
 
 - [Bravura](https://github.com/steinbergmedia/bravura), a [SMuFL](https://www.smufl.org/) music font, supplies every notation symbol alphaTab draws.
-- A SoundFont2 file supplies the instrument samples the audio engine plays. alphaTab bundles a SONiVOX-based SoundFont from the [Android Open Source Project](https://source.android.com/), released under the [Apache License](https://www.apache.org/licenses/LICENSE-2.0).
+- A SoundFont file supplies the instrument samples the audio engine plays. alphaTab bundles `default.sf3`, the General MIDI set of [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) 2.0.3 by S. Christian Collins, released under the GeneralUser GS License v2.0 (free for any use, including commercial use and modification), with the licence in `default-LICENSE.txt` next to it. The package also still contains the deprecated `sonivox.sf2` and `sonivox.sf3` (Apache License 2.0), which alphaTab 2.0 removes.
 
 Both files sit next to the alphaTab scripts in the package. The bundler plugins copy them into your build output; see [Point alphaTab to the font and the SoundFont](installation-web-projects#assets).

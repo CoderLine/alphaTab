@@ -12,7 +12,7 @@
  * `tsNode` is typed as `ts.Node | undefined` (not required) so callers that
  * synthesise nodes without a TS source counterpart can omit it.
  */
-import type * as ts from 'typescript';
+import type * as ts from '../typescript';
 import * as cs from './Ir';
 
 // ── Literals ─────────────────────────────────────────────────────────────────

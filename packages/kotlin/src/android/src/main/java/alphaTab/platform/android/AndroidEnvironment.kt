@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.platform.android
 
 import alphaTab.Environment
@@ -8,7 +10,6 @@ import alphaTab.core.ecmaScript.ArrayBuffer
 import android.graphics.Typeface
 import android.os.Build
 import android.util.DisplayMetrics
-import kotlin.contracts.ExperimentalContracts
 
 internal class AndroidEnvironment {
     companion object {
@@ -17,8 +18,6 @@ internal class AndroidEnvironment {
         var screenWidth:Int = 0;
         var screenHeight:Int = 0;
 
-        @ExperimentalUnsignedTypes
-        @ExperimentalContracts
         public fun initializeAndroid(context: android.content.Context) {
             if (_isInitialized) {
                 return;

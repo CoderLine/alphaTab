@@ -88,7 +88,7 @@ export class BinaryStylesheet {
         // BinaryStylesheet apears to be big-endien
         const readable: ByteBuffer = ByteBuffer.fromBuffer(data);
         const entryCount: number = IOHelper.readInt32BE(readable);
-        for (let i: number = 0; i < entryCount; i++) {
+        for (let i = 0; i < entryCount; i++) {
             const key: string = GpBinaryHelpers.gpReadString(
                 readable,
                 readable.readByte(),

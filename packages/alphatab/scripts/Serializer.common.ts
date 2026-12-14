@@ -1,4 +1,5 @@
-import ts from 'typescript';
+import { getTextOfJSDocComment } from 'typescript/ast';
+import type { API } from 'typescript/sync';
 import type { TypeProperty, TypeSchema, TypeWithNullableInfo } from './TypeSchema';
 
 export function findSerializerModule(type: TypeWithNullableInfo) {
@@ -11,11 +12,8 @@ export function findSerializerModule(type: TypeWithNullableInfo) {
 
 export type Importer = (name: string, module: string, typeOnly?: boolean) => void;
 
-const printer = ts.createPrinter();
-const printerSourceFile = ts.createSourceFile('serializer.ts', '', ts.ScriptTarget.Latest);
-
-export function printTypeNode(type: TypeWithNullableInfo): string {
-    return printer.printNode(ts.EmitHint.Unspecified, type.createTypeNode(), printerSourceFile);
+export function printTypeNode(api: API, type: TypeWithNullableInfo): string {
+    return api.printer.printNode(type.createTypeNode());
 }
 
 /**
@@ -38,9 +36,7 @@ export function isStrictType(type: TypeWithNullableInfo) {
 }
 
 export function jsonAddMethod(prop: TypeProperty): string | undefined {
-    return prop.jsDocTags.filter(t => t.tagName.text === 'json_add').map(t => t.comment ?? '')[0] as
-        | string
-        | undefined;
+    return prop.jsDocTags.filter(t => t.tagName.text === 'json_add').map(t => getTextOfJSDocComment(t.comment) ?? '')[0];
 }
 
 /**

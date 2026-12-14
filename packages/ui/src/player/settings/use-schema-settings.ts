@@ -13,9 +13,8 @@ const RENDER_DEBOUNCE_MS = 120;
 type Overrides = Record<string, SettingValue>;
 type PersistedView = Pick<PlayerViewSettings, 'scale' | 'playbackSpeed' | 'masterVolume' | 'highlight'>;
 
-/** Where a full settings view differs from the base player settings: the notation follows the playback. */
+/** Where a full settings view differs from the base player settings: how the notation follows the playback. */
 function applyFollowPlayback(settings: Settings): void {
-    settings.player.scrollMode = alphaTab.ScrollMode.Continuous;
     // Keeps a bit of the system above the cursor in view instead of scrolling it flush to the top edge.
     settings.player.scrollOffsetY = -24;
 }
@@ -88,7 +87,6 @@ export function useSchemaSettings({
     // Re-applied by the store after it rebuilds base settings (theme switch, reset).
     useEffect(() => {
         if (!store) { return; }
-        store.setScrollDuringPlayback(false);
         return store.addSettingsLayer((settings) => {
             applyFollowPlayback(settings);
             for (const [id, value] of Object.entries(overridesRef.current)) {

@@ -20,7 +20,11 @@ injectStyles(
         max-width: 90vw;
     }
     .at-test-results > h1 { margin-top: 0; }
-    .at-test-results-toolbar { margin: 1rem 0; }
+    .at-test-results-toolbar {
+        margin: 1rem 0;
+        display: flex;
+        gap: 1rem;
+    }
     .at-test-results-list .at-test-card {
         border: 1px solid rgba(0, 0, 0, 0.12);
         border-radius: 4px;
@@ -38,9 +42,13 @@ injectStyles(
         display: inline-grid;
         grid-template-columns: max-content;
         vertical-align: top;
+        cursor: ew-resize;
+        touch-action: pan-y;
+        user-select: none;
     }
     .at-test-comparer .expected,
-    .at-test-comparer .actual {
+    .at-test-comparer .actual,
+    .at-test-comparer .diff-overlay {
         grid-column: 1;
         grid-row: 1;
         align-self: start;
@@ -52,9 +60,15 @@ injectStyles(
     .at-test-comparer .expected {
         clip-path: inset(0 50% 0 0);
     }
-    .at-test-comparer .actual {
+    .at-test-comparer .actual,
+    .at-test-comparer .diff-overlay {
         clip-path: inset(0 0 0 50%);
     }
+    .at-test-comparer .diff-overlay {
+        border-color: transparent;
+        pointer-events: none;
+    }
+    .at-test-results:not(.diff-highlight) .diff-overlay { display: none; }
     .at-test-card.accepted .expected,
     .at-test-card.accepted .actual { border-color: green; }
     body.hide-accepted .at-test-card.accepted { display: none; }
@@ -166,6 +180,90 @@ interface TestResult {
     accepted?: true;
 }
 
+type DiffState = 'idle' | 'queued' | 'done' | 'failed';
+
+interface DiffItem {
+    expectedSrc: string;
+    actualSrc: string;
+    actual: HTMLImageElement;
+    applyClip: () => void;
+    visible: boolean;
+    state: DiffState;
+    disposed: boolean;
+}
+
+interface DiffRequest {
+    id: number;
+    expected: ImageBitmap;
+    actual: ImageBitmap;
+}
+
+interface DiffResponse {
+    id: number;
+    width: number;
+    height: number;
+    data: ArrayBuffer;
+}
+
+const diffHighlightStorageKey = 'alphatab.playground.testResults.diffHighlight';
+
+/**
+ * Runs inside a worker created from this function's source text; it must not reference anything outside its own body.
+ * Responds with an RGBA overlay the size of the actual image: pixels whose largest channel difference
+ * (both images flattened over white) exceeds 40 are red at alpha 90, all others transparent.
+ */
+function diffWorkerMain(): void {
+    const threshold = 40;
+    const alpha = 90;
+    const flatten = (bitmap: ImageBitmap, width: number, height: number): Uint32Array => {
+        const canvas = new OffscreenCanvas(width, height);
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(bitmap, 0, 0);
+        return new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
+    };
+    self.onmessage = (e: MessageEvent<DiffRequest>) => {
+        const { id, expected, actual } = e.data;
+        const overlayWidth = actual.width;
+        const overlayHeight = actual.height;
+        const width = Math.max(expected.width, actual.width);
+        const height = Math.min(expected.height, actual.height);
+        const overlay = new Uint8ClampedArray(overlayWidth * overlayHeight * 4);
+        if (width > 0 && height > 0) {
+            const a = flatten(expected, width, height);
+            const b = flatten(actual, width, height);
+            for (let y = 0; y < height; y++) {
+                const row = y * width;
+                for (let x = 0; x < overlayWidth; x++) {
+                    const pa = a[row + x];
+                    const pb = b[row + x];
+                    if (pa === pb) {
+                        continue;
+                    }
+                    // all four bytes are compared to stay endian-agnostic; alpha is 255 on both sides after flattening
+                    let diff = 0;
+                    for (let shift = 0; shift < 32; shift += 8) {
+                        const d = Math.abs(((pa >>> shift) & 0xff) - ((pb >>> shift) & 0xff));
+                        if (d > diff) {
+                            diff = d;
+                        }
+                    }
+                    if (diff > threshold) {
+                        const o = (y * overlayWidth + x) * 4;
+                        overlay[o] = 255;
+                        overlay[o + 3] = alpha;
+                    }
+                }
+            }
+        }
+        expected.close();
+        actual.close();
+        const response: DiffResponse = { id, width: overlayWidth, height: overlayHeight, data: overlay.buffer };
+        self.postMessage(response, { transfer: [overlay.buffer] });
+    };
+}
+
 export class TestResultsApp implements Mountable {
     readonly root: HTMLElement;
     private listEl: HTMLElement;
@@ -174,6 +272,16 @@ export class TestResultsApp implements Mountable {
     private blobUrls: string[] = [];
     private nav: NavMenu;
     private abort = new AbortController();
+    private diffToggle: HTMLInputElement;
+    private diffEnabled = false;
+    private diffItems = new Map<Element, DiffItem>();
+    private diffQueue: DiffItem[] = [];
+    private diffQueueRunning = false;
+    private diffObserver: IntersectionObserver;
+    private diffWorker: Worker | undefined;
+    private diffWorkerUrl: string | undefined;
+    private diffRequests = new Map<number, { resolve: (r: DiffResponse) => void; reject: (e: unknown) => void }>();
+    private nextDiffRequestId = 0;
 
     private onDragOver = (e: DragEvent) => {
         e.stopPropagation();
@@ -185,6 +293,16 @@ export class TestResultsApp implements Mountable {
     private onDragEnter = () => document.body.classList.add('drop');
     private onDragLeave = () => document.body.classList.remove('drop');
     private onDrop = (e: DragEvent) => this.handleDrop(e);
+    private onKeyDown = (e: KeyboardEvent) => {
+        if (e.key.toLowerCase() !== 'd' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
+            return;
+        }
+        if (isTextEntry(e.target)) {
+            return;
+        }
+        e.preventDefault();
+        this.setDiffEnabled(!this.diffEnabled);
+    };
 
     constructor() {
         this.root = parseHtml(html`
@@ -199,6 +317,10 @@ export class TestResultsApp implements Mountable {
                         <input type="checkbox" class="at-test-hide-accepted" />
                         Hide accepted
                     </label>
+                    <label title="Highlight changed pixels on the new image (shortcut: D)">
+                        <input type="checkbox" class="at-test-diff-highlight" />
+                        Diff highlight (D)
+                    </label>
                 </div>
                 <div class="at-test-results-list"></div>
                 <div class="drop-area"><div class="drop-message">Drop test-results zip here</div></div>
@@ -210,6 +332,14 @@ export class TestResultsApp implements Mountable {
         this.root.querySelector<HTMLInputElement>('.at-test-hide-accepted')!.onchange = e => {
             document.body.classList.toggle('hide-accepted', (e.target as HTMLInputElement).checked);
         };
+
+        this.diffObserver = new IntersectionObserver(entries => this.onDiffIntersection(entries), {
+            rootMargin: '200px 0px'
+        });
+        this.diffToggle = this.root.querySelector<HTMLInputElement>('.at-test-diff-highlight')!;
+        this.diffToggle.onchange = () => this.setDiffEnabled(this.diffToggle.checked);
+        this.setDiffEnabled(readDiffHighlightSetting());
+        document.addEventListener('keydown', this.onKeyDown);
 
         document.body.addEventListener('dragover', this.onDragOver, false);
         document.body.addEventListener('dragenter', this.onDragEnter, true);
@@ -252,6 +382,7 @@ export class TestResultsApp implements Mountable {
             return;
         }
         this.listEl.replaceChildren();
+        this.clearDiffItems();
         for (const url of this.blobUrls) {
             URL.revokeObjectURL(url);
         }
@@ -280,8 +411,8 @@ export class TestResultsApp implements Mountable {
                     <button type="button" class="btn accept">Accept</button>
                 </div>
                 <div class="at-test-comparer">
-                    <img class="expected" alt="expected" src="${expectedSrc}" loading="lazy" decoding="async" />
-                    <img class="actual" alt="actual" src="${actualSrc}" loading="lazy" decoding="async" />
+                    <img class="expected" alt="expected" src="${expectedSrc}" loading="lazy" decoding="async" draggable="false" />
+                    <img class="actual" alt="actual" src="${actualSrc}" loading="lazy" decoding="async" draggable="false" />
                     <div class="slider-handle"></div>
                 </div>
             </div>
@@ -301,25 +432,48 @@ export class TestResultsApp implements Mountable {
             const expectedRight = Math.max(0, expected.clientWidth - x);
             expected.style.clipPath = `inset(0 ${expectedRight}px 0 0)`;
             actual.style.clipPath = `inset(0 0 0 ${x}px)`;
+            const overlay = comparer.querySelector<HTMLElement>('.diff-overlay');
+            if (overlay) {
+                overlay.style.clipPath = actual.style.clipPath;
+            }
             handle.style.left = `${x}px`;
         };
         new ResizeObserver(applyClip).observe(comparer);
 
-        handle.addEventListener('pointerdown', e => {
-            handle.setPointerCapture(e.pointerId);
-            e.preventDefault();
-        });
-        handle.addEventListener('pointermove', e => {
-            if (!e.buttons) {
-                return;
-            }
+        const diffItem: DiffItem = {
+            expectedSrc,
+            actualSrc,
+            actual,
+            applyClip,
+            visible: false,
+            state: 'idle',
+            disposed: false
+        };
+        this.diffItems.set(comparer, diffItem);
+        this.diffObserver.observe(comparer);
+
+        const moveSliderTo = (clientX: number): void => {
             const rect = comparer.getBoundingClientRect();
             if (rect.width === 0) {
                 return;
             }
-            const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+            const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
             fraction = x / rect.width;
             applyClip();
+        };
+        comparer.addEventListener('pointerdown', e => {
+            if (e.button !== 0) {
+                return;
+            }
+            comparer.setPointerCapture(e.pointerId);
+            e.preventDefault();
+            moveSliderTo(e.clientX);
+        });
+        comparer.addEventListener('pointermove', e => {
+            if (!e.buttons || !comparer.hasPointerCapture(e.pointerId)) {
+                return;
+            }
+            moveSliderTo(e.clientX);
         });
         const acceptBtn = card.querySelector<HTMLButtonElement>('.accept')!;
         acceptBtn.onclick = async () => {
@@ -343,6 +497,149 @@ export class TestResultsApp implements Mountable {
             }
         };
         return card;
+    }
+
+    private setDiffEnabled(enabled: boolean): void {
+        this.diffEnabled = enabled;
+        this.diffToggle.checked = enabled;
+        this.root.classList.toggle('diff-highlight', enabled);
+        writeDiffHighlightSetting(enabled);
+        if (enabled) {
+            for (const item of this.diffItems.values()) {
+                if (item.visible) {
+                    this.enqueueDiff(item);
+                }
+            }
+        }
+    }
+
+    private onDiffIntersection(entries: IntersectionObserverEntry[]): void {
+        for (const entry of entries) {
+            const item = this.diffItems.get(entry.target);
+            if (!item) {
+                continue;
+            }
+            item.visible = entry.isIntersecting;
+            if (item.visible && this.diffEnabled) {
+                this.enqueueDiff(item);
+            }
+        }
+    }
+
+    private enqueueDiff(item: DiffItem): void {
+        if (item.state !== 'idle') {
+            return;
+        }
+        item.state = 'queued';
+        this.diffQueue.push(item);
+        void this.processDiffQueue();
+    }
+
+    private async processDiffQueue(): Promise<void> {
+        if (this.diffQueueRunning) {
+            return;
+        }
+        this.diffQueueRunning = true;
+        try {
+            while (this.diffQueue.length > 0 && !this.abort.signal.aborted) {
+                const item = this.diffQueue.shift()!;
+                if (item.disposed) {
+                    continue;
+                }
+                if (!this.diffEnabled || !item.visible) {
+                    item.state = 'idle';
+                    continue;
+                }
+                item.state = (await this.computeDiff(item)) ? 'done' : 'failed';
+            }
+        } finally {
+            this.diffQueueRunning = false;
+        }
+    }
+
+    private async computeDiff(item: DiffItem): Promise<boolean> {
+        const [expected, actual] = await Promise.all([
+            this.loadBitmap(item.expectedSrc),
+            this.loadBitmap(item.actualSrc)
+        ]);
+        if (!expected || !actual || item.disposed) {
+            expected?.close();
+            actual?.close();
+            return false;
+        }
+        let response: DiffResponse;
+        try {
+            response = await this.runDiffWorker(expected, actual);
+        } catch {
+            return false;
+        }
+        if (item.disposed || response.width === 0 || response.height === 0) {
+            return false;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.className = 'diff-overlay';
+        canvas.width = response.width;
+        canvas.height = response.height;
+        canvas.getContext('2d')!.putImageData(
+            new ImageData(new Uint8ClampedArray(response.data), response.width, response.height),
+            0,
+            0
+        );
+        item.actual.after(canvas);
+        item.applyClip();
+        return true;
+    }
+
+    private async loadBitmap(src: string): Promise<ImageBitmap | null> {
+        if (!src) {
+            return null;
+        }
+        try {
+            const res = await fetch(src, { signal: this.abort.signal });
+            if (!res.ok) {
+                return null;
+            }
+            return await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none' });
+        } catch {
+            return null;
+        }
+    }
+
+    private runDiffWorker(expected: ImageBitmap, actual: ImageBitmap): Promise<DiffResponse> {
+        if (!this.diffWorker) {
+            this.diffWorkerUrl = URL.createObjectURL(
+                new Blob([`(${diffWorkerMain.toString()})();`], { type: 'text/javascript' })
+            );
+            const worker = new Worker(this.diffWorkerUrl);
+            worker.onmessage = (e: MessageEvent<DiffResponse>) => {
+                const request = this.diffRequests.get(e.data.id);
+                this.diffRequests.delete(e.data.id);
+                request?.resolve(e.data);
+            };
+            worker.onerror = e => {
+                e.preventDefault();
+                for (const request of this.diffRequests.values()) {
+                    request.reject(e);
+                }
+                this.diffRequests.clear();
+            };
+            this.diffWorker = worker;
+        }
+        const id = this.nextDiffRequestId++;
+        const request: DiffRequest = { id, expected, actual };
+        return new Promise<DiffResponse>((resolve, reject) => {
+            this.diffRequests.set(id, { resolve, reject });
+            this.diffWorker!.postMessage(request, [expected, actual]);
+        });
+    }
+
+    private clearDiffItems(): void {
+        this.diffObserver.disconnect();
+        for (const item of this.diffItems.values()) {
+            item.disposed = true;
+        }
+        this.diffItems.clear();
+        this.diffQueue = [];
     }
 
     private toSrc(source: string | Uint8Array): string {
@@ -400,11 +697,49 @@ export class TestResultsApp implements Mountable {
         document.body.removeEventListener('dragenter', this.onDragEnter, true);
         document.body.removeEventListener('dragleave', this.onDragLeave);
         document.body.removeEventListener('drop', this.onDrop, true);
+        document.removeEventListener('keydown', this.onKeyDown);
+        this.clearDiffItems();
+        this.diffWorker?.terminate();
+        this.diffWorker = undefined;
+        for (const request of this.diffRequests.values()) {
+            request.reject(new Error('disposed'));
+        }
+        this.diffRequests.clear();
+        if (this.diffWorkerUrl) {
+            URL.revokeObjectURL(this.diffWorkerUrl);
+            this.diffWorkerUrl = undefined;
+        }
         for (const url of this.blobUrls) {
             URL.revokeObjectURL(url);
         }
         this.blobUrls = [];
         this.nav.dispose();
         this.root.remove();
+    }
+}
+
+function isTextEntry(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) {
+        return false;
+    }
+    if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+        return true;
+    }
+    return target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset'].includes(target.type);
+}
+
+function readDiffHighlightSetting(): boolean {
+    try {
+        return localStorage.getItem(diffHighlightStorageKey) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function writeDiffHighlightSetting(enabled: boolean): void {
+    try {
+        localStorage.setItem(diffHighlightStorageKey, enabled ? '1' : '0');
+    } catch {
+        // storage unavailable (private mode, blocked site data)
     }
 }

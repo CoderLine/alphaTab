@@ -38,8 +38,13 @@ async function runBundleSmokeTest(vite: ViteLike) {
         path.join(bundlerProject, 'dist', 'font', 'Bravura.woff2'),
         path.join(bundlerProject, 'dist', 'font', 'Bravura-OFL.txt'),
 
-        path.join(bundlerProject, 'dist', 'soundfont', 'LICENSE'),
-        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox.sf2')
+        path.join(bundlerProject, 'dist', 'soundfont', 'default.sf3'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'default-LICENSE.txt'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'default-README.md'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox.sf2'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox.sf3'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox-LICENSE.txt'),
+        path.join(bundlerProject, 'dist', 'soundfont', 'sonivox-README.md')
     ];
     for (const file of files) {
         expect(fs.existsSync(file), `File '${file}' Missing`).toBe(true);

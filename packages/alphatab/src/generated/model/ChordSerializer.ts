@@ -3,15 +3,23 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Chord } from "@coderline/alphatab/model/Chord";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Chord } from '@coderline/alphatab/model/Chord';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class ChordSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["name", "firstfret", "strings", "barrefrets", "showname", "showdiagram", "showfingering"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'name',
+        'firstfret',
+        'strings',
+        'barrefrets',
+        'showname',
+        'showdiagram',
+        'showfingering'
+    ]);
     public static read(obj: Chord, reader: IObjectReader): void {
         reader.readRecord(ChordSerializer._fields, (id, k, r) => {
             switch (id) {

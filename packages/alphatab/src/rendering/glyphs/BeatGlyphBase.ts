@@ -62,7 +62,7 @@ export class BeatGlyphBase extends GlyphGroup {
             w = main.width;
         }
         if (this.glyphs) {
-            for (let i: number = 0, j: number = this.glyphs.length; i < j; i++) {
+            for (let i = 0, j = this.glyphs.length; i < j; i++) {
                 const g: Glyph = this.glyphs[i];
                 g.x = w;
                 g.renderer = this.renderer;
@@ -75,7 +75,7 @@ export class BeatGlyphBase extends GlyphGroup {
     }
 
     protected noteLoop(action: (note: Note) => void): void {
-        for (let i: number = this.container.beat.notes.length - 1; i >= 0; i--) {
+        for (let i = this.container.beat.notes.length - 1; i >= 0; i--) {
             action(this.container.beat.notes[i]);
         }
     }

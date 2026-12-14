@@ -10,12 +10,10 @@ import alphaTab.platform.ICanvas
 import alphaTab.platform.TextAlign
 import alphaTab.platform.TextBaseline
 import alphaTab.platform.MeasuredText
+import alphaTab.platform.RenderScaleCanvas
 import android.content.Context
 import android.graphics.*
-import kotlin.contracts.ExperimentalContracts
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
 lateinit var MusicFont: Typeface
 const val MusicFontSize = 34
 
@@ -23,9 +21,7 @@ const val HangingAsPercentOfAscent = 80
 
 val CustomTypeFaces = HashMap<String, Typeface>()
 
-@ExperimentalUnsignedTypes
-@ExperimentalContracts
-internal class AndroidCanvas : ICanvas {
+internal class AndroidCanvas : RenderScaleCanvas(), ICanvas {
     companion object {
         public fun initialize(context: Context) {
             MusicFont = Typeface.createFromAsset(context.assets, "Bravura.otf")
@@ -53,6 +49,7 @@ internal class AndroidCanvas : ICanvas {
     private var _path: Path? = null
     private var _typeFaceCache: String = ""
     private var _typeFace: Typeface? = null
+    private val _measured = MeasuredText(0.0, 0.0)
 
     public override var color: Color = Color(255.0, 255.0, 255.0)
     public override var lineWidth: Double = 1.0
@@ -83,16 +80,17 @@ internal class AndroidCanvas : ICanvas {
     public override lateinit var settings: Settings
 
     override fun beginRender(width: Double, height: Double) {
+        val scale = if (renderScale > 0.0) renderScale else Environment.highDpiFactor
         val newImage = Bitmap.createBitmap(
-            (width * Environment.highDpiFactor).toInt(),
-            (height * Environment.highDpiFactor).toInt(),
+            (width * scale).toInt(),
+            (height * scale).toInt(),
             Bitmap.Config.ARGB_8888
         )
         newImage.isPremultiplied = true
 
         _surface = newImage
         _canvas = Canvas(_surface!!)
-        _canvas!!.scale(Environment.highDpiFactor.toFloat(), Environment.highDpiFactor.toFloat())
+        _canvas!!.scale(scale.toFloat(), scale.toFloat())
         _path?.close()
 
         textBaseline = TextBaseline.Top
@@ -291,19 +289,25 @@ internal class AndroidCanvas : ICanvas {
 
 
     override fun measureText(text: String): MeasuredText {
+        val result = _measured
         if (text.isEmpty()) {
-            return MeasuredText(0.0, 0.0)
+            result.width = 0.0
+            result.height = 0.0
+            result.ascent = 0.0
+            result.descent = 0.0
+            return result
         }
-        var width = 0.0
-        var height = 0.0
 
         textRun(typeFace, font.size, fun(paint) {
             val bounds = Rect()
             paint.getTextBounds(text, 0, text.length, bounds)
-            width = bounds.width().toDouble()
-            height = bounds.height().toDouble()
+            result.width = bounds.width().toDouble()
+            result.height = bounds.height().toDouble()
+            // bounds are relative to the alphabetic baseline, y grows downwards
+            result.ascent = -bounds.top.toDouble()
+            result.descent = bounds.bottom.toDouble()
         })
-        return MeasuredText(width, height)
+        return result
     }
 
     override fun fillMusicFontSymbol(

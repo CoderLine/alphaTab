@@ -71,7 +71,7 @@ public class ObjectBooleanMap<TKey> :
         val i = findEntryInternal(key as Any,
             { entry, k -> sameValueZero(entry.key, k) })
         if (i >= 0) {
-            return entries[i].value
+            return entries[i]!!.value
         }
         return null
     }
@@ -106,20 +106,9 @@ public class ObjectBooleanMap<TKey> :
         return _keys!!
     }
 
-    override fun createEntries(size: Int): Array<ObjectBooleanMapEntryInternal<TKey>> {
-        return Array(size) {
-            ObjectBooleanMapEntryInternal()
-        }
-    }
+    override fun createEntries(size: Int): Array<ObjectBooleanMapEntryInternal<TKey>?> = arrayOfNulls(size)
 
-    override fun createEntries(
-        size: Int,
-        old: Array<ObjectBooleanMapEntryInternal<TKey>>
-    ): Array<ObjectBooleanMapEntryInternal<TKey>> {
-        return Array(size) {
-            if (it < old.size) old[it] else ObjectBooleanMapEntryInternal()
-        }
-    }
+    override fun createEntry(): ObjectBooleanMapEntryInternal<TKey> = ObjectBooleanMapEntryInternal()
 
     private class ValueCollection<TKey>(private val map: ObjectBooleanMap<TKey>) :
         IBooleanIterable {

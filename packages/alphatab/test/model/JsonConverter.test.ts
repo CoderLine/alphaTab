@@ -1,11 +1,11 @@
-import { MapObjectReader } from '@coderline/alphatab/io/MapObjectReader';
-import { describe, expect, it } from 'vitest';
 import { NoteSerializer } from '@coderline/alphatab/generated/model/NoteSerializer';
 import { TuningSerializer } from '@coderline/alphatab/generated/model/TuningSerializer';
+import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import { AlphaTexImporter } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
+import { MapObjectReader } from '@coderline/alphatab/io/MapObjectReader';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { LogLevel } from '@coderline/alphatab/LogLevel';
 import { BarStyle, BarSubElement } from '@coderline/alphatab/model/Bar';
@@ -16,13 +16,14 @@ import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { Note, NoteStyle, NoteSubElement } from '@coderline/alphatab/model/Note';
 import { type Score, ScoreStyle, ScoreSubElement } from '@coderline/alphatab/model/Score';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
 import { TrackStyle, TrackSubElement } from '@coderline/alphatab/model/Track';
 import { VoiceStyle, VoiceSubElement } from '@coderline/alphatab/model/Voice';
 import { FingeringMode, NotationElement, NotationMode, TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import { Settings } from '@coderline/alphatab/Settings';
-import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { TestPlatform } from 'test/TestPlatform';
+import { describe, expect, it } from 'vitest';
 import { ComparisonHelpers } from './ComparisonHelpers';
 
 describe('JsonConverterTest', () => {
@@ -96,6 +97,14 @@ describe('JsonConverterTest', () => {
         await testRoundTripFolderEqual('visual-tests/music-notation');
     });
 
+    it('visual-tabledit', async () => {
+        await testRoundTripFolderEqual('visual-tests/tabledit');
+    });
+
+    it('importer-tabledit', async () => {
+        await testRoundTripFolderEqual('tabledit');
+    });
+
     it('visual-notation-legend', async () => {
         await testRoundTripFolderEqual('visual-tests/notation-legend');
     });
@@ -159,10 +168,12 @@ describe('JsonConverterTest', () => {
         expected.player.scrollElement = 'scroll';
         expected.player.vibrato.noteSlightAmplitude = 10;
         expected.player.slide.simpleSlideDurationRatio = 8;
+        expected.player.oneTimeSynthesizerIdleTimeoutInMilliseconds = 12345;
 
         const expectedJson = JsonConverter.settingsToJsObject(expected);
         const actual = JsonConverter.jsObjectToSettings(expectedJson);
         const actualJson = JsonConverter.settingsToJsObject(actual);
+        expect(actual.player.oneTimeSynthesizerIdleTimeoutInMilliseconds).toBe(12345);
 
         ComparisonHelpers.expectJsonEqual(expectedJson, actualJson, '', null);
     });
@@ -496,6 +507,24 @@ describe('JsonConverterTest', () => {
             /"(fret|string|octave|tone|percussionarticulation|restdisplaytone|restdisplayoctave)":null/
         );
         expectUnsetNoteValuesKept(JsonConverter.jsonToScore(json));
+    });
+
+    it('legacy-isstaccato', () => {
+        const staccato = new Map<string, unknown>();
+        staccato.set('isstaccato', true);
+        expect(noteFromJson(staccato).staccato).toBe(StaccatoType.Staccato);
+
+        const none = new Map<string, unknown>();
+        none.set('isstaccato', false);
+        expect(noteFromJson(none).staccato).toBe(StaccatoType.None);
+    });
+
+    it('staccato-written-without-legacy-key', () => {
+        const note = new Note();
+        note.staccato = StaccatoType.Staccatissimo;
+        const json = TestPlatform.toJson(w => NoteSerializer.write(note, w));
+        expect(json.has('isstaccato')).toBe(false);
+        expect(noteFromJson(json).staccato).toBe(StaccatoType.Staccatissimo);
     });
 
     /*@target web*/

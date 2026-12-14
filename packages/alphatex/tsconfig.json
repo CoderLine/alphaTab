@@ -3,5 +3,6 @@
     "include": [
         "src",
         "scripts",
+        "../transpiler/types/numeric.d.ts",
     ],
 }

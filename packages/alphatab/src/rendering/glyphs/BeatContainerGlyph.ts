@@ -96,7 +96,7 @@ export abstract class BeatContainerGlyphBase extends Glyph {
 
     /**
      * Repositions this beat so its {@link onTimeX} anchor lands at `target`, used for the
-     * centered full-bar note/rest (see {@link BarLayoutingInfo.isCenteredFullBar}). The default
+     * centered full-bar note/rest (see {@link RenderStylesheet.fullBarCenteringMode}). The default
      * shifts the whole container, matching the regular (non-centered) positioning formula.
      * {@link BeatContainerGlyph} overrides this to shift only its ink, keeping `x`/`width`
      * spanning the full bar so bounds lookups and skyline emission stay correct.
@@ -456,7 +456,7 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
         const staffX: number = cx - this.renderer.beatGlyphsStart - this.renderer.x;
         const staffY: number = cy - this.renderer.y;
         if (ties) {
-            for (let i: number = 0, j: number = ties.length; i < j; i++) {
+            for (let i = 0, j = ties.length; i < j; i++) {
                 const t = ties[i] as unknown as Glyph;
                 t.renderer = this.renderer;
                 t.paint(staffX, staffY, canvas);

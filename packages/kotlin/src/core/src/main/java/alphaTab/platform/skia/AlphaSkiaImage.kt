@@ -1,8 +1,9 @@
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package alphaTab.platform.skia
 
 import alphaTab.core.ecmaScript.ArrayBuffer
 
-@ExperimentalUnsignedTypes
 public class AlphaSkiaImage internal constructor(internal val image: alphaTab.alphaSkia.AlphaSkiaImage) :
     AutoCloseable {
     companion object {

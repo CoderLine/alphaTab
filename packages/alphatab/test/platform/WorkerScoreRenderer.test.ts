@@ -5,7 +5,6 @@
  * @target web
  */
 
-import { AlphaTabApiBase } from '@coderline/alphatab/AlphaTabApiBase';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Score } from '@coderline/alphatab/model/Score';
@@ -17,6 +16,7 @@ import type {
 } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { AlphaTabWorkerScoreRenderer } from '@coderline/alphatab/platform/worker/AlphaTabWorkerScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
+import { TestPlatformFacade } from 'test/TestPlatformFacade';
 import { TestUiFacade } from 'test/visualTests/TestUiFacade';
 import { describe, expect, it } from 'vitest';
 
@@ -68,14 +68,14 @@ describe('WorkerScoreRendererTests', () => {
         const settings = new Settings();
         settings.core.engine = 'svg';
         settings.core.enableLazyLoading = false;
-        const api = new AlphaTabApiBase<unknown>(new TestUiFacade(), settings);
+        const api = TestUiFacade.createTestApi(new TestPlatformFacade(), settings);
 
         const main = new InProcessWorkerEnd();
         const worker = new InProcessWorkerEnd();
         main.other = worker;
         worker.other = main;
         new AlphaTabWebWorker(worker);
-        const renderer = new AlphaTabWorkerScoreRenderer<unknown>(api, main);
+        const renderer = new AlphaTabWorkerScoreRenderer(settings, main);
 
         const first = ScoreLoader.loadAlphaTex('C4 D4 E4 F4 | G4 A4 B4 C5 | C4 D4 E4 F4 | G4 A4 B4 C5', settings);
         const second = ScoreLoader.loadAlphaTex('C4.1', settings);

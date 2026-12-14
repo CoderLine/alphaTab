@@ -22,6 +22,7 @@ export const alphaTexMappedEnumLookup = {
     TrackNameMode: alphaTab.model.TrackNameMode,
     TuningDisplayMode: alphaTab.model.TuningDisplayMode,
     LyricsPlacement: alphaTab.model.LyricsPlacement,
+    FullBarCenteringMode: alphaTab.model.FullBarCenteringMode,
     TextAlign: alphaTab.platform.TextAlign,
     BendType: alphaTab.model.BendType,
     KeySignature: alphaTab.model.KeySignature,
@@ -252,6 +253,15 @@ export const alphaTexMappedEnumMapping: {
         Below: { snippet: 'below', shortDescription: 'Display lyrics below the standard notation staff.' },
         Above: { snippet: 'above', shortDescription: 'Display lyrics above the standard notation staff.' },
         Hidden: { snippet: 'hidden', shortDescription: 'Do not display lyrics.' }
+    },
+    FullBarCenteringMode: {
+        None: { snippet: 'none', shortDescription: 'Place all notes and rests at the start of the bar.' },
+        Rests: { snippet: 'rests', shortDescription: 'Center bar rests, place notes at the start of the bar.' },
+        NotesAndRests: {
+            snippet: 'notesAndRests',
+            shortDescription:
+                'Center bar rests, and full-bar notes and rests when every voice and staff holds a single beat filling the bar.'
+        }
     },
     TextAlign: {
         Left: {

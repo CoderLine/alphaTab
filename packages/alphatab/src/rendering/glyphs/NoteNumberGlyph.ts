@@ -136,15 +136,15 @@ export class NoteNumberGlyph extends Glyph {
         if (!this.isEmpty) {
             const scoreRenderer = this.renderer.scoreRenderer;
             const canvas = scoreRenderer.canvas!;
-            const textMeasures = scoreRenderer.layout!.textMeasures;
+            const measures = scoreRenderer.textMeasures;
             canvas.font = this.renderer.resources.tablatureFont;
             const hasTrill: boolean = !!this._trillNoteString;
-            this.noteStringWidth = textMeasures.measureText(canvas, this._noteString + (hasTrill ? ' ' : '')).width;
+            this.noteStringWidth = measures.measure(canvas, this._noteString + (hasTrill ? ' ' : '')).width;
             this.width = this.noteStringWidth;
             this.height = canvas.font.size;
             if (hasTrill) {
                 canvas.font = this.renderer.resources.graceFont;
-                this._trillNoteStringWidth = 3 + textMeasures.measureText(canvas, this._trillNoteString).width;
+                this._trillNoteStringWidth = 3 + measures.measure(canvas, this._trillNoteString).width;
                 this.width += this._trillNoteStringWidth;
             }
         }

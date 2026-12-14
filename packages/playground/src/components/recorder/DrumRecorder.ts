@@ -160,6 +160,8 @@ export class DrumRecorder {
             bar.finish(this.api.settings, dataBag);
             missing--;
         }
+        // fills the times of the appended bars; the recorded score has no sync points
+        this.api.tickCache?.updateSyncPoints([]);
 
         this.updateInsertTickThreshold();
         this.api.renderScore(this.score, undefined, {

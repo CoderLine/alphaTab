@@ -3,7 +3,7 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { TremoloPickingEffect } from "@coderline/alphatab/model/TremoloPickingEffect";
+import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEffect';
 /**
  * @internal
  */

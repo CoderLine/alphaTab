@@ -1,6 +1,6 @@
 ---
 title: "Lyrics"
-description: "Multi-verse lyrics aligned to beats."
+description: "Multi-verse lyrics aligned to beats with hyphens, melisma lines and elisions, the lyric syntax and the verse editing API."
 sidebar_custom_props:
   feature_chapter: notation-coverage
   feature_order: 60
@@ -15,7 +15,7 @@ Lyrics render with each syllable positioned under the beat it belongs to. alphaT
 
 ## Aligning to beats {#alignment}
 
-Each lyric syllable sits under its target beat — the way songbook vocal lines are typeset so a singer reads word and melody at the same glance. Hyphens between syllables indicate a continuation across beats, and underscores extend a syllable across held notes.
+Each lyric syllable sits under its target beat — the way songbook vocal lines are typeset so a singer reads word and melody at the same glance. A verse belongs to one voice of a staff: syllable 1 is sung on the first note of its start bar, syllable 2 on the next note, and so on. Rests get no syllable; tied notes and grace notes do. The lyrics therefore flow with the music: a note inserted in the middle of a verse moves the following syllables one note to the right, as in Guitar Pro.
 
 <AlphaTab tex={true}>{`
 \\title "Amazing Grace"
@@ -28,9 +28,55 @@ Each lyric syllable sits under its target beat — the way songbook vocal lines 
 :4 G3 :8 C4 :4 E4 | :4 D4 :8 C4 :4 E4 | :4 D4 :8 C4 :4 A3 | :2. G3
 `}</AlphaTab>
 
+## Lyric syntax {#syntax}
+
+A verse is written as one text in the lyric syntax of Guitar Pro, with a few additions. alphaTex `\lyrics`, the alphaTex beat property `lyrics` and [`Lyrics.text`](/docs/reference/types/model/lyrics/#text) use the same syntax.
+
+| Written | Meaning |
+|---|---|
+| `Joy to the world` | Four syllables on four notes. |
+| `re-ceive` | `re` and `ceive`, joined by a hyphen. |
+| `love_` | `love`, held over the following notes with empty syllables. |
+| `Do  Mi` | Two spaces: the note between gets no syllable. |
+| `glo- - - ri-a` | A lone `-` is an empty syllable inside a hyphenated word. |
+| `love_ _ _` | A lone `_` is an empty syllable inside a held syllable. |
+| `world,+and` | `+` is a space inside one syllable: "world, and" on one note. |
+| `[Chorus]` | A comment at the start of a syllable, not shown. |
+| `di~a` | An elision: two vowels sung on one note, shown with an undertie. |
+| `\-` `\_` `\+` `\~` `\[` `\\` | The character itself, without its special meaning. |
+
+A `-` at the start of a syllable is an empty syllable of its own, as in Guitar Pro: `re -ceive` occupies three notes. Write a syllable that starts with a dash as `\-ceive`. Inside an alphaTex string, the backslash is written twice: `\lyrics "C\\+\\+ is fun"` sings "C++" on the first note.
+
+Guitar Pro has no escapes and no elisions. A backslash or tilde in a Guitar Pro file stays a literal character, and the Guitar Pro exporter writes the text without escapes, with elisions as `‿`.
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "[Chorus]Glo- - - ri-a in ex-cel-sis De~o_ _"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4
+`}</AlphaTab>
+
+## Hyphens, melisma lines and elisions {#rendering}
+
+alphaTab engraves the word structure of a verse the way printed vocal scores show it:
+
+- Hyphens join the syllables of a word. A hyphen is centered between the notes of the two syllables, so the hyphens of all verses line up, and it keeps clear of the syllable texts. There is at least one hyphen even when the syllables are close. Over a long distance, several hyphens are spread evenly, at most 16 staff spaces apart. The hyphens reach across barlines and over the notes of a melisma. When a word continues on the next system, one hyphen follows the syllable at the end of the line.
+- Melisma lines (extenders) show a syllable held over several notes. The line sits on the baseline of its verse and ends with the last held note. A rest ends the line, and a line that continues on the next system resumes at the start of that system. [`EngravingSettings.lyricLineThickness`](/docs/reference/types/engravingsettings/#lyriclinethickness) sets its thickness; by default it follows the size of the lyrics font, like the underline of a text.
+- Elisions join two vowels sung on one note with an undertie below the baseline, without a space around it. The undertie follows the size of the lyrics font and has the weight of a melisma line.
+
+A syllable with a melisma line starts at the left edge of its notehead, so the line runs to the right of it. All other syllables, hyphenated ones included, are centered under their note. A hyphenated syllable reserves room for its hyphen, so the hyphen keeps clear of the next syllable.
+
+<AlphaTab tex={true}>{`
+\\track "Vocals"
+\\tuning voice
+\\lyrics "Ve-ni cre-a-tor, love_ _ _ me, di~a glo- - - ri-a in ex-cel-sis De-o"
+:4 C4 D4 E4 F4 | G4 A4 B4 C5 | D5 C5 :2 B4 | :8 C5 B4 :4 A4 :2 G4 |
+:4 F4 E4 D4 E4 | :2 D4 C4
+`}</AlphaTab>
+
 ## Multi-verse handling {#multi-verse}
 
-Multiple verses stack below the staff, one line per verse — the way hymnals and folk songbooks fit two, three, or four sets of words under a single melodic line. alphaTab preserves the order the source file provides. Pass extra strings to alphaTex's `\lyrics` directive to add verses.
+Multiple verses stack in rows, one row per verse — the way hymnals and folk songbooks fit two, three, or four sets of words under a single melodic line. alphaTab preserves the order the source file provides. Every verse keeps one baseline through the whole staff. A row is as tall as the tallest syllable of its verse, so accents and emoji make only their own row taller. [`display.lyricLinesPaddingBetween`](/docs/reference/settings/display/lyriclinespaddingbetween) sets the space between the rows. Add a `\lyrics` metadata tag per verse in alphaTex.
 
 <AlphaTab tex={true}>{`
 \\title "Two verses"
@@ -53,6 +99,47 @@ Multiple verses stack below the staff, one line per verse — the way hymnals an
 \\lyrics "Bend it up and let it ring"
 :4 7.3{b (0 4)} 9.3 :8 7.3 9.3 :4 7.2{v} | :2 9.3{b (0 4 0)} 7.3
 `}</AlphaTab>
+
+## Editing lyrics {#editing}
+
+The verses of a staff are in [`Staff.lyrics`](/docs/reference/types/model/staff/#lyrics), one [`Lyrics`](/docs/reference/types/model/lyrics) object per verse; the verses of a voice are shown in rows in the order of this list. A verse owns its syllables:
+
+- [`text`](/docs/reference/types/model/lyrics/#text) is the verse in lyric syntax. Assigning it parses the text and replaces all syllables. Reading it returns the text as it was assigned, comments and spacing included, until a syllable is changed; from then on it returns a text built from the syllables, which parses back to the same syllables.
+- [`getSyllable`](/docs/reference/types/model/lyrics/#getsyllable) and [`getConnector`](/docs/reference/types/model/lyrics/#getconnector) read syllable `i` and how it connects to the next one: [`LyricsConnector.Hyphen`](/docs/reference/types/model/lyricsconnector) or `LyricsConnector.Extender`. [`setSyllable`](/docs/reference/types/model/lyrics/#setsyllable), [`insertSyllables`](/docs/reference/types/model/lyrics/#insertsyllables) and [`removeSyllables`](/docs/reference/types/model/lyrics/#removesyllables) change them.
+- [`getSyllableAt`](/docs/reference/types/model/lyrics/#getsyllableat), [`getConnectorAt`](/docs/reference/types/model/lyrics/#getconnectorat) and [`setSyllableAt`](/docs/reference/types/model/lyrics/#setsyllableat) work with beats instead of indexes. [`getSyllableIndex`](/docs/reference/types/model/lyrics/#getsyllableindex) and [`getBeat`](/docs/reference/types/model/lyrics/#getbeat) map between both.
+- [`startBar`](/docs/reference/types/model/lyrics/#startbar) and [`voice`](/docs/reference/types/model/lyrics/#voice) set where the verse is sung.
+
+Changes to the lyrics need only a new render. Changes to the music, like added notes, need `score.finish(settings)` first, so the verse maps its syllables to the new notes. To keep the syllables on their notes when you insert a note, insert an empty syllable at the same position with `insertSyllables`.
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const container = getAlphaTabContainer();
+const api = new alphaTab.AlphaTabApi(container, {});
+api.scoreLoaded.on(score => {
+  const staff = score.tracks[0].staves[0];
+  const verse = staff.lyrics[0];
+
+  // the whole verse in lyric syntax
+  verse.text = 'Joy to the world, the Lord is come';
+
+  // one syllable on one beat: "re" with a hyphen on the third beat
+  const beat = staff.bars[0].voices[0].beats[2];
+  verse.setSyllableAt(beat, 're', alphaTab.model.LyricsConnector.Hyphen);
+  console.log(verse.getSyllableAt(beat), verse.text);
+
+  // a second verse on the same staff
+  const second = new alphaTab.model.Lyrics();
+  second.text = 'He rules the world with truth and grace';
+  staff.lyrics.push(second);
+});
+api.tex(`
+  \\track "Vocals"
+  \\tuning voice
+  \\lyrics "Joy to the world"
+  :4 C4 D4 E4 F4 | G4 A4 B4 C5
+`);
+```
 
 ## Rendering fonts {#fonts}
 
@@ -89,7 +176,7 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 ```
 
-`getAlphaTabContainer()` is a placeholder for the platform-specific render target. Lyrics can also be attached at runtime through the [`Lyrics`](/docs/reference/types/model/lyrics) model on the [model reference](/docs/reference/score).
+`getAlphaTabContainer()` is a placeholder for the platform-specific render target. To change lyrics at runtime, see [Editing lyrics](#editing).
 
 ## Where to look next
 
@@ -98,4 +185,5 @@ const api = new alphaTab.AlphaTabApi(container, {
 - [Custom text fonts](./custom-text-fonts) — configure the lyric font family and size.
 - [Font family fallbacks](./font-family-fallbacks) — handle missing font families gracefully.
 - [`notation.elements`](/docs/reference/settings/notation/elements) — the settings entry point for the element map.
-- [`Lyrics`](/docs/reference/types/model/lyrics) — the model type for attaching lyrics programmatically.
+- [`Lyrics`](/docs/reference/types/model/lyrics) — the verse model with its syllables.
+- [`\lyrics`](/docs/alphatex/staff-metadata#lyrics) — the alphaTex metadata tag for verses.

@@ -428,6 +428,8 @@ export class MasterBar {
 
     /**
      * Gets a percentual scale for the size of the bars when displayed in a multi-track layout.
+     * The scales of a system share its width like {@link Bar.displayScale}; a sum below 1 on a system that is not
+     * stretched to the full width is the share of the available width its bars take.
      */
     public displayScale: number = 1;
 

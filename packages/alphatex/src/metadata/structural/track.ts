@@ -70,6 +70,8 @@ export const track: MetadataTagDefinition = {
 
                 The \`systemsLayout\` and \`defaultSystemsLayout\` allow configuring the system layout. 
                 The system layout, defines how many bars should be displayed per system (line) if enabled via [\`systemsLayoutMode\`](https://alphatab.net/docs/reference/settings/display/systemslayoutmode).
+
+                In the [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout) a value of \`0\` or less is treated as \`1\`.
                 `,
             signatures: [
                 {
@@ -101,7 +103,9 @@ export const track: MetadataTagDefinition = {
                 Defines the default number of bars to display per system. 
 
                 The \`systemsLayout\` and \`defaultSystemsLayout\` allow configuring the system layout. 
-                The system layout, defines how many bars should be displayed per system (line) if enabled via [\`systemsLayoutMode\`](https://alphatab.net//docs/reference/settings/display/systemslayoutmode).`,
+                The system layout, defines how many bars should be displayed per system (line) if enabled via [\`systemsLayoutMode\`](https://alphatab.net//docs/reference/settings/display/systemslayoutmode).
+
+                In the [Parchment layout](https://alphatab.net/docs/features/render/parchment-layout) a value of \`0\` or less is treated as \`1\`.`,
             signatures: [
                 {
                     parameters: [

@@ -61,6 +61,21 @@ describe('GuitarTabsTests', () => {
         );
     });
 
+    it('rhythm-dots', async () => {
+        // dotted notes with no, one and two beams, next to 32nds and with flags
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track \\staff { tabs }
+            3.3.4{d} 3.3.8 3.3.8{d} 3.3.16 3.3.4 |
+            3.3.16 3.3.8{d} 3.3.16{d} 3.3.32 3.3.16{d} 3.3.32 3.3.8{d beam split} 3.3.16 3.3.4 |
+            3.3.2{d} 3.3.4 |
+            r.16 0.4.16 2.4.8 0.3.8{d} 2.3.8{d} 0.3.8 2.4.16 0.3.8 0.4.16 |
+            3.3.8{d beam split} 3.3.16{d beam split} 3.3.32{d beam split} 3.3.64{d beam split} r.2
+            `,
+            'test-data/visual-tests/guitar-tabs/rhythm-dots.png'
+        );
+    });
+
     describe('transpose', () => {
         // the original and the transposed track, to compare note and tab placement
         async function transposeTest(name: string, semitones: number, music: string, staffMetadata?: string) {

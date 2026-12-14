@@ -41,6 +41,44 @@ export class MasterBarTickLookup {
     public end: number = 0;
 
     /**
+     * The song time in milliseconds at which this occurrence of the MasterBar starts playing.
+     * @remarks
+     * Song time follows the score tempo at 100 % playback speed and is 0 at the start of the first bar.
+     * It is filled by {@link MidiTickLookup.updateSyncPoints}. The times of the bar are absolute, the times of its
+     * {@link BeatTickLookup} slices are relative to them.
+     * @since 1.10.0
+     */
+    public startTime: number = 0;
+
+    /**
+     * The song time in milliseconds at which this occurrence of the MasterBar ends playing.
+     * @remarks
+     * Song time follows the score tempo at 100 % playback speed and is 0 at the start of the first bar.
+     * It is filled by {@link MidiTickLookup.updateSyncPoints}.
+     * @since 1.10.0
+     */
+    public endTime: number = 0;
+
+    /**
+     * The media time in milliseconds at which this occurrence of the MasterBar starts playing.
+     * @remarks
+     * Media time is the position in the backing track or external media according to the sync points
+     * given to {@link MidiTickLookup.updateSyncPoints}, as the player maps it (see {@link MidiTickLookup.tickToTime}).
+     * The times of the bar are absolute, the times of its {@link BeatTickLookup} slices are relative to them.
+     * @since 1.10.0
+     */
+    public startSyncTime: number = 0;
+
+    /**
+     * The media time in milliseconds at which this occurrence of the MasterBar ends playing.
+     * @remarks
+     * Media time is the position in the backing track or external media according to the sync points
+     * given to {@link MidiTickLookup.updateSyncPoints}, as the player maps it (see {@link MidiTickLookup.tickToTime}).
+     * @since 1.10.0
+     */
+    public endSyncTime: number = 0;
+
+    /**
      * Gets or sets the current tempo when the MasterBar is played.
      * @deprecated use {@link tempoChanges}
      */

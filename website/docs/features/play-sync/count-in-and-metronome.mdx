@@ -30,22 +30,35 @@ Hit play with the count-in enabled and the state readout flips to `Count-in bar`
 alphaTab treats both clicks as monitoring channels rather than settings — flip them on by raising their volume above zero.
 
 - `api.metronomeVolume` — the click that runs during playback. `0` mutes it (the default). `1` matches the master output; typical values sit between `0.3` and `0.8`.
-- `api.countInVolume` — the one-bar lead-in before the transport actually starts. Also defaults to `0`. When non-zero, alphaTab inserts a count of the loaded bar's time signature before playback begins, then hands off to the score.
+- `api.countInVolume` — the one-bar lead-in before the transport actually starts. Also defaults to `0`. When non-zero, alphaTab plays one bar of clicks in the time signature and tempo of the play position before playback begins, then hands off to the score.
 
 Both are floats in the `[0, 1]` range and can change at runtime. Wire them to a practice-mode toggle, a beginner switch, or a slider in your UI.
 
-## Detecting the count-in
-
-While the count-in is playing, `playerPositionChanged` reports a negative `currentTick`. The score's tick `0` is the first note of bar 1, so the count-in bar runs from a negative tick up to `0`. A UI can hide the playback cursor or show a "Count-in" badge during that window:
+The count-in also runs while the player plays silently because the SoundFont has not arrived yet; a SoundFont loaded during it joins when the count-in ends. While a backing track or video drives the time, playback starts at once and `countInVolume` has no effect. Whenever the synthesizer drives the time, the count-in plays: in `EnabledSynthesizer`, and in `EnabledBackingTrackWithSynthesizer` and `EnabledExternalMediaWithSynthesizer` while no media is present or [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) is `false`. The metronome plays whenever the synthesizer is on ([`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled)), also together with the media; in `EnabledBackingTrack` and `EnabledExternalMedia` the synthesizer is off and no clicks play.
 
 ```js
-api.playerPositionChanged.on((args) => {
-  const isCountIn = args.currentTick < 0;
-  document.body.classList.toggle('is-count-in', isCountIn);
+// Backing-track player: count in with the synthesizer, without the recording.
+api.isSynthesizerEnabled = true;
+api.isMediaEnabled = false;
+api.countInVolume = 1;
+api.play();
+```
+
+## Detecting the count-in
+
+While the count-in is playing, the position stays at the tick playback starts from: `playerPositionChanged` reports no song positions and the cursor waits. `playerStateChanged` fires with `state = Playing` when the count-in starts and once more when it ends and the song begins. A UI can show a "Count-in" badge during that window:
+
+```js
+let countingIn = false;
+api.playerStateChanged.on((args) => {
+  const playing = args.state === alphaTab.synth.PlayerState.Playing;
+  // Synthesizer mode: the first Playing of a play starts the count-in, the second one ends it.
+  countingIn = playing && !countingIn && api.countInVolume > 0;
+  document.body.classList.toggle('is-count-in', countingIn);
 });
 ```
 
-`playerStateChanged` still fires with `state = Playing` for the count-in; the negative-tick check is what distinguishes the lead-in from the song itself.
+The clicks of the count-in arrive through `midiEventsPlayed` like the metronome clicks (see [below](#reacting-to-each-click)).
 
 ## Pick-up bars *(new in 1.9)* {#pick-up-bars}
 

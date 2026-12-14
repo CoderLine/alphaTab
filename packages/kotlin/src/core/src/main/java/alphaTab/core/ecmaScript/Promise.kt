@@ -27,8 +27,18 @@ internal class Promise {
             return PromiseWithResolvers();
         }
 
+        fun <T> reject(error: Throwable): Deferred<T> {
+            val d = CompletableDeferred<T>()
+            d.completeExceptionally(error)
+            return d
+        }
+
         fun <T> resolve(value: T): Deferred<T> {
             return CompletableDeferred(value)
+        }
+
+        fun resolve(): Deferred<Unit> {
+            return CompletableDeferred(Unit)
         }
     }
 }

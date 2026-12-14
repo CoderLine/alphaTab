@@ -35,6 +35,7 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
@@ -46,8 +47,6 @@ import alphaTab.core.*
  *  - override keyword on implemented abstract methods
  *  - calling a concrete method defined on the abstract base
  */
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public abstract class Shape
 {
     public abstract fun area(): Double
@@ -61,8 +60,6 @@ public abstract class Shape
     public constructor()
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 public class Circle: alphaTab.Shape
 {
     private var radius: Double

@@ -154,8 +154,13 @@ describe.each<BundlerName>(['webpack', 'rspack'])('%s', bundler => {
             'font/Bravura.woff',
             'font/Bravura.woff2',
             'font/Bravura-OFL.txt',
-            'soundfont/LICENSE',
-            'soundfont/sonivox.sf2'
+            'soundfont/default.sf3',
+            'soundfont/default-LICENSE.txt',
+            'soundfont/default-README.md',
+            'soundfont/sonivox.sf2',
+            'soundfont/sonivox.sf3',
+            'soundfont/sonivox-LICENSE.txt',
+            'soundfont/sonivox-README.md'
         ]) {
             expect(fs.existsSync(path.join(out, file)), `File '${file}' missing`).toBe(true);
         }

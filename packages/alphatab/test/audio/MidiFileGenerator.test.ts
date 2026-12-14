@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { Gp3To5Importer } from '@coderline/alphatab/importer/Gp3To5Importer';
 import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
@@ -10,7 +9,10 @@ import {
     type ControlChangeEvent,
     type MidiEvent,
     MidiEventType,
+    NoteOffEvent,
     NoteOnEvent,
+    PitchBendEvent,
+    TempoChangeEvent,
     type TimeSignatureEvent
 } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFile, MidiFileFormat } from '@coderline/alphatab/midi/MidiFile';
@@ -29,12 +31,11 @@ import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { TremoloPickingEffect, TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
-import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
 import { AlphaSynthWrapper } from '@coderline/alphatab/synth/AlphaSynthWrapper';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
-import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
+import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import {
     FlatControlChangeEvent,
     type FlatMidiEvent,
@@ -47,8 +48,9 @@ import {
     FlatTimeSignatureEvent,
     FlatTrackEndEvent
 } from 'test/audio/FlatMidiEventGenerator';
-import { TestOutput } from 'test/audio/TestOutput';
+import { InProcessStart, InProcessSynthOutputFactory } from 'test/audio/InProcessSynthOutput';
 import { TestPlatform } from 'test/TestPlatform';
+import { describe, expect, it } from 'vitest';
 
 describe('MidiFileGeneratorTest', () => {
     const parseTex: (tex: string) => Score = (tex: string): Score => {
@@ -59,7 +61,7 @@ describe('MidiFileGeneratorTest', () => {
         actualEvents: FlatMidiEvent[],
         expectedEvents: FlatMidiEvent[]
     ) => {
-        for (let i: number = 0; i < actualEvents.length; i++) {
+        for (let i = 0; i < actualEvents.length; i++) {
             Logger.info('Test', `i[${i}] ${actualEvents[i]}`);
             if (i < expectedEvents.length) {
                 expect(
@@ -70,6 +72,236 @@ describe('MidiFileGeneratorTest', () => {
         }
         expect(actualEvents.length).toBe(expectedEvents.length);
     };
+
+    it('scales note duration and staccato, and keeps let ring to the rest', () => {
+        const score = parseTex(':4 0.6{durationPercent 0.5} 1.6{st durationPercent 0.5} 2.6{lr durationPercent 0.5} r');
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const lengths: number[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                lengths.push(event.length);
+            }
+        }
+        expect(lengths).toEqual([480, 240, 960]);
+    });
+
+    it('adds lead-in for early notes and combines offsets with a brush', () => {
+        const score = parseTex(
+            ':4 0.6{playbackStartOffset -24 playbackEndOffset -24} ' +
+                '(1.6 0.5{playbackStartOffset 24 playbackEndOffset 24}){bd 120} 2.6{playbackStartOffset -48} r'
+        );
+        const handler = new FlatMidiEventGenerator();
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+        expect(generator.tickLookup.tickShift).toBe(24);
+        const timing: number[][] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                timing.push([event.key, event.tick, event.length]);
+            }
+        }
+        const expected: number[][] = [
+            [40, -24, 960],
+            [41, 960, 960],
+            [45, 1104, 840],
+            [42, 1872, 1008]
+        ];
+        expect(timing).toEqual(expected);
+
+        const midi = new MidiFile();
+        midi.format = MidiFileFormat.MultiTrack;
+        new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true)).generate();
+        const noteOnTicks: number[] = [];
+        for (const event of midi.events) {
+            if (event instanceof NoteOnEvent) {
+                noteOnTicks.push(event.tick);
+            }
+        }
+        expect(noteOnTicks).toEqual([0, 984, 1128, 1896]);
+    });
+
+    it('applies articulations to explicit velocity and clamps the gain result', () => {
+        const score = parseTex(
+            ':4 0.6{playbackVelocity 80 ac} 0.6{playbackVelocity 80 g} ' +
+                '0.6{playbackVelocity 80 playbackVelocityGain 6} 0.6{playbackVelocity 80 playbackVelocityGain -6} | ' +
+                '0.6{playbackVelocity 125 playbackVelocityGain 6} 0.6{playbackVelocity 1 playbackVelocityGain -6} r r'
+        );
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const velocities: number[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                velocities.push(event.velocity);
+            }
+        }
+        expect(velocities).toEqual([
+            80 + MidiUtils.VelocityIncrement,
+            80 - MidiUtils.VelocityIncrement,
+            113,
+            56,
+            127,
+            1
+        ]);
+    });
+
+    it('releases a tied note before ending the MIDI track', () => {
+        const score = parseTex(':2 0.6{playbackStartOffset 24 durationPercent 1.25} 0.6{t}');
+        const midi = new MidiFile();
+        midi.format = MidiFileFormat.MultiTrack;
+        new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true)).generate();
+
+        const noteOnTicks: number[] = [];
+        const noteOffTicks: number[] = [];
+        let noteTrack = 0;
+        for (const event of midi.events) {
+            if (event instanceof NoteOnEvent) {
+                noteOnTicks.push(event.tick);
+            }
+            if (event instanceof NoteOffEvent) {
+                noteOffTicks.push(event.tick);
+                noteTrack = event.track;
+            }
+        }
+        expect(noteOnTicks).toEqual([24]);
+        expect(noteOffTicks).toEqual([4800]);
+        const trackEvents = midi.tracks[noteTrack].events;
+        expect(trackEvents[trackEvents.length - 1].type).toBe(MidiEventType.EndOfTrack);
+        expect(trackEvents[trackEvents.length - 1].tick).toBe(4800);
+    });
+
+    it('applies the playback settings of the first tied note to the whole tie', () => {
+        const score = parseTex(
+            ':2 0.6{durationPercent 0.5} :4 0.6{t} r | ' +
+                ':2 0.6 :4 0.6{t durationPercent 0.5 playbackStartOffset 120 playbackEndOffset 120} r | ' +
+                ':2 0.6{playbackStartOffset 120 playbackEndOffset 120} :4 0.6{t} r'
+        );
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(score, null, handler).generate();
+        const timing: number[][] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                timing.push([event.tick, event.length]);
+            }
+        }
+        expect(timing).toEqual([
+            [0, 1440],
+            [3840, 2880],
+            [7800, 2880]
+        ]);
+    });
+
+    it('shifts the initial note bend once in SMF1 mode', () => {
+        const score = parseTex(':4 7.3{playbackStartOffset -24 b (0 4)} r r r');
+        const midi = new MidiFile();
+        const generator = new MidiFileGenerator(score, null, new AlphaSynthMidiFileHandler(midi, true));
+        generator.generate();
+        expect(generator.tickLookup.tickShift).toBe(24);
+
+        const noteOnTicks: number[] = [];
+        const bendTicks: number[] = [];
+        for (const event of midi.events) {
+            if (event instanceof NoteOnEvent) {
+                noteOnTicks.push(event.tick);
+            } else if (event instanceof PitchBendEvent) {
+                bendTicks.push(event.tick);
+            }
+        }
+        expect(noteOnTicks).toEqual([0]);
+        expect(bendTicks[0]).toBe(0);
+    });
+
+    /**
+     * The `.mid` files next to the scores are Guitar Pro 8.1.5 MIDI exports (480 PPQN). Each row is
+     * `[key, tick, length, velocity, compared]` from that export, `compared` flags timing (1) and velocity (2).
+     * Guitar Pro's export leaves out brushes, accents and the explicit `<Velocity>`,
+     * and clamps notes before the song start to tick 0: those values are not compared.
+     */
+    async function expectPlaybackLikeGuitarPro(file: string, guitarPro: number[][]): Promise<void> {
+        const buffer = await TestPlatform.loadFile(`test-data/guitarpro8/${file}`);
+        const importer = new Gp7To8Importer();
+        importer.init(ByteBuffer.fromBuffer(buffer), new Settings());
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(importer.readScore(), null, handler).generate();
+        const notes: FlatNoteEvent[] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                notes.push(event);
+            }
+        }
+        expect(notes.length).toBe(guitarPro.length);
+
+        const ticksPerGuitarProTick = MidiUtils.QuarterTime / 480;
+        const guitarProForte = 89;
+        const forte = MidiUtils.dynamicToVelocity(DynamicValue.F);
+        for (const expected of guitarPro) {
+            const key = expected[0];
+            const tick = expected[1] * ticksPerGuitarProTick;
+            let actual: FlatNoteEvent | null = null;
+            for (const note of notes) {
+                if (
+                    note.key === key &&
+                    (actual === null || Math.abs(note.tick - tick) < Math.abs(actual.tick - tick))
+                ) {
+                    actual = note;
+                }
+            }
+            const label = `${file}: key ${key} at ${expected[1]}`;
+            expect(actual, label).not.toBeNull();
+            if ((expected[4] & 1) !== 0) {
+                expect(actual!.tick, label).toBe(tick);
+                expect(actual!.length, label).toBe(expected[2] * ticksPerGuitarProTick);
+            }
+            if ((expected[4] & 2) !== 0) {
+                expect(actual!.velocity, label).toBe(Math.min(127, Math.floor((expected[3] * forte) / guitarProForte)));
+            }
+        }
+    }
+
+    it('plays per-note audio settings like Guitar Pro 8', async () => {
+        await expectPlaybackLikeGuitarPro('note-audio-settings.gp', [
+            [40, 0, 480, 89, 3],
+            [41, 480, 240, 89, 3],
+            [42, 960, 5760, 89, 3],
+            [43, 1500, 480, 89, 3],
+            [44, 1860, 480, 89, 3],
+            [45, 2400, 480, 125, 3],
+            [46, 2880, 480, 79, 3],
+            [47, 3390, 240, 105, 3],
+            // Duration 50 % on the tie destination has no effect
+            [48, 3840, 1440, 89, 3],
+            // explicit velocity 60
+            [45, 5280, 480, 89, 1],
+            [49, 5280, 480, 89, 3],
+            // brushed chord
+            [50, 5760, 480, 89, 2],
+            [46, 5790, 480, 89, 2],
+            [51, 6240, 120, 89, 3],
+            [52, 6720, 240, 89, 3]
+        ]);
+        await expectPlaybackLikeGuitarPro('note-audio-settings-2.gp', [
+            // offset before the song start
+            [40, 0, 450, 89, 2],
+            [41, 480, 240, 89, 3],
+            [42, 960, 5760, 89, 3],
+            [43, 1500, 480, 89, 3],
+            [44, 1860, 480, 89, 3],
+            // accent
+            [45, 2400, 480, 89, 1],
+            [46, 2880, 480, 79, 3],
+            [47, 3390, 240, 105, 3],
+            // Duration 50 % on the tie origin applies to the whole tie
+            [48, 3840, 720, 89, 3],
+            // explicit velocity 60, accent
+            [45, 5280, 480, 89, 1],
+            [49, 5280, 480, 89, 1],
+            // brushed chord
+            [50, 5760, 480, 89, 2],
+            [46, 5760, 240, 89, 2],
+            [51, 6240, 120, 89, 3],
+            [52, 6720, 240, 89, 3]
+        ]);
+    });
 
     it('full-song', async () => {
         const buffer = await TestPlatform.loadFile('test-data/audio/full-song.gp5');
@@ -1306,6 +1538,26 @@ describe('MidiFileGeneratorTest', () => {
         expect(noteOnTimes.join(',')).toBe(expectedNoteOnTimes.join(','));
     });
 
+    it('septuplet-note-ticks', () => {
+        const score: Score = parseTex(`${'3.3.16{tu 7} '.repeat(7)} 3.3.4 3.3.4 3.3.4`);
+
+        const handler: FlatMidiEventGenerator = new FlatMidiEventGenerator();
+        const generator: MidiFileGenerator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+
+        const noteStarts: number[] = [];
+        const noteEnds: number[] = [];
+        for (const midiEvent of handler.midiEvents) {
+            if (midiEvent instanceof FlatNoteEvent) {
+                noteStarts.push(midiEvent.tick);
+                noteEnds.push(midiEvent.tick + midiEvent.length);
+            }
+        }
+
+        expect(noteStarts).toEqual([0, 137, 274, 411, 549, 686, 823, 960, 1920, 2880]);
+        expect(noteEnds).toEqual([137, 274, 411, 549, 686, 823, 960, 1920, 2880, 3840]);
+    });
+
     it('time-signature', () => {
         const tex: string = '\\ts 3 4 3.3.4 3.3.4 3.3.4';
         const score: Score = parseTex(tex);
@@ -1352,6 +1604,42 @@ describe('MidiFileGeneratorTest', () => {
 
         expect(tempoChanges.map(t => t.tick).join(',')).toBe('0,3840');
         expect(tempoChanges.map(t => t.tempo).join(',')).toBe('60,80');
+    });
+
+    function noteEvents(tex: string): FlatNoteEvent[] {
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(parseTex(tex), null, handler).generate();
+        const notes: FlatNoteEvent[] = [];
+        for (const evt of handler.midiEvents) {
+            if (evt instanceof FlatNoteEvent) {
+                notes.push(evt as FlatNoteEvent);
+            }
+        }
+        return notes;
+    }
+
+    it('staccato-durations', () => {
+        const events = noteEvents(':4 3.3 3.3{st} 3.3{sti} 3.3{st ac}');
+        expect(events.map(e => e.length)).toEqual([960, 480, 320, 480]);
+
+        const velocity = events[0].velocity;
+        expect(events.map(e => e.velocity)).toEqual([
+            velocity,
+            velocity,
+            velocity,
+            velocity + MidiUtils.VelocityIncrement
+        ]);
+    });
+
+    it('staccatissimo-cuts-tie', () => {
+        expect(noteEvents(':4 3.3 -.3').map(e => e.length)).toEqual([1920]);
+        expect(noteEvents(':4 3.3{sti} -.3').map(e => e.length)).toEqual([320]);
+    });
+
+    it('palm-mute-precedes-staccatissimo', () => {
+        const events = noteEvents(':4 3.3{pm} 3.3{pm sti}');
+        expect(events[1].length).toBe(events[0].length);
+        expect(events[0].length).toBeLessThan(320);
     });
 
     it('has-valid-dynamics', () => {
@@ -1691,18 +1979,18 @@ describe('MidiFileGeneratorTest', () => {
         const score: Score = parseTex('\\tempo 120 . 3.3.4 { fo } r.4 3.3.4 3.3.4');
         const midiFile = generateMidiFile(score);
 
-        const synth = new AlphaSynth(new TestOutput(), 500);
         const options = new AudioExportOptions();
         options.sampleRate = 44100;
         options.masterVolume = 1;
         options.metronomeVolume = 0;
         options.soundFonts = [await TestPlatform.loadFile('test-data/audio/default.sf2')];
-        const exporter = synth.exportAudio(options, midiFile, [], new Map<number, number>());
+        const exporter = SynthPlayerFactory.createAudioExporter(new InProcessSynthOutputFactory(), null);
+        await exporter.initialize(options, midiFile, [], new Map<number, number>());
 
-        const samplesPerMillisecond = (options.sampleRate / 1000) * SynthConstants.AudioChannels;
+        const samplesPerMillisecond = (options.sampleRate / 1000) * 2;
         const samples: number[] = [];
         while (samples.length < samplesPerMillisecond * 2000) {
-            const chunk = exporter.render(100);
+            const chunk = await exporter.render(100);
             if (chunk === undefined) {
                 break;
             }
@@ -1710,6 +1998,7 @@ describe('MidiFileGeneratorTest', () => {
                 samples.push(chunk.samples[i]);
             }
         }
+        exporter.destroy();
         const peak = (startMillis: number, endMillis: number) => {
             let max = 0;
             for (let i = startMillis * samplesPerMillisecond; i < endMillis * samplesPerMillisecond; i++) {
@@ -1721,8 +2010,9 @@ describe('MidiFileGeneratorTest', () => {
         // at 120bpm one quarter note is 500ms
         const fadedNote = peak(0, 100);
         expect(fadedNote).toBeGreaterThan(0.01);
-        // the release of the faded note stays silent during the rest
-        expect(peak(500, 990)).toBeLessThan(fadedNote * 0.01);
+        // the release of the faded note stays silent during the rest, only the reverb tail remains
+        // (about 2% of the note, 36% when the expression is restored at the start of the rest)
+        expect(peak(500, 990)).toBeLessThan(fadedNote * 0.05);
         expect(peak(1000, 1500)).toBeGreaterThan(fadedNote * 0.5);
         expect(peak(1500, 2000)).toBeGreaterThan(fadedNote * 0.5);
     });
@@ -2060,7 +2350,7 @@ describe('MidiFileGeneratorTest', () => {
     it('anacrusis-tempo-automation', () => {
         // automation positions are relative to the full time signature (like in Guitar Pro)
         const score: Score = parseTex('\\ts 2 4 \\ac 3.3.8 3.3.8 3.3.8 { tempo 60 } | 3.3.2');
-        expect(score.masterBars[0].tempoAutomations.map(a => a.ratioPosition).join(',')).toBe('0.5');
+        expect(score.masterBars[0].tempoAutomations.map(a => a.ratioPosition).join(',')).toBe('0,0.5');
 
         const handler: FlatMidiEventGenerator = new FlatMidiEventGenerator();
         const generator: MidiFileGenerator = new MidiFileGenerator(score, null, handler);
@@ -2072,7 +2362,7 @@ describe('MidiFileGeneratorTest', () => {
                 tempoChanges.push(`${e.tick}:${e.tempo}`);
             }
         }
-        expect(tempoChanges.join(' ')).toBe('960:60');
+        expect(tempoChanges.join(' ')).toBe('0:120 960:60');
     });
 
     it('multi-track-format-events', () => {
@@ -2171,10 +2461,35 @@ describe('MidiFileGeneratorTest', () => {
         expect(firstNote.tick).toBe(0);
     });
 
+    it('tickshift-tempo-changes', () => {
+        const score = parseTex(`
+            \\tempo 120 C4 {gr bb} C4 C4 C4 {tempo 60} C4 | C4 {tempo 90} C4 C4 C4
+        `);
+
+        const file = new MidiFile();
+        const handler = new AlphaSynthMidiFileHandler(file);
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+
+        expect(handler.tickShift).toBe(120);
+        const tempoChanges: string[] = [];
+        for (const e of file.events) {
+            if (e instanceof TempoChangeEvent) {
+                tempoChanges.push(`${e.tick}:${(e as TempoChangeEvent).beatsPerMinute}`);
+            }
+        }
+        // the initial tempo covers the lead-in, the changes move with the notes
+        expect(tempoChanges.join(',')).toBe('0:120,2040:60,3960:90');
+    });
+
     it('synthwrapper-mapping', () => {
         const wrapper = new AlphaSynthWrapper();
-        const output = new TestOutput();
-        const synth = new AlphaSynth(output, 100);
+        const outputs = new InProcessSynthOutputFactory();
+        outputs.startMode = InProcessStart.Manual;
+        const settings = new Settings();
+        settings.player.bufferTimeInMilliseconds = 100;
+        const synth = SynthPlayerFactory.createPlayer(outputs, settings);
+        outputs.last.start();
         wrapper.instance = synth;
 
         const score = parseTex(`
@@ -2189,9 +2504,7 @@ describe('MidiFileGeneratorTest', () => {
         wrapper.midiTickShift = handler.tickShift;
         wrapper.loadMidiFile(file);
 
-        // the synth is always a bit off internally to handle
-        // some inclusive/exclusive ranges easier
-        const tickImprecision = 1;
+        const tickImprecision = 0;
 
         // check API -> Player mappings
         wrapper.tickPosition = -120;
@@ -2222,6 +2535,59 @@ describe('MidiFileGeneratorTest', () => {
         wrapper.tickPosition = 0;
         expect(lastArgs!.currentTick).toBe(tickImprecision);
         expect(synth.tickPosition).toBe(handler.tickShift + tickImprecision);
+    });
+
+    it('synthwrapper-time-mapping', () => {
+        const wrapper = new AlphaSynthWrapper();
+        const outputs = new InProcessSynthOutputFactory();
+        outputs.startMode = InProcessStart.Manual;
+        const settings = new Settings();
+        settings.player.bufferTimeInMilliseconds = 100;
+        const synth = SynthPlayerFactory.createPlayer(outputs, settings);
+        outputs.last.start();
+        wrapper.instance = synth;
+
+        const score = parseTex(`
+            \\tempo 90 C4 {gr bb} C4 C4 C4 {tempo 60} C4 | C4 C4 {tempo 150} C4 C4
+        `);
+
+        const file = new MidiFile();
+        const handler = new AlphaSynthMidiFileHandler(file);
+        const generator = new MidiFileGenerator(score, null, handler);
+        generator.generate();
+        const lookup = generator.tickLookup;
+
+        expect(handler.tickShift).toBe(120);
+        wrapper.midiTickShift = handler.tickShift;
+        wrapper.midiTimeShift = lookup.tickToTime(0) - lookup.tickToTime(-handler.tickShift);
+        expect(wrapper.midiTimeShift).toBeCloseTo(MidiUtils.ticksToMillis(120, 90), 9);
+        wrapper.loadMidiFile(file);
+
+        let lastArgs: PositionChangedEventArgs | null = null;
+        wrapper.positionChanged.on(e => {
+            lastArgs = e;
+        });
+
+        // the song time of the score ticks is the reported time times the playback speed
+        for (const speed of [1, 0.5]) {
+            wrapper.playbackSpeed = speed;
+            for (const tick of [-120, 0, 960, 2880, 3840, 5760, 7000]) {
+                wrapper.tickPosition = tick;
+                expect(wrapper.tickPosition).toBe(tick);
+                expect(
+                    Math.abs(lookup.tickToTime(tick) - wrapper.timePosition * speed),
+                    `${speed} ${tick}`
+                ).toBeLessThan(1);
+                expect(
+                    Math.abs(lookup.tickToTime(tick) - lastArgs!.currentTime * speed),
+                    `${speed} ${tick}`
+                ).toBeLessThan(1);
+            }
+
+            wrapper.timePosition = lookup.tickToTime(5760) / speed;
+            expect(Math.abs(wrapper.tickPosition - 5760), `${speed}`).toBeLessThanOrEqual(1);
+            expect(Math.abs(lookup.tickToTime(7680) - wrapper.currentPosition.endTime * speed)).toBeLessThan(1);
+        }
     });
 
     describe('effect-note-durations', () => {

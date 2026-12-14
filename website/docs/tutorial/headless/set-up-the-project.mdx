@@ -1,0 +1,400 @@
+---
+title: Set up the project
+sidebar_position: 2
+description: Create a console project in Node.js, .NET or on the JVM, add the alphaTab package and the native alphaSkia library, download a song and run a first program that lists the formats alphaTab reads.
+keywords:
+  - alphaTab
+  - tutorial
+  - headless
+  - npm
+  - NuGet
+  - Gradle
+  - alphaSkia
+  - ScoreImporter
+---
+
+import { Platform, PlatformSwitch } from '@site/src/components/Platform';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<PlatformSwitch variant="runtime" />
+
+In this step you create the project of `score-tool`, add alphaTab to it and run a first program that proves alphaTab is ready.
+
+You learn:
+
+- which package of alphaTab runs without a UI on your runtime, and what it contains;
+- what alphaSkia is and why the project needs its native library;
+- that alphaTab reads files through importers, one per file format.
+
+## The packages
+
+alphaTab ships one package per runtime for programs without a UI. It contains the importers that read music files, the data model, the renderer that lays out and draws music sheets, and the exporters and the synthesizer you meet in [Where to go next](next-steps).
+
+Drawing images is the job of [alphaSkia](https://github.com/CoderLine/alphaSkia), a small library around Skia, the graphics engine of Chrome and Android. Skia is native code, so alphaSkia comes with one native library per operating system. The project adds it in this step, because the later steps need it for PNG images and, on .NET and the JVM, for measuring text in SVG images too.
+
+<Platform only="js">
+
+- `@coderline/alphatab` is the same package a web app uses. In Node.js you use the classes that need no browser.
+- `@coderline/alphaskia` is alphaSkia for Node.js. It brings the native libraries for Windows, Linux and macOS as dependencies, so one install works on every operating system.
+
+</Platform>
+
+<Platform only="net">
+
+- `AlphaTab` is the core package for .NET, without a UI control. It contains the Bravura music font as an embedded resource and depends on `AlphaSkia`, the .NET part of alphaSkia.
+- `AlphaSkia.Native.Linux`, `AlphaSkia.Native.Windows` or `AlphaSkia.Native.MacOs` is the native library for the operating system the program runs on. Add the one for your machine, in the version `AlphaTab` depends on (`{{alphaSkiaVersion}}`), and add further ones if the program also runs elsewhere.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- `net.alphatab:alphaTab-core` is alphaTab for any JVM 17 or newer, without the Android parts. It depends on `net.alphatab:alphaSkia`, the Java part of alphaSkia.
+- `net.alphatab:alphaSkia-linux`, `alphaSkia-windows` or `alphaSkia-macos` is the native library for the operating system the program runs on, in the version `alphaTab-core` depends on (`{{alphaSkiaVersion}}`). Add the one for your machine; the code in the later steps names it once.
+
+</Platform>
+
+## Create the project
+
+<Platform only="js">
+
+Create a folder, initialize a package that uses ES modules, and install alphaTab and alphaSkia:
+
+```bash
+mkdir score-tool
+cd score-tool
+npm init -y
+npm pkg set type=module
+npm install @coderline/alphatab @coderline/alphaskia@{{alphaSkiaVersion}}
+```
+
+`npm pkg set type=module` lets Node.js treat `.js` files as ES modules, so the code can use `import`.
+
+</Platform>
+
+<Platform only="net">
+
+Create a console project and add the packages. The example adds the native library for Linux; replace `Linux` with `Windows` or `MacOs` for your machine:
+
+```bash
+dotnet new console -o ScoreTool
+cd ScoreTool
+dotnet add package AlphaTab
+dotnet add package AlphaSkia.Native.Linux --version {{alphaSkiaVersion}}
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+Create a folder `score-tool` with the two Gradle files below and the folder `src/main/kotlin`. The `application` plugin adds the `run` task, which starts the program. The example uses the native library for Linux; replace `alphaSkia-linux` with `alphaSkia-windows` or `alphaSkia-macos` for your machine.
+
+<Tabs>
+<TabItem value="settings" label="settings.gradle.kts">
+
+```kotlin title="settings.gradle.kts"
+rootProject.name = "score-tool"
+```
+
+</TabItem>
+<TabItem value="build" label="build.gradle.kts">
+
+```kotlin title="build.gradle.kts"
+plugins {
+    kotlin("jvm") version "2.5.0"
+    application
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("net.alphatab:alphaTab-core:{{alphaTabVersion}}")
+    implementation("net.alphatab:alphaSkia-linux:{{alphaSkiaVersion}}")
+}
+
+application {
+    mainClass = "MainKt"
+    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
+}
+```
+
+</TabItem>
+</Tabs>
+
+- `alphaTab-core` is compiled with Kotlin 2.5, so the project uses the Kotlin plugin 2.5 or newer.
+- alphaSkia loads its native library with `System.load`. Since Java 24, the JVM prints a warning for this unless the program allows it with `--enable-native-access`. Older JVMs, back to Java 17, accept the option as well.
+
+Then create the Gradle wrapper, which pins the Gradle version of the project and is how you build and run it from now on:
+
+```bash
+gradle wrapper
+```
+
+</Platform>
+
+Download the song of the tutorial into the project folder. Your browser works as well: save [iron-waltz.gp](https://www.alphatab.net/files/iron-waltz.gp) next to the project files.
+
+```bash
+curl -L -O https://www.alphatab.net/files/iron-waltz.gp
+```
+
+## A first program
+
+The first program asks alphaTab which file formats it reads. alphaTab reads each format with an importer, a class that understands one format. `Environment.buildImporters()` returns a new instance of every importer alphaTab has; the next step hands a file to all of them through `ScoreLoader`. `Environment` is the class that holds what alphaTab knows about the runtime it runs on: its importers, render engines and fonts.
+
+<Platform only="js">
+
+Create `index.js`:
+
+```js title="index.js"
+import * as alphaTab from '@coderline/alphatab';
+
+const formats = alphaTab.Environment.buildImporters().map(importer => importer.name);
+console.log(`alphaTab reads: ${formats.join(', ')}`);
+```
+
+The package exports its classes in namespaces: `alphaTab.importer` holds the importers, `alphaTab.model` the data model, `alphaTab.rendering` the renderer. `Environment` and `Settings` sit at the top.
+
+</Platform>
+
+<Platform only="net">
+
+Replace the content of `Program.cs`:
+
+```csharp title="Program.cs"
+var formats = AlphaTab.Environment.BuildImporters().Select(importer => importer.Name);
+Console.WriteLine($"alphaTab reads: {string.Join(", ", formats)}");
+```
+
+The project uses top-level statements and the implicit `using` directives of the SDK. One of them imports `System`, which has an `Environment` class of its own, so the code names alphaTab's class as `AlphaTab.Environment`.
+
+</Platform>
+
+<Platform only="kotlin">
+
+Create `src/main/kotlin/Main.kt`:
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.Environment
+
+fun main() {
+    val formats = Environment.buildImporters().joinToString(", ") { it.name }
+    println("alphaTab reads: $formats")
+}
+```
+
+The Kotlin packages of alphaTab start with `alphaTab`: `alphaTab.importer` holds the importers, `alphaTab.model` the data model, `alphaTab.rendering` the renderer. `Environment` and `Settings` sit at the top.
+
+</Platform>
+
+## Run it
+
+<Platform only="js">
+
+```bash
+node index.js
+```
+
+</Platform>
+
+<Platform only="net">
+
+```bash
+dotnet run
+```
+
+</Platform>
+
+<Platform only="kotlin">
+
+```bash
+./gradlew -q run
+```
+
+The first run downloads Gradle, the Kotlin compiler and the packages, which takes a while. `-q` hides the progress output of Gradle, so you see only what the program prints.
+
+</Platform>
+
+The program prints the formats:
+
+```text
+alphaTab reads: Guitar Pro 3-5, Guitar Pro 6, Guitar Pro 7-8, MusicXML, Capella, TablEdit, AlphaTex
+```
+
+<details>
+<summary>If it does not work</summary>
+
+<Platform only="js">
+
+- `SyntaxError: Cannot use import statement outside a module`: `package.json` lacks `"type": "module"`. Run `npm pkg set type=module` in the project folder.
+- `Cannot find package '@coderline/alphatab'`: run `node` in the folder that contains `node_modules`, or run `npm install` again.
+
+</Platform>
+
+<Platform only="net">
+
+- `'Environment' is an ambiguous reference`: the code uses `Environment` without the namespace while a `using AlphaTab;` is present. Write `AlphaTab.Environment`.
+- `dotnet add package` fails with `NU1102` or `NU1103`: NuGet does not find the version. Check the version of the native package against the `AlphaSkia` dependency of `AlphaTab`, which `dotnet list package --include-transitive` shows.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- `gradle: command not found`: install Gradle once, or create the project in IntelliJ IDEA (New Project, Kotlin, build system Gradle) and add the dependencies and the `application` block to its `build.gradle.kts`.
+- `Could not find net.alphatab:alphaTab-core`: the `repositories` block needs `mavenCentral()`.
+- `Module was compiled with an incompatible version of Kotlin`: the Kotlin plugin in `plugins` is older than 2.5. Raise its version.
+
+</Platform>
+
+</details>
+
+<details>
+<summary>Complete files after this step</summary>
+
+<Platform only="js">
+
+<Tabs>
+<TabItem value="package" label="package.json">
+
+`npm init` writes more fields; these are the ones the project relies on. The versions are the ones npm installed for you.
+
+```json title="package.json"
+{
+  "name": "score-tool",
+  "type": "module",
+  "dependencies": {
+    "@coderline/alphaskia": "^{{alphaSkiaVersion}}",
+    "@coderline/alphatab": "^{{alphaTabVersion}}"
+  }
+}
+```
+
+</TabItem>
+<TabItem value="index" label="index.js">
+
+```js title="index.js"
+import * as alphaTab from '@coderline/alphatab';
+
+const formats = alphaTab.Environment.buildImporters().map(importer => importer.name);
+console.log(`alphaTab reads: ${formats.join(', ')}`);
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="net">
+
+<Tabs>
+<TabItem value="csproj" label="ScoreTool.csproj">
+
+The target framework is the one of your SDK.
+
+```xml title="ScoreTool.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AlphaSkia.Native.Linux" Version="{{alphaSkiaVersion}}" />
+    <PackageReference Include="AlphaTab" Version="{{alphaTabVersion}}" />
+  </ItemGroup>
+
+</Project>
+```
+
+</TabItem>
+<TabItem value="program" label="Program.cs">
+
+```csharp title="Program.cs"
+var formats = AlphaTab.Environment.BuildImporters().Select(importer => importer.Name);
+Console.WriteLine($"alphaTab reads: {string.Join(", ", formats)}");
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+<Platform only="kotlin">
+
+<Tabs>
+<TabItem value="settings" label="settings.gradle.kts">
+
+```kotlin title="settings.gradle.kts"
+rootProject.name = "score-tool"
+```
+
+</TabItem>
+<TabItem value="build" label="build.gradle.kts">
+
+```kotlin title="build.gradle.kts"
+plugins {
+    kotlin("jvm") version "2.5.0"
+    application
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("net.alphatab:alphaTab-core:{{alphaTabVersion}}")
+    implementation("net.alphatab:alphaSkia-linux:{{alphaSkiaVersion}}")
+}
+
+application {
+    mainClass = "MainKt"
+    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
+}
+```
+
+</TabItem>
+<TabItem value="main" label="src/main/kotlin/Main.kt">
+
+```kotlin title="src/main/kotlin/Main.kt"
+import alphaTab.Environment
+
+fun main() {
+    val formats = Environment.buildImporters().joinToString(", ") { it.name }
+    println("alphaTab reads: $formats")
+}
+```
+
+</TabItem>
+</Tabs>
+
+</Platform>
+
+</details>
+
+## Go further
+
+<Platform only="js">
+
+- [Installation (Web)](/docs/getting-started/installation-web) lists the files of the npm package and the bundler plugins, which a Node.js program does not need.
+
+</Platform>
+
+<Platform only="net">
+
+- [Render from a console app](/docs/getting-started/installation-net#render-from-a-console-app) lists the .NET packages and their dependencies.
+
+</Platform>
+
+<Platform only="kotlin">
+
+- [Render on the JVM](/docs/getting-started/installation-kotlin#render-on-the-jvm) lists the Maven packages, also for Maven and Groovy builds.
+
+</Platform>
+
+- [File formats](/docs/category/formats) describes what each importer reads.
+- [alphaSkia on GitHub](https://github.com/CoderLine/alphaSkia) has the supported operating systems and processor architectures.

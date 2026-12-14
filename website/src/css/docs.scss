@@ -21,12 +21,17 @@
 }
 
 // ─── Navbar ──────────────────────────────────────────────────────────
+// On :root, not .navbar: sticky elements below the navbar (doc sidebar, anchors, the platform
+// switch, the alphaTab UI's --at-host-offset) offset themselves by this height.
+:root {
+  --ifm-navbar-height: 56px;
+}
+
 .navbar {
   --ifm-navbar-background-color: var(--at-surface);
   --ifm-navbar-link-color: var(--at-ink-soft);
   --ifm-navbar-link-hover-color: var(--at-ink);
   --ifm-navbar-shadow: none;
-  --ifm-navbar-height: 56px;
   --ifm-navbar-padding-vertical: 0;
   --ifm-navbar-item-padding-horizontal: 10px;
 

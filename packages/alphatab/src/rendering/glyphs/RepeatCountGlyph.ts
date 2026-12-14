@@ -21,10 +21,10 @@ export class RepeatCountGlyph extends Glyph {
 
     public override doLayout(): void {
         this._text = `x${this._count}`;
-        this.renderer.scoreRenderer.canvas!.font = this.renderer.resources.elementFonts.get(
-            NotationElement.RepeatCount
-        )!;
-        const size = this.renderer.scoreRenderer.canvas!.measureText(this._text);
+        const scoreRenderer = this.renderer.scoreRenderer;
+        const canvas = scoreRenderer.canvas!;
+        canvas.font = this.renderer.resources.elementFonts.get(NotationElement.RepeatCount)!;
+        const size = scoreRenderer.textMeasures.measure(canvas, this._text);
         this.width = 0; // do not account width
         this.height = size.height;
         this.y -= size.height;

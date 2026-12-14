@@ -398,7 +398,7 @@ export class EffectBand extends Glyph {
         super.paint(cx, cy, canvas);
 
         const glyphs = this._glyphs;
-        for (let i: number = 0, j: number = glyphs.length; i < j; i++) {
+        for (let i = 0, j = glyphs.length; i < j; i++) {
             const g: EffectGlyph = glyphs[i];
             const previousColor = ElementStyleHelper.applyBeat(canvas, BeatSubElement.Effects, g.beat!, false);
             try {

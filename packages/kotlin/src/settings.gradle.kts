@@ -22,3 +22,6 @@ dependencyResolutionManagement {
 rootProject.name = "alphaTab"
 include(":core")
 include(":android")
+include(":soundfont")
+include(":compose")
+include(":sample")

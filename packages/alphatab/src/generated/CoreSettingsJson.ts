@@ -3,8 +3,8 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { FontFileFormat } from "@coderline/alphatab/CoreSettings";
-import { LogLevel } from "@coderline/alphatab/LogLevel";
+import { FontFileFormat } from '@coderline/alphatab/CoreSettings';
+import { LogLevel } from '@coderline/alphatab/LogLevel';
 /**
  * All main settings of alphaTab controlling rather general aspects of its behavior.
  * @json
@@ -62,7 +62,10 @@ export interface CoreSettingsJson {
      * @target web
      * @since 1.6.0
      */
-    smuflFontSources?: Map<FontFileFormat | keyof typeof FontFileFormat | Lowercase<keyof typeof FontFileFormat>, string>;
+    smuflFontSources?: Map<
+        FontFileFormat | keyof typeof FontFileFormat | Lowercase<keyof typeof FontFileFormat>,
+        string
+    >;
     /**
      * The full URL to the input file to be loaded.
      * @remarks
@@ -105,7 +108,7 @@ export interface CoreSettingsJson {
      * @target web
      * @since 0.9.6
      */
-    tracks?: number | number[] | "all" | null;
+    tracks?: number | number[] | 'all' | null;
     /**
      * Enables lazy loading of the rendered music sheet chunks.
      * @remarks

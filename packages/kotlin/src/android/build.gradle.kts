@@ -44,6 +44,9 @@ android {
             isMinifyEnabled = false
         }
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     compileOptions {
         sourceCompatibility = javaVersion
         targetCompatibility = javaVersion
@@ -52,24 +55,25 @@ android {
     sourceSets {
         getByName("main") {
             assets.srcDirs(
-                "../../../alphatab/font/bravura",
-                "../../../alphatab/font/sonivox"
+                "../../../alphatab/font/bravura"
             )
         }
     }
 
+    // Bravura.otf ships with its licence (Bravura-OFL.txt) and Bravura-FONTLOG.txt, which the font asks to be
+    // distributed along with it; the other formats, the metadata and the OFL FAQ stay out.
     androidResources {
-        ignoreAssetsPattern = arrayOf(
+        ignoreAssetsPattern = (arrayOf(
             "eot",
             "ttf",
             "svg",
             "woff",
             "woff2",
             "json",
-            "txt",
-            "md"
+            "md",
+            "sf2"
         //noinspection WrongGradleMethod
-        ).joinToString(":") { "!*.${it}" }
+        ).map { "!*.${it}" } + "!*-FAQ.txt").joinToString(":")
     }
 }
 
@@ -92,13 +96,24 @@ dependencies {
         }
     }
 
+    // the default SoundFont; apps playing with a SoundFont of their own exclude it
+    implementation(project(":soundfont"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.alphaskia)
     implementation(libs.alphaskia.android)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.viewmodel)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.espresso.core)
 }
 
@@ -113,5 +128,12 @@ mavenPublishing {
     )
     pom {
         name = "alphaTab"
+        licenses {
+            license {
+                name = "OFL-1.1"
+                url = "https://openfontlicense.org/open-font-license-official-text/"
+                comments = "Applies to the Bravura font, the asset Bravura.otf (licence text: the asset Bravura-OFL.txt)."
+            }
+        }
     }
 }

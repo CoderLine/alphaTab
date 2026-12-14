@@ -30,6 +30,8 @@ If a sentence tells the reader nothing they did not already know from the surrou
 
 Bold is for genuine emphasis on a single term or a warning. It is not decoration. If a paragraph has three bolded phrases, remove all three and re-read — the paragraph usually stands without them.
 
+Two uses of bold carry meaning: a UI element the reader has to find in a tool (**File > New Project**, the template **Empty Activity**), and a new term once, where it is defined, when it is not already a link or code. Bold is never a label: no bold lead-ins on list items, paragraphs or troubleshooting entries (`**Threads.**`, `**For**`, `**The view model.**`). Structure goes into headings, lists and sentences.
+
 The same applies to `code` spans. Use them for identifiers, filenames, and literal syntax. Do not wrap ordinary nouns in backticks to make them look technical.
 
 No filler headings. Every H2 and H3 introduces content the reader needs. Do not add an *Overview* that repeats the opening paragraph. Do not add a *Conclusion* that summarises what came above.
@@ -44,7 +46,22 @@ Every operational page opens with:
 
 Elaboration and edge cases come after those three. Concept content ("what alphaTab is") stays on the introduction page, not mixed into installation.
 
-Multi-platform documentation uses parallel pages, not tabs. Web, .NET, and Kotlin each get their own installation and configuration pages. Tabs are reserved for package managers (npm / pnpm / yarn) and other truly interchangeable choices.
+Installation and configuration use parallel pages: Web, .NET, and Kotlin each get their own. Tutorials, and feature pages that adopt it, use the site-wide platform switch instead. Put `<PlatformSwitch />` at the top of the page (`variant="runtime"` for Node.js / .NET / JVM content) and wrap platform-specific prose and code in `<Platform only="js">` (values `js`, `net`, `kotlin`, space-separated for several). Screenshots go into `<PlatformImage>`, and tabs that follow the same choice use `<Tabs groupId="platform">` with the values `js`, `net`, `kotlin`. The components come from `@site/src/components/Platform`. Headings are never inside a platform block: the table of contents lists every heading for every platform, so headings name the concept, not the platform. Other tabs are reserved for package managers (npm / pnpm / yarn) and other truly interchangeable choices.
+
+## Tutorial pages
+
+A tutorial step teaches alphaTab concepts; the UI code around them is the vehicle. Every step follows the same order:
+
+1. One sentence with the goal of the step, then a *You learn* list of the alphaTab concepts it teaches.
+2. Concept sections in platform-neutral prose: what alphaTab does and why. Link [How alphaTab works](/docs/how-alphatab-works) and the [glossary](/docs/glossary) on the first use of a term.
+3. Build sections with the code in `<Platform>` blocks.
+4. `## Run it` with a `<PlatformImage>` of the expected result.
+5. `<details><summary>If it does not work</summary>` with troubleshooting per platform.
+6. Optionally `<details><summary>Under the hood</summary>` for detail an experienced reader wants and a beginner can skip.
+7. `<details><summary>Complete files after this step</summary>` with every file of the step, per platform.
+8. `## Go further` with links to the feature pages of the concepts.
+
+Write for a developer who knows their platform's basics but has never used alphaTab and may not read music. Explain every alphaTab API on its first use: what it is and why the step uses it.
 
 ## Code samples
 

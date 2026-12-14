@@ -3,28 +3,52 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { MasterBar } from "@coderline/alphatab/model/MasterBar";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { KeySignature } from "@coderline/alphatab/model/KeySignature";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { KeySignatureType } from "@coderline/alphatab/model/KeySignatureType";
-import { BeamingRules } from "@coderline/alphatab/model/MasterBar";
-import { BeamingRulesSerializer } from "@coderline/alphatab/generated/model/BeamingRulesSerializer";
-import { TripletFeel } from "@coderline/alphatab/model/TripletFeel";
-import { Section } from "@coderline/alphatab/model/Section";
-import { SectionSerializer } from "@coderline/alphatab/generated/model/SectionSerializer";
-import { Automation } from "@coderline/alphatab/model/Automation";
-import { AutomationSerializer } from "@coderline/alphatab/generated/model/AutomationSerializer";
-import { Fermata } from "@coderline/alphatab/model/Fermata";
-import { FermataSerializer } from "@coderline/alphatab/generated/model/FermataSerializer";
-import { Direction } from "@coderline/alphatab/model/Direction";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { KeySignature } from '@coderline/alphatab/model/KeySignature';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
+import { BeamingRules } from '@coderline/alphatab/model/MasterBar';
+import { BeamingRulesSerializer } from '@coderline/alphatab/generated/model/BeamingRulesSerializer';
+import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
+import { Section } from '@coderline/alphatab/model/Section';
+import { SectionSerializer } from '@coderline/alphatab/generated/model/SectionSerializer';
+import { Automation } from '@coderline/alphatab/model/Automation';
+import { AutomationSerializer } from '@coderline/alphatab/generated/model/AutomationSerializer';
+import { Fermata } from '@coderline/alphatab/model/Fermata';
+import { FermataSerializer } from '@coderline/alphatab/generated/model/FermataSerializer';
+import { Direction } from '@coderline/alphatab/model/Direction';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class MasterBarSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["alternateendings", "custombarnumbertext", "custombarnumber", "keysignature", "keysignaturetype", "isdoublebar", "isrepeatstart", "repeatcount", "timesignaturenumerator", "timesignaturedenominator", "timesignaturecommon", "beamingrules", "isfreetime", "tripletfeel", "section", "tempoautomations", "syncpoints", "fermata", "start", "isanacrusis", "displayscale", "displaywidth", "directions"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'alternateendings',
+        'custombarnumbertext',
+        'custombarnumber',
+        'keysignature',
+        'keysignaturetype',
+        'isdoublebar',
+        'isrepeatstart',
+        'repeatcount',
+        'timesignaturenumerator',
+        'timesignaturedenominator',
+        'timesignaturecommon',
+        'beamingrules',
+        'isfreetime',
+        'tripletfeel',
+        'section',
+        'tempoautomations',
+        'syncpoints',
+        'fermata',
+        'start',
+        'isanacrusis',
+        'displayscale',
+        'displaywidth',
+        'directions'
+    ]);
     public static read(obj: MasterBar, reader: IObjectReader): void {
         reader.readRecord(MasterBarSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -64,8 +88,7 @@ export class MasterBarSerializer {
                 case 11:
                     if (r.isNullish()) {
                         obj.beamingRules = undefined;
-                    }
-                    else {
+                    } else {
                         obj.beamingRules = new BeamingRules();
                         BeamingRulesSerializer.read(obj.beamingRules, r);
                     }
@@ -79,8 +102,7 @@ export class MasterBarSerializer {
                 case 14:
                     if (r.isNullish()) {
                         obj.section = null;
-                    }
-                    else {
+                    } else {
                         obj.section = new Section();
                         SectionSerializer.read(obj.section, r);
                     }
@@ -107,7 +129,7 @@ export class MasterBarSerializer {
                     obj.displayWidth = r.readNumber();
                     return true;
                 case 22:
-                    for (const i of (r.readValue() as number[])) {
+                    for (const i of r.readValue() as number[]) {
                         obj.addDirection(JsonHelper.parseEnum<Direction>(i, Direction)!);
                     }
                     return true;

@@ -16,6 +16,11 @@ internal open class Console {
         println("[AlphaTab Info] $message")
     }
 
+    public open fun log(value: Any?, vararg details: Any?) {
+        val message = if (details.isNotEmpty()) "$value ${details.joinToString(" ")}" else "$value"
+        println("[AlphaTab Log] $message")
+    }
+
     public open fun error(format: String, vararg details: Any?) {
         val message = if (details.isNotEmpty()) "$format,${details.joinToString(",")}" else format
         println("[AlphaTab Error] $message")

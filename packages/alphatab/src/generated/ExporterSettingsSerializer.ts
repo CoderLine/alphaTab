@@ -3,17 +3,23 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { ExporterSettings } from "@coderline/alphatab/ExporterSettings";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { ExporterSettings } from '@coderline/alphatab/ExporterSettings';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class ExporterSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["indent", "comments"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'indent',
+        'comments',
+        'guitarproshowbackingtrackpanel'
+    ]);
     public static read(obj: ExporterSettings, reader: IObjectReader): void {
-        reader.readRecord(ExporterSettingsSerializer._fields, (id, k, rr) => ExporterSettingsSerializer._readField(obj, id, rr, false));
+        reader.readRecord(ExporterSettingsSerializer._fields, (id, k, rr) =>
+            ExporterSettingsSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: ExporterSettings, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = ExporterSettingsSerializer._fields.idOf(property);
@@ -27,11 +33,18 @@ export class ExporterSettingsSerializer {
             case 1:
                 obj.comments = r.readBoolean();
                 return true;
+            case 2:
+                obj.guitarProShowBackingTrackPanel = r.readBoolean();
+                return true;
         }
         return false;
     }
     public static readFlexible(obj: ExporterSettings, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? ExporterSettingsSerializer._readField(obj, id, rr, false) : ExporterSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? ExporterSettingsSerializer._readField(obj, id, rr, false)
+                : ExporterSettingsSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: ExporterSettings, property: string, r: IObjectReader): boolean {
         if (ExporterSettingsSerializer.readProperty(obj, property, r, true)) {
@@ -47,6 +60,7 @@ export class ExporterSettingsSerializer {
         w.startObject(ExporterSettingsSerializer._fields);
         w.numberField(0, obj.indent);
         w.booleanField(1, obj.comments);
+        w.booleanField(2, obj.guitarProShowBackingTrackPanel);
         w.endObject();
     }
 }

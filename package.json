@@ -30,10 +30,10 @@
 
         "build-csharp": "npm run generate-typescript && npm run build --workspace=packages/csharp",
         "test-csharp": "npm run test --workspace=packages/csharp",
-        "test-ci-csharp": "npm run test-ci --workspace=packages/csharp",
 
         "build-kotlin": "npm run generate-typescript && npm run build --workspace=packages/kotlin",
         "test-kotlin": "npm run test --workspace=packages/kotlin",
+        "build-test-kotlin": "npm run generate-typescript && npm run build-test --workspace=packages/kotlin",
 
         "build-vite": "npm run build --workspace=packages/vite",
         "test-vite": "npm run test --workspace=packages/vite",
@@ -48,16 +48,14 @@
         "build-website": "npm run build --workspace=website",
         "dev-website": "npm run start --workspace=website",
 
-        "nightly-check": "node ./scripts/nightly.mts --mode check",
-        "nightly-pack": "node ./scripts/nightly.mts --mode pack",
-        "nightly-publish": "node ./scripts/nightly.mts --mode publish",
+        "publish-packages": "node ./scripts/publish.mts",
 
-        "readme-hero": "node ./scripts/readme-hero/generate.mts"
-    },
-    "overrides": {
-        "dompurify": "^3.4.12"
+        "readme-hero": "node ./scripts/readme-hero/generate.mts",
+
+        "build-default-soundfont": "npm run build --workspace=packages/default-soundfont --"
     },
     "devDependencies": {
-        "opentype.js": "^2.0.0"
+        "opentype.js": "^2.0.0",
+        "typescript": "7.1.1-rc"
     }
 }

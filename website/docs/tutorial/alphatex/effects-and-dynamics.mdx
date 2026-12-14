@@ -1,0 +1,78 @@
+---
+title: Effects and dynamics
+sidebar_position: 7
+description: Add dynamics, staccato and accents to alphaTex notes, and hammer-ons, slides, bends and vibrato to guitar notes, with properties in curly braces.
+keywords:
+  - alphaTab
+  - alphaTex
+  - tutorial
+  - effects
+  - dynamics
+  - staccato
+  - hammer-on
+  - slide
+  - bend
+---
+
+import { AlphaTexLivePreview } from '@site/src/components/AlphaTexLivePreview';
+
+In this step you shape how the notes are played: loud or soft, short or accented, and with the techniques of a guitarist.
+
+You learn:
+
+- how properties in curly braces add effects to a note;
+- a small set of effects that covers most beginner music;
+- where to find the rest.
+
+## Properties
+
+An effect is a property written in curly braces right after a note: `C4 {st}`. Several properties go into one pair of braces, separated by spaces: `C4 {st ac}`. On a chord, put the braces after the closing parenthesis: `(C4 E4 G4) {dy f}`.
+
+## Effects for every instrument
+
+- `dy` sets the dynamic, how loud the music is: `{dy p}` is soft (piano), `{dy mf}` medium loud (mezzo forte), `{dy f}` loud (forte). The dynamic stays until the next `dy`, both on the music sheet and in playback.
+- `st` plays a note staccato: short and detached, drawn as a dot above or below the note.
+- `ac` accents a note: played stronger, drawn as a `>` sign.
+
+<AlphaTexLivePreview showCode={false} initialTex={`:4 C4 {dy p} E4 G4 E4 |
+:8 E4 {st} F4 {st} G4 {st} A4 {st} :4 G4 {dy f} C5 {ac}`} />
+
+## Effects for the guitar
+
+- `h` is a hammer-on or pull-off to the next note on the same string. alphaTab picks which from the frets: up is a hammer-on, down a pull-off.
+- `sl` slides to the next note on the same string.
+- `b` bends the string. Its argument lists the bend in quarter tones: `{b (0 4)}` bends up a whole step (four quarter tones).
+- `v` adds vibrato.
+
+<AlphaTexLivePreview showCode={false} initialTex={`:4 5.3 {h} 7.3 7.3 {sl} 9.3 |
+:2 7.2 {b (0 4)} 5.1 {v}`} />
+
+## Try it
+
+1. In the guitar example, make the first bar hammer on from fret 5 to fret 7 and pull off back to fret 5, then slide from fret 7 to fret 9.
+2. In the first example, play the last note of bar 2 both accented and staccato.
+
+<details>
+<summary>Solution</summary>
+
+A pull-off is the same `h` property; the lower fret after it makes it a pull-off. Bar 1 now has eighth notes for the hammer-on and the pull-off, so it still adds up to four counts:
+
+```plain title="Solution: guitar"
+:8 5.3 {h} 7.3 {h} :4 5.3 7.3 {sl} 9.3 |
+:2 7.2 {b (0 4)} 5.1 {v}
+```
+
+Both properties share one pair of braces:
+
+```plain title="Solution: dynamics"
+:4 C4 {dy p} E4 G4 E4 |
+:8 E4 {st} F4 {st} G4 {st} A4 {st} :4 G4 {dy f} C5 {ac st}
+```
+
+</details>
+
+## Go further
+
+- [Note properties](/docs/alphatex/note-properties): harmonics, palm mute, dead notes, trills, ornaments and every other note effect.
+- [Beat properties](/docs/alphatex/beat-properties): crescendo, fade-in, strokes, tuplets, lyrics and text above the music sheet.
+- [`b` bend](/docs/alphatex/note-properties#b): bend and release, pre-bends and exact bend points.

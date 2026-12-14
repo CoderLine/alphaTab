@@ -3,20 +3,20 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { ScoreStyle } from "@coderline/alphatab/model/Score";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { ScoreSubElement } from "@coderline/alphatab/model/Score";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { HeaderFooterStyle } from "@coderline/alphatab/model/Score";
-import { HeaderFooterStyleSerializer } from "@coderline/alphatab/generated/model/HeaderFooterStyleSerializer";
-import { Color } from "@coderline/alphatab/model/Color";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { ScoreStyle } from '@coderline/alphatab/model/Score';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { ScoreSubElement } from '@coderline/alphatab/model/Score';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { HeaderFooterStyle } from '@coderline/alphatab/model/Score';
+import { HeaderFooterStyleSerializer } from '@coderline/alphatab/generated/model/HeaderFooterStyleSerializer';
+import { Color } from '@coderline/alphatab/model/Color';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class ScoreStyleSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["headerandfooter", "colors"]);
+    private static readonly _fields: RecordFields = new RecordFields(['headerandfooter', 'colors']);
     public static read(obj: ScoreStyle, reader: IObjectReader): void {
         reader.readRecord(ScoreStyleSerializer._fields, (id, k, r) => {
             switch (id) {

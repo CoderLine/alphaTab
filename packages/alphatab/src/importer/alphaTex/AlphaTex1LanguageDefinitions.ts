@@ -183,6 +183,7 @@ export class AlphaTex1LanguageDefinitions {
         ['usesystemsignseparator', null],
         ['tuningdisplaymode', [[[[100, 107], 0, ['score', 'staff']]]]],
         ['lyricsplacement', [[[[100, 107], 0, ['below', 'above', 'hidden']]]]],
+        ['fullbarcenteringmode', [[[[100, 107], 0, ['none', 'rests', 'notesandrests']]]]],
         ['multibarrest', null],
         ['bracketextendmode', [[[[100, 107], 0, ['nobrackets', 'groupstaves', 'groupsimilarinstruments']]]]],
         ['singletracktracknamepolicy', [[[[100, 107], 0, ['hidden', 'firstsystem', 'allsystems']]]]],
@@ -542,6 +543,7 @@ export class AlphaTex1LanguageDefinitions {
         ['usesystemsignseparator', null],
         ['tuningdisplaymode', null],
         ['lyricsplacement', null],
+        ['fullbarcenteringmode', null],
         ['multibarrest', null],
         ['bracketextendmode', null],
         ['singletracktracknamepolicy', null],
@@ -615,7 +617,7 @@ export class AlphaTex1LanguageDefinitions {
             ]
         ],
         ['capo', null],
-        ['lyrics', null],
+        ['lyrics', [['voice', [[[[106], 0]]]]]],
         ['articulation', null],
         ['displaytranspose', null],
         ['transpose', null],
@@ -968,6 +970,7 @@ export class AlphaTex1LanguageDefinitions {
         ],
         ['pm', null],
         ['st', null],
+        ['sti', null],
         ['lr', null],
         ['x', null],
         ['t', null],
@@ -1062,6 +1065,11 @@ export class AlphaTex1LanguageDefinitions {
             ]
         ],
         ['slur', [[[[107], 0]], [[[100], 0]]]],
-        ['-', null]
+        ['-', null],
+        ['playbackvelocity', [[[[106], 0]]]],
+        ['playbackvelocitygain', [[[[106], 2]]]],
+        ['playbackstartoffset', [[[[106], 2]]]],
+        ['durationpercent', [[[[106], 2]]]],
+        ['playbackendoffset', [[[[106], 2]]]]
     ]);
 }

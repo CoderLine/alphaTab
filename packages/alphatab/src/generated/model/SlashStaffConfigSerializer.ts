@@ -3,20 +3,22 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { SlashStaffConfig } from "@coderline/alphatab/model/StaffConfigs";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { ElementDisplaySerializer } from "@coderline/alphatab/generated/model/ElementDisplaySerializer";
-import { BarNumberDisplay } from "@coderline/alphatab/model/RenderStylesheet";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { SlashStaffConfig } from '@coderline/alphatab/model/StaffConfigs';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { ElementDisplaySerializer } from '@coderline/alphatab/generated/model/ElementDisplaySerializer';
+import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class SlashStaffConfigSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["keysignature", "timesignature", "barnumber"]);
+    private static readonly _fields: RecordFields = new RecordFields(['keysignature', 'timesignature', 'barnumber']);
     public static read(obj: SlashStaffConfig, reader: IObjectReader): void {
-        reader.readRecord(SlashStaffConfigSerializer._fields, (id, k, rr) => SlashStaffConfigSerializer._readField(obj, id, rr, false));
+        reader.readRecord(SlashStaffConfigSerializer._fields, (id, k, rr) =>
+            SlashStaffConfigSerializer._readField(obj, id, rr, false)
+        );
     }
     public static readProperty(obj: SlashStaffConfig, property: string, r: IObjectReader, flexible: boolean): boolean {
         const id = SlashStaffConfigSerializer._fields.idOf(property);
@@ -27,8 +29,7 @@ export class SlashStaffConfigSerializer {
             case 0:
                 if (r.isNullish()) {
                     obj.keySignature = undefined;
-                }
-                else {
+                } else {
                     obj.keySignature = {};
                     ElementDisplaySerializer.read(obj.keySignature, r);
                 }
@@ -36,8 +37,7 @@ export class SlashStaffConfigSerializer {
             case 1:
                 if (r.isNullish()) {
                     obj.timeSignature = undefined;
-                }
-                else {
+                } else {
                     obj.timeSignature = {};
                     ElementDisplaySerializer.read(obj.timeSignature, r);
                 }
@@ -49,27 +49,32 @@ export class SlashStaffConfigSerializer {
         return false;
     }
     public static readFlexible(obj: SlashStaffConfig, r: IObjectReader): void {
-        r.readRecord(null, (id, k, rr) => id >= 0 ? SlashStaffConfigSerializer._readField(obj, id, rr, false) : SlashStaffConfigSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr));
+        r.readRecord(null, (id, k, rr) =>
+            id >= 0
+                ? SlashStaffConfigSerializer._readField(obj, id, rr, false)
+                : SlashStaffConfigSerializer.readFlexibleProperty(obj, k.toLowerCase(), rr)
+        );
     }
     public static readFlexibleProperty(obj: SlashStaffConfig, property: string, r: IObjectReader): boolean {
-        if (["keysignature", "timesignature"].indexOf(property) < 0 && SlashStaffConfigSerializer.readProperty(obj, property, r, true)) {
+        if (
+            ['keysignature', 'timesignature'].indexOf(property) < 0 &&
+            SlashStaffConfigSerializer.readProperty(obj, property, r, true)
+        ) {
             return true;
         }
-        if (["keysignature"].indexOf(property) >= 0) {
+        if (['keysignature'].indexOf(property) >= 0) {
             if (r.isNullish()) {
                 obj.keySignature = undefined;
-            }
-            else {
+            } else {
                 obj.keySignature = {};
                 ElementDisplaySerializer.readFlexible(obj.keySignature, r);
             }
             return true;
         }
-        if (["timesignature"].indexOf(property) >= 0) {
+        if (['timesignature'].indexOf(property) >= 0) {
             if (r.isNullish()) {
                 obj.timeSignature = undefined;
-            }
-            else {
+            } else {
                 obj.timeSignature = {};
                 ElementDisplaySerializer.readFlexible(obj.timeSignature, r);
             }

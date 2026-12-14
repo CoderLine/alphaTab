@@ -3,17 +3,16 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { MidiFile, MidiFileFormat } from '@coderline/alphatab/midi/MidiFile';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
-import { type IEventEmitterOfT, EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
+import type { IEventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import type { Track } from '@coderline/alphatab/model/Track';
+import { BrowserPlatformFacade } from '@coderline/alphatab/platform/javascript/BrowserPlatformFacade';
 import { BrowserUiFacade } from '@coderline/alphatab/platform/javascript/BrowserUiFacade';
-import { ProgressEventArgs } from '@coderline/alphatab/ProgressEventArgs';
+import type { ProgressEventArgs } from '@coderline/alphatab/ProgressEventArgs';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
 import type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
-import { Logger } from '@coderline/alphatab/Logger';
-import { FileLoadError } from '@coderline/alphatab/FileLoadError';
 
 /**
  * @target web
@@ -33,14 +32,14 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      */
     public constructor(element: HTMLElement, options: SettingsJson | Settings) {
         super(new BrowserUiFacade(element), options);
+        this.soundFontLoad = (this.platform as BrowserPlatformFacade).soundFontLoad;
     }
 
     /**
      * @inheritdoc
      */
     public override tex(tex: string, tracks?: number[] | 'all'): void {
-        const browser: BrowserUiFacade = this.uiFacade as BrowserUiFacade;
-        super.tex(tex, browser.parseTracks(tracks));
+        super.tex(tex, BrowserPlatformFacade.parseTracks(tracks));
     }
 
     /**
@@ -203,7 +202,7 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * @inheritdoc
      */
     public override changeTrackMute(tracks: Track[], mute: boolean): void {
-        const trackList: Track[] = this._trackIndexesToTracks((this.uiFacade as BrowserUiFacade).parseTracks(tracks));
+        const trackList: Track[] = this._trackIndexesToTracks(BrowserPlatformFacade.parseTracks(tracks));
         super.changeTrackMute(trackList, mute);
     }
 
@@ -211,7 +210,7 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * @inheritdoc
      */
     public override changeTrackSolo(tracks: Track[], solo: boolean): void {
-        const trackList: Track[] = this._trackIndexesToTracks((this.uiFacade as BrowserUiFacade).parseTracks(tracks));
+        const trackList: Track[] = this._trackIndexesToTracks(BrowserPlatformFacade.parseTracks(tracks));
         super.changeTrackSolo(trackList, solo);
     }
 
@@ -219,7 +218,7 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * @inheritdoc
      */
     public override changeTrackVolume(tracks: Track[], volume: number): void {
-        const trackList: Track[] = this._trackIndexesToTracks((this.uiFacade as BrowserUiFacade).parseTracks(tracks));
+        const trackList: Track[] = this._trackIndexesToTracks(BrowserPlatformFacade.parseTracks(tracks));
         super.changeTrackVolume(trackList, volume);
     }
 
@@ -260,41 +259,19 @@ export class AlphaTabApi extends AlphaTabApiBase<SettingsJson | Settings> {
      * });
      * ```
      */
-    public readonly soundFontLoad: IEventEmitterOfT<ProgressEventArgs> = new EventEmitterOfT<ProgressEventArgs>();
+    public readonly soundFontLoad: IEventEmitterOfT<ProgressEventArgs>;
 
     /**
      * Triggers a load of the soundfont from the given URL.
      * @param url The URL from which to load the soundfont
      * @param append Whether to fully replace or append the data from the given soundfont.
+     * @remarks
+     * Loading the deprecated `sonivox.sf2` or `sonivox.sf3` logs a warning once per URL; use `default.sf3`
+     * from the same folder of the package instead.
      * @category Methods - Player
      * @since 0.9.4
      */
     public loadSoundFontFromUrl(url: string, append: boolean): void {
-        const player = this.player;
-        if (!player) {
-            return;
-        }
-
-        Logger.debug('AlphaSynth', `Start loading Soundfont from url ${url}`);
-        const request: XMLHttpRequest = new XMLHttpRequest();
-        request.open('GET', url, true, null, null);
-        request.responseType = 'arraybuffer';
-        request.onload = _ => {
-            const buffer: Uint8Array = new Uint8Array(request.response);
-            this.loadSoundFont(buffer, append);
-        };
-        request.onerror = e => {
-            Logger.error('AlphaSynth', `Loading failed: ${(e as any).message}`);
-            (player.soundFontLoadFailed as EventEmitterOfT<Error>).trigger(
-                new FileLoadError((e as any).message, request)
-            );
-        };
-        request.onprogress = e => {
-            Logger.trace('AlphaSynth', `Soundfont downloading: ${e.loaded}/${e.total} bytes`);
-            const args = new ProgressEventArgs(e.loaded, e.total);
-            (this.soundFontLoad as EventEmitterOfT<ProgressEventArgs>).trigger(args);
-            this.uiFacade.triggerEvent(this.container, 'soundFontLoad', args);
-        };
-        request.send();
+        (this.platform as BrowserPlatformFacade).loadSoundFontFromUrl(url, append);
     }
 }

@@ -52,7 +52,7 @@ class JumpDirectionGlyph extends Glyph {
     public override doLayout(): void {
         const c = this.renderer.scoreRenderer.canvas!;
         c.font = this.renderer.resources.elementFonts.get(NotationElement.EffectDirections)!;
-        const m = c.measureText(this._text);
+        const m = this.renderer.scoreRenderer.textMeasures.measure(c, this._text);
         this.height = m.height;
         this.width = m.width;
     }

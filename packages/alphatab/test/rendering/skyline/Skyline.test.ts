@@ -267,14 +267,14 @@ describe('Skyline — unionShifted', () => {
             fromCb.push({ s: xStart, e: xEnd, h: height });
         });
         const fromIdx: SkylineSegmentExpect[] = [];
-        for (let i: number = 0; i < sky.segmentCount; i = i + 1) {
+        for (let i = 0; i < sky.segmentCount; i = i + 1) {
             fromIdx.push({ s: sky.segmentXStart(i), e: sky.segmentXEnd(i), h: sky.segmentHeight(i) });
         }
         // Per-element scalar comparison (named-record arrays lack structural
         // equality in the C# transpilation target — see SYNTAX.md notes on
         // @record class identity).
         expect(fromIdx.length).toBe(fromCb.length);
-        for (let i: number = 0; i < fromIdx.length; i = i + 1) {
+        for (let i = 0; i < fromIdx.length; i = i + 1) {
             expect(fromIdx[i].s).toBe(fromCb[i].s);
             expect(fromIdx[i].e).toBe(fromCb[i].e);
             expect(fromIdx[i].h).toBe(fromCb[i].h);
@@ -307,11 +307,11 @@ describe('Skyline — reset', () => {
 describe('Skyline — storage', () => {
     it('grows beyond its initial capacity', () => {
         const sky: Skyline = SkylineFixtures.newSkyline(0, 1000);
-        for (let i: number = 0; i < 50; i++) {
+        for (let i = 0; i < 50; i++) {
             sky.insert(i * 10 + 2, i * 10 + 7, i + 1, 0);
         }
         expect(sky.segmentCount).toBe(101);
-        for (let i: number = 0; i < 50; i++) {
+        for (let i = 0; i < 50; i++) {
             expect(sky.placeAbove(i * 10 + 3, i * 10 + 6, 1, 0)).toBe(i + 1);
             expect(sky.placeAbove(i * 10 + 7, i * 10 + 12, 1, 0)).toBe(0);
         }
@@ -322,14 +322,14 @@ describe('Skyline — storage', () => {
         const a: Skyline = new Skyline(0, 1000, scratch);
         const b: Skyline = new Skyline(0, 1000, scratch);
         const src: Skyline = new Skyline(0, 1000, scratch);
-        for (let i: number = 0; i < 20; i++) {
+        for (let i = 0; i < 20; i++) {
             src.insert(i * 10, i * 10 + 5, i + 1, 0);
         }
         a.unionShifted(src, 0);
         b.unionShifted3(src, 300, src, 600, src, 900);
         a.unionShifted(src, 500);
 
-        for (let i: number = 0; i < 20; i++) {
+        for (let i = 0; i < 20; i++) {
             expect(a.placeAbove(i * 10 + 1, i * 10 + 4, 1, 0)).toBe(i + 1);
             expect(a.placeAbove(i * 10 + 501, i * 10 + 504, 1, 0)).toBe(i + 1);
             expect(b.placeAbove(i * 10 + 301, i * 10 + 304, 1, 0)).toBe(i + 1);

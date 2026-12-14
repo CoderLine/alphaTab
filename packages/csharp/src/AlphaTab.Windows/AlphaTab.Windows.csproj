@@ -12,22 +12,29 @@
         <UseWindowsForms>true</UseWindowsForms>
         <NoWarn>$(NoWarn);NU5105;618</NoWarn>
         <Nullable>enable</Nullable>
-        <LangVersion>8</LangVersion>
+        <Features>nullablePublicOnly</Features>
+        <LangVersion>10</LangVersion>
         <EnableWindowsTargeting>true</EnableWindowsTargeting>
     </PropertyGroup>
 
     <ItemGroup>
       <ProjectReference Include="..\AlphaTab\AlphaTab.csproj" />
+      <!-- the package dependency that embeds the default SoundFont into apps; its assembly is empty -->
+      <ProjectReference Include="..\AlphaTab.SoundFont\AlphaTab.SoundFont.csproj" Private="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Include="..\Shared\Audio\NAudioSynthAudioProvider.cs" Link="AlphaSynth\Platform\NAudioSynthAudioProvider.cs" />
+      <Compile Include="..\Shared\Audio\BackingTrackReaders.cs" Link="AlphaSynth\Platform\BackingTrackReaders.cs" />
     </ItemGroup>
 
     <ItemGroup>
 		    <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\"/>
-        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf2" Link="default.sf2" />
     </ItemGroup>
 
     <ItemGroup>
       <PackageReference Include="NAudio" Version="2.4.0" />
-      <PackageReference Include="AlphaSkia.Native.Windows" Version="4.0.157" />
+      <PackageReference Include="AlphaSkia.Native.Windows" Version="4.1.157" />
     </ItemGroup>
 
 </Project>

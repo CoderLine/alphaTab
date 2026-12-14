@@ -3,10 +3,10 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { EngravingSettingsJson } from "@coderline/alphatab/generated/EngravingSettingsJson";
-import { FontJson } from "@coderline/alphatab/model/Font";
-import { NotationElement } from "@coderline/alphatab/NotationSettings";
-import { ColorJson } from "@coderline/alphatab/model/Color";
+import { EngravingSettingsJson } from '@coderline/alphatab/generated/EngravingSettingsJson';
+import { FontJson } from '@coderline/alphatab/model/Font';
+import { NotationElement } from '@coderline/alphatab/NotationSettings';
+import { ColorJson } from '@coderline/alphatab/model/Color';
 /**
  * This public class contains central definitions for controlling the visual appearance.
  * @json
@@ -138,7 +138,10 @@ export interface RenderingResourcesJson {
      * Removing fonts from this map can lead to unexpected side effects and errors. Only update it with new values.
      * @json_immutable
      */
-    elementFonts?: Map<NotationElement | keyof typeof NotationElement | Lowercase<keyof typeof NotationElement>, FontJson>;
+    elementFonts?: Map<
+        NotationElement | keyof typeof NotationElement | Lowercase<keyof typeof NotationElement>,
+        FontJson
+    >;
     /**
      * The font to use for displaying the numbered music notation in the music sheet.
      * @defaultValue `14px Arial, sans-serif`

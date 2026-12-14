@@ -97,7 +97,7 @@ export class GhostNoteContainerGlyph extends Glyph {
         let previousGlyph: GhostParenthesisGlyph | null = null;
         const sizePerLine: number = sr.getScoreHeight(1);
 
-        for (let i: number = 0, j: number = this._infos.length; i < j; i++) {
+        for (let i = 0, j = this._infos.length; i < j; i++) {
             let g: GhostParenthesisGlyph;
             if (!this._infos[i].isGhost) {
                 previousGlyph = null;

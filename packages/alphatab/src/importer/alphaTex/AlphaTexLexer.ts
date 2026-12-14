@@ -27,6 +27,7 @@ import {
     AlphaTexDiagnosticsSeverity
 } from '@coderline/alphatab/importer/alphaTex/AlphaTexShared';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 
 /**
  * @public
@@ -48,12 +49,13 @@ export class AlphaTexLexer {
     private _trailingCommentNode: AlphaTexAstNode | undefined;
 
     private _previousToken: AlphaTexAstNode | undefined;
+    private readonly _text: StringBuilder = new StringBuilder();
     private _peekedToken: AlphaTexAstNode | undefined;
 
     public readonly lexerDiagnostics = new AlphaTexDiagnosticBag();
 
     public constructor(input: string) {
-        this._codepoints = [...IOHelper.iterateCodepoints(input)];
+        this._codepoints = IOHelper.toCodepoints(input);
         this._offset = 0;
         this._line = 1;
         this._col = 1;
@@ -306,7 +308,8 @@ export class AlphaTexLexer {
     private _string() {
         const startChar: number = this._codepoint;
         this._codepoint = this._nextCodepoint();
-        let s: string = '';
+        const text = this._text;
+        text.clear();
 
         let previousCodepoint: number = -1;
 
@@ -378,17 +381,17 @@ export class AlphaTexLexer {
             // https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-ecmascript-language-types-string-type
             if (IOHelper.isLeadingSurrogate(previousCodepoint) && IOHelper.isTrailingSurrogate(codepoint)) {
                 codepoint = (previousCodepoint - 0xd800) * 0x400 + (codepoint - 0xdc00) + 0x10000;
-                s += String.fromCodePoint(codepoint);
+                text.append(String.fromCodePoint(codepoint));
             } else if (IOHelper.isLeadingSurrogate(codepoint)) {
                 // only remember for next character to form a surrogate pair
             } else {
                 // standalone leading surrogate from previous char
                 if (IOHelper.isLeadingSurrogate(previousCodepoint)) {
-                    s += String.fromCodePoint(previousCodepoint);
+                    text.append(String.fromCodePoint(previousCodepoint));
                 }
 
                 if (codepoint > 0) {
-                    s += String.fromCodePoint(codepoint);
+                    text.append(String.fromCodePoint(codepoint));
                 }
             }
 
@@ -409,7 +412,7 @@ export class AlphaTexLexer {
 
         const stringToken: AlphaTexStringLiteral = {
             nodeType: AlphaTexNodeType.String,
-            text: s,
+            text: text.toString(),
             leadingComments: this._leadingComments,
             start: this._tokenStart,
             end: this._currentLexerLocation()
@@ -429,6 +432,8 @@ export class AlphaTexLexer {
             text: '',
             multiLine: true
         };
+        const text = this._text;
+        text.clear();
 
         while (this._codepoint !== AlphaTexLexer._eof) {
             if (this._codepoint === 0x2a /* * */) {
@@ -437,19 +442,20 @@ export class AlphaTexLexer {
                     this._codepoint = this._nextCodepoint();
                     break;
                 } else {
-                    comment.text += `*${String.fromCodePoint(this._codepoint)}`;
+                    text.append(`*${String.fromCodePoint(this._codepoint)}`);
                     comment.end!.line = this._line;
                     comment.end!.col = this._col;
                     comment.end!.offset = this._offset;
                 }
             } else {
                 this._codepoint = this._nextCodepoint();
-                comment.text += String.fromCodePoint(this._codepoint);
+                text.append(String.fromCodePoint(this._codepoint));
                 comment.end!.line = this._line;
                 comment.end!.col = this._col;
                 comment.end!.offset = this._offset;
             }
         }
+        comment.text = text.toString();
 
         if (trailingCommentNode) {
             trailingCommentNode.trailingComments ??= [];
@@ -540,11 +546,13 @@ export class AlphaTexLexer {
             text: '',
             multiLine: false
         };
+        const text = this._text;
+        text.clear();
         let codepoint = this._codepoint;
         while (codepoint !== AlphaTexLexer._eof) {
             codepoint = this._nextCodepoint();
             if (codepoint !== 0x0a /* \n */ && codepoint !== AlphaTexLexer._eof) {
-                comment.text += String.fromCodePoint(codepoint);
+                text.append(String.fromCodePoint(codepoint));
                 comment.end!.line = this._line;
                 comment.end!.col = this._col;
                 comment.end!.offset = this._offset;
@@ -552,6 +560,8 @@ export class AlphaTexLexer {
                 break;
             }
         }
+        comment.text = text.toString();
+
         if (trailingCommentNode) {
             trailingCommentNode.trailingComments ??= [];
             trailingCommentNode.trailingComments.push(comment);

@@ -81,8 +81,11 @@ export class TuningGlyph extends GlyphGroup {
         const circleHeight = this.renderer.smuflMetrics.glyphHeights.get(MusicFontSymbol.GuitarString0)! * circleScale;
 
         const font = res.elementFonts.get(NotationElement.GuitarTuning)!;
-        this.renderer.scoreRenderer.canvas!.font = font;
-        let nameWidth = this.renderer.scoreRenderer.canvas!.measureText(' = Gb').width;
+        const scoreRenderer = this.renderer.scoreRenderer;
+        const canvas = scoreRenderer.canvas!;
+        const measures = scoreRenderer.textMeasures;
+        canvas.font = font;
+        let nameWidth = measures.measure(canvas, ' = Gb').width;
 
         // strings are only listed for non-standard tunings
         let names: TextGlyph[] | null = null;
@@ -107,8 +110,8 @@ export class TuningGlyph extends GlyphGroup {
         const stringColumnWidth = (circleHeight + nameWidth) * res.engravingSettings.tuningGlyphStringColumnScale;
 
         this.width = Math.max(
-            this.renderer.scoreRenderer.canvas!.measureText(this._trackLabel).width,
-            Math.max(this.renderer.scoreRenderer.canvas!.measureText(tuning.name).width, 2 * stringColumnWidth)
+            measures.measure(canvas, this._trackLabel).width,
+            Math.max(measures.measure(canvas, tuning.name).width, 2 * stringColumnWidth)
         );
 
         if (names !== null) {
@@ -117,7 +120,7 @@ export class TuningGlyph extends GlyphGroup {
             let currentX: number = 0;
             const topY = this.height + this.renderer.smuflMetrics.tuningGlyphStringRowPadding;
             let currentY: number = topY;
-            for (let i: number = 0, j: number = tuning.tunings.length; i < j; i++) {
+            for (let i = 0, j = tuning.tunings.length; i < j; i++) {
                 const symbol = ((MusicFontSymbol.GuitarString0 as number) + (i + 1)) as MusicFontSymbol;
                 this.addGlyph(new MusicFontGlyph(currentX, currentY + circleHeight, circleScale, symbol));
 

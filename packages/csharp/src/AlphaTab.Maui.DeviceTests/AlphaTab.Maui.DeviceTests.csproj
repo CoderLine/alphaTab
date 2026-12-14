@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- An app hosting the MSTest tests of the Android head in-process, through Microsoft.Testing.Platform:
+         TestInstrumentation runs them on the device
+         (adb shell am instrument -w net.alphatab.maui.devicetests/net.alphatab.maui.devicetests.TestInstrumentation),
+         results in logcat. -->
+    <PropertyGroup>
+        <TargetFramework>net11.0-android</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <UseMaui>true</UseMaui>
+        <SingleProject>true</SingleProject>
+        <RootNamespace>AlphaTab.Maui.DeviceTests</RootNamespace>
+        <ApplicationTitle>alphaTab MAUI device tests</ApplicationTitle>
+        <ApplicationId>net.alphatab.maui.devicetests</ApplicationId>
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+        <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>false</IsTestProject>
+        <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+        <GenerateProgramFile>false</GenerateProgramFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
+        <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\AlphaTab.Maui\AlphaTab.Maui.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" />
+        <MauiAsset Include="..\..\..\alphatab\test-data\guitarpro5\canon.gp5" LogicalName="canon.gp5" />
+        <MauiAsset Include="..\..\..\alphasynth\test-data\core\sonivox.sf2" LogicalName="sonivox.sf2" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- the tests are found by reflection -->
+        <TrimmerRootAssembly Include="AlphaTab.Maui.DeviceTests" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="..\Shared\Testing\*.cs" LinkBase="Testing" />
+    </ItemGroup>
+
+    <!-- the build file of the AlphaTab.SoundFont package, embedding the SoundFont from the repository -->
+    <PropertyGroup>
+        <_AlphaTabDefaultSoundFontFile>$(MSBuildThisFileDirectory)..\..\..\alphatab\font\generaluser\default.sf3</_AlphaTabDefaultSoundFontFile>
+    </PropertyGroup>
+    <Import Project="..\AlphaTab.SoundFont\buildTransitive\AlphaTab.SoundFont.targets" />
+</Project>

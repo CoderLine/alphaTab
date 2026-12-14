@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { Logger } from '@coderline/alphatab/Logger';
 import { MidiPlaybackController } from '@coderline/alphatab/midi/MidiPlaybackController';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
+import { describe, expect, it } from 'vitest';
+
 describe('MidiPlaybackControllerTest', () => {
     function testRepeat(score: Score, expectedIndexes: number[], maxBars: number): void {
         const controller: MidiPlaybackController = new MidiPlaybackController(score);

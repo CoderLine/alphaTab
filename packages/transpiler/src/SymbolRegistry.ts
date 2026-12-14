@@ -1,5 +1,6 @@
-import ts from 'typescript';
 import * as cs from './ir/Ir';
+import type TypeQueries from './TypeQueries';
+import * as ts from './typescript';
 
 type SymbolKey = string;
 
@@ -26,7 +27,7 @@ type SymbolKey = string;
  * (`context.globals`).
  */
 export default class SymbolRegistry {
-    private readonly _typeChecker: ts.TypeChecker;
+    private readonly _types: TypeQueries;
     private readonly _onRegisterFailure: (node: cs.NamedElement & cs.Node) => void;
     private readonly symbolLookup: Map<SymbolKey, cs.NamedElement & cs.Node> = new Map();
     private readonly virtualSymbols: Map<SymbolKey, boolean> = new Map();
@@ -38,8 +39,8 @@ export default class SymbolRegistry {
      * pipeline so the registry stays free of any back-reference to the
      * surrounding context (the anti-pattern Backlog-3 fought to remove).
      */
-    public constructor(typeChecker: ts.TypeChecker, onRegisterFailure: (node: cs.NamedElement & cs.Node) => void) {
-        this._typeChecker = typeChecker;
+    public constructor(types: TypeQueries, onRegisterFailure: (node: cs.NamedElement & cs.Node) => void) {
+        this._types = types;
         this._onRegisterFailure = onRegisterFailure;
     }
 
@@ -56,14 +57,13 @@ export default class SymbolRegistry {
         }
 
         if (symbol.flags & ts.SymbolFlags.Alias) {
-            symbol = this._typeChecker.getAliasedSymbol(symbol);
+            symbol = this._types.getAliasedSymbol(symbol);
         }
 
-        const declaration = symbol.valueDeclaration
-            ? symbol.valueDeclaration
-            : symbol.declarations && symbol.declarations.length > 0
-              ? symbol.declarations[0]
-              : undefined;
+        const declarations = this._types.getDeclarations(symbol);
+        const declaration =
+            this._types.getValueDeclaration(symbol) ??
+            (declarations && declarations.length > 0 ? declarations[0] : undefined);
 
         let name = symbol.name;
         if (name.startsWith('__')) {
@@ -83,11 +83,11 @@ export default class SymbolRegistry {
      * `tsSymbol` to a freshly-built IR node.
      */
     public getSymbolForDeclaration(node: ts.Node): ts.Symbol | undefined {
-        let symbol = this._typeChecker.getSymbolAtLocation(node);
+        let symbol = this._types.getSymbolAtLocation(node);
         if (!symbol) {
             const name = (node as any).name;
             if (name) {
-                symbol = this._typeChecker.getSymbolAtLocation(name);
+                symbol = this._types.getSymbolAtLocation(name);
             }
         }
         return symbol;
@@ -150,7 +150,7 @@ export default class SymbolRegistry {
         this.virtualSymbols.set(this.keyOf(member), true);
         for (const s of overridden) {
             const overriddenMember =
-                this._typeChecker.getSymbolAtLocation(s) ?? this._typeChecker.getSymbolAtLocation(s.name!);
+                this._types.getSymbolAtLocation(s) ?? this._types.getSymbolAtLocation((s as ts.NamedDeclaration).name!);
             this.virtualSymbols.set(this.keyOf(overriddenMember), true);
         }
     }

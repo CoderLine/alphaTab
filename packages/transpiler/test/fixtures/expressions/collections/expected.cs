@@ -49,4 +49,23 @@ namespace AlphaTab
         
     }
     
+    /// <summary>
+    /// `new Array(n)` creates n elements.
+    /// </summary>
+    public class SizedArrays
+    {
+        public System.Collections.Generic.IList<double> Filled(double n)
+        {
+            return new AlphaTab.Collections.List<double>((int)(n)).Fill(1);
+        }
+        
+        
+        public System.Collections.Generic.IList<double> LiteralSize()
+        {
+            return new AlphaTab.Collections.List<double>(31).Fill(40);
+        }
+        
+        
+    }
+    
 }

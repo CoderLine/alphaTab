@@ -12,7 +12,7 @@ keywords:
   - Guitar Pro
 ---
 
-alphaTab is an SDK for rendering and playing interactive music notation. Use it in JavaScript for the browser and Node.js, in .NET for desktop or server, or in Kotlin on the JVM and Android. Feed it a Guitar Pro, MusicXML, CapXML, or alphaTex file, wire it into your UI, and you get engraved sheet music that resizes, scrolls, and plays back.
+alphaTab is an SDK for rendering and playing interactive music notation. Use it in JavaScript for the browser and Node.js, in .NET for desktop, mobile or server, or in Kotlin on the JVM and Android. Feed it a Guitar Pro, MusicXML, CapXML, TablEdit, or alphaTex file, wire it into your UI, and you get engraved sheet music that resizes, scrolls, and plays back.
 
 ## An SDK, not a widget
 
@@ -37,6 +37,7 @@ Parsers that fill the data model from a file. Currently supported:
 - Guitar Pro 7 and 8 (`.gp`) — ZIP archive containing XML
 - [MusicXML](https://www.musicxml.com/) (`.xml`) — open XML standard
 - [CapXML](https://www.capella.de/CapXML/) (`.cap`) — open XML standard from Capella Software
+- [TablEdit](https://tabledit.com/) (`.tef`) — the file format of the TablEdit tablature editor, version 3 and later
 - [alphaTex](/docs/alphatex/introduction) — a text format for writing music notation by hand
 
 ### Render engine
@@ -45,7 +46,7 @@ The render engine takes the data model and produces engraved music notation foll
 
 ### Audio engine
 
-The audio engine converts the data model to MIDI, then plays the MIDI through an embedded synthesizer based on [TinySoundFont](https://github.com/schellingb/TinySoundFont) and a SoundFont2 file. You get playback, a visual cursor tracking the current beat, and hooks to build your own transport UI.
+The audio engine converts the data model to MIDI, then plays the MIDI through its embedded synthesizer, alphaSynth, and a SoundFont 2 or SoundFont 3 file. You get playback, a visual cursor tracking the current beat, and hooks to build your own transport UI.
 
 ## Where it runs
 
@@ -59,19 +60,22 @@ Under the hood it uses [Web Workers](https://developer.mozilla.org/en-US/docs/We
 
 ### .NET {#dotnet}
 
-Two NuGet packages, depending on where you need it:
+Four NuGet packages, depending on where you need it:
 
-- [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) targets .NET Standard 2.0 for console, server, and headless use.
-- [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) targets .NET 8.0 and adds WPF and WinForms controls.
+- [`AlphaTab`](https://www.nuget.org/packages/AlphaTab/) targets .NET Standard 2.0, .NET 8 and .NET 10 for console, server, and headless use.
+- [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) is the [Avalonia control](/docs/features/extend/avalonia-control) for desktop apps on Windows, Linux and macOS.
+- [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) is the [.NET MAUI control](/docs/features/extend/maui-control) for Android.
+- [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) contains the [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls).
 
 The .NET build has a small number of third-party dependencies for drawing (through alphaSkia) and audio (NAudio).
 
 ### Kotlin (JVM and Android) {#android}
 
-Two packages on Maven Central, depending on where you need it:
+Three packages on Maven Central, depending on where you need it:
 
 - [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer for servers, command-line tools, and headless use.
-- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library with an `AlphaTabView` for classic Android layouts. A Jetpack Compose control is not included yet — [vote on the roadmap issue](https://github.com/CoderLine/alphaTab/issues/1475) or [wrap the classic view](https://developer.android.com/develop/ui/compose/libraries) inside a Compose tree.
+- [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the [Jetpack Compose control](/docs/features/extend/compose-android) for Android apps.
+- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library with the [`AlphaTabView`](/docs/features/extend/alphatabview-android) for classic Android layouts. The Compose control is built on it.
 
 ## Next steps
 

@@ -3,32 +3,76 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Note } from "@coderline/alphatab/model/Note";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { AccentuationType } from "@coderline/alphatab/model/AccentuationType";
-import { JsonHelper } from "@coderline/alphatab/io/JsonHelper";
-import { BendType } from "@coderline/alphatab/model/BendType";
-import { BendStyle } from "@coderline/alphatab/model/BendStyle";
-import { BendPoint } from "@coderline/alphatab/model/BendPoint";
-import { BendPointSerializer } from "@coderline/alphatab/generated/model/BendPointSerializer";
-import { HarmonicType } from "@coderline/alphatab/model/HarmonicType";
-import { SlideInType } from "@coderline/alphatab/model/SlideInType";
-import { SlideOutType } from "@coderline/alphatab/model/SlideOutType";
-import { VibratoType } from "@coderline/alphatab/model/VibratoType";
-import { Fingers } from "@coderline/alphatab/model/Fingers";
-import { Duration } from "@coderline/alphatab/model/Duration";
-import { NoteAccidentalMode } from "@coderline/alphatab/model/NoteAccidentalMode";
-import { DynamicValue } from "@coderline/alphatab/model/DynamicValue";
-import { NoteOrnament } from "@coderline/alphatab/model/NoteOrnament";
-import { NoteStyle } from "@coderline/alphatab/model/Note";
-import { NoteStyleSerializer } from "@coderline/alphatab/generated/model/NoteStyleSerializer";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Note } from '@coderline/alphatab/model/Note';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
+import { BendType } from '@coderline/alphatab/model/BendType';
+import { BendStyle } from '@coderline/alphatab/model/BendStyle';
+import { BendPoint } from '@coderline/alphatab/model/BendPoint';
+import { BendPointSerializer } from '@coderline/alphatab/generated/model/BendPointSerializer';
+import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
+import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
+import { SlideInType } from '@coderline/alphatab/model/SlideInType';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { Fingers } from '@coderline/alphatab/model/Fingers';
+import { Duration } from '@coderline/alphatab/model/Duration';
+import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
+import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
+import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
+import { NoteStyle } from '@coderline/alphatab/model/Note';
+import { NoteStyleSerializer } from '@coderline/alphatab/generated/model/NoteStyleSerializer';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class NoteSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["id", "accentuated", "bendtype", "bendstyle", "iscontinuedbend", "bendpoints", "fret", "string", "showstringnumber", "octave", "tone", "percussionarticulation", "isvisible", "islefthandtapped", "ishammerpullorigin", "isslurdestination", "harmonictype", "harmonicvalue", "isghost", "isletring", "ispalmmute", "isdead", "isstaccato", "slideintype", "slideouttype", "vibrato", "istiedestination", "lefthandfinger", "righthandfinger", "trillvalue", "trillspeed", "istrillstart", "durationpercent", "accidentalmode", "dynamics", "ornament", "style"]);
+    private static readonly _fields: RecordFields = new RecordFields([
+        'id',
+        'accentuated',
+        'bendtype',
+        'bendstyle',
+        'iscontinuedbend',
+        'bendpoints',
+        'fret',
+        'string',
+        'showstringnumber',
+        'octave',
+        'tone',
+        'percussionarticulation',
+        'isvisible',
+        'islefthandtapped',
+        'ishammerpullorigin',
+        'isslurdestination',
+        'harmonictype',
+        'harmonicvalue',
+        'isghost',
+        'isletring',
+        'ispalmmute',
+        'isdead',
+        'isstaccato',
+        'staccato',
+        'slideintype',
+        'slideouttype',
+        'vibrato',
+        'istiedestination',
+        'lefthandfinger',
+        'righthandfinger',
+        'trillvalue',
+        'trillspeed',
+        'istrillstart',
+        'durationpercent',
+        'accidentalmode',
+        'dynamics',
+        'playbackvelocity',
+        'playbackvelocitygain',
+        'playbackstartoffset',
+        'playbackendoffset',
+        'ornament',
+        'style'
+    ]);
     public static read(obj: Note, reader: IObjectReader): void {
         reader.readRecord(NoteSerializer._fields, (id, k, r) => {
             switch (id) {
@@ -102,49 +146,63 @@ export class NoteSerializer {
                     obj.isStaccato = r.readBoolean();
                     return true;
                 case 23:
-                    obj.slideInType = JsonHelper.parseEnum<SlideInType>(r.readValue(), SlideInType)!;
+                    obj.staccato = JsonHelper.parseEnum<StaccatoType>(r.readValue(), StaccatoType)!;
                     return true;
                 case 24:
-                    obj.slideOutType = JsonHelper.parseEnum<SlideOutType>(r.readValue(), SlideOutType)!;
+                    obj.slideInType = JsonHelper.parseEnum<SlideInType>(r.readValue(), SlideInType)!;
                     return true;
                 case 25:
-                    obj.vibrato = JsonHelper.parseEnum<VibratoType>(r.readValue(), VibratoType)!;
+                    obj.slideOutType = JsonHelper.parseEnum<SlideOutType>(r.readValue(), SlideOutType)!;
                     return true;
                 case 26:
-                    obj.isTieDestination = r.readBoolean();
+                    obj.vibrato = JsonHelper.parseEnum<VibratoType>(r.readValue(), VibratoType)!;
                     return true;
                 case 27:
-                    obj.leftHandFinger = JsonHelper.parseEnum<Fingers>(r.readValue(), Fingers)!;
+                    obj.isTieDestination = r.readBoolean();
                     return true;
                 case 28:
-                    obj.rightHandFinger = JsonHelper.parseEnum<Fingers>(r.readValue(), Fingers)!;
+                    obj.leftHandFinger = JsonHelper.parseEnum<Fingers>(r.readValue(), Fingers)!;
                     return true;
                 case 29:
-                    obj.trillValue = r.readNumber();
+                    obj.rightHandFinger = JsonHelper.parseEnum<Fingers>(r.readValue(), Fingers)!;
                     return true;
                 case 30:
-                    obj.trillSpeed = JsonHelper.parseEnum<Duration>(r.readValue(), Duration)!;
+                    obj.trillValue = r.readNumber();
                     return true;
                 case 31:
-                    obj.isTrillStart = r.readBoolean();
+                    obj.trillSpeed = JsonHelper.parseEnum<Duration>(r.readValue(), Duration)!;
                     return true;
                 case 32:
-                    obj.durationPercent = r.readNumber();
+                    obj.isTrillStart = r.readBoolean();
                     return true;
                 case 33:
-                    obj.accidentalMode = JsonHelper.parseEnum<NoteAccidentalMode>(r.readValue(), NoteAccidentalMode)!;
+                    obj.durationPercent = r.readNumber();
                     return true;
                 case 34:
-                    obj.dynamics = JsonHelper.parseEnum<DynamicValue>(r.readValue(), DynamicValue)!;
+                    obj.accidentalMode = JsonHelper.parseEnum<NoteAccidentalMode>(r.readValue(), NoteAccidentalMode)!;
                     return true;
                 case 35:
-                    obj.ornament = JsonHelper.parseEnum<NoteOrnament>(r.readValue(), NoteOrnament)!;
+                    obj.dynamics = JsonHelper.parseEnum<DynamicValue>(r.readValue(), DynamicValue)!;
                     return true;
                 case 36:
+                    obj.playbackVelocity = r.readValue() as number | null;
+                    return true;
+                case 37:
+                    obj.playbackVelocityGain = r.readNumber();
+                    return true;
+                case 38:
+                    obj.playbackStartOffset = r.readNumber();
+                    return true;
+                case 39:
+                    obj.playbackEndOffset = r.readNumber();
+                    return true;
+                case 40:
+                    obj.ornament = JsonHelper.parseEnum<NoteOrnament>(r.readValue(), NoteOrnament)!;
+                    return true;
+                case 41:
                     if (r.isNullish()) {
                         obj.style = undefined;
-                    }
-                    else {
+                    } else {
                         obj.style = new NoteStyle();
                         NoteStyleSerializer.read(obj.style, r);
                     }
@@ -208,22 +266,26 @@ export class NoteSerializer {
         w.booleanField(19, obj.isLetRing);
         w.booleanField(20, obj.isPalmMute);
         w.booleanField(21, obj.isDead);
-        w.booleanField(22, obj.isStaccato);
-        w.numberField(23, obj.slideInType as number);
-        w.numberField(24, obj.slideOutType as number);
-        w.numberField(25, obj.vibrato as number);
-        w.booleanField(26, obj.isTieDestination);
-        w.numberField(27, obj.leftHandFinger as number);
-        w.numberField(28, obj.rightHandFinger as number);
-        w.numberField(29, obj.trillValue);
-        w.numberField(30, obj.trillSpeed as number);
-        w.booleanField(31, obj.isTrillStart);
-        w.numberField(32, obj.durationPercent);
-        w.numberField(33, obj.accidentalMode as number);
-        w.numberField(34, obj.dynamics as number);
-        w.numberField(35, obj.ornament as number);
+        w.numberField(23, obj.staccato as number);
+        w.numberField(24, obj.slideInType as number);
+        w.numberField(25, obj.slideOutType as number);
+        w.numberField(26, obj.vibrato as number);
+        w.booleanField(27, obj.isTieDestination);
+        w.numberField(28, obj.leftHandFinger as number);
+        w.numberField(29, obj.rightHandFinger as number);
+        w.numberField(30, obj.trillValue);
+        w.numberField(31, obj.trillSpeed as number);
+        w.booleanField(32, obj.isTrillStart);
+        w.numberField(33, obj.durationPercent);
+        w.numberField(34, obj.accidentalMode as number);
+        w.numberField(35, obj.dynamics as number);
+        w.valueField(36, obj.playbackVelocity);
+        w.numberField(37, obj.playbackVelocityGain);
+        w.numberField(38, obj.playbackStartOffset);
+        w.numberField(39, obj.playbackEndOffset);
+        w.numberField(40, obj.ornament as number);
         if (obj.style) {
-            w.field(36);
+            w.field(41);
             NoteStyleSerializer.write(obj.style, w);
         }
         obj.toJson(w);

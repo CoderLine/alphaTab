@@ -9,8 +9,8 @@ import {
     useAlphaTabEvent,
     useAlphaTabEventValue
 } from '@coderline/alphatab-react';
-import { act, cleanup, render } from '@testing-library/react';
-import { Activity, Component, createRef, type ReactNode, StrictMode, useEffect } from 'react';
+import { Activity, act, Component, createRef, type ReactNode, StrictMode, useEffect } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -165,6 +165,29 @@ vi.mock('@coderline/alphatab', () => {
 
     return { AlphaTabApi, Settings };
 });
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mounted: { root: Root; container: HTMLElement }[] = [];
+
+/** Mounts `ui` into a new container in `document.body`; {@link cleanup} unmounts it. */
+function render(ui: ReactNode) {
+    const container = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(container);
+    mounted.push({ root, container });
+    act(() => root.render(ui));
+    return {
+        rerender: (next: ReactNode) => act(() => root.render(next)),
+        unmount: () => act(() => root.unmount())
+    };
+}
+
+function cleanup() {
+    for (const { root, container } of mounted.splice(0)) {
+        act(() => root.unmount());
+        container.remove();
+    }
+}
 
 function liveApis(): FakeApi[] {
     return fake.apis.filter(api => !api.destroyed);

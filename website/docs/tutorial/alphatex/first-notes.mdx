@@ -1,0 +1,80 @@
+---
+title: Write your first notes
+sidebar_position: 2
+description: Write a bar of notes in alphaTex, either as pitches such as C4 for any instrument or as fret.string for guitar tablature.
+keywords:
+  - alphaTab
+  - alphaTex
+  - tutorial
+  - notes
+  - pitch
+  - fret
+  - string
+  - tablature
+---
+
+import { AlphaTexLivePreview } from '@site/src/components/AlphaTexLivePreview';
+
+In this step you write a bar of four notes, once as pitches and once as frets on a guitar.
+
+You learn:
+
+- how a pitched note such as `C4` names a note;
+- how `fret.string` names a note on a guitar and adds tablature;
+- which of the two to use.
+
+## Notes as pitches
+
+A [note](/docs/glossary#note) in alphaTex is a word. The simplest kind names the pitch: a letter from `C` to `B` and an octave number. `C4` is middle C, the C in the middle of a piano keyboard. The octave number goes up at every C: the note after `B3` is `C4`, and the C above middle C is `C5`.
+
+Separate the notes with spaces. Four notes fill one [bar](/docs/glossary#bar), because without any rhythm given, every note lasts one quarter of a bar.
+
+<AlphaTexLivePreview showCode={false} initialTex={`C4 D4 E4 F4`} />
+
+alphaTab draws the notes on a five-line staff, the [standard notation](/docs/glossary#standard-notation) every instrument uses: higher notes sit higher on the lines.
+
+For the black keys of a piano, put an accidental between the letter and the octave: `#` raises a note (`C#4`, C sharp), `b` lowers it (`Eb4`, E flat).
+
+## Notes as frets and strings
+
+Guitarists read [tablature](/docs/glossary#tablature): one line per string and the number of the fret to press. alphaTex writes such a note as `fret.string`. `3.2` means fret 3 on string 2. Strings count from the thinnest string, so string 1 is the high E string of a guitar and string 6 the low E string. Fret `0` is the open string. See [fret and string](/docs/glossary#fret-and-string) for a picture of both.
+
+These are the same four notes as above, played on a guitar:
+
+<AlphaTexLivePreview showCode={false} initialTex={`1.2 3.2 0.1 1.1`} />
+
+alphaTab now draws two staves: the standard notation and the tablature under it. It computes the pitch from the fret, the string and a standard guitar tuning, so the notes on the five-line staff are the same as in the first example.
+
+## Which one to use
+
+Use pitches for every instrument that is not fretted: piano, voice, flute, violin played from standard notation, and so on. Use `fret.string` when the music is for guitar or bass and you want tablature, or when it matters on which string a note is played.
+
+Do not mix the two in one staff. alphaTab picks the kind of the staff from its first note, so `C4 3.3` stops with the error `AT218` ("Wrong note kind"). Type it into an editor above to see how the editor lists the problem.
+
+## Try it
+
+1. In the first editor, write the notes C, E and G of the fourth octave and the C above them.
+2. In the second editor, write the same four notes on the guitar. Hint: E4 is the open string 1, and each fret raises a note by one half step (one piano key).
+
+<details>
+<summary>Solution</summary>
+
+The pitches:
+
+```plain title="Solution: pitches"
+C4 E4 G4 C5
+```
+
+The guitar version: C4 is fret 1 on string 2, E4 the open string 1, G4 fret 3 and C5 fret 8 on string 1.
+
+```plain title="Solution: guitar"
+1.2 0.1 3.1 8.1
+```
+
+</details>
+
+## Go further
+
+- [Pitched notes](/docs/alphatex/document-structure#pitched-notes): every accidental alphaTex accepts.
+- [Fret-note notation](/docs/alphatex/syntax#fret-string): the exact rules of `fret.string`.
+- [Percussion notes](/docs/alphatex/document-structure#percussion--drum-notes): the third kind of note, for drums.

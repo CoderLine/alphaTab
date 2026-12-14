@@ -8,6 +8,7 @@ import { Direction } from '@coderline/alphatab/model/Direction';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { type Score, ScoreSubElement } from '@coderline/alphatab/model/Score';
@@ -272,20 +273,20 @@ describe('Gp5ImporterTest', () => {
             'no',
             'mat',
             'ter',
-            'how',
+            'how_',
             '',
-            'far.',
+            'far._',
             '',
             '',
             'Could-',
             "n't",
             'be',
             'much',
-            'more',
+            'more_',
             'from',
             'the',
             '',
-            'heart.',
+            'heart._',
             '',
             '',
             '',
@@ -297,7 +298,7 @@ describe('Gp5ImporterTest', () => {
             'ing',
             'who',
             'we',
-            'are.',
+            'are._',
             '',
             '',
             '',
@@ -307,26 +308,36 @@ describe('Gp5ImporterTest', () => {
             'And',
             'noth-',
             'ing',
-            'else',
+            'else_',
             '',
             'mat-',
-            'ters.',
+            'ters._',
             '',
             ''
         ];
 
-        let beat: Beat | null = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        const staff = score.tracks[0].staves[0];
+        expect(staff.lyrics!.length).toBe(1);
+        const verse = staff.lyrics![0];
+        let beat: Beat | null = staff.bars[0].voices[0].beats[0];
         const actualChunks: string[] = [];
         while (beat != null) {
-            if (beat.lyrics) {
-                actualChunks.push(beat.lyrics[0]);
-            } else {
-                actualChunks.push('');
+            // the connector of the syllable, written here as in the beat text
+            let suffix = '';
+            switch (verse.getConnectorAt(beat)) {
+                case LyricsConnector.Hyphen:
+                    suffix = '-';
+                    break;
+                case LyricsConnector.Extender:
+                    suffix = '_';
+                    break;
             }
+            actualChunks.push(verse.getSyllableAt(beat) + suffix);
             beat = beat.nextBeat;
         }
 
         expect(actualChunks.join(';')).toBe(expectedChunks.join(';'));
+        expect(verse.text).toContain("Could-n't be");
     });
 
     it('layout-configuration', async () => {

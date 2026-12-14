@@ -72,6 +72,7 @@ export const SettingsFlyout = React.forwardRef<HTMLDivElement, SettingsFlyoutPro
                             onChange={handlers.setLayoutMode}
                             options={[
                                 { v: 'page', l: 'Page' },
+                                { v: 'parchment', l: 'Parchment' },
                                 { v: 'scroll', l: 'Scroll' },
                             ]}
                         />

@@ -1,9 +1,10 @@
-import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
 import { hasTag, JsDocTag } from '../jsDocTags';
 import { createLazyTypeRef, getVisibility, shouldSkip, visitDocumentationAttributes } from '../TransformerHelpers';
+import type TypeQueries from '../TypeQueries';
+import * as ts from '../typescript';
 import { visitInterfaceElement, visitMethodParameter } from './Members';
 import { visitDiscriminatedUnion, visitRecordDeclaration } from './RecordDecls';
 
@@ -86,12 +87,7 @@ export function visitTypeAliasDeclaration(state: AstTransformer, node: ts.TypeAl
             parent: state.csharpFile,
             tsNode: node,
             skipEmit: shouldSkip(node, false, state.context.targetTag),
-            alias: createLazyTypeRef(
-                state.context,
-                null,
-                node.type,
-                state.context.typeChecker.getTypeAtLocation(node.type)
-            )
+            alias: createLazyTypeRef(state.context, null, node.type, state.context.types.getTypeAtLocation(node.type))
         };
         (using.alias as cs.LazyTypeRef).skipAliasSymbolOnResolve = true;
         state.csharpFile.usings.push(using);
@@ -101,8 +97,8 @@ export function visitTypeAliasDeclaration(state: AstTransformer, node: ts.TypeAl
 
 export function visitFunctionTypeAliasDeclaration(state: AstTransformer, node: ts.TypeAliasDeclaration) {
     const type = node.type as ts.FunctionTypeNode;
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(type);
-    const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature!);
+    const signature = state.context.types.getSignatureFromDeclaration(type);
+    const returnType = state.context.types.getReturnTypeOfSignature(signature!);
 
     const typeDeclaration: cs.DelegateDeclaration = {
         visibility: getVisibility(state.context, node),
@@ -153,7 +149,7 @@ export function visitInterfaceDeclaration(state: AstTransformer, node: ts.Interf
         return;
     }
 
-    let extendsClauses: ts.ExpressionWithTypeArguments[] = [];
+    let extendsClauses: ts.HeritageClauseElement[] = [];
 
     if (node.heritageClauses) {
         for (const c of node.heritageClauses) {
@@ -244,13 +240,13 @@ export function visitClassDeclaration(
     _additionalNestedNonExportsDeclarations?: ts.Declaration[],
     globalStatements?: ts.Statement[]
 ) {
-    let extendsClause: ts.ExpressionWithTypeArguments | null = null;
-    let implementsClauses: ts.ExpressionWithTypeArguments[] = [];
+    let extendsClause: ts.HeritageClauseElement | null = null;
+    let implementsClauses: ts.HeritageClauseElement[] = [];
 
     if (node.heritageClauses) {
         for (const c of node.heritageClauses) {
             if (c.token === ts.SyntaxKind.ExtendsKeyword) {
-                extendsClause = c.types[0];
+                extendsClause = c.types[0] ?? null;
             }
             if (c.token === ts.SyntaxKind.ImplementsKeyword) {
                 implementsClauses = c.types.slice();
@@ -284,7 +280,7 @@ export function visitClassDeclaration(
     }
 
     if (extendsClause) {
-        const ex = extendsClause as ts.ExpressionWithTypeArguments;
+        const ex = extendsClause as ts.HeritageClauseElement;
         const baseClass = createLazyTypeRef(state.context, csClass, ex);
         if (ex.typeArguments) {
             baseClass.typeArguments = ex.typeArguments.map(a => createLazyTypeRef(state.context, csClass, a));
@@ -340,55 +336,187 @@ export function visitClassDeclaration(
     state.context.symbols.register(csClass);
 }
 
+/**
+ * The documentation of the symbol declared by `node`: the comment text of the JSDoc blocks of all
+ * its declarations, joined by line breaks, with members without documentation inheriting it from
+ * the same-named member of their base types (the rules of the TypeScript language service).
+ * Links (`{@link ...}`) contribute no text and carriage returns are dropped.
+ */
 export function visitDocumentation(state: AstTransformer, node: ts.Node): string | undefined {
-    const symbol = state.context.typeChecker.getSymbolAtLocation(node);
+    const symbol = state.context.types.getSymbolAtLocation(node);
     if (!symbol) {
         return undefined;
     }
 
-    const docs = symbol.getDocumentationComment(state.context.typeChecker);
-    if (!docs || docs.length === 0) {
+    const parts = documentationOfSymbol(state.context.types, symbol);
+    if (parts.length === 0) {
         return undefined;
     }
 
     let s = '';
-
-    for (const d of docs) {
-        switch ((ts.SymbolDisplayPartKind as any)[d.kind]) {
-            case ts.SymbolDisplayPartKind.text:
-                s += d.text.split('\r').join('');
-                break;
-            case ts.SymbolDisplayPartKind.lineBreak:
-                s += '\n';
-                break;
-            case ts.SymbolDisplayPartKind.space:
-                s += ' ';
-                break;
-            case ts.SymbolDisplayPartKind.aliasName:
-            case ts.SymbolDisplayPartKind.className:
-            case ts.SymbolDisplayPartKind.enumName:
-            case ts.SymbolDisplayPartKind.fieldName:
-            case ts.SymbolDisplayPartKind.interfaceName:
-            case ts.SymbolDisplayPartKind.keyword:
-            case ts.SymbolDisplayPartKind.numericLiteral:
-            case ts.SymbolDisplayPartKind.stringLiteral:
-            case ts.SymbolDisplayPartKind.localName:
-            case ts.SymbolDisplayPartKind.methodName:
-            case ts.SymbolDisplayPartKind.moduleName:
-            case ts.SymbolDisplayPartKind.operator:
-            case ts.SymbolDisplayPartKind.parameterName:
-            case ts.SymbolDisplayPartKind.propertyName:
-            case ts.SymbolDisplayPartKind.punctuation:
-            case ts.SymbolDisplayPartKind.typeParameterName:
-            case ts.SymbolDisplayPartKind.enumMemberName:
-            case ts.SymbolDisplayPartKind.functionName:
-            case ts.SymbolDisplayPartKind.regularExpressionLiteral:
-                s += d.text.split('\r').join('');
-                break;
+    for (const part of parts) {
+        if (part.kind !== 'link') {
+            s += part.text.split('\r').join('');
         }
     }
-
     return s;
+}
+
+interface DocPart {
+    kind: 'text' | 'lineBreak' | 'link';
+    text: string;
+}
+
+const lineBreakPart: DocPart = { kind: 'lineBreak', text: '\n' };
+
+function documentationOfSymbol(types: TypeQueries, symbol: ts.Symbol): DocPart[] {
+    return documentationOfDeclarations(types, symbol.name, types.getDeclarations(symbol));
+}
+
+function documentationOfDeclarations(
+    types: TypeQueries,
+    name: string,
+    declarations: readonly ts.Declaration[] | undefined
+): DocPart[] {
+    if (!declarations) {
+        return [];
+    }
+    let doc = commentPartsOfDeclarations(declarations);
+    if (doc.length === 0 || declarations.some(hasInheritDocTag)) {
+        const seenSymbols = new Set<ts.Symbol>();
+        for (const declaration of declarations) {
+            const inherited = forEachBaseMember(types, declaration, name, baseMember => {
+                if (seenSymbols.has(baseMember)) {
+                    return undefined;
+                }
+                seenSymbols.add(baseMember);
+                return ts.isGetAccessorDeclaration(declaration) || ts.isSetAccessorDeclaration(declaration)
+                    ? accessorDocumentation(types, baseMember, declaration)
+                    : documentationOfSymbol(types, baseMember);
+            });
+            if (inherited) {
+                doc = doc.length === 0 ? inherited.slice() : inherited.concat(lineBreakPart, doc);
+            }
+        }
+    }
+    return doc;
+}
+
+/** The documentation of the accessors of `member` of the same kind as `accessor`, falling back to all its declarations. */
+function accessorDocumentation(
+    types: TypeQueries,
+    member: ts.Symbol,
+    accessor: ts.GetAccessorDeclaration | ts.SetAccessorDeclaration
+): DocPart[] {
+    const sameKind = types.getDeclarations(member)?.filter(d => d.kind === accessor.kind);
+    const doc = documentationOfDeclarations(types, member.name, sameKind);
+    return doc.length > 0 ? doc : documentationOfSymbol(types, member);
+}
+
+function hasInheritDocTag(declaration: ts.Declaration): boolean {
+    return ts.getJSDocTags(declaration).some(t => t.tagName.text === 'inheritDoc' || t.tagName.text === 'inheritdoc');
+}
+
+/** The comment parts of the JSDoc of each distinct declaration, deduplicated and separated by line breaks. */
+function commentPartsOfDeclarations(declarations: readonly ts.Declaration[]): DocPart[] {
+    const lists: DocPart[][] = [];
+    for (const declaration of new Set(declarations)) {
+        for (const jsDoc of ts.getJSDocCommentsAndTags(declaration)) {
+            const inheritDoc = ts.isJSDoc(jsDoc)
+                ? jsDoc.tags?.find(
+                      t =>
+                          t.kind === ts.SyntaxKind.JSDocUnknownTag &&
+                          (t.tagName.text === 'inheritDoc' || t.tagName.text === 'inheritdoc')
+                  )
+                : undefined;
+            const hasComment = !!jsDoc.comment && jsDoc.comment.length > 0;
+            if ((!hasComment && !inheritDoc) || isTypedefOnlyJSDoc(jsDoc)) {
+                continue;
+            }
+            let parts = hasComment ? commentParts(jsDoc.comment!) : [];
+            if (inheritDoc?.comment && inheritDoc.comment.length > 0) {
+                parts = parts.concat(commentParts(inheritDoc.comment));
+            }
+            if (!lists.some(l => areIdenticalParts(l, parts))) {
+                lists.push(parts);
+            }
+        }
+    }
+    return lists.flatMap((l, i) => (i === 0 ? l : [lineBreakPart, ...l]));
+}
+
+/** A JSDoc block declaring typedefs or callbacks, which documents those instead of the host declaration. */
+function isTypedefOnlyJSDoc(jsDoc: ts.JSDoc | ts.JSDocTag): boolean {
+    return (
+        ts.isJSDoc(jsDoc) &&
+        !!jsDoc.tags &&
+        jsDoc.tags.some(t => ts.isJSDocTypedefTag(t) || ts.isJSDocCallbackTag(t)) &&
+        !jsDoc.tags.some(t => ts.isJSDocParameterTag(t) || ts.isJSDocReturnTag(t))
+    );
+}
+
+/** The parts of a comment, without trailing whitespace. */
+function commentParts(comment: ts.NodeArray<ts.JSDocComment>): DocPart[] {
+    const parts: DocPart[] = comment.map(c =>
+        c.kind === ts.SyntaxKind.JSDocText
+            ? { kind: 'text', text: c.text }
+            : { kind: 'link', text: c.getSourceFile().text.substring(c.pos, c.end) }
+    );
+    const last = parts[parts.length - 1];
+    if (last?.kind === 'text') {
+        last.text = last.text.trimEnd();
+    }
+    return parts;
+}
+
+function areIdenticalParts(a: readonly DocPart[], b: readonly DocPart[]): boolean {
+    return a.length === b.length && a.every((p, i) => p.kind === b[i].kind && p.text === b[i].text);
+}
+
+/**
+ * Calls `callback` with the member named `name` of each base type of the class or interface
+ * declaring `declaration` (constructor parameters belong to the class), in heritage order, until it
+ * returns a value.
+ */
+function forEachBaseMember<T>(
+    types: TypeQueries,
+    declaration: ts.Declaration,
+    name: string,
+    callback: (member: ts.Symbol) => T | undefined
+): T | undefined {
+    const owner =
+        declaration.parent?.kind === ts.SyntaxKind.Constructor ? declaration.parent.parent : declaration.parent;
+    if (!owner) {
+        return undefined;
+    }
+    const isStatic = !!declaration.getModifiers()?.some(m => m.kind === ts.SyntaxKind.StaticKeyword);
+    for (const baseTypeNode of baseTypeNodes(owner)) {
+        const baseType = types.getTypeAtLocation(baseTypeNode);
+        const baseSymbol = types.getSymbolOfType(baseType);
+        const type = isStatic && baseSymbol ? types.getTypeOfSymbol(baseSymbol) : baseType;
+        const member = types.getPropertyOfType(type, name);
+        const result = member ? callback(member) : undefined;
+        if (result !== undefined) {
+            return result;
+        }
+    }
+    return undefined;
+}
+
+/** The `extends` types of an interface; the first `extends` type and the `implements` types of a class. */
+function baseTypeNodes(node: ts.Node): readonly ts.HeritageClauseElement[] {
+    const clauseTypes = (clauses: ts.NodeArray<ts.HeritageClause> | undefined, token: ts.SyntaxKind) =>
+        clauses?.find(c => c.token === token)?.types ?? [];
+    if (ts.isInterfaceDeclaration(node)) {
+        return clauseTypes(node.heritageClauses, ts.SyntaxKind.ExtendsKeyword);
+    }
+    if (ts.isClassLike(node)) {
+        return [
+            ...clauseTypes(node.heritageClauses, ts.SyntaxKind.ExtendsKeyword).slice(0, 1),
+            ...clauseTypes(node.heritageClauses, ts.SyntaxKind.ImplementsKeyword)
+        ];
+    }
+    return [];
 }
 
 export {

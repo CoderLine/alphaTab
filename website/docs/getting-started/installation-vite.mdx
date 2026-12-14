@@ -45,8 +45,8 @@ const api = new alphaTab.AlphaTabApi(element, {
         fontDirectory: `${import.meta.env.BASE_URL}font/`
     },
     player: {
-        enablePlayer: true,
-        soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf2`
+        playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+        soundFont: `${import.meta.env.BASE_URL}soundfont/default.sf3`
     }
 });
 ```

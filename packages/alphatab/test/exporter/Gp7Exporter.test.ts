@@ -1,3 +1,4 @@
+import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
 import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
 import {
     GpifInstrumentArticulation,
@@ -9,32 +10,52 @@ import { GpifParser } from '@coderline/alphatab/importer/GpifParser';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
+import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { Settings } from '@coderline/alphatab/Settings';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import type { XmlNode } from '@coderline/alphatab/xml/XmlNode';
 import { ZipReader } from '@coderline/alphatab/zip/ZipReader';
+import { FlatMidiEventGenerator, FlatNoteEvent } from 'test/audio/FlatMidiEventGenerator';
 import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
 import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
 describe('Gp7ExporterTest', () => {
-    it('sets the backing track visibility preference only for embedded audio', () => {
+    it('writes the backing track panel preference only when requested and audio is embedded', () => {
         const score = ScoreLoader.loadAlphaTex('3.3.4');
-        const entriesWithoutAudio = new ZipReader(ByteBuffer.fromBuffer(exportGp7(score)), new Settings().importer.maxDecodingBufferSize).read();
-        expect(entriesWithoutAudio.some(e => e.fileName.endsWith('Preferences.json'))).toBe(false);
+        const settings = new Settings();
+        settings.exporter.guitarProShowBackingTrackPanel = true;
+        const preferencesPath = 'Content/Preferences.json';
+        const audioPath = 'Content/Assets/backing-track';
+        const readEntries = (options: Settings | null) => {
+            const bytes = new Gp7Exporter().export(score, options);
+            return new ZipReader(ByteBuffer.fromBuffer(bytes), settings.importer.maxDecodingBufferSize).read();
+        };
+
         score.backingTrack = new BackingTrack();
-        score.backingTrack.rawAudioFile = new Uint8Array([1, 2, 3, 4]);
-        const entries = new ZipReader(ByteBuffer.fromBuffer(exportGp7(score)), new Settings().importer.maxDecodingBufferSize).read();
-        const preferences = entries.find(e => e.fileName.endsWith('Preferences.json'));
+        const withoutAudio = readEntries(settings);
+        expect(withoutAudio.some(entry => entry.fullName === preferencesPath)).toBe(false);
+
+        const audio = new Uint8Array([1, 2, 3, 4]);
+        score.backingTrack.rawAudioFile = audio;
+        const byDefault = readEntries(null);
+        expect(byDefault.some(entry => entry.fullName === preferencesPath)).toBe(false);
+        expect(byDefault.find(entry => entry.fullName === audioPath)!.data).toEqual(audio);
+
+        const optedIn = readEntries(settings);
+        const preferences = optedIn.find(entry => entry.fullName === preferencesPath);
         expect(preferences).toBeDefined();
-        expect(JSON.parse(IOHelper.toString(preferences!.data, '')).view.backingTrackVisible).toBe(true);
+        expect(IOHelper.toString(preferences!.data, 'utf-8')).toBe('{"view":{"backingTrackVisible":true}}');
+        expect(optedIn.find(entry => entry.fullName === audioPath)!.data).toEqual(audio);
     });
+
     async function loadScore(name: string): Promise<Score | null> {
         try {
             const data = await TestPlatform.loadFile(`test-data/${name}`);
@@ -85,6 +106,32 @@ describe('Gp7ExporterTest', () => {
             }
         }
     }
+
+    it('preserves independent note playback through Guitar Pro and alphaTex round trips', () => {
+        const original = ScoreLoader.loadAlphaTex(
+            ':4 0.6 (1.6{playbackVelocity 80 playbackVelocityGain -6 playbackStartOffset 24 playbackEndOffset 24 durationPercent 0.75} 0.5{playbackVelocity 67}) ' +
+                '3.6{playbackVelocity 80 playbackVelocityGain 2.75 playbackStartOffset -24 playbackEndOffset -24 durationPercent 1.5} r'
+        );
+        const expected: number[][] = [
+            [40, 0, 960, 95],
+            [41, 984, 720, 56],
+            [45, 960, 960, 67],
+            [43, 1896, 1440, 93]
+        ];
+        const imported = prepareImporterWithBytes(exportGp7(original)).readScore();
+        const fromGuitarPro = prepareImporterWithBytes(exportGp7(imported)).readScore();
+        const roundTripped = ScoreLoader.loadAlphaTex(new AlphaTexExporter().exportToString(fromGuitarPro));
+        const handler = new FlatMidiEventGenerator();
+        new MidiFileGenerator(roundTripped, null, handler).generate();
+        const actual: number[][] = [];
+        for (const event of handler.midiEvents) {
+            if (event instanceof FlatNoteEvent) {
+                actual.push([event.key, event.tick, event.length, event.velocity]);
+            }
+        }
+        expect(actual).toEqual(expected);
+        expect(roundTripped.tracks[0].staves[0].bars[0].voices[0].beats[2].notes[0].playbackVelocityGain).toBe(2.75);
+    });
 
     // Note: we just test all our importer and visual tests to cover all features
 
@@ -233,6 +280,99 @@ describe('Gp7ExporterTest', () => {
 
     it('gp7-lyrics-null', async () => {
         await testRoundTripEqual('guitarpro7/lyrics-null.gp', null);
+    });
+
+    it('gp8-accentuations', async () => {
+        await testRoundTripEqual('guitarpro8/accentuations.gp', null);
+    });
+
+    function readGpif(exported: Uint8Array): XmlDocument {
+        const zip = new ZipReader(ByteBuffer.fromBuffer(exported), new Settings().importer.maxDecodingBufferSize);
+        const entry = zip.read().find(e => e.fileName === 'score.gpif')!;
+        const doc = new XmlDocument();
+        doc.parse(IOHelper.toString(entry.data, 'utf-8'));
+        return doc;
+    }
+
+    function readTrackLyrics(exported: Uint8Array): XmlNode {
+        return readGpif(exported)
+            .firstElement!.findChildElement('Tracks')!
+            .findChildElement('Track')!
+            .findChildElement('Lyrics')!;
+    }
+
+    it('writes note audio settings in Guitar Pro order', () => {
+        const score = ScoreLoader.loadAlphaTex(
+            ':4 0.6{ac playbackVelocity 100 playbackVelocityGain 3 playbackStartOffset 60 playbackEndOffset 60 durationPercent 0.5} ' +
+                '1.6{lr durationPercent 0.5} r r'
+        );
+        const notes = readGpif(exportGp7(score)).firstElement!.findChildElement('Notes')!.childElements();
+        function elementNames(index: number): string[] {
+            return notes[index].childElements().map(e => e.localName);
+        }
+
+        // Guitar Pro resets the relative velocity when it reads an accent afterwards
+        const audio = ['Accent', 'Duration', 'RelativeVelocity', 'Offset', 'Velocity'];
+        expect(elementNames(0).filter(n => audio.includes(n))).toEqual(audio);
+
+        // let ring and a custom duration exclude each other in Guitar Pro
+        expect(elementNames(1)).toContain('LetRing');
+        expect(elementNames(1)).not.toContain('Duration');
+    });
+
+    it('lyrics-text-roundtrip', () => {
+        const expected = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "[Chorus]Joy to re-ceive love_ _ end"
+            C4 D4 E4 F4 | G4 A4 B4 C5
+        `);
+        const exported = exportGp7(expected);
+        const beatLines = readGpif(exported)
+            .firstElement!.findChildElement('Beats')!
+            .getElementsByTagName('Beat')
+            .map(b => b.findChildElement('Lyrics'))
+            .filter(l => l !== null)
+            .map(l => l!.getElementsByTagName('Line')[0].innerText);
+        expect(beatLines).toEqual(['Joy', 'to', 're-', 'ceive', 'love_', '_', 'end']);
+        expect(readTrackLyrics(exported).getAttribute('dispatched')).toBe('true');
+
+        // the text produces the beat lyrics: the text with its comment is kept
+        const actual = prepareImporterWithBytes(exported).readScore();
+        const verse = actual.tracks[0].staves[0].lyrics![0];
+        expect(verse.text).toBe('[Chorus]Joy to re-ceive love_ _ end');
+        expect(verse.getConnector(2)).toBe(LyricsConnector.Hyphen);
+        expect(verse.getConnector(4)).toBe(LyricsConnector.Extender);
+    });
+
+    it('lyrics-escapes-roundtrip', () => {
+        // lyric syntax: a\b, x~y (literal tilde), d‿e (elision)
+        const expected = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "a\\\\\\\\b x\\\\~y d~e"
+            C4 D4 E4 F4
+        `);
+        const verse = expected.tracks[0].staves[0].lyrics![0];
+        expect([verse.getSyllable(0), verse.getSyllable(1), verse.getSyllable(2)]).toEqual(['a\\b', 'x~y', 'd‿e']);
+
+        // Guitar Pro has no escapes: the characters are written as they are
+        const exported = exportGp7(expected);
+        const text = readTrackLyrics(exported).getElementsByTagName('Text', true)[0].innerText;
+        expect(text).toBe('a\\b x~y d‿e');
+
+        const actual = prepareImporterWithBytes(exported).readScore().tracks[0].staves[0].lyrics![0];
+        expect(actual.text).toBe('a\\\\b x\\~y d‿e');
+        expect([actual.getSyllable(0), actual.getSyllable(1), actual.getSyllable(2)]).toEqual(['a\\b', 'x~y', 'd‿e']);
+    });
+
+    it('lyrics-negative-offset', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\instrument piano
+            \\lyrics "Do Re"
+            C4 D4 E4 F4
+        `);
+        score.tracks[0].staves[0].lyrics![0].startBar = -1;
+        const lyrics = readTrackLyrics(exportGp7(score));
+        expect(lyrics.getElementsByTagName('Offset', true)[0].innerText).toBe('0');
     });
 
     it('gp8', async () => {

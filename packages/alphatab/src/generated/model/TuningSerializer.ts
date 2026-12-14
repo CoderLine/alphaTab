@@ -3,16 +3,16 @@
 // Changes to this file may cause incorrect behavior and will be lost if
 // the code is regenerated.
 // </auto-generated>
-import { Tuning } from "@coderline/alphatab/model/Tuning";
-import type { IObjectReader } from "@coderline/alphatab/io/IObjectReader";
-import { RecordFields } from "@coderline/alphatab/io/RecordFields";
-import { SpelledPitch } from "@coderline/alphatab/model/SpelledPitch";
-import type { IObjectWriter } from "@coderline/alphatab/io/IObjectWriter";
+import { Tuning } from '@coderline/alphatab/model/Tuning';
+import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
+import { RecordFields } from '@coderline/alphatab/io/RecordFields';
+import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
+import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
  */
 export class TuningSerializer {
-    private static readonly _fields: RecordFields = new RecordFields(["isstandard", "name", "tunings", "pitches"]);
+    private static readonly _fields: RecordFields = new RecordFields(['isstandard', 'name', 'tunings', 'pitches']);
     public static read(obj: Tuning, reader: IObjectReader): void {
         reader.readRecord(TuningSerializer._fields, (id, k, r) => {
             switch (id) {

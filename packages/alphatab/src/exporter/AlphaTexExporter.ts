@@ -2,10 +2,13 @@ import { Environment } from '@coderline/alphatab/Environment';
 import { ScoreExporter } from '@coderline/alphatab/exporter/ScoreExporter';
 import { AlphaTex1LanguageHandler } from '@coderline/alphatab/importer/alphaTex/AlphaTex1LanguageHandler';
 import {
+    type AlphaTexArgumentList,
+    type AlphaTexAtTokenNode,
     type AlphaTexBarNode,
     type AlphaTexBeatDurationChangeNode,
     type AlphaTexBeatNode,
     type AlphaTexComment,
+    type AlphaTexDotTokenNode,
     type AlphaTexIdentifier,
     type AlphaTexMetaDataNode,
     AlphaTexNodeType,
@@ -16,13 +19,11 @@ import {
     type AlphaTexPropertyNode,
     type AlphaTexScoreNode,
     type AlphaTexStringLiteral,
-    type AlphaTexArgumentList,
-    type IAlphaTexAstNode,
-    type AlphaTexDotTokenNode,
-    type AlphaTexAtTokenNode
+    type IAlphaTexAstNode
 } from '@coderline/alphatab/importer/alphaTex/AlphaTexAst';
 import type { IAlphaTexLanguageImportHandler } from '@coderline/alphatab/importer/alphaTex/IAlphaTexLanguageImportHandler';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
+import { StringBuilder } from '@coderline/alphatab/io/StringBuilder';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { Note } from '@coderline/alphatab/model/Note';
@@ -38,10 +39,15 @@ import { Settings } from '@coderline/alphatab/Settings';
  * @internal
  */
 class AlphaTexWriter {
-    public tex: string = '';
+    private readonly _tex: StringBuilder = new StringBuilder();
+    private _endsWithSpace: boolean = false;
     public isStartOfLine: boolean = true;
     public indentString: string = '';
     public currentIndent: number = 0;
+
+    public get tex(): string {
+        return this._tex.toString();
+    }
 
     public indent() {
         if (this.indentString.length > 0) {
@@ -55,11 +61,18 @@ class AlphaTexWriter {
         }
     }
 
+    private _append(text: string) {
+        if (text.length > 0) {
+            this._tex.append(text);
+            this._endsWithSpace = text.charCodeAt(text.length - 1) === 0x20 /* space */;
+        }
+    }
+
     private _preWrite() {
         // indent if needed
         if (this.isStartOfLine && this.indentString.length > 0) {
             for (let i = 0; i < this.currentIndent; i++) {
-                this.tex += this.indentString;
+                this._append(this.indentString);
             }
         }
         this.isStartOfLine = false;
@@ -67,26 +80,26 @@ class AlphaTexWriter {
 
     public write(text: string) {
         this._preWrite();
-        this.tex += text;
+        this._append(text);
         this.isStartOfLine = false;
     }
 
     public writeString(text: string) {
         this._preWrite();
-        this.tex += Environment.quoteJsonString(text);
+        this._append(Environment.quoteJsonString(text));
     }
 
     public writeLine(text?: string) {
         this._preWrite();
         if (text !== undefined) {
-            this.tex += text;
+            this._append(text);
         }
 
         // if not formatted, only add a space at the end
         if (this.indentString.length > 0) {
-            this.tex += '\n';
-        } else if (!this.tex.endsWith(' ')) {
-            this.tex += ' ';
+            this._append('\n');
+        } else if (!this._endsWithSpace) {
+            this._append(' ');
         }
         this.isStartOfLine = true;
     }

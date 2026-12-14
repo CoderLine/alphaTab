@@ -22,7 +22,7 @@ export class BitReader {
 
     public readBytes(count: number): Uint8Array {
         const bytes: Uint8Array = new Uint8Array(count);
-        for (let i: number = 0; i < count; i++) {
+        for (let i = 0; i < count; i++) {
             bytes[i] = this.readByte() & 0xff;
         }
         return bytes;
@@ -40,7 +40,7 @@ export class BitReader {
 
     public readBitsReversed(count: number): number {
         let bits: number = 0;
-        for (let i: number = 0; i < count; i++) {
+        for (let i = 0; i < count; i++) {
             bits = bits | (this.readBit() << i);
         }
         return bits;

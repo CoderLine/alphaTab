@@ -1,0 +1,73 @@
+---
+title: WPF
+description: Install AlphaTab.Windows and show a playable score with the WPF AlphaTab control.
+keywords:
+  - alphaTab
+  - .NET
+  - WPF
+  - XAML
+  - Windows
+  - AlphaTab.Windows
+---
+
+`AlphaTab.Windows` contains the WPF control `AlphaTab`, which displays and plays scores in WPF apps. This page builds an app that shows a score and plays it with one button.
+
+## Requirements
+
+- Windows and the .NET 8 SDK or later. The package targets `net8.0-windows`; apps on .NET 9, 10 and 11 use it as well.
+
+## Install
+
+```bash
+dotnet new wpf -o ScoreViewer
+cd ScoreViewer
+dotnet add package AlphaTab.Windows
+```
+
+The package brings the native Skia library for Windows and NAudio for DirectSound playback. The control needs no registration.
+
+## Show a score
+
+Copy a score file to `song.gp` in the project folder and include it as a WPF resource in `ScoreViewer.csproj`:
+
+```xml
+<ItemGroup>
+    <Resource Include="song.gp" />
+</ItemGroup>
+```
+
+Replace `MainWindow.xaml` with a window that shows the score and a play/pause button:
+
+```xml
+<Window x:Class="ScoreViewer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:alphaTab="clr-namespace:AlphaTab.Wpf;assembly=AlphaTab.Windows"
+        Title="Score Viewer" Width="1000" Height="700">
+    <DockPanel>
+        <Button DockPanel.Dock="Top"
+                Content="Play / Pause"
+                Command="{Binding State.PlayPauseCommand, ElementName=Score}" />
+        <alphaTab:AlphaTab x:Name="Score"
+                           Source="song.gp"
+                           TrackSelection="all" />
+    </DockPanel>
+</Window>
+```
+
+```bash
+dotnet run
+```
+
+- `Source` in XAML is a URI. A relative path such as `song.gp` names a resource of the application, or else a file in the directory of the app. `pack:`, `file:` and `http(s):` URIs work as well. The file is read and parsed on the thread pool.
+- `TrackSelection` takes `all` or track indexes such as `0,2`; without it, the control renders the first track.
+- `State.PlayPauseCommand` can execute once the SoundFont and the song are loaded, so the button stays disabled until playback can start.
+- A click seeks to the clicked beat, a drag selects a playback range, and the score scrolls with the playback cursor.
+
+For a sharp score on every monitor of a multi-monitor setup, declare per-monitor DPI awareness in the application manifest, see [Display scaling](/docs/features/extend/wpf-and-winforms-controls#display-scaling).
+
+## Next steps
+
+- [Configuration (.NET)](configuration-net): engines in view models, settings, state, events and the API.
+- [WPF and WinForms controls](/docs/features/extend/wpf-and-winforms-controls): lifetime, the control template, audio, scrolling and colors.
+- [alphaTabSamplesDotNet](https://github.com/CoderLine/alphaTabSamplesDotNet): sample projects.

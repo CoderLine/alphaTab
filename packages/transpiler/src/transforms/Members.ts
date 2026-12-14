@@ -1,8 +1,7 @@
-import ts from 'typescript';
 import type AstTransformer from '../AstTransformer';
 import * as cs from '../ir/Ir';
 import * as csf from '../ir/IrFactory';
-import { hasTag, JsDocTag } from '../jsDocTags';
+import { getDeprecatedTag, hasTag, JsDocTag } from '../jsDocTags';
 import {
     createLazyTypeRef,
     getVisibility,
@@ -10,6 +9,7 @@ import {
     shouldSkip,
     visitDocumentationAttributes
 } from '../TransformerHelpers';
+import * as ts from '../typescript';
 import { visitDocumentation, visitTypeParameterDeclaration } from './Declarations';
 
 export function visitPropertyDeclaration(
@@ -18,7 +18,7 @@ export function visitPropertyDeclaration(
     classElement: ts.PropertyDeclaration
 ) {
     const visibility = mapVisibility(state.context, classElement, cs.Visibility.Public);
-    const type = state.context.typeChecker.getTypeAtLocation(classElement);
+    const type = state.context.types.getTypeAtLocation(classElement);
     const csProperty: cs.PropertyDeclaration = {
         parent: parent,
         nodeType: cs.SyntaxKind.PropertyDeclaration,
@@ -76,7 +76,7 @@ export function visitPropertyDeclaration(
         state.declarationOrAssignmentTypeStack.push(type);
         csProperty.initializer = state.visitExpression(csProperty, classElement.initializer) ?? undefined;
         state.declarationOrAssignmentTypeStack.pop();
-    } else if (classElement.exclamationToken) {
+    } else if (classElement.postfixToken?.kind === ts.SyntaxKind.ExclamationToken) {
         if (state.context.isValueType(type)) {
             const isBool =
                 (type.flags & ts.TypeFlags.Boolean) !== 0 || (type.flags & ts.TypeFlags.BooleanLiteral) !== 0;
@@ -102,9 +102,9 @@ export function visitMethodDeclaration(
     parent: cs.ClassDeclaration | cs.InterfaceDeclaration,
     classElement: ts.MethodDeclaration
 ) {
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(classElement);
+    const signature = state.context.types.getSignatureFromDeclaration(classElement);
     const returnType: ts.Type | undefined = signature
-        ? state.context.typeChecker.getReturnTypeOfSignature(signature)
+        ? state.context.types.getReturnTypeOfSignature(signature)
         : undefined;
 
     const csMethod: cs.MethodDeclaration = {
@@ -200,10 +200,10 @@ export function visitMethodDeclaration(
 export function visitMethodSignature(
     state: AstTransformer,
     parent: cs.ClassDeclaration | cs.InterfaceDeclaration,
-    classElement: ts.MethodSignature
+    classElement: ts.MethodSignatureDeclaration
 ): cs.MethodDeclaration {
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(classElement);
-    const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature!);
+    const signature = state.context.types.getSignatureFromDeclaration(classElement);
+    const returnType = state.context.types.getReturnTypeOfSignature(signature!);
 
     const csMethod: cs.MethodDeclaration = {
         parent: parent,
@@ -278,8 +278,8 @@ export function visitGetAccessor(
         visitAccessorDocumentation(state, member, classElement);
         applyPropertyOverride(state, member, classElement);
     } else {
-        const signature = state.context.typeChecker.getSignatureFromDeclaration(classElement);
-        const returnType = state.context.typeChecker.getReturnTypeOfSignature(signature!);
+        const signature = state.context.types.getSignatureFromDeclaration(classElement);
+        const returnType = state.context.types.getReturnTypeOfSignature(signature!);
 
         const newProperty: cs.PropertyDeclaration = {
             isAbstract: false,
@@ -342,7 +342,7 @@ function visitAccessorDocumentation(
     property.documentation ??= visitDocumentation(state, accessor.name);
 
     const firstAccessor = property.tsNode;
-    if (firstAccessor === accessor || !firstAccessor || !ts.getJSDocDeprecatedTag(firstAccessor)) {
+    if (firstAccessor === accessor || !firstAccessor || !getDeprecatedTag(firstAccessor)) {
         visitDocumentationAttributes(state.context, state.attributeNames, property, accessor);
     }
 }
@@ -371,10 +371,8 @@ export function visitSetAccessor(
     }
     const setParam = classElement.parameters[0];
     const setParamType = setParam
-        ? state.context.typeChecker.getTypeAtLocation(setParam)
-        : state.context.typeChecker.getReturnTypeOfSignature(
-              state.context.typeChecker.getSignatureFromDeclaration(classElement)!
-          );
+        ? state.context.types.getTypeAtLocation(setParam)
+        : state.context.types.getReturnTypeOfSignature(state.context.types.getSignatureFromDeclaration(classElement)!);
 
     const newProperty: cs.PropertyDeclaration = {
         isAbstract: false,
@@ -509,10 +507,10 @@ function _addParameterProperty(
     const paramName = (p.name as ts.Identifier).text;
     const propName = state.context.toPropertyNameCase(paramName);
 
-    const symbol = state.context.typeChecker.getSymbolAtLocation(p.name);
+    const symbol = state.context.types.getSymbolAtLocation(p.name);
     const type = symbol
-        ? state.context.typeChecker.getTypeOfSymbolAtLocation(symbol, p)
-        : state.context.typeChecker.getTypeAtLocation(p);
+        ? state.context.types.getTypeOfSymbolAtLocation(symbol, p)
+        : state.context.types.getTypeAtLocation(p);
 
     let isReadonly = false;
     if (p.modifiers) {
@@ -582,12 +580,7 @@ function _buildParameterPropertyAssignment(
         right: null!,
         operator: '='
     };
-    const lhs = csf.memberAccess(
-        assignment,
-        csf.thisLiteral(assignment, tsParam),
-        propName,
-        tsParam
-    );
+    const lhs = csf.memberAccess(assignment, csf.thisLiteral(assignment, tsParam), propName, tsParam);
     assignment.left = lhs;
     assignment.right = csf.identifier(assignment, paramName, tsParam);
     stmt.expression = assignment;
@@ -607,14 +600,21 @@ export function makeParameter(
     csMethod: cs.Node,
     p: ts.ParameterDeclaration
 ): cs.ParameterDeclaration {
-    const symbol = state.context.typeChecker.getSymbolAtLocation(p.name);
-    const type = state.context.typeChecker.getTypeOfSymbolAtLocation(symbol!, p);
+    const symbol = state.context.types.getSymbolAtLocation(p.name);
+    const type = state.context.types.getTypeOfSymbolAtLocation(symbol!, p);
 
     const csParameter: cs.ParameterDeclaration = {
         nodeType: cs.SyntaxKind.ParameterDeclaration,
         name: (p.name as ts.Identifier).text,
         parent: csMethod,
-        type: createLazyTypeRef(state.context, null, p.type ?? p, type),
+        type: createLazyTypeRef(
+            state.context,
+            null,
+            p.type ?? p,
+            type,
+            undefined,
+            p.type ? undefined : state.context.numericKinds.writtenTypeNodeOf(p)
+        ),
         tsNode: p,
         params: !!p.dotDotDotToken,
         isOptional: !!p.questionToken
@@ -641,7 +641,7 @@ export function makeParameter(
 export function visitPropertySignature(
     state: AstTransformer,
     parent: cs.ClassDeclaration | cs.InterfaceDeclaration,
-    classElement: ts.PropertySignature
+    classElement: ts.PropertySignatureDeclaration
 ) {
     const overridden = state.context.getOverriddenMembers(
         classElement.parent as ts.ClassDeclaration | ts.InterfaceDeclaration,
@@ -654,7 +654,7 @@ export function visitPropertySignature(
         return;
     }
 
-    const type = state.context.typeChecker.getTypeAtLocation(classElement);
+    const type = state.context.types.getTypeAtLocation(classElement);
     const csProperty: cs.PropertyDeclaration = {
         parent: parent,
         nodeType: cs.SyntaxKind.PropertyDeclaration,
@@ -701,7 +701,7 @@ export function visitInterfaceElement(
     parent: cs.InterfaceDeclaration,
     classElement: ts.TypeElement
 ) {
-    if (ts.isMethodSignature(classElement) || ts.isPropertySignature(classElement)) {
+    if (ts.isMethodSignatureDeclaration(classElement) || ts.isPropertySignatureDeclaration(classElement)) {
         // Go through the registry so language-specific wraps (e.g. the
         // Kotlin @async → isAsync handler) fire on interface members.
         state.visit(parent as unknown as cs.Node, classElement);
@@ -726,8 +726,8 @@ export function applyMethodOverride(
             let type: ts.Type | undefined = undefined;
             let typeNode: ts.TypeNode | undefined = undefined;
             if (ts.isMethodDeclaration(classElement)) {
-                const signature = state.context.typeChecker.getSignatureFromDeclaration(classElement);
-                type = signature ? state.context.typeChecker.getReturnTypeOfSignature(signature) : undefined;
+                const signature = state.context.types.getSignatureFromDeclaration(classElement);
+                type = signature ? state.context.types.getReturnTypeOfSignature(signature) : undefined;
             }
 
             if (!type) {
@@ -736,7 +736,7 @@ export function applyMethodOverride(
 
             if (ts.isMethodDeclaration(o)) {
                 typeNode = o.type;
-            } else if (ts.isMethodSignature(o)) {
+            } else if (ts.isMethodSignatureDeclaration(o)) {
                 typeNode = o.type;
             }
 
@@ -753,7 +753,11 @@ export function applyMethodOverride(
 export function applyPropertyOverride(
     state: AstTransformer,
     csProperty: cs.PropertyDeclaration,
-    classElement: ts.PropertyDeclaration | ts.GetAccessorDeclaration | ts.SetAccessorDeclaration | ts.PropertySignature
+    classElement:
+        | ts.PropertyDeclaration
+        | ts.GetAccessorDeclaration
+        | ts.SetAccessorDeclaration
+        | ts.PropertySignatureDeclaration
 ) {
     const overrides = state.context.markOverride(classElement);
     if (overrides.length > 0) {
@@ -763,18 +767,20 @@ export function applyPropertyOverride(
             let typeNode: ts.TypeNode | undefined = undefined;
 
             if (ts.isGetAccessorDeclaration(o)) {
-                const signature = state.context.typeChecker.getSignatureFromDeclaration(o);
-                type = signature ? state.context.typeChecker.getReturnTypeOfSignature(signature) : undefined;
+                const signature = state.context.types.getSignatureFromDeclaration(o);
+                type = signature ? state.context.types.getReturnTypeOfSignature(signature) : undefined;
                 typeNode = o.type;
             } else if (ts.isSetAccessorDeclaration(o)) {
-                const signature = state.context.typeChecker.getSignatureFromDeclaration(o);
-                type = signature ? state.context.typeChecker.getTypeOfSymbol(signature.parameters[0]) : undefined;
+                const signature = state.context.types.getSignatureFromDeclaration(o);
+                type = signature
+                    ? state.context.types.getTypeOfSymbol(state.context.types.getSignatureParameters(signature)[0])
+                    : undefined;
                 typeNode = o.parameters[0].type;
             } else if (ts.isPropertyDeclaration(o)) {
-                type = state.context.typeChecker.getTypeAtLocation(o);
+                type = state.context.types.getTypeAtLocation(o);
                 typeNode = o.type;
-            } else if (ts.isPropertySignature(o)) {
-                type = state.context.typeChecker.getTypeAtLocation(o);
+            } else if (ts.isPropertySignatureDeclaration(o)) {
+                type = state.context.types.getTypeAtLocation(o);
                 typeNode = o.type;
             }
 
@@ -803,9 +809,9 @@ export function visitTopLevelFunctionDeclaration(
         return null;
     }
 
-    const signature = state.context.typeChecker.getSignatureFromDeclaration(node);
+    const signature = state.context.types.getSignatureFromDeclaration(node);
     const returnType: ts.Type | undefined = signature
-        ? state.context.typeChecker.getReturnTypeOfSignature(signature)
+        ? state.context.types.getReturnTypeOfSignature(signature)
         : undefined;
 
     const csMethod: cs.MethodDeclaration = {
@@ -883,10 +889,10 @@ export function visitTopLevelVariableStatement(
             );
             continue;
         }
-        const symbol = state.context.typeChecker.getSymbolAtLocation(decl.name);
+        const symbol = state.context.types.getSymbolAtLocation(decl.name);
         const type = symbol
-            ? state.context.typeChecker.getTypeOfSymbolAtLocation(symbol, decl)
-            : state.context.typeChecker.getTypeAtLocation(decl);
+            ? state.context.types.getTypeOfSymbolAtLocation(symbol, decl)
+            : state.context.types.getTypeAtLocation(decl);
 
         const csField: cs.FieldDeclaration = {
             parent: parent,

@@ -36,11 +36,10 @@
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab.rendering
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class Info: alphaTab.core.IRecord
 {
     public lateinit var id: String
@@ -54,14 +53,11 @@ internal class Info: alphaTab.core.IRecord
     
 }
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal object InfosGlobals
 {
     /**
      * Builds a check function (imported and called from another file).
      */
-    @kotlin.jvm.JvmStatic
     internal fun createCheck(threshold: Double): ((arg1: Double) -> Boolean){
         return fun(value: Double): Boolean{
             return value > threshold
@@ -72,7 +68,6 @@ internal object InfosGlobals
     /**
      * Reassigns its parameter (Kotlin parameters are immutable).
      */
-    @kotlin.jvm.JvmStatic
     internal fun countDown(num: Double): Double{
         var paramnum = num
         var steps: Double = 0.0
@@ -84,7 +79,6 @@ internal object InfosGlobals
         return steps
     }
     
-    @kotlin.jvm.JvmStatic
     internal val defaultInfo: alphaTab.rendering.Info = alphaTab.rendering.Info(id = "default", check = createCheck(1.0))
     
 }
@@ -128,11 +122,10 @@ internal object InfosGlobals
     "REDUNDANT_ELSE_IN_WHEN",
     "VARIABLE_WITH_REDUNDANT_INITIALIZER"
 )
+@file:OptIn(kotlin.ExperimentalUnsignedTypes::class)
 package alphaTab
 import alphaTab.core.*
 
-@kotlin.contracts.ExperimentalContracts
-@kotlin.ExperimentalUnsignedTypes
 internal class Registry
 {
     public var infos: alphaTab.collections.List<alphaTab.rendering.Info> = alphaTab.collections.List<alphaTab.rendering.Info>(
