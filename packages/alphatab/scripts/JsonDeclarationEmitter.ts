@@ -3,6 +3,7 @@
  * any data models following certain rules.
  */
 
+import path from 'node:path';
 import type { Emitter } from '@coderline/alphatab-transpiler/src/TranspilerBase';
 import * as ts from 'typescript/ast';
 import * as factory from 'typescript/ast/factory';
@@ -14,7 +15,8 @@ import createEmitter, {
     type GeneratorContext,
     generateFile
 } from './EmitterBase';
-import { getTypeWithNullableInfo, type TypeWithNullableInfo } from './TypeSchema';
+import { findGeneratedModule } from './Serializer.common';
+import { getTypeWithNullableInfo, type TypeWithNullableInfo, toImportPath } from './TypeSchema';
 
 function createDefaultJsonTypeNode(type: TypeWithNullableInfo, isNullable: boolean): ts.TypeNode {
     if (isNullable) {
@@ -80,7 +82,10 @@ function createJsonTypeNode(
         if (isOwnType) {
             const isGeneratedJsonDeclaration = typeInfo.jsDocTags?.some(t => t.tagName.text === 'json_declaration');
             if (isGeneratedJsonDeclaration) {
-                importer(`${typeInfo.typeAsString}Json`, `@coderline/alphatab/generated/${typeInfo.typeAsString}Json`);
+                importer(
+                    `${typeInfo.typeAsString}Json`,
+                    findGeneratedModule(typeInfo.modulePath, `${typeInfo.typeAsString}Json`)
+                );
             } else {
                 importer(`${typeInfo.typeAsString}Json`, typeInfo.modulePath);
             }
@@ -232,7 +237,8 @@ function generateJsonDeclaration(
         )
     );
 
-    jsonTypes.set(name, `@coderline/alphatab/generated/${name}`);
+    const modulePath = toImportPath(path.relative(context.projectDir, path.resolve(input.getSourceFile().fileName)));
+    jsonTypes.set(name, findGeneratedModule(modulePath, name));
     return { name, source: { statements, emitContext } };
 }
 

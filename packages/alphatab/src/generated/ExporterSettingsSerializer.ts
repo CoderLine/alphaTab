@@ -11,11 +11,7 @@ import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
  * @internal
  */
 export class ExporterSettingsSerializer {
-    private static readonly _fields: RecordFields = new RecordFields([
-        'indent',
-        'comments',
-        'guitarproshowbackingtrackpanel'
-    ]);
+    private static readonly _fields: RecordFields = new RecordFields(['indent', 'comments']);
     public static read(obj: ExporterSettings, reader: IObjectReader): void {
         reader.readRecord(ExporterSettingsSerializer._fields, (id, k, rr) =>
             ExporterSettingsSerializer._readField(obj, id, rr, false)
@@ -32,9 +28,6 @@ export class ExporterSettingsSerializer {
                 return true;
             case 1:
                 obj.comments = r.readBoolean();
-                return true;
-            case 2:
-                obj.guitarProShowBackingTrackPanel = r.readBoolean();
                 return true;
         }
         return false;
@@ -60,7 +53,6 @@ export class ExporterSettingsSerializer {
         w.startObject(ExporterSettingsSerializer._fields);
         w.numberField(0, obj.indent);
         w.booleanField(1, obj.comments);
-        w.booleanField(2, obj.guitarProShowBackingTrackPanel);
         w.endObject();
     }
 }

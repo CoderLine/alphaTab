@@ -2387,22 +2387,42 @@ public final class alphaTab/core/ecmaScript/Uint8ArrayKt {
 }
 
 public final class alphaTab/exporter/AlphaTexExporter : alphaTab/exporter/ScoreExporter {
-	public fun <init> ()V
+	public fun <init> (LalphaTab/exporter/AlphaTexExporterSettings;)V
+	public synthetic fun <init> (LalphaTab/exporter/AlphaTexExporterSettings;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun exportToString (LalphaTab/model/Score;LalphaTab/Settings;)Ljava/lang/String;
 	public static synthetic fun exportToString$default (LalphaTab/exporter/AlphaTexExporter;LalphaTab/model/Score;LalphaTab/Settings;ILjava/lang/Object;)Ljava/lang/String;
+	public final fun getExporterSettings ()LalphaTab/exporter/AlphaTexExporterSettings;
 	public fun getName ()Ljava/lang/String;
 	public final fun scoreToAlphaTexString (LalphaTab/model/Score;)Ljava/lang/String;
+	public final fun setExporterSettings (LalphaTab/exporter/AlphaTexExporterSettings;)V
 	public fun writeScore (LalphaTab/model/Score;)V
+}
+
+public final class alphaTab/exporter/AlphaTexExporterSettings {
+	public fun <init> ()V
+	public final fun getComments ()Z
+	public final fun getIndent ()D
+	public final fun setComments (Z)V
+	public final fun setIndent (D)V
 }
 
 public final class alphaTab/exporter/Gp7Exporter : alphaTab/exporter/ScoreExporter {
 	public static final field Companion LalphaTab/exporter/Gp7Exporter$Companion;
-	public fun <init> ()V
+	public fun <init> (LalphaTab/exporter/Gp7ExporterSettings;)V
+	public synthetic fun <init> (LalphaTab/exporter/Gp7ExporterSettings;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getExporterSettings ()LalphaTab/exporter/Gp7ExporterSettings;
 	public fun getName ()Ljava/lang/String;
+	public final fun setExporterSettings (LalphaTab/exporter/Gp7ExporterSettings;)V
 	public fun writeScore (LalphaTab/model/Score;)V
 }
 
 public final class alphaTab/exporter/Gp7Exporter$Companion {
+}
+
+public final class alphaTab/exporter/Gp7ExporterSettings {
+	public fun <init> ()V
+	public final fun getShowBackingTrackPanel ()Z
+	public final fun setShowBackingTrackPanel (Z)V
 }
 
 public abstract class alphaTab/exporter/ScoreExporter {

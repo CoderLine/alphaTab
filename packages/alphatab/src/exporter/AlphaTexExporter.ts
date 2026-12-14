@@ -1,5 +1,8 @@
 import { Environment } from '@coderline/alphatab/Environment';
+import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexExporterSettings';
 import { ScoreExporter } from '@coderline/alphatab/exporter/ScoreExporter';
+import type { AlphaTexExporterSettingsJson } from '@coderline/alphatab/generated/exporter/AlphaTexExporterSettingsJson';
+import { AlphaTexExporterSettingsSerializer } from '@coderline/alphatab/generated/exporter/AlphaTexExporterSettingsSerializer';
 import { AlphaTex1LanguageHandler } from '@coderline/alphatab/importer/alphaTex/AlphaTex1LanguageHandler';
 import {
     type AlphaTexArgumentList,
@@ -116,10 +119,10 @@ class AlphaTexPrinter {
         return this._writer.tex;
     }
 
-    constructor(settings: Settings) {
+    constructor(indent: number, comments: boolean) {
         const writer = new AlphaTexWriter();
-        this._comments = settings.exporter.comments;
-        writer.indentString = settings.exporter.indent > 0 ? ' '.repeat(settings.exporter.indent) : '';
+        this._comments = comments;
+        writer.indentString = indent > 0 ? ' '.repeat(indent) : '';
         this._writer = writer;
     }
 
@@ -462,6 +465,29 @@ class AlphaTexPrinter {
 export class AlphaTexExporter extends ScoreExporter {
     private _handler: IAlphaTexLanguageImportHandler = AlphaTex1LanguageHandler.instance;
 
+    /**
+     * The settings this exporter writes with.
+     * @remarks
+     * A value left at its default here falls back to the deprecated {@link Settings.exporter} value
+     * of the settings passed to the export.
+     */
+    public readonly exporterSettings: AlphaTexExporterSettings;
+
+    /**
+     * Initializes a new instance of the {@link AlphaTexExporter} class.
+     * @param settings The settings to export with. An instance is used as-is, a JSON object is filled
+     * into new settings with default values.
+     */
+    public constructor(settings: AlphaTexExporterSettingsJson | AlphaTexExporterSettings | null = null) {
+        super();
+        if (settings instanceof AlphaTexExporterSettings) {
+            this.exporterSettings = settings;
+        } else {
+            this.exporterSettings = new AlphaTexExporterSettings();
+            AlphaTexExporterSettingsSerializer.fromJson(this.exporterSettings, settings);
+        }
+    }
+
     public get name(): string {
         return 'alphaTex';
     }
@@ -477,7 +503,13 @@ export class AlphaTexExporter extends ScoreExporter {
     }
 
     public scoreToAlphaTexString(score: Score): string {
-        const printer = new AlphaTexPrinter(this.settings);
+        const own = this.exporterSettings;
+        const defaults = new AlphaTexExporterSettings();
+        const deprecated = this.settings.exporter;
+        const printer = new AlphaTexPrinter(
+            own.indent !== defaults.indent ? own.indent : deprecated.indent,
+            own.comments !== defaults.comments ? own.comments : deprecated.comments
+        );
         printer.writeScoreNode(this._score(score));
         return printer.tex;
     }

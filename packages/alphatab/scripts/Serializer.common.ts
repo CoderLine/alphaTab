@@ -2,12 +2,19 @@ import { getTextOfJSDocComment } from 'typescript/ast';
 import type { API } from 'typescript/sync';
 import type { TypeProperty, TypeSchema, TypeWithNullableInfo } from './TypeSchema';
 
-export function findSerializerModule(type: TypeWithNullableInfo) {
-    const module = type.modulePath;
-    const importPath = module.split('/');
+/**
+ * The module of the generated file `generatedName` belonging to the source module `modulePath`,
+ * e.g. `@coderline/alphatab/generated/model/ScoreSerializer` for `@coderline/alphatab/model/Score`.
+ */
+export function findGeneratedModule(modulePath: string, generatedName: string) {
+    const importPath = modulePath.split('/');
     importPath.splice(2, 0, 'generated');
-    importPath[importPath.length - 1] = `${type.typeAsString}Serializer`;
+    importPath[importPath.length - 1] = generatedName;
     return importPath.join('/');
+}
+
+export function findSerializerModule(type: TypeWithNullableInfo) {
+    return findGeneratedModule(type.modulePath, `${type.typeAsString}Serializer`);
 }
 
 export type Importer = (name: string, module: string, typeOnly?: boolean) => void;

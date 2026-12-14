@@ -17,3 +17,5 @@ export type { PlayerSettingsJson } from '@coderline/alphatab/generated/PlayerSet
 export type { FontJson } from '@coderline/alphatab/model/Font';
 export type { ColorJson } from '@coderline/alphatab/model/Color';
 export type { SettingsJson } from '@coderline/alphatab/generated/SettingsJson';
+export type { AlphaTexExporterSettingsJson } from '@coderline/alphatab/generated/exporter/AlphaTexExporterSettingsJson';
+export type { Gp7ExporterSettingsJson } from '@coderline/alphatab/generated/exporter/Gp7ExporterSettingsJson';
