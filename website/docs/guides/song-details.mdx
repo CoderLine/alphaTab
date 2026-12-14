@@ -72,3 +72,18 @@ at.scoreLoaded.on(score => {
 This will result in something like:
 
 <img src="/img/guides/song-details/result.png" />
+
+## Song length
+
+The length of a song depends on its repeats and jumps, so read it from the generated MIDI instead of adding up the bars of the score. Once alphaTab has generated the MIDI ([`midiLoad`](/docs/reference/api/midiload)), [`api.tickCache`](/docs/reference/api/tickcache) holds one entry per played bar, repeats included, in playback order. The end of the last entry is the length:
+
+```js
+api.midiLoad.on(() => {
+  const bars = api.tickCache.masterBars;
+  const last = bars[bars.length - 1];
+  const songMs = last.endTime; // at the score's tempo and 100 % speed
+  const mediaMs = last.endSyncTime; // in the backing track or video, through the sync points
+});
+```
+
+[`api.endTime`](/docs/reference/api/endtime) and the `endTime` of [`midiLoaded`](/docs/reference/api/midiloaded) give the length of the loaded MIDI in song time divided by the playback speed. Without an API object, generate the MIDI with `MidiFileGenerator` and read `generator.tickLookup` in the same way; `tickLookup.tickToTime(last.end)` converts the end tick to the same time. See [Times of bars and beats](/docs/features/play-sync/seeking-by-tick-and-time#times-of-bars-and-beats).

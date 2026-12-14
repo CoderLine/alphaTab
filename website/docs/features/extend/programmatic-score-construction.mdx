@@ -30,7 +30,7 @@ Every score built from scratch follows the same tree:
 - `Track` — one per instrument. Holds `staves`.
 - `Staff` — one per independently written part of the instrument, such as each hand of a piano. Holds `bars` and tuning. One staff can render as several notation views: `showStandardNotation`, `showTablature`, `showSlash` and `showNumbered` choose them, so a guitar staff appears as standard notation and tablature with the same notes (see [Model staff vs visual staff](/docs/how-alphatab-works#model-staff-vs-visual-staff)).
 - `Bar` — one per masterBar, added to `Staff.bars`. Holds `voices` and clef.
-- `Voice` — one per polyphonic voice within a bar. Holds `beats`.
+- `Voice` — one per polyphonic voice within a bar. Holds `beats`. A voice may have no beats, and bars may have different numbers of voices: a second voice only in the bars that need it is fine.
 - `Beat` — one per rhythmic event. Holds `notes` (or is a rest) and carries `duration` and `dots`.
 - `Note` — one pitched note. Carries `string` + `fret` for tab, or `octave` + `tone` for pitched non-tab staves.
 

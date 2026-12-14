@@ -294,24 +294,44 @@ describe('AlphaTabApiMidiLoadTests', () => {
         f.api.destroy();
     });
 
-    it('load-before-player-ready', async () => {
+    async function testLoadBeforePlayerReady(mode: PlayerMode, useAlphaSynth: boolean): Promise<void> {
         const settings = new Settings();
         settings.core.engine = 'svg';
-        settings.player.playerMode = PlayerMode.EnabledSynthesizer;
+        settings.player.playerMode = mode;
         const log: string[] = [];
         const facade = new MidiLoadTestPlatform(log);
         facade.deferredReady = true;
+        facade.useAlphaSynth = useAlphaSynth;
         facade.host.width = 1300;
         const api = TestUiFacade.createTestApi(facade, settings);
         api.midiLoad.on(() => log.push('midiLoad'));
         api.midiLoaded.on(() => log.push('midiLoaded'));
+        api.playerReady.on(() => log.push('playerReady'));
         // score is known before the deferred player becomes ready
         api.renderScore(createScore(settings));
         await flush();
         expect(api.tickCache !== null).toBe(true);
-        expect(log.filter(e => e === 'createPlayer')).toEqual(['createPlayer']);
-        expect(log.filter(e => e === 'midiLoaded').length).toBeGreaterThanOrEqual(1);
+        // the player keeps the MIDI it got before it was ready
+        expect(log.filter(e => e === 'midiLoad')).toEqual(['midiLoad']);
+        expect(log.filter(e => e === 'midiLoaded')).toEqual(['midiLoaded']);
+        if (mode === PlayerMode.EnabledSynthesizer) {
+            expect(log.filter(e => e === 'createPlayer')).toEqual(['createPlayer']);
+        } else {
+            expect(log.filter(e => e === 'playerReady')).toEqual(['playerReady']);
+        }
         api.destroy();
+    }
+
+    it('load-before-player-ready', async () => {
+        await testLoadBeforePlayerReady(PlayerMode.EnabledSynthesizer, false);
+    });
+
+    it('alphasynth-load-before-player-ready', async () => {
+        await testLoadBeforePlayerReady(PlayerMode.EnabledSynthesizer, true);
+    });
+
+    it('load-before-player-ready-with-external-media', async () => {
+        await testLoadBeforePlayerReady(PlayerMode.EnabledExternalMedia, false);
     });
 
     it('player-mode-changes', async () => {

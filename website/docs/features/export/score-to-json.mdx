@@ -65,6 +65,17 @@ On Web the short form `JsonConverter.scoreToJson(score)` / `JsonConverter.jsonTo
 
 `jsObjectToScore` reconstructs the graph and calls `Score.finish(settings)` to relink parent references, rebuild caches, and validate durations. Pass a `Settings` instance if you want the reconstruction to apply your project's notation flags; omit it to accept defaults.
 
+## Copy a score
+
+A round trip through the JavaScript object gives you an independent copy of a score. Use it to keep the original while you change the copy in code:
+
+```js
+const { JsonConverter } = alphaTab.model;
+const copy = JsonConverter.jsObjectToScore(JsonConverter.scoreToJsObject(api.score), api.settings);
+```
+
+Changes to the copy do not affect the original. Because `jsObjectToScore` runs `finish` again, the copy carries freshly derived state, such as ties, lookups and beat positions, the same as a score loaded from a file. If you changed the original in code, call `score.finish(settings)` on it before you copy it, so the links written to the JSON match the notes.
+
 ## Use cases
 
 - **Persistent storage** — store user-authored scores in your database as JSON, hand them back to alphaTab on load.

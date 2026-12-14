@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { Bar } from '@coderline/alphatab/model/Bar';
+import { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
-import type { Voice } from '@coderline/alphatab/model/Voice';
+import { MasterBar } from '@coderline/alphatab/model/MasterBar';
+import { Score } from '@coderline/alphatab/model/Score';
+import { Track } from '@coderline/alphatab/model/Track';
+import { Voice } from '@coderline/alphatab/model/Voice';
 import { Settings } from '@coderline/alphatab/Settings';
 
 describe('VoiceTests', () => {
@@ -71,5 +76,63 @@ describe('VoiceTests', () => {
         }
         expect(voice.beats[0].playbackDuration + voice.beats[1].playbackDuration).toBe(137);
         expect(voice.beats[8].playbackStart).toBe(960);
+    });
+
+    /**
+     * Builds a score with one bar per entry of `filledVoicesPerBar`. Bar `i` has `voiceCounts[i]` voices,
+     * the voices listed in `filledVoicesPerBar[i]` contain one beat, the others are empty.
+     */
+    const buildScore = (filledVoicesPerBar: number[][], voiceCounts: number[]): Score => {
+        const score = new Score();
+        const track = new Track();
+        track.ensureStaveCount(1);
+        score.addTrack(track);
+        for (let i = 0; i < filledVoicesPerBar.length; i++) {
+            score.addMasterBar(new MasterBar());
+            const bar = new Bar();
+            track.staves[0].addBar(bar);
+            for (let v = 0; v < voiceCounts[i]; v++) {
+                const voice = new Voice();
+                bar.addVoice(voice);
+                if (filledVoicesPerBar[i].indexOf(v) >= 0) {
+                    voice.addBeat(new Beat());
+                }
+            }
+        }
+        return score;
+    };
+
+    it('finish-with-voice-missing-in-next-bar', () => {
+        const score = buildScore([[0, 1], [0]], [2, 1]);
+        const bars = score.tracks[0].staves[0].bars;
+
+        score.finish(new Settings());
+
+        expect(bars[0].voices[0].beats[0].nextBeat).toBe(bars[1].voices[0].beats[0]);
+        expect(bars[0].voices[1].beats[0].nextBeat).toBe(null);
+    });
+
+    it('finish-with-empty-voice-in-next-bar', () => {
+        const score = buildScore([[0], [], [0]], [1, 1, 1]);
+        const bars = score.tracks[0].staves[0].bars;
+
+        score.finish(new Settings());
+
+        expect(bars[0].voices[0].beats[0].nextBeat).toBe(null);
+        expect(bars[2].voices[0].beats[0].previousBeat).toBe(null);
+    });
+
+    it('refinish-after-emptying-voice-clears-beat-links', () => {
+        const settings = new Settings();
+        const score = buildScore([[0], [0], [0]], [1, 1, 1]);
+        const bars = score.tracks[0].staves[0].bars;
+        score.finish(settings);
+        expect(bars[0].voices[0].beats[0].nextBeat).toBe(bars[1].voices[0].beats[0]);
+
+        bars[1].voices[0].beats = [];
+        score.finish(settings);
+
+        expect(bars[0].voices[0].beats[0].nextBeat).toBe(null);
+        expect(bars[2].voices[0].beats[0].previousBeat).toBe(null);
     });
 });

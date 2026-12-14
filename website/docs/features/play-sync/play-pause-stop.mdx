@@ -30,13 +30,36 @@ Every practice tool starts with the same three-button transport. `play()`, `paus
 
 ## Switching what plays {#switching}
 
-Switching [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) or [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) during playback keeps the position and the play state, and so does a change of `playerMode` between `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` or between `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`. Other mode changes create a new player. With both switches off, playback runs silently on the platform clock.
+Switching [`api.isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) or [`api.isMediaEnabled`](/docs/reference/api/ismediaenabled) during playback keeps the position and the play state, and so does a change of `playerMode` between `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` or between `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`. Other mode changes create a new player, which loses the position and the play state. To let users switch between a recording and the synthesizer, use `EnabledBackingTrackWithSynthesizer` or `EnabledExternalMediaWithSynthesizer` and change the two switches. With both switches off, playback runs silently on the platform clock.
 
 ```js
 api.isSynthesizerEnabled = false; // keeps playing, without the synthesizer
 ```
 
 Seeks use the song's axes in every mode: [`tickPosition`](/docs/reference/api/tickposition) the song tick, [`timePosition`](/docs/reference/api/timeposition) the song time in milliseconds at the score tempo and the playback speed; alphaTab maps them to the time of a backing track or video through the sync points.
+
+## Reloading during playback {#reloading-during-playback}
+
+[`loadMidiForScore()`](/docs/reference/api/loadmidiforscore) generates the MIDI again, for example after your app edited the score. Loading it stops playback, and the song starts at its beginning. alphaTab cannot keep the position itself: after an edit, only your app knows where the position has moved to, for example because bars were inserted before it. Remember the position and the play state, set the position again in [`midiLoaded`](/docs/reference/api/midiloaded), and call `play()` once `loadMidiForScore()` returned:
+
+```js
+const tick = api.tickPosition; // or the tick your edit moved the position to
+const wasPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
+let unsubscribe = null;
+unsubscribe = api.midiLoaded.on(() => {
+  if (!unsubscribe) {
+    return; // a new handler is called at once with the song loaded before
+  }
+  unsubscribe();
+  api.tickPosition = tick;
+});
+api.loadMidiForScore();
+if (wasPlaying) {
+  api.play();
+}
+```
+
+This works in every player mode: with a backing track or external media, alphaTab sends the media to the restored position. The reference of [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) shows the same code for .NET and Android.
 
 ## Reacting to state changes
 

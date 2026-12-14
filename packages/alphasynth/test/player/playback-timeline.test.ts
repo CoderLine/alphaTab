@@ -296,11 +296,8 @@ describe('PlaybackTimelineTests', () => {
         expect(p.modifiedTempo).toBeCloseTo(240, 6);
     });
 
-    it('new-sync-points-report-the-position-anew', () => {
-        const rig = new TimelineTestRig(16);
-        rig.send({ cmd: 'alphasynth.play' });
-        rig.step(250, 1000);
-        const before = rig.output.positions.length;
+    /** The media plays the first 8 s of the song in 4 s. */
+    function sendDoubleSpeedSyncPoints(rig: TimelineTestRig): void {
         rig.send({ cmd: 'alphasynth.setBackingTrackDuration', durationMs: 4000 });
         rig.send({
             cmd: 'alphasynth.updateSyncPoints',
@@ -309,9 +306,45 @@ describe('PlaybackTimelineTests', () => {
                 TimelineTestHelpers.syncPoint(4000, 8000, 15360, 240)
             ]
         });
+    }
+
+    it('new-sync-points-while-playing-keep-the-media-time', () => {
+        const rig = new TimelineTestRig(16);
+        rig.send({ cmd: 'alphasynth.play' });
+        rig.step(250, 1000);
+        const before = rig.output.positions.length;
+        const seeks = rig.output.count('alphasynth.externalSeek');
+        sendDoubleSpeedSyncPoints(rig);
+        // media 1000 ms is song 2000 ms on the new axis: the position jumps there, the media stays
         expect(rig.output.positions.length).toBe(before + 1);
         expect(rig.lastPosition.isSeek).toBe(true);
         expect(rig.lastPosition.time).toBeCloseTo(2000, 6);
+        expect(rig.lastPosition.tick).toBe(3840);
+        expect(rig.output.count('alphasynth.externalSeek')).toBe(seeks);
+        expect(rig.timeline.positionSyncMs).toBeCloseTo(1000, 6);
+        rig.step(250, 250);
+        expect(rig.lastPosition.isSeek).toBe(false);
+        expect(rig.lastPosition.tick).toBe(4800);
+    });
+
+    it('new-sync-points-while-paused-keep-the-tick', () => {
+        const rig = new TimelineTestRig(16);
+        rig.send({ cmd: 'alphasynth.play' });
+        rig.step(250, 1000);
+        rig.send({ cmd: 'alphasynth.pause' });
+        const before = rig.output.positions.length;
+        sendDoubleSpeedSyncPoints(rig);
+        // tick 1920 (song 1000 ms) stays and lies at media 500 ms on the new axis
+        expect(rig.output.positions.length).toBe(before + 1);
+        expect(rig.lastPosition.isSeek).toBe(true);
+        expect(rig.lastPosition.tick).toBe(1920);
+        expect(rig.lastPosition.time).toBeCloseTo(1000, 6);
+        const last = rig.output.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.externalSeek');
+        const seek = last[last.length - 1];
+        if (seek.cmd === 'alphasynth.externalSeek') {
+            expect(seek.timeMs).toBeCloseTo(500, 6);
+        }
+        expect(rig.timeline.positionSyncMs).toBeCloseTo(500, 6);
     });
 
     it('playback-speed-scales-the-reported-times', () => {
@@ -675,12 +708,16 @@ describe('PlaybackTimelineTests', () => {
                 TimelineTestHelpers.syncPoint(4500, 8000, 15360, 240)
             ]
         });
+        // the paused timeline keeps tick 0 and sends the media to its media time on the new axis
         // song 4000 ms (tick 7680) lies halfway between the sync points: media 2500 ms
         rig.send({ cmd: 'alphasynth.setPlaybackRange', startTick: 7680, endTick: 15360 });
         const seeks = rig.output.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.externalSeek');
-        expect(seeks.length).toBe(1);
+        expect(seeks.length).toBe(2);
         if (seeks[0].cmd === 'alphasynth.externalSeek') {
-            expect(seeks[0].timeMs).toBeCloseTo(2500, 6);
+            expect(seeks[0].timeMs).toBeCloseTo(500, 6);
+        }
+        if (seeks[1].cmd === 'alphasynth.externalSeek') {
+            expect(seeks[1].timeMs).toBeCloseTo(2500, 6);
         }
         rig.media = 2500;
         rig.send({ cmd: 'alphasynth.play' });
@@ -688,7 +725,7 @@ describe('PlaybackTimelineTests', () => {
             rig.step(300, 300);
         }
         const all = rig.output.messages.filter((m: AlphaSynthWorkerMessage) => m.cmd === 'alphasynth.externalSeek');
-        const rewind = all[1];
+        const rewind = all[2];
         if (rewind.cmd === 'alphasynth.externalSeek') {
             expect(rewind.timeMs).toBeCloseTo(2500, 6);
         }

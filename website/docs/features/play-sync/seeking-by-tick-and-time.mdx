@@ -75,6 +75,35 @@ The queries:
 
 A bar inside a repeat is played more than once. `tickCache.masterBars` holds one `MasterBarTickLookup` per played bar in playback order, repeats included, with absolute ticks and times: `startTime`/`endTime` in song time and `startSyncTime`/`endSyncTime` in media time. The beat slices of each entry (`BeatTickLookup`, from `firstBeat` along `nextBeat`) carry the same four fields relative to the start of that entry, as their `start` and `end` ticks are. The song time of a slice is `bar.startTime + slice.startTime`, its media time `bar.startSyncTime + slice.startSyncTime`.
 
+### Seeking in a specific pass of a repeat {#seeking-in-a-pass}
+
+`getBeatStart(beat)` and a click on a beat seek to the first pass of the beat's bar. To seek to another pass, find that pass in `tickCache.masterBars` and add the start of the beat within its bar, which [`getRelativeBeatPlaybackRange`](/docs/reference/types/midi/miditicklookup#getrelativebeatplaybackrange) returns:
+
+```js
+// The start tick of `beat` in pass `pass` (0 = first) of its bar, or -1 if the bar has no such pass.
+function beatStartInPass(tickCache, beat, pass) {
+  const range = tickCache.getRelativeBeatPlaybackRange(beat);
+  if (!range) {
+    return -1; // the beat is never played
+  }
+  let occurrence = 0;
+  for (const bar of tickCache.masterBars) {
+    if (bar.masterBar === beat.voice.bar.masterBar) {
+      if (occurrence === pass) {
+        return bar.start + range.startTick;
+      }
+      occurrence++;
+    }
+  }
+  return -1;
+}
+
+const tick = beatStartInPass(api.tickCache, beat, 1); // the second pass
+if (tick >= 0) {
+  api.tickPosition = tick;
+}
+```
+
 There is no separate query for the beat at a time. Convert the time to a tick and pass it to `findBeat`: `api.tickCache.findBeat(trackIndexes, api.tickCache.timeToTick(time, respectSyncPoints), previousResult)`. Pass the previous result as the hint when you look up consecutive positions. The result's `beatLookup` is the slice, and its `masterBar` the played bar the slice belongs to. The start time of a beat converted back with `timeToTick` finds that beat again.
 
 ```js
