@@ -327,6 +327,7 @@ export class TablEditImporter extends ScoreImporter {
             info.clef = TablEditImporter._clefOf(data.u8(p + 15) & 0x07, openPitches);
             info.keyShift = (transposition & 0x03) === 0 ? 0 : 4 - transposition;
             info.isLetRing = (data.u16(p + 18) & TablEditImporter._letRingOption) !== 0;
+            info.bank = track.playbackInfo.bank;
             this._tracks.push(info);
             this._totalStrings += stringCount;
             p += recordSize;

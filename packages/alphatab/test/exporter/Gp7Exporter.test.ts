@@ -12,6 +12,7 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -441,6 +442,48 @@ describe('Gp7ExporterTest', () => {
                 [1, 0, 25, 2]
             ]);
             expect(firstSoundProgram(exported, 0)).toBe(30);
+        });
+
+        it('bank-changes-back', () => {
+            const score = ScoreLoader.loadAlphaTex(`
+                \\track { instrument acousticguitarsteel }
+                :4 c4 c4 {bank 256} c4 {instrument distortionguitar} c4 | c4 {bank 0} c4 c4 {instrument acousticguitarsteel} c4
+            `);
+            const expected = [
+                [0, 0, 25, 0],
+                [0, 1, 25, 256],
+                [0, 2, 30, 256],
+                [1, 0, 30, 0],
+                [1, 2, 25, 0]
+            ];
+            expect(soundChanges(readGpif(exportGp7(score)), 0)).toEqual(expected);
+
+            // the bank is a change where it differs from the one in effect
+            const reimported = ScoreLoader.loadScoreFromBytes(exportGp7(score));
+            const changes = reimported.tracks[0].staves[0].bars.map(b =>
+                b.voices[0].beats.map(beat => beat.automations.map(a => [a.type as number, a.value] as number[]))
+            );
+            expect(changes).toEqual([
+                [
+                    [],
+                    [
+                        [AutomationType.Bank, 256],
+                        [AutomationType.Instrument, 25]
+                    ],
+                    [[AutomationType.Instrument, 30]],
+                    []
+                ],
+                [
+                    [
+                        [AutomationType.Bank, 0],
+                        [AutomationType.Instrument, 30]
+                    ],
+                    [],
+                    [[AutomationType.Instrument, 25]],
+                    []
+                ]
+            ]);
+            expect(soundChanges(readGpif(exportGp7(reimported)), 0)).toEqual(expected);
         });
 
         it('alphatex-change-on-another-staff', () => {

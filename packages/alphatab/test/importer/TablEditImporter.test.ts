@@ -2432,6 +2432,26 @@ describe('TablEditImporterTest', () => {
             }
         });
 
+        it('markers-patch-bank', async () => {
+            // healthy.tef with the track on bank 128, a patch at 2.0 restating it and one at 3.0 back to bank 0
+            const data = await loadHealthy();
+            data[u32(data, instrumentsPointer) + 4 + 9] = 1;
+            const score = readBytes(
+                withCells(data, [
+                    [128, 1, [0x7e, 30, 0, 0]],
+                    [64, 1, [0x7e, 30, 1, 0]]
+                ])
+            );
+            expect(score.tracks[0].playbackInfo.bank).toBe(128);
+            const automations = (bar: number) =>
+                beats(score, bar)[0].automations.map(a => [a.type as number, a.value] as number[]);
+            expect(automations(1)).toEqual([[AutomationType.Instrument, 30]]);
+            expect(automations(2)).toEqual([
+                [AutomationType.Bank, 0],
+                [AutomationType.Instrument, 30]
+            ]);
+        });
+
         it('markers-symbols-connections', async () => {
             const score = await load('markers-playback');
             // a musical symbol other than the fermata

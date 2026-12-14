@@ -792,8 +792,8 @@ export class GpifParser {
     }
 
     /**
-     * Adds the sound changes of a track as bank and instrument automations to the beats at their positions.
-     * Needs the finished score for the beat positions.
+     * Adds the sound changes of a track as instrument automations to the beats at their positions, with a bank
+     * automation where the bank differs from the one in effect. Needs the finished score for the beat positions.
      */
     private _applySoundChanges(trackId: string, track: Track): void {
         // the program of a drum sound is no drum kit in Guitar Pro: kits have 0, single percussion
@@ -805,20 +805,26 @@ export class GpifParser {
         if (!this._soundChangesByTrackId.has(trackId)) {
             return;
         }
-        for (const change of this._soundChangesByTrackId.get(trackId)!) {
+        const changes = this._soundChangesByTrackId.get(trackId)!.slice();
+        changes.sort((a, b) => (a.barIndex !== b.barIndex ? a.barIndex - b.barIndex : a.position - b.position));
+        let bank = track.playbackInfo.bank;
+        for (const change of changes) {
             const beat = GpifParser._soundChangeBeat(track, change.barIndex, change.position * MidiUtils.QuarterTime);
             if (!beat) {
                 continue;
             }
             const ratioPosition = beat.playbackStart / beat.voice.bar.masterBar.calculateDuration(false);
 
-            const bankChange = new Automation();
-            bankChange.type = AutomationType.Bank;
-            bankChange.value = change.sound.bank;
-            bankChange.ratioPosition = ratioPosition;
-            bankChange.isVisible = change.isVisible;
-            bankChange.text = change.text;
-            beat.automations.push(bankChange);
+            if (change.sound.bank !== bank) {
+                bank = change.sound.bank;
+                const bankChange = new Automation();
+                bankChange.type = AutomationType.Bank;
+                bankChange.value = bank;
+                bankChange.ratioPosition = ratioPosition;
+                bankChange.isVisible = change.isVisible;
+                bankChange.text = change.text;
+                beat.automations.push(bankChange);
+            }
 
             const programChange = Automation.buildInstrumentAutomation(
                 false,

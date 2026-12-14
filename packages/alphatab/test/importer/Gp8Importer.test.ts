@@ -489,14 +489,20 @@ describe('Gp8ImporterTest', () => {
         // positions are quarter notes from the bar start; a change on a grace note sits just before its beat
         const score = (await prepareImporterWithFile('guitarpro8/sound-change-positions.gp')).readScore();
         const changes: number[][] = [];
+        let bankChanges = 0;
         for (const bar of score.tracks[0].staves[0].bars) {
             for (const beat of bar.voices[0].beats) {
                 const instrument = beat.getAutomation(AutomationType.Instrument);
                 if (instrument) {
                     changes.push([bar.index, beat.index, instrument.value]);
                 }
+                if (beat.getAutomation(AutomationType.Bank)) {
+                    bankChanges++;
+                }
             }
         }
+        // all sounds use bank 0
+        expect(bankChanges).toBe(0);
         expect(changes).toEqual([
             [1, 2, 0],
             [2, 1, 25],

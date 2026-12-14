@@ -499,4 +499,21 @@ describe('AlphaTexExporterTest', () => {
         expect(reimported.tracks[0].playbackInfo.program).toBe(25);
         expect(changes(reimported)).toEqual(expected);
     });
+
+    it('guitar-pro-sound-changes-constant-bank', async () => {
+        // every Guitar Pro sound change names program and bank, the bank is a change only where it differs
+        const score = (await loadScore('guitarpro8/sound-change-positions.gp'))!;
+        const exported = exportAlphaTex(score);
+        expect(exported).toContain('instrument acousticgrandpiano');
+        expect(exported).not.toContain('bank');
+    });
+
+    it('guitar-pro-bank-change', async () => {
+        const score = (await loadScore('guitarpro8/sound-bank-change-in-bar.gp'))!;
+        const exported = exportAlphaTex(score);
+        expect(exported).toContain('bank 256');
+        const beat = ScoreLoader.loadAlphaTex(exported).tracks[0].staves[0].bars[0].voices[0].beats[1];
+        expect(beat.getAutomation(AutomationType.Bank)?.value).toBe(256);
+        expect(beat.getAutomation(AutomationType.Instrument)?.value).toBe(25);
+    });
 });

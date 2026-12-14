@@ -52,6 +52,10 @@ export class TefTrackInfo {
      */
     public keyShift: number = 0;
     public isLetRing: boolean = false;
+    /**
+     * The bank in effect after the patches applied so far, in the order they are played.
+     */
+    public bank: number = 0;
 }
 
 /**
@@ -406,7 +410,10 @@ export class TefBarBuilder {
                 }
             }
             this._buildTrack(info, events);
-            for (const cell of trackCells[t]) {
+            // the cells of a measure played several times are repeated per play, patches apply in played order
+            const markers = trackCells[t].slice();
+            markers.sort((a, b) => a.position - b.position);
+            for (const cell of markers) {
                 this._applyTrackMarker(info, cell);
             }
         }
@@ -1015,7 +1022,7 @@ export class TefBarBuilder {
             info.track.playbackInfo.program = data[1];
             info.track.playbackInfo.bank = bank;
         } else {
-            if (bank !== 0) {
+            if (bank !== info.bank) {
                 const bankChange = new Automation();
                 bankChange.type = AutomationType.Bank;
                 bankChange.value = bank;
@@ -1023,6 +1030,7 @@ export class TefBarBuilder {
             }
             beat.automations.push(Automation.buildInstrumentAutomation(false, 0, data[1]));
         }
+        info.bank = bank;
     }
 
     /**
