@@ -4135,6 +4135,11 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                         Atnf.prop(properties, 'instrument', Atnf.identValue(GeneralMidi.getName(automation.value)));
                     }
                     break;
+                case AutomationType.Bank:
+                    if (!beat.voice.bar.staff.isPercussion) {
+                        Atnf.prop(properties, 'bank', Atnf.numberValue(automation.value));
+                    }
+                    break;
                 case AutomationType.Balance:
                     Atnf.prop(properties, 'balance', Atnf.numberValue(automation.value));
                     break;

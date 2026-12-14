@@ -2,6 +2,7 @@ import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter'
 import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexExporterSettings';
 import { AlphaTexErrorWithDiagnostics } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { StaffPlacement, SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
 import { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
@@ -456,5 +457,46 @@ describe('AlphaTexExporterTest', () => {
 
         const reimported = ScoreLoader.loadAlphaTex(exportAlphaTex(score));
         ComparisonHelpers.alphaTexExportRoundtripEqual('staff-display-numbered-notes', reimported, score);
+    });
+
+    it('sound-changes', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track { instrument acousticguitarsteel }
+            :4 c4 {instrument acousticguitarsteel} c4 {bank 256} c4 {instrument distortionguitar bank 2} c4 |
+            c4 {instrument acousticguitarsteel} c4 c4 c4
+        `);
+        const changes = (s: Score) =>
+            s.tracks[0].staves[0].bars.map(b =>
+                b.voices[0].beats.map(beat => beat.automations.map(a => [a.type as number, a.value] as number[]))
+            );
+        const expected: number[][][][] = [
+            [
+                [],
+                [[AutomationType.Bank, 256]],
+                [
+                    [AutomationType.Instrument, 30],
+                    [AutomationType.Bank, 2]
+                ],
+                []
+            ],
+            [[[AutomationType.Instrument, 25]], [], [], []]
+        ];
+        // a change on the first beat is the sound the track starts with
+        expect(score.tracks[0].playbackInfo.program).toBe(25);
+        expect(changes(score)).toEqual(expected);
+
+        const exported = exportAlphaTex(score);
+        expect(exported).toContain('bank 256');
+        // the track metadata and the change in the second bar, none on the first beat
+        const instrument = 'instrument acousticguitarsteel';
+        let instruments = 0;
+        for (let i = exported.indexOf(instrument); i >= 0; i = exported.indexOf(instrument, i + 1)) {
+            instruments++;
+        }
+        expect(instruments).toBe(2);
+
+        const reimported = ScoreLoader.loadAlphaTex(exported);
+        expect(reimported.tracks[0].playbackInfo.program).toBe(25);
+        expect(changes(reimported)).toEqual(expected);
     });
 });

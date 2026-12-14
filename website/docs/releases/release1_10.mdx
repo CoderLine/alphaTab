@@ -353,6 +353,7 @@ A track starts with the instrument of its playback information, [`playbackInfo.p
 * [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play with the instrument and tempo in effect at the beat.
 * Guitar Pro 3 to 5, MusicXML, alphaTex and TablEdit: an instrument change on the first beat of a track is the instrument the track starts with, as Guitar Pro plays it.
 * The program of a drum track selects the drum kit and is kept. Guitar Pro and TablEdit files store no drum kit, their drum tracks play the standard kit (program 0), as does `instrument percussion` in alphaTex.
+* alphaTex export writes bank changes of beats and no instrument on the first beat.
 
 ### Platforms and Packages
 
