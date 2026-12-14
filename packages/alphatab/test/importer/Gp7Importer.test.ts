@@ -1004,6 +1004,15 @@ describe('Gp7ImporterTest', () => {
         expect(score.tracks.map(t => t.playbackInfo.volume)).toEqual([11, 0, 14, 14, defaults.volume]);
     });
 
+    it('percussion-sound-program', async () => {
+        const score = ScoreLoader.loadScoreFromBytes(
+            await TestPlatform.loadFile('test-data/visual-tests/special-tracks/percussion.gp')
+        );
+        // single percussion sounds store their percussion key as program (Cabasa 69, Maracas 70, Cowbell 56)
+        expect(score.tracks.map(t => t.isPercussion)).toEqual([true, true, true]);
+        expect(score.tracks.map(t => t.playbackInfo.program)).toEqual([0, 0, 0]);
+    });
+
     it('program-change', async () => {
         const reader = await prepareImporterWithFile('guitarpro7/program-change.gp');
         const score: Score = reader.readScore();

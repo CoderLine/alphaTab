@@ -1268,6 +1268,8 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     }
                     track.playbackInfo.primaryChannel = SynthConstants.PercussionChannel;
                     track.playbackInfo.secondaryChannel = SynthConstants.PercussionChannel;
+                    // alphaTex has no drum kits, percussion plays the standard kit
+                    track.playbackInfo.program = 0;
                 } else {
                     track.playbackInfo.program = GeneralMidi.getValue(instrumentName);
                 }

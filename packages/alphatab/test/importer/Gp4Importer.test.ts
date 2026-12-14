@@ -193,6 +193,13 @@ describe('Gp4ImporterTest', () => {
         expect(beats[5].notes[0].fret).toBe(14);
     });
 
+    it('drum-track-program', async () => {
+        const score = (await GpImporterTestHelper.prepareImporterWithFile('guitarpro4/fade-to-black.gp4')).readScore();
+        // the drum channel of the file has program 27, which is no drum kit in Guitar Pro
+        expect(score.tracks[9].isPercussion).toBe(true);
+        expect(score.tracks[9].playbackInfo.program).toBe(0);
+    });
+
     it('percussion-grace-notes', async () => {
         const score = (await GpImporterTestHelper.prepareImporterWithFile('guitarpro4/fade-to-black.gp4')).readScore();
         const beats = score.tracks[9].staves[0].bars[72].voices[0].beats;

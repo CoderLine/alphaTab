@@ -516,6 +516,15 @@ describe('Gp8ImporterTest', () => {
         expect(beat.getAutomation(AutomationType.Instrument)?.value).toBe(25);
     });
 
+    it('sound-drum-kits', async () => {
+        // drum kits differ only by name, their program is 0
+        const score = (await prepareImporterWithFile('guitarpro8/sound-drum-kits.gp')).readScore();
+        expect(score.tracks[1].playbackInfo.program).toBe(0);
+        expect(
+            score.tracks[1].staves[0].bars[1].voices[0].beats[0].getAutomation(AutomationType.Instrument)?.value
+        ).toBe(0);
+    });
+
     it('extend-bar-lines', async () => {
         const score = (await prepareImporterWithFile('guitarpro8/extended-barlines.gp')).readScore();
 

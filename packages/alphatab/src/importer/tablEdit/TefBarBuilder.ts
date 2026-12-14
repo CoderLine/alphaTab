@@ -1000,7 +1000,10 @@ export class TefBarBuilder {
                 }
                 break;
             case TefCell.patchMarker:
-                this._applyPatch(info, bar, beat, data);
+                // the program of a drum track is no drum kit in TablEdit
+                if (!info.isPercussion) {
+                    this._applyPatch(info, bar, beat, data);
+                }
                 break;
         }
     }

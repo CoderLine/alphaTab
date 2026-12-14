@@ -2004,6 +2004,8 @@ describe('TablEditImporterTest', () => {
             const score = await load('drums');
             const staff = score.tracks[0].staves[0];
             expect(staff.isPercussion).toBe(true);
+            // the file stores program 25 for the drum track, which is no drum kit in TablEdit
+            expect(score.tracks[0].playbackInfo.program).toBe(0);
             expect(staff.bars[0].clef).toBe(Clef.Neutral);
             const bar = beats(score, 0);
             expect(bar.map(b => [b.isRest, b.duration, b.playbackStart])).toEqual([

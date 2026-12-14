@@ -796,6 +796,12 @@ export class GpifParser {
      * Needs the finished score for the beat positions.
      */
     private _applySoundChanges(trackId: string, track: Track): void {
+        // the program of a drum sound is no drum kit in Guitar Pro: kits have 0, single percussion
+        // instruments the key of their General MIDI percussion sound
+        const isPercussion = track.isPercussion;
+        if (isPercussion) {
+            track.playbackInfo.program = 0;
+        }
         if (!this._soundChangesByTrackId.has(trackId)) {
             return;
         }
@@ -814,7 +820,11 @@ export class GpifParser {
             bankChange.text = change.text;
             beat.automations.push(bankChange);
 
-            const programChange = Automation.buildInstrumentAutomation(false, ratioPosition, change.sound.program);
+            const programChange = Automation.buildInstrumentAutomation(
+                false,
+                ratioPosition,
+                isPercussion ? 0 : change.sound.program
+            );
             programChange.isVisible = change.isVisible;
             programChange.text = change.text;
             beat.automations.push(programChange);
