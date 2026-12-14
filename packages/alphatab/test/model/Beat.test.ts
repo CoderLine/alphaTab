@@ -49,6 +49,9 @@ describe('BeatTests', () => {
         expect(beat.getNoteOnString(middle.string)).toBe(null);
         expect(beat.getNoteOnString(first.string)).toBe(first);
         expect(beat.getNoteOnString(last.string)).toBe(last);
+        expect(beat.getNoteWithRealValue(middle.realValue)).toBe(null);
+        expect(beat.getNoteWithRealValue(first.realValue)).toBe(first);
+        expect(beat.getNoteWithRealValue(last.realValue)).toBe(last);
     });
 
     it('remove-note-keeps-string-lookup-of-other-note-on-string', () => {
@@ -99,6 +102,32 @@ describe('BeatTests', () => {
 
         expect(origin.tieDestination).toBe(null);
         expect(origin.isTieOrigin).toBe(false);
+    });
+
+    it('remove-tie-origin-on-pitched-staff-unlinks-destination', () => {
+        const settings = new Settings();
+        const score = ScoreLoader.loadAlphaTex('(C4 E4).4 E4{t}.4', settings);
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        const origin = beats[0].notes[1];
+        const destination = beats[1].notes[0];
+        expect(destination.tieOrigin).toBe(origin);
+
+        beats[0].removeNote(origin);
+        score.finish(settings);
+
+        expect(destination.tieOrigin).toBe(null);
+        expect(destination.isTieDestination).toBe(false);
+    });
+
+    it('explicit-tie-after-dash-tie-on-pitched-staff', () => {
+        const score = ScoreLoader.loadAlphaTex(':4 C4 - C4{t}', new Settings());
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        const dashTied = beats[1].notes[0];
+
+        expect(dashTied.tieOrigin).toBe(beats[0].notes[0]);
+        expect(beats[1].getNoteWithRealValue(dashTied.realValue)).toBe(dashTied);
+        expect(beats[2].notes[0].tieOrigin).toBe(dashTied);
+        expect(dashTied.tieDestination).toBe(beats[2].notes[0]);
     });
 
     it('songbook-bend-shows-dynamics-once', () => {

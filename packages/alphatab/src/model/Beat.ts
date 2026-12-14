@@ -1473,9 +1473,11 @@ export class Beat {
     }
 
     public chain(sharedDataBag: Map<string, unknown> | null = null) {
+        this.noteValueLookup.clear();
         for (const n of this.notes) {
-            this.noteValueLookup.set(n.realValue, n);
+            // chaining a tie destination can take over the pitch of its origin
             n.chain(sharedDataBag);
+            this.noteValueLookup.set(n.realValue, n);
         }
     }
 }
