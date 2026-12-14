@@ -967,23 +967,53 @@ export class Beat {
         }
     }
 
+    /**
+     * Adds the given note to this beat.
+     * @remarks
+     * On a finished score call `score.finish(settings)` afterwards to update the derived state, like pitch
+     * lookups, ties and effect links.
+     */
     public addNote(note: Note): void {
         note.beat = this;
         note.index = this.notes.length;
         this.notes.push(note);
-        if (note.string >= 0 ) {
+        if (note.string >= 0) {
             this.noteStringLookup.set(note.string, note);
         }
     }
 
+    /**
+     * Removes the given note from this beat. The remaining notes are renumbered and the removed note is
+     * unlinked from the notes it is tied, slurred, slid or hammered to.
+     * @remarks
+     * On a finished score call `score.finish(settings)` afterwards to update the derived state, like pitch
+     * lookups, ties and effect links.
+     */
     public removeNote(note: Note): void {
         const index: number = this.notes.indexOf(note);
-        if (index >= 0) {
-            this.notes.splice(index, 1);
-            if (note.string >= 0) {
+        if (index < 0) {
+            return;
+        }
+        this.notes.splice(index, 1);
+
+        const hasString: boolean = note.string >= 0;
+        let otherNoteOnString: Note | null = null;
+        for (let i = 0; i < this.notes.length; i++) {
+            const remaining: Note = this.notes[i];
+            remaining.index = i;
+            if (hasString && remaining.string === note.string) {
+                otherNoteOnString = remaining;
+            }
+        }
+        if (hasString && this.noteStringLookup.has(note.string) && this.noteStringLookup.get(note.string)! === note) {
+            if (otherNoteOnString !== null) {
+                this.noteStringLookup.set(note.string, otherNoteOnString);
+            } else {
                 this.noteStringLookup.delete(note.string);
             }
         }
+
+        note.unlink();
     }
 
     public getAutomation(type: AutomationType): Automation | null {
