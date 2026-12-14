@@ -1279,10 +1279,8 @@ export class Beat {
         // Guitar Pro 6 and above (gpif.xml) uses exactly 4 points to define all whammys
         const points = this.whammyBarPoints;
         const hasWhammy = points !== null && points.length > 0;
-        if (hasWhammy) {
-            const isContinuedWhammy: boolean = !!this.previousBeat && this.previousBeat.hasWhammyBar;
-            this.isContinuedWhammy = isContinuedWhammy;
-        } else {
+        this.isContinuedWhammy = hasWhammy && this.previousBeat !== null && this.previousBeat.hasWhammyBar;
+        if (!hasWhammy) {
             this.whammyBarType = WhammyType.None;
         }
 

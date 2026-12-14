@@ -130,6 +130,19 @@ describe('BeatTests', () => {
         expect(dashTied.tieDestination).toBe(beats[2].notes[0]);
     });
 
+    it('removed-whammy-is-not-continued', () => {
+        const settings = new Settings();
+        const score = ScoreLoader.loadAlphaTex('3.3.4{tb (0 -4)} 3.3.4{tb (-4 -4)}', settings);
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[1];
+        expect(beat.isContinuedWhammy).toBe(true);
+
+        beat.whammyBarPoints = null;
+        score.finish(settings);
+
+        expect(beat.isContinuedWhammy).toBe(false);
+        expect(beat.notes[0].initialBendValue).toBe(0);
+    });
+
     it('songbook-bend-shows-dynamics-once', () => {
         const score = new Score();
         score.addMasterBar(new MasterBar());
