@@ -389,7 +389,7 @@ describe('ExternalClockPlayerTests', () => {
         api.updateSettings();
         // one replay of the attached player's state and position, then the seeks of
         // loading the song, backing track and sync points
-        expect(log).toEqual(['state:0', 'position:0s', 'position:0s', 'position:0s', 'position:0s']);
+        expect(log).toEqual(['state:0', 'position:0s', 'position:0s', 'position:0s']);
         log.splice(0, log.length);
 
         api.timePosition = 4000;

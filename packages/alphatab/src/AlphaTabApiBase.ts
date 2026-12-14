@@ -146,6 +146,8 @@ export class AlphaTabApiBase<TSettings> {
     /** The resolved player mode whose preset the switches of {@link player} started from. */
     private _switchPresetMode: PlayerMode = PlayerMode.Disabled;
     private _useSyncPoints: boolean = true;
+    /** The player instance {@link loadMidiForScore} handed its MIDI to last. */
+    private _midiPlayer: IAlphaSynth | undefined = undefined;
     private readonly _player: AlphaSynthWrapper;
     private _renderer: ScoreRendererWrapper;
     private readonly _binding: PlatformBinding<TSettings>;
@@ -608,17 +610,13 @@ export class AlphaTabApiBase<TSettings> {
     private _setupPlayerWrapper() {
         const player = this._player;
         player.ready.on(() => {
-            this.loadMidiForScore();
+            // a player keeps a MIDI it received before it became ready
+            if (player.instance !== this._midiPlayer) {
+                this.loadMidiForScore();
+            }
         });
         player.readyForPlayback.on(() => {
             this._onPlayerReady();
-            if (this.tracks) {
-                for (const track of this.tracks) {
-                    const volume: number = track.playbackInfo.volume / 16;
-                    player.setChannelVolume(track.playbackInfo.primaryChannel, volume);
-                    player.setChannelVolume(track.playbackInfo.secondaryChannel, volume);
-                }
-            }
         });
         player.soundFontLoaded.on(this._onSoundFontLoaded.bind(this));
         player.soundFontLoadFailed.on(e => {
@@ -1064,6 +1062,7 @@ export class AlphaTabApiBase<TSettings> {
                 this._trackIndexes.push(track.index);
             }
             this._trackIndexLookup = new Set<number>(this._trackIndexes);
+            this._resetTrackMix(score);
             let generateMidi = this._onScoreLoaded(score);
             if (generateMidi && !this._canRenderBeforeMidi(score)) {
                 this.loadMidiForScore();
@@ -1083,6 +1082,19 @@ export class AlphaTabApiBase<TSettings> {
             this._trackIndexLookup = new Set<number>(this._trackIndexes);
 
             this.render(renderHints);
+        }
+    }
+
+    /**
+     * Starts a new score with the notated mix: no mute, solo or live transposition, and a mix factor of 1 on the
+     * channels of its tracks. Before `scoreLoaded`, so mixer changes made there apply.
+     */
+    private _resetTrackMix(score: Score): void {
+        const player = this._player;
+        player.resetChannelStates();
+        for (const track of score.tracks) {
+            player.setChannelVolume(track.playbackInfo.primaryChannel, 1);
+            player.setChannelVolume(track.playbackInfo.secondaryChannel, 1);
         }
     }
 
@@ -2360,8 +2372,72 @@ export class AlphaTabApiBase<TSettings> {
      * Re-creates the midi for the current score and loads it.
      * @remarks
      * This will result in the player to stop playback. Some setting changes require re-genration of the midi song.
+     *
+     * The loaded song starts at its beginning. alphaTab cannot keep the position itself: after an edit of the score
+     * only the application knows where the position has moved to. To continue playback, remember the position and
+     * the play state, set the position again in {@link midiLoaded}, and call {@link play} once this method returned,
+     * as the examples show. A new handler of `midiLoaded` is called at once with the song loaded before; the handler
+     * skips this call.
      * @category Methods - Player
      * @since 1.6.0
+     *
+     * @example
+     * JavaScript
+     * ```js
+     * const tick = api.tickPosition; // or the tick the edit moved the position to
+     * const wasPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
+     * let unsubscribe = null;
+     * unsubscribe = api.midiLoaded.on(() => {
+     *     if (!unsubscribe) {
+     *         return;
+     *     }
+     *     unsubscribe();
+     *     api.tickPosition = tick;
+     * });
+     * api.loadMidiForScore();
+     * if (wasPlaying) {
+     *     api.play();
+     * }
+     * ```
+     *
+     * @example
+     * C#
+     * ```cs
+     * var tick = api.TickPosition;
+     * var wasPlaying = api.PlayerState == PlayerState.Playing;
+     * Action? unsubscribe = null;
+     * unsubscribe = api.MidiLoaded.On(e =>
+     * {
+     *     if (unsubscribe == null)
+     *     {
+     *         return;
+     *     }
+     *     unsubscribe();
+     *     api.TickPosition = tick;
+     * });
+     * api.LoadMidiForScore();
+     * if (wasPlaying)
+     * {
+     *     api.Play();
+     * }
+     * ```
+     *
+     * @example
+     * Kotlin
+     * ```kotlin
+     * val tick = api.tickPosition
+     * val wasPlaying = api.playerState == PlayerState.Playing
+     * var unsubscribe: (() -> Unit)? = null
+     * unsubscribe = api.midiLoaded.on { _ ->
+     *     val u = unsubscribe ?: return@on
+     *     u()
+     *     api.tickPosition = tick
+     * }
+     * api.loadMidiForScore()
+     * if (wasPlaying) {
+     *     api.play()
+     * }
+     * ```
      */
     public loadMidiForScore(): void {
         if (!this.score) {
@@ -2395,6 +2471,7 @@ export class AlphaTabApiBase<TSettings> {
         const player = this._player;
         player.midiTickShift = handler.tickShift;
         player.midiTimeShift = tickCache.timeShift;
+        this._midiPlayer = player.instance;
         player.loadMidiFile(midiFile);
         player.loadBackingTrack(score);
         player.updateSyncPoints(syncPoints);
@@ -2427,6 +2504,11 @@ export class AlphaTabApiBase<TSettings> {
      * Triggers an update of the sync points for the current score after modification within the data model
      * @remarks
      * The player gets the sync points in every player mode; with {@link useSyncPoints} set to `false` it gets none.
+     *
+     * While a backing track or external media plays, the media keeps its time and the position moves to the tick
+     * the media time has on the new sync points. Otherwise, also while the synthesizer plays without a media, the
+     * position stays and the media is sent to the new media time of the position. {@link useSyncPoints} follows the
+     * same rule.
      * @category Methods - Player
      * @since 1.6.0
      */
@@ -2441,11 +2523,18 @@ export class AlphaTabApiBase<TSettings> {
     /**
      * Changes the volume of the given tracks.
      * @param tracks The tracks for which the volume should be changed.
-     * @param volume The volume to set for all tracks in percent (0-1)
+     * @param volume The factor applied on top of the notated volume of the tracks: `1` (the default) plays them at
+     * their notated volume, `0` silences them, values above `1` make them louder.
      *
      * @remarks
      * This will result in a volume change of the primary and secondary midi channel that the track uses for playback.
      * If the track shares the channels with another track, all related tracks will be changed as they cannot be distinguished.
+     *
+     * The factor stays when the MIDI or the SoundFont of the same score is loaded again, for example by
+     * {@link loadMidiForScore}. A new score starts with the factor `1` for its tracks, before {@link scoreLoaded}
+     * fires, so a factor set in `scoreLoaded` applies to it. The same applies to {@link changeTrackSolo},
+     * {@link changeTrackMute} and {@link changeTrackTranspositionPitch}: a new score starts without solo, mute and
+     * live transposition.
      * @category Methods - Player
      * @since 0.9.4
      *

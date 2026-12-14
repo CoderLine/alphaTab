@@ -1684,6 +1684,46 @@ describe('MidiTickLookupTimeTests', () => {
         expect(lookup.masterBars[3].lastBeat!.startTime).toBe(9000 - 7000);
     });
 
+    /** The recipe of the docs: the start tick of `beat` in pass `pass` (0 = first) of its bar, -1 if not played. */
+    function beatStartInPass(lookup: MidiTickLookup, beat: Beat, pass: number): number {
+        const range = lookup.getRelativeBeatPlaybackRange(beat);
+        if (!range) {
+            return -1;
+        }
+        let occurrence = 0;
+        for (const bar of lookup.masterBars) {
+            if (bar.masterBar === beat.voice.bar.masterBar) {
+                if (occurrence === pass) {
+                    return bar.start + range.startTick;
+                }
+                occurrence++;
+            }
+        }
+        return -1;
+    }
+
+    it('beat-in-a-repeat-pass-and-song-length', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\tempo 120
+            .
+            \\ro C4.4*4 | \\rc 2 C4.4 C4.4 C4.4 {tempo 60} C4.4 | C4.4*4
+        `);
+        const generator = generate(score);
+        const lookup = generator.tickLookup;
+        const beat = score.tracks[0].staves[0].bars[1].voices[0].beats[1];
+        // bars play 0, 1, 0, 1, 2 with 3840 ticks each
+        expect(beatStartInPass(lookup, beat, 0)).toBe(3840 + 960);
+        expect(beatStartInPass(lookup, beat, 1)).toBe(3 * 3840 + 960);
+        expect(beatStartInPass(lookup, beat, 2)).toBe(-1);
+
+        // the song length with repeats: the end of the last played bar
+        const bars = lookup.masterBars;
+        const last = bars[bars.length - 1];
+        expect(last.endTime).toBe(14000);
+        expect(lookup.tickToTime(last.end)).toBe(14000);
+        expect(last.end).toBe(5 * 3840);
+    });
+
     it('multi-bar-rest-duration-tempo-change', () => {
         const score = ScoreLoader.loadAlphaTex(`
             \\tempo 120

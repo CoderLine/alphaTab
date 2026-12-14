@@ -769,7 +769,13 @@ export class ModelUtils {
                         const bar = staff.bars[barIndex];
                         staff.bars.pop();
                         // unlink
-                        bar.previousBar!.nextBar = null;
+                        const previousBar = bar.previousBar!;
+                        previousBar.nextBar = null;
+                        for (const voice of previousBar.voices) {
+                            if (voice.beats.length > 0) {
+                                voice.beats[voice.beats.length - 1].nextBeat = null;
+                            }
+                        }
                     }
                 }
             }

@@ -37,6 +37,16 @@ describe('ModelUtilsTests', () => {
         );
     });
 
+    it('trimEmptyBarsAtEndUnlinksBeats', () => {
+        for (const tex of ['3.3.4 3.3.4 3.3.4 3.3.4 | |', '7.3.2.', '\\voice 3.3.1 | | \\voice 3.3.1 | |']) {
+            const score = ScoreLoader.loadAlphaTex(tex);
+            expect(score.masterBars.length).toBe(1);
+            for (const voice of score.tracks[0].staves[0].bars[0].voices) {
+                expect(voice.beats[voice.beats.length - 1].nextBeat).toBe(null);
+            }
+        }
+    });
+
     describe('parsePitch', () => {
         function test(s:string, toneValue:number, accidental:NoteAccidentalMode, octave:number) {
             const result = ModelUtils.parsePitch(s);

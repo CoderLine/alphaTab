@@ -12,6 +12,7 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+import type { FlatSyncPoint } from '@coderline/alphatab/model/Automation';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
@@ -77,6 +78,26 @@ describe('Gp7ExporterTest', () => {
         const actual = ScoreLoader.loadScoreFromBytes(exportGp7(expected));
         expect(actual.backingTrack!.originalFilePath).toBe(expected.backingTrack!.originalFilePath);
         expect(actual.backingTrack!.rawAudioFile).toEqual(expected.backingTrack!.rawAudioFile);
+    });
+
+    it('writes-sync-points-of-bar-passes-that-never-play', () => {
+        const score = ScoreLoader.loadAlphaTex('\\tempo 90 . C4.4*4 | \\tempo 120 C4.4*4 | C4.4*4');
+        // the score has no repeats: the second pass of bar 1 never plays
+        const points: FlatSyncPoint[] = [
+            { barIndex: 0, barPosition: 0, barOccurence: 0, millisecondOffset: 0 },
+            { barIndex: 1, barPosition: 0, barOccurence: 0, millisecondOffset: 3000 },
+            { barIndex: 1, barPosition: 0.5, barOccurence: 1, millisecondOffset: 6000 }
+        ];
+        score.applyFlatSyncPoints(points);
+
+        const actual = ScoreLoader.loadScoreFromBytes(exportGp7(score)).exportFlatSyncPoints();
+        expect(actual.length).toBe(points.length);
+        for (let i = 0; i < points.length; i++) {
+            expect(actual[i].barIndex).toBe(points[i].barIndex);
+            expect(actual[i].barPosition).toBe(points[i].barPosition);
+            expect(actual[i].barOccurence).toBe(points[i].barOccurence);
+            expect(actual[i].millisecondOffset).toBeCloseTo(points[i].millisecondOffset, 6);
+        }
     });
 
     async function loadScore(name: string): Promise<Score | null> {

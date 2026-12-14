@@ -9,6 +9,7 @@ import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMi
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
+import type { Score } from '@coderline/alphatab/model/Score';
 import { PlayerMode } from '@coderline/alphatab/PlayerSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import {
@@ -169,6 +170,101 @@ describe('SeekTimeAxesTests', () => {
         });
     }
 
+    /** A position set in `midiLoaded` of a reload survives the backing track and sync points loaded after it. */
+    function testMidiLoadedPositionSurvivesReload(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            let reloading = false;
+            rig.player.midiLoaded.on(() => {
+                if (reloading) {
+                    rig.player.tickPosition = 5760;
+                }
+            });
+            reloading = true;
+            rig.reload();
+            reloading = false;
+            expect(rig.player.tickPosition).toBe(5760);
+            if (rig.hasMedia) {
+                expectMediaAt(rig, 5000);
+            }
+            expectSynthesizerAt(rig, 5760);
+            rig.player.destroy();
+        });
+    }
+
+    /**
+     * Sync points changed while the media plays: the media keeps its time and the position moves to
+     * the tick of that time on the new axis; a synthesizer playing with the media keeps its line.
+     */
+    function testSyncPointChangeWhilePlaying(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            rig.player.play();
+            rig.advanceMedia(500);
+            expect(rig.mediaTime).toBe(1500);
+            expect(rig.player.tickPosition).toBeCloseTo(960, 6);
+            const seeks = rig.seekTimes.length;
+            const lines = rig.renderer !== null ? rig.renderer.sentOf('alphasynth.mediaLine').length : 0;
+            rig.player.updateSyncPoints(SeekAxesTestMap.syncPoints(-500));
+            expect(rig.seekTimes.length).toBe(seeks);
+            // media 1500 ms is 1000 ms after the shifted bar 0 at 500 ms: half a bar
+            expect(rig.player.tickPosition).toBeCloseTo(1920, 6);
+            if (rig.renderer !== null) {
+                expect(rig.renderer.sentOf('alphasynth.mediaLine').length).toBe(lines);
+                const sent = rig.renderer.sentOf('alphasynth.updateSyncPoints');
+                const last = sent[sent.length - 1];
+                if (last.cmd === 'alphasynth.updateSyncPoints') {
+                    expect(last.syncPoints[0].syncTime).toBe(500);
+                }
+            }
+            rig.advanceMedia(500);
+            expect(rig.player.tickPosition).toBeCloseTo(2880, 6);
+            rig.player.destroy();
+        });
+    }
+
+    /** Sync points changed while paused: the tick stays and the media is sent to its new media time. */
+    function testSyncPointChangeWhilePaused(mode: PlayerMode): Promise<void> {
+        return SeekAxesTestRig.create(mode).then(rig => {
+            rig.player.tickPosition = 5760;
+            rig.player.updateSyncPoints(SeekAxesTestMap.syncPoints(-500));
+            expect(rig.player.tickPosition).toBe(5760);
+            if (rig.hasMedia) {
+                expectMediaAt(rig, SeekAxesTestMap.mediaOfTick(5760) - 500);
+            }
+            rig.player.destroy();
+        });
+    }
+
+    it('mode-3-sync-point-change-while-playing-keeps-the-media-time', () =>
+        testSyncPointChangeWhilePlaying(PlayerMode.EnabledBackingTrack));
+    it('mode-4-sync-point-change-while-playing-keeps-the-media-time', () =>
+        testSyncPointChangeWhilePlaying(PlayerMode.EnabledExternalMedia));
+    it('mode-5-sync-point-change-while-playing-keeps-the-media-time', () =>
+        testSyncPointChangeWhilePlaying(PlayerMode.EnabledBackingTrackWithSynthesizer));
+    it('mode-6-sync-point-change-while-playing-keeps-the-media-time', () =>
+        testSyncPointChangeWhilePlaying(PlayerMode.EnabledExternalMediaWithSynthesizer));
+
+    it('mode-2-sync-point-change-while-paused-keeps-the-tick', () =>
+        testSyncPointChangeWhilePaused(PlayerMode.EnabledSynthesizer));
+    it('mode-3-sync-point-change-while-paused-keeps-the-tick', () =>
+        testSyncPointChangeWhilePaused(PlayerMode.EnabledBackingTrack));
+    it('mode-4-sync-point-change-while-paused-keeps-the-tick', () =>
+        testSyncPointChangeWhilePaused(PlayerMode.EnabledExternalMedia));
+    it('mode-5-sync-point-change-while-paused-keeps-the-tick', () =>
+        testSyncPointChangeWhilePaused(PlayerMode.EnabledBackingTrackWithSynthesizer));
+    it('mode-6-sync-point-change-while-paused-keeps-the-tick', () =>
+        testSyncPointChangeWhilePaused(PlayerMode.EnabledExternalMediaWithSynthesizer));
+
+    it('mode-2-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledSynthesizer));
+    it('mode-3-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledBackingTrack));
+    it('mode-4-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledExternalMedia));
+    it('mode-5-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledBackingTrackWithSynthesizer));
+    it('mode-6-midi-loaded-position-survives-reload', () =>
+        testMidiLoadedPositionSurvivesReload(PlayerMode.EnabledExternalMediaWithSynthesizer));
+
     it('mode-2-api-seek-by-tick', () => testApiSeekByTick(PlayerMode.EnabledSynthesizer));
     it('mode-2-api-seek-by-time', () => testApiSeekByTime(PlayerMode.EnabledSynthesizer));
     it('mode-2-plays-along-the-sync-points-after-a-seek', () => {
@@ -267,7 +363,8 @@ class SeekAxesTestMap {
         return 7000 + (bar - 2) * 2000;
     }
 
-    public static syncPoints(): BackingTrackSyncPoint[] {
+    /** The sync points of the map, with every media time moved by `shiftMs`. */
+    public static syncPoints(shiftMs: number = 0): BackingTrackSyncPoint[] {
         const result: BackingTrackSyncPoint[] = [];
         for (let bar = 0; bar <= 8; bar++) {
             const point = new BackingTrackSyncPoint();
@@ -275,7 +372,7 @@ class SeekAxesTestMap {
             point.synthBpm = 120;
             point.synthTick = bar * SeekAxesTestMap.TicksPerBar;
             point.synthTime = bar * SeekAxesTestMap.SongMsPerBar;
-            point.syncTime = SeekAxesTestMap.barMedia(bar);
+            point.syncTime = SeekAxesTestMap.barMedia(bar) + shiftMs;
             point.syncBpm = bar === 1 ? 60 : 120;
             result.push(point);
         }
@@ -411,6 +508,8 @@ class SeekAxesTestRig {
     public readonly hasMedia: boolean;
     public readonly reports: SeekAxesTestReport[] = [];
     public isMediaEnabled: boolean = true;
+    public midi: MidiFile | null = null;
+    public score: Score | null = null;
     private readonly _media: SeekAxesTestMedia | null = null;
     private readonly _handler: SeekAxesTestHandler | null = null;
 
@@ -445,9 +544,9 @@ class SeekAxesTestRig {
         score.backingTrack = backingTrack;
         const midi = new MidiFile();
         new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(midi)).generate();
-        rig.player.loadMidiFile(midi);
-        rig.player.loadBackingTrack(score);
-        rig.player.updateSyncPoints(SeekAxesTestMap.syncPoints());
+        rig.midi = midi;
+        rig.score = score;
+        rig.reload();
         rig.player.positionChanged.on(e => {
             rig.reports.push({ tick: e.currentTick, isSeek: e.isSeek });
         });
@@ -464,6 +563,13 @@ class SeekAxesTestRig {
             rig.reports.splice(0, rig.reports.length);
             return rig;
         });
+    }
+
+    /** Loads the song, the backing track and the sync points in the order of the API's MIDI generation. */
+    public reload(): void {
+        this.player.loadMidiFile(this.midi!);
+        this.player.loadBackingTrack(this.score!);
+        this.player.updateSyncPoints(SeekAxesTestMap.syncPoints());
     }
 
     /** The synthesizer playing the song, once created. */

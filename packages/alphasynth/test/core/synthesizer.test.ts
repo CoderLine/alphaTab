@@ -658,6 +658,27 @@ describe('Synthesizer', () => {
             expect(synth.renderSilence(64)).toBe(0);
         });
 
+        it('a new port count keeps the mix controls of the remaining channels', () => {
+            /** The peak of key 60 on `channel` after the port count was set to `ports`. */
+            const peakAfter = (ports: number, volume: number, muteChannel: number, channel: number): number => {
+                const synth = new Synthesizer();
+                synth.loadSoundBank(loadSf2Buffer());
+                synth.portCount = 2;
+                synth.setMixVolume(channel, volume);
+                synth.setMute(muteChannel, true);
+                synth.portCount = ports;
+                synth.noteOn(channel, 60, 100);
+                const out = new Float32Array(2 * 4410);
+                synth.synthesize(out);
+                return maxAbs(out);
+            };
+            const full = peakAfter(2, 1, 1, 0);
+            expect(full).toBeGreaterThan(0);
+            expect(peakAfter(1, 0.5, 1, 0)).toBeCloseTo(full * 0.5, 6);
+            expect(peakAfter(1, 1, 0, 0)).toBe(0);
+            expect(peakAfter(3, 0.5, 1, 20)).toBeCloseTo(full * 0.5, 6);
+        });
+
         it('setMute / setMixVolume / setSolo are accessible on ISynthesizer', () => {
             // Type-level check that the interface contract is satisfied
             const synth: Synthesizer = new Synthesizer(44100);
