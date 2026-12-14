@@ -54,7 +54,7 @@ The older boolean setting `player.enablePlayer` is deprecated; use `playerMode` 
 
 On the web, enable the player in the settings you pass to the engine, and tell it two more things:
 
-- `player.soundFont`: the URL of the SoundFont. The Vite plugin copied the SoundFonts of alphaTab to `public/soundfont/`, so the URL is `` `${import.meta.env.BASE_URL}soundfont/sonivox.sf3` ``.
+- `player.soundFont`: the URL of the SoundFont. The Vite plugin copied the SoundFonts of alphaTab to `public/soundfont/`, so the URL is `` `${import.meta.env.BASE_URL}soundfont/default.sf3` ``.
 - `player.scrollElement`: the element alphaTab scrolls to keep the cursor visible. By default it scrolls the whole page; in this app it is the viewport element.
 
 Select the viewport and extend the settings in `src/main.js`. `alphaTab.PlayerMode` is the enum of the player modes:
@@ -68,7 +68,7 @@ const api = new alphaTab.AlphaTabApi(main, {
   },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
-    soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf3`,
+    soundFont: `${import.meta.env.BASE_URL}soundfont/default.sf3`,
     scrollElement: viewport
   }
 });
@@ -126,7 +126,7 @@ Api = new AlphaTabApi(ControlDefaults.CreateSettings(), (sink, sampleRate) => Ma
 
 <Platform only="kotlin">
 
-On Android, there is nothing to change: `rememberAlphaTabState()` creates the engine with `PlayerMode.EnabledAutomatic` and enables the cursor, seeking by tap and the selection of a range. alphaTab loads its default SoundFont (Sonivox, an `.sf3` file) from the assets of the library and plays through the `AudioTrack` of Android. [`loadSoundFont`](/docs/reference/api/loadsoundfont) of `alphaTab.api` loads a different one.
+On Android, there is nothing to change: `rememberAlphaTabState()` creates the engine with `PlayerMode.EnabledAutomatic` and enables the cursor, seeking by tap and the selection of a range. alphaTab loads its default SoundFont (GeneralUser GS, an `.sf3` file) from the assets of the library and plays through the `AudioTrack` of Android. [`loadSoundFont`](/docs/reference/api/loadsoundfont) of `alphaTab.api` loads a different one.
 
 To change these defaults, pass a block to `rememberAlphaTabState { player.enableCursor = false }`. It runs once, when the engine is created.
 
@@ -448,7 +448,7 @@ The play/pause and stop buttons sit at the start of the bottom bar. Tap a beat t
 
 <Platform only="js">
 
-- The buttons stay disabled: the SoundFont did not load. Check the network tab of the browser for a 404 on `sonivox.sf3` and the `player.soundFont` URL.
+- The buttons stay disabled: the SoundFont did not load. Check the network tab of the browser for a 404 on `default.sf3` and the `player.soundFont` URL.
 - The cursor moves but there is no sound: browsers start audio only after a user interaction on the page. The first click on play is such an interaction; check that nothing calls `api.play()` before it. Check the volume of the tab as well.
 - The page scrolls instead of the viewport: set `player.scrollElement` to the viewport element, the element with `overflow: auto` around the alphaTab element.
 - The progress shows `Player is loading` without a percentage: the server compresses the SoundFont and sends no file size, so `soundFontLoad` reports a `total` of 0. The player still loads; only the percentage is unknown.
@@ -788,7 +788,7 @@ const api = new alphaTab.AlphaTabApi(main, {
   },
   player: {
     playerMode: alphaTab.PlayerMode.EnabledAutomatic,
-    soundFont: `${import.meta.env.BASE_URL}soundfont/sonivox.sf3`,
+    soundFont: `${import.meta.env.BASE_URL}soundfont/default.sf3`,
     scrollElement: viewport
   }
 });

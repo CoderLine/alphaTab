@@ -5,6 +5,7 @@ package alphaTab.platform.android
 import alphaTab.AlphaTabApiBase
 import alphaTab.EventEmitter
 import alphaTab.IEventEmitter
+import alphaTab.Logger
 import alphaTab.core.ecmaScript.Error
 import alphaTab.core.ecmaScript.Uint8Array
 import alphaTab.importer.ScoreLoader
@@ -35,7 +36,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.FileNotFoundException
 import java.io.InputStream
+
+/** The asset path the artifact `alphaTab-soundfont` ships the default SoundFont at. */
+private const val DEFAULT_SOUND_FONT_ASSET = "alphaTab/default.sf3"
 
 /**
  * The platform services of the Android API objects, independent of the host displaying them.
@@ -121,8 +126,20 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
         // Kotlin code receives the events through the emitters of the API object.
     }
 
-    private fun openDefaultSoundFont(): InputStream {
-        return _appContext.assets.open("sonivox.sf3")
+    /**
+     * The asset `alphaTab/default.sf3` of the artifact `alphaTab-soundfont`; `null` when the app
+     * excludes that dependency.
+     */
+    private fun openDefaultSoundFont(): InputStream? {
+        return try {
+            _appContext.assets.open(DEFAULT_SOUND_FONT_ASSET)
+        } catch (_: FileNotFoundException) {
+            Logger.info(
+                "AlphaSynth",
+                "No default SoundFont found (asset $DEFAULT_SOUND_FONT_ASSET); the synthesizer plays once a SoundFont is loaded"
+            )
+            null
+        }
     }
 
     /**
@@ -140,13 +157,14 @@ internal class AndroidPlatformFacade<TSettings>(context: Context) : IPlatformFac
             AudioTrackSynthDevice(_appContext, sink, sampleRate)
         }
         player.ready.on {
-            player.loadSoundFont(readDefaultSoundFont(), false)
+            readDefaultSoundFont()?.let { player.loadSoundFont(it, false) }
         }
         return player
     }
 
-    private fun readDefaultSoundFont(): Uint8Array {
-        return openDefaultSoundFont().use {
+    /** The data of the default SoundFont, see [openDefaultSoundFont]. */
+    internal fun readDefaultSoundFont(): Uint8Array? {
+        return openDefaultSoundFont()?.use {
             Uint8Array(it.readBytes())
         }
     }

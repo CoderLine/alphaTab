@@ -33,17 +33,20 @@ describe('nupkgs', () => {
         'AlphaTab.Windows.1.10.0.snupkg',
         'AlphaTab.1.10.0.nupkg',
         'AlphaTab.1.10.0.snupkg',
+        'AlphaTab.SoundFont.1.10.0.nupkg',
         'AlphaTab.Avalonia.1.10.0.nupkg'
     ];
 
     it('the package id ends before the version', () => {
         assert.equal(nugetPackageId('AlphaTab.Windows.1.10.0-alpha.42.nupkg'), 'AlphaTab.Windows');
         assert.equal(nugetPackageId('AlphaTab.1.10.0.nupkg'), 'AlphaTab');
+        assert.equal(nugetPackageId('AlphaTab.SoundFont.1.10.0.nupkg'), 'AlphaTab.SoundFont');
     });
 
-    it('AlphaTab is pushed first', () => {
+    it('the dependencies are pushed first', () => {
         assert.deepEqual(orderNupkgs(all), [
             'AlphaTab.1.10.0.nupkg',
+            'AlphaTab.SoundFont.1.10.0.nupkg',
             'AlphaTab.Windows.1.10.0.nupkg',
             'AlphaTab.Avalonia.1.10.0.nupkg',
             'AlphaTab.Maui.1.10.0.nupkg'

@@ -1,20 +1,21 @@
 import { VorbisBitReader } from '@coderline/alphasynth/core/audio/ogg/VorbisBitReader';
 
 /**
- * Temporary entry used while building the overflow decode table.
+ * Scratch arrays of codebook parsing, owned by one decode job and reused for each of its codebooks.
  *
  * @internal
  */
-class CodebookOverflowEntry {
-    readonly code: number;
-    readonly length: number;
-    readonly entry: number;
-
-    constructor(code: number, length: number, entry: number) {
-        this.code = code;
-        this.length = length;
-        this.entry = entry;
-    }
+export class VorbisCodebookScratch {
+    /** Per codeword length: the number of codewords, then the next overflow slot. */
+    readonly lengthSlots: Int32Array = new Int32Array(33);
+    /** Per tree depth: the free codeword, LSB-first, or 0. */
+    readonly available: Int32Array = new Int32Array(33);
+    /** Per entry of the codebook being parsed: the codeword length, 0 if unused. */
+    lengths: Uint8Array = new Uint8Array(0);
+    /** The dequantised multiplicands of the lookup type 1 codebook being parsed. */
+    values: Float64Array = new Float64Array(0);
+    /** Per dimension: the multiplicand index of the VQ entry being built. */
+    digits: Int32Array = new Int32Array(0);
 }
 
 /**
@@ -23,39 +24,36 @@ class CodebookOverflowEntry {
  * Each codebook is parsed once from the setup header. At parse time the canonical
  * Huffman decode table and, if present, the VQ vector table are fully pre-built.
  * During audio packet decoding, `decodeScalar` returns an entry index and
- * `decodeVQ` returns the pre-reconstructed float vector for that entry.
+ * `addVQ` adds the pre-reconstructed float vector of the decoded entry to a residue vector.
  *
- * Fast decoding uses a direct table of `2^min(12, longest codeword)` entries for codewords up to
- * 12 bits long; longer codewords fall back to a linear search in the overflow list.
+ * Fast decoding uses a direct table of `2^min(10, longest codeword)` entries for codewords up to
+ * 10 bits long; longer codewords fall back to a linear search in the overflow list.
  *
  * @internal
  */
 export class VorbisCodebook {
     /** Upper bound on the fast table's index width; longer codewords use the overflow list. */
-    private static readonly _maxFastBits: number = 12;
+    private static readonly _maxFastBits: int32 = 10;
 
-    private _dimensions: number = 0;
+    private _dimensions: int32 = 0;
     private _entries: number = 0;
-    // Codeword lengths per entry (0 = unused/sparse).
-    private _lengths: Uint8Array = new Uint8Array(0);
 
     // Fast decode table: entries with codeword length ≤ `_fastBits`, indexed by the next `_fastBits` stream bits.
-    // Each slot stores (entryIndex << 5) | length, or -1 if unused.
-    private _fast: Int32Array = new Int32Array(0);
+    // Each slot stores (entryIndex << 5) | length, or 0 if no such codeword starts with the slot's bits.
+    private _fast!: Int32Array;
     private _fastBits: int32 = 0;
 
-    // Overflow table for codewords longer than `_fastBits`.
-    private _overflowCodes: Int32Array = new Int32Array(0);
-    private _overflowLengths: Uint8Array = new Uint8Array(0);
-    private _overflowEntries: Int32Array = new Int32Array(0);
-    private _overflowCount: int32 = 0;
+    // Codewords longer than `_fastBits` by ascending length, as pairs of the codeword and
+    // (entryIndex << 6) | length; null if there are none.
+    private _overflow: Int32Array | null = null;
 
     // VQ vector table: _vqTable[e * _dimensions + d] = float value for entry e dimension d.
-    private _vqTable: Float32Array = new Float32Array(0);
+    // Only assigned when `_hasVQ`.
+    private _vqTable!: Float32Array;
     private _hasVQ: boolean = false;
 
     /** Number of scalar dimensions per decoded symbol. */
-    get dimensions(): number {
+    get dimensions(): int32 {
         return this._dimensions;
     }
 
@@ -68,19 +66,23 @@ export class VorbisCodebook {
      * Parses this codebook from the Vorbis setup header bit stream (spec §3.2).
      *
      * @param reader Bit reader positioned at the start of a codebook entry.
+     * @param scratch Scratch arrays, shared by the codebooks of one stream.
      */
-    parse(reader: VorbisBitReader): void {
+    parse(reader: VorbisBitReader, scratch: VorbisCodebookScratch): void {
         // Sync pattern must be 0x564342 ('BCV' in little-endian) — spec §3.2.1.
         const sync = reader.readBits(24);
         if (sync !== 0x564342) {
             throw new Error(`Vorbis: bad codebook sync pattern ${sync}`);
         }
 
-        this._dimensions = reader.readBits(16);
+        this._dimensions = reader.readBits(16) | 0;
         this._entries = reader.readBits(24);
 
         const ordered = reader.readFlag();
-        this._lengths = new Uint8Array(this._entries);
+        if (scratch.lengths.length < this._entries) {
+            scratch.lengths = new Uint8Array(this._entries);
+        }
+        const lengths = scratch.lengths;
 
         if (ordered) {
             // Ordered codeword lengths (spec §3.2.1): read initial length, then
@@ -90,7 +92,7 @@ export class VorbisCodebook {
             while (currentEntry < this._entries) {
                 const number = reader.readBits(VorbisBitReader.ilog(this._entries - currentEntry));
                 for (let i = 0; i < number; i++) {
-                    this._lengths[currentEntry++] = currentLength;
+                    lengths[currentEntry++] = currentLength;
                 }
                 currentLength++;
             }
@@ -100,17 +102,17 @@ export class VorbisCodebook {
                 if (sparse) {
                     const used = reader.readFlag();
                     if (used) {
-                        this._lengths[i] = reader.readBits(5) + 1;
+                        lengths[i] = reader.readBits(5) + 1;
                     } else {
-                        this._lengths[i] = 0; // unused entry
+                        lengths[i] = 0; // unused entry
                     }
                 } else {
-                    this._lengths[i] = reader.readBits(5) + 1;
+                    lengths[i] = reader.readBits(5) + 1;
                 }
             }
         }
 
-        this._buildDecodeTable();
+        this._buildDecodeTable(lengths, scratch);
 
         // VQ lookup (spec §3.3).
         const lookupType = reader.readBits(4);
@@ -127,19 +129,20 @@ export class VorbisCodebook {
             const valueBits = reader.readBits(4) + 1;
             const sequenceP = reader.readFlag();
 
-            let multiplicandCount: number;
             if (lookupType === 1) {
-                multiplicandCount = VorbisCodebook._lookup1Values(this._entries, this._dimensions);
+                const lookupValues: int32 = VorbisCodebook._lookup1Values(this._entries, this._dimensions) | 0;
+                // Dequantised multiplicands, kept in double precision like the sums of spec §3.3.
+                if (scratch.values.length < lookupValues) {
+                    scratch.values = new Float64Array(lookupValues);
+                }
+                const values = scratch.values;
+                for (let i: int32 = 0; i < lookupValues; i++) {
+                    values[i] = minimumValue + reader.readBits(valueBits) * deltaValue;
+                }
+                this._buildLookup1Table(lengths, values, lookupValues, scratch, sequenceP);
             } else {
-                multiplicandCount = this._entries * this._dimensions;
+                this._readLookup2Table(reader, minimumValue, deltaValue, valueBits, sequenceP);
             }
-
-            const multiplicands = new Float32Array(multiplicandCount);
-            for (let i = 0; i < multiplicandCount; i++) {
-                multiplicands[i] = reader.readBits(valueBits);
-            }
-
-            this._buildVQTable(lookupType, minimumValue, deltaValue, sequenceP, multiplicands);
         } else {
             throw new Error('Vorbis: bad lookup');
         }
@@ -148,7 +151,7 @@ export class VorbisCodebook {
     /**
      * Decodes one scalar entry index from the audio packet bit stream.
      *
-     * Uses a two-level strategy: for codewords up to 12 bits, a direct lookup table
+     * Uses a two-level strategy: for codewords up to 10 bits, a direct lookup table
      * gives O(1) decode. Longer codewords fall back to a linear search
      * in the overflow list (uncommon in practice).
      *
@@ -157,49 +160,89 @@ export class VorbisCodebook {
      */
     decodeScalar(reader: VorbisBitReader): int32 {
         // Peek without consuming; the fast table tells us the true codeword length.
-        const fastBits: int32 = this._fastBits;
-        const peek: int32 = reader.peekBits(fastBits);
+        const peek: int32 = reader.peekBits(this._fastBits);
         const fastVal: int32 = this._fast[peek];
-        if (fastVal >= 0) {
-            const fastLen: int32 = fastVal & 0x1f;
-            reader.consumeBits(fastLen);
+        if (fastVal !== 0) {
+            reader.consumeBits(fastVal & 0x1f);
             // non-negative, so the signed shift is the unsigned one
             return fastVal >> 5;
         }
+        return this._decodeOverflow(reader, peek);
+    }
 
-        // Overflow: codeword longer than the table's index width. Consume the peeked bits,
-        // then read additional bits one length at a time.
+    /**
+     * Decodes a codeword longer than the fast table's index width, whose first `_fastBits` bits
+     * `peek` are buffered but not consumed.
+     */
+    private _decodeOverflow(reader: VorbisBitReader, peek: int32): int32 {
+        // Consume the peeked bits, then read additional bits one length at a time.
+        const fastBits: int32 = this._fastBits;
         reader.consumeBits(fastBits);
         let code: int32 = peek;
         let len: int32 = fastBits;
-        for (let i = 0; i < this._overflowCount; i++) {
-            const olen: int32 = this._overflowLengths[i];
-            const extraBits: int32 = olen - len;
-            if (extraBits > 0) {
-                code = code | (reader.readBits(extraBits) << len);
-                len = olen;
-            }
-            if (code === this._overflowCodes[i]) {
-                return this._overflowEntries[i];
+        const overflow = this._overflow;
+        if (overflow !== null) {
+            const end: int32 = overflow.length;
+            for (let i: int32 = 0; i < end; i += 2) {
+                const value: int32 = overflow[i + 1];
+                const olen: int32 = value & 0x3f;
+                const extraBits: int32 = olen - len;
+                if (extraBits > 0) {
+                    code = code | (reader.readBits(extraBits) << len);
+                    len = olen;
+                }
+                if (code === overflow[i]) {
+                    return value >> 6;
+                }
             }
         }
         throw new Error('Vorbis: no codeword');
     }
 
     /**
-     * Decodes one entry and returns its pre-computed VQ vector as a view into the
-     * internal table (do not mutate). Returns null if this codebook has no VQ lookup.
+     * Decodes one entry and adds its VQ vector to `out[pos..]`, at most up to `end` (exclusive).
+     * Requires {@link hasVQ}.
      *
      * @param reader Bit reader positioned within an audio packet.
-     * @returns Float32Array view of length `dimensions`, or null.
      */
-    decodeVQ(reader: VorbisBitReader): Float32Array | null {
-        if (!this._hasVQ) {
-            return null;
+    addVQ(reader: VorbisBitReader, out: Float32Array, pos: int32, end: int32): void {
+        const dims: int32 = this._dimensions;
+        const table = this._vqTable;
+        const offset: int32 = this.decodeScalar(reader) * dims;
+        const count: int32 = end - pos < dims ? end - pos : dims;
+        for (let j = 0; j < count; j++) {
+            out[pos + j] += table[offset + j];
         }
-        const entry = this.decodeScalar(reader);
-        const offset = entry * this._dimensions;
-        return this._vqTable.subarray(offset, offset + this._dimensions);
+    }
+
+    /**
+     * Decodes entries and adds their VQ vectors to `out[pos..end)` one after another, the last
+     * vector cut at `end` (residue type 1 partition, spec §8.6.3). Requires {@link hasVQ}.
+     */
+    addVQRange(reader: VorbisBitReader, out: Float32Array, pos: int32, end: int32): void {
+        const dims: int32 = this._dimensions;
+        const table = this._vqTable;
+        let p: int32 = pos;
+        if (dims === 2) {
+            const whole: int32 = end - ((end - pos) & 1);
+            for (; p < whole; p += 2) {
+                const offset: int32 = this.decodeScalar(reader) << 1;
+                out[p] += table[offset];
+                out[p + 1] += table[offset + 1];
+            }
+        } else if (dims === 4) {
+            const whole: int32 = end - ((end - pos) & 3);
+            for (; p < whole; p += 4) {
+                const offset: int32 = this.decodeScalar(reader) << 2;
+                out[p] += table[offset];
+                out[p + 1] += table[offset + 1];
+                out[p + 2] += table[offset + 2];
+                out[p + 3] += table[offset + 3];
+            }
+        }
+        for (; p < end; p += dims) {
+            this.addVQ(reader, out, p, end);
+        }
     }
 
     /**
@@ -214,178 +257,161 @@ export class VorbisCodebook {
     // Private helpers
     // -------------------------------------------------------------------------
 
-    private _buildDecodeTable(): void {
-        // Assign Huffman codewords per Vorbis spec §3.2.1: iterate entries in
-        // INDEX ORDER (0, 1, 2, …), assigning each used entry the lowest
-        // available codeword of its required length.
-        //
-        // Algorithm: maintain `available[depth]` — the next free codeword at each
-        // depth, stored MSB-aligned in 32 bits.  When a codeword of length L is
-        // consumed at depth Z ≤ L, the sibling subtrees at depths Z+1 … L become
-        // available (they split off from the parent node).
-
-        // available[d] holds the next free code at depth d, MSB-aligned in 32 bits.
-        // A value of 0 means "no code available at this depth."
-        const available = new Int32Array(33);
-
-        // Find the first used entry to seed the tree.
-        let firstUsed = -1;
-        for (let i = 0; i < this._entries; i++) {
-            if (this._lengths[i] > 0) {
-                firstUsed = i;
-                break;
+    private _buildDecodeTable(lengths: Uint8Array, scratch: VorbisCodebookScratch): void {
+        // Codewords are assigned per Vorbis spec §3.2.1: in entry index order, each used entry takes
+        // the lowest free codeword of its length. `available[d]` is the free codeword at depth d (0 if
+        // none), kept LSB-first like the bit stream, so the taken codeword indexes the fast table directly.
+        const entries: int32 = this._entries | 0;
+        const lengthSlots = scratch.lengthSlots;
+        lengthSlots.fill(0);
+        let firstUsed: int32 = -1;
+        let maxLength: int32 = 0;
+        for (let entry: int32 = 0; entry < entries; entry++) {
+            const len: int32 = lengths[entry];
+            if (len > 0) {
+                if (firstUsed < 0) {
+                    firstUsed = entry;
+                }
+                if (len > maxLength) {
+                    maxLength = len;
+                }
+                lengthSlots[len]++;
             }
         }
+
+        const fastBits: int32 =
+            maxLength === 0 ? 1 : maxLength < VorbisCodebook._maxFastBits ? maxLength : VorbisCodebook._maxFastBits;
+        const fastSize: int32 = 1 << fastBits;
+        // 0 marks a slot without a codeword of at most `fastBits` bits: a slot value has a non-zero length.
+        const fast = new Int32Array(fastSize);
+        this._fastBits = fastBits;
+        this._fast = fast;
+
+        // The overflow list holds the longer codewords by ascending length, then entry.
+        let overflowCount: int32 = 0;
+        for (let len: int32 = fastBits + 1; len <= maxLength; len++) {
+            const count: int32 = lengthSlots[len];
+            lengthSlots[len] = overflowCount;
+            overflowCount += count;
+        }
+        const overflow = overflowCount > 0 ? new Int32Array(overflowCount * 2) : null;
+        this._overflow = overflow;
         if (firstUsed < 0) {
-            // All entries unused — empty codebook.
-            this._fastBits = 1;
-            this._fast = new Int32Array(2).fill(-1);
-            this._overflowCount = 0;
-            this._overflowCodes = new Int32Array(0);
-            this._overflowLengths = new Uint8Array(0);
-            this._overflowEntries = new Int32Array(0);
             return;
         }
 
-        // Seed: the first entry gets codeword 0 of its length.
-        // Mark depths 1 … firstLen as having one code available (the right child
-        // of the root at each level).
-        const firstLen = this._lengths[firstUsed];
-        for (let d = 1; d <= firstLen; d++) {
-            available[d] = (1 << (32 - d)) >>> 0;
-        }
-
-        // Collect assigned codewords: entry → MSB-first code.
-        const codes = new Int32Array(this._entries);
-        codes[firstUsed] = 0; // first entry gets code 0
-        let maxLength = firstLen;
-
-        // Assign codewords to remaining entries in index order.
-        for (let entry = firstUsed + 1; entry < this._entries; entry++) {
-            const len = this._lengths[entry];
-            if (len <= 0) {
+        const available = scratch.available;
+        available.fill(0);
+        for (let entry: int32 = firstUsed; entry < entries; entry++) {
+            const len: int32 = lengths[entry];
+            if (len === 0) {
                 continue;
             }
-
-            if (len > maxLength) {
-                maxLength = len;
-            }
-
-            // Walk up from the requested depth to find the shallowest available node.
-            let z = len;
-            while (z > 0 && available[z] === 0) {
-                z--;
-            }
-            if (z === 0) {
-                throw new Error('Vorbis: bad Huffman tree');
-            }
-
-            // Take the available code at depth z.
-            const code = available[z];
-            available[z] = 0;
-
-            // Store the code (convert from MSB-aligned to right-aligned MSB-first).
-            codes[entry] = code >>> (32 - len);
-
-            // If we took a code at a shallower depth than needed (z < len),
-            // the sibling nodes at depths z+1 … len become newly available.
-            if (z !== len) {
-                for (let d = len; d > z; d--) {
-                    available[d] = (code + (1 << (32 - d))) >>> 0;
+            let code: int32 = 0;
+            if (entry === firstUsed) {
+                // The first entry takes the all-zero codeword; the right sibling at every depth above stays free.
+                for (let d: int32 = 1; d <= len; d++) {
+                    available[d] = 1 << (d - 1);
+                }
+            } else {
+                let z: int32 = len;
+                while (z > 0 && available[z] === 0) {
+                    z--;
+                }
+                if (z === 0) {
+                    throw new Error('Vorbis: bad Huffman tree');
+                }
+                code = available[z];
+                available[z] = 0;
+                // Taking a node shallower than `len` frees the right siblings on the path down to `len`.
+                for (let d: int32 = len; d > z; d--) {
+                    available[d] = code | (1 << (d - 1));
                 }
             }
-        }
 
-        // Build fast table (for lengths ≤ _maxFastBits) and overflow list.
-        const fastBits = maxLength < VorbisCodebook._maxFastBits ? maxLength : VorbisCodebook._maxFastBits;
-        this._fastBits = fastBits | 0;
-        this._fast = new Int32Array(1 << fastBits).fill(-1);
-        const overflowList: Array<CodebookOverflowEntry> = [];
-
-        for (let entry = 0; entry < this._entries; entry++) {
-            const len = this._lengths[entry];
-            if (len <= 0) {
-                continue;
-            }
-
-            const msb = codes[entry];
             if (len <= fastBits) {
-                const fill = fastBits - len;
-                const base = this._reverseBits(msb, len);
-                const count = 1 << fill;
-                for (let j = 0; j < count; j++) {
-                    this._fast[base | (j << len)] = (entry << 5) | len;
+                const value: int32 = (entry << 5) | len;
+                const step: int32 = 1 << len;
+                for (let slot: int32 = code; slot < fastSize; slot += step) {
+                    fast[slot] = value;
                 }
             } else {
-                overflowList.push(new CodebookOverflowEntry(msb, len, entry));
-            }
-        }
-
-        overflowList.sort((a, b) => a.length - b.length);
-        this._overflowCount = overflowList.length;
-        this._overflowCodes = new Int32Array(this._overflowCount);
-        this._overflowLengths = new Uint8Array(this._overflowCount);
-        this._overflowEntries = new Int32Array(this._overflowCount);
-        for (let i = 0; i < this._overflowCount; i++) {
-            this._overflowCodes[i] = this._reverseBits(overflowList[i].code, overflowList[i].length);
-            this._overflowLengths[i] = overflowList[i].length;
-            this._overflowEntries[i] = overflowList[i].entry;
-        }
-    }
-
-    private _buildVQTable(
-        lookupType: number,
-        minimumValue: number,
-        deltaValue: number,
-        sequenceP: boolean,
-        multiplicands: Float32Array
-    ): void {
-        this._vqTable = new Float32Array(this._entries * this._dimensions);
-        const lookupValues = lookupType === 1 ? VorbisCodebook._lookup1Values(this._entries, this._dimensions) : 0; // not used for type 2
-
-        for (let entry = 0; entry < this._entries; entry++) {
-            let last = 0.0;
-
-            if (lookupType === 1) {
-                // Implicit indexing: multi-dimensional base expansion (spec §3.3).
-                let indexDivisor = 1;
-                for (let dim = 0; dim < this._dimensions; dim++) {
-                    const mIdx = Math.floor(entry / indexDivisor) % lookupValues;
-                    const val = minimumValue + multiplicands[mIdx] * deltaValue + last;
-                    this._vqTable[entry * this._dimensions + dim] = val;
-                    if (sequenceP) {
-                        last = val;
-                    }
-                    indexDivisor *= lookupValues;
-                }
-            } else {
-                // Explicit: entry × dimensions multiplicands (spec §3.3).
-                const base = entry * this._dimensions;
-                for (let dim = 0; dim < this._dimensions; dim++) {
-                    const val = minimumValue + multiplicands[base + dim] * deltaValue + last;
-                    this._vqTable[entry * this._dimensions + dim] = val;
-                    if (sequenceP) {
-                        last = val;
-                    }
-                }
+                const slot: int32 = lengthSlots[len];
+                lengthSlots[len] = slot + 1;
+                overflow![slot * 2] = code;
+                overflow![slot * 2 + 1] = (entry << 6) | len;
             }
         }
     }
 
     /**
-     * Reverses the lowest `len` bits of `code`.
-     * Vorbis canonical codes are MSB-first; the bitstream is LSB-first.
-     * Reversing the code lets us compare directly against bits read from the stream.
+     * Builds the VQ table of lookup type 1 (spec §3.3): dimension d of an entry takes the multiplicand
+     * of the entry's d-th base-`lookupValues` digit.
      */
-    private _reverseBits(code: number, len: number): number {
-        let c: int32 = code | 0;
-        const n: int32 = len | 0;
-        let r: int32 = 0;
-        for (let i = 0; i < n; i++) {
-            r = (r << 1) | (c & 1);
-            c = (c >>> 1) | 0;
+    private _buildLookup1Table(
+        lengths: Uint8Array,
+        values: Float64Array,
+        lookupValues: int32,
+        scratch: VorbisCodebookScratch,
+        sequenceP: boolean
+    ): void {
+        const entries: int32 = this._entries | 0;
+        const dims: int32 = this._dimensions;
+        const table = new Float32Array(entries * dims);
+        // The digits of `entry`, least significant first.
+        if (scratch.digits.length < dims) {
+            scratch.digits = new Int32Array(dims);
         }
-        return r;
+        const digits = scratch.digits;
+        digits.fill(0, 0, dims);
+        for (let entry: int32 = 0; entry < entries; entry++) {
+            // An entry without a codeword is never decoded, so its vector stays zero.
+            if (lengths[entry] !== 0) {
+                const base: int32 = entry * dims;
+                let last = 0.0;
+                for (let d: int32 = 0; d < dims; d++) {
+                    const val = values[digits[d]] + last;
+                    table[base + d] = val;
+                    if (sequenceP) {
+                        last = val;
+                    }
+                }
+            }
+            for (let d: int32 = 0; d < dims; d++) {
+                const digit: int32 = digits[d] + 1;
+                if (digit < lookupValues) {
+                    digits[d] = digit;
+                    break;
+                }
+                digits[d] = 0;
+            }
+        }
+        this._vqTable = table;
+    }
+
+    /** Reads the multiplicands of lookup type 2 (spec §3.3), one per entry and dimension, into the VQ table. */
+    private _readLookup2Table(
+        reader: VorbisBitReader,
+        minimumValue: number,
+        deltaValue: number,
+        valueBits: number,
+        sequenceP: boolean
+    ): void {
+        const entries: int32 = this._entries | 0;
+        const dims: int32 = this._dimensions;
+        const table = new Float32Array(entries * dims);
+        for (let entry: int32 = 0; entry < entries; entry++) {
+            const base: int32 = entry * dims;
+            let last = 0.0;
+            for (let d: int32 = 0; d < dims; d++) {
+                const val = minimumValue + reader.readBits(valueBits) * deltaValue + last;
+                table[base + d] = val;
+                if (sequenceP) {
+                    last = val;
+                }
+            }
+        }
+        this._vqTable = table;
     }
 
     /**

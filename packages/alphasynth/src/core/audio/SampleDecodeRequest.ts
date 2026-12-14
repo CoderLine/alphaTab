@@ -25,6 +25,11 @@ export class SampleDecodeRequest {
      */
     keys: Int32Array | null = null;
     /**
+     * The velocity each entry of {@link keys} is played with, or `null` for every velocity. When
+     * non-null, a region is decoded only if one (key, velocity) pair lies in its key and velocity range.
+     */
+    velocities: Int32Array | null = null;
+    /**
      * Upper bound of OGG streams one call decodes; 0 decodes everything the
      * request covers. Bounds the time a single call blocks its thread.
      */

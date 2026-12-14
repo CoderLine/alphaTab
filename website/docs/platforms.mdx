@@ -46,16 +46,18 @@ Start with [Installation (Web)](/docs/getting-started/installation-web).
 - [`AlphaTab.Avalonia`](https://www.nuget.org/packages/AlphaTab.Avalonia/) targets .NET 10.0 and adds the Avalonia control for Windows, Linux and macOS, with WASAPI and ALSA playback through NAudio 3. macOS has no built-in audio device.
 - [`AlphaTab.Maui`](https://www.nuget.org/packages/AlphaTab.Maui/) targets .NET 11.0 on Android and adds the .NET MAUI control, with `AudioTrack` playback. The Windows head of MAUI is not supported; Windows apps use `AlphaTab.Windows` or `AlphaTab.Avalonia`.
 - [`AlphaTab.Windows`](https://www.nuget.org/packages/AlphaTab.Windows/) targets .NET 8.0 on Windows and adds the WPF and WinForms controls and DirectSound playback through NAudio.
+- [`AlphaTab.SoundFont`](https://www.nuget.org/packages/AlphaTab.SoundFont/) holds the default SoundFont `default.sf3` and embeds it into the app. The UI packages depend on it; apps that play with a SoundFont of their own leave it out, see [Default SoundFont](/docs/getting-started/installation-net#default-soundfont).
 - `AlphaSkia.Native.Windows`, `AlphaSkia.Native.Linux`, `AlphaSkia.Native.MacOs` and `AlphaSkia.Native.Android` provide the native Skia library per operating system. The UI packages bring the ones they need; console apps add the one of their operating system.
 
-The UI packages depend on `AlphaTab` in the same version and embed the default SoundFont `sonivox.sf3`. Their controls draw images, so they render through Skia (WPF and WinForms also through GDI+), not SVG.
+The UI packages depend on `AlphaTab` and `AlphaTab.SoundFont` in the same version. Their controls draw images, so they render through Skia (WPF and WinForms also through GDI+), not SVG.
 
 Start with [Installation (.NET)](/docs/getting-started/installation-net).
 
 ## Kotlin
 
 - [`net.alphatab:alphaTab-core`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-core) runs on any JVM 17 or newer, on servers, in command-line tools and in desktop applications. It is the platform-independent part of alphaTab for Kotlin and Java code.
-- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library. It adds the `AlphaTabView`, the Android canvas and audio output, bundles the Bravura font and the default SoundFont, and depends on `alphaTab-core` in exactly the same version.
+- [`net.alphatab:alphaTab`](https://central.sonatype.com/artifact/net.alphatab/alphaTab) is the Android library. It adds the `AlphaTabView`, the Android canvas and audio output, bundles the Bravura font, and depends on `alphaTab-core` in exactly the same version and on `alphaTab-soundfont`.
+- [`net.alphatab:alphaTab-soundfont`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-soundfont) holds the default SoundFont `default.sf3` as an asset of the app. Apps that play with a SoundFont of their own exclude it, see [Default SoundFont](/docs/getting-started/installation-kotlin#default-soundfont).
 - [`net.alphatab:alphaTab-compose`](https://central.sonatype.com/artifact/net.alphatab/alphaTab-compose) is the Jetpack Compose control, `rememberAlphaTabState` and the `AlphaTab` composable. It depends on `net.alphatab:alphaTab` in exactly the same version and on the Compose foundation and UI libraries.
 - `net.alphatab:alphaSkia-windows`, `alphaSkia-linux` and `alphaSkia-macos` provide the native Skia library on the JVM. The Android library brings `alphaSkia-android`.
 

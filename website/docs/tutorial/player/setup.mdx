@@ -34,7 +34,7 @@ alphaTab is a library, not a ready-made widget: your app creates an engine objec
 
 - The engine code reads music files, computes the layout of the music sheet, draws it and generates the sound. In the API it is the object called `AlphaTabApi` on every platform; the next step creates it. [The API object](/docs/how-alphatab-works#the-api-object) explains its life cycle.
 - A music font: notes, clefs, rests and accidentals are characters of a font, the same way letters are characters of a text font. alphaTab ships the font Bravura and draws the music sheet with it. Without the font, the music sheet stays empty.
-- A SoundFont for the player. alphaTab does not play recordings: it turns the notes into [MIDI](/docs/glossary#midi) events and a synthesizer plays them with the instrument samples of a [SoundFont](/docs/glossary#soundfont) file. alphaTab ships a free general-purpose SoundFont (Sonivox, as a compressed `.sf3` file).
+- A SoundFont for the player. alphaTab does not play recordings: it turns the notes into [MIDI](/docs/glossary#midi) events and a synthesizer plays them with the instrument samples of a [SoundFont](/docs/glossary#soundfont) file. alphaTab ships a free general-purpose SoundFont (`default.sf3`, the General MIDI set of GeneralUser GS, as a compressed `.sf3` file).
 - An audio output that sends the synthesized samples to the speakers of the device.
 
 How these parts reach your app differs per platform; [Threads and assets](/docs/how-alphatab-works#threads-and-assets) describes it in detail. The short version:
@@ -162,7 +162,7 @@ public/soundfont/
 The next steps tell alphaTab where these files are, with two URLs relative to the base URL of the app:
 
 - `` `${import.meta.env.BASE_URL}font/` `` for the setting `core.fontDirectory`, the folder with the music font;
-- `` `${import.meta.env.BASE_URL}soundfont/sonivox.sf3` `` for the setting `player.soundFont`, the SoundFont file.
+- `` `${import.meta.env.BASE_URL}soundfont/default.sf3` `` for the setting `player.soundFont`, the SoundFont file.
 
 `import.meta.env.BASE_URL` is the [base path](https://vite.dev/config/shared-options.html#base) of the app, `/` by default, so the URLs keep working when you deploy the app into a sub-folder. Without `core.fontDirectory`, alphaTab looks for the font next to its own script. The development server serves alphaTab from `node_modules`, where a `font/` folder exists, but the production build puts the scripts into `assets/`, and the music sheet stays empty. [Font and SoundFont locations](/docs/getting-started/installation-vite#assets) has the details.
 
@@ -267,7 +267,7 @@ dependencies {
 }
 ```
 
-Synchronize the project with **File > Sync Project with Gradle Files**. Gradle downloads alphaTab with the Android library `net.alphatab:alphaTab` and the engine `net.alphatab:alphaTab-core`. The default SoundFont comes with them as an asset: `sonivox.sf3`, a compressed SoundFont (SF3) that alphaTab loads when the player starts.
+Synchronize the project with **File > Sync Project with Gradle Files**. Gradle downloads alphaTab with the Android library `net.alphatab:alphaTab` and the engine `net.alphatab:alphaTab-core`. The default SoundFont comes with them as an asset: `default.sf3`, the General MIDI set of GeneralUser GS as a compressed SoundFont (SF3), that alphaTab loads when the player starts.
 
 </Platform>
 

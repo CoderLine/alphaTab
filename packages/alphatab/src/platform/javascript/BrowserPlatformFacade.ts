@@ -36,6 +36,7 @@ import type { RenderFinishedEventArgs } from '@coderline/alphatab/rendering/Rend
 import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Settings } from '@coderline/alphatab/Settings';
 import { AlphaSynth } from '@coderline/alphatab/synth/AlphaSynth';
+import { DeprecatedSoundFontUrls } from '@coderline/alphatab/synth/DeprecatedSoundFontUrls';
 import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMediaSynthOutput';
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
@@ -90,6 +91,7 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
      */
     private _fontsReady: boolean = true;
     private _isCanRenderSignaled: boolean = false;
+    private readonly _deprecatedSoundFontUrls: DeprecatedSoundFontUrls = new DeprecatedSoundFontUrls();
 
     public readonly rootElement: HTMLElement;
     public readonly areWorkersSupported: boolean;
@@ -272,6 +274,8 @@ export class BrowserPlatformFacade implements IPlatformFacade<SettingsJson | Set
         if (!player) {
             return;
         }
+
+        this._deprecatedSoundFontUrls.check(url);
 
         Logger.debug('AlphaSynth', `Start loading Soundfont from url ${url}`);
         const request: XMLHttpRequest = new XMLHttpRequest();

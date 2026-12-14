@@ -270,7 +270,7 @@ The renderer chain goes through these steps:
 
 The player chain needs a player, and the player exists only when the player mode is not `Disabled`. In `EnabledAutomatic` it is created after `scoreLoaded`, because the song decides whether a backing track or the synthesizer plays; in the other modes it is created with the engine.
 
-- The synthesizer needs a [SoundFont](glossary#soundfont). On the web it is downloaded from `player.soundFont`, with `soundFontLoad` reporting the download progress; on .NET and Android the controls load the SoundFont that ships with them. `soundFontLoaded` fires when it is ready.
+- The synthesizer needs a [SoundFont](glossary#soundfont). On the web it is downloaded from `player.soundFont`, with `soundFontLoad` reporting the download progress; on .NET and Android the controls load the default SoundFont of the packages `AlphaTab.SoundFont` and `alphaTab-soundfont`, which the app can leave out. `soundFontLoaded` fires when it is ready.
 - From the loaded `Score`, alphaTab generates the song as [MIDI](glossary#midi). `midiLoad` delivers the generated `MidiFile` before the player gets it, `midiLoaded` fires when the player has it and carries the song length in milliseconds and ticks.
 - `playerReady` fires once the SoundFont and the song are both loaded: from then on `play()` plays with sound.
 - `playerStateChanged` reports play and pause; `playerPositionChanged` reports the position many times per second while playing; `playerFinished` fires at the end of the song.
@@ -377,7 +377,7 @@ Laying out a long song and synthesizing audio take time, so alphaTab moves both 
 <TabItem value="net" label=".NET (Avalonia)">
 
 - The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. The engine posts its results and all events to the dispatcher of the thread that created it: create the engine on the UI thread, and your event handlers can update the UI directly.
-- The Bravura music font is embedded in the `AlphaTab` package, and the Avalonia control embeds the Sonivox SoundFont and loads it when the player starts. Nothing needs to be copied or configured.
+- The Bravura music font is embedded in the `AlphaTab` package. The package `AlphaTab.SoundFont`, a dependency of the Avalonia control, embeds the default SoundFont (GeneralUser GS, General MIDI set) into the app, and the player loads it when it starts. Nothing needs to be copied or configured; apps with a SoundFont of their own [leave it out](getting-started/installation-net#default-soundfont).
 - The synthesizer plays through WASAPI on Windows and ALSA on Linux. On macOS there is no built-in audio device: the player runs silently and reports an error unless the app passes one to the `AlphaTabApi` constructor.
 
 [Configuration (.NET)](getting-started/configuration-net), [Avalonia control](features/extend/avalonia-control), [Selecting an output device](features/play-sync/selecting-an-output-device)
@@ -386,7 +386,7 @@ Laying out a long song and synthesizing audio take time, so alphaTab moves both 
 <TabItem value="kotlin" label="Android (Compose)">
 
 - The layout and drawing run on a background thread of the engine, and the synthesizer on a synthesis thread of its own. alphaTab raises its events on the main thread; collect the flows of the state (or `event.asFlow()`) there.
-- The Android package brings the Bravura music font and the Sonivox SoundFont as assets of the app; the player loads the SoundFont when it starts. Nothing needs to be copied or configured.
+- The Android package brings the Bravura music font, and its dependency `alphaTab-soundfont` the default SoundFont (GeneralUser GS, General MIDI set), as assets of the app; the player loads the SoundFont when it starts. Nothing needs to be copied or configured; apps with a SoundFont of their own [exclude it](getting-started/installation-kotlin#default-soundfont).
 - The engine requests the audio focus when playback starts and pauses when another app takes it or the headphones are unplugged (`api.handleAudioFocus`).
 
 [Compose on Android](features/extend/compose-android), [AudioTrack on Android](features/play-sync/audiotrack-android)

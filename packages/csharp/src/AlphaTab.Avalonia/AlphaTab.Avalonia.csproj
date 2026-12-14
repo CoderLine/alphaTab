@@ -15,11 +15,12 @@
 
     <ItemGroup>
         <ProjectReference Include="..\AlphaTab\AlphaTab.csproj" />
+        <!-- the package dependency that embeds the default SoundFont into apps; its assembly is empty -->
+        <ProjectReference Include="..\AlphaTab.SoundFont\AlphaTab.SoundFont.csproj" Private="false" />
     </ItemGroup>
 
     <ItemGroup>
         <None Include="..\..\..\..\README.md" Pack="true" PackagePath="\" />
-        <EmbeddedResource Include="..\..\..\alphatab\font\sonivox\sonivox.sf3" Link="default.sf3" LogicalName="AlphaTab.Avalonia.default.sf3" />
     </ItemGroup>
 
     <ItemGroup>

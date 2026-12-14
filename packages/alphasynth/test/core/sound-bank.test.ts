@@ -818,8 +818,8 @@ describe('Sound Bank', () => {
     //   loopStart   = shdr.startLoop + gen[2]  + gen[45] × 32768
     //   loopEnd     = shdr.endLoop   + gen[3]  + gen[50] × 32768
     // Each generator's offset contribution is pinned individually plus the × 32768
-    // coarse scaling and the additive combination.
-    // Path: Sf2RegionResolver.ts:386–391 (mono) and :466–469 (stereo R).
+    // coarse scaling and the additive combination; every bound stays within [shdr.start, shdr.end].
+    // Path: Sf2Region.resolveBounds.
 
     describe('sample offset generators', () => {
         /** Rebuilds raw with an instrument zone containing SampleID + additional offset gens. */
@@ -894,9 +894,14 @@ describe('Sound Bank', () => {
             expect(r.sampleStart).toBe(1000 + 2 * 32768);
         });
 
-        it('Gen 12 EndAddrsCoarseOffset=1 → sampleEnd = shdr.end + 32768', () => {
+        it('Gen 12 EndAddrsCoarseOffset=-1 → sampleEnd = shdr.end − 32768', () => {
+            const r = resolveOffsetGens([[12, -1]]);
+            expect(r.sampleEnd).toBe(200000 - 32768);
+        });
+
+        it('Gen 12 EndAddrsCoarseOffset=1 stops at shdr.end (no data past the sample, FluidSynth parity)', () => {
             const r = resolveOffsetGens([[12, 1]]);
-            expect(r.sampleEnd).toBe(200000 + 32768);
+            expect(r.sampleEnd).toBe(200000);
         });
 
         it('Gen 45 StartloopAddrsCoarseOffset=1 → loopStart += 32768', () => {

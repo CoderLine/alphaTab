@@ -293,7 +293,7 @@ describe('AudioExportTests', () => {
         const options = new AudioExportOptions();
         options.metronomeVolume = 0;
         options.sampleRate = 44100;
-        options.soundFonts = [await TestPlatform.loadFile('font/sonivox/sonivox.sf2')];
+        options.soundFonts = [await TestPlatform.loadFile('../alphasynth/test-data/core/sonivox.sf2')];
 
         const exporter = SynthPlayerFactory.createAudioExporter(new InProcessSynthOutputFactory(), null);
         await exporter.initialize(options, midi, generator.syncPoints, generator.transpositionPitches);

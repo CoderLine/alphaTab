@@ -66,11 +66,12 @@ describe('VorbisFloor1', () => {
         it('returns null (muted channel) when nonzero flag is 0', () => {
             const floor = new VorbisFloor1();
             const setupStream = VorbisFloor1TestHelpers.buildFloor1SetupStream();
-            floor.parse(new VorbisBitReader(setupStream), [], 2048);
+            floor.parse(new VorbisBitReader(setupStream), []);
 
             const audioStream = VorbisFloor1TestHelpers.buildFloor1AudioStream(false, 0, 0);
-            const result = floor.decode(new VorbisBitReader(audioStream), 512);
-            expect(result).toBeNull();
+            const output = new Float32Array(256).fill(7);
+            expect(floor.decode(new VorbisBitReader(audioStream), 512, output)).toBe(false);
+            expect(output[0]).toBe(7);
         });
     });
 
@@ -78,21 +79,19 @@ describe('VorbisFloor1', () => {
         it('produces a constant amplitude curve when both endpoints have the same Y', () => {
             const floor = new VorbisFloor1();
             const setupStream = VorbisFloor1TestHelpers.buildFloor1SetupStream();
-            floor.parse(new VorbisBitReader(setupStream), [], 2048);
+            floor.parse(new VorbisBitReader(setupStream), []);
 
             // Y0 = Y1 = 100: constant amplitude for all bins.
             const audioStream = VorbisFloor1TestHelpers.buildFloor1AudioStream(true, 100, 100);
             const n = 512;
-            const result = floor.decode(new VorbisBitReader(audioStream), n);
-
-            expect(result).not.toBeNull();
-            expect(result!.length).toBe(n / 2);
+            const result = new Float32Array(n / 2);
+            expect(floor.decode(new VorbisBitReader(audioStream), n, result)).toBe(true);
 
             // All values should equal floorDb[100 * multiplier] = floorDb[100].
             // Result is Float32Array so compare at float32 precision (toBeCloseTo precision=2).
             const expected = Math.fround(VorbisLookupTables.floorDb[100]);
             for (let i = 0; i < n / 2; i++) {
-                expect(result![i]).toBeCloseTo(expected, 5);
+                expect(result[i]).toBeCloseTo(expected, 5);
             }
         });
     });
@@ -101,17 +100,16 @@ describe('VorbisFloor1', () => {
         it('first and last sample match floorDb of their respective amplitudes', () => {
             const floor = new VorbisFloor1();
             const setupStream = VorbisFloor1TestHelpers.buildFloor1SetupStream();
-            floor.parse(new VorbisBitReader(setupStream), [], 2048);
+            floor.parse(new VorbisBitReader(setupStream), []);
 
             // Y0=50 at X=0, Y1=200 at X=256: linearly interpolated.
             const audioStream = VorbisFloor1TestHelpers.buildFloor1AudioStream(true, 50, 200);
             const n = 512;
-            const result = floor.decode(new VorbisBitReader(audioStream), n);
-
-            expect(result).not.toBeNull();
+            const result = new Float32Array(n / 2);
+            expect(floor.decode(new VorbisBitReader(audioStream), n, result)).toBe(true);
 
             // At X=0 (bin 0): amplitude = 50 → floorDb[50].
-            expect(result![0]).toBeCloseTo(VorbisLookupTables.floorDb[50], 4);
+            expect(result[0]).toBeCloseTo(VorbisLookupTables.floorDb[50], 4);
         });
     });
 
@@ -127,16 +125,19 @@ describe('VorbisFloor1', () => {
     });
 
     describe('output length', () => {
-        it('returns Float32Array of length n/2', () => {
+        it('writes the first n/2 elements of the output only', () => {
             const floor = new VorbisFloor1();
             const setupStream = VorbisFloor1TestHelpers.buildFloor1SetupStream();
-            floor.parse(new VorbisBitReader(setupStream), [], 2048);
+            floor.parse(new VorbisBitReader(setupStream), []);
 
             for (const n of [256, 512, 1024, 2048]) {
                 const audioStream = VorbisFloor1TestHelpers.buildFloor1AudioStream(true, 128, 128);
-                const result = floor.decode(new VorbisBitReader(audioStream), n);
-                expect(result).not.toBeNull();
-                expect(result!.length).toBe(n / 2);
+                const result = new Float32Array(1024).fill(-1);
+                expect(floor.decode(new VorbisBitReader(audioStream), n, result)).toBe(true);
+                expect(result[n / 2 - 1]).toBeGreaterThan(0);
+                if (n / 2 < result.length) {
+                    expect(result[n / 2]).toBe(-1);
+                }
             }
         });
     });

@@ -1,7 +1,8 @@
 alphaTab is licensed under MPL-2.0.
 Copyright © 2025, Daniel Kuschny and Contributors, All rights reserved.
 
-See LICENSE.header for further licenses of integrated submodules.
+See LICENSE.header for the licences of the bundled assets in dist/font/ and
+dist/soundfont/, which keep their own licences.
 
 Mozilla Public License Version 2.0
 ==================================

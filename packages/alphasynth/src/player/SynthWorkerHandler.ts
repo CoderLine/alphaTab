@@ -515,7 +515,8 @@ export class SynthWorkerHandler {
                             DecodeRequestPlanner.fromEvents(
                                 this._savedEvents,
                                 this._synth.portCount,
-                                this._synth.bankSelectMode
+                                this._synth.bankSelectMode,
+                                this._transposition
                             )
                         );
                     }
@@ -600,7 +601,12 @@ export class SynthWorkerHandler {
                     // The SF3 presets planned at MIDI load were resolved with the previous mode.
                     if (this._midiLoaded) {
                         this._enqueueDecode(
-                            DecodeRequestPlanner.fromEvents(this._savedEvents, this._synth.portCount, msg.mode)
+                            DecodeRequestPlanner.fromEvents(
+                                this._savedEvents,
+                                this._synth.portCount,
+                                msg.mode,
+                                this._transposition
+                            )
                         );
                     }
                 }
@@ -821,10 +827,19 @@ export class SynthWorkerHandler {
         if (liveChannel >= 0) {
             t.setLive(liveChannel, liveSemitones);
         }
+        let shifted = false;
         for (const [ch, shift] of before) {
+            if (t.keyShift(ch) !== shift) {
+                shifted = true;
+            }
             if (!ChannelTransposition.isPercussion(ch)) {
                 this._synth.shiftVoiceKeys(ch, t.keyShift(ch) - shift);
             }
+        }
+        if (shifted && this._midiLoaded && this._hasSf3Bank()) {
+            this._enqueueDecode(
+                DecodeRequestPlanner.fromEvents(this._savedEvents, this._synth.portCount, this._synth.bankSelectMode, t)
+            );
         }
     }
 
@@ -1230,7 +1245,14 @@ export class SynthWorkerHandler {
         this._countInDraining = false;
         this._midiLoaded = true;
         this._updateEndSamples();
-        this._enqueueDecode(DecodeRequestPlanner.fromEvents(events, this._synth.portCount, this._synth.bankSelectMode));
+        this._enqueueDecode(
+            DecodeRequestPlanner.fromEvents(
+                events,
+                this._synth.portCount,
+                this._synth.bankSelectMode,
+                this._transposition
+            )
+        );
 
         Logger.info('SynthWorker', `MIDI loaded: ${events.length} events, ${durationTicks} ticks`);
     }
@@ -1597,7 +1619,11 @@ export class SynthWorkerHandler {
         }
         renderer.start(events, tempoMap, timeSigMap, ticksPerBeat, durationTicks, portCount, options);
         if (this._hasSf3Bank()) {
-            this._enqueueDecode(DecodeRequestPlanner.fromEvents(events, portCount, this._synth.bankSelectMode));
+            const transposition = new ChannelTransposition();
+            transposition.setSong(options.channelTranspositions);
+            this._enqueueDecode(
+                DecodeRequestPlanner.fromEvents(events, portCount, this._synth.bankSelectMode, transposition)
+            );
         }
         this._scheduleOneShot();
     }
@@ -1709,9 +1735,22 @@ export class SynthWorkerHandler {
             r.midiBank = req.midiBank;
             r.midiProgram = req.midiProgram;
             r.keys = req.keys;
+            r.velocities = req.velocities;
             this._decodeQueue.push(r);
         }
         this._scheduleDecode();
+    }
+
+    /** Queues the zones of notes the synthesizer dropped as undecoded, so later notes on them sound. */
+    private _queueUndecodedNotes(): void {
+        if (this._vorbisDecoder === null) {
+            return;
+        }
+        const before = this._decodeQueue.length;
+        this._synth.takeUndecodedNotes(this._decodeQueue);
+        if (this._decodeQueue.length > before) {
+            this._scheduleDecode();
+        }
     }
 
     private _scheduleDecode(): void {
@@ -1781,6 +1820,7 @@ export class SynthWorkerHandler {
             if (clock !== null) {
                 this._renderFollowingLine(clock);
             }
+            this._queueUndecodedNotes();
             return;
         }
 
@@ -1882,6 +1922,7 @@ export class SynthWorkerHandler {
         }
 
         sink.commit();
+        this._queueUndecodedNotes();
 
         if (blocksRendered >= SynthWorkerHandler._maxBlocksPerTick && sink.writableFrames >= block) {
             this._renderRequested = true;

@@ -1,7 +1,7 @@
 import type { IOggVorbisDecodeJob } from '@coderline/alphasynth/core/audio/IOggVorbisDecodeJob';
 import { OggReader } from '@coderline/alphasynth/core/audio/ogg/OggReader';
 import { VorbisBitReader } from '@coderline/alphasynth/core/audio/ogg/VorbisBitReader';
-import { VorbisCodebook } from '@coderline/alphasynth/core/audio/ogg/VorbisCodebook';
+import { VorbisCodebook, VorbisCodebookScratch } from '@coderline/alphasynth/core/audio/ogg/VorbisCodebook';
 import { VorbisFloor1 } from '@coderline/alphasynth/core/audio/ogg/VorbisFloor1';
 import { VorbisLookupTables } from '@coderline/alphasynth/core/audio/ogg/VorbisLookupTables';
 import { VorbisMdct } from '@coderline/alphasynth/core/audio/ogg/VorbisMdct';
@@ -19,8 +19,8 @@ import {
  * Work runs in three phases: OGG demultiplexing, header parsing with buffer allocation, and
  * audio packets (IMDCT overlap-add pipeline). The first two are indivisible and cost
  * {@link ContainerCost} and {@link SetupCost} units; each audio packet costs one unit. All
- * scratch buffers and the PCM output are allocated by the second phase, so audio steps
- * allocate nothing beyond the per-packet residue bookkeeping.
+ * scratch buffers and the PCM output are allocated by the second phase, sized from the block
+ * sizes and channel count of the stream, so audio steps allocate nothing.
  *
  * @internal
  */
@@ -39,20 +39,25 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
     private _outChannels: number = 1;
     private _mdct0: VorbisMdct | null = null;
     private _mdct1: VorbisMdct | null = null;
-    private _shortWindow: Float32Array = new Float32Array(0);
-    private _longWindows: Array<Float32Array> = [];
-    private _floorOut: Array<Float32Array | null> = [];
+    // Rising window slopes of half the short and half the long block size.
+    private _shortRamp: Float32Array = new Float32Array(0);
+    private _longRamp: Float32Array = new Float32Array(0);
+    private _reader: VorbisBitReader = new VorbisBitReader(new Uint8Array(0));
+    private _floorOut: Array<Float32Array> = [];
     private _residue: Array<Float32Array> = [];
-    private _spectrum: Array<Float32Array> = [];
-    private _timeDomain: Array<Float32Array> = [];
-    // Full windowed IMDCT output of the previous packet.
-    private _prevBuf: Array<Float32Array> = [];
+    // IMDCT output of the channel being assembled.
+    private _timeDomain: Float32Array = new Float32Array(0);
+    // Per channel: the windowed right overlap of the previous packet, which the current packet adds.
+    private _overlap: Array<Float32Array> = [];
     private _doNotDecode: Uint8Array = new Uint8Array(0);
+    // Mute flags and residue vectors of the channels of the submap being decoded.
+    private _subDnd: Uint8Array = new Uint8Array(0);
+    private _subOut: Array<Float32Array> = [];
     private _pcm: Int16Array = new Int16Array(0);
-    private _writeIdx: number = 0;
+    private _writeIdx: int32 = 0;
     private _firstPacket: boolean = true;
-    private _prevPacketStart: number = 0;
-    private _prevPacketStop: number = 0;
+    // Length of the overlap in `_overlap`; 0 before the first packet.
+    private _overlapLength: int32 = 0;
     private _nextPacket: number = 3;
     private _result: Int16Array | null = null;
 
@@ -123,41 +128,38 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
     private _parseHeadersAndAllocate(): void {
         const ogg = this._ogg as OggReader;
         const setup = this._setup;
-        this._parseIdentificationHeader(new VorbisBitReader(ogg.getPacket(0)), setup);
+        const reader = this._reader;
+        this._resetReader(ogg, 0);
+        this._parseIdentificationHeader(reader, setup);
         // Comment header: only the packet type is verified.
-        this._parseCommentHeader(new VorbisBitReader(ogg.getPacket(1)));
-        this._parseSetupHeader(new VorbisBitReader(ogg.getPacket(2)), setup);
+        this._resetReader(ogg, 1);
+        this._parseCommentHeader(reader);
+        this._resetReader(ogg, 2);
+        this._parseSetupHeader(reader, setup);
 
         const channels = setup.channels;
-        const bs0 = setup.blocksize0;
-        const bs1 = setup.blocksize1;
+        const bs0: int32 = setup.blocksize0 | 0;
+        const bs1: int32 = setup.blocksize1 | 0;
         const bs1h = bs1 >> 1;
         this._channels = channels;
         this._mdct0 = new VorbisMdct(bs0);
         this._mdct1 = new VorbisMdct(bs1);
 
-        // Short blocks: one symmetric window. Long blocks: four windows indexed by
-        // (prevFlag ? 1 : 0) + (nextFlag ? 2 : 0).
-        this._shortWindow = VorbisLookupTables.buildBlockWindow(bs0, bs0, bs0);
-        this._longWindows = [
-            VorbisLookupTables.buildBlockWindow(bs0, bs1, bs0),
-            VorbisLookupTables.buildBlockWindow(bs1, bs1, bs0),
-            VorbisLookupTables.buildBlockWindow(bs0, bs1, bs1),
-            VorbisLookupTables.buildBlockWindow(bs1, bs1, bs1)
-        ];
+        this._shortRamp = VorbisLookupTables.buildWindowRamp(bs0 >> 1);
+        this._longRamp = bs1 === bs0 ? this._shortRamp : VorbisLookupTables.buildWindowRamp(bs1 >> 1);
 
-        this._floorOut = new Array<Float32Array | null>(channels);
+        this._floorOut = [];
         this._residue = [];
-        this._spectrum = [];
-        this._timeDomain = [];
-        this._prevBuf = [];
+        this._timeDomain = new Float32Array(bs1);
+        this._overlap = [];
+        this._subOut = [];
         this._doNotDecode = new Uint8Array(channels);
+        this._subDnd = new Uint8Array(channels);
         for (let ch = 0; ch < channels; ch++) {
-            this._floorOut[ch] = null;
+            this._floorOut.push(new Float32Array(bs1h));
             this._residue.push(new Float32Array(bs1h));
-            this._spectrum.push(new Float32Array(bs1h));
-            this._timeDomain.push(new Float32Array(bs1));
-            this._prevBuf.push(new Float32Array(bs1));
+            this._overlap.push(new Float32Array(bs1h));
+            this._subOut.push(this._residue[ch]);
         }
 
         // SF3 samples are mono: unless all channels are requested, only channel 0 is emitted.
@@ -170,24 +172,16 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
     private _decodePacket(ogg: OggReader, pi: number): void {
         const setup = this._setup;
         const channels = this._channels;
-        const bs0 = setup.blocksize0;
-        const bs1 = setup.blocksize1;
+        const bs0: int32 = setup.blocksize0 | 0;
+        const bs1: int32 = setup.blocksize1 | 0;
         const floorOut = this._floorOut;
         const residue = this._residue;
-        const spectrum = this._spectrum;
         const doNotDecode = this._doNotDecode;
-        const shortWindow = this._shortWindow;
-        const longWindows = this._longWindows;
-        const mdct0 = this._mdct0 as VorbisMdct;
-        const mdct1 = this._mdct1 as VorbisMdct;
-        const result = this._pcm;
-        const totalSamples = result.length;
-        const outChannels = this._outChannels;
-        const timeDomain = this._timeDomain;
-        const prevBuf = this._prevBuf;
+        const subDnd = this._subDnd;
+        const subOut = this._subOut;
 
-        const packet = ogg.getPacket(pi);
-        const reader = new VorbisBitReader(packet);
+        const reader = this._reader;
+        this._resetReader(ogg, pi);
 
         // Packet type must be 0 (audio). Non-zero = header, should not appear here.
         const ptype = reader.readBits(1);
@@ -204,8 +198,8 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
 
         const mode = setup.modes[modeIdx];
         const blockFlag = mode.blockFlag;
-        const n = blockFlag ? bs1 : bs0;
-        const halfN = n >> 1;
+        const n: int32 = blockFlag ? bs1 : bs0;
+        const halfN: int32 = n >> 1;
         const mapping = setup.mappings[mode.mappingIndex];
 
         // Window-shape flags for long blocks (spec §4.3.1).
@@ -216,51 +210,29 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
             nextWinFlag = reader.readFlag();
         }
 
-        // Select the pre-computed block window (NVorbis Mode approach).
-        const window = blockFlag ? longWindows[(prevWinFlag ? 1 : 0) + (nextWinFlag ? 2 : 0)] : shortWindow;
-
-        // Overlap info (NVorbis Mode.CalcOverlap approach).
-        const prevBlockSize = blockFlag && prevWinFlag ? bs1 : bs0;
-        const nextBlockSize = blockFlag && nextWinFlag ? bs1 : bs0;
-        const leftOverlapHalf = prevBlockSize >> 2;
-        const rightOverlapHalf = nextBlockSize >> 2;
-        const packetStartIndex = (n >> 2) - leftOverlapHalf;
-        const packetValidLength = (n >> 2) * 3 + rightOverlapHalf - rightOverlapHalf * 2;
-        const packetTotalLength = (n >> 2) * 3 + rightOverlapHalf;
-
         // Decode floors for each channel.
         for (let ch = 0; ch < channels; ch++) {
             const submapIdx = mapping.mux[ch];
             const subflow = mapping.subflows[submapIdx];
             const floor = setup.floors[subflow.floorIndex];
-            floorOut[ch] = floor.decode(reader, n);
-            doNotDecode[ch] = floorOut[ch] === null ? 1 : 0;
+            doNotDecode[ch] = floor.decode(reader, n, floorOut[ch]) ? 0 : 1;
         }
 
         // Decode residues per submap.
         const numSubmaps = mapping.subflows.length;
         for (let sub = 0; sub < numSubmaps; sub++) {
-            const subChannels: Array<number> = [];
+            let subChannels: int32 = 0;
             for (let ch = 0; ch < channels; ch++) {
                 if (mapping.mux[ch] === sub) {
-                    subChannels.push(ch);
+                    subDnd[subChannels] = doNotDecode[ch];
+                    residue[ch].fill(0, 0, halfN);
+                    subOut[subChannels] = residue[ch];
+                    subChannels++;
                 }
-            }
-
-            const subDnd = new Uint8Array(subChannels.length);
-            const subOut: Array<Float32Array> = [];
-            for (let i = 0; i < subChannels.length; i++) {
-                const ch = subChannels[i];
-                subDnd[i] = doNotDecode[ch];
-                const r = residue[ch];
-                for (let j = 0; j < halfN; j++) {
-                    r[j] = 0;
-                }
-                subOut.push(residue[ch]);
             }
 
             const residueDecoder = setup.residues[mapping.subflows[sub].residueIndex];
-            residueDecoder.decode(reader, setup.codebooks, subChannels.length, n, subDnd, subOut);
+            residueDecoder.decode(reader, setup.codebooks, subChannels, n, subDnd, subOut);
         }
 
         // Inverse channel coupling (spec §4.3.3).
@@ -292,82 +264,111 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
             }
         }
 
-        // Dot product: floor × residue → spectrum.
-        for (let ch = 0; ch < channels; ch++) {
-            const fl = floorOut[ch];
-            const res = residue[ch];
-            const spec = spectrum[ch];
-            if (fl === null) {
-                for (let i = 0; i < halfN; i++) {
-                    spec[i] = 0;
-                }
+        // Overlap geometry of this packet (spec §4.3.1): the samples [start, valid) are final once the
+        // previous packet's overlap is added, [valid, total) overlap the next packet.
+        const prevBlockSize: int32 = blockFlag && prevWinFlag ? bs1 : bs0;
+        const nextBlockSize: int32 = blockFlag && nextWinFlag ? bs1 : bs0;
+        const leftOverlapHalf: int32 = prevBlockSize >> 2;
+        const rightOverlapHalf: int32 = nextBlockSize >> 2;
+        const start: int32 = (n >> 2) - leftOverlapHalf;
+        const valid: int32 = (n >> 2) * 3 - rightOverlapHalf;
+        const total: int32 = (n >> 2) * 3 + rightOverlapHalf;
+        // The window (spec §4.3.1) rises over [start, start + prevBlockSize / 2), is 1 up to `valid` and
+        // falls over [valid, total).
+        const leftRamp = prevBlockSize === bs1 ? this._longRamp : this._shortRamp;
+        const rightRamp = nextBlockSize === bs1 ? this._longRamp : this._shortRamp;
+        const mdct = (blockFlag ? this._mdct1 : this._mdct0) as VorbisMdct;
+        const td = this._timeDomain;
+
+        // Only the emitted channels are transformed: a channel's time signal never affects another one.
+        const outChannels: int32 = this._outChannels | 0;
+        for (let ch = 0; ch < outChannels; ch++) {
+            if (doNotDecode[ch] !== 0) {
+                // A silent spectrum transforms to zeros.
+                td.fill(0, start, total);
             } else {
+                // Floor × residue = spectrum, in place.
+                const fl = floorOut[ch];
+                const spectrum = residue[ch];
                 for (let i = 0; i < halfN; i++) {
-                    spec[i] = fl[i] * res[i];
+                    spectrum[i] = fl[i] * spectrum[i];
                 }
+                mdct.imdct(spectrum, td);
             }
+            this._assemble(ch, td, leftRamp, rightRamp, start, valid, total);
         }
 
-        // IMDCT + windowing + overlap-add (NVorbis Mode.Decode approach).
-        const mdct = blockFlag ? mdct1 : mdct0;
-
-        for (let ch = 0; ch < channels; ch++) {
-            const td = timeDomain[ch];
-
-            // Run IMDCT: N/2 spectrum → N time-domain samples.
-            for (let i = 0; i < n; i++) {
-                td[i] = 0;
-            }
-            mdct.imdct(spectrum[ch].subarray(0, halfN), td);
-
-            // Apply the pre-computed full-block window to the entire output.
-            for (let i = 0; i < n; i++) {
-                td[i] *= window[i];
-            }
-
-            // Overlap-add: add previous block's tail into current block's head.
-            if (this._prevPacketStop > 0) {
-                let pi2 = this._prevPacketStart;
-                let ni = packetStartIndex;
-                while (pi2 < this._prevPacketStop) {
-                    td[ni] += prevBuf[ch][pi2];
-                    pi2++;
-                    ni++;
-                }
-            }
-
-            // Emit samples from the valid region of the current packet.
-            if (!this._firstPacket && ch < outChannels) {
-                let w = this._writeIdx + ch;
-                for (let i = packetStartIndex; i < packetValidLength; i++) {
-                    let s = (td[i] * 32767.0 + 0.5) | 0;
-                    if (s > 32767) {
-                        s = 32767;
-                    } else if (s < -32768) {
-                        s = -32768;
-                    }
-                    if (w < totalSamples) {
-                        result[w] = s;
-                    }
-                    w += outChannels;
-                }
-            }
+        if (!this._firstPacket && valid > start) {
+            const end: int32 = this._writeIdx + (valid - start) * outChannels;
+            const pcmLength: int32 = this._pcm.length;
+            this._writeIdx = end < pcmLength ? end : pcmLength;
         }
-        if (!this._firstPacket && packetValidLength > packetStartIndex) {
-            const end = this._writeIdx + (packetValidLength - packetStartIndex) * outChannels;
-            this._writeIdx = end < totalSamples ? end : totalSamples;
-        }
-
-        // Save current packet buffer for next packet's overlap-add.
-        // Swap prevBuf ↔ timeDomain contents (avoid allocation).
-        for (let ch = 0; ch < channels; ch++) {
-            const tmp = prevBuf[ch];
-            prevBuf[ch] = timeDomain[ch];
-            timeDomain[ch] = tmp;
-        }
-        this._prevPacketStart = packetValidLength;
-        this._prevPacketStop = packetTotalLength;
+        this._overlapLength = total - valid;
         this._firstPacket = false;
+    }
+
+    /**
+     * Windows the IMDCT output `td` of channel `ch`, adds the overlap of the previous packet, emits
+     * the samples [start, valid) as PCM (except for the first packet) and keeps [valid, total) as
+     * the overlap for the next packet. The window rises along `leftRamp` from `start`, is 1 after it
+     * and falls along `rightRamp`, reversed, over [valid, total).
+     */
+    private _assemble(
+        ch: int32,
+        td: Float32Array,
+        leftRamp: Float32Array,
+        rightRamp: Float32Array,
+        start: int32,
+        valid: int32,
+        total: int32
+    ): void {
+        const overlap = this._overlap[ch];
+        // Index in `td` up to which the previous overlap is added.
+        const overlapEnd: int32 = start + this._overlapLength;
+
+        if (!this._firstPacket) {
+            const pcm = this._pcm;
+            const pcmLength: int32 = pcm.length;
+            const stride: int32 = this._outChannels | 0;
+            const first: int32 = this._writeIdx + ch;
+            // Samples past the end of the PCM buffer (the granule position) are dropped.
+            const room: int32 = pcmLength > first ? ((pcmLength - first + stride - 1) / stride) | 0 : 0;
+            const end: int32 = valid - start < room ? valid : start + room;
+            const addEnd: int32 = overlapEnd < end ? overlapEnd : end;
+            const rampEnd: int32 = start + leftRamp.length;
+            let w: int32 = first;
+            for (let i = start; i < end; i++) {
+                let v: number = td[i];
+                if (i < rampEnd) {
+                    v = Math.fround(v * leftRamp[i - start]);
+                }
+                if (i < addEnd) {
+                    v = Math.fround(v + overlap[i - start]);
+                }
+                let s: int32 = (v * 32767.0 + 0.5) | 0;
+                if (s > 32767) {
+                    s = 32767;
+                } else if (s < -32768) {
+                    s = -32768;
+                }
+                pcm[w] = s;
+                w += stride;
+            }
+        }
+
+        // The writes to `overlap` trail its reads (valid > start), so it is updated in place.
+        const rampLast: int32 = total - 1;
+        for (let i = valid; i < total; i++) {
+            let v = Math.fround(td[i] * rightRamp[rampLast - i]);
+            if (i < overlapEnd) {
+                v = Math.fround(v + overlap[i - start]);
+            }
+            overlap[i - valid] = v;
+        }
+    }
+
+    private _resetReader(ogg: OggReader, packet: number): void {
+        this._reader.reset(ogg.packetBytes(packet), ogg.packetOffset(packet), ogg.packetLength(packet));
     }
 
     // -------------------------------------------------------------------------
@@ -412,9 +413,10 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
 
         // Codebooks.
         const codebookCount = reader.readBits(8) + 1;
+        const scratch = new VorbisCodebookScratch();
         for (let i = 0; i < codebookCount; i++) {
             const cb = new VorbisCodebook();
-            cb.parse(reader);
+            cb.parse(reader, scratch);
             setup.codebooks.push(cb);
         }
 
@@ -435,7 +437,7 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
                 throw new Error('Vorbis: bad floor');
             }
             const floor = new VorbisFloor1();
-            floor.parse(reader, setup.codebooks, setup.blocksize1);
+            floor.parse(reader, setup.codebooks);
             setup.floors.push(floor);
         }
 
@@ -447,7 +449,7 @@ export class VorbisDecodeJob implements IOggVorbisDecodeJob {
                 throw new Error('Vorbis: bad residue');
             }
             const res = new VorbisResidue();
-            res.parse(reader, residueType);
+            res.parse(reader, residueType, setup.codebooks, setup.blocksize1, setup.channels);
             setup.residues.push(res);
         }
 

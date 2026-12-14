@@ -1,6 +1,12 @@
 /**
- * Inverse MDCT for Ogg Vorbis, ported from NVorbis (C# port of stb_vorbis).
- * Algorithm credit: Sean Barrett (stb_vorbis, public domain).
+ * Inverse MDCT for Ogg Vorbis: the split-radix factorisation of stb_vorbis (Sean Barrett, public
+ * domain), also used by NVorbis.
+ *
+ * The transform works on a buffer of N/2 floats: one pass for the pre-twiddle with the first
+ * butterfly level, the remaining FFT levels in place (two levels per pass where possible), and one
+ * pass for the bit-reverse permutation with the post-twiddles, which writes the output. Every
+ * intermediate value is rounded to float32 at the same points as in the step-by-step formulation,
+ * so the output is bit-identical to it on every platform.
  *
  * @internal
  */
@@ -13,8 +19,7 @@ export class VorbisMdct {
     private readonly _a: Float32Array;
     private readonly _b: Float32Array;
     private readonly _c: Float32Array;
-    private readonly _bitrev: Uint32Array;
-    private readonly _buf2: Float32Array;
+    private readonly _bitrev: Int32Array;
     private readonly _u: Float32Array;
 
     constructor(n: number) {
@@ -30,9 +35,8 @@ export class VorbisMdct {
         this._a = new Float32Array(this._n2);
         this._b = new Float32Array(this._n2);
         this._c = new Float32Array(this._n4);
-        this._bitrev = new Uint32Array(this._n8);
-        this._buf2 = new Float32Array(this._n2);
-        this._u = new Float32Array(n);
+        this._bitrev = new Int32Array(this._n8);
+        this._u = new Float32Array(this._n2);
 
         let k: number, k2: number;
 
@@ -50,390 +54,332 @@ export class VorbisMdct {
         }
 
         for (let i = 0; i < this._n8; ++i) {
-            this._bitrev[i] = (VorbisMdct._bitReverse(i, this._ld - 3) << 2) >>> 0;
+            this._bitrev[i] = VorbisMdct._bitReverse(i, this._ld - 3) << 2;
         }
     }
 
     /**
      * Computes the inverse MDCT: N/2 spectral coefficients → N time-domain samples.
-     * @param input  Float32Array of length N/2.
-     * @param output Float32Array of length N (pre-allocated by caller).
+     * @param input  The spectrum in its first N/2 elements; not modified.
+     * @param output Receives the N time-domain samples in its first N elements; must not be `input`.
      */
     imdct(input: Float32Array, output: Float32Array): void {
-        this._u.set(input.subarray(0, this._n2));
-        this._calcReverse(this._u, this._buf2);
-        output.set(this._u);
+        const u = this._u;
+        this._preTwiddle(input, u);
+        this._fftLevels(u);
+        this._postTwiddle(u, output);
     }
 
-    private _calcReverse(buffer: Float32Array, buf2: Float32Array): void {
-        const _n: int32 = this._n;
-        const _n2: int32 = this._n2;
-        const _n4: int32 = this._n4;
-        const _n8: int32 = this._n8;
-        const _ld: int32 = this._ld;
-        const _a = this._a;
-        const _b = this._b;
-        const _c = this._c;
-        const _bitrev = this._bitrev;
-
-        // Step 0+1: copy/reflect spectral data + pre-twiddle into buf2
-        {
-            let d: int32 = _n2 - 2;
-            let Aa: int32 = 0;
-            let e: int32 = 0;
-            const eStop: int32 = _n2;
-            while (e !== eStop) {
-                buf2[d + 1] = buffer[e] * _a[Aa] - buffer[e + 2] * _a[Aa + 1];
-                buf2[d] = buffer[e] * _a[Aa + 1] + buffer[e + 2] * _a[Aa];
-                d -= 2;
-                Aa += 2;
-                e += 4;
-            }
-
-            e = _n2 - 3;
-            while (d >= 0) {
-                buf2[d + 1] = -buffer[e + 2] * _a[Aa] - -buffer[e] * _a[Aa + 1];
-                buf2[d] = -buffer[e + 2] * _a[Aa + 1] + -buffer[e] * _a[Aa];
-                d -= 2;
-                Aa += 2;
-                e -= 4;
-            }
-        }
-
-        const u: Float32Array = buffer;
-        const v: Float32Array = buf2;
-
-        // Step 2
-        {
-            let Aa: int32 = _n2 - 8;
-            let e0: int32 = _n4;
-            let e1: int32 = 0;
-            let d0: int32 = _n4;
-            let d1: int32 = 0;
-
-            while (Aa >= 0) {
-                let v4121: number, v4020: number;
-
-                v4121 = v[e0 + 1] - v[e1 + 1];
-                v4020 = v[e0] - v[e1];
-                u[d0 + 1] = v[e0 + 1] + v[e1 + 1];
-                u[d0] = v[e0] + v[e1];
-                u[d1 + 1] = v4121 * _a[Aa + 4] - v4020 * _a[Aa + 5];
-                u[d1] = v4020 * _a[Aa + 4] + v4121 * _a[Aa + 5];
-
-                v4121 = v[e0 + 3] - v[e1 + 3];
-                v4020 = v[e0 + 2] - v[e1 + 2];
-                u[d0 + 3] = v[e0 + 3] + v[e1 + 3];
-                u[d0 + 2] = v[e0 + 2] + v[e1 + 2];
-                u[d1 + 3] = v4121 * _a[Aa] - v4020 * _a[Aa + 1];
-                u[d1 + 2] = v4020 * _a[Aa] + v4121 * _a[Aa + 1];
-
-                Aa -= 8;
-                d0 += 4;
-                d1 += 4;
-                e0 += 4;
-                e1 += 4;
-            }
-        }
-
-        // Step 3
-        this._step3Iter0Loop(_n >> 4, u, _n2 - 1 - _n4 * 0, -_n8);
-        this._step3Iter0Loop(_n >> 4, u, _n2 - 1 - _n4 * 1, -_n8);
-
-        this._step3InnerRLoop(_n >> 5, u, _n2 - 1 - _n8 * 0, -(_n >> 4), 16);
-        this._step3InnerRLoop(_n >> 5, u, _n2 - 1 - _n8 * 1, -(_n >> 4), 16);
-        this._step3InnerRLoop(_n >> 5, u, _n2 - 1 - _n8 * 2, -(_n >> 4), 16);
-        this._step3InnerRLoop(_n >> 5, u, _n2 - 1 - _n8 * 3, -(_n >> 4), 16);
-
-        let l: int32 = 2;
-        for (; l < (_ld - 3) >> 1; ++l) {
-            const k0: int32 = _n >> (l + 2);
-            const k02: int32 = k0 >> 1;
-            const lim: int32 = 1 << (l + 1);
-            for (let i = 0; i < lim; ++i) {
-                this._step3InnerRLoop(_n >> (l + 4), u, _n2 - 1 - k0 * i, -k02, 1 << (l + 3));
-            }
-        }
-
-        for (; l < _ld - 6; ++l) {
-            const k0: int32 = _n >> (l + 2);
-            const k1: int32 = 1 << (l + 3);
-            const k02: int32 = k0 >> 1;
-            const rlim: int32 = _n >> (l + 6);
-            const lim: int32 = 1 << (l + 1);
-            let iOff: int32 = _n2 - 1;
-            let A0: int32 = 0;
-
-            for (let r = rlim; r > 0; --r) {
-                this._step3InnerSLoop(lim, u, iOff, -k02, A0, k1, k0);
-                A0 += k1 * 4;
-                iOff -= 8;
-            }
-        }
-
-        this._step3InnerSLoopLd654(_n >> 5, u, _n2 - 1, _n);
-
-        // Steps 4, 5, 6: bit-reverse + unshuffle
-        {
-            let bit = 0;
-            let d0: int32 = _n4 - 4;
-            let d1: int32 = _n2 - 4;
-            while (d0 >= 0) {
-                let k4: number;
-
-                k4 = _bitrev[bit];
-                v[d1 + 3] = u[k4];
-                v[d1 + 2] = u[k4 + 1];
-                v[d0 + 3] = u[k4 + 2];
-                v[d0 + 2] = u[k4 + 3];
-
-                k4 = _bitrev[bit + 1];
-                v[d1 + 1] = u[k4];
-                v[d1] = u[k4 + 1];
-                v[d0 + 1] = u[k4 + 2];
-                v[d0] = u[k4 + 3];
-
-                d0 -= 4;
-                d1 -= 4;
-                bit += 2;
-            }
-        }
-
-        // Step 7
-        {
-            let ci: int32 = 0;
-            let d: int32 = 0;
-            let e: int32 = _n2 - 4;
-
-            while (d < e) {
-                let a02: number, a11: number, b0: number, b1: number, b2: number, b3: number;
-
-                a02 = v[d] - v[e + 2];
-                a11 = v[d + 1] + v[e + 3];
-                b0 = _c[ci + 1] * a02 + _c[ci] * a11;
-                b1 = _c[ci + 1] * a11 - _c[ci] * a02;
-                b2 = v[d] + v[e + 2];
-                b3 = v[d + 1] - v[e + 3];
-                v[d] = b2 + b0;
-                v[d + 1] = b3 + b1;
-                v[e + 2] = b2 - b0;
-                v[e + 3] = b1 - b3;
-
-                a02 = v[d + 2] - v[e];
-                a11 = v[d + 3] + v[e + 1];
-                b0 = _c[ci + 3] * a02 + _c[ci + 2] * a11;
-                b1 = _c[ci + 3] * a11 - _c[ci + 2] * a02;
-                b2 = v[d + 2] + v[e];
-                b3 = v[d + 3] - v[e + 1];
-                v[d + 2] = b2 + b0;
-                v[d + 3] = b3 + b1;
-                v[e] = b2 - b0;
-                v[e + 1] = b1 - b3;
-
-                ci += 4;
-                d += 4;
-                e -= 4;
-            }
-        }
-
-        // Step 8: final output with B twiddles
-        {
-            let bi: int32 = _n2 - 8;
-            let e: int32 = _n2 - 8;
-            let d0: int32 = 0;
-            let d1: int32 = _n2 - 4;
-            let d2: int32 = _n2;
-            let d3: int32 = _n - 4;
-
-            while (e >= 0) {
-                let p0: number, p1: number, p2: number, p3: number;
-
-                p3 = buf2[e + 6] * _b[bi + 7] - buf2[e + 7] * _b[bi + 6];
-                p2 = -buf2[e + 6] * _b[bi + 6] - buf2[e + 7] * _b[bi + 7];
-                buffer[d0] = p3;
-                buffer[d1 + 3] = -p3;
-                buffer[d2] = p2;
-                buffer[d3 + 3] = p2;
-
-                p1 = buf2[e + 4] * _b[bi + 5] - buf2[e + 5] * _b[bi + 4];
-                p0 = -buf2[e + 4] * _b[bi + 4] - buf2[e + 5] * _b[bi + 5];
-                buffer[d0 + 1] = p1;
-                buffer[d1 + 2] = -p1;
-                buffer[d2 + 1] = p0;
-                buffer[d3 + 2] = p0;
-
-                p3 = buf2[e + 2] * _b[bi + 3] - buf2[e + 3] * _b[bi + 2];
-                p2 = -buf2[e + 2] * _b[bi + 2] - buf2[e + 3] * _b[bi + 3];
-                buffer[d0 + 2] = p3;
-                buffer[d1 + 1] = -p3;
-                buffer[d2 + 2] = p2;
-                buffer[d3 + 1] = p2;
-
-                p1 = buf2[e] * _b[bi + 1] - buf2[e + 1] * _b[bi];
-                p0 = -buf2[e] * _b[bi] - buf2[e + 1] * _b[bi + 1];
-                buffer[d0 + 3] = p1;
-                buffer[d1] = -p1;
-                buffer[d2 + 3] = p0;
-                buffer[d3] = p0;
-
-                bi -= 8;
-                e -= 8;
-                d0 += 4;
-                d2 += 4;
-                d1 -= 4;
-                d3 -= 4;
-            }
-        }
-    }
-
-    private _step3Iter0Loop(n: int32, e: Float32Array, iOff: int32, kOff: int32): void {
+    /**
+     * Reflects and pre-twiddles the spectrum (stb_vorbis steps 0 and 1) and applies the first
+     * butterfly level (step 2), from `x` into `u`. Each pass of the loop builds the eight
+     * pre-twiddled values one butterfly group needs, so the pre-twiddled vector is never stored.
+     */
+    private _preTwiddle(x: Float32Array, u: Float32Array): void {
         const a = this._a;
-        let ee0: int32 = iOff;
-        let ee2: int32 = ee0 + kOff;
-        let ai: int32 = 0;
+        const n2: int32 = this._n2;
+        const n4: int32 = this._n4;
+        const n16: int32 = n4 >> 2;
+        for (let i: int32 = 0; i < n16; i++) {
+            const i4: int32 = i << 2;
+            const i8: int32 = i << 3;
+            // Pre-twiddled values hi0..hi3 at n4 + 4i and lo0..lo3 at 4i: the even inputs from the
+            // top end of the spectrum feed the upper quarter, the odd inputs the lower quarter.
+            let e: int32 = n2 - 4 - i8;
+            let t: int32 = n4 - 2 - i4;
+            const hi1 = Math.fround(x[e] * a[t] - x[e + 2] * a[t + 1]);
+            const hi0 = Math.fround(x[e] * a[t + 1] + x[e + 2] * a[t]);
+            e -= 4;
+            t -= 2;
+            const hi3 = Math.fround(x[e] * a[t] - x[e + 2] * a[t + 1]);
+            const hi2 = Math.fround(x[e] * a[t + 1] + x[e + 2] * a[t]);
+            e = 1 + i8;
+            t = n2 - 2 - i4;
+            const lo1 = Math.fround(-x[e + 2] * a[t] - -x[e] * a[t + 1]);
+            const lo0 = Math.fround(-x[e + 2] * a[t + 1] + -x[e] * a[t]);
+            e += 4;
+            t -= 2;
+            const lo3 = Math.fround(-x[e + 2] * a[t] - -x[e] * a[t + 1]);
+            const lo2 = Math.fround(-x[e + 2] * a[t + 1] + -x[e] * a[t]);
 
-        for (let i = n >> 2; i > 0; --i) {
-            let k0020: number, k0121: number;
-
-            k0020 = e[ee0] - e[ee2];
-            k0121 = e[ee0 - 1] - e[ee2 - 1];
-            e[ee0] += e[ee2];
-            e[ee0 - 1] += e[ee2 - 1];
-            e[ee2] = k0020 * a[ai] - k0121 * a[ai + 1];
-            e[ee2 - 1] = k0121 * a[ai] + k0020 * a[ai + 1];
-            ai += 8;
-
-            k0020 = e[ee0 - 2] - e[ee2 - 2];
-            k0121 = e[ee0 - 3] - e[ee2 - 3];
-            e[ee0 - 2] += e[ee2 - 2];
-            e[ee0 - 3] += e[ee2 - 3];
-            e[ee2 - 2] = k0020 * a[ai] - k0121 * a[ai + 1];
-            e[ee2 - 3] = k0121 * a[ai] + k0020 * a[ai + 1];
-            ai += 8;
-
-            k0020 = e[ee0 - 4] - e[ee2 - 4];
-            k0121 = e[ee0 - 5] - e[ee2 - 5];
-            e[ee0 - 4] += e[ee2 - 4];
-            e[ee0 - 5] += e[ee2 - 5];
-            e[ee2 - 4] = k0020 * a[ai] - k0121 * a[ai + 1];
-            e[ee2 - 5] = k0121 * a[ai] + k0020 * a[ai + 1];
-            ai += 8;
-
-            k0020 = e[ee0 - 6] - e[ee2 - 6];
-            k0121 = e[ee0 - 7] - e[ee2 - 7];
-            e[ee0 - 6] += e[ee2 - 6];
-            e[ee0 - 7] += e[ee2 - 7];
-            e[ee2 - 6] = k0020 * a[ai] - k0121 * a[ai + 1];
-            e[ee2 - 7] = k0121 * a[ai] + k0020 * a[ai + 1];
-            ai += 8;
-
-            ee0 -= 8;
-            ee2 -= 8;
+            const aa: int32 = n2 - 8 - i8;
+            const d0: int32 = n4 + i4;
+            let v4121 = hi1 - lo1;
+            let v4020 = hi0 - lo0;
+            u[d0 + 1] = hi1 + lo1;
+            u[d0] = hi0 + lo0;
+            u[i4 + 1] = v4121 * a[aa + 4] - v4020 * a[aa + 5];
+            u[i4] = v4020 * a[aa + 4] + v4121 * a[aa + 5];
+            v4121 = hi3 - lo3;
+            v4020 = hi2 - lo2;
+            u[d0 + 3] = hi3 + lo3;
+            u[d0 + 2] = hi2 + lo2;
+            u[i4 + 3] = v4121 * a[aa] - v4020 * a[aa + 1];
+            u[i4 + 2] = v4020 * a[aa] + v4121 * a[aa + 1];
         }
     }
 
-    private _step3InnerRLoop(lim: int32, e: Float32Array, d0: int32, kOff: int32, k1: int32): void {
+    /**
+     * The butterfly levels after the first one (stb_vorbis step 3), in place on `u`.
+     *
+     * Level λ = 1, 2, … splits the vector into blocks of N/2 >> λ floats and pairs each complex
+     * value of a block's upper half with the one half a block below, rotated by the twiddle with
+     * stride 4 · 2^λ. Two consecutive levels run as one radix-4 pass; the last three levels, whose
+     * twiddles are trivial, run in {@link _step3InnerSLoopLd654}.
+     */
+    private _fftLevels(u: Float32Array): void {
+        const ld: int32 = this._ld;
+        // stb_vorbis runs the generic levels 1 and 2 for every size and 3 … ld - 6 for N ≥ 512;
+        // a level with blocks below 16 floats has no butterflies there.
+        const levels: int32 = ld - 6 > 2 ? ld - 6 : 2;
+        let blockSize: int32 = this._n4;
+        let stride: int32 = 8;
+        let level: int32 = 1;
+        while (level <= levels && blockSize >= 16) {
+            if (level < levels && blockSize >= 32) {
+                this._radix4Levels(u, blockSize, stride);
+                blockSize = blockSize >> 2;
+                stride = stride << 2;
+                level += 2;
+            } else {
+                this._radix2Level(u, blockSize, stride);
+                blockSize = blockSize >> 1;
+                stride = stride << 1;
+                level++;
+            }
+        }
+
+        this._step3InnerSLoopLd654(this._n >> 5, u, this._n2 - 1, this._n);
+    }
+
+    /** One generic butterfly level with blocks of `blockSize` floats and twiddle stride `stride`. */
+    private _radix2Level(u: Float32Array, blockSize: int32, stride: int32): void {
         const a = this._a;
-        let e0: int32 = d0;
-        let e2: int32 = e0 + kOff;
-        let ai: int32 = 0;
-
-        for (let i = lim >> 2; i > 0; --i) {
-            let k0020: number, k0121: number;
-
-            k0020 = e[e0] - e[e2];
-            k0121 = e[e0 - 1] - e[e2 - 1];
-            e[e0] += e[e2];
-            e[e0 - 1] += e[e2 - 1];
-            e[e2] = k0020 * a[ai] - k0121 * a[ai + 1];
-            e[e2 - 1] = k0121 * a[ai] + k0020 * a[ai + 1];
-            ai += k1;
-
-            k0020 = e[e0 - 2] - e[e2 - 2];
-            k0121 = e[e0 - 3] - e[e2 - 3];
-            e[e0 - 2] += e[e2 - 2];
-            e[e0 - 3] += e[e2 - 3];
-            e[e2 - 2] = k0020 * a[ai] - k0121 * a[ai + 1];
-            e[e2 - 3] = k0121 * a[ai] + k0020 * a[ai + 1];
-            ai += k1;
-
-            k0020 = e[e0 - 4] - e[e2 - 4];
-            k0121 = e[e0 - 5] - e[e2 - 5];
-            e[e0 - 4] += e[e2 - 4];
-            e[e0 - 5] += e[e2 - 5];
-            e[e2 - 4] = k0020 * a[ai] - k0121 * a[ai + 1];
-            e[e2 - 5] = k0121 * a[ai] + k0020 * a[ai + 1];
-            ai += k1;
-
-            k0020 = e[e0 - 6] - e[e2 - 6];
-            k0121 = e[e0 - 7] - e[e2 - 7];
-            e[e0 - 6] += e[e2 - 6];
-            e[e0 - 7] += e[e2 - 7];
-            e[e2 - 6] = k0020 * a[ai] - k0121 * a[ai + 1];
-            e[e2 - 7] = k0121 * a[ai] + k0020 * a[ai + 1];
-            ai += k1;
-
-            e0 -= 8;
-            e2 -= 8;
+        const half: int32 = blockSize >> 1;
+        const count: int32 = blockSize >> 2;
+        for (let top: int32 = this._n2 - 1; top > 0; top -= blockSize) {
+            for (let t: int32 = 0; t < count; t++) {
+                const e0: int32 = top - (t << 1);
+                const e2: int32 = e0 - half;
+                const ai: int32 = t * stride;
+                const k00 = u[e0] - u[e2];
+                const k11 = u[e0 - 1] - u[e2 - 1];
+                u[e0] = u[e0] + u[e2];
+                u[e0 - 1] = u[e0 - 1] + u[e2 - 1];
+                u[e2] = k00 * a[ai] - k11 * a[ai + 1];
+                u[e2 - 1] = k11 * a[ai] + k00 * a[ai + 1];
+            }
         }
     }
 
-    private _step3InnerSLoop(
-        n: int32,
-        e: Float32Array,
-        iOff: int32,
-        kOff: int32,
-        ai: int32,
-        aOff: int32,
-        k0: int32
+    /**
+     * Two generic butterfly levels as one radix-4 pass: the level with blocks of `blockSize` floats
+     * and twiddle stride `stride`, then the one with half the blocks and twiddle stride `2 · stride`.
+     * Each pass of the inner loop takes the four complex values a quarter block apart through both
+     * levels; the values between the levels are rounded to float32 as the stored ones would be.
+     */
+    private _radix4Levels(u: Float32Array, blockSize: int32, stride: int32): void {
+        const a = this._a;
+        const quarter: int32 = blockSize >> 2;
+        const half: int32 = blockSize >> 1;
+        const count: int32 = blockSize >> 3;
+        const stride2: int32 = stride << 1;
+        const upper: int32 = count * stride;
+        for (let top: int32 = this._n2 - 1; top > 0; top -= blockSize) {
+            for (let t: int32 = 0; t < count; t++) {
+                const q0: int32 = top - (t << 1);
+                const q1: int32 = q0 - quarter;
+                const q2: int32 = q0 - half;
+                const q3: int32 = q2 - quarter;
+
+                // First level: (q0, q2) with twiddle t, (q1, q3) with twiddle t + count.
+                let ai: int32 = t * stride;
+                let x0 = u[q0];
+                let x1 = u[q0 - 1];
+                let y0 = u[q2];
+                let y1 = u[q2 - 1];
+                let k00 = x0 - y0;
+                let k11 = x1 - y1;
+                const r0 = Math.fround(x0 + y0);
+                const r1 = Math.fround(x1 + y1);
+                const r4 = Math.fround(k00 * a[ai] - k11 * a[ai + 1]);
+                const r5 = Math.fround(k11 * a[ai] + k00 * a[ai + 1]);
+                ai += upper;
+                x0 = u[q1];
+                x1 = u[q1 - 1];
+                y0 = u[q3];
+                y1 = u[q3 - 1];
+                k00 = x0 - y0;
+                k11 = x1 - y1;
+                const r2 = Math.fround(x0 + y0);
+                const r3 = Math.fround(x1 + y1);
+                const r6 = Math.fround(k00 * a[ai] - k11 * a[ai + 1]);
+                const r7 = Math.fround(k11 * a[ai] + k00 * a[ai + 1]);
+
+                // Second level: (q0, q1) and (q2, q3), both with twiddle t.
+                ai = t * stride2;
+                const w0 = a[ai];
+                const w1 = a[ai + 1];
+                k00 = r0 - r2;
+                k11 = r1 - r3;
+                u[q0] = r0 + r2;
+                u[q0 - 1] = r1 + r3;
+                u[q1] = k00 * w0 - k11 * w1;
+                u[q1 - 1] = k11 * w0 + k00 * w1;
+                k00 = r4 - r6;
+                k11 = r5 - r7;
+                u[q2] = r4 + r6;
+                u[q2 - 1] = r5 + r7;
+                u[q3] = k00 * w0 - k11 * w1;
+                u[q3 - 1] = k11 * w0 + k00 * w1;
+            }
+        }
+    }
+
+    /**
+     * Bit-reverse permutation and post-twiddles (stb_vorbis steps 4 to 8) from `u` into `out`.
+     *
+     * The C twiddles (step 7) pair the vector element at 4k with the one at N/2 - 4 - 4k; the B
+     * twiddles (step 8) then consume blocks of 8. Each pass of the loop handles k = 2m and 2m + 1,
+     * which yield exactly the blocks at 8m and at N/2 - 8 - 8m, so the permuted and C-twiddled
+     * vector is never stored.
+     */
+    private _postTwiddle(u: Float32Array, out: Float32Array): void {
+        const c = this._c;
+        const bitrev = this._bitrev;
+        const n2: int32 = this._n2;
+        const n16: int32 = n2 >> 3;
+        const n32: int32 = n16 >> 1;
+        for (let m: int32 = 0; m < n32; m++) {
+            // Step 7 for k = 2m: the permuted elements at 4k and at n2 - 4 - 4k.
+            let k: int32 = m << 1;
+            let br: int32 = bitrev[(n16 - 1 - k) << 1];
+            let br1: int32 = bitrev[((n16 - 1 - k) << 1) + 1];
+            let vd0 = u[br1 + 3];
+            let vd1 = u[br1 + 2];
+            let vd2 = u[br + 3];
+            let vd3 = u[br + 2];
+            br = bitrev[k << 1];
+            br1 = bitrev[(k << 1) + 1];
+            let ve0 = u[br1 + 1];
+            let ve1 = u[br1];
+            let ve2 = u[br + 1];
+            let ve3 = u[br];
+            let ci: int32 = k << 2;
+            let a02 = vd0 - ve2;
+            let a11 = vd1 + ve3;
+            let b0 = c[ci + 1] * a02 + c[ci] * a11;
+            let b1 = c[ci + 1] * a11 - c[ci] * a02;
+            let b2 = vd0 + ve2;
+            let b3 = vd1 - ve3;
+            const lo0 = Math.fround(b2 + b0);
+            const lo1 = Math.fround(b3 + b1);
+            const hi6 = Math.fround(b2 - b0);
+            const hi7 = Math.fround(b1 - b3);
+            a02 = vd2 - ve0;
+            a11 = vd3 + ve1;
+            b0 = c[ci + 3] * a02 + c[ci + 2] * a11;
+            b1 = c[ci + 3] * a11 - c[ci + 2] * a02;
+            b2 = vd2 + ve0;
+            b3 = vd3 - ve1;
+            const lo2 = Math.fround(b2 + b0);
+            const lo3 = Math.fround(b3 + b1);
+            const hi4 = Math.fround(b2 - b0);
+            const hi5 = Math.fround(b1 - b3);
+
+            // Step 7 for k = 2m + 1.
+            k++;
+            br = bitrev[(n16 - 1 - k) << 1];
+            br1 = bitrev[((n16 - 1 - k) << 1) + 1];
+            vd0 = u[br1 + 3];
+            vd1 = u[br1 + 2];
+            vd2 = u[br + 3];
+            vd3 = u[br + 2];
+            br = bitrev[k << 1];
+            br1 = bitrev[(k << 1) + 1];
+            ve0 = u[br1 + 1];
+            ve1 = u[br1];
+            ve2 = u[br + 1];
+            ve3 = u[br];
+            ci = k << 2;
+            a02 = vd0 - ve2;
+            a11 = vd1 + ve3;
+            b0 = c[ci + 1] * a02 + c[ci] * a11;
+            b1 = c[ci + 1] * a11 - c[ci] * a02;
+            b2 = vd0 + ve2;
+            b3 = vd1 - ve3;
+            const lo4 = Math.fround(b2 + b0);
+            const lo5 = Math.fround(b3 + b1);
+            const hi2 = Math.fround(b2 - b0);
+            const hi3 = Math.fround(b1 - b3);
+            a02 = vd2 - ve0;
+            a11 = vd3 + ve1;
+            b0 = c[ci + 3] * a02 + c[ci + 2] * a11;
+            b1 = c[ci + 3] * a11 - c[ci + 2] * a02;
+            b2 = vd2 + ve0;
+            b3 = vd3 - ve1;
+            const lo6 = Math.fround(b2 + b0);
+            const lo7 = Math.fround(b3 + b1);
+            const hi0 = Math.fround(b2 - b0);
+            const hi1 = Math.fround(b1 - b3);
+
+            this._postTwiddleBlock(out, m, hi0, hi1, hi2, hi3, hi4, hi5, hi6, hi7);
+            this._postTwiddleBlock(out, n16 - 1 - m, lo0, lo1, lo2, lo3, lo4, lo5, lo6, lo7);
+        }
+    }
+
+    /**
+     * Step 8 of stb_vorbis for block `j`: the B twiddles of the eight vector elements at
+     * N/2 - 8 - 8j, written to their four mirrored output positions each.
+     */
+    private _postTwiddleBlock(
+        out: Float32Array,
+        j: int32,
+        v0: number,
+        v1: number,
+        v2: number,
+        v3: number,
+        v4: number,
+        v5: number,
+        v6: number,
+        v7: number
     ): void {
-        const a = this._a;
-        const A0 = a[ai];
-        const A1 = a[ai + 1];
-        const A2 = a[ai + aOff];
-        const A3 = a[ai + aOff + 1];
-        const A4 = a[ai + aOff * 2];
-        const A5 = a[ai + aOff * 2 + 1];
-        const A6 = a[ai + aOff * 3];
-        const A7 = a[ai + aOff * 3 + 1];
+        const b = this._b;
+        const n: int32 = this._n;
+        const n2: int32 = this._n2;
+        const bi: int32 = n2 - 8 - (j << 3);
+        const d0: int32 = j << 2;
+        const d1: int32 = n2 - 4 - d0;
+        const d2: int32 = n2 + d0;
+        const d3: int32 = n - 4 - d0;
 
-        let ee0: int32 = iOff;
-        let ee2: int32 = ee0 + kOff;
+        let p3 = v6 * b[bi + 7] - v7 * b[bi + 6];
+        let p2 = -v6 * b[bi + 6] - v7 * b[bi + 7];
+        out[d0] = p3;
+        out[d1 + 3] = -p3;
+        out[d2] = p2;
+        out[d3 + 3] = p2;
 
-        for (let i = n; i > 0; --i) {
-            let k00: number, k11: number;
+        let p1 = v4 * b[bi + 5] - v5 * b[bi + 4];
+        let p0 = -v4 * b[bi + 4] - v5 * b[bi + 5];
+        out[d0 + 1] = p1;
+        out[d1 + 2] = -p1;
+        out[d2 + 1] = p0;
+        out[d3 + 2] = p0;
 
-            k00 = e[ee0] - e[ee2];
-            k11 = e[ee0 - 1] - e[ee2 - 1];
-            e[ee0] += e[ee2];
-            e[ee0 - 1] += e[ee2 - 1];
-            e[ee2] = k00 * A0 - k11 * A1;
-            e[ee2 - 1] = k11 * A0 + k00 * A1;
+        p3 = v2 * b[bi + 3] - v3 * b[bi + 2];
+        p2 = -v2 * b[bi + 2] - v3 * b[bi + 3];
+        out[d0 + 2] = p3;
+        out[d1 + 1] = -p3;
+        out[d2 + 2] = p2;
+        out[d3 + 1] = p2;
 
-            k00 = e[ee0 - 2] - e[ee2 - 2];
-            k11 = e[ee0 - 3] - e[ee2 - 3];
-            e[ee0 - 2] += e[ee2 - 2];
-            e[ee0 - 3] += e[ee2 - 3];
-            e[ee2 - 2] = k00 * A2 - k11 * A3;
-            e[ee2 - 3] = k11 * A2 + k00 * A3;
-
-            k00 = e[ee0 - 4] - e[ee2 - 4];
-            k11 = e[ee0 - 5] - e[ee2 - 5];
-            e[ee0 - 4] += e[ee2 - 4];
-            e[ee0 - 5] += e[ee2 - 5];
-            e[ee2 - 4] = k00 * A4 - k11 * A5;
-            e[ee2 - 5] = k11 * A4 + k00 * A5;
-
-            k00 = e[ee0 - 6] - e[ee2 - 6];
-            k11 = e[ee0 - 7] - e[ee2 - 7];
-            e[ee0 - 6] += e[ee2 - 6];
-            e[ee0 - 7] += e[ee2 - 7];
-            e[ee2 - 6] = k00 * A6 - k11 * A7;
-            e[ee2 - 7] = k11 * A6 + k00 * A7;
-
-            ee0 -= k0;
-            ee2 -= k0;
-        }
+        p1 = v0 * b[bi + 1] - v1 * b[bi];
+        p0 = -v0 * b[bi] - v1 * b[bi + 1];
+        out[d0 + 3] = p1;
+        out[d1] = -p1;
+        out[d2 + 3] = p0;
+        out[d3] = p0;
     }
 
     private _step3InnerSLoopLd654(n: int32, e: Float32Array, iOff: int32, baseN: int32): void {

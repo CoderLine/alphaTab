@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- A package without an assembly: buildTransitive/AlphaTab.SoundFont.targets embeds soundfont/default.sf3
+         into the consuming app. The UI packages depend on it; the target framework only satisfies the SDK. -->
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <PackageId>AlphaTab.SoundFont</PackageId>
+        <Description>The default SoundFont of the alphaTab controls (AlphaTab.Windows, AlphaTab.Avalonia, AlphaTab.Maui): embeds the General MIDI subset of GeneralUser GS into the app that references it.</Description>
+        <PackageTags>$(PackageTags);soundfont;sf3</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageLicenseExpression></PackageLicenseExpression>
+        <PackageLicenseFile>soundfont/default-LICENSE.txt</PackageLicenseFile>
+        <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <IncludeSymbols>false</IncludeSymbols>
+        <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+        <NoWarn>$(NoWarn);NU5128</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="README.md" Pack="true" PackagePath="\" />
+        <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+        <None Include="buildTransitive\AlphaTab.SoundFont.targets" Pack="true" PackagePath="buildTransitive\" />
+        <None Include="..\..\..\alphatab\font\generaluser\default.sf3" Pack="true" PackagePath="soundfont\default.sf3" />
+        <None Include="..\..\..\alphatab\font\generaluser\default-LICENSE.txt" Pack="true" PackagePath="soundfont\default-LICENSE.txt" />
+        <None Include="..\..\..\alphatab\font\generaluser\default-README.md" Pack="true" PackagePath="soundfont\default-README.md" />
+    </ItemGroup>
+
+</Project>
