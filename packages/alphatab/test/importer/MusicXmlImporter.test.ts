@@ -16,6 +16,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
+import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 import type { Note } from '@coderline/alphatab/model/Note';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
@@ -372,6 +373,8 @@ describe('MusicXmlImporterTests', () => {
         // <midi-instrument><midi-unpitched> -> IS a genuine percussion sound.
         expect(notes[1].isPercussion).toBe(true);
         expect(notes[1].percussionArticulation).toBeGreaterThanOrEqual(0);
+        // the <instrument-name> of the score-instrument
+        expect(PercussionMapper.getArticulation(notes[1])!.name).toBe('Snare Drum');
     });
 
     it('accidental-spelling', async () => {

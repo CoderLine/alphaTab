@@ -4941,6 +4941,7 @@ public class alphaTab/model/InstrumentArticulation {
 	public synthetic fun <init> (Ljava/lang/String;DDLalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/MusicFontSymbol;LalphaTab/model/TechniqueSymbolPlacement;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getElementType ()Ljava/lang/String;
 	public final fun getId ()D
+	public final fun getName ()Ljava/lang/String;
 	public final fun getNoteHeadDefault ()LalphaTab/model/MusicFontSymbol;
 	public final fun getNoteHeadHalf ()LalphaTab/model/MusicFontSymbol;
 	public final fun getNoteHeadWhole ()LalphaTab/model/MusicFontSymbol;
@@ -4952,6 +4953,7 @@ public class alphaTab/model/InstrumentArticulation {
 	public final fun getUniqueId ()Ljava/lang/String;
 	public final fun setElementType (Ljava/lang/String;)V
 	public final fun setId (D)V
+	public final fun setName (Ljava/lang/String;)V
 	public final fun setNoteHeadDefault (LalphaTab/model/MusicFontSymbol;)V
 	public final fun setNoteHeadHalf (LalphaTab/model/MusicFontSymbol;)V
 	public final fun setNoteHeadWhole (LalphaTab/model/MusicFontSymbol;)V
@@ -5781,6 +5783,22 @@ public final class alphaTab/model/Ottavia$Companion : alphaTab/core/IAlphaTabEnu
 	public synthetic fun fromValue (D)Ljava/lang/Object;
 	public fun getValues ()[LalphaTab/model/Ottavia;
 	public synthetic fun getValues ()[Ljava/lang/Object;
+}
+
+public final class alphaTab/model/PercussionMapper {
+	public static final field Companion LalphaTab/model/PercussionMapper$Companion;
+	public fun <init> ()V
+	public static final fun getArticulation (LalphaTab/model/Note;)LalphaTab/model/InstrumentArticulation;
+	public static final fun getArticulationById (D)LalphaTab/model/InstrumentArticulation;
+	public static final fun getInstrumentArticulations ()LalphaTab/collections/Map;
+	public static final fun setInstrumentArticulations (LalphaTab/collections/Map;)V
+}
+
+public final class alphaTab/model/PercussionMapper$Companion {
+	public final fun getArticulation (LalphaTab/model/Note;)LalphaTab/model/InstrumentArticulation;
+	public final fun getArticulationById (D)LalphaTab/model/InstrumentArticulation;
+	public final fun getInstrumentArticulations ()LalphaTab/collections/Map;
+	public final fun setInstrumentArticulations (LalphaTab/collections/Map;)V
 }
 
 public final class alphaTab/model/PickStroke : java/lang/Enum, alphaTab/core/IAlphaTabEnum {

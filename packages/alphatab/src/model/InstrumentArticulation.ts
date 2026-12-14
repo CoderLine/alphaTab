@@ -85,6 +85,20 @@ export class InstrumentArticulation {
      */
     public outputMidiNumber: number;
 
+    /**
+     * Gets or sets the display name of this articulation, like "Snare (side stick)".
+     * @remarks
+     * Importers keep the name the file gives: the articulation name of Guitar Pro files and the instrument
+     * name of unpitched MusicXML instruments. The articulations of the default drum kit
+     * ({@link PercussionMapper.instrumentArticulations}) carry the names Guitar Pro shows for them. Empty when
+     * the source has no name.
+     *
+     * Several articulations can share a name, like the two kick drums of the default kit. alphaTex identifies
+     * articulations by its own identifiers, which number repeated names.
+     * @since 1.10.0
+     */
+    public name: string = '';
+
     public constructor(
         elementType: string = '',
         staffLine: number = 0,
@@ -114,6 +128,7 @@ export class InstrumentArticulation {
     public static create(
         id: number = 0,
         elementType: string = '',
+        name: string = '',
         staffLine: number = 0,
         outputMidiNumber: number = 0,
         noteHeadDefault: MusicFontSymbol = MusicFontSymbol.None,
@@ -122,7 +137,7 @@ export class InstrumentArticulation {
         techniqueSymbol: MusicFontSymbol = MusicFontSymbol.None,
         techniqueSymbolPlacement: TechniqueSymbolPlacement = TechniqueSymbolPlacement.Inside
     ) {
-        return new InstrumentArticulation(
+        const articulation = new InstrumentArticulation(
             elementType,
             staffLine,
             outputMidiNumber,
@@ -133,6 +148,8 @@ export class InstrumentArticulation {
             techniqueSymbolPlacement,
             id
         );
+        articulation.name = name;
+        return articulation;
     }
 
     public getSymbol(duration: Duration): MusicFontSymbol {

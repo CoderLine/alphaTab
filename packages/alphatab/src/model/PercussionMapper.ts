@@ -3,19 +3,33 @@ import { InstrumentArticulation, TechniqueSymbolPlacement } from '@coderline/alp
 import type { Note } from '@coderline/alphatab/model/Note';
 
 /**
- * @internal
+ * The default drum kit of alphaTab: the percussion articulations of the Guitar Pro drum kit.
+ * @remarks
+ * Notes on percussion tracks reference an articulation by {@link Note.percussionArticulation}: an index into
+ * the {@link Track.percussionArticulations} of their track or, beyond the articulations of the track, the
+ * {@link InstrumentArticulation.id} of an articulation of this kit. {@link getArticulation} resolves both.
+ * @public
+ * @since 1.10.0
  */
 export class PercussionMapper {
     // To update the following generated code, use the GpExporterTest.percussion-articulations unit test
     // which will generate the new code to copy for here.
     // We could also use an NPM script for that but for now this is enough.
 
+    /**
+     * The articulations of the default drum kit by their {@link InstrumentArticulation.uniqueId}, in the order
+     * of the Guitar Pro drum kit.
+     * @remarks
+     * The map and its articulations are shared by all scores, treat them as read-only.
+     * @since 1.10.0
+     */
     // BEGIN generated articulations
-    public static instrumentArticulations: Map<string, InstrumentArticulation> = new Map(
+    public static readonly instrumentArticulations: Map<string, InstrumentArticulation> = new Map(
         [
             InstrumentArticulation.create(
                 38,
                 'Snare',
+                'Snare (hit)',
                 3,
                 38,
                 MusicFontSymbol.NoteheadBlack,
@@ -25,6 +39,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 37,
                 'Snare',
+                'Snare (side stick)',
                 3,
                 37,
                 MusicFontSymbol.NoteheadXBlack,
@@ -34,6 +49,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 91,
                 'Snare',
+                'Snare (rim shot)',
                 3,
                 38,
                 MusicFontSymbol.NoteheadDiamondWhite,
@@ -43,6 +59,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 42,
                 'Charley',
+                'Hi-Hat (closed)',
                 -1,
                 42,
                 MusicFontSymbol.NoteheadXBlack,
@@ -52,6 +69,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 92,
                 'Charley',
+                'Hi-Hat (half)',
                 -1,
                 46,
                 MusicFontSymbol.NoteheadCircleSlash,
@@ -61,6 +79,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 46,
                 'Charley',
+                'Hi-Hat (open)',
                 -1,
                 46,
                 MusicFontSymbol.NoteheadCircleX,
@@ -70,6 +89,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 44,
                 'Charley',
+                'Pedal Hi-Hat (hit)',
                 9,
                 44,
                 MusicFontSymbol.NoteheadXBlack,
@@ -79,6 +99,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 35,
                 'Acoustic Kick Drum',
+                'Kick (hit)',
                 8,
                 35,
                 MusicFontSymbol.NoteheadBlack,
@@ -88,6 +109,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 36,
                 'Kick Drum',
+                'Kick (hit)',
                 7,
                 36,
                 MusicFontSymbol.NoteheadBlack,
@@ -97,6 +119,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 50,
                 'Tom Very High',
+                'High Floor Tom (hit)',
                 1,
                 50,
                 MusicFontSymbol.NoteheadBlack,
@@ -106,6 +129,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 48,
                 'Tom High',
+                'High Tom (hit)',
                 2,
                 48,
                 MusicFontSymbol.NoteheadBlack,
@@ -115,6 +139,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 47,
                 'Tom Medium',
+                'Mid Tom (hit)',
                 4,
                 47,
                 MusicFontSymbol.NoteheadBlack,
@@ -124,6 +149,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 45,
                 'Tom Low',
+                'Low Tom (hit)',
                 5,
                 45,
                 MusicFontSymbol.NoteheadBlack,
@@ -133,6 +159,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 43,
                 'Tom Very Low',
+                'Very Low Tom (hit)',
                 6,
                 43,
                 MusicFontSymbol.NoteheadBlack,
@@ -142,6 +169,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 93,
                 'Ride',
+                'Ride (edge)',
                 0,
                 51,
                 MusicFontSymbol.NoteheadXBlack,
@@ -153,6 +181,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 51,
                 'Ride',
+                'Ride (middle)',
                 0,
                 51,
                 MusicFontSymbol.NoteheadXBlack,
@@ -162,6 +191,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 53,
                 'Ride',
+                'Ride (bell)',
                 0,
                 53,
                 MusicFontSymbol.NoteheadDiamondWhite,
@@ -171,6 +201,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 94,
                 'Ride',
+                'Ride (choke)',
                 0,
                 51,
                 MusicFontSymbol.NoteheadXBlack,
@@ -182,6 +213,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 55,
                 'Splash',
+                'Splash (hit)',
                 -2,
                 55,
                 MusicFontSymbol.NoteheadXBlack,
@@ -191,6 +223,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 95,
                 'Splash',
+                'Splash (choke)',
                 -2,
                 55,
                 MusicFontSymbol.NoteheadXBlack,
@@ -202,6 +235,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 52,
                 'China',
+                'China (hit)',
                 -3,
                 52,
                 MusicFontSymbol.NoteheadHeavyXHat,
@@ -211,6 +245,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 96,
                 'China',
+                'China (choke)',
                 -3,
                 52,
                 MusicFontSymbol.NoteheadHeavyXHat,
@@ -220,6 +255,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 49,
                 'Crash High',
+                'Crash high (hit)',
                 -2,
                 49,
                 MusicFontSymbol.NoteheadHeavyX,
@@ -229,6 +265,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 97,
                 'Crash High',
+                'Crash high (choke)',
                 -2,
                 49,
                 MusicFontSymbol.NoteheadHeavyX,
@@ -240,6 +277,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 57,
                 'Crash Medium',
+                'Crash medium (hit)',
                 -1,
                 57,
                 MusicFontSymbol.NoteheadHeavyX,
@@ -249,6 +287,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 98,
                 'Crash Medium',
+                'Crash medium (choke)',
                 -1,
                 57,
                 MusicFontSymbol.NoteheadHeavyX,
@@ -260,6 +299,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 99,
                 'Cowbell Low',
+                'Cowbell low (hit)',
                 1,
                 56,
                 MusicFontSymbol.NoteheadTriangleUpBlack,
@@ -269,6 +309,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 100,
                 'Cowbell Low',
+                'Cowbell low (tip)',
                 1,
                 56,
                 MusicFontSymbol.NoteheadXBlack,
@@ -278,6 +319,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 56,
                 'Cowbell Medium',
+                'Cowbell medium (hit)',
                 0,
                 56,
                 MusicFontSymbol.NoteheadTriangleUpBlack,
@@ -287,6 +329,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 101,
                 'Cowbell Medium',
+                'Cowbell medium (tip)',
                 0,
                 56,
                 MusicFontSymbol.NoteheadXBlack,
@@ -296,6 +339,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 102,
                 'Cowbell High',
+                'Cowbell high (hit)',
                 -1,
                 56,
                 MusicFontSymbol.NoteheadTriangleUpBlack,
@@ -305,6 +349,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 103,
                 'Cowbell High',
+                'Cowbell high (tip)',
                 -1,
                 56,
                 MusicFontSymbol.NoteheadXBlack,
@@ -314,6 +359,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 77,
                 'Woodblock Low',
+                'Woodblock low (hit)',
                 -9,
                 77,
                 MusicFontSymbol.NoteheadTriangleUpBlack,
@@ -323,6 +369,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 76,
                 'Woodblock High',
+                'Woodblock high (hit)',
                 -10,
                 76,
                 MusicFontSymbol.NoteheadTriangleUpBlack,
@@ -332,6 +379,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 60,
                 'Bongo High',
+                'Bongo High (hit)',
                 -4,
                 60,
                 MusicFontSymbol.NoteheadBlack,
@@ -341,6 +389,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 104,
                 'Bongo High',
+                'Bongo High (mute)',
                 -5,
                 60,
                 MusicFontSymbol.NoteheadBlack,
@@ -352,6 +401,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 105,
                 'Bongo High',
+                'Bongo High (slap)',
                 -6,
                 60,
                 MusicFontSymbol.NoteheadXBlack,
@@ -361,6 +411,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 61,
                 'Bongo Low',
+                'Bongo Low (hit)',
                 -7,
                 61,
                 MusicFontSymbol.NoteheadBlack,
@@ -370,6 +421,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 106,
                 'Bongo Low',
+                'Bongo Low (mute)',
                 -8,
                 61,
                 MusicFontSymbol.NoteheadBlack,
@@ -381,6 +433,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 107,
                 'Bongo Low',
+                'Bongo Low (slap)',
                 -16,
                 61,
                 MusicFontSymbol.NoteheadXBlack,
@@ -390,6 +443,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 66,
                 'Timbale Low',
+                'Timbale low (hit)',
                 10,
                 66,
                 MusicFontSymbol.NoteheadBlack,
@@ -399,6 +453,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 65,
                 'Timbale High',
+                'Timbale high (hit)',
                 9,
                 65,
                 MusicFontSymbol.NoteheadBlack,
@@ -408,6 +463,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 68,
                 'Agogo Low',
+                'Agogo low (hit)',
                 12,
                 68,
                 MusicFontSymbol.NoteheadBlack,
@@ -417,6 +473,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 67,
                 'Agogo High',
+                'Agogo high (hit)',
                 11,
                 67,
                 MusicFontSymbol.NoteheadBlack,
@@ -426,6 +483,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 64,
                 'Conga Low',
+                'Conga low (hit)',
                 17,
                 64,
                 MusicFontSymbol.NoteheadBlack,
@@ -435,6 +493,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 108,
                 'Conga Low',
+                'Conga low (slap)',
                 16,
                 64,
                 MusicFontSymbol.NoteheadXBlack,
@@ -444,6 +503,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 109,
                 'Conga Low',
+                'Conga low (mute)',
                 15,
                 64,
                 MusicFontSymbol.NoteheadBlack,
@@ -455,6 +515,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 63,
                 'Conga High',
+                'Conga high (hit)',
                 14,
                 63,
                 MusicFontSymbol.NoteheadBlack,
@@ -464,6 +525,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 110,
                 'Conga High',
+                'Conga high (slap)',
                 13,
                 63,
                 MusicFontSymbol.NoteheadXBlack,
@@ -473,6 +535,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 62,
                 'Conga High',
+                'Conga high (mute)',
                 19,
                 62,
                 MusicFontSymbol.NoteheadBlack,
@@ -484,6 +547,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 72,
                 'Whistle Low',
+                'Whistle low (hit)',
                 -11,
                 72,
                 MusicFontSymbol.NoteheadBlack,
@@ -493,6 +557,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 71,
                 'Whistle High',
+                'Whistle high (hit)',
                 -17,
                 71,
                 MusicFontSymbol.NoteheadBlack,
@@ -502,6 +567,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 73,
                 'Guiro',
+                'Guiro (hit)',
                 38,
                 73,
                 MusicFontSymbol.NoteheadBlack,
@@ -511,6 +577,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 74,
                 'Guiro',
+                'Guiro (scrap-return)',
                 37,
                 74,
                 MusicFontSymbol.NoteheadBlack,
@@ -520,6 +587,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 86,
                 'Surdo',
+                'Surdo (hit)',
                 36,
                 86,
                 MusicFontSymbol.NoteheadBlack,
@@ -529,6 +597,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 87,
                 'Surdo',
+                'Surdo (mute)',
                 35,
                 87,
                 MusicFontSymbol.NoteheadXBlack,
@@ -540,6 +609,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 54,
                 'Tambourine',
+                'Tambourine (hit)',
                 3,
                 54,
                 MusicFontSymbol.NoteheadTriangleUpBlack,
@@ -549,6 +619,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 111,
                 'Tambourine',
+                'Tambourine (return)',
                 2,
                 54,
                 MusicFontSymbol.NoteheadTriangleUpBlack,
@@ -560,6 +631,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 112,
                 'Tambourine',
+                'Tambourine (roll)',
                 1,
                 54,
                 MusicFontSymbol.NoteheadTriangleUpBlack,
@@ -571,6 +643,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 113,
                 'Tambourine',
+                'Tambourine (hand)',
                 -7,
                 54,
                 MusicFontSymbol.NoteheadXBlack,
@@ -580,6 +653,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 79,
                 'Cuica',
+                'Cuica (open)',
                 30,
                 79,
                 MusicFontSymbol.NoteheadBlack,
@@ -589,6 +663,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 78,
                 'Cuica',
+                'Cuica (mute)',
                 29,
                 78,
                 MusicFontSymbol.NoteheadXBlack,
@@ -598,6 +673,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 58,
                 'Vibraslap',
+                'Vibraslap (hit)',
                 28,
                 58,
                 MusicFontSymbol.NoteheadBlack,
@@ -607,6 +683,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 81,
                 'Triangle',
+                'Triangle (hit)',
                 27,
                 81,
                 MusicFontSymbol.NoteheadBlack,
@@ -616,6 +693,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 80,
                 'Triangle',
+                'Triangle (mute)',
                 26,
                 80,
                 MusicFontSymbol.NoteheadXBlack,
@@ -627,6 +705,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 114,
                 'Grancassa',
+                'Grancassa (hit)',
                 25,
                 43,
                 MusicFontSymbol.NoteheadBlack,
@@ -636,6 +715,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 115,
                 'Piatti',
+                'Piatti (hit)',
                 18,
                 49,
                 MusicFontSymbol.NoteheadBlack,
@@ -645,6 +725,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 116,
                 'Piatti',
+                'Piatti (hand)',
                 24,
                 49,
                 MusicFontSymbol.NoteheadXBlack,
@@ -654,6 +735,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 69,
                 'Cabasa',
+                'Cabasa (hit)',
                 23,
                 69,
                 MusicFontSymbol.NoteheadBlack,
@@ -663,6 +745,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 117,
                 'Cabasa',
+                'Cabasa (return)',
                 22,
                 69,
                 MusicFontSymbol.NoteheadBlack,
@@ -674,6 +757,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 85,
                 'Castanets',
+                'Castanets (hit)',
                 21,
                 85,
                 MusicFontSymbol.NoteheadBlack,
@@ -683,6 +767,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 75,
                 'Claves',
+                'Claves (hit)',
                 20,
                 75,
                 MusicFontSymbol.NoteheadBlack,
@@ -692,6 +777,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 70,
                 'Left Maraca',
+                'Left Maraca (hit)',
                 -12,
                 70,
                 MusicFontSymbol.NoteheadBlack,
@@ -701,6 +787,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 118,
                 'Left Maraca',
+                'Left Maraca (return)',
                 -13,
                 70,
                 MusicFontSymbol.NoteheadBlack,
@@ -712,6 +799,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 119,
                 'Right Maraca',
+                'Right Maraca (hit)',
                 -14,
                 70,
                 MusicFontSymbol.NoteheadBlack,
@@ -721,6 +809,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 120,
                 'Right Maraca',
+                'Right Maraca (return)',
                 -15,
                 70,
                 MusicFontSymbol.NoteheadBlack,
@@ -732,6 +821,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 82,
                 'Shaker',
+                'Shaker (hit)',
                 -23,
                 82,
                 MusicFontSymbol.NoteheadBlack,
@@ -741,6 +831,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 122,
                 'Shaker',
+                'Shaker (return)',
                 -24,
                 82,
                 MusicFontSymbol.NoteheadBlack,
@@ -752,6 +843,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 84,
                 'Bell Tree',
+                'Bell Tree (hit)',
                 -18,
                 53,
                 MusicFontSymbol.NoteheadBlack,
@@ -761,6 +853,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 123,
                 'Bell Tree',
+                'Bell Tree (return)',
                 -19,
                 53,
                 MusicFontSymbol.NoteheadBlack,
@@ -772,6 +865,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 83,
                 'Jingle Bell',
+                'Jingle Bell (hit)',
                 -20,
                 53,
                 MusicFontSymbol.NoteheadBlack,
@@ -781,6 +875,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 83,
                 'Tinkle Bell',
+                'Tinkle Bell (hit)',
                 -20,
                 53,
                 MusicFontSymbol.NoteheadBlack,
@@ -790,6 +885,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 124,
                 'Golpe',
+                'Golpe (thumb)',
                 -21,
                 62,
                 MusicFontSymbol.NoteheadNull,
@@ -801,6 +897,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 125,
                 'Golpe',
+                'Golpe (finger)',
                 -22,
                 62,
                 MusicFontSymbol.NoteheadNull,
@@ -812,6 +909,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 39,
                 'Hand Clap',
+                'Hand Clap (hit)',
                 3,
                 39,
                 MusicFontSymbol.NoteheadBlack,
@@ -821,6 +919,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 40,
                 'Electric Snare',
+                'Electric Snare (hit)',
                 3,
                 40,
                 MusicFontSymbol.NoteheadBlack,
@@ -830,6 +929,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 31,
                 'Sticks',
+                'Snare (side stick)',
                 3,
                 40,
                 MusicFontSymbol.NoteheadSlashedBlack2,
@@ -839,6 +939,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 41,
                 'Very Low Floor Tom',
+                'Low Floor Tom (hit)',
                 5,
                 41,
                 MusicFontSymbol.NoteheadBlack,
@@ -848,6 +949,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 59,
                 'Ride Cymbal 2',
+                'Ride (edge)',
                 2,
                 59,
                 MusicFontSymbol.NoteheadXBlack,
@@ -859,6 +961,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 126,
                 'Ride Cymbal 2',
+                'Ride (middle)',
                 2,
                 59,
                 MusicFontSymbol.NoteheadXBlack,
@@ -868,6 +971,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 127,
                 'Ride Cymbal 2',
+                'Ride (bell)',
                 2,
                 59,
                 MusicFontSymbol.NoteheadDiamondWhite,
@@ -877,6 +981,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 29,
                 'Ride Cymbal 2',
+                'Ride (choke)',
                 2,
                 59,
                 MusicFontSymbol.NoteheadXBlack,
@@ -888,6 +993,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 30,
                 'Reverse Cymbal',
+                'Reverse Cymbal (hit)',
                 -3,
                 49,
                 MusicFontSymbol.NoteheadXBlack,
@@ -897,6 +1003,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 33,
                 'Metronome',
+                'Metronome (hit)',
                 3,
                 37,
                 MusicFontSymbol.NoteheadXBlack,
@@ -906,6 +1013,7 @@ export class PercussionMapper {
             InstrumentArticulation.create(
                 34,
                 'Metronome',
+                'Metronome (bell)',
                 3,
                 38,
                 MusicFontSymbol.NoteheadBlack,
@@ -1037,6 +1145,9 @@ export class PercussionMapper {
         [52, 96, 52] // [16] => China (hit, choke, unused)
     ];
 
+    /**
+     * @internal
+     */
     public static articulationFromElementVariation(element: number, variation: number): number {
         if (element < PercussionMapper._gp6ElementAndVariationToArticulation.length) {
             if (variation >= PercussionMapper._gp6ElementAndVariationToArticulation.length) {
@@ -1048,6 +1159,10 @@ export class PercussionMapper {
         return 38;
     }
 
+    /**
+     * The alphaTex identifier of the articulation of the given note.
+     * @internal
+     */
     public static getArticulationName(n: Note): string {
         const articulation = PercussionMapper.getArticulation(n);
 
@@ -1072,6 +1187,13 @@ export class PercussionMapper {
         return 'Snare (hit)';
     }
 
+    /**
+     * Gets the articulation a percussion note is played and shown with.
+     * @param n The note.
+     * @returns The articulation from the track of the note or from the default drum kit, or null if the note
+     * references no articulation.
+     * @since 1.10.0
+     */
     public static getArticulation(n: Note): InstrumentArticulation | null {
         const articulationIndex = n.percussionArticulation;
         if (articulationIndex < 0) {
@@ -1101,16 +1223,28 @@ export class PercussionMapper {
         return lookup;
     }
 
+    /**
+     * @internal
+     */
     public static instrumentArticulationIds(): Iterable<number> {
         const lookup = PercussionMapper._initArticulationsById();
         return lookup.keys();
     }
 
+    /**
+     * Gets the articulation of the default drum kit with the given {@link InstrumentArticulation.id}.
+     * @param id The id of the articulation.
+     * @returns The articulation, or null if the default drum kit has none with this id.
+     * @since 1.10.0
+     */
     public static getArticulationById(id: number): InstrumentArticulation | null {
         const lookup = PercussionMapper._initArticulationsById();
         return lookup.has(id) ? lookup.get(id)! : null;
     }
 
+    /**
+     * @internal
+     */
     public static getElementAndVariation(n: Note): number[] {
         const articulation = PercussionMapper.getArticulation(n);
         if (!articulation) {
@@ -1131,6 +1265,10 @@ export class PercussionMapper {
         return [-1, -1];
     }
 
+    /**
+     * The alphaTex identifiers of the articulations, mapped to their {@link InstrumentArticulation.uniqueId}.
+     * @internal
+     */
     public static readonly instrumentArticulationNames = PercussionMapper._mergeNames([
         new Map<string, string>([
             // these are historical values we supported in the past, but were
@@ -1165,6 +1303,9 @@ export class PercussionMapper {
     }
 
     private static _articulationsByOutputNumber: Map<number, InstrumentArticulation> | undefined;
+    /**
+     * @internal
+     */
     public static tryMatchKnownArticulation(articulation: InstrumentArticulation): number {
         let articulationsByOutputNumber = PercussionMapper._articulationsByOutputNumber;
         if (!articulationsByOutputNumber) {
@@ -1184,6 +1325,9 @@ export class PercussionMapper {
     }
 
     private static _instrumentArticulationsByUniqueId: Map<string, InstrumentArticulation> | undefined;
+    /**
+     * @internal
+     */
     public static getInstrumentArticulationByUniqueId(uniqueId: string): InstrumentArticulation | undefined {
         let lookup = PercussionMapper._instrumentArticulationsByUniqueId;
         if (!lookup) {

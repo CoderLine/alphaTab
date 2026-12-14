@@ -184,6 +184,11 @@ The new [`Note.staccato`](/docs/reference/types/model/note/#staccato) holds a [`
 :4 5.3 5.3{st} 5.3{sti} 5.3{sti ac}
 `}</AlphaTab>
 
+#### model: names of drum sounds and the default drum kit
+https://github.com/CoderLine/alphaTab/issues/3126
+
+Drum articulations carry the display name of their sound in [`InstrumentArticulation.name`](/docs/reference/types/model/instrumentarticulation#name), like `Snare (side stick)`. alphaTab keeps the names of Guitar Pro files and writes them back on export, reads the instrument names of unpitched MusicXML instruments, and names the articulations of its default drum kit like Guitar Pro. The default kit is public: [`PercussionMapper.instrumentArticulations`](/docs/reference/types/model/percussionmapper) lists its articulations, `PercussionMapper.getArticulationById` finds one by its id and `PercussionMapper.getArticulation` resolves the articulation of a drum note. Details: [Names of the drum sounds](/docs/features/render/drum-tabs#articulation-names).
+
 ### Rendering
 
 #### render: SVG measures text with real text engines

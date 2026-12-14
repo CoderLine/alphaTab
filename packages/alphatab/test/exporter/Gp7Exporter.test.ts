@@ -705,7 +705,7 @@ describe('Gp7ExporterTest', () => {
         const instrumentSet = readFullInstrumentSet(xml);
 
         let instrumentArticulationsLookup =
-            'public static instrumentArticulations: Map<string, InstrumentArticulation> = new Map(\n';
+            'public static readonly instrumentArticulations: Map<string, InstrumentArticulation> = new Map(\n';
         instrumentArticulationsLookup += '  [\n';
 
         let instrumentArticulationNames = 'private static _instrumentArticulationNames = new Map<string, string>([\n';
@@ -717,6 +717,7 @@ describe('Gp7ExporterTest', () => {
                 instrumentArticulationsLookup += `    InstrumentArticulation.create(`;
                 instrumentArticulationsLookup += `${a.inputMidiNumbers[0]}, `;
                 instrumentArticulationsLookup += `${JSON.stringify(element.name)}, `;
+                instrumentArticulationsLookup += `${JSON.stringify(a.name)}, `;
                 instrumentArticulationsLookup += `${a.staffLine}, `;
                 instrumentArticulationsLookup += `${a.outputMidiNumber}, `;
                 instrumentArticulationsLookup += `MusicFontSymbol.${MusicFontSymbol[a.noteHeads[0]]}, `;
@@ -1003,6 +1004,22 @@ describe('Gp7ExporterTest', () => {
         expect(actualInstrumentSet.elements.length).toBe(expectedInstrumentSet.elements.length);
 
         // await TestPlatform.saveFile('test-data/exporter/articulations.exported.gp', exported);
+    });
+
+    it('articulation-names-roundtrip', async () => {
+        const loaded = ScoreLoader.loadScoreFromBytes(
+            await TestPlatform.loadFile('test-data/exporter/articulations.gp')
+        );
+        const expected = loaded.tracks[0].percussionArticulations;
+        expect(expected.length).toBeGreaterThan(90);
+        // the names Guitar Pro shows, without the numbering of the alphaTex identifiers
+        expect(expected[0].name).toBe('Snare (hit)');
+        expect(expected.filter(a => a.name === 'Kick (hit)').length).toBe(2);
+        // a name the default kit does not know is exported as it is
+        expected[1].name = 'Snare (custom)';
+
+        const actual = ScoreLoader.loadScoreFromBytes(exportGp7(loaded)).tracks[0].percussionArticulations;
+        expect(actual.map(a => a.name).join('|')).toBe(expected.map(a => a.name).join('|'));
     });
 
     function readTuningFlags(exported: Uint8Array): boolean[] {

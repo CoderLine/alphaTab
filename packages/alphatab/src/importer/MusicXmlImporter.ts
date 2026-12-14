@@ -202,6 +202,7 @@ class TrackInfo {
     private static _defaultNoteArticulation: InstrumentArticulation = InstrumentArticulation.create(
         0,
         'Default',
+        '',
         0,
         0,
         MusicFontSymbol.NoteheadBlack,
@@ -246,6 +247,7 @@ class TrackInfo {
         const newArticulation = InstrumentArticulation.create(
             articulation.id,
             articulation.elementType,
+            articulation.name,
             staffLine,
             articulation.outputMidiNumber,
             articulation.noteHeadDefault,
@@ -1177,6 +1179,7 @@ export class MusicXmlImporter extends ScoreImporter {
 
     private _parseScoreInstrument(element: XmlNode, trackInfo: TrackInfo) {
         const articulation = new InstrumentArticulationWithPlaybackInfo();
+        articulation.name = element.findChildElement('instrument-name')?.innerText ?? '';
         if (!trackInfo.firstArticulation) {
             trackInfo.firstArticulation = articulation;
         }

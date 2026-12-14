@@ -584,7 +584,7 @@ export class GpifSoundMapper {
         for (const articulation of articulations) {
             // main info from own articulation
             const gpifArticulation = new GpifInstrumentArticulation(
-                articulation.elementType,
+                articulation.name.length > 0 ? articulation.name : articulation.elementType,
                 articulation.staffLine,
                 [articulation.noteHeadDefault, articulation.noteHeadHalf, articulation.noteHeadWhole],
                 articulation.techniqueSymbol,
@@ -599,7 +599,9 @@ export class GpifSoundMapper {
             if (GpifSoundMapper._articulationsById!.has(gpId)) {
                 const knownArticulation = GpifSoundMapper._articulationsById!.get(gpId)!;
                 gpifArticulation.inputMidiNumbers = knownArticulation.inputMidiNumbers;
-                gpifArticulation.name = knownArticulation.name;
+                if (articulation.name.length === 0) {
+                    gpifArticulation.name = knownArticulation.name;
+                }
                 gpifArticulation.outputRSESound = knownArticulation.outputRSESound;
             }
 
