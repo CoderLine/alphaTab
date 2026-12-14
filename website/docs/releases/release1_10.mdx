@@ -10,10 +10,19 @@ This release replaces alphaTab's synthesizer with alphaSynth, a new engine writt
 
 ### File Formats
 
-#### export: open the backing track panel in Guitar Pro
+#### export: open the audio track panel in Guitar Pro, settings per exporter
 https://github.com/CoderLine/alphaTab/pull/3024
 
-Set `settings.exporter.guitarProShowBackingTrackPanel` to `true` to open the panel in Guitar Pro for exports with embedded backing audio. The setting defaults to `false`.
+`Gp7Exporter` can make Guitar Pro show its audio track panel when it opens an exported file that has an embedded backing track. alphaTab writes the panel state to `Content/Preferences.json` of the file; it stays hidden by default.
+
+```js
+const exporter = new alphaTab.exporter.Gp7Exporter({ showBackingTrackPanel: true });
+const data = exporter.export(api.score, api.settings);
+```
+
+The option lives in [`Gp7ExporterSettings`](/docs/reference/types/exporter/gp7exportersettings), the settings of the Guitar Pro exporter. Each exporter now takes its own settings in its constructor: `AlphaTexExporter` takes [`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings) with `indent` and `comments`. In JavaScript, pass a plain object with the values to change, on .NET and Kotlin an instance. Details: [Open with the audio track panel](/docs/features/export/export-to-guitar-pro-7#open-with-the-audio-track-panel) and [Formatting knobs](/docs/features/export/export-to-alphatex#formatting-knobs) of the alphaTex export.
+
+Thanks to [@sgabenov](https://github.com/sgabenov) for contributing the audio track panel option, which this feature builds on.
 
 #### playback: per-note audio settings
 https://github.com/CoderLine/alphaTab/pull/3022
@@ -604,6 +613,7 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
   * The score JSON stores the verses on the staff. JSON with lyrics on the beats is still read.
   * `IAlphaTexImporterState.lyrics` is deprecated: `\lyrics` adds its verse directly to the staff. Verses in this map are still set on the first staff of their track.
 * The members of [`IUiFacade`](/docs/reference/types/platform/iuifacade) other than its scroll members are deprecated and stay until alphaTab 2.0, see [Custom UI facades](#custom-ui-facades).
+* [`settings.exporter`](/docs/reference/settings#exporter) and its class `ExporterSettings` are deprecated and stay until alphaTab 2.0. Pass the settings to the exporter constructor instead, see [Formatting knobs](/docs/features/export/export-to-alphatex#formatting-knobs). A value set in the exporter's own settings wins; a `settings.exporter` value still applies where the exporter's own value is at its default.
 * [`container`](/docs/reference/api/container) and [`canvasElement`](/docs/reference/api/canvaselement) of the API object are deprecated (C# `[Obsolete]`, Kotlin `@Deprecated`) and stay until alphaTab 2.0. They keep working; [`uiFacade`](/docs/reference/api/uifacade), through which custom scroll handlers scroll, and [`customCursorHandler`](/docs/reference/api/customcursorhandler) are not deprecated.
 * .NET: `NAudioSynthOutput` is deprecated. It is the `ISynthOutput` that plays an `AlphaSynth` created with its constructor through DirectSound on Windows. Use `AlphaSynth.CreateWithAudioDevice(settings, DirectSoundSynthDevice.Open)` instead, see [NAudio (.NET)](/docs/features/play-sync/naudio-net#without-a-control). The WinForms and WPF controls do not use it; they play through their own DirectSound device, and there is nothing to change if you use them.
 * Web: the SoundFonts `sonivox.sf2` and `sonivox.sf3` in `dist/soundfont/` are deprecated and are removed in 2.0. They load and play as before; loading one by URL logs a warning. Load `default.sf3` from the same folder instead, see [above](#player-generaluser-gs-as-the-default-soundfont).

@@ -62,7 +62,7 @@ for (const track of score.tracks) {
 
 // Round-trip to alphaTex without ever creating an API instance.
 const exporter = new alphaTab.exporter.AlphaTexExporter();
-const tex = exporter.export(score);
+const tex = exporter.exportToString(score);
 ```
 
 No `getAlphaTabContainer()` here — this path never touches a rendering surface. Everything is model-in, model-out.
