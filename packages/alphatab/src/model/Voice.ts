@@ -129,20 +129,28 @@ export class Voice {
         if (!this.bar) {
             return;
         }
-        if (beat.index < this.beats.length - 1) {
-            beat.nextBeat = this.beats[beat.index + 1];
-            beat.nextBeat.previousBeat = beat;
-        } else if (beat.isLastOfVoice && beat.voice.bar.nextBar) {
-            const nextVoice: Voice = this.bar.nextBar!.voices[this.index];
-            if (nextVoice.beats.length > 0) {
-                beat.nextBeat = nextVoice.beats[0];
-                beat.nextBeat.previousBeat = beat;
-            } else {
-                beat.nextBeat!.previousBeat = beat;
-            }
+        const index: number = beat.index;
+        if (index > 0) {
+            beat.previousBeat = this.beats[index - 1];
+        } else {
+            const previousVoice: Voice | null = Voice._sameVoiceIn(this.bar.previousBar, this.index);
+            beat.previousBeat =
+                previousVoice !== null && previousVoice.beats.length > 0
+                    ? previousVoice.beats[previousVoice.beats.length - 1]
+                    : null;
+        }
+        if (index < this.beats.length - 1) {
+            beat.nextBeat = this.beats[index + 1];
+        } else {
+            const nextVoice: Voice | null = Voice._sameVoiceIn(this.bar.nextBar, this.index);
+            beat.nextBeat = nextVoice !== null && nextVoice.beats.length > 0 ? nextVoice.beats[0] : null;
         }
 
         beat.chain(sharedDataBag);
+    }
+
+    private static _sameVoiceIn(bar: Bar | null, voiceIndex: number): Voice | null {
+        return bar !== null && voiceIndex < bar.voices.length ? bar.voices[voiceIndex] : null;
     }
 
     public addGraceBeat(beat: Beat): void {
