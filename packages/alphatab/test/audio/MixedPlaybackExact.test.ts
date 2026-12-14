@@ -181,6 +181,38 @@ describe('MixedPlaybackExactTests', () => {
         rig.destroy();
     });
 
+    it('sync-point-change-while-playing-keeps-the-media-and-aligns', async () => {
+        const song = MixedExactSong.create(songTex(plainTempi, changedBarStarts));
+        const recording = MixedExactSong.create(songTex(changedTempi, []));
+        const soundFont = await MixedExactRig.soundFont();
+        // effects off, see seek-restarts-once-and-aligns
+        const audio = MixedExactAudio.render(song, recording, song.syncPoints, 0, soundFont, false);
+        // the player starts with sync points of the score tempo, which do not fit the recording
+        const plain = MixedExactSong.create(songTex(plainTempi, [0, 1920, 3840, 5760, 7680]));
+        const rig = MixedExactRig.create(plain, soundFont, false);
+        rig.play();
+        rig.run(3000);
+        const seeks = rig.media.seekTimes.length;
+        const restarts = rig.follower.restarts;
+        rig.player.updateSyncPoints(song.syncPoints);
+        rig.renderer.runPending();
+        // media 3000 ms lies in bar 1, which the recording plays in 1600 ms: song 3216 ms, tick 6432
+        expect(rig.media.seekTimes.length).toBe(seeks);
+        expect(Math.abs(rig.player.tickPosition - 6432)).toBeLessThan(100);
+        const changeAt = rig.mediaFrame;
+        rig.run(3000);
+        audio.expectExact(
+            rig,
+            'after change',
+            changeAt + MixedExactTimes.ms(1000),
+            changeAt + MixedExactTimes.ms(3000)
+        );
+        // the synthesizer restarts once at the song time of the media on the new axis
+        expect(rig.follower.starts).toBe(1);
+        expect(rig.follower.restarts).toBe(restarts + 1);
+        rig.destroy();
+    });
+
     it('synthesizer-without-media-plays-along-the-sync-points', async () => {
         // mode 5 without backing-track audio: the synthesizer drives the time on its own transport
         const song = MixedExactSong.create(songTex(plainTempi, changedBarStarts));

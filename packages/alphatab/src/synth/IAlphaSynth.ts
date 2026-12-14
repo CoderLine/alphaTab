@@ -567,18 +567,26 @@ export interface IAlphaSynth {
 
     /**
      * Loads the given midi file structure.
+     * @remarks
+     * Also called before the player is {@link ready}: the player keeps the MIDI and loads it once it is ready.
      * @param midi
      */
     loadMidiFile(midi: MidiFile): void;
 
     /**
      * Loads the synchronization information from the given score (used for backing tracks and external media).
+     * @remarks
+     * The position stays: a media is sent to the media time of the current position, so a position set in
+     * {@link midiLoaded} survives.
      * @param score
      */
     loadBackingTrack(score: Score): void;
 
     /**
      * Updates the points used to synchronize the backing track with the synthesized audio for correct cursor placement.
+     * @remarks
+     * While an enabled media plays, it keeps its time and the position moves to the tick of that time on the new
+     * sync points. Otherwise the position stays and the media is sent to its new media time.
      * @param syncPoints
      */
     updateSyncPoints(syncPoints: BackingTrackSyncPoint[]): void;

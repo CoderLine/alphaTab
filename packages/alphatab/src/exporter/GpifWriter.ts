@@ -1172,6 +1172,7 @@ export class GpifWriter {
             MidiFileGenerator.buildModifiedTempoLookup(score)
         );
 
+        let barStartTempo = score.tempo;
         for (const mb of score.masterBars) {
             for (const automation of mb.tempoAutomations) {
                 const tempoAutomation = automations.addElement('Automation');
@@ -1198,9 +1199,12 @@ export class GpifWriter {
 
                     value.addElement('BarIndex').innerText = mb.index.toString();
                     value.addElement('BarOccurrence').innerText = syncPoint.syncPointValue!.barOccurence.toString();
-                    value.addElement('ModifiedTempo').innerText = modifiedTempoLookup.value
-                        .get(syncPoint)!
-                        .syncBpm.toString();
+                    // a sync point of a bar pass that never plays has no segment: the tempo of the score applies
+                    const played = modifiedTempoLookup.value.get(syncPoint);
+                    const modifiedTempo = played
+                        ? played.syncBpm
+                        : GpifWriter._tempoAt(mb, syncPoint.ratioPosition, barStartTempo);
+                    value.addElement('ModifiedTempo').innerText = modifiedTempo.toString();
                     value.addElement('OriginalTempo').innerText = score.tempo.toString();
                     let frameOffset =
                         ((syncPoint.syncPointValue!.millisecondOffset - millisecondPadding) / 1000) *
@@ -1209,7 +1213,21 @@ export class GpifWriter {
                     value.addElement('FrameOffset').innerText = frameOffset.toString();
                 }
             }
+            barStartTempo = GpifWriter._tempoAt(mb, 1, barStartTempo);
         }
+    }
+
+    /** The tempo in effect at `ratioPosition` of `masterBar`, given the tempo in effect at its start. */
+    private static _tempoAt(masterBar: MasterBar, ratioPosition: number, startTempo: number): number {
+        let tempo = startTempo;
+        let position = -1;
+        for (const automation of masterBar.tempoAutomations) {
+            if (automation.ratioPosition <= ratioPosition && automation.ratioPosition >= position) {
+                tempo = automation.value;
+                position = automation.ratioPosition;
+            }
+        }
+        return tempo;
     }
 
     private _writeAudioTracksNode(parent: XmlNode, _score: Score) {
