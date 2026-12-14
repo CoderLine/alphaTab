@@ -40,7 +40,7 @@ The `Track.percussionArticulations` list tells alphaTab which notehead, staff po
 
 Every articulation carries the display name of its sound in `InstrumentArticulation.name`, like `Snare (side stick)` or `Hi-Hat (open)`. Guitar Pro files store a name for each articulation, and alphaTab keeps it on import and writes it back in the [Guitar Pro 7 exporter](/docs/features/export/export-to-guitar-pro-7). MusicXML files give the name of the unpitched instrument, `<instrument-name>`. Several articulations can share a name, like the two kick drums of the default kit; alphaTex identifiers such as `KickHit` stay the names you write in alphaTex.
 
-`PercussionMapper.instrumentArticulations` is the default drum kit: the articulations of the Guitar Pro drum kit, with their names. All scores share it, so treat it as read-only. Tracks hold their own copies of the articulations they use in `Track.percussionArticulations`: changing one there affects only that track. `PercussionMapper.getArticulation(note)` resolves the articulation of a drum note, from its track or from the default kit:
+Tracks hold their own copies of the articulations they use in `Track.percussionArticulations`: changing one there affects only that track. A drum note references its articulation by `Note.percussionArticulation`, an index into the articulations of its track or, beyond them, the id of an articulation of the default Guitar Pro drum kit. `Note.getPercussionArticulation()` resolves both:
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -51,14 +51,11 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 
 api.scoreLoaded.on((score) => {
-  for (const articulation of alphaTab.model.PercussionMapper.instrumentArticulations.values()) {
-    console.log('default kit', articulation.id, articulation.name);
-  }
   for (const track of score.tracks) {
     for (const beat of track.staves[0].bars[0].voices[0].beats) {
       for (const note of beat.notes) {
         if (note.isPercussion) {
-          console.log(track.name, alphaTab.model.PercussionMapper.getArticulation(note)?.name);
+          console.log(track.name, note.getPercussionArticulation()?.name);
         }
       }
     }
@@ -111,6 +108,6 @@ api.scoreLoaded.on((score) => {
 
 - [Special tracks](/docs/features/render/coverage-special-tracks) — drums, percussion, piano, and unusual tunings gathered on one page.
 - [`Staff.standardNotationLineCount`](/docs/reference/types/model/staff) and [`Staff.isPercussion`](/docs/reference/types/model/staff) in the model reference.
-- [`InstrumentArticulation`](/docs/reference/types/model/instrumentarticulation) and [`PercussionMapper`](/docs/reference/types/model/percussionmapper) in the model reference.
+- [`InstrumentArticulation`](/docs/reference/types/model/instrumentarticulation) and [`Note.getPercussionArticulation`](/docs/reference/types/model/note#getpercussionarticulation) in the model reference.
 - [`\articulation`](/docs/alphatex/staff-metadata#articulation) — registering percussion pieces in alphaTex.
 - [Guitar tablature](./guitar-tablature) — the tab staff and its rhythm options.

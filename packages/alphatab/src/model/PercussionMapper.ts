@@ -3,29 +3,15 @@ import { InstrumentArticulation, TechniqueSymbolPlacement } from '@coderline/alp
 import type { Note } from '@coderline/alphatab/model/Note';
 
 /**
- * The default drum kit of alphaTab: the percussion articulations of the Guitar Pro drum kit.
- * @remarks
- * Notes on percussion tracks reference an articulation by {@link Note.percussionArticulation}: an index into
- * the {@link Track.percussionArticulations} of their track or, beyond the articulations of the track, the
- * {@link InstrumentArticulation.id} of an articulation of this kit. {@link getArticulation} resolves both.
- * @public
- * @since 1.10.0
+ * @internal
  */
 export class PercussionMapper {
     // To update the following generated code, use the GpExporterTest.percussion-articulations unit test
     // which will generate the new code to copy for here.
     // We could also use an NPM script for that but for now this is enough.
 
-    /**
-     * The articulations of the default drum kit by their {@link InstrumentArticulation.uniqueId}, in the order
-     * of the Guitar Pro drum kit.
-     * @remarks
-     * The map and its articulations are shared by all scores, treat them as read-only. Tracks register copies of
-     * them in {@link Track.percussionArticulations}.
-     * @since 1.10.0
-     */
     // BEGIN generated articulations
-    public static readonly instrumentArticulations: Map<string, InstrumentArticulation> = new Map(
+    public static instrumentArticulations: Map<string, InstrumentArticulation> = new Map(
         [
             InstrumentArticulation.create(
                 38,
@@ -1146,9 +1132,6 @@ export class PercussionMapper {
         [52, 96, 52] // [16] => China (hit, choke, unused)
     ];
 
-    /**
-     * @internal
-     */
     public static articulationFromElementVariation(element: number, variation: number): number {
         if (element < PercussionMapper._gp6ElementAndVariationToArticulation.length) {
             if (variation >= PercussionMapper._gp6ElementAndVariationToArticulation[element].length) {
@@ -1160,10 +1143,6 @@ export class PercussionMapper {
         return 38;
     }
 
-    /**
-     * The alphaTex identifier of the articulation of the given note.
-     * @internal
-     */
     public static getArticulationName(n: Note): string {
         const articulation = PercussionMapper.getArticulation(n);
 
@@ -1188,13 +1167,6 @@ export class PercussionMapper {
         return 'Snare (hit)';
     }
 
-    /**
-     * Gets the articulation a percussion note is played and shown with.
-     * @param n The note.
-     * @returns The articulation from the track of the note or from the default drum kit, or null if the note
-     * references no articulation.
-     * @since 1.10.0
-     */
     public static getArticulation(n: Note): InstrumentArticulation | null {
         const articulationIndex = n.percussionArticulation;
         if (articulationIndex < 0) {
@@ -1224,28 +1196,16 @@ export class PercussionMapper {
         return lookup;
     }
 
-    /**
-     * @internal
-     */
     public static instrumentArticulationIds(): Iterable<number> {
         const lookup = PercussionMapper._initArticulationsById();
         return lookup.keys();
     }
 
-    /**
-     * Gets the articulation of the default drum kit with the given {@link InstrumentArticulation.id}.
-     * @param id The id of the articulation.
-     * @returns The articulation, or null if the default drum kit has none with this id.
-     * @since 1.10.0
-     */
     public static getArticulationById(id: number): InstrumentArticulation | null {
         const lookup = PercussionMapper._initArticulationsById();
         return lookup.has(id) ? lookup.get(id)! : null;
     }
 
-    /**
-     * @internal
-     */
     public static getElementAndVariation(n: Note): number[] {
         const articulation = PercussionMapper.getArticulation(n);
         if (!articulation) {
@@ -1266,10 +1226,6 @@ export class PercussionMapper {
         return [-1, -1];
     }
 
-    /**
-     * The alphaTex identifiers of the articulations, mapped to their {@link InstrumentArticulation.uniqueId}.
-     * @internal
-     */
     public static readonly instrumentArticulationNames = PercussionMapper._mergeNames([
         new Map<string, string>([
             // these are historical values we supported in the past, but were
@@ -1304,9 +1260,6 @@ export class PercussionMapper {
     }
 
     private static _articulationsByOutputNumber: Map<number, InstrumentArticulation> | undefined;
-    /**
-     * @internal
-     */
     public static tryMatchKnownArticulation(articulation: InstrumentArticulation): number {
         let articulationsByOutputNumber = PercussionMapper._articulationsByOutputNumber;
         if (!articulationsByOutputNumber) {
@@ -1326,9 +1279,6 @@ export class PercussionMapper {
     }
 
     private static _instrumentArticulationsByUniqueId: Map<string, InstrumentArticulation> | undefined;
-    /**
-     * @internal
-     */
     public static getInstrumentArticulationByUniqueId(uniqueId: string): InstrumentArticulation | undefined {
         let lookup = PercussionMapper._instrumentArticulationsByUniqueId;
         if (!lookup) {

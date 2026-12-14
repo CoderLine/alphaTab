@@ -60,6 +60,22 @@ describe('PercussionMapperTests', () => {
         );
     });
 
+    it('note-resolves-its-percussion-articulation', () => {
+        const score = ScoreLoader.loadAlphaTex('\\instrument percussion . 38 49');
+        const track = score.tracks[0];
+        const note = track.staves[0].bars[0].voices[0].beats[1].notes[0];
+        expect(note.getPercussionArticulation()).toBe(track.percussionArticulations[note.percussionArticulation]);
+        expect(note.getPercussionArticulation()!.name).toBe('Crash high (hit)');
+
+        // indexes beyond the track's articulations are ids of the default kit
+        note.percussionArticulation = 37;
+        expect(track.percussionArticulations.length).toBeLessThan(37);
+        expect(note.getPercussionArticulation()!.name).toBe('Snare (side stick)');
+
+        note.percussionArticulation = -1;
+        expect(note.getPercussionArticulation()).toBeNull();
+    });
+
     it('gp6-element-variation-to-articulation', () => {
         // hihat: closed, half, open
         expect(PercussionMapper.articulationFromElementVariation(10, 0)).toBe(42);

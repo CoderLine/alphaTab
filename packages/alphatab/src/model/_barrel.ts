@@ -43,7 +43,6 @@ export { Note, NoteSubElement, NoteStyle } from '@coderline/alphatab/model/Note'
 export { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 export { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 export { Ottavia } from '@coderline/alphatab/model/Ottavia';
-export { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 export { PickStroke } from '@coderline/alphatab/model/PickStroke';
 export { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
 export { Rasgueado } from '@coderline/alphatab/model/Rasgueado';
