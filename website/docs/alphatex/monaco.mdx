@@ -19,6 +19,12 @@ This package wires Monaco to the alphaTab language server running inside a Web W
 
 This guide focuses on Monaco in a browser environment. It assumes your bundler resolves the imported dependencies.
 
+The package takes `monaco-editor` as a peer dependency, so the integration uses the Monaco of your app instead of bringing its own copy. Install both:
+
+```bash
+npm install @coderline/alphatab-monaco monaco-editor
+```
+
 > [!WARNING]
 > This integration is still experimental. It works well with a single editor on the page. Complex layouts with multiple editors are not yet fully supported.
 
