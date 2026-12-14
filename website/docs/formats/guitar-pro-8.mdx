@@ -8,7 +8,9 @@ description: The proprietary file format of the current Arobas Guitar Pro versio
 > Guitar Pro is a software program available on Windows and Mac OS that allows all musicians to read, write and share their tablatures. The world leader in tablature editing, Guitar Pro has been downloaded over 15 million times worldwide since 1997.
 > https://www.guitar-pro.com/
 
-The general file format of Guitar Pro 8 is the same as Guitar Pro 8 but with potentially additional files in the zip (e.g. for audio tracks) and with an extended `score.gpif` for new features.
+The general file format of Guitar Pro 8 is the same as Guitar Pro 7 but with potentially additional files in the zip (e.g. for audio tracks) and with an extended `score.gpif` for new features.
+
+Guitar Pro 8 keeps whether its audio track panel is shown in `Content/Preferences.json` (`view.backingTrackVisible`). alphaTab does not read this file. Since 1.10.0 the exporter writes it for files with an embedded backing track, with only the panel visibility, see [Open with the audio track panel](/docs/features/export/export-to-guitar-pro-7#open-with-the-audio-track-panel).
 
 **Compatibility Level:** Mature and well tested (through GP7)
 

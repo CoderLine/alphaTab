@@ -53,6 +53,10 @@ export interface SettingsJson {
     player?: PlayerSettingsJson;
     /**
      * All settings related to exporter that export file formats.
+     * @remarks
+     * A value set on the settings passed to an exporter's constructor (e.g. {@link AlphaTexExporterSettings})
+     * takes precedence. A value here only applies where the exporter's own setting is still at its default.
+     * @deprecated Use the settings passed to the exporter's constructor, e.g. {@link AlphaTexExporterSettings}.
      * @json_partial_names
      */
     exporter?: ExporterSettingsJson;

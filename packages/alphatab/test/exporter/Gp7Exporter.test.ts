@@ -1,5 +1,6 @@
 import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
 import { Gp7Exporter } from '@coderline/alphatab/exporter/Gp7Exporter';
+import { Gp7ExporterSettings } from '@coderline/alphatab/exporter/Gp7ExporterSettings';
 import {
     GpifInstrumentArticulation,
     GpifInstrumentElement,
@@ -11,6 +12,7 @@ import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { IOHelper } from '@coderline/alphatab/io/IOHelper';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
+import { BackingTrack } from '@coderline/alphatab/model/BackingTrack';
 import { TechniqueSymbolPlacement } from '@coderline/alphatab/model/InstrumentArticulation';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
@@ -27,6 +29,56 @@ import { TestPlatform } from 'test/TestPlatform';
 import { describe, expect, it } from 'vitest';
 
 describe('Gp7ExporterTest', () => {
+    it('writes the backing track panel preference only when audio is embedded', () => {
+        const score = ScoreLoader.loadAlphaTex('3.3.4');
+        const settings = new Settings();
+        const exporterSettings = new Gp7ExporterSettings();
+        exporterSettings.showBackingTrackPanel = true;
+        const preferencesPath = 'Content/Preferences.json';
+        const audioPath = 'Content/Assets/backing-track';
+        const readEntries = (exporter: Gp7Exporter) => {
+            const bytes = exporter.export(score, settings);
+            return new ZipReader(ByteBuffer.fromBuffer(bytes), settings.importer.maxDecodingBufferSize).read();
+        };
+
+        score.backingTrack = new BackingTrack();
+        const withoutAudio = readEntries(new Gp7Exporter(exporterSettings));
+        expect(withoutAudio.some(entry => entry.fullName === preferencesPath)).toBe(false);
+
+        const audio = new Uint8Array([1, 2, 3, 4]);
+        score.backingTrack.rawAudioFile = audio;
+        const byDefault = readEntries(new Gp7Exporter());
+        const hidden = byDefault.find(entry => entry.fullName === preferencesPath);
+        expect(hidden).toBeDefined();
+        expect(IOHelper.toString(hidden!.data, 'utf-8')).toBe('{"view":{"backingTrackVisible":false}}');
+        expect(byDefault.find(entry => entry.fullName === audioPath)!.data).toEqual(audio);
+
+        const optedInExporter = new Gp7Exporter(exporterSettings);
+        expect(optedInExporter.exporterSettings).toBe(exporterSettings);
+        const optedIn = readEntries(optedInExporter);
+        const preferences = optedIn.find(entry => entry.fullName === preferencesPath);
+        expect(preferences).toBeDefined();
+        expect(IOHelper.toString(preferences!.data, 'utf-8')).toBe('{"view":{"backingTrackVisible":true}}');
+        expect(optedIn.find(entry => entry.fullName === audioPath)!.data).toEqual(audio);
+    });
+
+    /*@target web*/
+    it('backing-track-panel-from-json-settings', () => {
+        expect(new Gp7Exporter().exporterSettings.showBackingTrackPanel).toBe(false);
+        expect(new Gp7Exporter({ showBackingTrackPanel: true }).exporterSettings.showBackingTrackPanel).toBe(true);
+    });
+
+    it('keeps-backing-track-original-file-path', async () => {
+        const expected = (await loadScore('guitarpro8/canon-audio-track.gp'))!;
+        expect(expected.backingTrack!.originalFilePath).toBe(
+            'C:/Users/Daniel/Downloads/Canon Rock (JerryC) - The Original/Canon Rock (JerryC) - The Original (128kbit_AAC).ogg'
+        );
+
+        const actual = ScoreLoader.loadScoreFromBytes(exportGp7(expected));
+        expect(actual.backingTrack!.originalFilePath).toBe(expected.backingTrack!.originalFilePath);
+        expect(actual.backingTrack!.rawAudioFile).toEqual(expected.backingTrack!.rawAudioFile);
+    });
+
     async function loadScore(name: string): Promise<Score | null> {
         try {
             const data = await TestPlatform.loadFile(`test-data/${name}`);

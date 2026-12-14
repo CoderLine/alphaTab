@@ -3,6 +3,7 @@ import * as cs from './ir/Ir';
 import { primitiveTypeOfKind } from './numeric/NumericKind';
 import { NumericKindAnalysis } from './numeric/NumericKindAnalysis';
 import { NumericTypeNodes } from './numeric/NumericTypeNodes';
+import { shouldSkip } from './TransformerHelpers';
 import type TypeQueries from './TypeQueries';
 import { TsBuiltin } from './typeRegistry';
 import * as ts from './typescript';
@@ -437,6 +438,8 @@ export default class TypeResolver {
                 // already accounted for in isNullable above
             } else if ((t.flags & ts.TypeFlags.Undefined) !== 0) {
                 // already accounted for in isNullable above
+            } else if (this._isSkippedForTarget(t)) {
+                // e.g. the `@target web` JSON declaration in `SettingsJson | Settings`
             } else if (actualType == null) {
                 actualType = t;
             } else if (actualType != null && actualType.flags !== t.flags) {
@@ -493,6 +496,18 @@ export default class TypeResolver {
             reference: type,
             isNullable: isNullable
         } as cs.TypeReference;
+    }
+
+    /**
+     * Whether every declaration of the type is excluded from the current target via `@target`.
+     */
+    private _isSkippedForTarget(tsType: ts.Type): boolean {
+        const declarations = this._types.getDeclarations(this._types.getSymbolOfType(tsType));
+        return (
+            declarations !== undefined &&
+            declarations.length > 0 &&
+            declarations.every(d => shouldSkip(d, false, this._ctx.targetTag))
+        );
     }
 
     /**

@@ -13,6 +13,8 @@ keywords:
   - text
 ---
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 import { AlphaTexExporterSample } from '@site/src/components/AlphaTexExporterSample';
 
 Turn a binary Guitar Pro file into a diff-friendly text blob you can commit to git. Embed a full piece inside a static HTML page without an extra HTTP request. Round-trip a score through a text editor for hand tweaks. `AlphaTexExporter` writes a loaded `Score` back to [alphaTex](/docs/alphatex/introduction) source, and every construct the alphaTex importer understands survives the trip.
@@ -37,16 +39,12 @@ const api = new alphaTab.AlphaTabApi(container, {
 });
 
 api.scoreLoaded.on(() => {
-  const exporter = new alphaTab.exporter.AlphaTexExporter();
+  const exporter = new alphaTab.exporter.AlphaTexExporter({ indent: 2, comments: true });
 
-  const exportSettings = new alphaTab.Settings();
-  exportSettings.exporter.indent = 2;
-  exportSettings.exporter.comments = true;
-
-  const tex = exporter.exportToString(api.score, exportSettings);
+  const tex = exporter.exportToString(api.score, api.settings);
   console.log(tex);
 
-  const bytes = exporter.export(api.score, exportSettings);
+  const bytes = exporter.export(api.score, api.settings);
   const fileName = (api.score.title || 'Untitled') + '.alphatex';
   const url = URL.createObjectURL(new Blob([bytes], { type: 'text/plain' }));
 
@@ -64,14 +62,61 @@ api.scoreLoaded.on(() => {
 
 ## Formatting knobs
 
-`settings.exporter` controls how the output looks:
+The [`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings) you pass to the `AlphaTexExporter` constructor control how the output looks:
 
-- `exporter.indent` — spaces of indentation per level. Set to `0` to emit a compact single-line stream. Defaults to `2`.
-- `exporter.comments` — when `true`, the exporter annotates the output with bar and voice markers. Helpful when a reader is learning the syntax; turn it off for machine-readable exports.
+- `indent` — spaces of indentation per level. Set to `0` to emit a compact single-line stream. Defaults to `2`.
+- `comments` — when `true`, the exporter annotates the output with bar and voice markers. Helpful when a reader is learning the syntax; turn it off for machine-readable exports. Defaults to `false`.
+
+<Tabs groupId="platform">
+<TabItem value="js" label="JavaScript">
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const score = alphaTab.importer.ScoreLoader.loadAlphaTex('\\title "Test" . C4.4 D4.4 | E4.1');
+
+const exporter = new alphaTab.exporter.AlphaTexExporter({ indent: 4, comments: true });
+console.log(exporter.exportToString(score));
+```
+
+The constructor takes a plain object with the settings to change, or an `AlphaTexExporterSettings` instance. The exporter keeps them in `exporter.exporterSettings`.
+
+</TabItem>
+<TabItem value="net" label=".NET">
+
+```csharp
+using AlphaTab.Exporter;
+using AlphaTab.Importer;
+
+var score = ScoreLoader.LoadAlphaTex("\\title \"Test\" . C4.4 D4.4 | E4.1");
+
+var exporter = new AlphaTexExporter(new AlphaTexExporterSettings { Indent = 4, Comments = true });
+System.Console.WriteLine(exporter.ExportToString(score));
+```
+
+</TabItem>
+<TabItem value="kotlin" label="Kotlin">
+
+```kotlin
+import alphaTab.Settings
+import alphaTab.exporter.AlphaTexExporter
+import alphaTab.exporter.AlphaTexExporterSettings
+import alphaTab.importer.ScoreLoader
+
+val score = ScoreLoader.loadAlphaTex("\\title \"Test\" . C4.4 D4.4 | E4.1", Settings())
+
+val exporter = AlphaTexExporter(AlphaTexExporterSettings().apply { indent = 4.0; comments = true })
+println(exporter.exportToString(score))
+```
+
+</TabItem>
+</Tabs>
+
+Before 1.10.0 these settings were [`settings.exporter`](/docs/reference/settings#exporter) on the settings passed to the export. That path is deprecated and still works until alphaTab 2.0: a value you set in the exporter's own settings wins, and a `settings.exporter` value applies where the exporter's own value is still at its default. Setting an own value explicitly to its default therefore does not override a `settings.exporter` value.
 
 ## Where to look next
 
 - [alphaTex introduction](/docs/alphatex/introduction) — the syntax the exporter emits.
 - [Load alphaTex inline](/docs/features/import-load/load-alphatex-inline) — feed the exported string straight back into a fresh API instance.
 - [Export to Guitar Pro 7](export-to-guitar-pro-7) — the binary counterpart when your users need `.gp`.
-- [`AlphaTexExporter`](/docs/reference/types/exporter/alphatexexporter) in the API reference, and the [`ExporterSettings`](/docs/reference/types/exportersettings) that shape the output.
+- [`AlphaTexExporter`](/docs/reference/types/exporter/alphatexexporter) in the API reference, and the [`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings) that shape the output.

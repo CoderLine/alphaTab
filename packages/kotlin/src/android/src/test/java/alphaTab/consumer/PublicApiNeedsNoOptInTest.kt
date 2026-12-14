@@ -16,10 +16,16 @@ import android.net.Uri
 import android.content.Context
 import kotlinx.coroutines.flow.Flow
 import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.exporter.AlphaTexExporter
+import alphaTab.exporter.AlphaTexExporterSettings
 import alphaTab.exporter.Gp7Exporter
+import alphaTab.exporter.Gp7ExporterSettings
 import alphaTab.importer.ScoreLoader
 import alphaTab.model.Score
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 /**
@@ -37,6 +43,19 @@ class PublicApiNeedsNoOptInTest {
 
         val bytes = ByteArray(data.length.toInt()) { data[it].toInt().toByte() }
         assertEquals("Opt-In", ScoreLoader.loadScoreFromBytes(Uint8Array(bytes), settings).title)
+    }
+
+    @Test
+    fun exportWithExporterSettings() {
+        val score = ScoreLoader.loadAlphaTex("\\title \"Test\" . C4.4 | D4.4", Settings())
+        val alphaTexSettings = AlphaTexExporterSettings().apply { comments = true }
+        val alphaTex = AlphaTexExporter(alphaTexSettings)
+        assertSame(alphaTexSettings, alphaTex.exporterSettings)
+        assertNotEquals(AlphaTexExporter().exportToString(score), alphaTex.exportToString(score))
+
+        val gpSettings = Gp7ExporterSettings().apply { showBackingTrackPanel = true }
+        assertSame(gpSettings, Gp7Exporter(gpSettings).exporterSettings)
+        assertFalse(Gp7Exporter().exporterSettings.showBackingTrackPanel)
     }
 
     // Needs an Android context to run; compiling it is the check.

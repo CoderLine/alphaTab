@@ -168,6 +168,7 @@ export class GpifWriter {
         asset.attributes.set('id', this._backingTrackAssetId!);
 
         this.backingTrackAssetFileName = 'Content/Assets/backing-track';
+        asset.addElement('OriginalFilePath').setCData(score.backingTrack.originalFilePath);
         asset.addElement('EmbeddedFilePath').setCData(this.backingTrackAssetFileName!);
     }
 
@@ -190,16 +191,17 @@ export class GpifWriter {
         backingTrackNode.addElement('Name').setCData('Audio Track');
         backingTrackNode.addElement('ShortName').setCData('a.track');
         backingTrackNode.addElement('PlaybackState').innerText = 'Default';
-        backingTrackNode.addElement('Enabled').innerText = 'true';
-        backingTrackNode.addElement('Source').innerText = 'Local';
-        backingTrackNode.addElement('AssetId').innerText = backingTrackAssetId;
 
         const channelStrip = backingTrackNode.addElement('ChannelStrip');
         channelStrip.addElement('Parameters').innerText =
             '0.500000 0.500000 0.500000 0.500000 0.500000 0.500000 0.500000 0.500000 0.500000 0.000000 0.500000 0.500000 0.800000 0.500000 0.500000 0.500000';
-        channelStrip.addElement('YouTubeVideoUrl').innerText = '';
-        channelStrip.addElement('Filter').innerText = '6';
-        channelStrip.addElement('FramesPerPixel').innerText = '400';
+
+        backingTrackNode.addElement('Enabled').innerText = 'true';
+        backingTrackNode.addElement('Source').innerText = 'Local';
+        backingTrackNode.addElement('AssetId').innerText = backingTrackAssetId;
+        backingTrackNode.addElement('YouTubeVideoUrl').innerText = '';
+        backingTrackNode.addElement('Filter').innerText = '6';
+        backingTrackNode.addElement('FramesPerPixel').innerText = '400';
 
         const framePadding = this._backingTrackFramePadding !== undefined ? this._backingTrackFramePadding! : 0;
         backingTrackNode.addElement('FramePadding').innerText = `${framePadding}`;

@@ -46,6 +46,10 @@ import { FontWeight } from '@coderline/alphatab/model/Font';
 import { Color } from '@coderline/alphatab/model/Color';
 import { Settings } from '@coderline/alphatab/Settings';
 import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerializer';
+import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexExporterSettings';
+import { AlphaTexExporterSettingsSerializer } from '@coderline/alphatab/generated/exporter/AlphaTexExporterSettingsSerializer';
+import { Gp7ExporterSettings } from '@coderline/alphatab/exporter/Gp7ExporterSettings';
+import { Gp7ExporterSettingsSerializer } from '@coderline/alphatab/generated/exporter/Gp7ExporterSettingsSerializer';
 import { SyncPointData } from '@coderline/alphatab/model/Automation';
 import { SyncPointDataSerializer } from '@coderline/alphatab/generated/model/SyncPointDataSerializer';
 import { Automation } from '@coderline/alphatab/model/Automation';
@@ -302,6 +306,26 @@ export class SerializerFill {
             fromJson: (o: unknown, r: IObjectReader) => SettingsSerializer.readFlexible(o as Settings, r),
             create: () => new Settings() as unknown,
             fill: (o: unknown) => SerializerFill.fillSettings(o as Settings)
+        },
+        {
+            name: 'AlphaTexExporterSettings',
+            write: (o: unknown, w: IObjectWriter) =>
+                AlphaTexExporterSettingsSerializer.write(o as AlphaTexExporterSettings, w),
+            read: (o: unknown, r: IObjectReader) =>
+                AlphaTexExporterSettingsSerializer.read(o as AlphaTexExporterSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                AlphaTexExporterSettingsSerializer.readFlexible(o as AlphaTexExporterSettings, r),
+            create: () => new AlphaTexExporterSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillAlphaTexExporterSettings(o as AlphaTexExporterSettings)
+        },
+        {
+            name: 'Gp7ExporterSettings',
+            write: (o: unknown, w: IObjectWriter) => Gp7ExporterSettingsSerializer.write(o as Gp7ExporterSettings, w),
+            read: (o: unknown, r: IObjectReader) => Gp7ExporterSettingsSerializer.read(o as Gp7ExporterSettings, r),
+            fromJson: (o: unknown, r: IObjectReader) =>
+                Gp7ExporterSettingsSerializer.readFlexible(o as Gp7ExporterSettings, r),
+            create: () => new Gp7ExporterSettings() as unknown,
+            fill: (o: unknown) => SerializerFill.fillGp7ExporterSettings(o as Gp7ExporterSettings)
         },
         {
             name: 'SyncPointData',
@@ -632,7 +656,9 @@ export class SerializerFill {
     public static readonly unfilled: Map<string, string[]> = new Map<string, string[]>([
         ['CoreSettings', ['tracks']],
         ['DisplaySettings', ['staveprofile', 'effectstaffpaddingtop', 'effectstaffpaddingbottom', 'systemslayoutmode']],
+        ['ExporterSettings', ['indent', 'comments']],
         ['PlayerSettings', ['enableplayer', 'positionupdateintervalinmilliseconds']],
+        ['Settings', ['exporter']],
         ['Bar', ['barnumberdisplay']],
         ['MasterBar', ['isdoublebar']],
         ['RenderStylesheet', ['barnumberdisplay']]
@@ -838,8 +864,6 @@ export class SerializerFill {
         if (depth > 8) {
             return;
         }
-        obj.indent = 7.25;
-        obj.comments = !obj.comments;
     }
     public static fillImporterSettings(obj: ImporterSettings, depth: number = 0): void {
         if (depth > 8) {
@@ -985,7 +1009,19 @@ export class SerializerFill {
         SerializerFill.fillNotationSettings(obj.notation, depth + 1);
         SerializerFill.fillImporterSettings(obj.importer, depth + 1);
         SerializerFill.fillPlayerSettings(obj.player, depth + 1);
-        SerializerFill.fillExporterSettings(obj.exporter, depth + 1);
+    }
+    public static fillAlphaTexExporterSettings(obj: AlphaTexExporterSettings, depth: number = 0): void {
+        if (depth > 8) {
+            return;
+        }
+        obj.indent = 7.25;
+        obj.comments = !obj.comments;
+    }
+    public static fillGp7ExporterSettings(obj: Gp7ExporterSettings, depth: number = 0): void {
+        if (depth > 8) {
+            return;
+        }
+        obj.showBackingTrackPanel = !obj.showBackingTrackPanel;
     }
     public static fillSyncPointData(obj: SyncPointData, depth: number = 0): void {
         if (depth > 8) {
@@ -1014,6 +1050,7 @@ export class SerializerFill {
         if (depth > 8) {
             return;
         }
+        obj.originalFilePath = 'x ä€𝄞';
     }
     public static fillSustainPedalMarker(obj: SustainPedalMarker, depth: number = 0): void {
         if (depth > 8) {

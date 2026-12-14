@@ -13,6 +13,8 @@ keywords:
   - exporter
 ---
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 import { Gp7ExporterDemo } from '@site/src/components/Gp7ExporterDemo';
 
 Let a user edit a score inside your app and hand them back a `.gp` file they can open in Guitar Pro. Convert an imported MusicXML archive into the format guitarists actually share. Save the currently loaded arrangement to your backend as a Guitar Pro container. `Gp7Exporter` covers each of those flows — point it at `api.score` and `api.settings`, and it returns a `Uint8Array` ready to persist, upload, or offer as a download.
@@ -59,7 +61,8 @@ api.scoreLoaded.on(() => {
 - `Content/score.gpif` — the GPIF XML with tracks, staves, bars, beats, notes, and effects.
 - `Content/BinaryStylesheet` — the score-level stylesheet Guitar Pro reads on load.
 - `Content/PartConfiguration` and `Content/LayoutConfiguration` — visibility and layout hints per part.
-- The backing-track asset, when the loaded score carries one.
+- The backing-track asset, when the loaded score carries one, with the path of the audio file it was embedded from ([`originalFilePath`](/docs/reference/types/model/backingtrack#originalfilepath)) if known. Guitar Pro offers to turn the embedded audio into a linked audio file only when this path is set. Guitar Pro files keep it when alphaTab reads and writes them.
+- `Content/Preferences.json`, next to the backing-track asset: whether Guitar Pro shows its audio track panel. See [Open with the audio track panel](#open-with-the-audio-track-panel).
 
 Guitar Pro 7 and Guitar Pro 8 both open the resulting file. Any GP8-only additions the source score used are downgraded to their GP7 equivalent where possible.
 
@@ -75,9 +78,83 @@ Since 1.9.0 the exporter also handles the following:
 - Percussion notes keep their string, so drum tablature survives the round trip. See [Drum and percussion notation](/docs/features/render/drum-tabs).
 - The exporter works on a copy of the score. `api.score` stays unchanged.
 
+## Open with the audio track panel
+
+Guitar Pro 8 shows an embedded backing track in its audio track panel. Whether the panel is open is a view setting stored with the file, and Guitar Pro keeps it closed unless the file says otherwise. Since 1.10.0, set `showBackingTrackPanel` on the [`Gp7ExporterSettings`](/docs/reference/types/exporter/gp7exportersettings) you pass to the `Gp7Exporter` constructor, and Guitar Pro opens the exported file with the panel shown.
+
+<Tabs groupId="platform">
+<TabItem value="js" label="JavaScript">
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const container = getAlphaTabContainer();
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/song-with-audio.gp' },
+});
+
+api.scoreLoaded.on(() => {
+  const exporter = new alphaTab.exporter.Gp7Exporter({ showBackingTrackPanel: true });
+  const data = exporter.export(api.score, api.settings);
+
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.download = 'song-with-audio.gp';
+  a.href = url;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+```
+
+The constructor takes a plain object with the settings to change. The exporter keeps them in `exporter.exporterSettings`.
+
+</TabItem>
+<TabItem value="net" label=".NET">
+
+```csharp
+using System.IO;
+using System.Linq;
+using AlphaTab;
+using AlphaTab.Exporter;
+using AlphaTab.Importer;
+
+var settings = new Settings();
+var score = ScoreLoader.LoadScoreFromBytes(File.ReadAllBytes("song-with-audio.gp"), settings);
+
+var exporter = new Gp7Exporter(new Gp7ExporterSettings { ShowBackingTrackPanel = true });
+var data = exporter.Export(score, settings);
+File.WriteAllBytes("song-export.gp", data.ToArray<byte>());
+```
+
+</TabItem>
+<TabItem value="kotlin" label="Kotlin">
+
+```kotlin
+import alphaTab.Settings
+import alphaTab.core.ecmaScript.Uint8Array
+import alphaTab.exporter.Gp7Exporter
+import alphaTab.exporter.Gp7ExporterSettings
+import alphaTab.importer.ScoreLoader
+import java.io.File
+
+val settings = Settings()
+val score = ScoreLoader.loadScoreFromBytes(Uint8Array(File("song-with-audio.gp").readBytes()), settings)
+
+val exporter = Gp7Exporter(Gp7ExporterSettings().apply { showBackingTrackPanel = true })
+val data = exporter.export(score, settings)
+File("song-export.gp").writeBytes(data.map { it.toByte() }.toByteArray())
+```
+
+</TabItem>
+</Tabs>
+
+The setting only has an effect when the score has a backing track with embedded audio, for example a Guitar Pro 8 file with an audio track. alphaTab then writes the panel state to `Content/Preferences.json`, `true` or `false`, as Guitar Pro does. Files without embedded audio get no `Content/Preferences.json`. The importer does not read this file, because the panel state belongs to the Guitar Pro view, not to the score.
+
 ## Where to look next
 
 - [Export to alphaTex](export-to-alphatex) — write the score as text instead of a binary container.
 - [Score to JSON and back](score-to-json) — round-trip the in-memory model for storage or transport.
 - [`api.score`](/docs/reference/api/score) and [`api.settings`](/docs/reference/api/settings) — the inputs the exporter reads.
-- [`Gp7Exporter`](/docs/reference/types/exporter/gp7exporter) and its base [`ScoreExporter`](/docs/reference/types/exporter/scoreexporter) in the API reference.
+- [`Gp7Exporter`](/docs/reference/types/exporter/gp7exporter), its [`Gp7ExporterSettings`](/docs/reference/types/exporter/gp7exportersettings) and its base [`ScoreExporter`](/docs/reference/types/exporter/scoreexporter) in the API reference.

@@ -1,6 +1,13 @@
 import * as alphaTab from '@coderline/alphatab';
 import type { AlphaTabApi, importer, model, Settings } from '@coderline/alphatab';
 import { exportWav } from './audio-export';
+import {
+    createScoreExportSettings,
+    exportAlphaTex,
+    exportGp7,
+    type ScoreExportSettings,
+    type ScoreExportSettingsJson,
+} from './exports';
 import { applyBaseSettings, applyThemeColors, type BaseSettingsOptions, type UiTheme } from './settings';
 import {
     PlaybackController,
@@ -79,6 +86,8 @@ export interface PlayerStoreOptions {
     /** What the base settings depend on; `resetSettings` and `createDefaultSettings` start from them. */
     base: BaseSettingsOptions;
     playback: PlaybackControllerOptions;
+    /** The export options over alphaTab's defaults; `createDefaultExportSettings` starts from them. */
+    exportSettings?: ScoreExportSettingsJson;
 }
 
 export interface PlayerStoreState {
@@ -175,12 +184,17 @@ export class PlayerStore {
     private loadToken = 0;
     private readonly settingsLayers = new Set<(settings: Settings) => void>();
     private readonly unsubscribers: (() => void)[] = [];
+    private readonly exportDefaults: ScoreExportSettingsJson | undefined;
+    /** The options `exportGp7` and `exportAlphaTex` write with. */
+    readonly exportSettings: ScoreExportSettings;
 
     constructor(
         private readonly api: AlphaTabApi,
         options: PlayerStoreOptions,
     ) {
         this.base = { ...options.base };
+        this.exportDefaults = options.exportSettings;
+        this.exportSettings = createScoreExportSettings(options.exportSettings);
         this.playback = new PlaybackController(api, options.playback);
         this.playback.subscribe(() => this.update({ playback: this.playback.getSnapshot() }));
         this.wireEvents();
@@ -385,6 +399,11 @@ export class PlayerStore {
         return settings;
     }
 
+    /** A fresh copy of the export options this store starts from, e.g. to read default values. */
+    createDefaultExportSettings(): ScoreExportSettings {
+        return createScoreExportSettings(this.exportDefaults);
+    }
+
     /** Switches the notation colors to `theme` and re-applies the settings layers on top. */
     setTheme(theme: UiTheme): void {
         if (this.base.theme === theme) { return; }
@@ -572,6 +591,16 @@ export class PlayerStore {
     async exportAudio(onProgress: (fraction: number) => void, signal: AbortSignal): Promise<Uint8Array> {
         const soundFont = await this.playback.soundFontForExport();
         return exportWav(this.api, this.snapshot, { onProgress, signal, soundFont });
+    }
+
+    /** The loaded score as Guitar Pro 7+ file, written with `exportSettings.gp7`. */
+    exportGp7(): Uint8Array {
+        return exportGp7(this.api, this.exportSettings.gp7);
+    }
+
+    /** The loaded score as alphaTex, written with `exportSettings.alphaTex`. */
+    exportAlphaTex(): string {
+        return exportAlphaTex(this.api, this.exportSettings.alphaTex);
     }
 
     getApi(): AlphaTabApi { return this.api; }

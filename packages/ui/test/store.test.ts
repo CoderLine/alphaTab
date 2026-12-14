@@ -1,6 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryPreferences, PlaybackPreferencesStore } from '../src/state/playback/preferences';
+import type { ScoreExportSettingsJson } from '../src/state/exports';
 import { PlayerStore } from '../src/state/store';
 import { asApi, createFakeApi, type FakeApi, scoreFromTex } from './fake-api';
 
@@ -17,8 +18,9 @@ const TEX = `
 3.4.1 | 3.4.1 | 3.4.1 | \\ts 3 4 3.4.2.
 `;
 
-function createStore(api: FakeApi): PlayerStore {
+function createStore(api: FakeApi, exportSettings?: ScoreExportSettingsJson): PlayerStore {
     return new PlayerStore(asApi(api), {
+        exportSettings,
         base: { theme: 'light', fonts: 'default', suppliedSoundFont: false },
         playback: {
             fixedSource: true,
@@ -148,6 +150,25 @@ describe('PlayerStore', () => {
             api.settings.display.layoutMode = mode;
             api.settingsUpdated.trigger();
             expect(store.getSnapshot().view.layoutMode).toBe(key);
+        }
+    });
+
+    it('exports with its own export options, starting from the construction options', () => {
+        const plain = store.exportAlphaTex();
+        store.exportSettings.alphaTex.comments = true;
+        const commented = store.exportAlphaTex();
+        expect(commented).not.toBe(plain);
+        expect(commented.length).toBeGreaterThan(plain.length);
+        expect(store.createDefaultExportSettings().alphaTex.comments).toBe(false);
+
+        const preset = createStore(api, { alphaTex: { comments: true }, gp7: { showBackingTrackPanel: true } });
+        try {
+            expect(preset.exportAlphaTex()).toBe(commented);
+            expect(preset.exportSettings.gp7.showBackingTrackPanel).toBe(true);
+            expect(preset.createDefaultExportSettings().alphaTex.comments).toBe(true);
+            expect(preset.createDefaultExportSettings()).not.toBe(preset.exportSettings);
+        } finally {
+            preset.destroy();
         }
     });
 });

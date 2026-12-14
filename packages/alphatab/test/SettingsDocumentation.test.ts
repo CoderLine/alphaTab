@@ -28,7 +28,9 @@ describe('SettingsDocumentationTests', () => {
         'src/ImporterSettings.ts',
         'src/NotationSettings.ts',
         'src/PlayerSettings.ts',
-        'src/RenderingResources.ts'
+        'src/RenderingResources.ts',
+        'src/exporter/AlphaTexExporterSettings.ts',
+        'src/exporter/Gp7ExporterSettings.ts'
     ];
 
     let api: API;

@@ -1,5 +1,6 @@
 import type * as alphaTab from '@coderline/alphatab';
 import type { Settings, model } from '@coderline/alphatab';
+import type { ScoreExportSettings } from '../../state/exports';
 
 /** The alphaTab module namespace; entries read enums and model classes from it. */
 type AlphaTabModule = typeof alphaTab;
@@ -24,10 +25,10 @@ export type SettingControl =
  * - `midi` regenerates the playback, `renderMidi` does both
  * - `player` recreates the audio player (settings alphaTab reads only when creating one)
  * - `reload` re-imports the open file (importer settings)
- * - `none` is read on demand, e.g. by the exporters
+ * - `export` edits the store's export options, which the next export reads
  * - `stylesheet` edits the loaded score
  */
-export type SettingEffect = 'render' | 'apply' | 'midi' | 'renderMidi' | 'player' | 'reload' | 'none' | 'stylesheet';
+export type SettingEffect = 'render' | 'apply' | 'midi' | 'renderMidi' | 'player' | 'reload' | 'export' | 'stylesheet';
 
 interface SettingBase {
     id: string;
@@ -37,7 +38,7 @@ interface SettingBase {
 }
 
 export interface SettingsEntry extends SettingBase {
-    effect: Exclude<SettingEffect, 'stylesheet'>;
+    effect: Exclude<SettingEffect, 'export' | 'stylesheet'>;
     read(settings: Settings): SettingValue;
     write(settings: Settings, value: SettingValue, module: AlphaTabModule): void;
 }
@@ -48,7 +49,13 @@ export interface StylesheetEntry extends SettingBase {
     write(score: model.Score, value: SettingValue): void;
 }
 
-export type SchemaEntry = SettingsEntry | StylesheetEntry;
+export interface ExportEntry extends SettingBase {
+    effect: 'export';
+    read(settings: ScoreExportSettings): SettingValue;
+    write(settings: ScoreExportSettings, value: SettingValue): void;
+}
+
+export type SchemaEntry = SettingsEntry | ExportEntry | StylesheetEntry;
 
 export interface SchemaGroup {
     id: string;
@@ -130,6 +137,19 @@ function font(path: string, label: string): SettingsEntry {
             const parsed = module.model.Font.fromJson(v);
             if (parsed) { setPath(s, path, parsed); }
         },
+    };
+}
+
+/** A setting of the score exporters at `path` of {@link ScoreExportSettings}. */
+function exportOption(path: string, label: string, control: SettingControl, description?: string): ExportEntry {
+    return {
+        id: `exporter.${path}`,
+        label,
+        description,
+        control,
+        effect: 'export',
+        read: (s) => getPath(s, path) as SettingValue,
+        write: (s, v) => setPath(s, path, v),
     };
 }
 
@@ -466,10 +486,11 @@ export function buildSchema(module: AlphaTabModule): SchemaGroup[] {
         {
             id: 'exporter',
             title: 'Export',
-            description: 'Used by the alphaTex export and conversion.',
+            description: 'Used by the score downloads and the alphaTex conversion.',
             entries: [
-                plain('exporter.indent', 'Indent (negative: no formatting)', { type: 'number', min: -1, step: 1 }, 'none'),
-                plain('exporter.comments', 'Write comments', { type: 'toggle' }, 'none'),
+                exportOption('alphaTex.indent', 'Indent (alphaTex; negative: no formatting)', { type: 'number', min: -1, step: 1 }),
+                exportOption('alphaTex.comments', 'Write comments (alphaTex)', { type: 'toggle' }),
+                exportOption('gp7.showBackingTrackPanel', 'Show audio track panel (Guitar Pro)', { type: 'toggle' }, 'Only for files with an embedded backing track'),
             ],
         },
         {

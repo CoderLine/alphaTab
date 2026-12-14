@@ -1,4 +1,5 @@
 import { AlphaTexExporter } from '@coderline/alphatab/exporter/AlphaTexExporter';
+import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexExporterSettings';
 import { AlphaTexErrorWithDiagnostics } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
@@ -118,39 +119,25 @@ describe('AlphaTexExporterTest', () => {
         }
     }
 
-    it('notation-legend-roundtrip', async () => {
-        const score = (await loadScore('visual-tests/notation-legend/notation-legend.gp'))!;
-        // fill some more details to cover all features
-        score.title = 'Notation Legend';
-        score.subTitle = 'for test suite';
-        score.artist = 'alphaTab';
+    function formattedSettings(): AlphaTexExporterSettings {
+        const settings = new AlphaTexExporterSettings();
+        settings.comments = true;
+        settings.indent = 2;
+        return settings;
+    }
 
-        const settings = new Settings();
-        settings.exporter.comments = true;
-        settings.exporter.indent = 2;
-
-        ComparisonHelpers.alphaTexExportRoundtripPrepare(score);
-        const exported = exportAlphaTex(score!, settings);
-
-        const reimportedScore = ScoreLoader.loadAlphaTex(exported);
-        ComparisonHelpers.alphaTexExportRoundtripPrepare(reimportedScore);
-
-        ComparisonHelpers.alphaTexExportRoundtripEqual('export-roundtrip', reimportedScore, score);
-    });
-
-    it('exact-contents-formatted', async () => {
+    async function loadFormattedScore(): Promise<Score> {
         const score = (await loadScore('visual-tests/notation-legend/notation-legend.gp'))!;
 
         // fill some more details to cover all features
         score.title = 'Notation Legend';
         score.subTitle = 'for test suite';
         score.artist = 'alphaTab';
+        return score;
+    }
 
-        const settings = new Settings();
-        settings.exporter.comments = true;
-        settings.exporter.indent = 2;
-
-        let data = exportAlphaTex(score!, settings);
+    async function expectFormattedContents(actual: string): Promise<void> {
+        let data = actual;
         let expected = await TestPlatform.loadFileAsString('test-data/exporter/notation-legend-formatted.atex');
 
         data = data.replaceAll('\r', '').trim();
@@ -179,6 +166,81 @@ describe('AlphaTexExporterTest', () => {
         } else {
             await TestPlatform.deleteFile('test-data/exporter/notation-legend-formatted.atex.new');
         }
+    }
+
+    it('notation-legend-roundtrip', async () => {
+        const score = (await loadScore('visual-tests/notation-legend/notation-legend.gp'))!;
+        // fill some more details to cover all features
+        score.title = 'Notation Legend';
+        score.subTitle = 'for test suite';
+        score.artist = 'alphaTab';
+
+        ComparisonHelpers.alphaTexExportRoundtripPrepare(score);
+        const exported = new AlphaTexExporter(formattedSettings()).exportToString(score!);
+
+        const reimportedScore = ScoreLoader.loadAlphaTex(exported);
+        ComparisonHelpers.alphaTexExportRoundtripPrepare(reimportedScore);
+
+        ComparisonHelpers.alphaTexExportRoundtripEqual('export-roundtrip', reimportedScore, score);
+    });
+
+    it('exact-contents-formatted', async () => {
+        const score = await loadFormattedScore();
+        await expectFormattedContents(new AlphaTexExporter(formattedSettings()).exportToString(score));
+    });
+
+    /*@target web*/
+    it('exact-contents-formatted-json-settings', async () => {
+        const score = await loadFormattedScore();
+        await expectFormattedContents(new AlphaTexExporter({ comments: true, indent: 2 }).exportToString(score));
+    });
+
+    function exporterSettings(indent: number, comments: boolean): AlphaTexExporterSettings {
+        const settings = new AlphaTexExporterSettings();
+        settings.indent = indent;
+        settings.comments = comments;
+        return settings;
+    }
+
+    it('exporter-settings-instance-is-used', () => {
+        const score = ScoreLoader.loadAlphaTex('\\title "Test" . C4.4 | D4.4');
+        const withComments = new AlphaTexExporter(exporterSettings(2, true)).exportToString(score);
+        const withoutComments = new AlphaTexExporter(exporterSettings(2, false)).exportToString(score);
+        expect(withComments).not.toBe(withoutComments);
+
+        const settings = new AlphaTexExporterSettings();
+        const exporter = new AlphaTexExporter(settings);
+        expect(exporter.exporterSettings).toBe(settings);
+        expect(exporter.exportToString(score)).toBe(withoutComments);
+        settings.comments = true;
+        expect(exporter.exportToString(score)).toBe(withComments);
+    });
+
+    it('exact-contents-formatted-deprecated-settings', async () => {
+        const score = await loadFormattedScore();
+        const settings = new Settings();
+        settings.exporter.comments = true;
+        settings.exporter.indent = 2;
+        await expectFormattedContents(new AlphaTexExporter().exportToString(score, settings));
+    });
+
+    it('exporter-settings-take-precedence-over-deprecated-settings', () => {
+        const score = ScoreLoader.loadAlphaTex('\\title "Test" . C4.4 | D4.4');
+        const settings = new Settings();
+        settings.exporter.comments = true;
+        settings.exporter.indent = 4;
+
+        // indent differs from its default and wins, comments is at its default and the deprecated value applies
+        const exporter = new AlphaTexExporter(exporterSettings(0, false));
+        const expected = new AlphaTexExporter(exporterSettings(0, true)).exportToString(score);
+        expect(new AlphaTexExporter(exporterSettings(4, true)).exportToString(score)).not.toBe(expected);
+        expect(exporter.exportToString(score, settings)).toBe(expected);
+        expect(exporter.exporterSettings.comments).toBe(false);
+
+        // the deprecated values are resolved per export
+        expect(exporter.exportToString(score, new Settings())).toBe(
+            new AlphaTexExporter(exporterSettings(0, false)).exportToString(score)
+        );
     });
 
     // Note: we just test all our importer and visual tests to cover all features

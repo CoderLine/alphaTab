@@ -10,7 +10,7 @@
  */
 export class SerializerSchema {
     /**
-     * A hash of the field ids, keys and types of all serialized classes (51 classes).
+     * A hash of the field ids, keys and types of all serialized classes (53 classes).
      */
-    public static readonly fingerprint: number = 0xc7aaa456;
+    public static readonly fingerprint: number = 0xf9f5513e;
 }
