@@ -3947,7 +3947,9 @@ public final class alphaTab/model/AutomationType$Companion : alphaTab/core/IAlph
 
 public final class alphaTab/model/BackingTrack {
 	public fun <init> ()V
+	public final fun getOriginalFilePath ()Ljava/lang/String;
 	public final fun getRawAudioFile ()LalphaTab/core/ecmaScript/Uint8Array;
+	public final fun setOriginalFilePath (Ljava/lang/String;)V
 	public final fun setRawAudioFile (LalphaTab/core/ecmaScript/Uint8Array;)V
 }
 

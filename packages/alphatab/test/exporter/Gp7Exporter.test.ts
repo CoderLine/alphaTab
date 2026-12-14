@@ -68,6 +68,17 @@ describe('Gp7ExporterTest', () => {
         expect(new Gp7Exporter({ showBackingTrackPanel: true }).exporterSettings.showBackingTrackPanel).toBe(true);
     });
 
+    it('keeps-backing-track-original-file-path', async () => {
+        const expected = (await loadScore('guitarpro8/canon-audio-track.gp'))!;
+        expect(expected.backingTrack!.originalFilePath).toBe(
+            'C:/Users/Daniel/Downloads/Canon Rock (JerryC) - The Original/Canon Rock (JerryC) - The Original (128kbit_AAC).ogg'
+        );
+
+        const actual = ScoreLoader.loadScoreFromBytes(exportGp7(expected));
+        expect(actual.backingTrack!.originalFilePath).toBe(expected.backingTrack!.originalFilePath);
+        expect(actual.backingTrack!.rawAudioFile).toEqual(expected.backingTrack!.rawAudioFile);
+    });
+
     async function loadScore(name: string): Promise<Score | null> {
         try {
             const data = await TestPlatform.loadFile(`test-data/${name}`);

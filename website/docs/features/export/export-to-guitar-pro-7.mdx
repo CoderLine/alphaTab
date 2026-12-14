@@ -61,7 +61,7 @@ api.scoreLoaded.on(() => {
 - `Content/score.gpif` — the GPIF XML with tracks, staves, bars, beats, notes, and effects.
 - `Content/BinaryStylesheet` — the score-level stylesheet Guitar Pro reads on load.
 - `Content/PartConfiguration` and `Content/LayoutConfiguration` — visibility and layout hints per part.
-- The backing-track asset, when the loaded score carries one.
+- The backing-track asset, when the loaded score carries one, with the path of the audio file it was embedded from ([`originalFilePath`](/docs/reference/types/model/backingtrack#originalfilepath)) if known. Guitar Pro offers to turn the embedded audio into a linked audio file only when this path is set. Guitar Pro files keep it when alphaTab reads and writes them.
 - `Content/Preferences.json`, next to the backing-track asset: whether Guitar Pro shows its audio track panel. See [Open with the audio track panel](#open-with-the-audio-track-panel).
 
 Guitar Pro 7 and Guitar Pro 8 both open the resulting file. Any GP8-only additions the source score used are downgraded to their GP7 equivalent where possible.

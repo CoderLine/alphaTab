@@ -312,6 +312,9 @@ export class GpifParser {
         let embeddedFilePath = '';
         for (const c of element.childElements()) {
             switch (c.localName) {
+                case 'OriginalFilePath':
+                    this.score.backingTrack!.originalFilePath = c.innerText;
+                    break;
                 case 'EmbeddedFilePath':
                     embeddedFilePath = c.innerText;
                     break;

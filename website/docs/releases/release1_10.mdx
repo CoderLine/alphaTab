@@ -22,6 +22,8 @@ const data = exporter.export(api.score, api.settings);
 
 The option lives in [`Gp7ExporterSettings`](/docs/reference/types/exporter/gp7exportersettings), the settings of the Guitar Pro exporter. Each exporter now takes its own settings in its constructor: `AlphaTexExporter` takes [`AlphaTexExporterSettings`](/docs/reference/types/exporter/alphatexexportersettings) with `indent` and `comments`. In JavaScript, pass a plain object with the values to change, on .NET and Kotlin an instance. Details: [Open with the audio track panel](/docs/features/export/export-to-guitar-pro-7#open-with-the-audio-track-panel) and [Formatting knobs](/docs/features/export/export-to-alphatex#formatting-knobs) of the alphaTex export.
 
+Exported Guitar Pro files keep the path of the audio file their backing track was embedded from, [`BackingTrack.originalFilePath`](/docs/reference/types/model/backingtrack#originalfilepath). Guitar Pro offers to turn the embedded audio into a linked audio file only when this path is set; files exported from alphaTab now keep this option.
+
 Thanks to [@sgabenov](https://github.com/sgabenov) for contributing the audio track panel option, which this feature builds on.
 
 #### playback: per-note audio settings

@@ -1050,6 +1050,7 @@ export class SerializerFill {
         if (depth > 8) {
             return;
         }
+        obj.originalFilePath = 'x ä€𝄞';
     }
     public static fillSustainPedalMarker(obj: SustainPedalMarker, depth: number = 0): void {
         if (depth > 8) {
