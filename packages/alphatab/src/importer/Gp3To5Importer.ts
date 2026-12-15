@@ -834,6 +834,7 @@ export class Gp3To5Importer extends ScoreImporter {
         if (beatCount === 0) {
             return;
         }
+        this._ensureLoopBoundary(beatCount, Gp3To5Importer._maxBeatCount, 'beat count');
 
         //
         // fast path where we know we read the full voice
@@ -847,9 +848,8 @@ export class Gp3To5Importer extends ScoreImporter {
 
         //
         // fallback to detection of empty voices we can skip.
-        // GP5 empty second voices are always a single beat with the isEmpty flag,
-        // so a beat count above 1 is guaranteed to be real content.
-        if (beatCount === 1 && this._skipEmptyVoice()) {
+        // Guitar Pro writes a single empty beat, TuxGuitar one empty beat per time signature numerator.
+        if (this._skipEmptyVoice(beatCount)) {
             return;
         }
 
@@ -864,7 +864,6 @@ export class Gp3To5Importer extends ScoreImporter {
         const newVoice: Voice = new Voice();
         bar.addVoice(newVoice);
 
-        this._ensureLoopBoundary(beatCount, Gp3To5Importer._maxBeatCount, 'beat count');
         for (let i = 0; i < beatCount; i++) {
             this.readBeat(track, bar, newVoice);
         }
@@ -886,32 +885,48 @@ export class Gp3To5Importer extends ScoreImporter {
     }
 
     /**
-     * Attempts to skip a fully empty voice.
-     * @returns true if we detected an empty voice, false if the beat was not empty and a full voice has to be read.
+     * Attempts to skip a voice consisting only of empty beats without content.
+     * @returns true if the voice was skipped, false if the stream was rewound to the start of the voice and it has to be read fully.
      */
-    private _skipEmptyVoice(): boolean {
+    private _skipEmptyVoice(beatCount: number): boolean {
         const startOfVoice = this.data.position;
-
-        // aligned with readBeat, find out if we are having an empty beat.
-        const flags = this.data.readByte();
-        let isEmpty = false;
-        if ((flags & 0x40) !== 0) {
-            const type = this.data.readByte();
-            isEmpty = (type & 0x02) === 0;
+        for (let i = 0; i < beatCount; i++) {
+            if (!this._skipEmptyBeat()) {
+                this.data.position = startOfVoice;
+                return false;
+            }
         }
+        return true;
+    }
 
-        // NOTE: we don't check any of the other flags on an empty voice, we assume no effects are set to be read.
-
-        // seek back to start of voice for a full read; costs a duplicate read of these bytes.
-        if (!isEmpty) {
-            this.data.position = startOfVoice;
+    /**
+     * Skips an empty beat which carries nothing but its rhythm. Aligned with the byte layout read by readBeat.
+     * @returns false if the beat is not empty or carries content, leaving the stream at an undefined position.
+     */
+    private _skipEmptyBeat(): boolean {
+        const flags = this.data.readByte();
+        // Guitar Pro copies dots (0x01) and tuplet (0x20) of the previous beat to new empty beats.
+        if ((flags & 0x40) === 0 || (flags & ~0x61) !== 0) {
+            return false;
+        }
+        const type = this.data.readByte();
+        if ((type & 0x02) !== 0) {
             return false;
         }
 
-        // read the remaining bytes of the empty beat to avoid input stream desync (aligned with readBeat).
-        this.data.skip(2); // duration + stringFlags
+        this.data.skip(1); // duration
+        if ((flags & 0x20) !== 0) {
+            this.data.skip(4); // tuplet
+        }
+        const stringFlags = this.data.readByte();
+        if (stringFlags !== 0) {
+            return false;
+        }
         if (this._versionNumber >= 500) {
-            this.data.skip(2); // flags2
+            const flags2 = IOHelper.readInt16LE(this.data);
+            if ((flags2 & 0x800) !== 0) {
+                this.data.skip(1); // break secondary beams
+            }
         }
 
         return true;
