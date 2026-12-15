@@ -136,7 +136,20 @@ export enum Visibility {
 }
 
 export interface DocumentedElement extends Node {
-    documentation?: string;
+    documentation?: DocumentationPart[];
+}
+
+/** Plain text, or a link the printers write in the link syntax of their target. */
+export type DocumentationPart = string | DocumentationLink;
+
+/** A `{@link}` of a doc comment. */
+export interface DocumentationLink {
+    /** The linked declaration, if the checker resolves the written name. */
+    tsSymbol?: ts.Symbol;
+    /** The written name, or the address of a link to a web page. */
+    target: string;
+    label?: string;
+    isUrl: boolean;
 }
 export interface AttributedElement extends Node {
     attributes?: Attribute[];

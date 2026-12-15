@@ -557,6 +557,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * platform: on Android, the `AlphaTabView` renders again at the new density when the display density changes while it stays attached, and the Compose `AlphaTab` no longer shows a blank area while it renders at the new density. Before, the view kept the old density until it was attached again ([#3091](https://github.com/CoderLine/alphaTab/issues/3091))
 * platform: in the Avalonia control, the beat cursor jumps to the next system at a line wrap. Before, it could glide back across the system ([#3091](https://github.com/CoderLine/alphaTab/issues/3091))
 * packages: the `AlphaTab` NuGet package and the `alphaTab` AAR ship the licence of the Bravura font they contain, `Bravura-OFL.txt`, and its `Bravura-FONTLOG.txt`, as the npm package does. In the NuGet package they are in `font/` next to a `THIRD-PARTY-NOTICES.txt`, in the AAR they are assets next to `Bravura.otf`, and the POM of `alphaTab` lists the font licence. Before, both packages contained the font without its licence.
+* platform: in Visual Studio, Rider and Android Studio, the API documentation of the .NET and Kotlin libraries names the types and members its descriptions refer to, and links to them where they exist on the platform. Before, these references were missing, which left gaps in the text such as "within a  which can be styled via " ([#3135](https://github.com/CoderLine/alphaTab/issues/3135))
 
 ### Upgrade Notes
 

@@ -327,6 +327,7 @@ export function visitGetAccessor(
         );
 
         parent.members.push(newProperty);
+        state.context.symbols.register(newProperty);
     }
 }
 
@@ -421,6 +422,7 @@ export function visitSetAccessor(
     newProperty.setAccessor.valueParameterName = setParamName !== 'value' ? setParamName : undefined;
 
     parent.members.push(newProperty);
+    state.context.symbols.register(newProperty);
 
     return newProperty.setAccessor;
 }

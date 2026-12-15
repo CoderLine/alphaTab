@@ -129,25 +129,66 @@ export default class CSharpAstPrinter extends AstPrinterBase {
         }
     }
 
-    protected writeDocumentationLines(documentation: string, multiLine: boolean) {
-        const lines = documentation.split('\n');
+    protected writeDocumentationLines(documentation: readonly cs.DocumentationPart[], multiLine: boolean) {
+        const lines = this.documentationText(documentation).split('\n');
         if (lines.length > 1 || multiLine) {
             if (!this._isStartOfLine) {
                 this.writeLine();
             }
             for (const line of lines) {
-                this.writeLine(`/// ${this.escapeXmlDoc(line)}`);
+                this.writeLine(`/// ${line}`);
             }
         } else if (lines.length === 1) {
             if (this._isStartOfLine) {
-                this.writeLine(`/// ${this.escapeXmlDoc(lines[0])}`);
+                this.writeLine(`/// ${lines[0]}`);
             } else {
-                this.write(this.escapeXmlDoc(lines[0]));
+                this.write(lines[0]);
             }
         }
     }
     protected escapeXmlDoc(s: string): string {
         return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    protected override documentationPlainText(text: string): string {
+        return this.escapeXmlDoc(text);
+    }
+
+    protected override documentationLinkText(link: cs.DocumentationLink): string {
+        let attribute: string | undefined;
+        if (link.isUrl) {
+            attribute = `href="${this.escapeXmlDoc(link.target).replace(/"/g, '&quot;')}"`;
+        } else {
+            const target = this.resolveDocumentationLink(link);
+            if (target) {
+                attribute = `cref="${this._crefName(target.type, target.member)}"`;
+            }
+        }
+        const label = link.label === undefined ? undefined : this.escapeXmlDoc(link.label);
+        if (!attribute) {
+            return label ?? this.escapeXmlDoc(link.target);
+        }
+        return label === undefined ? `<see ${attribute}/>` : `<see ${attribute}>${label}</see>`;
+    }
+
+    private _crefName(type: cs.NamedTypeDeclaration, member: (cs.NamedElement & cs.Node) | undefined): string {
+        const typeParameters = (d: { typeParameters?: cs.TypeParameterDeclaration[] }) =>
+            d.typeParameters && d.typeParameters.length > 0 ? `{${d.typeParameters.map(p => p.name).join(',')}}` : '';
+        const typeName = this._context.getFullName(type) + typeParameters(type);
+        if (!member) {
+            return typeName;
+        }
+        const memberName = `${typeName}.${this.escapeIdentifier(member.name)}`;
+        if (!cs.isMethodDeclaration(member)) {
+            return memberName;
+        }
+        // the parameter list keeps the reference unambiguous next to overloads, also hand-written ones
+        const parameterTypes = member.parameters.map(p =>
+            this.capturedText(() => this.writeType(p.type!, false, p.params))
+                .replace(/</g, '{')
+                .replace(/>/g, '}')
+        );
+        return `${memberName}${typeParameters(member)}(${parameterTypes.join(',')})`;
     }
 
     protected writeParameter(p: cs.ParameterDeclaration) {
