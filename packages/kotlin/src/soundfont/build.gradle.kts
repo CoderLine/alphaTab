@@ -57,7 +57,6 @@ androidComponents {
 mavenPublishing {
     coordinates(group.toString(), "alphaTab-soundfont", version.toString())
     configure(
-        // the package holds only the SoundFont asset, there is no API to document
         AndroidSingleVariantLibrary(
             javadocJar = JavadocJar.Empty(),
             sourcesJar = SourcesJar.Sources(),

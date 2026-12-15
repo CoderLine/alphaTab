@@ -7,7 +7,6 @@ import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 plugins {
     alias(libs.plugins.jetbrains.kotlin.jvm)
     `java-library`
-    alias(libs.plugins.dokka)
     alias(libs.plugins.mavenPublish)
     alias(libs.plugins.animalsniffer)
 }
@@ -88,7 +87,7 @@ animalsniffer {
 
 mavenPublishing {
     coordinates(group.toString(), "alphaTab-core", version.toString())
-    configure(KotlinJvm(javadocJar = JavadocJar.Dokka("dokkaGeneratePublicationHtml"), sourcesJar = SourcesJar.Sources()))
+    configure(KotlinJvm(javadocJar = JavadocJar.Empty(), sourcesJar = SourcesJar.Sources()))
     pom {
         name = "alphaTab-core"
     }
