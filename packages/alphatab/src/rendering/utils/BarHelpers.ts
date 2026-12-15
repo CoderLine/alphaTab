@@ -166,6 +166,15 @@ export class BarHelpers {
                 ].map(r => [`${r.timeSignatureNumerator}_${r.timeSignatureDenominator}`, r] as [string, BeamingRules])
             );
 
+            // cut time beams eighths per half note beat, shorter notes per quarter
+            const cutTime = new BeamingRules();
+            cutTime.timeSignatureNumerator = 2;
+            cutTime.timeSignatureDenominator = 2;
+            cutTime.groups.set(Duration.Eighth, [4, 4]);
+            cutTime.groups.set(Duration.Sixteenth, [4, 4, 4, 4]);
+            cutTime.finish();
+            defaultBeamingRules.set('2_2', cutTime);
+
             BarHelpers._defaultBeamingRules = defaultBeamingRules;
         }
 
