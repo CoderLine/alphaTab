@@ -5532,6 +5532,7 @@ public final class alphaTab/model/Note {
 	public final fun getOrnament ()LalphaTab/model/NoteOrnament;
 	public final fun getPalmMuteDestination ()LalphaTab/model/Note;
 	public final fun getPercussionArticulation ()D
+	public final fun getPercussionArticulation ()LalphaTab/model/InstrumentArticulation;
 	public final fun getPlaybackEndOffset ()D
 	public final fun getPlaybackStartOffset ()D
 	public final fun getPlaybackVelocity ()Ljava/lang/Double;
@@ -5783,22 +5784,6 @@ public final class alphaTab/model/Ottavia$Companion : alphaTab/core/IAlphaTabEnu
 	public synthetic fun fromValue (D)Ljava/lang/Object;
 	public fun getValues ()[LalphaTab/model/Ottavia;
 	public synthetic fun getValues ()[Ljava/lang/Object;
-}
-
-public final class alphaTab/model/PercussionMapper {
-	public static final field Companion LalphaTab/model/PercussionMapper$Companion;
-	public fun <init> ()V
-	public static final fun getArticulation (LalphaTab/model/Note;)LalphaTab/model/InstrumentArticulation;
-	public static final fun getArticulationById (D)LalphaTab/model/InstrumentArticulation;
-	public static final fun getInstrumentArticulations ()LalphaTab/collections/Map;
-	public static final fun setInstrumentArticulations (LalphaTab/collections/Map;)V
-}
-
-public final class alphaTab/model/PercussionMapper$Companion {
-	public final fun getArticulation (LalphaTab/model/Note;)LalphaTab/model/InstrumentArticulation;
-	public final fun getArticulationById (D)LalphaTab/model/InstrumentArticulation;
-	public final fun getInstrumentArticulations ()LalphaTab/collections/Map;
-	public final fun setInstrumentArticulations (LalphaTab/collections/Map;)V
 }
 
 public final class alphaTab/model/PickStroke : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
