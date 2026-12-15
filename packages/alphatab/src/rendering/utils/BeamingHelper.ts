@@ -194,6 +194,10 @@ export class BeamingHelper {
                 if (this.beats.length === 0) {
                     this.beats = [beat];
                 } else if (this.isRestBeamHelper) {
+                    if (!this.restBeats) {
+                        this.restBeats = [];
+                    }
+                    this.restBeats.push(this.beats[0]);
                     this.beats[0] = beat;
                 } else {
                     this.beats.push(beat);

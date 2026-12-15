@@ -294,121 +294,101 @@ export class NumberedBarRenderer extends LineBarRenderer {
         if (h.beats.length === 0 || h.graceType !== GraceType.None) {
             return;
         }
+        for (const beat of h.beats) {
+            this._paintUnderlines(cx, cy, canvas, h, flagsElement, beat);
+        }
         // rests carry underlines like numbers, also the ones the beams leave out of h.beats
-        const voiceBeats = h.voice!.beats;
-        const lastIndex = this._lastGroupBeatIndex(h);
-        for (let i = this._firstGroupBeatIndex(h); i <= lastIndex; i++) {
-            const beat: Beat = voiceBeats[i];
-            if (beat.isEmpty || this.helpers.getBeamingHelperForBeat(beat) !== h) {
-                continue;
+        const restBeats = h.restBeats;
+        if (restBeats) {
+            for (const beat of restBeats) {
+                if (!beat.isEmpty) {
+                    this._paintUnderlines(cx, cy, canvas, h, flagsElement, beat);
+                }
+            }
+        }
+    }
+
+    private _paintUnderlines(
+        cx: number,
+        cy: number,
+        canvas: ICanvas,
+        h: BeamingHelper,
+        flagsElement: BeatSubElement,
+        beat: Beat
+    ): void {
+        const previousColor = ElementStyleHelper.applyBeat(canvas, flagsElement, beat);
+        try {
+            const container = this.voiceContainer.getBeatContainer(beat) as NumberedBeatContainerGlyph | undefined;
+            // the underlines hang below the numbers: the first line spans the whole group,
+            // shorter durations add their lines below it
+            const barSpacing: number = this.beamSpacing + this.beamThickness;
+            const barSize = this.beamThickness;
+
+            let barCount: number = ModelUtils.getIndex(beat.duration) - 2;
+            let beatLineX: number = this.getBeatX(beat, BeatXPosition.PreNotes);
+
+            // a line continues to the next number only if that number has the line too,
+            // otherwise it ends at this number (e.g. the second line of 16-16-8 stops at the second 16th)
+            const barStartX: number = beatLineX;
+            const ownBarEndX: number = this.getBeatX(beat, BeatXPosition.PostNotes);
+            let connectedBarCount: number = 0;
+            let connectedBarEndX: number = ownBarEndX;
+            const next = container ? container.nextInGroup : null;
+            if (next) {
+                const nextBeat = next.beat;
+                connectedBarCount = Math.min(barCount, ModelUtils.getIndex(nextBeat.duration) - 2);
+                connectedBarEndX = this.getBeatX(nextBeat, BeatXPosition.PreNotes);
             }
 
-            const previousColor = ElementStyleHelper.applyBeat(canvas, flagsElement, beat);
-            try {
-                const container = this.voiceContainer.getBeatContainer(beat) as NumberedBeatContainerGlyph | undefined;
-                // the underlines hang below the numbers: the first line spans the whole group,
-                // shorter durations add their lines below it
-                const barSpacing: number = this.beamSpacing + this.beamThickness;
-                const barSize = this.beamThickness;
+            // the underline block starts with a gap below the numbers, followed by a spacing before every line
+            const barStart: number =
+                cy +
+                this.y +
+                this.calculateBeamY(h, beatLineX) -
+                (container ? container.underlinesHeight : 0) +
+                2 * this.beamSpacing;
+            for (let barIndex = 0; barIndex < barCount; barIndex++) {
+                const barY: number = barStart + barIndex * barSpacing;
+                const barEndX: number = barIndex < connectedBarCount ? connectedBarEndX : ownBarEndX;
 
-                let barCount: number = ModelUtils.getIndex(beat.duration) - 2;
-                let beatLineX: number = this.getBeatX(beat, BeatXPosition.PreNotes);
+                LineBarRenderer.paintSingleBar(
+                    canvas,
+                    cx + this.x + barStartX,
+                    barY,
+                    cx + this.x + barEndX,
+                    barY,
+                    barSize
+                );
+            }
 
-                // a line continues to the next number only if that number has the line too,
-                // otherwise it ends at this number (e.g. the second line of 16-16-8 stops at the second 16th)
-                const barStartX: number = beatLineX;
-                const ownBarEndX: number = this.getBeatX(beat, BeatXPosition.PostNotes);
-                let connectedBarCount: number = 0;
-                let connectedBarEndX: number = ownBarEndX;
-                let next = i + 1;
-                while (next <= lastIndex && this.helpers.getBeamingHelperForBeat(voiceBeats[next]) !== h) {
-                    next++;
-                }
-                if (next <= lastIndex && !voiceBeats[next].isEmpty) {
-                    const nextBeat = voiceBeats[next];
-                    connectedBarCount = Math.min(barCount, ModelUtils.getIndex(nextBeat.duration) - 2);
-                    connectedBarEndX = this.getBeatX(nextBeat, BeatXPosition.PreNotes);
-                }
-
-                // the underline block starts with a gap below the numbers, followed by a spacing before every line
-                const barStart: number =
-                    cy +
-                    this.y +
-                    this.calculateBeamY(h, beatLineX) -
-                    (container ? container.underlinesHeight : 0) +
-                    2 * this.beamSpacing;
-                for (let barIndex = 0; barIndex < barCount; barIndex++) {
-                    const barY: number = barStart + barIndex * barSpacing;
-                    const barEndX: number = barIndex < connectedBarCount ? connectedBarEndX : ownBarEndX;
-
-                    LineBarRenderer.paintSingleBar(
-                        canvas,
-                        cx + this.x + barStartX,
-                        barY,
-                        cx + this.x + barEndX,
-                        barY,
-                        barSize
-                    );
-                }
-
-                // dashes for additional numbers
-                if (container && container.hasAdditionalNumbers) {
-                    for (const additionalNumber of container.iterateAdditionalNumbers()) {
-                        barCount = additionalNumber.barCount;
-                        beatLineX =
+            // dashes for additional numbers
+            if (container && container.hasAdditionalNumbers) {
+                for (const additionalNumber of container.iterateAdditionalNumbers()) {
+                    barCount = additionalNumber.barCount;
+                    beatLineX =
+                        this.beatGlyphsStart +
+                        additionalNumber.x +
+                        additionalNumber.getBeatX(BeatXPosition.PreNotes, false);
+                    for (let barIndex = 0; barIndex < barCount; barIndex++) {
+                        const barY: number = barStart + barIndex * barSpacing;
+                        const additionalBarEndX =
                             this.beatGlyphsStart +
                             additionalNumber.x +
-                            additionalNumber.getBeatX(BeatXPosition.PreNotes, false);
-                        for (let barIndex = 0; barIndex < barCount; barIndex++) {
-                            const barY: number = barStart + barIndex * barSpacing;
-                            const additionalBarEndX =
-                                this.beatGlyphsStart +
-                                additionalNumber.x +
-                                additionalNumber.getBeatX(BeatXPosition.PostNotes, false);
-                            LineBarRenderer.paintSingleBar(
-                                canvas,
-                                cx + this.x + beatLineX,
-                                barY,
-                                cx + this.x + additionalBarEndX,
-                                barY,
-                                barSize
-                            );
-                        }
+                            additionalNumber.getBeatX(BeatXPosition.PostNotes, false);
+                        LineBarRenderer.paintSingleBar(
+                            canvas,
+                            cx + this.x + beatLineX,
+                            barY,
+                            cx + this.x + additionalBarEndX,
+                            barY,
+                            barSize
+                        );
                     }
                 }
-            } finally {
-                ElementStyleHelper.restore(canvas, previousColor);
             }
+        } finally {
+            ElementStyleHelper.restore(canvas, previousColor);
         }
-    }
-
-    /**
-     * The index of the first beat in the voice that belongs to the group, a rest before its first note included.
-     */
-    private _firstGroupBeatIndex(h: BeamingHelper): number {
-        const voiceBeats = h.voice!.beats;
-        let first = h.beats[0].index;
-        for (let i = first - 1; i >= 0; i--) {
-            const helper = this.helpers.getBeamingHelperForBeat(voiceBeats[i]);
-            if (helper === h) {
-                first = i;
-            } else if (voiceBeats[i].graceType === GraceType.None) {
-                break;
-            }
-        }
-        return first;
-    }
-
-    /**
-     * The index of the last beat in the voice that belongs to the group, rests after its last note included.
-     */
-    private _lastGroupBeatIndex(h: BeamingHelper): number {
-        const voiceBeats = h.voice!.beats;
-        let last = h.beats[h.beats.length - 1].index;
-        while (last + 1 < voiceBeats.length && this.helpers.getBeamingHelperForBeat(voiceBeats[last + 1]) === h) {
-            last++;
-        }
-        return last;
     }
 
     protected override calculateOverflows(rendererTop: number, rendererBottom: number): void {
@@ -693,6 +673,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
 
         let helper: BeamingHelper | null = null;
         let helperUnderlinesHeight = 0;
+        let previousInGroup: NumberedBeatContainerGlyph | null = null;
         const absoluteStart = this.bar.masterBar.start;
         for (const b of v.beats) {
             const mainContainer = new NumberedBeatContainerGlyph(b);
@@ -703,18 +684,33 @@ export class NumberedBarRenderer extends LineBarRenderer {
                 const h = this.helpers.getBeamingHelperForBeat(b);
                 if (!h) {
                     mainContainer.underlinesHeight = this._calculateBarHeight(b);
+                    previousInGroup = null;
                 } else {
                     if (h !== helper) {
                         helper = h;
+                        previousInGroup = null;
                         helperUnderlinesHeight = 0;
-                        for (let i = b.index, last = this._lastGroupBeatIndex(h); i <= last; i++) {
-                            const hb = v.beats[i];
-                            if (!hb.isEmpty && this.helpers.getBeamingHelperForBeat(hb) === h) {
-                                helperUnderlinesHeight = Math.max(helperUnderlinesHeight, this._calculateBarHeight(hb));
+                        for (const hb of h.beats) {
+                            helperUnderlinesHeight = Math.max(helperUnderlinesHeight, this._calculateBarHeight(hb));
+                        }
+                        if (h.restBeats) {
+                            for (const hb of h.restBeats) {
+                                if (!hb.isEmpty) {
+                                    helperUnderlinesHeight = Math.max(
+                                        helperUnderlinesHeight,
+                                        this._calculateBarHeight(hb)
+                                    );
+                                }
                             }
                         }
                     }
                     mainContainer.underlinesHeight = helperUnderlinesHeight;
+                    if (!b.isEmpty) {
+                        if (previousInGroup) {
+                            previousInGroup.nextInGroup = mainContainer;
+                        }
+                        previousInGroup = mainContainer;
+                    }
                 }
             }
             this.addBeatGlyph(mainContainer);

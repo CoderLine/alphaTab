@@ -1474,7 +1474,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             if (restBeats) {
                 for (const b of restBeats) {
                     // rest beats which are "under" the beam
-                    if (b.isRest && b.index < h.beats[h.beats.length - 1].index) {
+                    if (b.isRest && b.index > h.beats[0].index && b.index < h.beats[h.beats.length - 1].index) {
                         if (direction === BeamDirection.Up) {
                             const yNeededForRest = this.getBeatContainer(b)!.getBoundingBoxTop() - barSpacing;
                             const yGivenByCurrentValues = drawingInfo.calcY(this.getBeatX(b, BeatXPosition.Stem));
