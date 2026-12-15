@@ -28,6 +28,7 @@ export class ScoreBeatContainerGlyph extends BeatContainerGlyph {
     private _bend: ScoreBendGlyph | null = null;
     private _effectSlur: ScoreSlurGlyph | null = null;
     private _effectEndSlur: ScoreSlurGlyph | null = null;
+    private _unconnectedEffectSlur: ScoreSlurGlyph | null = null;
 
     public constructor(beat: Beat) {
         super(beat);
@@ -66,6 +67,7 @@ export class ScoreBeatContainerGlyph extends BeatContainerGlyph {
     public override doLayout(): void {
         this._effectSlur = null;
         this._effectEndSlur = null;
+        this._unconnectedEffectSlur = null;
 
         // make space for flag
         const sr = this.renderer as ScoreBarRenderer;
@@ -131,7 +133,7 @@ export class ScoreBeatContainerGlyph extends BeatContainerGlyph {
             this.addTie(tie);
         }
         if (n.slideInType !== SlideInType.None || n.slideOutType !== SlideOutType.None) {
-            const l: ScoreSlideLineGlyph = new ScoreSlideLineGlyph(n.slideInType, n.slideOutType, n, this);
+            const l: ScoreSlideLineGlyph = new ScoreSlideLineGlyph(n.slideInType, n.effectiveSlideOutType, n, this);
             this.addTie(l);
         }
         if (n.isSlurOrigin && n.slurDestination && n.slurDestination.isVisible) {
@@ -161,6 +163,17 @@ export class ScoreBeatContainerGlyph extends BeatContainerGlyph {
                 this._effectEndSlur = effectEndSlur;
                 this.addTie(effectEndSlur);
             }
+        }
+        // marks without target note share one short slur per chord, unless the chord starts an effect slur
+        if (
+            !this._unconnectedEffectSlur &&
+            n.hasUnconnectedEffectSlur(this.renderer.settings) &&
+            ScoreEffectSlurGlyph.getDestinationBeat(beat) === null
+        ) {
+            const stub = new ScoreEffectSlurGlyph(`score.slur.unconnected.${beat.id}`, beat, beat, false);
+            stub.isDangling = true;
+            this._unconnectedEffectSlur = stub;
+            this.addTie(stub);
         }
         if (n.hasBend) {
             if (!this._bend) {

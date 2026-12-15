@@ -1220,18 +1220,37 @@ export class TefBarBuilder {
 
         const laneCounts = this._assignLanes(units);
         this._createVoices(info, units, laneCounts);
-        TefBarBuilder._linkTies(events);
+        TefBarBuilder._linkNotes(events);
     }
 
     /**
-     * TablEdit ties a note to the previous note on its string, which may be in another voice.
+     * TablEdit ties a note to the previous note on its string and leads hammer-ons, pull-offs and slides into the
+     * next note on its string, both may be in another voice. Effects are applied on the first note of an event, the
+     * link starts at its last one.
      */
-    private static _linkTies(events: TefEvent[]): void {
+    private static _linkNotes(events: TefEvent[]): void {
         for (const e of events) {
             const origin = e.previous ? e.previous.lastNote : null;
             if (e.isTied && e.firstNote && origin) {
                 e.firstNote.tieOrigin = origin;
                 origin.tieDestination = e.firstNote;
+            }
+            const first = e.firstNote;
+            const last = e.lastNote;
+            const target = e.next ? e.next.firstNote : null;
+            if (!first || !last || !target) {
+                continue;
+            }
+            if (first.isHammerPullOrigin) {
+                first.isHammerPullOrigin = false;
+                last.isHammerPullOrigin = true;
+                last.hammerPullDestination = target;
+            }
+            if (first.slideOutType === SlideOutType.Legato || first.slideOutType === SlideOutType.Shift) {
+                const slideOutType = first.slideOutType;
+                first.slideOutType = SlideOutType.None;
+                last.slideOutType = slideOutType;
+                last.slideTarget = target;
             }
         }
     }

@@ -28,13 +28,13 @@ export class ScoreEffectSlurGlyph extends ScoreSlurGlyph {
 
     /**
      * Gets the beat on which the effect slur started on the given beat ends: the furthest destination
-     * of the effect slur chains starting on any note of the beat.
+     * of the effect slur chains starting on any note of the beat, with origin and destination visible.
      * @returns The destination beat or null if no effect slur chain starts on the beat.
      */
     public static getDestinationBeat(beat: Beat): Beat | null {
         let destination: Beat | null = null;
         for (const n of beat.notes) {
-            if (n.isEffectSlurOrigin && n.effectSlurDestination) {
+            if (n.isVisible && n.isEffectSlurOrigin && n.effectSlurDestination && n.effectSlurDestination.isVisible) {
                 const noteDestination = n.effectSlurDestination.beat;
                 if (!destination || noteDestination.absoluteDisplayStart > destination.absoluteDisplayStart) {
                     destination = noteDestination;

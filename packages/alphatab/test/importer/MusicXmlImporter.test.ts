@@ -2143,6 +2143,30 @@ describe('MusicXmlImporterTests', () => {
                 expect(notes[3].slideOrigin).toBeNull();
             });
 
+            it('hammer-on-pairs', () => {
+                const hammer = (type: string) => `<technical><hammer-on type="${type}">H</hammer-on></technical>`;
+                const score = load([
+                    [
+                        // a pair over a note on another string
+                        tab('A2', 6, 5, hammer('start')) +
+                            tab('B3', 2, 0) +
+                            tab('B2', 6, 7, hammer('stop')) +
+                            // a pair to another string is no hammer-on, the next beat has no note on the string
+                            tab('A2', 6, 5, hammer('start')),
+                        tab('D3', 5, 5, hammer('stop')) + tab('A2', 6, 5, hammer('start')) + tab('B2', 6, 7) + openStrings(1)
+                    ]
+                ]);
+                const notes = notesOf(score, 0).concat(notesOf(score, 1));
+                expect(notes[0].hammerPullDestination).toBe(notes[2]);
+                expect(notes[2].hammerPullOrigin).toBe(notes[0]);
+                expect(notes[1].hammerPullOrigin).toBeNull();
+                expect(notes[3].isHammerPullOrigin).toBe(true);
+                expect(notes[3].hammerPullDestination).toBeNull();
+                expect(notes[4].hammerPullOrigin).toBeNull();
+                // a start without stop takes the note on the same string on the next beat
+                expect(notes[5].hammerPullDestination).toBe(notes[6]);
+            });
+
             it('slur-on-hammer-on', () => {
                 // the hammer-on is drawn as slur, the slur written along is not added
                 const score = load([

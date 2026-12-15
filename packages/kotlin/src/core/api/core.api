@@ -2458,6 +2458,7 @@ public final class alphaTab/importer/AlphaTexErrorWithDiagnostics$Companion {
 }
 
 public final class alphaTab/importer/AlphaTexImporter : alphaTab/importer/ScoreImporter, alphaTab/importer/alphaTex/IAlphaTexImporter {
+	public static final field Companion LalphaTab/importer/AlphaTexImporter$Companion;
 	public fun <init> ()V
 	public fun addSemanticDiagnostic (LalphaTab/importer/alphaTex/AlphaTexDiagnostic;)V
 	public final fun applyPercussionStaff (LalphaTab/model/Staff;)V
@@ -2480,6 +2481,9 @@ public final class alphaTab/importer/AlphaTexImporter : alphaTab/importer/ScoreI
 	public fun startNewStaff ()LalphaTab/model/Staff;
 	public fun startNewTrack ()LalphaTab/model/Track;
 	public fun startNewVoice ()V
+}
+
+public final class alphaTab/importer/AlphaTexImporter$Companion {
 }
 
 public abstract class alphaTab/importer/ScoreImporter {
@@ -2720,6 +2724,7 @@ public final class alphaTab/importer/alphaTex/AlphaTexDiagnosticCode : java/lang
 	public static final field AT219 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field AT220 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field AT221 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
+	public static final field AT222 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field AT300 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field AT301 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
 	public static final field AT302 LalphaTab/importer/alphaTex/AlphaTexDiagnosticCode;
@@ -2857,6 +2862,16 @@ public final class alphaTab/importer/alphaTex/AlphaTexNodeType$Companion : alpha
 	public synthetic fun fromValue (D)Ljava/lang/Object;
 	public fun getValues ()[LalphaTab/importer/alphaTex/AlphaTexNodeType;
 	public synthetic fun getValues ()[Ljava/lang/Object;
+}
+
+public final class alphaTab/importer/alphaTex/AlphaTexNoteLink : alphaTab/core/IRecord {
+	public field note LalphaTab/model/Note;
+	public field property LalphaTab/importer/alphaTex/AlphaTexPropertyNode;
+	public fun <init> (LalphaTab/model/Note;LalphaTab/importer/alphaTex/AlphaTexPropertyNode;)V
+	public final fun getNote ()LalphaTab/model/Note;
+	public final fun getProperty ()LalphaTab/importer/alphaTex/AlphaTexPropertyNode;
+	public final fun setNote (LalphaTab/model/Note;)V
+	public final fun setProperty (LalphaTab/importer/alphaTex/AlphaTexPropertyNode;)V
 }
 
 public final class alphaTab/importer/alphaTex/AlphaTexNoteListNode : alphaTab/importer/alphaTex/AlphaTexAstNode, alphaTab/core/IRecord {
@@ -3105,6 +3120,7 @@ public abstract interface class alphaTab/importer/alphaTex/IAlphaTexImporterStat
 	public abstract fun getCurrentTupletDenominator ()D
 	public abstract fun getCurrentTupletNumerator ()D
 	public abstract fun getLyrics ()LalphaTab/collections/DoubleObjectMap;
+	public abstract fun getNoteLinks ()LalphaTab/collections/List;
 	public abstract fun getNoteNodes ()LalphaTab/collections/Map;
 	public abstract fun getPercussionArticulationNames ()LalphaTab/collections/Map;
 	public abstract fun getScore ()LalphaTab/model/Score;
@@ -5500,7 +5516,7 @@ public final class alphaTab/model/Note {
 	public final fun calculateRealValue (ZZ)D
 	public final fun chain (LalphaTab/collections/Map;)V
 	public static synthetic fun chain$default (LalphaTab/model/Note;LalphaTab/collections/Map;ILjava/lang/Object;)V
-	public static final fun findHammerPullDestination (LalphaTab/model/Note;)LalphaTab/model/Note;
+	public static final fun findHammerPullDestination (LalphaTab/model/Note;LalphaTab/Settings;)LalphaTab/model/Note;
 	public static final fun findTieOrigin (LalphaTab/model/Note;)LalphaTab/model/Note;
 	public final fun finish (LalphaTab/Settings;LalphaTab/collections/Map;)V
 	public static synthetic fun finish$default (LalphaTab/model/Note;LalphaTab/Settings;LalphaTab/collections/Map;ILjava/lang/Object;)V
@@ -5652,7 +5668,8 @@ public final class alphaTab/model/Note {
 }
 
 public final class alphaTab/model/Note$Companion {
-	public final fun findHammerPullDestination (LalphaTab/model/Note;)LalphaTab/model/Note;
+	public final fun findHammerPullDestination (LalphaTab/model/Note;LalphaTab/Settings;)LalphaTab/model/Note;
+	public static synthetic fun findHammerPullDestination$default (LalphaTab/model/Note$Companion;LalphaTab/model/Note;LalphaTab/Settings;ILjava/lang/Object;)LalphaTab/model/Note;
 	public final fun findTieOrigin (LalphaTab/model/Note;)LalphaTab/model/Note;
 	public final fun getStringTuning (LalphaTab/model/Staff;D)D
 	public final fun nextNoteOnSameLine (LalphaTab/model/Note;)LalphaTab/model/Note;

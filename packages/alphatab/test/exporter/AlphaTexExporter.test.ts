@@ -7,10 +7,12 @@ import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { StaffPlacement, SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
 import { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import type { Note } from '@coderline/alphatab/model/Note';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
-import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { NotationMode, TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
 import { TestPlatform } from 'test/TestPlatform';
@@ -168,6 +170,90 @@ describe('AlphaTexExporterTest', () => {
             await TestPlatform.deleteFile('test-data/exporter/notation-legend-formatted.atex.new');
         }
     }
+
+    describe('note-links', () => {
+        function position(n: Note): string {
+            return `${n.beat.voice.bar.index}/${n.beat.voice.index}/${n.beat.index}/${n.string}`;
+        }
+
+        function links(score: Score): string[] {
+            const result: string[] = [];
+            for (const track of score.tracks) {
+                for (const staff of track.staves) {
+                    for (const bar of staff.bars) {
+                        for (const voice of bar.voices) {
+                            for (const beat of voice.beats) {
+                                for (const n of beat.notes) {
+                                    if (n.isHammerPullOrigin) {
+                                        result.push(
+                                            `h ${position(n)} ${n.hammerPullDestination ? position(n.hammerPullDestination) : '-'}`
+                                        );
+                                    }
+                                    if (n.slideOutType === SlideOutType.Legato || n.slideOutType === SlideOutType.Shift) {
+                                        result.push(
+                                            `s${n.slideOutType} ${position(n)} ${n.slideTarget ? position(n.slideTarget) : '-'}`
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return result;
+        }
+
+        function expectLinksRoundTrip(score: Score): string {
+            const exported = exportAlphaTex(score);
+            expect(links(ScoreLoader.loadAlphaTex(exported))).toEqual(links(score));
+            return exported;
+        }
+
+        it('implicit-links-without-ids', () => {
+            const exported = expectLinksRoundTrip(
+                ScoreLoader.loadAlphaTex(':4 3.3{h} 5.3 7.3{sl} 9.3 | 5.3{h} r 7.3{ss} 0.2 | 12.2{lht} 5.3{h} 3.3 r')
+            );
+            expect(exported).not.toContain('h "');
+            expect(exported).not.toContain('sl "');
+            expect(exported).not.toContain('ss "');
+        });
+
+        it('explicit-links', () => {
+            const score = ScoreLoader.loadAlphaTex(
+                '\\voice :4 3.3{h "a"} 0.2 5.3{h "a" sl "b"} 0.2 | 7.3{sl "b" ss "c"} r 9.3{ss "c"} 3.3{h "d"} | 0.2 5.3{h "d"} r 8.4 ' +
+                    '\\voice :2 r 5.4 | 7.4 9.4 | r r'
+            );
+            // set in code: over a beat of the voice, and into an earlier voice of a later bar
+            const bars = score.tracks[0].staves[0].bars;
+            const link = (origin: Note, destination: Note) => {
+                origin.isHammerPullOrigin = true;
+                origin.hammerPullDestination = destination;
+            };
+            link(bars[0].voices[1].beats[1].notes[0], bars[1].voices[1].beats[1].notes[0]);
+            link(bars[1].voices[1].beats[0].notes[0], bars[2].voices[0].beats[3].notes[0]);
+            score.finish(new Settings());
+            const exported = expectLinksRoundTrip(score);
+            expect(exported).toContain('h "h');
+        });
+
+        it('songbook-derived-links-without-ids', () => {
+            // SongBook derives hammer-ons over beats on other strings, an export with its settings needs no IDs
+            const settings = new Settings();
+            settings.notation.notationMode = NotationMode.SongBook;
+            const score = ScoreLoader.loadAlphaTex(':4 5.3{h} 0.2 7.3{h} r | 9.3', settings);
+            const exported = new AlphaTexExporter().exportToString(score, settings);
+            expect(exported).not.toContain('h "');
+            expect(links(ScoreLoader.loadAlphaTex(exported, settings))).toEqual(links(score));
+            // with the settings of another mode the links are written explicitly
+            const standard = new AlphaTexExporter().exportToString(score, new Settings());
+            expect(standard).toContain('h "h');
+            expect(links(ScoreLoader.loadAlphaTex(standard))).toEqual(links(score));
+        });
+
+        it('tabledit-next-on-string', async () => {
+            expectLinksRoundTrip((await loadScore('tabledit/hammer-next-on-string.tef'))!);
+        });
+    });
 
     it('notation-legend-roundtrip', async () => {
         const score = (await loadScore('visual-tests/notation-legend/notation-legend.gp'))!;

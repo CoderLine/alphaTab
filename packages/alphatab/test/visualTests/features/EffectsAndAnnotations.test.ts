@@ -948,9 +948,16 @@ describe('EffectsAndAnnotationsTests', () => {
         it('chord-mixed-kinds', async () => await test('chord-mixed-kinds', ':4 (5.1{h} 5.3{sl}) (7.1 9.3) r r'));
         // slur on the outer notes, tie on the inner notes
         it('chord-with-tie', async () => await test('chord-with-tie', ':4 (5.1{h} 5.3) (7.1 -.3) r r'));
-        // chain continues across a beat played on another string: a single slur
+        // a beat played on another string ends the chain, the hammer-on before it has no destination (Guitar Pro)
         it('chain-across-other-string', async () =>
             await test('chain-across-other-string', ':8 5.5{h} 9.5{h} 12.5{h} 7.3 9.5{h} 12.5 r.4'));
+
+        // Marks without a note on the same string on the next beat: a short arc without label (Guitar Pro)
+        it('unconnected-hammer', async () =>
+            await test('unconnected-hammer', ':4 5.3{h} r 7.3{h} 5.2 | (5.3{h} 5.4) 7.3{h} 9.3 5.3{h}'));
+        // slides without target: a falling line, legato slides with a short arc
+        it('unconnected-slides', async () =>
+            await test('unconnected-slides', ':4 5.3{sl} r 7.3{ss} 5.2 | 5.3{sl} 7.3{sl} 9.3 5.3{ss}'));
 
         // Multi-voice: one slur per voice at the stem end (Behind Bars: double-stemmed writing)
         it('multi-voice', async () =>

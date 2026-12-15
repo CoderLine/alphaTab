@@ -1,7 +1,8 @@
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
-import type { Note } from '@coderline/alphatab/model/Note';
+import { Note } from '@coderline/alphatab/model/Note';
+import type { Settings } from '@coderline/alphatab/Settings';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 
@@ -17,7 +18,9 @@ export enum MusicXmlNoteLinkType {
      * A trill or vibrato line from the origin to the destination note within the voice.
      * The value is the trill step, -1 for a vibrato line (wavy line without trill mark).
      */
-    WavyLine = 4
+    WavyLine = 4,
+    HammerOn = 5,
+    PullOff = 6
 }
 
 /**
@@ -118,11 +121,27 @@ export class MusicXmlNoteLinks {
         this._links.push({ type: type, key: '', voice: '', value: value, origin: note, destination: note });
     }
 
-    public apply() {
+    /**
+     * @param settings The settings the score is finished with, which define the hammer-on destinations derived without
+     * stop.
+     */
+    public apply(settings: Settings) {
         for (const open of this._open) {
             this._unclosed(open);
         }
         this._open = [];
+
+        // slurs written along a hammer-on or pull-off check its destination
+        for (const link of this._links) {
+            if (
+                (link.type === MusicXmlNoteLinkType.HammerOn || link.type === MusicXmlNoteLinkType.PullOff) &&
+                MusicXmlNoteLinks._isLinkable(link.origin, link.destination!) &&
+                Note.canHammerPullTo(link.origin, link.destination!)
+            ) {
+                link.origin.hammerPullDestination = link.destination!;
+                link.destination!.hammerPullOrigin = link.origin;
+            }
+        }
 
         for (const link of this._links) {
             const origin = link.origin;
@@ -136,7 +155,7 @@ export class MusicXmlNoteLinks {
                     break;
                 case MusicXmlNoteLinkType.Slur:
                     if (MusicXmlNoteLinks._isLinkable(origin, link.destination!)) {
-                        MusicXmlNoteLinks._applySlur(origin, link.destination!);
+                        MusicXmlNoteLinks._applySlur(origin, link.destination!, settings);
                     }
                     break;
                 case MusicXmlNoteLinkType.Slide:
@@ -171,13 +190,12 @@ export class MusicXmlNoteLinks {
         }
     }
 
-    private static _applySlur(origin: Note, destination: Note) {
+    private static _applySlur(origin: Note, destination: Note, settings: Settings) {
         // hammer-ons and pull-offs are drawn with their own slur, exporters write both (e.g. MuseScore)
-        if (
-            origin.isHammerPullOrigin &&
-            destination.string === origin.string &&
-            MusicXmlNoteLinks._nextBeat(origin.beat, true) === destination.beat
-        ) {
+        const hammerPullDestination = origin.isHammerPullOrigin
+            ? (origin.hammerPullDestination ?? Note.findHammerPullDestination(origin, settings))
+            : null;
+        if (hammerPullDestination === destination) {
             return;
         }
         destination.isSlurDestination = true;

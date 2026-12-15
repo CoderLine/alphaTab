@@ -747,7 +747,7 @@ export class AlphaTexExporter extends ScoreExporter {
     }
 
     private _noteEffects(data: Note): AlphaTexPropertiesNode | undefined {
-        const properties = this._handler.buildNoteEffects(data);
+        const properties = this._handler.buildNoteEffects(data, this.settings);
         return properties.length > 0
             ? {
                   nodeType: AlphaTexNodeType.Props,
