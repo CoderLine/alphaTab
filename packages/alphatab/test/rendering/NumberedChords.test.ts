@@ -506,4 +506,49 @@ describe('NumberedChords', () => {
             expect(barNumberMagnitude).toBeGreaterThan(spikeHeight);
         }
     });
+
+    /**
+     * The ids of the slurs the renderer of the beat's bar draws, once per piece.
+     */
+    function slurIdsOf(renderer: ScoreRenderer, beat: Beat): string[] {
+        const ids: string[] = [];
+        for (const tie of numberedRenderer(renderer, beat).ties) {
+            const id = (tie as unknown as TieGlyph).slurEffectId;
+            if (id.startsWith('numbered.slur.') || id.startsWith('numbered.legato.')) {
+                ids.push(id);
+            }
+        }
+        return ids;
+    }
+
+    it('draws one slur between two slurred chords', async () => {
+        // every note pair carries its own slur, the numbered staff draws a single arc over the top numbers
+        const renderer = await render(
+            '\\track \\staff {numbered} (C4{slur a} E4{slur b} G4{slur c}).2 (D4{slur a} F4{slur b} A4{slur c}).2'
+        );
+        const beats = renderer.score!.tracks[0].staves[0].bars[0].voices[0].beats;
+        const id = `numbered.slur.${beats[0].id}.${beats[1].id}`;
+        expect(slurIdsOf(renderer, beats[0])).toEqual([id, id]);
+    });
+
+    it('draws one slur for a legato chain', async () => {
+        // three legato origins in a row form one slur from the first to the last beat of the chain
+        const renderer = await render(
+            '\\track \\staff {numbered} C4.4{legatoOrigin} D4.4{legatoOrigin} E4.4{legatoOrigin} F4.4'
+        );
+        const beats = renderer.score!.tracks[0].staves[0].bars[0].voices[0].beats;
+        const id = `numbered.legato.${beats[0].id}.${beats[3].id}`;
+        expect(slurIdsOf(renderer, beats[0])).toEqual([id, id]);
+    });
+
+    it('draws the slur of a hidden chord note above the written number in single note mode', async () => {
+        // only the highest notes are written; the slur on the lower notes still connects the two beats
+        const renderer = await render(
+            `\\track \\staff {numbered} \\staffDisplay numbered { notes singleNote }
+            (C4{slur a} E4).2 (D4{slur a} F4).2`
+        );
+        const beats = renderer.score!.tracks[0].staves[0].bars[0].voices[0].beats;
+        const id = `numbered.slur.${beats[0].id}.${beats[1].id}`;
+        expect(slurIdsOf(renderer, beats[0])).toEqual([id, id]);
+    });
 });

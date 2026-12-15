@@ -130,6 +130,27 @@ export class NumberedBeatContainerGlyph extends BeatContainerGlyph {
             this.addTie(tapSlur);
             this._slurs.set(tapSlur.slurEffectId, tapSlur);
         }
+        // a slur connects beats: whichever of their notes carry it, it runs above the top numbers
+        if (n.isSlurOrigin && n.slurDestination!.isVisible) {
+            this._addSlur('slur', n.beat, n.slurDestination!.beat, false);
+        }
+        if (n.isSlurDestination && n.slurOrigin!.isVisible) {
+            this._addSlur('slur', n.slurOrigin!.beat, n.beat, true);
+        }
+        const beat = n.beat;
+        if (beat.isLegatoOrigin && !beat.isLegatoDestination && beat.nextBeat) {
+            let destination = beat.nextBeat;
+            while (destination.isLegatoOrigin && destination.nextBeat) {
+                destination = destination.nextBeat;
+            }
+            this._addSlur('legato', beat, destination, false);
+        } else if (beat.isLegatoDestination && !beat.isLegatoOrigin) {
+            let origin = beat.previousBeat!;
+            while (origin.isLegatoDestination) {
+                origin = origin.previousBeat!;
+            }
+            this._addSlur('legato', origin, beat, true);
+        }
         // start effect slur on first beat
         if (n.isEffectSlurOrigin && n.effectSlurDestination) {
             let expanded: boolean = false;
@@ -174,5 +195,25 @@ export class NumberedBeatContainerGlyph extends BeatContainerGlyph {
                 this.addTie(effectSlur);
             }
         }
+    }
+
+    /**
+     * Adds the slur between two beats once, however many of their notes the slur connects: it runs above the
+     * top numbers of both beats.
+     */
+    private _addSlur(kind: string, startBeat: Beat, endBeat: Beat, forEnd: boolean): void {
+        const id = `numbered.${kind}.${startBeat.id}.${endBeat.id}`;
+        if (this._slurs.has(id)) {
+            return;
+        }
+        const renderer = this.renderer as NumberedBarRenderer;
+        const startNote = renderer.getTopDisplayedNote(startBeat);
+        const endNote = renderer.getTopDisplayedNote(endBeat);
+        if (!startNote || !endNote) {
+            return;
+        }
+        const slur = new NumberedSlurGlyph(id, startNote, endNote, false, forEnd);
+        this._slurs.set(id, slur);
+        this.addTie(slur);
     }
 }

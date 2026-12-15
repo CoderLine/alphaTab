@@ -154,6 +154,31 @@ export class NumberedBarRenderer extends LineBarRenderer {
     }
 
     /**
+     * The highest note of the beat that is written as a number, where slurs of the beat attach.
+     */
+    public getTopDisplayedNote(beat: Beat): Note | null {
+        let top: Note | null = null;
+        for (const n of beat.notes) {
+            if (this.isNoteDisplayed(n) && (!top || n.realValue > top.realValue)) {
+                top = n;
+            }
+        }
+        return top;
+    }
+
+    /**
+     * The y at which a tie or slur above the given note ends.
+     */
+    public getNoteArcY(note: Note): number {
+        const container = this.getBeatContainer(note.beat);
+        if (!(container instanceof NumberedBeatContainerGlyph)) {
+            return this.getNoteY(note, NoteYPosition.Top);
+        }
+        const onNotes = container.onNotes as NumberedBeatGlyph;
+        return this.voiceContainer.y + container.y + onNotes.y + onNotes.getNoteArcY(note);
+    }
+
+    /**
      * The y position of the k-th number from the bottom of the chords in the row of the given voice.
      */
     public getNumberY(voiceIndex: number, chordIndex: number): number {
@@ -602,7 +627,7 @@ export class NumberedBarRenderer extends LineBarRenderer {
             let rising = chordSteps * stepHeight + NumberedNoteHeadGlyph.getTopExtent(settings, numberHeight, highDots);
             if (hasArcs) {
                 rising += Math.max(
-                    settings.tieHeight,
+                    settings.tieHeight + NumberedNoteHeadGlyph.arcNumberGap * settings.oneStaffSpace,
                     settings.glyphHeights.get(MusicFontSymbol.Tuplet0)! + this.tupletOffset
                 );
             }
@@ -800,6 +825,10 @@ export class NumberedBarRenderer extends LineBarRenderer {
             note.isTieDestination ||
             note.isEffectSlurOrigin ||
             note.isEffectSlurDestination ||
+            note.isSlurOrigin ||
+            note.isSlurDestination ||
+            note.beat.isLegatoOrigin ||
+            note.beat.isLegatoDestination ||
             note.isLeftHandTapped
         );
     }
