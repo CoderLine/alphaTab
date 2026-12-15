@@ -1,5 +1,4 @@
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
-import org.jetbrains.dokka.gradle.tasks.DokkaGenerateTask
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -9,7 +8,6 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.jetbrains.kotlin.jvm) apply false
     alias(libs.plugins.jetbrains.kotlin.compose) apply false
-    alias(libs.plugins.dokka) apply false
     alias(libs.plugins.mavenPublish) apply false
     alias(libs.plugins.animalsniffer) apply false
 }
@@ -68,21 +66,12 @@ subprojects {
     group = libGroup
     version = libVersion
 
-    plugins.withId("org.jetbrains.dokka") {
-        // Only the Javadoc jars of a publication run Dokka. This task resolves the Dokka generator without running it,
-        // so the CI build caches it and the publish steps need nothing from Maven Central.
-        val dokkaClasspath = files(
-            tasks.named<DokkaGenerateTask>("dokkaGeneratePublicationHtml").map {
-                listOf(it.runtimeClasspath, it.generator.pluginsClasspath)
-            }
-        )
-        tasks.register("resolveDokkaClasspath") {
-            inputs.files(dokkaClasspath)
-            doLast { dokkaClasspath.files }
-        }
-    }
-
     plugins.withId("com.vanniktech.maven.publish") {
+        // Maven Central requires a Javadoc jar; IDEs show the KDoc of the sources jar, so it holds only a pointer
+        tasks.withType<com.vanniktech.maven.publish.tasks.JavadocJar>().configureEach {
+            from(rootProject.file("javadoc/README.md"))
+        }
+
         extensions.configure<PublishingExtension> {
             repositories {
                 maven {

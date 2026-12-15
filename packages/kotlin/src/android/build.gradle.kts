@@ -8,7 +8,6 @@ plugins {
     // AGP 9+ has built-in Kotlin support; a separate kotlin-android plugin is no
     // longer applied. See https://issuetracker.google.com/438678642.
     alias(libs.plugins.android.library)
-    alias(libs.plugins.dokka)
     alias(libs.plugins.mavenPublish)
 }
 
@@ -123,7 +122,7 @@ mavenPublishing {
     coordinates(group.toString(), "alphaTab", version.toString())
     configure(
         AndroidSingleVariantLibrary(
-            javadocJar = JavadocJar.Dokka("dokkaGeneratePublicationHtml"),
+            javadocJar = JavadocJar.Empty(),
             sourcesJar = SourcesJar.Sources(),
             variant = "release"
         )

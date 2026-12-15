@@ -7,7 +7,6 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.jetbrains.kotlin.compose)
-    alias(libs.plugins.dokka)
     alias(libs.plugins.mavenPublish)
 }
 
@@ -109,7 +108,7 @@ mavenPublishing {
     coordinates(group.toString(), "alphaTab-compose", version.toString())
     configure(
         AndroidSingleVariantLibrary(
-            javadocJar = JavadocJar.Dokka("dokkaGeneratePublicationHtml"),
+            javadocJar = JavadocJar.Empty(),
             sourcesJar = SourcesJar.Sources(),
             variant = "release"
         )

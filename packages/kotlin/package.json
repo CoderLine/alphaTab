@@ -9,7 +9,7 @@
         "transpile": "tsx scripts/transpile.ts",
         "build": "npm run transpile && node scripts/gradlew.mjs assemble",
         "test": "node scripts/gradlew.mjs :core:check :android:testDebugUnitTest :compose:testDebugUnitTest --info",
-        "build-test": "npm run transpile && node scripts/gradlew.mjs assemble resolveDokkaClasspath :core:check :android:testDebugUnitTest :compose:testDebugUnitTest --continue --info"
+        "build-test": "npm run transpile && node scripts/gradlew.mjs assemble :core:check :android:testDebugUnitTest :compose:testDebugUnitTest --continue --info"
     },
     "devDependencies": {
         "@coderline/alphatab": "*",
