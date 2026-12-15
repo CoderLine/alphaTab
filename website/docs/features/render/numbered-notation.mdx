@@ -36,6 +36,7 @@ Numbered notation (jiǎnpǔ, 简谱) prints digits 1–7 for the seven scale deg
 - Digits `1` through `7` map to scale degrees relative to the current key signature. A rest is `0`.
 - Dots above or below a digit shift it up or down an octave; below a digit with duration lines, the dots go below the lines. Sharp and flat markers appear as prefixes when the pitch falls outside the key.
 - Duration is drawn as underlines below the digit — one line for eighths, two for sixteenths, and so on. Dotted rhythms add a trailing dot; ties and slurs curve above the digits exactly as they do on a standard staff.
+- Within a beam group, a line runs on to the next digit only if that digit has the line too, so in a group of sixteenth, sixteenth and eighth the second line ends at the second sixteenth. A `0` gets the lines of its duration and joins them with its neighbours like a digit.
 
 The numbered staff carries every rhythmic and structural detail the standard staff carries — ties, tuplets, repeats, dynamics, chord names — so you can hand a reader a jiǎnpǔ-only chart and preserve the full arrangement. Set `showNumbered = true` on the `Staff` and turn off the notations you don't need.
 
