@@ -194,10 +194,12 @@ export class BeamingHelper {
                 if (this.beats.length === 0) {
                     this.beats = [beat];
                 } else if (this.isRestBeamHelper) {
-                    if (!this.restBeats) {
-                        this.restBeats = [];
+                    // rests before the first note stay in the group, in time order: numbered staves draw their lines
+                    if (this.restBeats) {
+                        this.restBeats.unshift(this.beats[0]);
+                    } else {
+                        this.restBeats = [this.beats[0]];
                     }
-                    this.restBeats.push(this.beats[0]);
                     this.beats[0] = beat;
                 } else {
                     this.beats.push(beat);
