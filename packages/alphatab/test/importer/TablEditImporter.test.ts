@@ -1206,6 +1206,24 @@ describe('TablEditImporterTest', () => {
     });
 
     describe('effects', () => {
+        it('hammer-next-on-string', async () => {
+            // TablEdit leads a hammer-on into the next note on its string, also over a beat on another string
+            const score = await load('hammer-next-on-string');
+            const notes = beats(score, 0).map(b => single(b));
+            expect(notes.map(n => [n.string, n.fret])).toEqual([
+                [6, 5],
+                [5, 3],
+                [6, 7],
+                [5, 5]
+            ]);
+            expect(notes[0].hammerPullDestination).toBe(notes[2]);
+            expect(notes[2].hammerPullOrigin).toBe(notes[0]);
+            expect(notes[1].hammerPullOrigin).toBe(null);
+            // no later note on the string: the hammer-on stays without destination
+            expect(notes[3].isHammerPullOrigin).toBe(true);
+            expect(notes[3].hammerPullDestination).toBe(null);
+        });
+
         it('effects-note', async () => {
             const score = await load('effects-note');
             for (let bar = 0; bar < 6; bar++) {
