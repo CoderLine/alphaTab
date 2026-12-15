@@ -1,4 +1,5 @@
 /** @target web */
+import { Environment } from '@coderline/alphatab/Environment';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { BarBounds } from '@coderline/alphatab/rendering/utils/BarBounds';
 import { BeatBounds } from '@coderline/alphatab/rendering/utils/BeatBounds';
@@ -17,19 +18,22 @@ import { StaffSystemBounds } from '@coderline/alphatab/rendering/utils/StaffSyst
  * ```
  * system    := blockLength, visual, real, masterBarCount, masterBar*
  * masterBar := index, isFirstOfLine, lineAligned, visual, real, barCount, bar*
- * bar       := trackIndex, staffIndex, barIndex, visual, real, beatCount, beat*
+ * bar       := trackIndex, staffIndex, barIndex, visual, real, staffKind, firstLineY, lineSpacing,
+ *              beatCount, beat*
  * beat      := trackIndex, staffIndex, barIndex, voiceIndex, beatIndex, onNotesX, visual, real,
  *              noteCount (-1 without note bounds), note*
  * note      := noteIndex, noteHead
  * ```
- * `blockLength` counts all numbers of the block including itself.
+ * `blockLength` counts all numbers of the block including itself. `staffKind` is the index of the
+ * renderer factory in `Environment.defaultRenderers` whose `staffId` the bar reports; worker and main
+ * thread run the same build.
  * @target web
  * @internal
  */
 export class BoundsLookupWire {
     public static readonly systemSize = 10;
     public static readonly masterBarSize = 15;
-    public static readonly barSize = 12;
+    public static readonly barSize = 15;
     public static readonly beatSize = 15;
     public static readonly noteSize = 5;
 
@@ -55,6 +59,9 @@ export class BoundsLookupWire {
                     data[i++] = bar.bar.index;
                     i = BoundsLookupWire._writeBounds(data, i, bar.visualBounds);
                     i = BoundsLookupWire._writeBounds(data, i, bar.realBounds);
+                    data[i++] = BoundsLookupWire.staffKindOf(bar.staffId);
+                    data[i++] = bar.firstLineY;
+                    data[i++] = bar.lineSpacing;
                     data[i++] = bar.beats.length;
                     for (const beat of bar.beats) {
                         const model = beat.beat;
@@ -112,7 +119,10 @@ export class BoundsLookupWire {
                     bar.bar = tracks[data[i]].staves[data[i + 1]].bars[data[i + 2]];
                     bar.visualBounds = BoundsLookupWire._readBounds(data, i + 3);
                     bar.realBounds = BoundsLookupWire._readBounds(data, i + 7);
-                    i += 11;
+                    bar.staffId = Environment.defaultRenderers[data[i + 11]].staffId;
+                    bar.firstLineY = data[i + 12];
+                    bar.lineSpacing = data[i + 13];
+                    i += 14;
                     masterBar.addBar(bar);
                     const beatCount = data[i++];
                     for (let k = 0; k < beatCount; k++) {
@@ -143,6 +153,19 @@ export class BoundsLookupWire {
             }
         }
         return lookup;
+    }
+
+    /**
+     * The wire value of the given staff id: the index of its renderer factory in `Environment.defaultRenderers`.
+     */
+    public static staffKindOf(staffId: string): number {
+        const factories = Environment.defaultRenderers;
+        for (let i = 0; i < factories.length; i++) {
+            if (factories[i].staffId === staffId) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static _encodedLength(lookup: BoundsLookup): number {

@@ -91,9 +91,21 @@ export class BoundsLookupObjectWriter implements IBoundsLookupWriter {
         this._masterBar = masterBar;
     }
 
-    public addBar(bar: Bar, x: number, y: number, w: number, h: number): void {
+    public addBar(
+        bar: Bar,
+        staffId: string,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        firstLineY: number,
+        lineSpacing: number
+    ): void {
         const barBounds = new BarBounds();
         barBounds.bar = bar;
+        barBounds.staffId = staffId;
+        barBounds.firstLineY = firstLineY;
+        barBounds.lineSpacing = lineSpacing;
         barBounds.visualBounds = new Bounds(x, y, w, h);
         barBounds.realBounds = new Bounds(x, y, w, h);
         this._masterBar!.addBar(barBounds);

@@ -40,6 +40,9 @@ export class BoundsLookup {
                     b.set('barIndex', bar.bar.index);
                     b.set('staffIndex', bar.bar.staff.index);
                     b.set('trackIndex', bar.bar.staff.track.index);
+                    b.set('staffId', bar.staffId);
+                    b.set('firstLineY', bar.firstLineY);
+                    b.set('lineSpacing', bar.lineSpacing);
                     const bBeats: Map<string, unknown>[] = [];
                     b.set('beats', bBeats);
                     for (const beat of bar.beats) {
@@ -98,6 +101,12 @@ export class BoundsLookup {
                     const b: BarBounds = new BarBounds();
                     b.visualBounds = BoundsLookup._boundsFromJson(bar.get('visualBounds') as Map<string, unknown>);
                     b.realBounds = BoundsLookup._boundsFromJson(bar.get('realBounds') as Map<string, unknown>);
+                    // absent in JSON written by older versions
+                    if (bar.has('staffId')) {
+                        b.staffId = bar.get('staffId') as string;
+                        b.firstLineY = bar.get('firstLineY') as number;
+                        b.lineSpacing = bar.get('lineSpacing') as number;
+                    }
                     // absent in JSON written by older versions
                     if (bar.has('barIndex')) {
                         b.bar =

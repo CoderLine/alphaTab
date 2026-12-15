@@ -110,6 +110,14 @@ export interface PlayerSettingsJson {
      * The built-in players load the sound font for it when the player is ready (on the web the
      * [player.soundFont](/docs/reference/settings/player/soundfont)); until a sound font is loaded only the media is heard.
      *
+     * Changing this setting at runtime (with [updateSettings](/docs/reference/api/updatesettings)) between modes of
+     * different media kinds (none, backing track, external media) creates a new player, which loses the position and
+     * the play state. Between the two modes of one media kind the player, its position and its play state stay. To
+     * switch between a recording and the synthesizer at runtime, use
+     * {@link PlayerMode.EnabledBackingTrackWithSynthesizer} or {@link PlayerMode.EnabledExternalMediaWithSynthesizer}
+     * and change [isMediaEnabled](/docs/reference/api/ismediaenabled) and
+     * [isSynthesizerEnabled](/docs/reference/api/issynthesizerenabled), which keeps both.
+     *
      * **User Interface**
      *
      * AlphaTab does not ship a default UI for the player. The API must be hooked up to some UI controls to allow the user to interact with the player.

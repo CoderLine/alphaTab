@@ -24,6 +24,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
+import type { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { ElementStyle } from '@coderline/alphatab/model/ElementStyle';
 import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
@@ -366,6 +367,16 @@ export class Note {
      * - 127 Ride (bell)
      */
     public percussionArticulation: number = Number.NaN;
+
+    /**
+     * Gets the articulation this percussion note is shown and played with.
+     * @returns The articulation from `track.percussionArticulations` or, if the track does not list it, from
+     * the default Guitar Pro drum kit; null if the note references no articulation.
+     * @since 1.10.0
+     */
+    public getPercussionArticulation(): InstrumentArticulation | null {
+        return PercussionMapper.getArticulation(this);
+    }
 
     /**
      * Gets or sets whether this note is visible on the music sheet.
