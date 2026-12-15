@@ -1,7 +1,7 @@
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
-import type { Note } from '@coderline/alphatab/model/Note';
+import { Note } from '@coderline/alphatab/model/Note';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 
@@ -17,7 +17,9 @@ export enum MusicXmlNoteLinkType {
      * A trill or vibrato line from the origin to the destination note within the voice.
      * The value is the trill step, -1 for a vibrato line (wavy line without trill mark).
      */
-    WavyLine = 4
+    WavyLine = 4,
+    HammerOn = 5,
+    PullOff = 6
 }
 
 /**
@@ -124,6 +126,18 @@ export class MusicXmlNoteLinks {
         }
         this._open = [];
 
+        // slurs written along a hammer-on or pull-off check its destination
+        for (const link of this._links) {
+            if (
+                (link.type === MusicXmlNoteLinkType.HammerOn || link.type === MusicXmlNoteLinkType.PullOff) &&
+                MusicXmlNoteLinks._isLinkable(link.origin, link.destination!) &&
+                Note.canHammerPullTo(link.origin, link.destination!)
+            ) {
+                link.origin.hammerPullDestination = link.destination!;
+                link.destination!.hammerPullOrigin = link.origin;
+            }
+        }
+
         for (const link of this._links) {
             const origin = link.origin;
             switch (link.type) {
@@ -173,11 +187,10 @@ export class MusicXmlNoteLinks {
 
     private static _applySlur(origin: Note, destination: Note) {
         // hammer-ons and pull-offs are drawn with their own slur, exporters write both (e.g. MuseScore)
-        if (
-            origin.isHammerPullOrigin &&
-            destination.string === origin.string &&
-            MusicXmlNoteLinks._nextBeat(origin.beat, true) === destination.beat
-        ) {
+        const hammerPullDestination = origin.isHammerPullOrigin
+            ? (origin.hammerPullDestination ?? Note.findHammerPullDestination(origin))
+            : null;
+        if (hammerPullDestination === destination) {
             return;
         }
         destination.isSlurDestination = true;

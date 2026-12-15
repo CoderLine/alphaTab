@@ -4317,7 +4317,7 @@ export class MusicXmlImporter extends ScoreImporter {
                     }
                     break;
                 case 'technical':
-                    this._parseTechnical(c, note, beat);
+                    this._parseTechnical(c, note, beat, voice);
                     break;
                 case 'articulations':
                     if (note) {
@@ -4521,7 +4521,7 @@ export class MusicXmlImporter extends ScoreImporter {
             }
         }
     }
-    private _parseTechnical(element: XmlNode, note: Note | null, beat: Beat) {
+    private _parseTechnical(element: XmlNode, note: Note | null, beat: Beat, voice: string) {
         const bends: XmlNode[] = [];
 
         for (const c of element.childElements()) {
@@ -4570,9 +4570,16 @@ export class MusicXmlImporter extends ScoreImporter {
                     break;
                 case 'hammer-on':
                 case 'pull-off':
-                    // only the start is the origin, the destination (stop) is resolved by the model
-                    if (note && c.getAttribute('type', 'start') === 'start') {
-                        note.isHammerPullOrigin = true;
+                    if (note) {
+                        if (c.getAttribute('type', 'start') === 'start') {
+                            note.isHammerPullOrigin = true;
+                        }
+                        this._parseNoteLink(
+                            c,
+                            c.localName === 'hammer-on' ? MusicXmlNoteLinkType.HammerOn : MusicXmlNoteLinkType.PullOff,
+                            note,
+                            voice
+                        );
                     }
                     break;
                 case 'bend':

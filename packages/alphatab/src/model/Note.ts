@@ -1198,6 +1198,20 @@ export class Note {
     }
 
     /**
+     * Whether a hammer-on or pull-off can lead from the origin to the destination: to a note on the same string or to
+     * a left-hand tapped note. Notes without string (e.g. on staves without tablature) can always be linked.
+     * @internal
+     */
+    public static canHammerPullTo(origin: Note, destination: Note): boolean {
+        return (
+            !origin.isStringed ||
+            !destination.isStringed ||
+            origin.string === destination.string ||
+            destination.isLeftHandTapped
+        );
+    }
+
+    /**
      * The target a legato or shift slide of the note has without explicit target: the note on the same string on
      * the next beat of the voice.
      * @internal

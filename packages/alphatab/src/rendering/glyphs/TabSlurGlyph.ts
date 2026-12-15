@@ -40,6 +40,7 @@ export class TabSlurGlyph extends TabTieGlyph {
                 !n.isVisible ||
                 !n.isEffectSlurOrigin ||
                 !destination ||
+                !destination.isVisible ||
                 TabTieGlyph.getBeamDirectionForString(renderer.getDisplayString(n)) !== direction
             ) {
                 continue;

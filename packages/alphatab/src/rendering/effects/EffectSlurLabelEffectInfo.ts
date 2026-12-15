@@ -1,4 +1,5 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import type { Note } from '@coderline/alphatab/model/Note';
 import type { SlurSegment } from '@coderline/alphatab/model/SlurSegment';
 import { SlurSegmentKind } from '@coderline/alphatab/model/SlurSegmentKind';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
@@ -19,9 +20,17 @@ function labelText(segment: SlurSegment): string {
     return segment.toNote.realValue >= segment.fromNote.realValue ? 'H' : 'P';
 }
 
+/**
+ * Whether the note starts a segment of the given kind between visible notes, which are the ones with a slur.
+ */
+function hasVisibleSegment(n: Note, kind: SlurSegmentKind): boolean {
+    const segment = n.effectSlurSegment;
+    return n.isVisible && segment !== null && segment.kind === kind && segment.toNote.isVisible;
+}
+
 function hasSegment(beat: Beat, kind: SlurSegmentKind): boolean {
     for (const n of beat.notes) {
-        if (n.isVisible && n.effectSlurSegment && n.effectSlurSegment.kind === kind) {
+        if (hasVisibleSegment(n, kind)) {
             return true;
         }
     }
@@ -56,10 +65,10 @@ function createEffectSlurLabelEffectInfo(
             const textPitches: number[] = [];
             let endBeat: Beat = beat;
             for (const n of beat.notes) {
-                const segment = n.effectSlurSegment;
-                if (!n.isVisible || !segment || segment.kind !== kind) {
+                if (!hasVisibleSegment(n, kind)) {
                     continue;
                 }
+                const segment = n.effectSlurSegment!;
                 const text = labelText(segment);
                 const existing = texts.indexOf(text);
                 if (existing === -1) {
