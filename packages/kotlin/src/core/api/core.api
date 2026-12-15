@@ -5514,7 +5514,7 @@ public final class alphaTab/model/Note {
 	public final fun calculateRealValue (ZZ)D
 	public final fun chain (LalphaTab/collections/Map;)V
 	public static synthetic fun chain$default (LalphaTab/model/Note;LalphaTab/collections/Map;ILjava/lang/Object;)V
-	public static final fun findHammerPullDestination (LalphaTab/model/Note;)LalphaTab/model/Note;
+	public static final fun findHammerPullDestination (LalphaTab/model/Note;LalphaTab/Settings;)LalphaTab/model/Note;
 	public static final fun findTieOrigin (LalphaTab/model/Note;)LalphaTab/model/Note;
 	public final fun finish (LalphaTab/Settings;LalphaTab/collections/Map;)V
 	public static synthetic fun finish$default (LalphaTab/model/Note;LalphaTab/Settings;LalphaTab/collections/Map;ILjava/lang/Object;)V
@@ -5665,7 +5665,8 @@ public final class alphaTab/model/Note {
 }
 
 public final class alphaTab/model/Note$Companion {
-	public final fun findHammerPullDestination (LalphaTab/model/Note;)LalphaTab/model/Note;
+	public final fun findHammerPullDestination (LalphaTab/model/Note;LalphaTab/Settings;)LalphaTab/model/Note;
+	public static synthetic fun findHammerPullDestination$default (LalphaTab/model/Note$Companion;LalphaTab/model/Note;LalphaTab/Settings;ILjava/lang/Object;)LalphaTab/model/Note;
 	public final fun findTieOrigin (LalphaTab/model/Note;)LalphaTab/model/Note;
 	public final fun getStringTuning (LalphaTab/model/Staff;D)D
 	public final fun nextNoteOnSameLine (LalphaTab/model/Note;)LalphaTab/model/Note;
