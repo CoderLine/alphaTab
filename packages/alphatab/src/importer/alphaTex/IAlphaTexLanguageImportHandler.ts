@@ -1,4 +1,5 @@
-﻿import type { AlphaTexMetaDataNode, AlphaTexPropertyNode } from '@coderline/alphatab/importer/alphaTex/AlphaTexAst';
+﻿import type { Settings } from '@coderline/alphatab/Settings';
+import type { AlphaTexMetaDataNode, AlphaTexPropertyNode } from '@coderline/alphatab/importer/alphaTex/AlphaTexAst';
 import type { IAlphaTexImporter } from '@coderline/alphatab/importer/alphaTex/AlphaTexShared';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
@@ -58,5 +59,9 @@ export interface IAlphaTexLanguageImportHandler {
     ): AlphaTexMetaDataNode[];
     buildSyncPointNodes(score: Score): AlphaTexMetaDataNode[];
     buildBeatEffects(beat: Beat): AlphaTexPropertyNode[];
-    buildNoteEffects(data: Note): AlphaTexPropertyNode[];
+    /**
+     * @param settings The settings the score was finished with, they define which hammer-on and slide targets the
+     * importer derives without link ID.
+     */
+    buildNoteEffects(data: Note, settings: Settings): AlphaTexPropertyNode[];
 }

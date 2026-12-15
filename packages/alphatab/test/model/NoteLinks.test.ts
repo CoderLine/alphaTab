@@ -3,6 +3,7 @@ import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import type { Note } from '@coderline/alphatab/model/Note';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { describe, expect, it } from 'vitest';
 
@@ -31,7 +32,7 @@ describe('NoteLinksTests', () => {
             const notes = notesOf(ScoreLoader.loadAlphaTex(':4 5.3{h} 0.2 7.3 r'));
             expect(notes[0].isHammerPullOrigin).toBe(true);
             expect(notes[0].hammerPullDestination).toBe(null);
-            expect(notes[0].hasUnconnectedEffectSlur).toBe(true);
+            expect(notes[0].hasUnconnectedEffectSlur(new Settings())).toBe(true);
             expect(notes[2].hammerPullOrigin).toBe(null);
         });
 
@@ -59,10 +60,49 @@ describe('NoteLinksTests', () => {
             expect(notes[0].slideOutType).toBe(SlideOutType.Legato);
             expect(notes[0].slideTarget).toBe(null);
             expect(notes[0].effectiveSlideOutType).toBe(SlideOutType.OutDown);
-            expect(notes[0].hasUnconnectedEffectSlur).toBe(true);
+            expect(notes[0].hasUnconnectedEffectSlur(new Settings())).toBe(true);
             expect(notes[2].slideOutType).toBe(SlideOutType.Shift);
             expect(notes[2].slideTarget).toBe(null);
-            expect(notes[2].hasUnconnectedEffectSlur).toBe(false);
+            expect(notes[2].hasUnconnectedEffectSlur(new Settings())).toBe(false);
+        });
+    });
+
+    describe('songbook', () => {
+        function songBook(): Settings {
+            const settings = new Settings();
+            settings.notation.notationMode = NotationMode.SongBook;
+            return settings;
+        }
+
+        it('hammer-on-over-other-beats', () => {
+            const settings = songBook();
+            const notes = notesOf(ScoreLoader.loadAlphaTex(':4 5.3{h} 0.2 r 7.3 | 5.3{h} 12.2{lht} r r', settings));
+            expect(notes[0].hammerPullDestination).toBe(notes[2]);
+            expect(notes[2].hammerPullOrigin).toBe(notes[0]);
+            expect(notes[0].effectSlurDestination).toBe(notes[2]);
+            expect(notes[3].hammerPullDestination).toBe(notes[4]);
+        });
+
+        it('hammer-on-without-destination-not-drawn', () => {
+            const settings = songBook();
+            const notes = notesOf(ScoreLoader.loadAlphaTex(':4 5.3{h} r r r', settings));
+            expect(notes[0].isHammerPullOrigin).toBe(true);
+            expect(notes[0].hammerPullDestination).toBe(null);
+            expect(notes[0].hasUnconnectedEffectSlur(settings)).toBe(false);
+        });
+
+        it('slides-on-next-beat', () => {
+            const settings = songBook();
+            const notes = notesOf(ScoreLoader.loadAlphaTex(':4 5.3{sl} 0.2 7.3 r', settings));
+            expect(notes[0].slideTarget).toBe(null);
+            expect(notes[0].hasUnconnectedEffectSlur(settings)).toBe(true);
+        });
+
+        it('explicit-target-kept', () => {
+            const settings = songBook();
+            const notes = notesOf(ScoreLoader.loadAlphaTex(':4 5.3{h 1} 0.2 7.3{h 1} 9.3', settings));
+            expect(notes[0].hammerPullDestination).toBe(notes[2]);
+            expect(notes[2].hammerPullDestination).toBe(null);
         });
     });
 

@@ -73,6 +73,8 @@ A hammer-on, pull-off, legato slide or shift slide connects to the note its file
 
 A mark without such a note stays in the score and is drawn as in Guitar Pro: a hammer-on or pull-off as a short arc after the note without `H` or `P`, a shift slide as a short falling line, a legato slide as a falling line with a short arc. Playback plays the hammer-on as a plain note and the slide as a slide out downwards.
 
+In the SongBook [notation mode](/docs/reference/settings/notation/notationmode), a hammer-on or pull-off without a target in the data connects to the next note on the same string, also over beats without a note on that string, up to three bars ahead. A hammer-on or pull-off without such a note keeps its mark in the score but is drawn without arc. Slides connect on the next beat in both modes.
+
 <AlphaTexSample>{`
 \\staff {score tabs}
 :4 5.3{h} r 7.3{h} 5.2 | 5.3{sl} r 7.3{ss} 5.2

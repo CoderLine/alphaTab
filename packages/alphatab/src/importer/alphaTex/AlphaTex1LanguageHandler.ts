@@ -107,6 +107,7 @@ import { Tuning } from '@coderline/alphatab/model/Tuning';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { WahPedal } from '@coderline/alphatab/model/WahPedal';
 import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import type { Settings } from '@coderline/alphatab/Settings';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 
@@ -3741,9 +3742,9 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
      * The link ID written on the origin and the destination of a hammer-on or pull-off whose destination is not the
      * one the importer derives without ID.
      */
-    private static _hammerPullLinkId(origin: Note): AlphaTexArgumentList | undefined {
+    private static _hammerPullLinkId(origin: Note, settings: Settings): AlphaTexArgumentList | undefined {
         const destination = origin.hammerPullDestination;
-        return destination && destination !== Note.findHammerPullDestination(origin)
+        return destination && destination !== Note.findHammerPullDestination(origin, settings)
             ? Atnf.numberValue(origin.id)
             : undefined;
     }
@@ -3757,7 +3758,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         return target && target !== Note.findSlideTarget(origin) ? Atnf.numberValue(origin.id) : undefined;
     }
 
-    public buildNoteEffects(note: Note): AlphaTexPropertyNode[] {
+    public buildNoteEffects(note: Note, settings: Settings): AlphaTexPropertyNode[] {
         const properties: AlphaTexPropertyNode[] = [];
 
         const velocity = note.playbackVelocity;
@@ -3886,11 +3887,11 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         }
 
         if (note.isHammerPullOrigin) {
-            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(note));
+            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(note, settings));
         }
         const hammerPullOrigin = note.hammerPullOrigin;
-        if (hammerPullOrigin && AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin)) {
-            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin));
+        if (hammerPullOrigin && AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin, settings)) {
+            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin, settings));
         }
 
         if (note.isLeftHandTapped) {

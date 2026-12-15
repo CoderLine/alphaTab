@@ -699,12 +699,13 @@ export class Note {
 
     /**
      * Whether the note starts a hammer-on, pull-off or legato slide without a note to connect to, which is drawn as a
-     * short arc after the note.
+     * short arc after the note. In {@link NotationMode.SongBook} a hammer-on or pull-off without destination has no arc.
      * @internal
      */
-    public get hasUnconnectedEffectSlur(): boolean {
+    public hasUnconnectedEffectSlur(settings: Settings): boolean {
+        const isSongBook = settings.notation.notationMode === NotationMode.SongBook;
         return (
-            (this.isHammerPullOrigin && !this.hammerPullDestination) ||
+            (this.isHammerPullOrigin && !this.hammerPullDestination && !isSongBook) ||
             (this.slideOutType === SlideOutType.Legato && !this.slideTarget)
         );
     }
@@ -944,7 +945,7 @@ export class Note {
         // set hammeron/pulloffs
         if (this.isHammerPullOrigin) {
             if (!this.hammerPullDestination) {
-                this.hammerPullDestination = Note.findHammerPullDestination(this);
+                this.hammerPullDestination = Note.findHammerPullDestination(this, settings);
             }
             if (this.hammerPullDestination) {
                 this.hammerPullDestination.hammerPullOrigin = this;
@@ -1163,36 +1164,43 @@ export class Note {
     /**
      * The destination a hammer-on or pull-off of the note has without explicit destination: the note on the same
      * string on the next beat of the voice, or else the nearest left-hand tapped note on that beat with no other note
-     * between it and the string of the origin.
+     * between it and the string of the origin. In {@link NotationMode.SongBook} the search continues on the following
+     * beats (up to three bars ahead) until a beat has such a note.
+     * @param settings The settings the score is finished with, they define the notation mode.
      */
-    public static findHammerPullDestination(note: Note): Note | null {
-        const nextBeat: Beat | null = note.beat.nextBeat;
-        if (!nextBeat) {
-            return null;
-        }
-        let noteOnString: Note | null = nextBeat.getNoteOnString(note.string);
-        if (noteOnString) {
-            return noteOnString;
-        }
+    public static findHammerPullDestination(note: Note, settings: Settings | null = null): Note | null {
+        const searchLaterBeats = !!settings && settings.notation.notationMode === NotationMode.SongBook;
+        let nextBeat: Beat | null = note.beat.nextBeat;
+        while (nextBeat && nextBeat.voice.bar.index <= note.beat.voice.bar.index + Note._maxOffsetForSameLineSearch) {
+            let noteOnString: Note | null = nextBeat.getNoteOnString(note.string);
+            if (noteOnString) {
+                return noteOnString;
+            }
 
-        // search toward lower strings, then toward higher strings
-        for (let str = note.string; str > 0; str--) {
-            noteOnString = nextBeat.getNoteOnString(str);
-            if (noteOnString) {
-                if (noteOnString.isLeftHandTapped) {
-                    return noteOnString;
+            // search toward lower strings, then toward higher strings
+            for (let str = note.string; str > 0; str--) {
+                noteOnString = nextBeat.getNoteOnString(str);
+                if (noteOnString) {
+                    if (noteOnString.isLeftHandTapped) {
+                        return noteOnString;
+                    }
+                    break;
                 }
-                break;
             }
-        }
-        for (let str = note.string; str <= note.beat.voice.bar.staff.tuning.length; str++) {
-            noteOnString = nextBeat.getNoteOnString(str);
-            if (noteOnString) {
-                if (noteOnString.isLeftHandTapped) {
-                    return noteOnString;
+            for (let str = note.string; str <= note.beat.voice.bar.staff.tuning.length; str++) {
+                noteOnString = nextBeat.getNoteOnString(str);
+                if (noteOnString) {
+                    if (noteOnString.isLeftHandTapped) {
+                        return noteOnString;
+                    }
+                    break;
                 }
-                break;
             }
+
+            if (!searchLaterBeats) {
+                return null;
+            }
+            nextBeat = nextBeat.nextBeat;
         }
         return null;
     }

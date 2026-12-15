@@ -167,7 +167,7 @@ export class ScoreBeatContainerGlyph extends BeatContainerGlyph {
         // marks without target note share one short slur per chord, unless the chord starts an effect slur
         if (
             !this._unconnectedEffectSlur &&
-            n.hasUnconnectedEffectSlur &&
+            n.hasUnconnectedEffectSlur(this.renderer.settings) &&
             ScoreEffectSlurGlyph.getDestinationBeat(beat) === null
         ) {
             const stub = new ScoreEffectSlurGlyph(`score.slur.unconnected.${beat.id}`, beat, beat, false);

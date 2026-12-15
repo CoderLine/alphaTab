@@ -2,6 +2,7 @@ import { Logger } from '@coderline/alphatab/Logger';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { Note } from '@coderline/alphatab/model/Note';
+import type { Settings } from '@coderline/alphatab/Settings';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 
@@ -120,7 +121,11 @@ export class MusicXmlNoteLinks {
         this._links.push({ type: type, key: '', voice: '', value: value, origin: note, destination: note });
     }
 
-    public apply() {
+    /**
+     * @param settings The settings the score is finished with, which define the hammer-on destinations derived without
+     * stop.
+     */
+    public apply(settings: Settings) {
         for (const open of this._open) {
             this._unclosed(open);
         }
@@ -150,7 +155,7 @@ export class MusicXmlNoteLinks {
                     break;
                 case MusicXmlNoteLinkType.Slur:
                     if (MusicXmlNoteLinks._isLinkable(origin, link.destination!)) {
-                        MusicXmlNoteLinks._applySlur(origin, link.destination!);
+                        MusicXmlNoteLinks._applySlur(origin, link.destination!, settings);
                     }
                     break;
                 case MusicXmlNoteLinkType.Slide:
@@ -185,10 +190,10 @@ export class MusicXmlNoteLinks {
         }
     }
 
-    private static _applySlur(origin: Note, destination: Note) {
+    private static _applySlur(origin: Note, destination: Note, settings: Settings) {
         // hammer-ons and pull-offs are drawn with their own slur, exporters write both (e.g. MuseScore)
         const hammerPullDestination = origin.isHammerPullOrigin
-            ? (origin.hammerPullDestination ?? Note.findHammerPullDestination(origin))
+            ? (origin.hammerPullDestination ?? Note.findHammerPullDestination(origin, settings))
             : null;
         if (hammerPullDestination === destination) {
             return;

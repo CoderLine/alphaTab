@@ -398,7 +398,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 voiceIndexOf,
                 this._octaveShiftEndsBeforeLastNote
             ).apply(info.spans.finish());
-            info.noteLinks.apply();
+            info.noteLinks.apply(this.settings);
         }
     }
 

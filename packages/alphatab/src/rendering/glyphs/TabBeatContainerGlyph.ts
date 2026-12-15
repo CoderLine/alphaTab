@@ -98,7 +98,7 @@ export class TabBeatContainerGlyph extends BeatContainerGlyph {
                 );
             }
         }
-        if (n.hasUnconnectedEffectSlur) {
+        if (n.hasUnconnectedEffectSlur(this.renderer.settings)) {
             const stub = new TabSlurGlyph(`tab.slur.unconnected.${n.id}`, n, n, false);
             stub.isDangling = true;
             this.addTie(stub);

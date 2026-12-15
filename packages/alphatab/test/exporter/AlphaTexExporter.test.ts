@@ -12,7 +12,7 @@ import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
-import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
+import { NotationMode, TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
 import { TestPlatform } from 'test/TestPlatform';
@@ -232,6 +232,20 @@ describe('AlphaTexExporterTest', () => {
             score.finish(new Settings());
             const exported = expectLinksRoundTrip(score);
             expect(/\bh [0-9]/.test(exported)).toBe(true);
+        });
+
+        it('songbook-derived-links-without-ids', () => {
+            // SongBook derives hammer-ons over beats on other strings, an export with its settings needs no IDs
+            const settings = new Settings();
+            settings.notation.notationMode = NotationMode.SongBook;
+            const score = ScoreLoader.loadAlphaTex(':4 5.3{h} 0.2 7.3{h} r | 9.3', settings);
+            const exported = new AlphaTexExporter().exportToString(score, settings);
+            expect(/\bh [0-9]/.test(exported)).toBe(false);
+            expect(links(ScoreLoader.loadAlphaTex(exported, settings))).toEqual(links(score));
+            // with the settings of another mode the links are written explicitly
+            const standard = new AlphaTexExporter().exportToString(score, new Settings());
+            expect(/\bh [0-9]/.test(standard)).toBe(true);
+            expect(links(ScoreLoader.loadAlphaTex(standard))).toEqual(links(score));
         });
 
         it('tabledit-next-on-string', async () => {
