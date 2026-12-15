@@ -171,14 +171,14 @@ export default class KotlinAstPrinter extends AstPrinterBase {
         }
     }
 
-    protected writeDocumentationLines(documentation: string, multiLine: boolean) {
-        const lines = documentation.split('\n');
+    protected writeDocumentationLines(documentation: readonly cs.DocumentationPart[], multiLine: boolean) {
+        const lines = this.documentationText(documentation).split('\n');
         if (lines.length > 1 || multiLine) {
             if (!this._isStartOfLine) {
                 this.writeLine();
             }
             for (const line of lines) {
-                this.writeLine(` * ${line.replaceAll('/*', '/\\*')}`);
+                this.writeLine(` * ${line}`);
             }
         } else if (lines.length === 1) {
             if (this._isStartOfLine) {
@@ -187,6 +187,25 @@ export default class KotlinAstPrinter extends AstPrinterBase {
                 this.write(lines[0]);
             }
         }
+    }
+
+    protected override documentationPlainText(text: string): string {
+        return text.replaceAll('/*', '/\\*');
+    }
+
+    protected override documentationLinkText(link: cs.DocumentationLink): string {
+        if (link.isUrl) {
+            return link.label === undefined ? link.target : `[${link.label}](${link.target})`;
+        }
+        const target = this.resolveDocumentationLink(link);
+        if (!target) {
+            return this.documentationPlainText(link.label ?? link.target);
+        }
+        const { type, member } = target;
+        const label = link.label ?? (member ? `${type.name}.${member.name}` : type.name);
+        const typeName = this._context.getFullName(type);
+        const name = member ? `${typeName}.${this.escapeIdentifier(member.name)}` : typeName;
+        return `[${this.documentationPlainText(label)}][${name}]`;
     }
 
     protected writeParameter(p: cs.ParameterDeclaration) {

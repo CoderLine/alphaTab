@@ -48,6 +48,21 @@ export default abstract class AstPrinterBase {
         this._isStartOfLine = false;
     }
 
+    /** The text written while `write` runs, kept out of the output. */
+    protected capturedText(write: () => void): string {
+        const source = this._source;
+        const isStartOfLine = this._isStartOfLine;
+        this._source = '';
+        this._isStartOfLine = false;
+        try {
+            write();
+            return this._source;
+        } finally {
+            this._source = source;
+            this._isStartOfLine = isStartOfLine;
+        }
+    }
+
     protected writeIndent() {
         if (this._isStartOfLine && this._indent > 0) {
             this._source += this._indent === 1 ? '    ' : '    '.repeat(this._indent);
@@ -244,6 +259,45 @@ export default abstract class AstPrinterBase {
     }
 
     protected abstract escapeIdentifier(identifier: string): string;
+
+    /** The text of `documentation`, its plain text and links written in the documentation syntax of the target. */
+    protected documentationText(documentation: readonly cs.DocumentationPart[]): string {
+        return documentation
+            .map(p => (typeof p === 'string' ? this.documentationPlainText(p) : this.documentationLinkText(p)))
+            .join('');
+    }
+
+    protected abstract documentationPlainText(text: string): string;
+
+    protected abstract documentationLinkText(link: cs.DocumentationLink): string;
+
+    /** The emitted type, or the emitted member and its type, a link names; undefined if the target emits none. */
+    protected resolveDocumentationLink(
+        link: cs.DocumentationLink
+    ): { type: cs.NamedTypeDeclaration; member?: cs.NamedElement & cs.Node } | undefined {
+        const declaration = link.tsSymbol ? this._context.symbols.resolve(link.tsSymbol) : undefined;
+        if (!declaration) {
+            return undefined;
+        }
+        for (let n: cs.Node | null = declaration; n; n = n.parent) {
+            if (n.skipEmit) {
+                return undefined;
+            }
+        }
+        switch (declaration.nodeType) {
+            case cs.SyntaxKind.ClassDeclaration:
+            case cs.SyntaxKind.InterfaceDeclaration:
+            case cs.SyntaxKind.EnumDeclaration:
+            case cs.SyntaxKind.DelegateDeclaration:
+                return { type: declaration as cs.NamedTypeDeclaration };
+            case cs.SyntaxKind.MethodDeclaration:
+            case cs.SyntaxKind.PropertyDeclaration:
+            case cs.SyntaxKind.FieldDeclaration:
+            case cs.SyntaxKind.EnumMember:
+                return { type: declaration.parent as cs.NamedTypeDeclaration, member: declaration };
+        }
+        return undefined;
+    }
 
     protected writeNullSafeExpression(expr: cs.NullSafeExpression) {
         this.writeExpression(expr.expression);

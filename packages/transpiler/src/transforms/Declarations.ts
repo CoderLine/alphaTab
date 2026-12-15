@@ -340,31 +340,64 @@ export function visitClassDeclaration(
  * The documentation of the symbol declared by `node`: the comment text of the JSDoc blocks of all
  * its declarations, joined by line breaks, with members without documentation inheriting it from
  * the same-named member of their base types (the rules of the TypeScript language service).
- * Links (`{@link ...}`) contribute no text and carriage returns are dropped.
+ * Carriage returns are dropped.
  */
-export function visitDocumentation(state: AstTransformer, node: ts.Node): string | undefined {
+export function visitDocumentation(state: AstTransformer, node: ts.Node): cs.DocumentationPart[] | undefined {
     const symbol = state.context.types.getSymbolAtLocation(node);
     if (!symbol) {
         return undefined;
     }
 
-    const parts = documentationOfSymbol(state.context.types, symbol);
-    if (parts.length === 0) {
-        return undefined;
-    }
-
-    let s = '';
-    for (const part of parts) {
-        if (part.kind !== 'link') {
-            s += part.text.split('\r').join('');
+    const documentation: cs.DocumentationPart[] = [];
+    for (const part of documentationOfSymbol(state.context.types, symbol)) {
+        if (part.link) {
+            documentation.push(documentationLink(state.context.types, part.link));
+        } else {
+            const text = part.text.split('\r').join('');
+            if (text.length > 0) {
+                documentation.push(text);
+            }
         }
     }
-    return s;
+    return documentation.length > 0 ? documentation : undefined;
+}
+
+type JSDocLinkNode = ts.JSDocLink | ts.JSDocLinkCode | ts.JSDocLinkPlain;
+
+/**
+ * The target and label of `{@link name}`, `{@link name label}`, `{@link name | label}` and of the
+ * URL forms `{@link https://...}`; for `{@link import('module').name}` the name after the import.
+ */
+function documentationLink(types: TypeQueries, link: JSDocLinkNode): cs.DocumentationLink {
+    const name = link.name ? entityNameText(link.name) : '';
+    const url = /^:\/\/\S+/.exec(link.text);
+    if (url && (name === 'http' || name === 'https')) {
+        return { target: name + url[0], label: linkLabel(link.text.substring(url[0].length)), isUrl: true };
+    }
+    const imported = /^\(\s*(['"]).*?\1\s*\)\.([\w$.]+)/.exec(link.text);
+    if (imported && name === 'import') {
+        return { target: imported[2], label: linkLabel(link.text.substring(imported[0].length)), isUrl: false };
+    }
+    return {
+        tsSymbol: link.name ? types.getSymbolAtLocation(link.name) : undefined,
+        target: name,
+        label: linkLabel(link.text),
+        isUrl: false
+    };
+}
+
+function linkLabel(text: string): string | undefined {
+    return text.replace(/^\s*\|/, '').trim() || undefined;
+}
+
+function entityNameText(name: ts.EntityName): string {
+    return ts.isIdentifier(name) ? name.text : `${entityNameText(name.left)}.${name.right.text}`;
 }
 
 interface DocPart {
     kind: 'text' | 'lineBreak' | 'link';
     text: string;
+    link?: JSDocLinkNode;
 }
 
 const lineBreakPart: DocPart = { kind: 'lineBreak', text: '\n' };
@@ -460,7 +493,7 @@ function commentParts(comment: ts.NodeArray<ts.JSDocComment>): DocPart[] {
     const parts: DocPart[] = comment.map(c =>
         c.kind === ts.SyntaxKind.JSDocText
             ? { kind: 'text', text: c.text }
-            : { kind: 'link', text: c.getSourceFile().text.substring(c.pos, c.end) }
+            : { kind: 'link', text: c.getSourceFile().text.substring(c.pos, c.end), link: c }
     );
     const last = parts[parts.length - 1];
     if (last?.kind === 'text') {

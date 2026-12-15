@@ -9,6 +9,8 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <NoWarn>$(NoWarn);0162;1591;1573;NU5105;0168;1998;618</NoWarn>
         <NoWarn>$(NoWarn);8600;8601;8602;8603;8604;8605;8714</NoWarn>
+        <!-- the references the transpiler writes from {@link} into the XML documentation must resolve -->
+        <WarningsAsErrors>$(WarningsAsErrors);0419;1570;1574;1580;1581;1584</WarningsAsErrors>
         <TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
         <Nullable>enable</Nullable>
         <Features>nullablePublicOnly</Features>
