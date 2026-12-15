@@ -62,8 +62,8 @@ export class SlashBeatGlyph extends BeatOnNoteGlyphBase {
                 this.container.beat.notes[0],
                 (cx + this.x + this.noteHeads.x) * scale,
                 (cy + this.y + this.noteHeads.y - this.noteHeads.height / 2) * scale,
-                this.width * scale,
-                this.height * scale
+                this.noteHeads.width * scale,
+                this.noteHeads.height * scale
             );
         }
     }

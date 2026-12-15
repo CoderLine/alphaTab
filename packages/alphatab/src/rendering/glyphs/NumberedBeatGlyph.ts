@@ -218,8 +218,8 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
                 this.noteHead.note,
                 (cx + this.x + this.noteHead.x) * scale,
                 (cy + this.y + this.noteHead.y - this.noteHead.height / 2) * scale,
-                this.width * scale,
-                this.height * scale
+                this.noteHead.width * scale,
+                this.noteHead.height * scale
             );
         }
     }
