@@ -1,3 +1,4 @@
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { Settings } from '@coderline/alphatab/Settings';
 import { GpBinaryHelpers } from '@coderline/alphatab/importer/Gp3To5Importer';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
@@ -20,6 +21,15 @@ import { GpImporterTestHelper } from 'test/importer/GpImporterTestHelper';
 import { describe, expect, it } from 'vitest';
 
 describe('Gp5ImporterTest', () => {
+    it('first-beat-instrument', async () => {
+        // wah-wah.gp5 with the instrument of the first-beat mix table set to 30, the channel has 25
+        const score = (await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/first-beat-instrument.gp5')).readScore();
+        expect(score.tracks[0].playbackInfo.program).toBe(30);
+        const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+        expect(beat.getAutomation(AutomationType.Instrument)).toBe(null);
+        expect(beat.getAutomation(AutomationType.Volume)).not.toBe(null);
+    });
+
     it('score-info', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/score-info.gp5');
         const score: Score = reader.readScore();

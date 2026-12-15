@@ -1128,18 +1128,6 @@ export class Beat {
     }
 
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
-        if (
-            this.getAutomation(AutomationType.Instrument) === null &&
-            this.index === 0 &&
-            this.voice.index === 0 &&
-            this.voice.bar.index === 0 &&
-            this.voice.bar.staff.index === 0
-        ) {
-            this.automations.push(
-                Automation.buildInstrumentAutomation(false, 0, this.voice.bar.staff.track.playbackInfo.program)
-            );
-        }
-
         switch (this.graceType) {
             case GraceType.OnBeat:
             case GraceType.BeforeBeat:

@@ -52,6 +52,10 @@ export class TefTrackInfo {
      */
     public keyShift: number = 0;
     public isLetRing: boolean = false;
+    /**
+     * The bank in effect after the patches applied so far, in the order they are played.
+     */
+    public bank: number = 0;
 }
 
 /**
@@ -406,7 +410,10 @@ export class TefBarBuilder {
                 }
             }
             this._buildTrack(info, events);
-            for (const cell of trackCells[t]) {
+            // the cells of a measure played several times are repeated per play, patches apply in played order
+            const markers = trackCells[t].slice();
+            markers.sort((a, b) => a.position - b.position);
+            for (const cell of markers) {
                 this._applyTrackMarker(info, cell);
             }
         }
@@ -1000,15 +1007,30 @@ export class TefBarBuilder {
                 }
                 break;
             case TefCell.patchMarker:
-                beat.automations.push(Automation.buildInstrumentAutomation(false, 0, data[1]));
-                if (data[2] !== 0 || data[3] !== 0) {
-                    const bank = new Automation();
-                    bank.type = AutomationType.Bank;
-                    bank.value = data[2] * 128 + data[3];
-                    beat.automations.push(bank);
+                // the program of a drum track is no drum kit in TablEdit
+                if (!info.isPercussion) {
+                    this._applyPatch(info, bar, beat, data);
                 }
                 break;
         }
+    }
+
+    private _applyPatch(info: TefTrackInfo, bar: number, beat: Beat, data: Uint8Array): void {
+        const bank = data[2] * 128 + data[3];
+        if (bar === 0 && beat === this._beats[0][0].beat) {
+            // a patch at the start of the track is the sound the track starts with
+            info.track.playbackInfo.program = data[1];
+            info.track.playbackInfo.bank = bank;
+        } else {
+            if (bank !== info.bank) {
+                const bankChange = new Automation();
+                bankChange.type = AutomationType.Bank;
+                bankChange.value = bank;
+                beat.automations.push(bankChange);
+            }
+            beat.automations.push(Automation.buildInstrumentAutomation(false, 0, data[1]));
+        }
+        info.bank = bank;
     }
 
     /**

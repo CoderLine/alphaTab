@@ -114,6 +114,7 @@ export class MidiFileGenerator {
     private _settings: Settings;
     private _handler: IMidiFileHandler;
     private _programsPerChannel: Map<number, number> = new Map<number, number>();
+    private _banksPerChannel: Map<number, number> = new Map<number, number>();
 
     private _timerBeats: Map<number, Beat> = new Map<number, Beat>();
     private _fadedVoices: Set<string> = new Set<string>();
@@ -280,17 +281,52 @@ export class MidiFileGenerator {
         }
     }
 
-    private _addProgramChange(track: Track, tick: number, channel: number, program: number) {
-        if (!this._programsPerChannel.has(channel) || this._programsPerChannel.get(channel) !== program) {
+    private _addSoundChange(track: Track, tick: number, bank: number, program: number) {
+        const info = track.playbackInfo;
+        this._addChannelSoundChange(track, tick, info.primaryChannel, bank, program);
+        if (info.primaryChannel !== info.secondaryChannel) {
+            this._addChannelSoundChange(track, tick, info.secondaryChannel, bank, program);
+        }
+    }
+
+    private _addChannelSoundChange(track: Track, tick: number, channel: number, bank: number, program: number) {
+        const bankChanged = !this._banksPerChannel.has(channel) || this._banksPerChannel.get(channel) !== bank;
+        if (bankChanged) {
+            const lsbMsb = GeneralMidi.bankToLsbMsb(bank);
+            this._handler.addControlChange(track.index, tick, channel, ControllerType.BankSelectCoarse, lsbMsb[1]);
+            this._handler.addControlChange(track.index, tick, channel, ControllerType.BankSelectFine, lsbMsb[0]);
+            this._banksPerChannel.set(channel, bank);
+        }
+        // MIDI devices apply a bank select only with the next program change
+        if (bankChanged || !this._programsPerChannel.has(channel) || this._programsPerChannel.get(channel) !== program) {
             this._handler.addProgramChange(track.index, tick, channel, program);
             this._programsPerChannel.set(channel, program);
         }
     }
 
-    private _addBankChange(track: Track, tick: number, channel: number, bank: number) {
-        const lsbMsb = GeneralMidi.bankToLsbMsb(bank);
-        this._handler.addControlChange(track.index, tick, channel, ControllerType.BankSelectCoarse, lsbMsb[1]);
-        this._handler.addControlChange(track.index, tick, channel, ControllerType.BankSelectFine, lsbMsb[0]);
+    /**
+     * Sends the sound change of an instrument or bank automation; a beat with both changes sends them together.
+     */
+    private _generateSoundChange(beat: Beat, automation: Automation, startMove: number) {
+        const instrumentAutomation = beat.getAutomation(AutomationType.Instrument);
+        if (automation.type === AutomationType.Bank && instrumentAutomation !== null) {
+            return;
+        }
+
+        const track = beat.voice.bar.staff.track;
+        const channel = track.playbackInfo.primaryChannel;
+        let program = this._programsPerChannel.has(channel)
+            ? this._programsPerChannel.get(channel)!
+            : track.playbackInfo.program;
+        let bank = this._banksPerChannel.has(channel) ? this._banksPerChannel.get(channel)! : track.playbackInfo.bank;
+        if (instrumentAutomation !== null) {
+            program = (instrumentAutomation.value | 0) & 0xff;
+        }
+        const bankAutomation = beat.getAutomation(AutomationType.Bank);
+        if (bankAutomation !== null) {
+            bank = bankAutomation.value;
+        }
+        this._addSoundChange(track, beat.playbackStart + startMove, bank, program);
     }
 
     public static buildTranspositionPitches(score: Score, settings: Settings): Map<number, number> {
@@ -332,8 +368,7 @@ export class MidiFileGenerator {
             ControllerType.DataEntryCoarse,
             MidiFileGenerator._pitchBendRangeInSemitones
         );
-        this._addBankChange(track, 0, channel, playbackInfo.bank);
-        this._addProgramChange(track, 0, channel, playbackInfo.program);
+        this._addChannelSoundChange(track, 0, channel, playbackInfo.bank, playbackInfo.program);
     }
 
     /**
@@ -739,6 +774,13 @@ export class MidiFileGenerator {
     }
 
     private _generateBar(bar: Bar, barStartTick: number, tempoOnBarStart: number): void {
+        // the starting sound acts like a change at the start of the first bar: playback passing it again
+        // (repeat, da capo) plays it again, while jumps to later bars keep the sound playing
+        if (bar.index === 0 && bar.staff.index === 0) {
+            const info = bar.staff.track.playbackInfo;
+            this._addSoundChange(bar.staff.track, barStartTick, info.bank, info.program);
+        }
+
         const playbackBar: Bar = this._getPlaybackBar(bar);
 
         for (const v of playbackBar.voices) {
@@ -2445,32 +2487,8 @@ export class MidiFileGenerator {
     private _generateNonTempoAutomation(beat: Beat, automation: Automation, startMove: number): void {
         switch (automation.type) {
             case AutomationType.Instrument:
-                this._addProgramChange(
-                    beat.voice.bar.staff.track,
-                    beat.playbackStart + startMove,
-                    beat.voice.bar.staff.track.playbackInfo.primaryChannel,
-                    (automation.value | 0) & 0xff
-                );
-                this._addProgramChange(
-                    beat.voice.bar.staff.track,
-                    beat.playbackStart + startMove,
-                    beat.voice.bar.staff.track.playbackInfo.secondaryChannel,
-                    (automation.value | 0) & 0xff
-                );
-                break;
             case AutomationType.Bank:
-                this._addBankChange(
-                    beat.voice.bar.staff.track,
-                    beat.playbackStart + startMove,
-                    beat.voice.bar.staff.track.playbackInfo.primaryChannel,
-                    automation.value
-                );
-                this._addBankChange(
-                    beat.voice.bar.staff.track,
-                    beat.playbackStart + startMove,
-                    beat.voice.bar.staff.track.playbackInfo.secondaryChannel,
-                    automation.value
-                );
+                this._generateSoundChange(beat, automation, startMove);
                 break;
             case AutomationType.Balance:
                 const balance: number = MidiFileGenerator._toChannelShort(automation.value);
@@ -2511,49 +2529,54 @@ export class MidiFileGenerator {
 
     public prepareSingleBeat(beat: Beat) {
         this._setTickShift(0);
-        // collect tempo and program at given beat
-        let tempo = -1;
-        let program = -1;
+        const track = beat.voice.bar.staff.track;
+        const masterBar = beat.voice.bar.masterBar;
 
-        // traverse to previous beats until we maybe hit the automations needed
+        // the sound in effect: the latest instrument and bank changes up to the beat along its beat chain
+        let program = -1;
+        let bank = -1;
         let currentBeat: Beat | null = beat;
-        while (currentBeat && (tempo === -1 || program === -1)) {
-            for (const automation of beat.automations) {
-                switch (automation.type) {
-                    case AutomationType.Instrument:
-                        program = automation.value;
-                        break;
-                    case AutomationType.Tempo:
-                        tempo = automation.value;
-                        break;
+        while (currentBeat && (program === -1 || bank === -1)) {
+            const automations = currentBeat.automations;
+            for (let i = automations.length - 1; i >= 0; i--) {
+                const automation = automations[i];
+                if (automation.type === AutomationType.Instrument && program === -1) {
+                    program = (automation.value | 0) & 0xff;
+                } else if (automation.type === AutomationType.Bank && bank === -1) {
+                    bank = automation.value;
                 }
             }
             currentBeat = currentBeat.previousBeat;
         }
 
-        const track = beat.voice.bar.staff.track;
-        const masterBar = beat.voice.bar.masterBar;
+        // the tempo in effect: the latest tempo change up to the beat
+        let tempo = -1;
+        const positionRatio = ModelUtils.tickToRatioPosition(masterBar, beat.playbackStart);
+        let currentMasterBar: MasterBar | null = masterBar;
+        while (currentMasterBar && tempo === -1) {
+            const tempoAutomations = currentMasterBar.tempoAutomations;
+            for (let i = tempoAutomations.length - 1; i >= 0; i--) {
+                if (currentMasterBar !== masterBar || tempoAutomations[i].ratioPosition <= positionRatio) {
+                    tempo = tempoAutomations[i].value;
+                    break;
+                }
+            }
+            currentMasterBar = currentMasterBar.previousMasterBar;
+        }
         if (tempo === -1) {
             tempo = masterBar.score.tempo;
-        }
-
-        const positionRatio = ModelUtils.tickToRatioPosition(masterBar, beat.playbackStart);
-        for (const automation of masterBar.tempoAutomations) {
-            if (automation.ratioPosition <= positionRatio) {
-                tempo = automation.value;
-            } else {
-                break;
-            }
-        }
-
-        if (program === -1) {
-            program = track.playbackInfo.program;
         }
 
         const volume = track.playbackInfo.volume;
 
         // setup channel
         this._generateTrack(track);
+        this._addSoundChange(
+            track,
+            0,
+            bank === -1 ? track.playbackInfo.bank : bank,
+            program === -1 ? track.playbackInfo.program : program
+        );
         this._handler.addTimeSignature(0, masterBar.timeSignatureNumerator, masterBar.timeSignatureDenominator);
         this._handler.addTempo(0, tempo);
 

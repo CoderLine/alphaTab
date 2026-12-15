@@ -64,6 +64,24 @@ describe('MusicXmlImporterTests', () => {
         }
     });
 
+    it('drum-kit-program', () => {
+        const xml = `<?xml version="1.0"?>
+<score-partwise version="4.0">
+    <part-list><score-part id="P1"><part-name>Drums</part-name>
+        <score-instrument id="P1-I36"><instrument-name>Bass Drum</instrument-name></score-instrument>
+        <midi-instrument id="P1-I36"><midi-channel>10</midi-channel><midi-program>26</midi-program><midi-unpitched>37</midi-unpitched></midi-instrument>
+    </score-part></part-list>
+    <part id="P1"><measure number="1">
+        <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>percussion</sign></clef></attributes>
+        <note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched><duration>4</duration><instrument id="P1-I36"/><type>whole</type></note>
+    </measure></part>
+</score-partwise>`;
+        const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        expect(score.tracks[0].isPercussion).toBe(true);
+        // the program of a percussion part selects the drum kit
+        expect(score.tracks[0].playbackInfo.program).toBe(25);
+    });
+
     it('midi-instrument-volume-pan', async () => {
         const score: Score = await MusicXmlImporterTestHelper.testReferenceFile(
             'test-data/musicxml4/part-volume-pan.xml',

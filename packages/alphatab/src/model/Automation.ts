@@ -1,3 +1,5 @@
+import type { PlaybackInformation } from '@coderline/alphatab/model/PlaybackInformation';
+
 /**
  * This public enumeration lists all types of automations.
  * @public
@@ -12,7 +14,11 @@ export enum AutomationType {
      */
     Volume = 1,
     /**
-     * Instrument change.
+     * Instrument change: the value is the MIDI program the track plays from this position on.
+     * @remarks
+     * The program the track starts with is {@link PlaybackInformation.program}, not an automation. An instrument
+     * automation acts on the whole track, no matter on which staff or voice its beat is, and may restate the
+     * program already playing.
      */
     Instrument = 2,
     /**
@@ -24,7 +30,10 @@ export enum AutomationType {
      */
     SyncPoint = 4,
     /**
-     * Midi Bank change.
+     * MIDI bank change: the value is the bank the track plays from this position on.
+     * @remarks
+     * The bank the track starts with is {@link PlaybackInformation.bank}, not an automation. Like an
+     * instrument automation, a bank automation acts on the whole track and may restate the bank already playing.
      */
     Bank = 5
 }

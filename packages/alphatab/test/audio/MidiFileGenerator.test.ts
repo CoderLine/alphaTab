@@ -1,6 +1,7 @@
 import { Gp3To5Importer } from '@coderline/alphatab/importer/Gp3To5Importer';
 import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
+import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { Logger } from '@coderline/alphatab/Logger';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
@@ -72,6 +73,154 @@ describe('MidiFileGeneratorTest', () => {
         }
         expect(actualEvents.length).toBe(expectedEvents.length);
     };
+
+    describe('track-sound', () => {
+        const generate = (score: Score) => {
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, handler).generate();
+            return handler;
+        };
+        const programChanges = (handler: FlatMidiEventGenerator, channel: number) =>
+            handler.midiEvents
+                .filter(e => e instanceof FlatProgramChangeEvent && e.channel === channel)
+                .map(e => [e.tick, (e as FlatProgramChangeEvent).program] as number[]);
+        const bankSelects = (handler: FlatMidiEventGenerator, channel: number) =>
+            handler.midiEvents
+                .filter(
+                    e =>
+                        e instanceof FlatControlChangeEvent &&
+                        e.channel === channel &&
+                        (e.controller === ControllerType.BankSelectCoarse ||
+                            e.controller === ControllerType.BankSelectFine)
+                )
+                .map(
+                    e =>
+                        [
+                            e.tick,
+                            (e as FlatControlChangeEvent).controller as number,
+                            (e as FlatControlChangeEvent).value
+                        ] as number[]
+                );
+
+        it('plays a changed starting program', () => {
+            const score = parseTex('\\instrument 25 . :4 c4 c4 c4 c4');
+            score.tracks[0].playbackInfo.program = 30;
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            expect(programChanges(generate(score), channel)).toEqual([[0, 30]]);
+        });
+
+        it('plays the starting sound again on a repeat back to the first bar', () => {
+            const score = parseTex('\\instrument 25 . \\ro :1 c4 | \\rc 2 c4 {instrument 30} | c4');
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            expect(programChanges(generate(score), channel)).toEqual([
+                [0, 25],
+                [3840, 30],
+                [7680, 25],
+                [11520, 30]
+            ]);
+        });
+
+        it('keeps the current sound on a repeat back to a later bar', () => {
+            const score = parseTex('\\instrument 25 . :1 c4 | \\ro c4 | \\rc 2 c4 {instrument 30} | c4');
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            expect(programChanges(generate(score), channel)).toEqual([
+                [0, 25],
+                [7680, 30]
+            ]);
+        });
+
+        describe('guitar-pro-jumps', () => {
+            // Guitar Pro plays a sound change when playback passes it: the bar 1 sound again after a jump
+            // back to bar 1, the sound playing after a jump back to bar 2 (one whole note per bar)
+            async function testJumps(file: string, bars: number[]): Promise<void> {
+                const score = ScoreLoader.loadScoreFromBytes(
+                    await TestPlatform.loadFile(`test-data/guitarpro8/${file}.gp`)
+                );
+                const starting = score.tracks[0].playbackInfo.program;
+                const changed = score.tracks[0].staves[0].bars[2].voices[0].beats[0].getAutomation(
+                    AutomationType.Instrument
+                )!.value;
+                expect(starting).not.toBe(changed);
+                const expected: number[][] = [];
+                let current = -1;
+                for (let i = 0; i < bars.length; i++) {
+                    const program = bars[i] === 1 ? starting : bars[i] === 3 ? changed : current;
+                    if (program !== current) {
+                        expected.push([i * 3840, program]);
+                        current = program;
+                    }
+                }
+                const channel = score.tracks[0].playbackInfo.primaryChannel;
+                expect(programChanges(generate(score), channel)).toEqual(expected);
+            }
+
+            it('repeat-to-start', async () => {
+                await testJumps('sound-repeat-start', [1, 2, 3, 4, 1, 2, 3, 4, 5]);
+            });
+            it('repeat-to-later-bar', async () => {
+                await testJumps('sound-repeat-later', [1, 2, 3, 4, 2, 3, 4, 5]);
+            });
+            it('da-capo', async () => {
+                await testJumps('sound-dacapo', [1, 2, 3, 4, 1, 2, 3, 4]);
+            });
+            it('dal-segno', async () => {
+                await testJumps('sound-dalsegno', [1, 2, 3, 4, 2, 3, 4]);
+            });
+        });
+
+        it('selects a bank only when it changes', () => {
+            const score = parseTex('\\track { instrument 25 bank 256 } :4 c4 c4 {bank 256} c4 {bank 0} c4');
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            const handler = generate(score);
+            expect(bankSelects(handler, channel)).toEqual([
+                [0, ControllerType.BankSelectCoarse, 2],
+                [0, ControllerType.BankSelectFine, 0],
+                [1920, ControllerType.BankSelectCoarse, 0],
+                [1920, ControllerType.BankSelectFine, 0]
+            ]);
+            // MIDI devices apply a bank select with the next program change
+            expect(programChanges(handler, channel)).toEqual([
+                [0, 25],
+                [1920, 25]
+            ]);
+        });
+
+        it('plays a beat with the sound and tempo in effect at the beat', () => {
+            const score = parseTex(
+                '\\instrument 25 \\tempo 90 . :4 c4 c4 {instrument 30} c4 {bank 256} c4 | \\tempo 60 c4 c4 c4 c4'
+            );
+            const channel = score.tracks[0].playbackInfo.primaryChannel;
+            const beatAt = (bar: number, beat: number) => score.tracks[0].staves[0].bars[bar].voices[0].beats[beat];
+            const tempos = (handler: FlatMidiEventGenerator) =>
+                handler.midiEvents.filter(e => e instanceof FlatTempoEvent).map(e => (e as FlatTempoEvent).tempo);
+
+            const first = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, first).generateSingleBeat(beatAt(0, 0));
+            expect(programChanges(first, channel)).toEqual([[0, 25]]);
+            expect(tempos(first)).toEqual([90]);
+
+            const changed = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, changed).generateSingleBeat(beatAt(0, 1));
+            expect(programChanges(changed, channel)).toEqual([
+                [0, 25],
+                [0, 30]
+            ]);
+
+            const later = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, later).generateSingleNote(beatAt(1, 2).notes[0]);
+            expect(programChanges(later, channel)).toEqual([
+                [0, 25],
+                [0, 30]
+            ]);
+            expect(bankSelects(later, channel)).toEqual([
+                [0, ControllerType.BankSelectCoarse, 0],
+                [0, ControllerType.BankSelectFine, 0],
+                [0, ControllerType.BankSelectCoarse, 2],
+                [0, ControllerType.BankSelectFine, 0]
+            ]);
+            expect(tempos(later)).toEqual([60]);
+        });
+    });
 
     it('scales note duration and staccato, and keeps let ring to the rest', () => {
         const score = parseTex(':4 0.6{durationPercent 0.5} 1.6{st durationPercent 0.5} 2.6{lr durationPercent 0.5} r');

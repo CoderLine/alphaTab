@@ -80,7 +80,7 @@
       \simile none
       \ks c
         // Bar 1 / Voice 1 contents
-        9.4{be (bend 0 0 15.6 1)}.4{dy mf instrument distortionguitar beam Down}
+        9.4{be (bend 0 0 15.6 1)}.4{dy mf beam Down}
         9.4{be (bend 0 0 15.6 2)}.4{beam Down}
         9.4{be (bend 0 0 14.399999999999999 4)}.4{beam Down}
         9.4{be (bend 0 0 15.6 6)}.8{beam Up}

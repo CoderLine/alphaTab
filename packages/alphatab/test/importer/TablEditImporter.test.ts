@@ -2004,6 +2004,8 @@ describe('TablEditImporterTest', () => {
             const score = await load('drums');
             const staff = score.tracks[0].staves[0];
             expect(staff.isPercussion).toBe(true);
+            // the file stores program 25 for the drum track, which is no drum kit in TablEdit
+            expect(score.tracks[0].playbackInfo.program).toBe(0);
             expect(staff.bars[0].clef).toBe(Clef.Neutral);
             const bar = beats(score, 0);
             expect(bar.map(b => [b.isRest, b.duration, b.playbackStart])).toEqual([
@@ -2421,13 +2423,33 @@ describe('TablEditImporterTest', () => {
                 beats(score, bar).map(b => b.automations.map(a => [a.type as number, a.value] as number[]));
             expect(automations(10)).toEqual([[[AutomationType.Instrument, 29]], [], [], []]);
             expect(single(beats(score, 10)[0]).string).toBe(5);
-            expect(automations(0)[0]).toEqual([[AutomationType.Instrument, 25]]);
-            for (const bar of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13]) {
+            expect(score.tracks[0].playbackInfo.program).toBe(25);
+            for (const bar of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13]) {
                 expect(
                     automations(bar).every(a => a.length === 0),
                     `bar ${bar}`
                 ).toBe(true);
             }
+        });
+
+        it('markers-patch-bank', async () => {
+            // healthy.tef with the track on bank 128, a patch at 2.0 restating it and one at 3.0 back to bank 0
+            const data = await loadHealthy();
+            data[u32(data, instrumentsPointer) + 4 + 9] = 1;
+            const score = readBytes(
+                withCells(data, [
+                    [128, 1, [0x7e, 30, 0, 0]],
+                    [64, 1, [0x7e, 30, 1, 0]]
+                ])
+            );
+            expect(score.tracks[0].playbackInfo.bank).toBe(128);
+            const automations = (bar: number) =>
+                beats(score, bar)[0].automations.map(a => [a.type as number, a.value] as number[]);
+            expect(automations(1)).toEqual([[AutomationType.Instrument, 30]]);
+            expect(automations(2)).toEqual([
+                [AutomationType.Bank, 0],
+                [AutomationType.Instrument, 30]
+            ]);
         });
 
         it('markers-symbols-connections', async () => {
@@ -2537,9 +2559,8 @@ describe('TablEditImporterTest', () => {
                 const markerBar = bar === 1 || bar === 3 || bar === 5 || bar === 8;
                 expect(single(b[0]).string).toBe(markerBar ? 5 : 6);
                 expect(b.every(x => x.text === null && x.chordId === null)).toBe(true);
-                expect(b.map(x => x.automations.map(a => [a.type, a.value]))).toEqual(
-                    bar === 0 ? [[[AutomationType.Instrument, 25]], [], [], []] : [[], [], [], []]
-                );
+                const none: number[][][] = [[], [], [], []];
+                expect(b.map(x => x.automations.map(a => [a.type as number, a.value]))).toEqual(none);
             }
         });
     });

@@ -286,7 +286,11 @@ export class TablEditImporter extends ScoreImporter {
             }
             const isPercussion = (data.u8(p + 4) & TablEditImporter._drumFlag) !== 0;
             staff.isPercussion = isPercussion;
-            if (!isPercussion) {
+            if (isPercussion) {
+                // the program of a drum track is no drum kit in TablEdit
+                track.playbackInfo.program = 0;
+                track.playbackInfo.bank = 0;
+            } else {
                 staff.capo = capo;
                 const tuning: number[] = [];
                 for (const pitch of openPitches) {
@@ -323,6 +327,7 @@ export class TablEditImporter extends ScoreImporter {
             info.clef = TablEditImporter._clefOf(data.u8(p + 15) & 0x07, openPitches);
             info.keyShift = (transposition & 0x03) === 0 ? 0 : 4 - transposition;
             info.isLetRing = (data.u16(p + 18) & TablEditImporter._letRingOption) !== 0;
+            info.bank = track.playbackInfo.bank;
             this._tracks.push(info);
             this._totalStrings += stringCount;
             p += recordSize;

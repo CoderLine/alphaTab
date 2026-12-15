@@ -88,6 +88,25 @@ class GpifSound {
 }
 
 /**
+ * A Sound automation of a track: the sound it plays from a position in a bar on.
+ * @internal
+ */
+class GpifSoundChange {
+    public barIndex: number = 0;
+    /**
+     * The position in quarter notes from the start of the bar.
+     */
+    public position: number = 0;
+    public sound: GpifSound;
+    public text: string = '';
+    public isVisible: boolean = true;
+
+    public constructor(sound: GpifSound) {
+        this.sound = sound;
+    }
+}
+
+/**
  * This class can parse a score.gpif xml file into the model structure
  * @internal
  */
@@ -119,11 +138,18 @@ export class GpifParser {
     // Downsampling a 44100hz ogg to 8000hz and using it in as audio track resulted in the same frame offset when placing sync points.
     private static readonly _sampleRate = 44100;
 
+    /**
+     * The ticks per quarter note of the Guitar Pro timeline, and the ticks the grace notes before a beat share
+     * in it right before their beat.
+     */
+    private static readonly _ticksPerQuarter = 480;
+    private static readonly _graceGroupTicks = 15;
+
     public score!: Score;
     private _backingTrackAssetId: string | undefined;
 
     private _masterTrackAutomations!: Map<number, Automation[]>;
-    private _automationsPerTrackIdAndBarIndex!: Map<string, Map<number, Automation[]>>;
+    private _soundChangesByTrackId!: Map<string, GpifSoundChange[]>;
     private _sustainPedalsPerTrackIdAndBarIndex!: Map<string, Map<number, SustainPedalMarker[]>>;
     private _tracksMapping!: string[];
     private _tracksById!: Map<string, Track>;
@@ -158,7 +184,7 @@ export class GpifParser {
 
     public parseXml(xml: string, settings: Settings): void {
         this._masterTrackAutomations = new Map<number, Automation[]>();
-        this._automationsPerTrackIdAndBarIndex = new Map<string, Map<number, Automation[]>>();
+        this._soundChangesByTrackId = new Map<string, GpifSoundChange[]>();
         this._sustainPedalsPerTrackIdAndBarIndex = new Map<string, Map<number, SustainPedalMarker[]>>();
         this._tracksMapping = [];
         this._tracksById = new Map<string, Track>();
@@ -201,7 +227,9 @@ export class GpifParser {
         this.score.finish(settings);
         for (const trackId of this._tracksMapping) {
             if (trackId) {
-                this._applyLyrics(trackId, this._tracksById.get(trackId)!);
+                const track = this._tracksById.get(trackId)!;
+                this._applyLyrics(trackId, track);
+                this._applySoundChanges(trackId, track);
             }
         }
     }
@@ -467,7 +495,7 @@ export class GpifParser {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Automations':
-                    this._parseAutomations(c, this._masterTrackAutomations, null, null);
+                    this._parseAutomations(c, this._masterTrackAutomations, null, null, null);
                     break;
                 case 'Tracks':
                     this._tracksMapping = GpifParser._splitSafe(c.innerText);
@@ -483,12 +511,13 @@ export class GpifParser {
         node: XmlNode,
         automations: Map<number, Automation[]>,
         sounds: Map<string, GpifSound> | null,
+        soundChanges: GpifSoundChange[] | null,
         sustainPedals: Map<number, SustainPedalMarker[]> | null
     ): void {
         for (const c of node.childElements()) {
             switch (c.localName) {
                 case 'Automation':
-                    this._parseAutomation(c, automations, sounds, sustainPedals);
+                    this._parseAutomation(c, automations, sounds, soundChanges, sustainPedals);
                     break;
             }
         }
@@ -498,6 +527,7 @@ export class GpifParser {
         node: XmlNode,
         automations: Map<number, Automation[]>,
         sounds: Map<string, GpifSound> | null,
+        soundChanges: GpifSoundChange[] | null,
         sustainPedals: Map<number, SustainPedalMarker[]> | null
     ): void {
         let type: string | null = null;
@@ -585,20 +615,16 @@ export class GpifParser {
                 newAutomations.push(syncPoint);
                 break;
             case 'Sound':
-                if (textValue && sounds && sounds.has(textValue)) {
-                    const bankChange: Automation = new Automation();
-                    bankChange.type = AutomationType.Bank;
-                    bankChange.ratioPosition = ratioPosition;
-                    bankChange.value = sounds.get(textValue)!.bank;
-                    bankChange.isVisible = isVisible;
-                    newAutomations.push(bankChange);
-
-                    const programChange = Automation.buildInstrumentAutomation(
-                        isLinear,
-                        ratioPosition,
-                        sounds.get(textValue)!.program
-                    );
-                    newAutomations.push(programChange);
+                // the value names the sound as path;name;role, the position is in quarter notes
+                if (textValue && sounds && soundChanges && sounds.has(textValue) && barIndex >= 0) {
+                    const soundChange = new GpifSoundChange(sounds.get(textValue)!);
+                    soundChange.barIndex = barIndex;
+                    soundChange.position = ratioPosition;
+                    soundChange.isVisible = isVisible;
+                    if (text) {
+                        soundChange.text = text;
+                    }
+                    soundChanges.push(soundChange);
                 }
                 break;
             case 'SustainPedal':
@@ -734,21 +760,159 @@ export class GpifParser {
                     this._parseRSE(track, c);
                     break;
                 case 'Automations':
-                    this._parseTrackAutomations(trackId, c);
+                    this._parseTrackAutomations(trackId, track, c);
                     break;
             }
         }
         this._tracksById.set(trackId, track);
     }
 
-    private _parseTrackAutomations(trackId: string, c: XmlNode) {
-        const trackAutomations = new Map<number, Automation[]>();
-        this._automationsPerTrackIdAndBarIndex.set(trackId, trackAutomations);
+    private _parseTrackAutomations(trackId: string, track: Track, c: XmlNode) {
+        const soundChanges: GpifSoundChange[] = [];
+        this._soundChangesByTrackId.set(trackId, soundChanges);
 
         const sustainPedals = new Map<number, SustainPedalMarker[]>();
         this._sustainPedalsPerTrackIdAndBarIndex.set(trackId, sustainPedals);
 
-        this._parseAutomations(c, trackAutomations, this._soundsByTrack.get(trackId)!, sustainPedals);
+        const sounds = this._soundsByTrack.has(trackId) ? this._soundsByTrack.get(trackId)! : null;
+        this._parseAutomations(c, new Map<number, Automation[]>(), sounds, soundChanges, sustainPedals);
+
+        // Guitar Pro starts a track with the sound of its automation at the start of the first bar,
+        // which is not necessarily the first sound of the list.
+        let startIndex = -1;
+        for (let i = 0; i < soundChanges.length; i++) {
+            const change = soundChanges[i];
+            if (
+                change.barIndex === 0 &&
+                change.position <= 0 &&
+                (startIndex === -1 || change.position < soundChanges[startIndex].position)
+            ) {
+                startIndex = i;
+            }
+        }
+        if (startIndex >= 0) {
+            const start = soundChanges[startIndex];
+            track.playbackInfo.program = start.sound.program;
+            track.playbackInfo.bank = start.sound.bank;
+            soundChanges.splice(startIndex, 1);
+        }
+    }
+
+    /**
+     * Adds the sound changes of a track as instrument automations to the beats at their positions, with a bank
+     * automation where the bank differs from the one in effect. Needs the finished score for the beat positions.
+     */
+    private _applySoundChanges(trackId: string, track: Track): void {
+        // the program of a drum sound is no drum kit in Guitar Pro: kits have 0, single percussion
+        // instruments the key of their General MIDI percussion sound
+        const isPercussion = track.isPercussion;
+        if (isPercussion) {
+            track.playbackInfo.program = 0;
+        }
+        if (!this._soundChangesByTrackId.has(trackId)) {
+            return;
+        }
+        const changes = this._soundChangesByTrackId.get(trackId)!.slice();
+        changes.sort((a, b) => (a.barIndex !== b.barIndex ? a.barIndex - b.barIndex : a.position - b.position));
+        let bank = track.playbackInfo.bank;
+        for (const change of changes) {
+            const beat = GpifParser._soundChangeBeat(track, change.barIndex, change.position * MidiUtils.QuarterTime);
+            if (!beat) {
+                continue;
+            }
+            const ratioPosition = beat.playbackStart / beat.voice.bar.masterBar.calculateDuration(false);
+
+            if (change.sound.bank !== bank) {
+                bank = change.sound.bank;
+                const bankChange = new Automation();
+                bankChange.type = AutomationType.Bank;
+                bankChange.value = bank;
+                bankChange.ratioPosition = ratioPosition;
+                bankChange.isVisible = change.isVisible;
+                bankChange.text = change.text;
+                beat.automations.push(bankChange);
+            }
+
+            const programChange = Automation.buildInstrumentAutomation(
+                false,
+                ratioPosition,
+                isPercussion ? 0 : change.sound.program
+            );
+            programChange.isVisible = change.isVisible;
+            programChange.text = change.text;
+            beat.automations.push(programChange);
+        }
+    }
+
+    /**
+     * The beat that plays a sound change at the given tick of a bar: the first beat played at or after it,
+     * on any staff and voice of the track. A position before a beat with grace notes before the beat belongs to
+     * the last of these grace notes whose position (see {@link graceSoundChangePosition}) is at or before it, else
+     * to the first one.
+     */
+    private static _soundChangeBeat(track: Track, barIndex: number, tick: number): Beat | null {
+        if (track.staves.length === 0 || barIndex >= track.staves[0].bars.length) {
+            return null;
+        }
+        let atOrAfter: Beat | null = null;
+        let before: Beat | null = null;
+        for (const staff of track.staves) {
+            for (const voice of staff.bars[barIndex].voices) {
+                if (voice.isEmpty) {
+                    continue;
+                }
+                for (const beat of voice.beats) {
+                    if (beat.graceType !== GraceType.None) {
+                        continue;
+                    }
+                    if (beat.playbackStart >= tick) {
+                        if (!atOrAfter || beat.playbackStart < atOrAfter.playbackStart) {
+                            atOrAfter = beat;
+                        }
+                    } else if (!before || beat.playbackStart > before.playbackStart) {
+                        before = beat;
+                    }
+                }
+            }
+        }
+
+        if (!atOrAfter) {
+            if (before) {
+                return before;
+            }
+            const bar = track.staves[0].bars[barIndex];
+            return bar.voices.length > 0 && bar.voices[0].beats.length > 0 ? bar.voices[0].beats[0] : null;
+        }
+
+        if (atOrAfter.playbackStart > tick && atOrAfter.graceGroup && atOrAfter.graceGroup.beats.length > 0) {
+            const graces = atOrAfter.graceGroup.beats;
+            const beatPosition = atOrAfter.playbackStart / MidiUtils.QuarterTime;
+            // Guitar Pro writes positions with 6 significant digits, whole ticks compare them exactly
+            const ticks = Math.round((tick / MidiUtils.QuarterTime) * GpifParser._ticksPerQuarter);
+            let grace = graces[0];
+            for (let i = 1; i < graces.length; i++) {
+                const graceTicks = Math.round(
+                    GpifParser.graceSoundChangePosition(beatPosition, i, graces.length) * GpifParser._ticksPerQuarter
+                );
+                if (graceTicks <= ticks) {
+                    grace = graces[i];
+                }
+            }
+            return grace;
+        }
+        return atOrAfter;
+    }
+
+    /**
+     * The position Guitar Pro gives a sound change on a grace note before a beat, in quarter notes from the bar
+     * start: the grace notes of a group share the 15 ticks (of 480 per quarter) before their beat evenly.
+     * @param beatPosition The position of the beat the grace notes are played before.
+     * @param graceIndex The index of the grace note in its group.
+     * @param graceCount The number of grace notes in the group.
+     */
+    public static graceSoundChangePosition(beatPosition: number, graceIndex: number, graceCount: number): number {
+        const offset = Math.floor((graceIndex * GpifParser._graceGroupTicks) / graceCount) - GpifParser._graceGroupTicks;
+        return beatPosition + offset / GpifParser._ticksPerQuarter;
     }
 
     private _parseNotationPatch(track: Track, node: XmlNode) {
@@ -3017,7 +3181,7 @@ export class GpifParser {
         }
 
         // clear out percussion articulations where not needed
-        // and add automations
+        // and add sustain pedals
         for (const trackId of this._tracksMapping) {
             if (!trackId) {
                 continue;
@@ -3033,31 +3197,6 @@ export class GpifParser {
             }
             if (!hasPercussion) {
                 track.percussionArticulations = [];
-            }
-
-            if (this._automationsPerTrackIdAndBarIndex.has(trackId)) {
-                const trackAutomations = this._automationsPerTrackIdAndBarIndex.get(trackId)!;
-
-                for (const [barNumber, automations] of trackAutomations) {
-                    if (track.staves.length > 0 && barNumber < track.staves[0].bars.length) {
-                        const bar = track.staves[0].bars[barNumber];
-                        if (bar.voices.length > 0 && bar.voices[0].beats.length > 0) {
-                            const beat = bar.voices[0].beats[0];
-                            for (const a of automations) {
-                                // NOTE: currently the automations of a bar are applied to the
-                                // first beat of a bar
-
-                                const skip =
-                                    // skip bank automations if they are 0 at start
-                                    a.type === AutomationType.Bank && a.value === 0 && bar.index === 0;
-
-                                if (!skip) {
-                                    beat.automations.push(a);
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
             if (this._sustainPedalsPerTrackIdAndBarIndex.has(trackId)) {

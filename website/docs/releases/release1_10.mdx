@@ -342,6 +342,20 @@ From a CDN, the file is at `https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.1
 
 Details: [SF2 or SF3](/docs/features/play-sync/synthesizer#sf2-or-sf3).
 
+#### playback: one starting sound per track
+https://github.com/CoderLine/alphaTab/issues/3124
+
+A track starts with the instrument of its playback information, [`playbackInfo.program`](/docs/reference/types/model/playbackinformation#program) and [`playbackInfo.bank`](/docs/reference/types/model/playbackinformation#bank), and instrument and bank automations are changes of it. Every importer, exporter and the playback follow this meaning. Details: [Instruments and instrument changes](/docs/features/play-sync/synthesizer#instrument-changes).
+
+* Guitar Pro 7 and 8: the track starts with the sound that the automation at the start of bar 1 names, also when it is not the first sound of the track. Sound changes inside a bar apply at their position, also on grace notes, and playback uses the MIDI program and bank of a sound. A sound change adds a bank change only where its bank differs from the bank in effect, so alphaTex export writes no `bank` for a song that keeps one bank.
+* Guitar Pro export writes the starting sound first, one sound per program and bank, and a sound automation for every instrument or bank change, on any staff or voice. Bank changes without a new program and changes inside a bar keep their position. Guitar Pro 8 opens the exported sounds and their changes unchanged; before, every change named the first sound of the track there. A change on a grace note is written where Guitar Pro places it, just before the beat.
+* Setting `track.playbackInfo.program` or `bank` and generating the MIDI again plays the new instrument. A repeat or a da capo back to the first bar plays the starting instrument again; a jump back to a later bar keeps the instrument that was playing, as in Guitar Pro. A bank select is sent only when the bank changes, together with a program change.
+* [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play with the instrument and tempo in effect at the beat.
+* Guitar Pro 3 to 5, MusicXML, alphaTex and TablEdit: an instrument change on the first beat of a track is the instrument the track starts with, as Guitar Pro plays it.
+* The program of a drum track selects the drum kit and is kept. Guitar Pro and TablEdit files store no drum kit, their drum tracks play the standard kit (program 0), as does `instrument percussion` in alphaTex.
+* alphaTex export writes bank changes of beats and no instrument on the first beat.
+* TablEdit: a patch change back to bank 0 changes the bank, a patch that keeps the bank in effect adds no bank change.
+
 ### Platforms and Packages
 
 #### platforms: one engine for the web, Android and .NET
@@ -632,6 +646,8 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 
 #### Behaviour changes
 
+* After loading, the first beat of a track no longer has an instrument automation that repeats the program of the track; read the starting instrument from `track.playbackInfo.program` ([#3124](https://github.com/CoderLine/alphaTab/issues/3124)).
+* Finishing a score keeps the program of percussion tracks, it selects the drum kit. Before, it set the program to 0 ([#3124](https://github.com/CoderLine/alphaTab/issues/3124)).
 * The MusicXML importer fills `systemsLayout` of the score and of every track with the systems of the file, and `displayScale` of the bars of systems whose measures all have a width with their relative width; the scales of a last system sum up to its share of the row, `0.9999` for a full one. It adds a system or page break of any part to the `lineBreaks` of all tracks and leaves `defaultSystemsLayout` at its default. A file without system breaks, without a page and a width for every measure and without a `<supports>` declaration of its system breaks keeps the defaults.
 * `EnabledSynthesizer` follows the sync points of a file: with a file that has sync points (for example a Guitar Pro 8 file with an audio track, or sync points set through [`updateSyncPoints`](/docs/reference/api/updatesyncpoints)), the cursor, the audio, [`midiEventsPlayed`](/docs/reference/api/midieventsplayed) and the metronome follow the timing of the recording instead of the score's tempo. [`timePosition`](/docs/reference/api/timeposition) and `endTime` stay the song's own time as before. Set [`api.useSyncPoints = false`](/docs/reference/api/usesyncpoints) to keep the 1.9 timing.
 * The player modes set the new switches [`isSynthesizerEnabled`](/docs/reference/api/issynthesizerenabled) and [`isMediaEnabled`](/docs/reference/api/ismediaenabled) at each change of the mode; a value you set is replaced by the preset of the next mode. Changing between `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer`, or between `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`, keeps the player: its position and play state stay, and [`playerReady`](/docs/reference/api/playerready) does not fire again.

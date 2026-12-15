@@ -121,7 +121,7 @@ A SoundFont is a file of recorded instrument samples that a synthesizer plays MI
 
 ### Program {#program}
 
-A MIDI program number selects the instrument sound of a track, from 0 to 127 in the General MIDI list: 0 is the acoustic grand piano, 24 the nylon-string guitar, 25 the steel-string guitar. alphaTab stores it as `track.playbackInfo.program`. Drums are not a program; they play on their own MIDI channel. See [`PlaybackInformation`](/docs/reference/types/model/playbackinformation).
+A MIDI program number selects the instrument sound of a track, from 0 to 127 in the General MIDI list: 0 is the acoustic grand piano, 24 the nylon-string guitar, 25 the steel-string guitar. alphaTab stores it as `track.playbackInfo.program`. Drums play on their own MIDI channel, where the program selects the drum kit: 0 is the standard kit, the other GS kit numbers select kits such as 32 for the jazz kit when the SoundFont has them. See [`PlaybackInformation`](/docs/reference/types/model/playbackinformation).
 
 ### Backing track {#backing-track}
 

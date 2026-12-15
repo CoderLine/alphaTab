@@ -680,6 +680,10 @@ export class Gp3To5Importer extends ScoreImporter {
                 `Track ${newTrack.index + 1} has an invalid MIDI port ${port + 1} or channel ${channel + 1}, using defaults`
             );
         }
+        if (mainStaff.isPercussion) {
+            // the channel program of a drum track is no drum kit in Guitar Pro
+            trackPlaybackInfo.program = 0;
+        }
         trackPlaybackInfo.secondaryChannel = effectChannel;
         trackPlaybackInfo.isSolo = (flags & 0x10) !== 0;
         trackPlaybackInfo.isMute = (flags & 0x20) !== 0;
@@ -1470,12 +1474,18 @@ export class Gp3To5Importer extends ScoreImporter {
             balanceAutomation.value = tableChange.balance;
             beat.automations.push(balanceAutomation);
         }
-        if (tableChange.instrument >= 0) {
-            const instrumentAutomation: Automation = new Automation();
-            instrumentAutomation.isLinear = true;
-            instrumentAutomation.type = AutomationType.Instrument;
-            instrumentAutomation.value = tableChange.instrument;
-            beat.automations.push(instrumentAutomation);
+        // the program of a drum track is no drum kit in Guitar Pro
+        if (tableChange.instrument >= 0 && !beat.voice.bar.staff.isPercussion) {
+            if (beat.index === 0 && beat.voice.bar.index === 0) {
+                // Guitar Pro plays a change on the first beat from the start: it is the starting sound
+                beat.voice.bar.staff.track.playbackInfo.program = tableChange.instrument;
+            } else {
+                const instrumentAutomation: Automation = new Automation();
+                instrumentAutomation.isLinear = true;
+                instrumentAutomation.type = AutomationType.Instrument;
+                instrumentAutomation.value = tableChange.instrument;
+                beat.automations.push(instrumentAutomation);
+            }
         }
         if (tableChange.tempo >= 0) {
             const tempoAutomation: Automation = new Automation();
