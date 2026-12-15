@@ -40,20 +40,7 @@ async function initialize(): Promise<MonacoApi> {
     return monaco;
 }
 
-const TYPED_TOKEN = /\\?[\w-]*$/;
 const DIAGNOSTICS_DELAY_MS = 150;
-
-/** The token being typed before the cursor, including a leading `\\` of a metadata tag. */
-function typedTokenRange(model: Monaco.editor.ITextModel, position: Monaco.Position): Monaco.IRange {
-    const before = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
-    const typed = TYPED_TOKEN.exec(before)?.[0].length ?? 0;
-    return {
-        startLineNumber: position.lineNumber,
-        startColumn: position.column - typed,
-        endLineNumber: position.lineNumber,
-        endColumn: position.column,
-    };
-}
 
 /**
  * Connects `editor` to its own alphaTex language server worker: diagnostics after a pause in typing,
@@ -70,7 +57,6 @@ export function connectLanguageServer(editor: Monaco.editor.IStandaloneCodeEdito
                 languageId: ALPHATEX_LANGUAGE_ID,
                 clientInfo: { name: 'alphaTab UI' },
                 diagnosticsDelay: DIAGNOSTICS_DELAY_MS,
-                completionRange: typedTokenRange,
                 logger: {
                     error: (m) => console.error('[AlphaTexEditor]', m),
                     warn: (m) => console.warn('[AlphaTexEditor]', m),

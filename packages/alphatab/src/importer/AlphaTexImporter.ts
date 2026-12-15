@@ -173,6 +173,9 @@ class AlphaTexImportState implements IAlphaTexImporterState {
     public currentTupletNumerator = -1;
     public currentTupletDenominator = -1;
     public scoreNode: AlphaTexScoreNode | undefined;
+    public beatNodes?: Map<Beat, AlphaTexAstNode>;
+    public noteNodes?: Map<Note, AlphaTexNoteNode>;
+    public voiceNodes?: Map<Voice, AlphaTexBarNode>;
 }
 
 /**
@@ -217,6 +220,18 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
     public logErrors: boolean = false;
 
+    /**
+     * Whether {@link readScore} records the syntax node each beat, note and voice was imported from, in
+     * {@link IAlphaTexImporterState.beatNodes}, {@link IAlphaTexImporterState.noteNodes} and
+     * {@link IAlphaTexImporterState.voiceNodes} of {@link state}.
+     * @remarks
+     * Editors use these links to map between positions in the alphaTex source and elements of the score,
+     * e.g. to move the caret to the beat clicked in the rendered score.
+     * @defaultValue `false`
+     * @since 1.10.0
+     */
+    public recordSourceNodes: boolean = false;
+
     public readonly semanticDiagnostics = new AlphaTexDiagnosticBag();
 
     public addSemanticDiagnostic(diagnostic: AlphaTexDiagnostic) {
@@ -233,6 +248,11 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
     public readScore(): Score {
         this._state = new AlphaTexImportState();
+        if (this.recordSourceNodes) {
+            this._state.beatNodes = new Map<Beat, AlphaTexAstNode>();
+            this._state.noteNodes = new Map<Note, AlphaTexNoteNode>();
+            this._state.voiceNodes = new Map<Voice, AlphaTexBarNode>();
+        }
         this._createDefaultScore();
 
         if (this.data.length > 0) {
@@ -413,6 +433,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         }
 
         const voice: Voice = bar.voices[this._state.voiceIndex];
+        this._state.voiceNodes?.set(voice, node);
 
         for (const b of node.beats) {
             this._beat(voice, b);
@@ -422,6 +443,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             const emptyBeat = new Beat();
             emptyBeat.isEmpty = true;
             voice.addBeat(emptyBeat);
+            this._state.beatNodes?.set(emptyBeat, node);
         }
     }
 
@@ -436,6 +458,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
 
         const beat = new Beat();
         voice.addBeat(beat);
+        this._state.beatNodes?.set(beat, node);
 
         if (node.notes) {
             for (const n of node.notes!.notes) {
@@ -466,8 +489,18 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
             this._beatEffects(beat, node.beatEffects!);
         }
 
+        const noteNodes = this._state.noteNodes;
         for (let i = 0; i < beatRepeat - 1; i++) {
-            voice.addBeat(BeatCloner.clone(beat));
+            const repeated = BeatCloner.clone(beat);
+            voice.addBeat(repeated);
+            this._state.beatNodes?.set(repeated, node);
+            if (noteNodes) {
+                for (let n = 0; n < beat.notes.length; n++) {
+                    if (noteNodes.has(beat.notes[n])) {
+                        noteNodes.set(repeated.notes[n], noteNodes.get(beat.notes[n])!);
+                    }
+                }
+            }
         }
     }
 
@@ -774,6 +807,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
         }
 
         beat.addNote(note);
+        this._state.noteNodes?.set(note, node);
         this._state.hasAnyProperData = true;
 
         //

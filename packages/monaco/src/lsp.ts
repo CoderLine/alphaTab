@@ -49,7 +49,8 @@ export interface BasicEditorLspIntegrationInfo {
      */
     diagnosticsDelay?: number;
     /**
-     * The range a completion item replaces at `position`. Defaults to an empty range at `position`.
+     * The range a completion item without a text edit of its own replaces at `position`. Defaults to the word at
+     * `position`, as the `wordPattern` of the language configuration defines it.
      */
     completionRange?(model: monaco.editor.ITextModel, position: monaco.Position): monaco.IRange;
 }
@@ -328,6 +329,19 @@ function setupSignatureHelp(context: IntegrationContext) {
     );
 }
 
+/**
+ * The word at `position`: up to `position` for Monaco's insert mode, the whole word for its replace mode.
+ */
+function wordRanges(model: monaco.editor.ITextModel, position: monaco.Position): monaco.languages.CompletionItemRanges {
+    const word = model.getWordAtPosition(position);
+    const startColumn = word?.startColumn ?? position.column;
+    const endColumn = word?.endColumn ?? position.column;
+    return {
+        insert: new monaco.Range(position.lineNumber, startColumn, position.lineNumber, position.column),
+        replace: new monaco.Range(position.lineNumber, startColumn, position.lineNumber, endColumn)
+    };
+}
+
 function setupCompletion(context: IntegrationContext) {
     const { documentUri, languageId, connection, initResponse, info } = context;
     if (!initResponse.capabilities.completionProvider) {
@@ -358,10 +372,8 @@ function setupCompletion(context: IntegrationContext) {
                 if (response === null) {
                     return null;
                 }
-                const range = monaco.Range.lift(
-                    info.completionRange?.(model, position) ??
-                        new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column)
-                );
+                const customRange = info.completionRange?.(model, position);
+                const range = customRange ? monaco.Range.lift(customRange) : wordRanges(model, position);
 
                 return Array.isArray(response)
                     ? {

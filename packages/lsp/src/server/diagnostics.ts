@@ -31,9 +31,12 @@ export function setupDiagnostics(connection: Connection, documents: TextDocument
     });
 }
 
+const troubleshootingUrl = 'https://alphatab.net/docs/alphatex/troubleshooting';
+
 function mapDiagnostics(atDiag: Iterable<alphaTab.importer.alphaTex.AlphaTexDiagnostic>): Diagnostic[] {
     const diagnostics: Diagnostic[] = [];
     for (const d of atDiag) {
+        const code = `AT${(d.code as number).toString().padStart(3, '0')}`;
         const diagnostic: Diagnostic = {
             severity: DiagnosticSeverity.Warning,
             range: {
@@ -47,7 +50,10 @@ function mapDiagnostics(atDiag: Iterable<alphaTab.importer.alphaTex.AlphaTexDiag
                 }
             },
             message: d.message,
-            code: `AT${d.code}`,
+            code,
+            codeDescription: {
+                href: `${troubleshootingUrl}#${code.toLowerCase()}`
+            },
             source: 'alphaTab'
         };
         switch (d.severity) {

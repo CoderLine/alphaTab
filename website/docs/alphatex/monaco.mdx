@@ -19,6 +19,12 @@ This package wires Monaco to the alphaTab language server running inside a Web W
 
 This guide focuses on Monaco in a browser environment. It assumes your bundler resolves the imported dependencies.
 
+The package takes `monaco-editor` as a peer dependency, so the integration uses the Monaco of your app instead of bringing its own copy. Install both:
+
+```bash
+npm install @coderline/alphatab-monaco monaco-editor
+```
+
 > [!WARNING]
 > This integration is still experimental. It works well with a single editor on the page. Complex layouts with multiple editors are not yet fully supported.
 
@@ -119,9 +125,36 @@ lsp.dispose();
 lspWorker.terminate();
 ```
 
-The integration answers only for the editor's model, so every editor on a page can have its own language server. `completionRange` sets the range a completion replaces, for example the word being typed. Disposing the result removes the providers and markers and closes the connection; terminating the worker is up to you.
+The integration answers only for the editor's model, so every editor on a page can have its own language server. Disposing the result removes the providers and markers and closes the connection; terminating the worker is up to you.
+
+Accepting a completion replaces what you typed of it: after `\ti`, the completion `\title` gives `\title`. The language server sends the range of the tag, property or value under the cursor with every completion it can place. Other completions replace the word at the cursor, which the [language configuration](./lsp#language-configuration) of alphaTex defines to include the backslash of a metadata tag. `completionRange` sets the range for these completions yourself.
 
 The alphaTex editor on the [alphaTab landing page](/) is built on this stack.
+
+## Monaco features the integration uses {#monaco-features}
+
+The `monaco-editor` entry point registers every feature of the editor. Apps that keep their bundle small import the editor API from `monaco-editor/editor` and register only the features they use with the `monaco-editor/features/*/register` modules. The integration needs these:
+
+* `monaco-editor/features/suggest/register` and `monaco-editor/editor/contrib/suggest/browser/suggestController` for completions. The feature module adds only the bridge to inline completions; the suggest controller adds the completion list.
+* `monaco-editor/features/snippet/register` for completions that insert arguments as snippet placeholders.
+* `monaco-editor/features/hover/register` for documentation hovers and for the hover of a diagnostic, which links its code to the [troubleshooting page](./troubleshooting).
+* `monaco-editor/features/parameterHints/register` for signature help.
+* `monaco-editor/features/codicon/register` for the icons in the completion list.
+
+Diagnostics need no feature module: the markers and their underlines are part of the editor API. `monaco-editor/features/gotoError/register` adds the commands that move between them.
+
+```ts title="monaco-slim.ts"
+import 'monaco-editor/features/codicon/register';
+import 'monaco-editor/features/hover/register';
+import 'monaco-editor/features/parameterHints/register';
+import 'monaco-editor/features/snippet/register';
+import 'monaco-editor/features/suggest/register';
+import 'monaco-editor/editor/contrib/suggest/browser/suggestController';
+
+export * from 'monaco-editor/editor';
+```
+
+Point the bare `monaco-editor` import to this module with an alias that matches only that specifier, such as `monaco-editor$` in webpack, so the integration and your app use the same slim build. The website of alphaTab does this in [`website/src/monaco-slim.ts`](https://github.com/CoderLine/alphaTab/blob/develop/website/src/monaco-slim.ts).
 
 > [!WARNING]
 > Vite behaves oddly when spawning workers inside the alphaTab [development playground](https://github.com/CoderLine/alphaTab/blob/develop/packages/playground/alphatex-editor.ts). It does not bundle the dependencies included in the worker, so the language server fails to start. The workaround is an extra [wrapper script](https://github.com/CoderLine/alphaTab/blob/develop/packages/playground/alphatexLanguageServerWrap.ts) that imports the [worker](https://github.com/CoderLine/alphaTab/blob/develop/packages/playground/alphatexLanguageServer.ts).

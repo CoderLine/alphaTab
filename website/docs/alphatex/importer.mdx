@@ -25,7 +25,7 @@ The importer is the main component for loading alphaTex into a full [data model]
 import * as alphaTab from '@coderline/alphatab';
 
 // create importer
-const importer = new alphaTab.importer.AlphaTabImporter();
+const importer = new alphaTab.importer.AlphaTexImporter();
 importer.initFromString(`
 \\title "Hello World"
 C4 * 4
@@ -40,14 +40,16 @@ console.log(score.title); // will print "Hello World"
 
 The importer runs in two phases:
 
-1. Parse the AST using `alphaTab.importer.alphaTex.AlphaTexImporter`.
+1. Parse the AST using `alphaTab.importer.alphaTex.AlphaTexParser`.
 2. Map the AST to the data model.
 
-On success the importer returns the score and exposes non-error diagnostics for inspection. On failure it throws an exception and returns no score.
+On success the importer returns the score and exposes non-error diagnostics for inspection. On failure it throws an exception and returns no score. Which exception depends on the phase that failed:
 
-The exception is always an `alphaTab.importer.UnsupportedFormatError` with a short textual description of the failure. When the failure came from error diagnostics (parse errors, for example), the inner exception (`cause`) is an `alphaTab.importer.AlphaTexErrorWithDiagnostics` that exposes every diagnostic.
+* Errors while parsing (lexer or parser diagnostics): an `alphaTab.importer.UnsupportedFormatError`. Its inner exception (`cause`) is an `alphaTab.importer.AlphaTexErrorWithDiagnostics` that exposes every diagnostic.
+* Errors while mapping the AST to the data model (semantic diagnostics): an `alphaTab.importer.AlphaTexErrorWithDiagnostics`, thrown directly.
+* Semantic errors in a source without any valid alphaTex content: an `alphaTab.importer.UnsupportedFormatError` without inner exception.
 
-These exceptions exist for callers that go through the higher-level loader. When you call the importer or parser yourself, read the diagnostics off the importer directly.
+The `UnsupportedFormatError` lets `alphaTab.importer.ScoreLoader.loadScoreFromBytes` move on to the next importer when the data is no alphaTex. When you call the importer or parser yourself, read the diagnostics off the importer directly.
 
 ```js
 import * as alphaTab from '@coderline/alphatab';
@@ -57,7 +59,7 @@ function printDiagnostic(a:alphaTab.importer.alphaTex.AlphaTexDiagnostic) {
 
     const startText = a.start ? `Ln ${a.start.Line}, Col ${a.start.col}`: '';
     const endText = a.end ? `Ln ${a.end.Line}, Col ${a.end.col}`: '';
-    const fullMessage = `[${severityText}] [AT${a.code}] ${a.message} (${startText} -> ${endText})`;
+    const fullMessage = `[${severityText}] [AT${a.code.toString().padStart(3, '0')}] ${a.message} (${startText} -> ${endText})`;
     
     switch(a.severity) {
         case alphaTab.importer.alphaTex.AlphaTexDiagnosticsSeverity.Hint:
@@ -73,7 +75,7 @@ function printDiagnostic(a:alphaTab.importer.alphaTex.AlphaTexDiagnostic) {
 }
 
 // create importer
-const importer = new alphaTab.importer.AlphaTabImporter();
+const importer = new alphaTab.importer.AlphaTexImporter();
 importer.initFromString(`
 \\invalid alphatex
 `, new alphaTab.Settings());
@@ -296,6 +298,47 @@ The output of the above code is:
 ```
 
 From here, the AST is yours to walk however your tooling needs.
+
+### Source links
+
+Editors that show the alphaTex source next to the rendered score need to know which part of the source each element of the score comes from. Set `recordSourceNodes` before reading the score and the importer records these links in its `state`:
+
+* `beatNodes` maps every beat to the beat node it was read from. Beats repeated with a multiplier like `C4 * 4` map to the node they repeat. The placeholder beat of a bar without beats maps to the bar node.
+* `noteNodes` maps every note to its note node.
+* `voiceNodes` maps every voice to the bar node that holds its content.
+
+Every node carries its `start` and `end` in the source, so you can move the caret to a beat clicked in the score, or find the beat at the caret:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const tex = `
+\\title "Hello World"
+C4 D4 E4 * 2
+`;
+const importer = new alphaTab.importer.AlphaTexImporter();
+importer.recordSourceNodes = true;
+importer.initFromString(tex, new alphaTab.Settings());
+const score = importer.readScore();
+
+// score → source: the text of the third beat
+const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[2];
+const node = importer.state.beatNodes.get(beat);
+console.log(tex.substring(node.start.offset, node.end.offset)); // will print "E4 * 2"
+
+// source → score: the beat at a caret offset
+function beatAt(offset) {
+    for (const [b, n] of importer.state.beatNodes) {
+        if (n.start.offset <= offset && offset < n.end.offset) {
+            return b;
+        }
+    }
+    return undefined;
+}
+console.log(beatAt(tex.indexOf('D4')).index); // will print 1
+```
+
+Without `recordSourceNodes` the importer records no links and the maps are `undefined`.
 
 ## Parser
 

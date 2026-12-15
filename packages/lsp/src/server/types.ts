@@ -29,6 +29,7 @@ export {
     InsertTextFormat,
     ParameterInformation,
     PositionEncodingKind,
+    type Range,
     type RemoteConsole,
     type SignatureHelp,
     SignatureInformation,

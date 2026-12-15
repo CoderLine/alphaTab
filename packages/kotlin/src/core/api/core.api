@@ -2468,12 +2468,14 @@ public final class alphaTab/importer/AlphaTexImporter : alphaTab/importer/ScoreI
 	public fun getParseMode ()LalphaTab/importer/alphaTex/AlphaTexParseMode;
 	public final fun getParser ()LalphaTab/importer/alphaTex/AlphaTexParser;
 	public final fun getParserDiagnostics ()LalphaTab/importer/alphaTex/AlphaTexDiagnosticBag;
+	public final fun getRecordSourceNodes ()Z
 	public final fun getScoreNode ()LalphaTab/importer/alphaTex/AlphaTexScoreNode;
 	public final fun getSemanticDiagnostics ()LalphaTab/importer/alphaTex/AlphaTexDiagnosticBag;
 	public fun getState ()LalphaTab/importer/alphaTex/IAlphaTexImporterState;
 	public final fun initFromString (Ljava/lang/String;LalphaTab/Settings;)V
 	public fun readScore ()LalphaTab/model/Score;
 	public final fun setLogErrors (Z)V
+	public final fun setRecordSourceNodes (Z)V
 	public final fun setSemanticDiagnostics (LalphaTab/importer/alphaTex/AlphaTexDiagnosticBag;)V
 	public fun startNewStaff ()LalphaTab/model/Staff;
 	public fun startNewTrack ()LalphaTab/model/Track;
@@ -3098,10 +3100,12 @@ public abstract interface class alphaTab/importer/alphaTex/IAlphaTexImporter {
 public abstract interface class alphaTab/importer/alphaTex/IAlphaTexImporterState {
 	public abstract fun getAccidentalMode ()LalphaTab/importer/alphaTex/AlphaTexAccidentalMode;
 	public abstract fun getBeatLyrics ()LalphaTab/collections/Map;
+	public abstract fun getBeatNodes ()LalphaTab/collections/Map;
 	public abstract fun getCurrentDynamics ()LalphaTab/model/DynamicValue;
 	public abstract fun getCurrentTupletDenominator ()D
 	public abstract fun getCurrentTupletNumerator ()D
 	public abstract fun getLyrics ()LalphaTab/collections/DoubleObjectMap;
+	public abstract fun getNoteNodes ()LalphaTab/collections/Map;
 	public abstract fun getPercussionArticulationNames ()LalphaTab/collections/Map;
 	public abstract fun getScore ()LalphaTab/model/Score;
 	public abstract fun getSlurs ()LalphaTab/collections/Map;
@@ -3111,6 +3115,7 @@ public abstract interface class alphaTab/importer/alphaTex/IAlphaTexImporterStat
 	public abstract fun getSustainPedalToBeat ()LalphaTab/collections/Map;
 	public abstract fun getSyncPoints ()LalphaTab/collections/List;
 	public abstract fun getVoiceMode ()LalphaTab/importer/alphaTex/AlphaTexVoiceMode;
+	public abstract fun getVoiceNodes ()LalphaTab/collections/Map;
 	public abstract fun setAccidentalMode (LalphaTab/importer/alphaTex/AlphaTexAccidentalMode;)V
 	public abstract fun setCurrentDynamics (LalphaTab/model/DynamicValue;)V
 	public abstract fun setCurrentTupletDenominator (D)V

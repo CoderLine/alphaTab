@@ -8,6 +8,7 @@ import {
     type DiagnosticRelatedInformation,
     DiagnosticSeverity,
     type Hover,
+    InsertReplaceEdit,
     InsertTextFormat,
     MarkedString,
     MarkupContent,
@@ -47,11 +48,19 @@ export function lspToMonacoMarker(diagnostic: Diagnostic): monaco.editor.IMarker
         severity: lspToMonacoSeverity(diagnostic.severity),
         message: typeof diagnostic.message === 'string' ? diagnostic.message : diagnostic.message.value,
         ...lspToMonacoRange(diagnostic.range),
-        code: diagnostic.code?.toString(),
+        code: lspToMonacoDiagnosticCode(diagnostic),
         tags: diagnostic.tags,
         source: diagnostic.source,
         relatedInformation: diagnostic.relatedInformation?.map(lspToMonacoRelatedInformation)
     };
+}
+
+export function lspToMonacoDiagnosticCode(diagnostic: Diagnostic): monaco.editor.IMarkerData['code'] {
+    if (diagnostic.code === undefined) {
+        return undefined;
+    }
+    const value = diagnostic.code.toString();
+    return diagnostic.codeDescription ? { value, target: monaco.Uri.parse(diagnostic.codeDescription.href) } : value;
 }
 
 export function lspToMonacoRange(range: Range): monaco.Range {
@@ -104,19 +113,31 @@ export function monacoToLspCompletionTriggerKind(
     }
 }
 
+/**
+ * Maps a completion item of the language server to Monaco.
+ * @param value The completion item of the language server.
+ * @param defaultRange The range the item replaces when it has no text edit of its own.
+ */
 export function lspToMonacoCompletionItem(
     value: CompletionItem,
-    cursorPosition: monaco.languages.CompletionItem['range']
+    defaultRange: monaco.languages.CompletionItem['range']
 ): monaco.languages.CompletionItem {
+    const textEdit = value.textEdit;
+    let range = defaultRange;
+    if (textEdit) {
+        range = InsertReplaceEdit.is(textEdit)
+            ? { insert: lspToMonacoRange(textEdit.insert), replace: lspToMonacoRange(textEdit.replace) }
+            : lspToMonacoRange(textEdit.range);
+    }
     return {
-        insertText: value.insertText ?? value.label,
+        insertText: textEdit?.newText ?? value.insertText ?? value.label,
         kind: lspToMonacoCompletionKind(value.kind),
         label: {
             label: value.label,
             description: value.labelDetails?.description,
             detail: value.labelDetails?.detail
         },
-        range: cursorPosition,
+        range,
         command: value.command
             ? {
                   id: value.command.command,
