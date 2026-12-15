@@ -123,6 +123,39 @@ describe('SpecialTracksTests', () => {
         );
     })
 
+    it('numbered-slurs', async () => {
+        // bars 1-2: slurs of a vocal line (#3139); bars 3-4: slurs between numbers with and without octave dots
+        // keep level ends; bar 5: one slur over two chords, the common C4 keeps its own tie;
+        // bar 6: legato chain; bar 6 -> 7: slur across a system break; bar 8: slur together with a hammer-on;
+        // second track: two voices, every row with its own slurs, bar 1 -> 2 across a bar line
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track "Voice"
+            \\staff {score numbered}
+            \\ts (4 4) \\ks G
+                d4{slur a}.8 c4.8 b3.8 a3{slur a}.8 g3.2 |
+                b3{slur b}.4 c4{slur b}.4 d4{slur c}.4 b3{slur c}.4 |
+            \\ks C
+                C4{slur d}.4 E4.4 G4.4 C5{slur d}.4 |
+                C5{slur e}.4 B4.4 G4.4 E4{slur e}.4 |
+                (C4 E4{slur f} G4).2 (C4{t} F4{slur f} A4).2 |
+                C4.4{legatoOrigin} D4.4{legatoOrigin} E4.4 F4{slur h}.4 |
+                G4.2 A4{slur h}.2 |
+                G4{h slur g}.4 A4{slur g}.4 r.2 |
+            \\track "Choir"
+            \\staff {score numbered}
+                \\voice E5{slur i}.4 D5.4 C5.2 | G4{slur i}.2 A4{slur j}.4 B4{slur j}.4
+                \\voice C4{slur k}.4 B3.4 A3{slur k}.2 | E4.2{legatoOrigin} F4.2
+            `,
+            'test-data/visual-tests/special-tracks/numbered-slurs.png',
+            undefined,
+            o => {
+                o.settings.display.barsPerRow = 3;
+                o.tracks = o.score.tracks.map(t => t.index);
+            }
+        );
+    });
+
     it('numbered-chord-ties', async () => {
         // bar 1: chord tied within the bar, bar 2 -> 3: chord tied across a system break,
         // bar 4: hammer-on chord taking a single slur arc

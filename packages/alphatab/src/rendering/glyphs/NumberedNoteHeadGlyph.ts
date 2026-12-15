@@ -93,6 +93,16 @@ export class NumberedNoteHeadGlyph extends Glyph {
     }
 
     /**
+     * The gap in staff spaces between a number and the end of a tie or slur above it.
+     */
+    public static readonly arcNumberGap: number = 0.6;
+
+    /**
+     * The gap in staff spaces between the octave dots above a number and the end of a tie or slur above it.
+     */
+    public static readonly arcDotGap: number = 0.4;
+
+    /**
      * The distance from the vertical center of a number to the top of the number or its octave dots above.
      */
     public static getTopExtent(settings: EngravingSettings, numberHeight: number, octaveDots: number): number {
