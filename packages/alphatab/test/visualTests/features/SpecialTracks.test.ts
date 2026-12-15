@@ -156,6 +156,32 @@ describe('SpecialTracksTests', () => {
         );
     });
 
+    it('numbered-duration-lines', async () => {
+        // bar 1: 16-16-8, 8-16-16, 16-8-16, bar 2: dotted 8-16, 16-dotted 8, 8-8,
+        // bar 3: 32nds next to 16ths and 8ths, bars 3 to 5: rests inside the groups,
+        // bars 6 and 7: 2/2 with 8ths per half note and 16ths per quarter
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track "Voice"
+            \\staff {score numbered}
+            \\tuning piano
+            \\ts (4 4) \\ks G
+            b3.16 c4.16 d4.8 d4.8 c4.16 b3.16 a3.16 b3.8 c4.16 d4.4 |
+            d4.8{d} c4.16 b3.16 a3.8{d} g3.8 a3.8 b3.4 |
+            c4.32 c4.32 d4.16 e4.8 e4.8 d4.16 c4.32 c4.32 c4.32 d4.16 e4.8 e4.32 r.16 c4.16 d4.8 |
+            r.8 c4.8 c4.16 r.16 d4.8 c4.8 r.16 c4.16 c4.8 c4.16 r.16 |
+            r.16 d4.16 r.16 e4.16 r.8{d} d4.16 r.4 d4.4 |
+            \\ts (2 2) c4.8 d4.8 e4.8 d4.8 c4.8 d4.8 e4.8 d4.8 |
+            c4.16 d4.16 e4.16 d4.16 c4.16 d4.16 e4.16 d4.16 c4.2 |
+            `,
+            'test-data/visual-tests/special-tracks/numbered-duration-lines.png',
+            undefined,
+            o => {
+                o.settings.display.barsPerRow = 2;
+            }
+        );
+    });
+
     it('numbered-chord-ties', async () => {
         // bar 1: chord tied within the bar, bar 2 -> 3: chord tied across a system break,
         // bar 4: hammer-on chord taking a single slur arc
