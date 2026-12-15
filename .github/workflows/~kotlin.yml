@@ -73,7 +73,8 @@ jobs:
             && format('-Xmx2048M -XX:AOTCacheOutput={0}', env.KOTLIN_AOT_CACHE)
             || '-Xmx2048M' }}
       # one Gradle run, so test compilation and tests overlap the assemble work; --continue runs the other test
-      # tasks after a failure
+      # tasks after a failure. It builds the Javadoc jars too, which puts Dokka into the Gradle cache: the publish step
+      # needs it, and Maven Central rate-limits the shared runner IPs (HTTP 429)
       - run: npm run build-test-kotlin
         id: build_test
       # writes the recorded cache synchronously while the Kotlin daemon still runs (it ends with the Gradle daemon)
