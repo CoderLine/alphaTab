@@ -49,6 +49,25 @@ describe('GuitarTabsTests', () => {
         await VisualTestHelper.runVisualTest('guitar-tabs/string-variations.gp', settings);
     });
 
+    describe('single-string', () => {
+        const music = `\\tuning (C4)
+            :4 1.1 3.1{ss} 5.1 7.1{b (0 4)} | \\ro \\rc 2 9.1{h} 7.1 0.1{x} r | 12.1{nh}.2 3.1.4{txt "text"} 5.1{v}`;
+
+        it('tabs', async () => {
+            await VisualTestHelper.runVisualTestTex(
+                `\\track \\staff { tabs } ${music}`,
+                'test-data/visual-tests/guitar-tabs/single-string.png'
+            );
+        });
+
+        it('score-tabs', async () => {
+            await VisualTestHelper.runVisualTestTex(
+                `\\track \\staff { score tabs } ${music}`,
+                'test-data/visual-tests/guitar-tabs/single-string-score.png'
+            );
+        });
+    });
+
     it('multi-voice-same-string', async () => {
         // notes of both voices on the same string at the same time, with fret numbers of different widths
         await VisualTestHelper.runVisualTestTex(

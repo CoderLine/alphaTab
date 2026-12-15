@@ -7,6 +7,7 @@ import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementS
 import { BarSubElement } from '@coderline/alphatab/model/Bar';
 import { TextBaseline, type ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { IHeaderRodSink } from '@coderline/alphatab/rendering/staves/HeaderProfile';
+import type { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 
 /**
  * @internal
@@ -46,6 +47,30 @@ export abstract class TimeSignatureGlyph extends GlyphGroup {
 
     protected abstract get commonScale(): number;
     protected abstract get numberScale(): number;
+
+    /**
+     * The height of the time signatures with the given scales, centred on their y position.
+     */
+    public static getHeight(metrics: EngravingSettings, numberScale: number, commonScale: number): number {
+        let digitHeight = 0;
+        for (let digit = 0; digit < 10; digit++) {
+            digitHeight = Math.max(digitHeight, metrics.glyphHeights.get(NumberGlyph.getSymbol(digit))!);
+        }
+        // numerator and denominator are moved off the centre by the unscaled height of their digits
+        const numbers = (1 + numberScale) * digitHeight;
+        const common =
+            commonScale *
+            Math.max(
+                metrics.glyphHeights.get(MusicFontSymbol.TimeSigCommon)!,
+                metrics.glyphHeights.get(MusicFontSymbol.TimeSigCutCommon)!
+            );
+        const freeTime = TimeSignatureGlyph._getFreeTimeNumberHeight(metrics) * 2;
+        return Math.max(numbers, common, freeTime);
+    }
+
+    private static _getFreeTimeNumberHeight(metrics: EngravingSettings): number {
+        return metrics.oneStaffSpace * 2;
+    }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {
         const previousColor = ElementStyleHelper.applyBar(canvas, this.barSubElement, this.renderer.bar);
@@ -98,7 +123,7 @@ export abstract class TimeSignatureGlyph extends GlyphGroup {
         }
 
         if (this._isFreeTime) {
-            const numberHeight = this.renderer.smuflMetrics.oneStaffSpace * 2;
+            const numberHeight = TimeSignatureGlyph._getFreeTimeNumberHeight(this.renderer.smuflMetrics);
             const openParenthesis = new GhostParenthesisGlyph(true);
             openParenthesis.renderer = this.renderer;
             openParenthesis.y = -numberHeight;

@@ -70,6 +70,21 @@ export abstract class LineBarRenderer extends BarRendererBase {
     }
 
     /**
+     * The height a staff row needs for its header glyphs (e.g. the TAB clef) where its lines span less. The lines
+     * are centred in it and the bar lines span it.
+     */
+    public get minStaffRowHeight(): number {
+        return 0;
+    }
+
+    /**
+     * The height of one staff row.
+     */
+    public get staffRowHeight(): number {
+        return Math.max(this.getLineHeight(this.staffRowLineCount - 1), this.minStaffRowHeight);
+    }
+
+    /**
      * The number of staff rows stacked in the bar. Bar-level glyphs of a row (time signatures, repeat dots) are
      * written in front of every row.
      */
@@ -93,7 +108,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
     }
 
     protected initLineBasedSizes() {
-        this.height = this.lineOffset * (this.heightLineCount - 1);
+        this.height = Math.max(this.lineOffset * (this.heightLineCount - 1), this.minStaffRowHeight);
     }
 
     protected override updateSizes(): void {
@@ -109,7 +124,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
     }
 
     protected updateFirstLineY() {
-        const fullLineHeight = this.lineOffset * (this.staffRowLineCount - 1);
+        const fullLineHeight = this.staffRowHeight;
         const actualLineHeight = this.drawnLineCount === 0 ? 0 : (this.drawnLineCount - 1) * this.lineOffset;
         const lineYOffset = this.smuflMetrics.staffLineThickness / 2;
 

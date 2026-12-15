@@ -328,16 +328,14 @@ export class BarLineGlyph extends LeftToRightLayoutingGlyphGroup {
         let bottom: number = this.y;
         if (
             lineRenderer.drawnLineCount < 2 ||
+            lineRenderer.getLineHeight(lineRenderer.drawnLineCount - 1) < lineRenderer.minStaffRowHeight ||
             (!this._isRight && lineRenderer.isFirstOfStaff) ||
             (this._isRight && lineRenderer.isLastOfStaff)
         ) {
             top -= lineYOffset;
             // without staff lines the layout covers the first staff row, so cached header profiles do not depend
             // on the bar height; the painted length follows the renderer height at paint time
-            bottom +=
-                lineRenderer.drawnLineCount === 0
-                    ? Math.ceil(lineRenderer.getLineHeight(lineRenderer.staffRowLineCount - 1))
-                    : lineRenderer.height;
+            bottom += lineRenderer.drawnLineCount === 0 ? Math.ceil(lineRenderer.staffRowHeight) : lineRenderer.height;
         } else {
             top += lineRenderer.getLineY(0) - lineYOffset / 2;
             bottom += lineRenderer.getLineY(lineRenderer.drawnLineCount - 1) + lineYOffset / 2;

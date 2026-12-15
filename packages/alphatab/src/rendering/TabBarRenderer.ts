@@ -126,6 +126,34 @@ export class TabBarRenderer extends LineBarRenderer {
         return this.bar.staff.tuning.length;
     }
 
+    /**
+     * The height of the fret numbers and, where the staff shows them and its string lines do not cover them, of the
+     * TAB clef and the time signature. Only the display settings of the staff count, so all its bars get the same
+     * height.
+     */
+    public override get minStaffRowHeight(): number {
+        const staff = this.bar.staff;
+        const stylesheet = staff.track.score.stylesheet;
+        const metrics = this.smuflMetrics;
+        const stringCount = staff.tuning.length;
+        let headerHeight = 0;
+        const clef = StaffDisplayResolver.merge(undefined, staff.tabConfig?.clef, stylesheet.tabConfig.clef);
+        if (StaffDisplayResolver.isPrimaryForElement(this.staff!, clef)) {
+            headerHeight = metrics.glyphHeights.get(TabClefGlyph.getSymbol(stringCount))!;
+        }
+        const timeSignature = StaffDisplayResolver.merge(
+            undefined,
+            staff.tabConfig?.timeSignature,
+            stylesheet.tabConfig.timeSignature
+        );
+        if (StaffDisplayResolver.isPrimaryForElement(this.staff!, timeSignature)) {
+            headerHeight = Math.max(headerHeight, TabTimeSignatureGlyph.getHeightForStrings(metrics, stringCount));
+        }
+        // like the fret numbers on the outer strings, the header glyphs may reach half a line space beyond the lines
+        const coveredHeight = this.getLineHeight(stringCount - 1) + this.lineSpacing;
+        return headerHeight > coveredHeight ? headerHeight : this.lineSpacing;
+    }
+
     public override get drawnLineCount(): number {
         return this.bar.staff.tuning.length;
     }
@@ -442,16 +470,25 @@ export class TabBarRenderer extends LineBarRenderer {
         this._invalidateGapCache();
     }
 
+    /**
+     * How far the fret numbers on the outer strings reach beyond the bar, half a line space unless the staff is
+     * taller than its string lines.
+     */
+    private get _outerStringOverflow(): number {
+        return this.lineSpacing / 2 - (this.getLineY(0) + this.smuflMetrics.staffLineThickness / 2);
+    }
+
     public override doLayout(): void {
         super.doLayout();
 
+        const outerStringOverflow = this._outerStringOverflow;
         const hasNoteOnTopString = this.minString === 0;
         if (hasNoteOnTopString) {
-            this.registerOverflowTop(this.lineSpacing / 2);
+            this.registerOverflowTop(outerStringOverflow);
         }
         const hasNoteOnBottomString = this.maxString === this.bar.staff.tuning.length - 1;
         if (hasNoteOnBottomString) {
-            this.registerOverflowBottom(this.lineSpacing / 2);
+            this.registerOverflowBottom(outerStringOverflow);
         }
 
         if (this.rhythmMode !== TabRhythmMode.Hidden) {
@@ -467,7 +504,7 @@ export class TabBarRenderer extends LineBarRenderer {
         if (!(beatContainer instanceof BeatContainerGlyph)) {
             return;
         }
-        // Per-beat half-line overflow, not bar-wide. Strings are 1-indexed: top = tuning.length, bottom = 1.
+        // Per-beat outer string overflow, not bar-wide. Strings are 1-indexed: top = tuning.length, bottom = 1.
         const beat = beatContainer.beat;
         const stringCount = this.bar.staff.tuning.length;
         const maxStringNote = this.getDisplayMaxStringNote(beat);
@@ -483,12 +520,12 @@ export class TabBarRenderer extends LineBarRenderer {
         if (xEnd <= xStart) {
             return;
         }
-        const halfLine = this.lineSpacing / 2;
+        const outerStringOverflow = this._outerStringOverflow;
         if (hasTop) {
-            this.insertSkylineTop(xStart, xEnd, halfLine);
+            this.insertSkylineTop(xStart, xEnd, outerStringOverflow);
         }
         if (hasBottom) {
-            this.insertSkylineBottom(xStart, xEnd, halfLine);
+            this.insertSkylineBottom(xStart, xEnd, outerStringOverflow);
         }
     }
 
