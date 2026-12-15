@@ -2761,9 +2761,8 @@ export class GpifParser {
                             }
                             break;
                         case 'HopoDestination':
-                            // NOTE: gets automatically calculated
-                            // if (FindChildElement(node, "Enable"))
-                            //     note.isHammerPullDestination = true;
+                            // Guitar Pro ignores this flag when reading: it links the origin to the note on the same
+                            // string on the next beat, which is what the model derives for an origin without destination
                             break;
                         case 'LeftHandTapped':
                             note.isLeftHandTapped = true;

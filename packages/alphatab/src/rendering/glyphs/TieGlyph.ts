@@ -42,6 +42,11 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
     public tieDirection: BeamDirection = BeamDirection.Up;
     public readonly slurEffectId: string;
     protected isForEnd: boolean;
+    /**
+     * Whether the tie is a short arc after its start, as drawn for a hammer-on, pull-off or legato slide without
+     * target note.
+     */
+    public isDangling: boolean = false;
 
     public constructor(slurEffectId: string, forEnd: boolean) {
         super(0, 0);
@@ -134,6 +139,12 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
                     this._endY = this.caclculateEndY();
                     this._ensureMinimumSpan();
                 }
+            } else if (this.isDangling) {
+                this._shouldPaint = true;
+                this._startX = this.calculateStartX();
+                this._startY = this.calculateStartY();
+                this._endX = this._startX + this.renderer.smuflMetrics.leftHandTabTieWidth;
+                this._endY = this._startY;
             } else {
                 this._shouldPaint = true;
                 this._startX = this.calculateStartX();
@@ -648,7 +659,7 @@ export abstract class NoteTieGlyph extends TieGlyph {
     }
 
     protected get isLeftHandTap() {
-        return this.startNote === this.endNote;
+        return this.startNote === this.endNote && !this.isDangling;
     }
 
     public override getTieHeight(startX: number, startY: number, endX: number, endY: number): number {

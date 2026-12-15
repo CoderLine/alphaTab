@@ -1357,7 +1357,7 @@ export class MidiFileGenerator {
                 }
             }
         } else if (note.slideOutType === SlideOutType.Legato) {
-            const endNote: Note = note.slideTarget!;
+            const endNote: Note | null = note.slideTarget;
             if (endNote) {
                 const startTick: number = note.beat.absolutePlaybackStart;
                 const slideTargetDuration: MidiNoteDuration = this._getNoteDuration(
@@ -1693,7 +1693,7 @@ export class MidiFileGenerator {
                 break;
         }
 
-        switch (note.slideOutType) {
+        switch (note.effectiveSlideOutType) {
             case SlideOutType.Legato:
             case SlideOutType.Shift:
                 playedBendPoints.push(new BendPoint(shiftSlideDurationOffset, 0));

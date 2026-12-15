@@ -394,7 +394,11 @@ export class Note {
     public hammerPullOrigin: Note | null = null;
 
     /**
-     * Gets the destination for the hammeron/pullof started by this note.
+     * Gets or sets the destination for the hammeron/pullof started by this note.
+     * @remarks
+     * Importers set the destination their format defines. If it is not set, finishing the score takes the note on the
+     * same string on the next beat of the voice, or a left-hand tapped note on that beat. A hammer-on or pull-off
+     * without destination is drawn as a short arc after the note.
      * @clone_ignore
      * @json_ignore
      */
@@ -506,6 +510,10 @@ export class Note {
 
     /**
      * Gets or sets the target note for several slide types.
+     * @remarks
+     * Importers set the target their format defines. If it is not set, finishing the score takes the note on the same
+     * string on the next beat of the voice for legato and shift slides. A legato or shift slide without target is drawn
+     * and played as a slide out downwards.
      * @clone_ignore
      * @json_ignore
      */
@@ -688,6 +696,31 @@ export class Note {
      * @internal
      */
     public effectSlurSegment: SlurSegment | null = null;
+
+    /**
+     * Whether the note starts a hammer-on, pull-off or legato slide without a note to connect to, which is drawn as a
+     * short arc after the note.
+     * @internal
+     */
+    public get hasUnconnectedEffectSlur(): boolean {
+        return (
+            (this.isHammerPullOrigin && !this.hammerPullDestination) ||
+            (this.slideOutType === SlideOutType.Legato && !this.slideTarget)
+        );
+    }
+
+    /**
+     * The slide-out as drawn and played: a legato or shift slide without target slides out downwards.
+     * @internal
+     */
+    public get effectiveSlideOutType(): SlideOutType {
+        switch (this.slideOutType) {
+            case SlideOutType.Shift:
+            case SlideOutType.Legato:
+                return this.slideTarget ? this.slideOutType : SlideOutType.OutDown;
+        }
+        return this.slideOutType;
+    }
 
     /**
      * The ornament applied on the note.
@@ -910,12 +943,11 @@ export class Note {
         }
         // set hammeron/pulloffs
         if (this.isHammerPullOrigin) {
-            const hammerPullDestination = Note.findHammerPullDestination(this);
-            if (!hammerPullDestination) {
-                this.isHammerPullOrigin = false;
-            } else {
-                this.hammerPullDestination = hammerPullDestination;
-                hammerPullDestination.hammerPullOrigin = this;
+            if (!this.hammerPullDestination) {
+                this.hammerPullDestination = Note.findHammerPullDestination(this);
+            }
+            if (this.hammerPullDestination) {
+                this.hammerPullDestination.hammerPullOrigin = this;
             }
         }
         // set slides
@@ -923,12 +955,9 @@ export class Note {
             case SlideOutType.Shift:
             case SlideOutType.Legato:
                 if (!this.slideTarget) {
-                    this.slideTarget = nextNoteOnLine.value;
+                    this.slideTarget = Note.findSlideTarget(this);
                 }
-
-                if (!this.slideTarget) {
-                    this.slideOutType = SlideOutType.None;
-                } else {
+                if (this.slideTarget) {
                     this.slideTarget.slideOrigin = this;
                 }
                 break;
@@ -1131,51 +1160,51 @@ export class Note {
         return null;
     }
 
-    static findHammerPullDestination(note: Note): Note | null {
-        // For Hammer-Pull destinations we have 2 potential candidates
-        // 1. A note on the same string
-        // 2. A note on a different string, but with a left-hand-tapping applied
+    /**
+     * The destination a hammer-on or pull-off of the note has without explicit destination: the note on the same
+     * string on the next beat of the voice, or else the nearest left-hand tapped note on that beat with no other note
+     * between it and the string of the origin.
+     */
+    public static findHammerPullDestination(note: Note): Note | null {
+        const nextBeat: Beat | null = note.beat.nextBeat;
+        if (!nextBeat) {
+            return null;
+        }
+        let noteOnString: Note | null = nextBeat.getNoteOnString(note.string);
+        if (noteOnString) {
+            return noteOnString;
+        }
 
-        // for the second case we have a special logic to search for notes:
-        // 1. We first search on lower strings, then on higher strings
-        // 2. If we find a note with a left-hand-tap applied it becomes the target
-        // 3. If we find a note without a left-hand-tap we stop searching in this direction
-
-        let nextBeat: Beat | null = note.beat.nextBeat;
-        // keep searching in same bar
-        while (nextBeat && nextBeat.voice.bar.index <= note.beat.voice.bar.index + Note._maxOffsetForSameLineSearch) {
-            // 1. same string first
-            let noteOnString: Note | null = nextBeat.getNoteOnString(note.string);
+        // search toward lower strings, then toward higher strings
+        for (let str = note.string; str > 0; str--) {
+            noteOnString = nextBeat.getNoteOnString(str);
             if (noteOnString) {
-                return noteOnString;
-            }
-
-            // 2. search toward lower strings
-            for (let str = note.string; str > 0; str--) {
-                noteOnString = nextBeat.getNoteOnString(str);
-                if (noteOnString) {
-                    if (noteOnString.isLeftHandTapped) {
-                        return noteOnString;
-                    }
-                    break;
+                if (noteOnString.isLeftHandTapped) {
+                    return noteOnString;
                 }
+                break;
             }
-
-            // 3. search toward higher strings
-            for (let str = note.string; str <= note.beat.voice.bar.staff.tuning.length; str++) {
-                noteOnString = nextBeat.getNoteOnString(str);
-                if (noteOnString) {
-                    if (noteOnString.isLeftHandTapped) {
-                        return noteOnString;
-                    }
-                    break;
+        }
+        for (let str = note.string; str <= note.beat.voice.bar.staff.tuning.length; str++) {
+            noteOnString = nextBeat.getNoteOnString(str);
+            if (noteOnString) {
+                if (noteOnString.isLeftHandTapped) {
+                    return noteOnString;
                 }
+                break;
             }
-
-            // nothing found, search on next beat
-            nextBeat = nextBeat.nextBeat;
         }
         return null;
+    }
+
+    /**
+     * The target a legato or shift slide of the note has without explicit target: the note on the same string on
+     * the next beat of the voice.
+     * @internal
+     */
+    public static findSlideTarget(note: Note): Note | null {
+        const nextBeat: Beat | null = note.beat.nextBeat;
+        return nextBeat ? nextBeat.getNoteOnString(note.string) : null;
     }
 
     public static findTieOrigin(note: Note): Note | null {
@@ -1228,6 +1257,25 @@ export class Note {
             }
         }
         return noteIdLookup.get(id)!;
+    }
+
+    /**
+     * The note with the given id in the bar of the given note or a later bar of its staff.
+     */
+    private static _laterNoteWithId(note: Note, id: number): Note | null {
+        const staff = note.beat.voice.bar.staff;
+        for (let i = note.beat.voice.bar.index; i < staff.bars.length; i++) {
+            for (const voice of staff.bars[i].voices) {
+                for (const beat of voice.beats) {
+                    for (const n of beat.notes) {
+                        if (n.id === id) {
+                            return n;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -1297,6 +1345,15 @@ export class Note {
                 this._noteIdBag.slideTargetNoteId !== -1
             ) {
                 noteIdLookup.set(this.id, this);
+            }
+
+            // the destinations of hammer-ons and slides are needed when the origin is finished, which can be before
+            // the destination is chained (e.g. in a later bar)
+            if (this._noteIdBag.hammerPullDestinationNoteId !== -1 && !this.hammerPullDestination) {
+                this.hammerPullDestination = Note._laterNoteWithId(this, this._noteIdBag.hammerPullDestinationNoteId);
+            }
+            if (this._noteIdBag.slideTargetNoteId !== -1 && !this.slideTarget) {
+                this.slideTarget = Note._laterNoteWithId(this, this._noteIdBag.slideTargetNoteId);
             }
 
             // on any effect destiniation, lookup the origin

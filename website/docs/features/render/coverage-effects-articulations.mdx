@@ -67,6 +67,17 @@ Slides move the fretting finger to a new position while the note rings; hammer-o
 
 <AlphaTab file="/files/features/Slides.gp5" />
 
+### Which notes connect {#slide-targets}
+
+A hammer-on, pull-off, legato slide or shift slide connects to the note its file pairs it with: Guitar Pro takes the note on the same string on the next beat, MusicXML pairs the start and the stop of the effect, and TablEdit takes the next note on the same string. Where the data names no target, for example in alphaTex without a [link id](/docs/alphatex/note-properties#h) or in a score built in code, alphaTab takes the note on the same string on the next beat of the voice. A hammer-on or pull-off can also connect to a left-hand tapped note on another string of that beat.
+
+A mark without such a note stays in the score and is drawn as in Guitar Pro: a hammer-on or pull-off as a short arc after the note without `H` or `P`, a shift slide as a short falling line, a legato slide as a falling line with a short arc. Playback plays the hammer-on as a plain note and the slide as a slide out downwards.
+
+<AlphaTexSample>{`
+\\staff {score tabs}
+:4 5.3{h} r 7.3{h} 5.2 | 5.3{sl} r 7.3{ss} 5.2
+`}</AlphaTexSample>
+
 ### Labels and slurs on chords *(new in 1.9)* {#slide-labels}
 
 alphaTab labels hammer-ons and pull-offs with `H` and `P` and legato slides with `sl.` (available since 1.8.3). A chain such as `5.3{h} 7.3{h} 5.3` gets an `H` on the way up and a `P` on the way down. Since 1.9.0 the labels are drawn above the staff as their own annotation row on standard notation, tablature and numbered notation:

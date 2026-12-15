@@ -235,6 +235,23 @@ describe('MidiFileGeneratorTest', () => {
         expect(lengths).toEqual([480, 240, 960]);
     });
 
+    it('slide-without-target-plays-as-slide-out-down', () => {
+        const bends = (tex: string) => {
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(parseTex(tex), null, handler).generate();
+            const values: number[][] = [];
+            for (const event of handler.midiEvents) {
+                if (event instanceof FlatNoteBendEvent) {
+                    values.push([event.tick, event.value]);
+                }
+            }
+            return values;
+        };
+        const slideOutDown = bends(':4 5.3{sod} r 5.3{sod} 0.2');
+        expect(slideOutDown.length).toBeGreaterThan(0);
+        expect(bends(':4 5.3{sl} r 5.3{ss} 0.2')).toEqual(slideOutDown);
+    });
+
     it('adds lead-in for early notes and combines offsets with a brush', () => {
         const score = parseTex(
             ':4 0.6{playbackStartOffset -24 playbackEndOffset -24} ' +

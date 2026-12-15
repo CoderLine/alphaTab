@@ -175,6 +175,12 @@ export class GpImporterTestHelper {
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[0].notes[0].isHammerPullOrigin).toBe(true);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[1].notes[0].isHammerPullOrigin).toBe(true);
         expect(score.tracks[0].staves[0].bars[1].voices[0].beats[2].notes[0].hammerPullOrigin).toBeTruthy();
+
+        // Guitar Pro links to the same string on the next beat only, a hammer-on without such a note stays
+        const unconnected = score.tracks[0].staves[0].bars[1].voices[0].beats[2].notes.find(n => n.fret === 18)!;
+        expect(unconnected.isHammerPullOrigin).toBe(true);
+        expect(unconnected.hammerPullDestination).toBe(null);
+        expect(unconnected.effectSlurDestination).toBe(null);
     }
 
     public static checkBend(score: Score): void {

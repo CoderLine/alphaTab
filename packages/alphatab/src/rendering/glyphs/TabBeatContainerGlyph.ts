@@ -98,8 +98,13 @@ export class TabBeatContainerGlyph extends BeatContainerGlyph {
                 );
             }
         }
+        if (n.hasUnconnectedEffectSlur) {
+            const stub = new TabSlurGlyph(`tab.slur.unconnected.${n.id}`, n, n, false);
+            stub.isDangling = true;
+            this.addTie(stub);
+        }
         if (n.slideInType !== SlideInType.None || n.slideOutType !== SlideOutType.None) {
-            const l: TabSlideLineGlyph = new TabSlideLineGlyph(n.slideInType, n.slideOutType, n, this);
+            const l: TabSlideLineGlyph = new TabSlideLineGlyph(n.slideInType, n.effectiveSlideOutType, n, this);
             this.addTie(l);
         }
         if (n.hasBend) {
