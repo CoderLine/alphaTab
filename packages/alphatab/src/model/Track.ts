@@ -5,6 +5,7 @@ import type { Score } from '@coderline/alphatab/model/Score';
 import { Staff } from '@coderline/alphatab/model/Staff';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { InstrumentArticulation } from '@coderline/alphatab/model/InstrumentArticulation';
+import { InstrumentArticulationCloner } from '@coderline/alphatab/generated/model/InstrumentArticulationCloner';
 import { ElementStyle } from '@coderline/alphatab/model/ElementStyle';
 
 /**
@@ -158,9 +159,12 @@ export class Track {
     }
 
     /**
-     * Returns the index of `articulation` in {@link percussionArticulations},
-     * appending it (deduplicated by `uniqueId`) when not yet present. Callers store the
-     * returned index in {@link Note.percussionArticulation}.
+     * Returns the index of the articulation with the `uniqueId` of `articulation` in
+     * {@link percussionArticulations}, appending a copy of `articulation` when not yet present.
+     * Callers store the returned index in {@link Note.percussionArticulation}.
+     * @remarks
+     * The track owns its articulations: changing a registered articulation affects only this track,
+     * never `articulation` or the default drum kit ({@link PercussionMapper.instrumentArticulations}) it may come from.
      * @since 1.9.0
      */
     public getOrRegisterPercussionArticulation(articulation: InstrumentArticulation): number {
@@ -171,7 +175,7 @@ export class Track {
             }
         }
         const index = this.percussionArticulations.length;
-        this.percussionArticulations.push(articulation);
+        this.percussionArticulations.push(InstrumentArticulationCloner.clone(articulation));
         return index;
     }
 
