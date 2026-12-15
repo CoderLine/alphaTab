@@ -166,6 +166,17 @@ export class BarHelpers {
                 ].map(r => [`${r.timeSignatureNumerator}_${r.timeSignatureDenominator}`, r] as [string, BeamingRules])
             );
 
+            // 2/2 groups eighths per half-note beat but shorter notes per quarter (GB/T 46845-2025 6.3.13.4, Gould),
+            // so it needs a group list per duration. A createSimple rule has one duration whose groups findRule uses
+            // for every note length, and adding a second duration later keeps the shortcut its finish() has set.
+            const cutTime = new BeamingRules();
+            cutTime.timeSignatureNumerator = 2;
+            cutTime.timeSignatureDenominator = 2;
+            cutTime.groups.set(Duration.Eighth, [4, 4]);
+            cutTime.groups.set(Duration.Sixteenth, [4, 4, 4, 4]);
+            cutTime.finish();
+            defaultBeamingRules.set('2_2', cutTime);
+
             BarHelpers._defaultBeamingRules = defaultBeamingRules;
         }
 

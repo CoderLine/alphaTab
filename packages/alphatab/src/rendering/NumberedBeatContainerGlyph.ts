@@ -63,6 +63,11 @@ export class NumberedBeatContainerGlyph extends BeatContainerGlyph {
      */
     public underlinesHeight: number = 0;
 
+    /**
+     * The beat that follows this one in its beam group, rests included; null for the last beat of the group.
+     */
+    public nextInGroup: NumberedBeatContainerGlyph | null = null;
+
     public override doLayout(): void {
         this._slurs.clear();
         this._effectSlurs = [];
