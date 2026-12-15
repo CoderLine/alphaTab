@@ -28,6 +28,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import type { Note } from '@coderline/alphatab/model/Note';
 import { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 import { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
@@ -2096,6 +2097,89 @@ describe('AlphaTexImporterTest', () => {
         `,
             AlphaTexDiagnosticCode.AT211
         );
+    });
+
+    describe('note-links', () => {
+        function linkNotes(tex: string): Note[] {
+            const notes: Note[] = [];
+            const staff = parseTex(tex).tracks[0].staves[0];
+            for (const voiceIndex of [0, 1]) {
+                for (const bar of staff.bars) {
+                    if (voiceIndex < bar.voices.length) {
+                        for (const beat of bar.voices[voiceIndex].beats) {
+                            for (const n of beat.notes) {
+                                notes.push(n);
+                            }
+                        }
+                    }
+                }
+            }
+            return notes;
+        }
+
+        it('flags-without-id', () => {
+            const notes = linkNotes(':4 3.3{h lht} 5.3 7.3{sl v} 9.3');
+            expect(notes[0].isHammerPullOrigin).toBe(true);
+            expect(notes[0].isLeftHandTapped).toBe(true);
+            expect(notes[0].hammerPullDestination).toBe(notes[1]);
+            expect(notes[2].slideTarget).toBe(notes[3]);
+            expect(notes[2].vibrato).toBe(VibratoType.Slight);
+        });
+
+        it('hammer-on-over-other-beats', () => {
+            const notes = linkNotes(':4 3.3{h 1} 0.2 r | 5.3{h 1} 7.3{h "a"} 0.2 9.3{h "a"}');
+            expect(notes[0].hammerPullDestination).toBe(notes[2]);
+            expect(notes[2].hammerPullOrigin).toBe(notes[0]);
+            expect(notes[2].isHammerPullOrigin).toBe(false);
+            expect(notes[3].hammerPullDestination).toBe(notes[5]);
+            expect(notes[1].hammerPullOrigin).toBe(null);
+        });
+
+        it('chain-and-reused-id', () => {
+            // the target of one link starts the next one, an ID is free again after its second note
+            const notes = linkNotes(':4 3.3{h 1} 0.2 5.3{h 1 h 1} 0.2 | 7.3{h 1}');
+            expect(notes[0].hammerPullDestination).toBe(notes[2]);
+            expect(notes[2].hammerPullDestination).toBe(notes[4]);
+        });
+
+        it('hammer-on-to-left-hand-tap', () => {
+            const notes = linkNotes(':4 3.3{h 1} 0.2 12.1{lht h 1} r');
+            expect(notes[0].hammerPullDestination).toBe(notes[2]);
+        });
+
+        it('slides', () => {
+            const notes = linkNotes(':4 3.3{sl 1} 0.2 5.3{sl 1 ss 2} 0.2 | 7.3{ss 2}');
+            expect(notes[0].slideOutType).toBe(SlideOutType.Legato);
+            expect(notes[0].slideTarget).toBe(notes[2]);
+            expect(notes[2].slideOutType).toBe(SlideOutType.Shift);
+            expect(notes[2].slideTarget).toBe(notes[4]);
+            expect(notes[4].slideOrigin).toBe(notes[2]);
+        });
+
+        it('across-voices', () => {
+            // the origin is the earlier note in the score, not in the source
+            const notes = linkNotes('\\voice :2 r 5.3{h 1} | 7.3{h 2} r \\voice :4 r 3.3{h 1} r r | r r 9.3{h 2} r');
+            expect(notes[0].hammerPullOrigin).toBe(notes[2]);
+            expect(notes[2].hammerPullDestination).toBe(notes[0]);
+            expect(notes[1].hammerPullDestination).toBe(notes[3]);
+        });
+
+        it('unmatched-id', () => {
+            expectSemanticError(':4 3.3{h 1} 5.3 r r', AlphaTexDiagnosticCode.AT222);
+            expectSemanticError(':4 3.3{sl 1} 5.3{ss 1} r r', AlphaTexDiagnosticCode.AT222);
+            // IDs do not link notes of different staves
+            expectSemanticError('\\track "A" :4 3.3{h 1} r r r \\track "B" :4 5.3{h 1} r r r', AlphaTexDiagnosticCode.AT222);
+        });
+
+        it('same-beat', () => {
+            expectSemanticError(':4 (3.3{h 1} 5.4{h 1}) r r r', AlphaTexDiagnosticCode.AT222);
+            expectSemanticError('\\voice :4 3.3{h 1} r r r \\voice :4 5.4{h 1} r r r', AlphaTexDiagnosticCode.AT222);
+        });
+
+        it('other-string', () => {
+            expectSemanticError(':4 3.3{h 1} 5.4{h 1} r r', AlphaTexDiagnosticCode.AT222);
+            expectSemanticError(':4 3.3{sl 1} 5.4{sl 1} r r', AlphaTexDiagnosticCode.AT222);
+        });
     });
 
     it('note-show-string-value-on-fretted', () => {

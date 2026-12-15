@@ -1,5 +1,6 @@
 ﻿import type {
     AlphaTexAstNode,
+    AlphaTexPropertyNode,
     AlphaTexAstNodeLocation,
     AlphaTexBarNode,
     AlphaTexNoteNode
@@ -210,6 +211,12 @@ export enum AlphaTexDiagnosticCode {
     AT221 = 221,
 
     /**
+     * A hammer-on, pull-off or slide link ID needs exactly two notes that the effect can connect.
+     * @since 1.10.0
+     */
+    AT222 = 222,
+
+    /**
      * Expected no arguments, but found some.
      */
     AT300 = 300,
@@ -366,6 +373,29 @@ export interface IAlphaTexImporterState {
      * @since 1.10.0
      */
     readonly voiceNodes?: Map<Voice, AlphaTexBarNode>;
+    /**
+     * The notes of the current staff with a hammer-on, pull-off or slide property naming a link ID (e.g. `h 1`), in
+     * source order. They are linked when the staff is complete.
+     * @since 1.10.0
+     */
+    readonly noteLinks: AlphaTexNoteLink[];
+}
+
+/**
+ * A note property naming a hammer-on, pull-off or slide link ID (e.g. `h 1`).
+ * @since 1.10.0
+ * @public
+ * @record
+ */
+export interface AlphaTexNoteLink {
+    /**
+     * The note with the property.
+     */
+    note: Note;
+    /**
+     * The property naming the link ID.
+     */
+    property: AlphaTexPropertyNode;
 }
 
 /**

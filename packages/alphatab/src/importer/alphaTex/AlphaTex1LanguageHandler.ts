@@ -2588,10 +2588,18 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 note.vibrato = VibratoType.Wide;
                 return ApplyNodeResult.Applied;
             case 'sl':
-                note.slideOutType = SlideOutType.Legato;
+                if (p.arguments && p.arguments.arguments.length > 0) {
+                    importer.state.noteLinks.push({ note, property: p });
+                } else {
+                    note.slideOutType = SlideOutType.Legato;
+                }
                 return ApplyNodeResult.Applied;
             case 'ss':
-                note.slideOutType = SlideOutType.Shift;
+                if (p.arguments && p.arguments.arguments.length > 0) {
+                    importer.state.noteLinks.push({ note, property: p });
+                } else {
+                    note.slideOutType = SlideOutType.Shift;
+                }
                 return ApplyNodeResult.Applied;
             case 'sib':
                 note.slideInType = SlideInType.IntoFromBelow;
@@ -2612,7 +2620,11 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 note.slideOutType = SlideOutType.PickSlideUp;
                 return ApplyNodeResult.Applied;
             case 'h':
-                note.isHammerPullOrigin = true;
+                if (p.arguments && p.arguments.arguments.length > 0) {
+                    importer.state.noteLinks.push({ note, property: p });
+                } else {
+                    note.isHammerPullOrigin = true;
+                }
                 return ApplyNodeResult.Applied;
             case 'lht':
                 note.isLeftHandTapped = true;
@@ -3725,6 +3737,26 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
         return node;
     }
 
+    /**
+     * The link ID written on the origin and the destination of a hammer-on or pull-off whose destination is not the
+     * one the importer derives without ID.
+     */
+    private static _hammerPullLinkId(origin: Note): AlphaTexArgumentList | undefined {
+        const destination = origin.hammerPullDestination;
+        return destination && destination !== Note.findHammerPullDestination(origin)
+            ? Atnf.numberValue(origin.id)
+            : undefined;
+    }
+
+    /**
+     * The link ID written on the origin and the target of a legato or shift slide whose target is not the one the
+     * importer derives without ID.
+     */
+    private static _slideLinkId(origin: Note): AlphaTexArgumentList | undefined {
+        const target = origin.slideTarget;
+        return target && target !== Note.findSlideTarget(origin) ? Atnf.numberValue(origin.id) : undefined;
+    }
+
     public buildNoteEffects(note: Note): AlphaTexPropertyNode[] {
         const properties: AlphaTexPropertyNode[] = [];
 
@@ -3825,10 +3857,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
         switch (note.slideOutType) {
             case SlideOutType.Shift:
-                Atnf.prop(properties, 'ss');
+                Atnf.prop(properties, 'ss', AlphaTex1LanguageHandler._slideLinkId(note));
                 break;
             case SlideOutType.Legato:
-                Atnf.prop(properties, 'sl');
+                Atnf.prop(properties, 'sl', AlphaTex1LanguageHandler._slideLinkId(note));
                 break;
             case SlideOutType.OutUp:
                 Atnf.prop(properties, 'sou');
@@ -3844,8 +3876,21 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 break;
         }
 
+        const slideOrigin = note.slideOrigin;
+        if (slideOrigin && AlphaTex1LanguageHandler._slideLinkId(slideOrigin)) {
+            Atnf.prop(
+                properties,
+                slideOrigin.slideOutType === SlideOutType.Shift ? 'ss' : 'sl',
+                AlphaTex1LanguageHandler._slideLinkId(slideOrigin)
+            );
+        }
+
         if (note.isHammerPullOrigin) {
-            Atnf.prop(properties, 'h');
+            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(note));
+        }
+        const hammerPullOrigin = note.hammerPullOrigin;
+        if (hammerPullOrigin && AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin)) {
+            Atnf.prop(properties, 'h', AlphaTex1LanguageHandler._hammerPullLinkId(hammerPullOrigin));
         }
 
         if (note.isLeftHandTapped) {
