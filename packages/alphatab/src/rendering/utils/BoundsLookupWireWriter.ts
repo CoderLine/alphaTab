@@ -148,7 +148,16 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
         this._masterBar = m;
     }
 
-    public addBar(bar: Bar, x: number, y: number, w: number, h: number): void {
+    public addBar(
+        bar: Bar,
+        staffId: string,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        firstLineY: number,
+        lineSpacing: number
+    ): void {
         const b = this._barCount++;
         const m = this._masterBar;
         if (this._masterBarLastBar[m] === -1) {
@@ -173,6 +182,9 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
         data[i++] = y;
         data[i++] = w;
         data[i++] = h;
+        data[i++] = BoundsLookupWire.staffKindOf(staffId);
+        data[i++] = firstLineY;
+        data[i++] = lineSpacing;
         data[i++] = 0;
         this._barsLength = i;
         this._bar = b;
@@ -185,7 +197,7 @@ export class BoundsLookupWireWriter implements IBoundsLookupWriter {
         this._beatStarts[this._beatCount++] = i;
         this._beat = i;
         const data = this._ensureBars(i + BoundsLookupWire.beatSize);
-        data[barStart + 11]++;
+        data[barStart + 14]++;
         const barY = data[barStart + 4];
         const barH = data[barStart + 6];
         const voice = beat.voice;

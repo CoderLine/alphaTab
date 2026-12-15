@@ -23,7 +23,8 @@ export class InstrumentArticulationSerializer {
         'noteheadwhole',
         'techniquesymbol',
         'techniquesymbolplacement',
-        'outputmidinumber'
+        'outputmidinumber',
+        'name'
     ]);
     public static read(obj: InstrumentArticulation, reader: IObjectReader): void {
         reader.readRecord(InstrumentArticulationSerializer._fields, (id, k, r) => {
@@ -58,6 +59,9 @@ export class InstrumentArticulationSerializer {
                 case 8:
                     obj.outputMidiNumber = r.readNumber();
                     return true;
+                case 9:
+                    obj.name = r.readString();
+                    return true;
             }
             return false;
         });
@@ -77,6 +81,7 @@ export class InstrumentArticulationSerializer {
         w.numberField(6, obj.techniqueSymbol as number);
         w.numberField(7, obj.techniqueSymbolPlacement as number);
         w.numberField(8, obj.outputMidiNumber);
+        w.stringField(9, obj.name);
         w.endObject();
     }
 }

@@ -123,6 +123,14 @@ export abstract class LineBarRenderer extends BarRendererBase {
         super.doLayout();
     }
 
+    protected override get staffLinesTop(): number {
+        return this.firstLineY;
+    }
+
+    protected override get staffLineSpacing(): number {
+        return this.lineOffset;
+    }
+
     public getLineY(line: number) {
         return this.firstLineY + this.getLineHeight(line);
     }

@@ -1336,6 +1336,7 @@ export class SerializerFill {
             obj.techniqueSymbolPlacement
         ) as TechniqueSymbolPlacement;
         obj.outputMidiNumber = 7.25;
+        obj.name = 'x ä€𝄞';
     }
     public static fillLyrics(obj: Lyrics, depth: number = 0): void {
         if (depth > 8) {

@@ -96,7 +96,14 @@ describe('BoundsLookupWire', () => {
                 pushBounds(out, masterBar.visualBounds);
                 pushBounds(out, masterBar.realBounds);
                 for (const bar of masterBar.bars) {
-                    out.push(bar.bar, bar.masterBarBounds === masterBar, bar.beats.length);
+                    out.push(
+                        bar.bar,
+                        bar.masterBarBounds === masterBar,
+                        bar.beats.length,
+                        bar.staffId,
+                        bar.firstLineY,
+                        bar.lineSpacing
+                    );
                     pushBounds(out, bar.visualBounds);
                     pushBounds(out, bar.realBounds);
                     for (const beat of bar.beats) {
@@ -136,6 +143,7 @@ describe('BoundsLookupWire', () => {
                     covered.add('master bar not first of line');
                 }
                 for (const bar of masterBar.bars) {
+                    covered.add(`staff kind ${bar.staffId}`);
                     if (bar.bar.staff.track.index > 0) {
                         covered.add('track index');
                     }
@@ -205,6 +213,10 @@ describe('BoundsLookupWire', () => {
                 'multi-bar rest',
                 'several systems',
                 'staff index',
+                'staff kind numbered',
+                'staff kind score',
+                'staff kind slash',
+                'staff kind tab',
                 'track index',
                 'voice index'
             ];

@@ -28,15 +28,91 @@ Live annotations pinned above a beat, a lasso selector across a phrase, a live-c
 
 - **`staffSystems`** — the rows of staves flowing down the page.
 - **`bars(1)`** — a master bar across every track's staves.
-- **`bars(2)`** — a single track's slice of that master bar.
+- **`bars(2)`** — a single staff's slice of that master bar, one per staff kind of the staff (see [Staff kinds and staff lines](#staff-kinds-and-staff-lines)).
 - **`beats`** — the beats inside that bar.
 - **`notes`** — the individual note heads or tab numbers. Only populated when `core.includeNoteBounds` is `true`.
 
 Every level exposes two rectangles: `visualBounds` (the inked area) and `realBounds` (the inked area plus surrounding whitespace up to neighboring elements). Note bounds additionally carry `noteHeadBounds`.
 
+Bar bounds are the exception: both rectangles are the staff body of the bar, the full width of the bar from the top to the bottom of the staff. Effect bands above and below the staff, and ink that reaches out of the staff, such as ledger lines and stems, are outside of them.
+
 ## Look up a position
 
 `getBeatAtPos(x, y)` returns the beat under a screen coordinate. `getNoteAtPos(beat, x, y)` narrows it to the note head or tab number when per-note bounds are enabled. `findBeat(beat)` goes the other direction — give it a `Beat`, get its rectangle back.
+
+## Staff kinds and staff lines
+
+A staff shown as standard notation and tablature renders every bar twice, once on each staff. Both bar bounds reference the same model `Bar`; their `staffId` tells them apart:
+
+| `staffId` | Staff | Staff lines |
+| --- | --- | --- |
+| `score` | standard notation | `staff.standardNotationLineCount`, five by default |
+| `tab` | tablature | one per string, `staff.tuning.length` |
+| `slash` | slash notation | one, in the middle of the staff |
+| `numbered` | numbered notation | none |
+
+`firstLineY` is the y of the top staff line, `lineSpacing` the distance between two lines, and `getLineY(line)` the y of any line, 0 being the top line. Each value is the middle of the drawn line. Fractional lines address the spaces: on standard notation one step, a line or a space, is half a line. On a numbered staff, which draws no lines, `firstLineY` is the vertical middle of its first row.
+
+The following snippet maps a click to the string of a tab staff or the step of a standard notation staff:
+
+```js
+import * as alphaTab from '@coderline/alphatab';
+
+const container = getAlphaTabContainer();
+const api = new alphaTab.AlphaTabApi(container, {
+  core: { file: '/scores/song.gp' },
+});
+
+container.addEventListener('click', e => {
+  const lookup = api.boundsLookup;
+  if (!lookup) {
+    return;
+  }
+  const rect = container.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  for (const system of lookup.staffSystems) {
+    for (const masterBar of system.bars) {
+      for (const bar of masterBar.bars) {
+        const b = bar.realBounds;
+        const margin = bar.lineSpacing;
+        if (x < b.x || x > b.x + b.w || y < b.y - margin || y > b.y + b.h + margin) {
+          continue;
+        }
+        const line = Math.round((y - bar.firstLineY) / bar.lineSpacing);
+        if (bar.staffId === 'tab') {
+          // string 1 is the lowest string, drawn as the bottom line
+          const string = bar.bar.staff.tuning.length - line;
+          console.log('string', string, 'at y', bar.getLineY(line));
+        } else if (bar.staffId === 'score') {
+          const step = Math.round(((y - bar.firstLineY) / bar.lineSpacing) * 2);
+          console.log('step below the top line', step, 'at y', bar.getLineY(step / 2));
+        }
+      }
+    }
+  }
+});
+```
+
+## Where the beats of a bar start
+
+The beat area of a bar, where its beats are placed, starts behind its clef, key signature and time signature. All bars of a master bar share this start. The beat bounds of a voice cover the beat area without gaps: the `realBounds` of a beat end where the next beat of the voice starts. The first voice (`voices[0]`) is listed in every bar, in an empty bar with its empty beat.
+
+The first beat of a bar does not always start at the left edge of the beat area. When another staff or voice needs more space in front of its first note, for example for an accidental, the other staves and voices start their first beat further right. This also applies to the empty beat of an empty bar. The smallest `realBounds.x` among the beats of all bars of the master bar is the start of the beat area:
+
+```js
+function beatAreaStart(masterBarBounds) {
+  let x = Number.POSITIVE_INFINITY;
+  for (const bar of masterBarBounds.bars) {
+    for (const beat of bar.beats) {
+      x = Math.min(x, beat.realBounds.x);
+    }
+  }
+  return x;
+}
+```
+
+Bars shown as part of a multi-bar rest have no beat bounds.
 
 ## Draw an overlay
 
@@ -80,4 +156,4 @@ api.postRenderFinished.on(() => {
 - [Beat visibility and note bounds](./beat-visibility-and-note-bounds) — opt into per-note precision and check whether a beat is on-screen.
 - [Reacting to beat and note clicks](./reacting-to-beat-and-note-clicks) — the same lookup powers the built-in click events.
 - [`boundsLookup`](/docs/reference/api/boundslookup) and [`postRenderFinished`](/docs/reference/api/postrenderfinished) in the API reference.
-- [`BoundsLookup`](/docs/reference/types/rendering/boundslookup), [`BeatBounds`](/docs/reference/types/rendering/beatbounds), [`MasterBarBounds`](/docs/reference/types/rendering/masterbarbounds), and [`Bounds`](/docs/reference/types/rendering/bounds) in the types reference.
+- [`BoundsLookup`](/docs/reference/types/rendering/boundslookup), [`MasterBarBounds`](/docs/reference/types/rendering/masterbarbounds), [`BarBounds`](/docs/reference/types/rendering/barbounds), [`BeatBounds`](/docs/reference/types/rendering/beatbounds), and [`Bounds`](/docs/reference/types/rendering/bounds) in the types reference.
