@@ -24,7 +24,7 @@ export class DeadSlappedBeatGlyph extends Glyph {
         this.width = this.renderer.smuflMetrics.glyphWidths.get(MusicFontSymbol.NoteheadSlashWhiteHalf)!;
 
         const renderer = this.renderer as LineBarRenderer;
-        const crossHeight = renderer.getLineHeight(renderer.staffRowLineCount - 1);
+        const crossHeight = renderer.staffRowHeight;
 
         const staffTop = renderer.getLineY(0);
         const staffHeight = renderer.drawnLineCount > 0 ? renderer.getLineHeight(renderer.drawnLineCount - 1) : 0;
