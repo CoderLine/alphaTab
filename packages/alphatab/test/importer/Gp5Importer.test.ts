@@ -12,6 +12,7 @@ import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
+import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { type Score, ScoreSubElement } from '@coderline/alphatab/model/Score';
 import { WahPedal } from '@coderline/alphatab/model/WahPedal';
 import { TextAlign } from '@coderline/alphatab/platform/ICanvas';
@@ -71,6 +72,33 @@ describe('Gp5ImporterTest', () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/grace.gp5');
         const score: Score = reader.readScore();
         GpImporterTestHelper.checkGrace(score);
+    });
+
+    it('grace-chord', async () => {
+        // entered in Guitar Pro 8 as one grace beat with two notes, saved as Guitar Pro 5 (grace per note)
+        const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/grace-chord.gp5');
+        const score: Score = reader.readScore();
+        const bars = score.tracks[0].staves[0].bars;
+
+        const slideGrace = bars[0].voices[0].beats[0];
+        const slideMain = bars[0].voices[0].beats[1];
+        expect(slideGrace.graceType).toBe(GraceType.BeforeBeat);
+        expect(slideGrace.notes.map(n => n.string)).toEqual([4, 3]);
+        expect(slideMain.graceType).toBe(GraceType.None);
+        for (const graceNote of slideGrace.notes) {
+            expect(graceNote.slideOutType).toBe(SlideOutType.Legato);
+            expect(graceNote.slideTarget).toBe(slideMain.getNoteOnString(graceNote.string));
+        }
+
+        const hammerGrace = bars[1].voices[0].beats[0];
+        const hammerMain = bars[1].voices[0].beats[1];
+        expect(hammerGrace.graceType).toBe(GraceType.BeforeBeat);
+        expect(hammerGrace.notes.length).toBe(2);
+        expect(bars[1].voices[0].beats.length).toBe(2);
+        for (const graceNote of hammerGrace.notes) {
+            expect(graceNote.isHammerPullOrigin).toBe(true);
+            expect(graceNote.hammerPullDestination).toBe(hammerMain.getNoteOnString(graceNote.string));
+        }
     });
 
     it('accentuations', async () => {

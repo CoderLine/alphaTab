@@ -1615,7 +1615,7 @@ export class Gp3To5Importer extends ScoreImporter {
             this.readBend(note);
         }
         if ((flags & 0x10) !== 0) {
-            this.readGrace(voice, note);
+            this.readGrace(voice, beat, note);
         }
         if ((flags2 & 0x04) !== 0) {
             this.readTremoloPicking(beat);
@@ -1691,16 +1691,21 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readGrace(voice: Voice, note: Note): void {
-        const graceBeat: Beat = new Beat();
+    /**
+     * Reads the grace note of a note. The grace notes of the notes of one beat form one grace chord before the beat,
+     * as Guitar Pro reads them; its first grace note defines duration, dynamics and grace type of the chord.
+     */
+    public readGrace(voice: Voice, beat: Beat, note: Note): void {
+        const previous = beat.index > 0 ? voice.beats[beat.index - 1] : null;
+        const isNewChord = previous === null || previous.graceType === GraceType.None;
+        const graceBeat: Beat = isNewChord ? new Beat() : previous!;
         const graceNote: Note = new Note();
         graceNote.string = note.string;
         this._readFret(voice.bar.staff, graceNote);
         if (voice.bar.staff.isPercussion) {
             Gp3To5Importer._fretToPercussionArticulation(voice.bar.staff, graceNote);
         }
-        graceBeat.duration = Duration.ThirtySecond;
-        graceBeat.dynamics = this.toDynamicValue(IOHelper.readSInt8(this.data));
+        const dynamics = this.toDynamicValue(IOHelper.readSInt8(this.data));
         const transition: number = IOHelper.readSInt8(this.data);
         switch (transition) {
             case 0:
@@ -1713,21 +1718,26 @@ export class Gp3To5Importer extends ScoreImporter {
                 break;
             case 3:
                 graceNote.isHammerPullOrigin = true;
+                graceNote.hammerPullDestination = note;
                 break;
         }
-        graceNote.dynamics = graceBeat.dynamics;
+        graceNote.dynamics = dynamics;
         this.data.skip(1); // duration
 
-        if (this._versionNumber < 500) {
-            graceBeat.graceType = GraceType.BeforeBeat;
-        } else {
+        let graceType = GraceType.BeforeBeat;
+        if (this._versionNumber >= 500) {
             const flags: number = this.data.readByte();
             if ((flags & 0x01) !== 0) {
                 graceNote.isDead = true;
             }
-            graceBeat.graceType = (flags & 0x02) !== 0 ? GraceType.OnBeat : GraceType.BeforeBeat;
+            graceType = (flags & 0x02) !== 0 ? GraceType.OnBeat : GraceType.BeforeBeat;
         }
-        voice.addGraceBeat(graceBeat);
+        if (isNewChord) {
+            graceBeat.duration = Duration.ThirtySecond;
+            graceBeat.dynamics = dynamics;
+            graceBeat.graceType = graceType;
+            voice.addGraceBeat(graceBeat);
+        }
         graceBeat.addNote(graceNote);
     }
 
