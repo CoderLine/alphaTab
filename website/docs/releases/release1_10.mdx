@@ -197,12 +197,12 @@ Drum articulations carry the display name of their sound in [`InstrumentArticula
 #### model: hammer-ons and slides keep the pairing of the file
 https://github.com/CoderLine/alphaTab/issues/3128
 
-Hammer-ons, pull-offs, legato slides and shift slides connect the notes the file connects: Guitar Pro's note on the same string on the next beat, the start and stop of MusicXML, and TablEdit's next note on the string. A mark without such a note stays in the score and is drawn as in Guitar Pro, as a short arc after the note or as a short falling line. The SongBook notation mode keeps the earlier hammer-on and pull-off search and draws no arc for a hammer-on without destination. alphaTex names an explicit target with a link ID on the two notes, for example `h 1` or `sl 2`, and the exporter writes such IDs where the next-beat rule would connect another note, so every link survives an export and import. A link that cannot exist, such as a hammer-on to a note on another string that is not left-hand tapped, is reported as [`AT222`](/docs/alphatex/troubleshooting#at222). Details: [Which notes connect](/docs/features/render/coverage-effects-articulations#slide-targets).
+Hammer-ons, pull-offs, legato slides and shift slides connect the notes the file connects: Guitar Pro's note on the same string on the next beat, the start and stop of MusicXML, and TablEdit's next note on the string. A mark without such a note stays in the score and is drawn as in Guitar Pro, as a short arc after the note or as a short falling line. The SongBook notation mode keeps the earlier hammer-on and pull-off search and draws no arc for a hammer-on without destination. alphaTex names an explicit target with a quoted link ID on the two notes, for example `h "a"` or `sl "b"`, and the exporter writes such IDs where the next-beat rule would connect another note, so every link survives an export and import. A link that cannot exist, such as a hammer-on to a note on another string that is not left-hand tapped, is reported as [`AT222`](/docs/alphatex/troubleshooting#at222). Details: [Which notes connect](/docs/features/render/coverage-effects-articulations#slide-targets).
 
 <AlphaTab tex={true}>{`
 \\track "Guitar"
 \\staff {score tabs}
-:4 3.3{h 1} 0.2 5.3{h 1} r | 5.3{h} r 7.3{sl} 0.2
+:4 3.3{h "a"} 0.2 5.3{h "a"} r | 5.3{h} r 7.3{sl} 0.2
 `}</AlphaTab>
 
 ### Rendering

@@ -213,12 +213,14 @@ describe('AlphaTexExporterTest', () => {
             const exported = expectLinksRoundTrip(
                 ScoreLoader.loadAlphaTex(':4 3.3{h} 5.3 7.3{sl} 9.3 | 5.3{h} r 7.3{ss} 0.2 | 12.2{lht} 5.3{h} 3.3 r')
             );
-            expect(/\b(h|sl|ss) [0-9]/.test(exported)).toBe(false);
+            expect(exported).not.toContain('h "');
+            expect(exported).not.toContain('sl "');
+            expect(exported).not.toContain('ss "');
         });
 
         it('explicit-links', () => {
             const score = ScoreLoader.loadAlphaTex(
-                '\\voice :4 3.3{h 1} 0.2 5.3{h 1 sl 2} 0.2 | 7.3{sl 2 ss 3} r 9.3{ss 3} 3.3{h 4} | 0.2 5.3{h 4} r 8.4 ' +
+                '\\voice :4 3.3{h "a"} 0.2 5.3{h "a" sl "b"} 0.2 | 7.3{sl "b" ss "c"} r 9.3{ss "c"} 3.3{h "d"} | 0.2 5.3{h "d"} r 8.4 ' +
                     '\\voice :2 r 5.4 | 7.4 9.4 | r r'
             );
             // set in code: over a beat of the voice, and into an earlier voice of a later bar
@@ -231,7 +233,7 @@ describe('AlphaTexExporterTest', () => {
             link(bars[1].voices[1].beats[0].notes[0], bars[2].voices[0].beats[3].notes[0]);
             score.finish(new Settings());
             const exported = expectLinksRoundTrip(score);
-            expect(/\bh [0-9]/.test(exported)).toBe(true);
+            expect(exported).toContain('h "h');
         });
 
         it('songbook-derived-links-without-ids', () => {
@@ -240,11 +242,11 @@ describe('AlphaTexExporterTest', () => {
             settings.notation.notationMode = NotationMode.SongBook;
             const score = ScoreLoader.loadAlphaTex(':4 5.3{h} 0.2 7.3{h} r | 9.3', settings);
             const exported = new AlphaTexExporter().exportToString(score, settings);
-            expect(/\bh [0-9]/.test(exported)).toBe(false);
+            expect(exported).not.toContain('h "');
             expect(links(ScoreLoader.loadAlphaTex(exported, settings))).toEqual(links(score));
             // with the settings of another mode the links are written explicitly
             const standard = new AlphaTexExporter().exportToString(score, new Settings());
-            expect(/\bh [0-9]/.test(standard)).toBe(true);
+            expect(standard).toContain('h "h');
             expect(links(ScoreLoader.loadAlphaTex(standard))).toEqual(links(score));
         });
 

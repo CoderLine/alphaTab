@@ -3740,22 +3740,25 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
 
     /**
      * The link ID written on the origin and the destination of a hammer-on or pull-off whose destination is not the
-     * one the importer derives without ID.
+     * one the importer derives without ID. Like the slur IDs (`s<note id>`) it is the property name and the id of the
+     * origin note.
      */
     private static _hammerPullLinkId(origin: Note, settings: Settings): AlphaTexArgumentList | undefined {
         const destination = origin.hammerPullDestination;
         return destination && destination !== Note.findHammerPullDestination(origin, settings)
-            ? Atnf.numberValue(origin.id)
+            ? Atnf.stringValue(`h${origin.id}`)
             : undefined;
     }
 
     /**
      * The link ID written on the origin and the target of a legato or shift slide whose target is not the one the
-     * importer derives without ID.
+     * importer derives without ID: the property name (`sl` or `ss`) and the id of the origin note.
      */
     private static _slideLinkId(origin: Note): AlphaTexArgumentList | undefined {
         const target = origin.slideTarget;
-        return target && target !== Note.findSlideTarget(origin) ? Atnf.numberValue(origin.id) : undefined;
+        return target && target !== Note.findSlideTarget(origin)
+            ? Atnf.stringValue(`${origin.slideOutType === SlideOutType.Shift ? 'ss' : 'sl'}${origin.id}`)
+            : undefined;
     }
 
     public buildNoteEffects(note: Note, settings: Settings): AlphaTexPropertyNode[] {

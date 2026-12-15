@@ -100,7 +100,7 @@ describe('NoteLinksTests', () => {
 
         it('explicit-target-kept', () => {
             const settings = songBook();
-            const notes = notesOf(ScoreLoader.loadAlphaTex(':4 5.3{h 1} 0.2 7.3{h 1} 9.3', settings));
+            const notes = notesOf(ScoreLoader.loadAlphaTex(':4 5.3{h "a"} 0.2 7.3{h "a"} 9.3', settings));
             expect(notes[0].hammerPullDestination).toBe(notes[2]);
             expect(notes[2].hammerPullDestination).toBe(null);
         });

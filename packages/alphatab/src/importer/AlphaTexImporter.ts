@@ -424,10 +424,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
     }
 
     private static _noteLinkId(property: AlphaTexPropertyNode): string {
-        const argument = property.arguments!.arguments[0];
-        return argument.nodeType === AlphaTexNodeType.Number
-            ? ((argument as AlphaTexNumberLiteral).value | 0).toString()
-            : (argument as AlphaTexTextNode).text;
+        return (property.arguments!.arguments[0] as AlphaTexTextNode).text;
     }
 
     private _linkNotePair(first: AlphaTexNoteLink, second: AlphaTexNoteLink): void {
@@ -465,7 +462,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
     private _noteLinkError(link: AlphaTexNoteLink, message: string): void {
         this.addSemanticDiagnostic({
             code: AlphaTexDiagnosticCode.AT222,
-            message: `Invalid link '${link.property.property.text} ${AlphaTexImporter._noteLinkId(link.property)}': ${message}`,
+            message: `Invalid link '${link.property.property.text} "${AlphaTexImporter._noteLinkId(link.property)}"': ${message}`,
             severity: AlphaTexDiagnosticsSeverity.Error,
             start: link.property.start,
             end: link.property.end
