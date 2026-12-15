@@ -1,4 +1,5 @@
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
+import org.jetbrains.dokka.gradle.tasks.DokkaGenerateTask
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -66,6 +67,20 @@ loadSetting("ALPHATAB_ISSUES_URL", "alphatabIssuesUrl") { libIssuesUrl = it }
 subprojects {
     group = libGroup
     version = libVersion
+
+    plugins.withId("org.jetbrains.dokka") {
+        // Only the Javadoc jars of a publication run Dokka. This task resolves the Dokka generator without running it,
+        // so the CI build caches it and the publish steps need nothing from Maven Central.
+        val dokkaClasspath = files(
+            tasks.named<DokkaGenerateTask>("dokkaGeneratePublicationHtml").map {
+                listOf(it.runtimeClasspath, it.generator.pluginsClasspath)
+            }
+        )
+        tasks.register("resolveDokkaClasspath") {
+            inputs.files(dokkaClasspath)
+            doLast { dokkaClasspath.files }
+        }
+    }
 
     plugins.withId("com.vanniktech.maven.publish") {
         extensions.configure<PublishingExtension> {
