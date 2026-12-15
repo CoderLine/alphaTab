@@ -1,4 +1,6 @@
 import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
 
 plugins {
     alias(libs.plugins.android.library)
@@ -55,10 +57,11 @@ androidComponents {
 mavenPublishing {
     coordinates(group.toString(), "alphaTab-soundfont", version.toString())
     configure(
+        // the package holds only the SoundFont asset, there is no API to document
         AndroidSingleVariantLibrary(
-            variant = "release",
-            sourcesJar = true,
-            publishJavadocJar = true
+            javadocJar = JavadocJar.Empty(),
+            sourcesJar = SourcesJar.Sources(),
+            variant = "release"
         )
     )
     pom {
