@@ -69,6 +69,9 @@ describe('BoundsLookupJson', () => {
                     bb.bar = bar;
                     bb.visualBounds = makeBounds(i * 500, y, 500, 100);
                     bb.realBounds = makeBounds(i * 500, y, 500, 100);
+                    bb.staffId = staff.index === 0 ? 'score' : 'tab';
+                    bb.firstLineY = y + 10;
+                    bb.lineSpacing = 9 + staff.index * 4;
                     mb.addBar(bb);
                     const beatBounds = new BeatBounds();
                     beatBounds.beat = bar.voices[0].beats[0];
@@ -106,6 +109,32 @@ describe('BoundsLookupJson', () => {
         expect(actual.length).toBe(expected.length);
         for (let i = 0; i < expected.length; i++) {
             expect(actual[i].bar).toBe(expected[i].bar);
+            expect(actual[i].staffId).toBe(expected[i].staffId);
+            expect(actual[i].firstLineY).toBe(expected[i].firstLineY);
+            expect(actual[i].lineSpacing).toBe(expected[i].lineSpacing);
+            expect(actual[i].getLineY(2)).toBe(expected[i].getLineY(2));
+        }
+    });
+
+    it('reads-json-without-staff-lines', () => {
+        const score = buildScore();
+        const json = buildLookup(score).toJson();
+        for (const system of json.get('staffSystems') as Map<string, unknown>[]) {
+            for (const mb of system.get('bars') as Map<string, unknown>[]) {
+                for (const bar of mb.get('bars') as Map<string, unknown>[]) {
+                    bar.delete('staffId');
+                    bar.delete('firstLineY');
+                    bar.delete('lineSpacing');
+                }
+            }
+        }
+        const restored = BoundsLookup.fromJson(json, score)!;
+        restored.finish();
+        const bars = allBars(restored);
+        expect(bars.length).toBe(6);
+        for (const bar of bars) {
+            expect(bar.staffId).toBe('');
+            expect(bar.lineSpacing).toBe(0);
         }
     });
 
