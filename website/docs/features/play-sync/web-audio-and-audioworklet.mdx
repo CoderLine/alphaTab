@@ -39,7 +39,17 @@ A player without an API object, created with [`AlphaSynth.createWithPlatformOutp
 
 ## Autoplay and the resume handshake
 
-Browsers suspend a fresh `AudioContext` until the user interacts with the page. alphaTab resumes its context whenever playback starts, so call `api.play()` or `api.playPause()` from the click or touch handler of your play button. A call that does not come from a user gesture, for example from a timer, may stay silent until the user interacts with the page. alphaTab suspends the context shortly after playback pauses or stops, and resumes it on the next play.
+Browsers suspend a fresh `AudioContext` until the user interacts with the page. alphaTab resumes its context whenever playback starts, so call `api.play()` or `api.playPause()` from the click or touch handler of your play button. A call that does not come from a user gesture, for example from a timer, may stay silent until playback starts again from a user gesture. alphaTab suspends the context shortly after playback pauses or stops, and resumes it on the next play.
+
+## iOS and Safari
+
+On iPhone and iPad, WebKit moves the `AudioContext` into its own `interrupted` state when the page or app goes to the background, when a call or Siri takes over, or when another app plays audio. alphaTab resumes an interrupted context on the next `api.play()`, like a suspended one.
+
+After a longer time in the background, WebKit does not always recover the context. It can stay `interrupted`, report `running` while its `currentTime` stands still, or run without any sound reaching the speaker. Reloading the page in the same `WKWebView` does not always restore the sound; apps that embed alphaTab can create a new `WKWebView` instead. These are open WebKit bugs, for example [263627](https://bugs.webkit.org/show_bug.cgi?id=263627), [281955](https://bugs.webkit.org/show_bug.cgi?id=281955) and [240646](https://bugs.webkit.org/show_bug.cgi?id=240646). The iOS Simulator does not show them, so test on a device.
+
+On iPhone, Web Audio follows the silent switch: with the switch on silent, the synthesizer plays without sound. Where the browser supports the Audio Session API, set `navigator.audioSession.type = 'playback'` to play with the switch on silent.
+
+Backing tracks play through an `<audio>` element and external media through your own handler, so these limits do not apply to them.
 
 ## Show it in code
 
