@@ -167,6 +167,16 @@ describe('WebAudioOutput resumes a suspended context', () => {
         expect(context.state).toBe('suspended');
         output.destroy();
     });
+
+    it('on play when WebKit reports it interrupted', async () => {
+        const { output, context } = makeOutput();
+        await output.init();
+        context.state = 'interrupted';
+        output.sendMessage({ cmd: 'alphasynth.play' }, []);
+        expect(context.resumes).toBe(1);
+        expect(context.state).toBe('running');
+        output.destroy();
+    });
 });
 
 describe('WebAudioOutput output devices (SEAM-108)', () => {

@@ -85,7 +85,8 @@ interface SinkSelectableContext extends AudioContext {
  * The engine renders at the context's sample rate. An owned context is
  * suspended shortly after playback stops or pauses (once the pause fade has
  * played) and no one-shot sounds any more, and resumed on play (also a transport
- * play), on a one-shot request or on {@link activate}.
+ * play), on a one-shot request or on {@link activate}. Resuming covers every state
+ * except `running` and `closed`, including WebKit's `interrupted`.
  *
  * The worker counts frames when they are handed to the context; the delay
  * from there to the listener, the context's `outputLatency + baseLatency`
@@ -513,8 +514,8 @@ export class WebAudioOutput implements ISynthRendererOutput {
     private _resume(): void {
         this._clearSuspend();
         const ctx = this._context;
-        if (ctx !== null && ctx.state === 'suspended') {
-            void ctx.resume();
+        if (ctx !== null && ctx.state !== 'running' && ctx.state !== 'closed') {
+            ctx.resume().catch((e: Error) => Logger.warning('WebAudioOutput', `context resume failed: ${e.message}`));
         }
     }
 
