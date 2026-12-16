@@ -94,6 +94,7 @@ export class Gp3To5Importer extends ScoreImporter {
     >();
     private _beatTextSyllablesByTrack: Map<number, Lyrics> = new Map<number, Lyrics>();
     private _beatTextSyllables: Gp3To5BeatTextSyllable[] = [];
+    private _detachedBeat: Beat = new Beat();
 
     private _directionLookup: Map<number, Direction[]> = new Map<number, Direction[]>();
     private _initialTempo: Automation | undefined;
@@ -114,10 +115,10 @@ export class Gp3To5Importer extends ScoreImporter {
             this._stringEncoding = this.settings.importer.gp3To5encoding;
         }
 
-        this.readVersion();
+        this._readVersion();
         this._score = new Score();
         // basic song info
-        this.readScoreInformation();
+        this._readScoreInformation();
         // triplet feel before Gp5
         if (this._versionNumber < 500) {
             this._globalTripletFeel = GpBinaryHelpers.gpReadBool(this.data)
@@ -126,7 +127,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
         // beat lyrics
         if (this._versionNumber >= 400) {
-            this.readLyrics();
+            this._readLyrics();
         }
         // rse master settings since GP5.1
         if (this._versionNumber >= 510) {
@@ -139,7 +140,7 @@ export class Gp3To5Importer extends ScoreImporter {
         // page setup since GP5
         this._initialTempo = Automation.buildTempoAutomation(false, 0, 0, 0);
         if (this._versionNumber >= 500) {
-            this.readPageSetup();
+            this._readPageSetup();
             this._initialTempo.text = GpBinaryHelpers.gpReadStringIntByte(
                 this.data,
                 this._stringEncoding,
@@ -156,7 +157,7 @@ export class Gp3To5Importer extends ScoreImporter {
         if (this._versionNumber >= 400) {
             this.data.readByte();
         }
-        this.readPlaybackInfos();
+        this._readPlaybackInfos();
         // repetition stuff
         if (this._versionNumber >= 500) {
             this._readDirection(Direction.TargetCoda);
@@ -193,9 +194,9 @@ export class Gp3To5Importer extends ScoreImporter {
         this._trackCount = IOHelper.readInt32LE(this.data);
         this._ensureLoopBoundary(this._trackCount, Gp3To5Importer._maxTrackCount, 'track count');
 
-        this.readMasterBars();
-        this.readTracks();
-        this.readBars();
+        this._readMasterBars();
+        this._readTracks();
+        this._readBars();
 
         // To be more in line with the GP7 structure we create an
         // initial tempo automation on the first masterbar
@@ -239,7 +240,7 @@ export class Gp3To5Importer extends ScoreImporter {
         directionsList.push(direction);
     }
 
-    public readVersion(): void {
+    private _readVersion(): void {
         let version: string = GpBinaryHelpers.gpReadStringByteLength(this.data, 30, this._stringEncoding);
         if (!version.startsWith(Gp3To5Importer._versionString)) {
             throw new UnsupportedFormatError('Unsupported format');
@@ -251,7 +252,7 @@ export class Gp3To5Importer extends ScoreImporter {
         Logger.debug(this.name, `Guitar Pro version ${version} detected`);
     }
 
-    public readScoreInformation(): void {
+    private _readScoreInformation(): void {
         this._score.title = GpBinaryHelpers.gpReadStringIntUnused(
             this.data,
             this._stringEncoding,
@@ -343,7 +344,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readLyrics(): void {
+    private _readLyrics(): void {
         this._lyrics = [];
         this._lyricsTrack = IOHelper.readInt32LE(this.data) - 1;
         for (let i = 0; i < 5; i++) {
@@ -360,7 +361,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readPageSetup(): void {
+    private _readPageSetup(): void {
         // Page Width (4)
         // Page Heigth (4)
         // Padding Left (4)
@@ -459,7 +460,7 @@ export class Gp3To5Importer extends ScoreImporter {
         );
     }
 
-    public readPlaybackInfos(): void {
+    private _readPlaybackInfos(): void {
         this._midiChannelInfo = [];
         for (let port = 0; port < 4; port++) {
             const portInfo: Gp3To5MidiChannelInfo[] = [];
@@ -482,13 +483,13 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readMasterBars(): void {
+    private _readMasterBars(): void {
         for (let i = 0; i < this._barCount; i++) {
-            this.readMasterBar();
+            this._readMasterBar();
         }
     }
 
-    public readMasterBar(): void {
+    private _readMasterBar(): void {
         let previousMasterBar: MasterBar | null = null;
         if (this._score.masterBars.length > 0) {
             previousMasterBar = this._score.masterBars[this._score.masterBars.length - 1];
@@ -602,9 +603,9 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readTracks(): void {
+    private _readTracks(): void {
         for (let i = 0; i < this._trackCount; i++) {
-            this.readTrack();
+            this._readTrack();
         }
     }
 
@@ -613,7 +614,7 @@ export class Gp3To5Importer extends ScoreImporter {
      */
     private static readonly _bassClefTuningThreshold = ModelUtils.parsePitch('B1')!.pitch.value;
 
-    public readTrack(): void {
+    private _readTrack(): void {
         const newTrack: Track = new Track();
         newTrack.ensureStaveCount(1);
         this._score.addTrack(newTrack);
@@ -788,15 +789,15 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readBars(): void {
+    private _readBars(): void {
         for (let i = 0; i < this._barCount; i++) {
             for (let t = 0; t < this._trackCount; t++) {
-                this.readBar(this._score.tracks[t]);
+                this._readBar(this._score.tracks[t]);
             }
         }
     }
 
-    public readBar(track: Track): void {
+    private _readBar(track: Track): void {
         const newBar: Bar = new Bar();
         const mainStaff: Staff = track.staves[0];
         if (mainStaff.isPercussion) {
@@ -825,11 +826,11 @@ export class Gp3To5Importer extends ScoreImporter {
             voiceCount = 2;
         }
         for (let v = 0; v < voiceCount; v++) {
-            this.readVoice(track, newBar);
+            this._readVoice(track, newBar);
         }
     }
 
-    public readVoice(track: Track, bar: Bar): void {
+    private _readVoice(track: Track, bar: Bar): void {
         const beatCount: number = IOHelper.readInt32LE(this.data);
         if (beatCount === 0) {
             return;
@@ -849,7 +850,7 @@ export class Gp3To5Importer extends ScoreImporter {
         //
         // fallback to detection of empty voices we can skip.
         // Guitar Pro writes a single empty beat, TuxGuitar one empty beat per time signature numerator.
-        if (this._skipEmptyVoice(beatCount)) {
+        if (this._skipEmptyVoice(track, bar, beatCount)) {
             return;
         }
 
@@ -865,7 +866,7 @@ export class Gp3To5Importer extends ScoreImporter {
         bar.addVoice(newVoice);
 
         for (let i = 0; i < beatCount; i++) {
-            this.readBeat(track, bar, newVoice);
+            this._readBeat(track, bar, newVoice, new Beat());
         }
 
         if (newVoice.beats.length === 1 && newVoice.beats[0].isEmpty) {
@@ -885,13 +886,16 @@ export class Gp3To5Importer extends ScoreImporter {
     }
 
     /**
-     * Attempts to skip a voice consisting only of empty beats without content.
+     * Attempts to skip a voice consisting only of empty beats.
+     * Anything an empty beat carries is dropped, an empty beat has no content.
      * @returns true if the voice was skipped, false if the stream was rewound to the start of the voice and it has to be read fully.
      */
-    private _skipEmptyVoice(beatCount: number): boolean {
+    private _skipEmptyVoice(track: Track, bar: Bar, beatCount: number): boolean {
         const startOfVoice = this.data.position;
+        const beat = this._detachedBeat;
         for (let i = 0; i < beatCount; i++) {
-            if (!this._skipEmptyBeat()) {
+            this._readBeat(track, bar, null, beat);
+            if (!beat.isEmpty) {
                 this.data.position = startOfVoice;
                 return false;
             }
@@ -900,40 +904,11 @@ export class Gp3To5Importer extends ScoreImporter {
     }
 
     /**
-     * Skips an empty beat which carries nothing but its rhythm. Aligned with the byte layout read by readBeat.
-     * @returns false if the beat is not empty or carries content, leaving the stream at an undefined position.
+     * Reads a beat into the given one and adds it to the voice.
+     * Without voice the beat is read detached: all data is consumed, but nothing is registered in the model
+     * and the beat only has a valid {@link Beat.isEmpty}.
      */
-    private _skipEmptyBeat(): boolean {
-        const flags = this.data.readByte();
-        // Guitar Pro copies dots (0x01) and tuplet (0x20) of the previous beat to new empty beats.
-        if ((flags & 0x40) === 0 || (flags & ~0x61) !== 0) {
-            return false;
-        }
-        const type = this.data.readByte();
-        if ((type & 0x02) !== 0) {
-            return false;
-        }
-
-        this.data.skip(1); // duration
-        if ((flags & 0x20) !== 0) {
-            this.data.skip(4); // tuplet
-        }
-        const stringFlags = this.data.readByte();
-        if (stringFlags !== 0) {
-            return false;
-        }
-        if (this._versionNumber >= 500) {
-            const flags2 = IOHelper.readInt16LE(this.data);
-            if ((flags2 & 0x800) !== 0) {
-                this.data.skip(1); // break secondary beams
-            }
-        }
-
-        return true;
-    }
-
-    public readBeat(track: Track, bar: Bar, voice: Voice): void {
-        const newBeat: Beat = new Beat();
+    private _readBeat(track: Track, bar: Bar, voice: Voice | null, newBeat: Beat): void {
         const flags: number = this.data.readByte();
         if ((flags & 0x01) !== 0) {
             newBeat.dots = 1;
@@ -941,8 +916,12 @@ export class Gp3To5Importer extends ScoreImporter {
         if ((flags & 0x40) !== 0) {
             const type: number = this.data.readByte();
             newBeat.isEmpty = (type & 0x02) === 0;
+        } else {
+            newBeat.isEmpty = false;
         }
-        voice.addBeat(newBeat);
+        if (voice !== null) {
+            voice.addBeat(newBeat);
+        }
         const duration: number = IOHelper.readSInt8(this.data);
         switch (duration) {
             case -2:
@@ -1002,10 +981,11 @@ export class Gp3To5Importer extends ScoreImporter {
             }
         }
         if ((flags & 0x02) !== 0) {
-            this.readChord(newBeat);
+            this._readChord(bar, voice, newBeat);
         }
 
-        const beatTextAsLyrics = this.settings.importer.beatTextAsLyrics && track.index !== this._lyricsTrack; // detect if not lyrics track
+        const beatTextAsLyrics =
+            voice !== null && this.settings.importer.beatTextAsLyrics && track.index !== this._lyricsTrack; // detect if not lyrics track
 
         if ((flags & 0x04) !== 0) {
             const text = GpBinaryHelpers.gpReadStringIntUnused(
@@ -1031,15 +1011,15 @@ export class Gp3To5Importer extends ScoreImporter {
 
         let allNoteHarmonicType = HarmonicType.None;
         if ((flags & 0x08) !== 0) {
-            allNoteHarmonicType = this.readBeatEffects(newBeat);
+            allNoteHarmonicType = this._readBeatEffects(voice, newBeat);
         }
         if ((flags & 0x10) !== 0) {
-            this.readMixTableChange(newBeat);
+            this._readMixTableChange(bar, voice, newBeat);
         }
         const stringFlags: number = this.data.readByte();
         for (let i = 6; i >= 0; i--) {
             if ((stringFlags & (1 << i)) !== 0 && 6 - i < bar.staff.tuning.length) {
-                const note = this.readNote(track, bar, voice, newBeat, 6 - i);
+                const note = this._readNote(bar, voice, newBeat, 6 - i);
                 if (note !== null && allNoteHarmonicType !== HarmonicType.None) {
                     note.harmonicType = allNoteHarmonicType;
                     note.harmonicValue = ModelUtils.deltaFretToHarmonicValue(note.fret);
@@ -1056,7 +1036,7 @@ export class Gp3To5Importer extends ScoreImporter {
 
             // 1 - Break Beams
             if ((flags2 & 0x01) !== 0) {
-                if (newBeat.index > 0) {
+                if (voice !== null && newBeat.index > 0) {
                     voice.beats[newBeat.index - 1].beamingMode = BeatBeamingMode.ForceSplitToNext;
                 }
             }
@@ -1069,7 +1049,7 @@ export class Gp3To5Importer extends ScoreImporter {
 
             // 4 - Force Beams
             if ((flags2 & 0x04) !== 0) {
-                if (newBeat.index > 0) {
+                if (voice !== null && newBeat.index > 0) {
                     voice.beats[newBeat.index - 1].beamingMode = BeatBeamingMode.ForceMergeWithNext;
                 }
             }
@@ -1107,7 +1087,7 @@ export class Gp3To5Importer extends ScoreImporter {
             // 2048 - Break Secondary Beams info set? -> read another byte for flag
             if ((flags2 & 0x800) !== 0) {
                 const breakSecondaryBeams = this.data.readByte() !== 0;
-                if (newBeat.index > 0 && breakSecondaryBeams) {
+                if (voice !== null && newBeat.index > 0 && breakSecondaryBeams) {
                     voice.beats[newBeat.index - 1].beamingMode = BeatBeamingMode.ForceSplitOnSecondaryToNext;
                 }
             }
@@ -1129,7 +1109,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readChord(beat: Beat): void {
+    private _readChord(bar: Bar, voice: Voice | null, beat: Beat): void {
         const chord: Chord = new Chord();
         const chordId: string = ModelUtils.newGuid();
         if (this._versionNumber >= 500) {
@@ -1139,7 +1119,7 @@ export class Gp3To5Importer extends ScoreImporter {
             chord.firstFret = IOHelper.readInt32LE(this.data);
             for (let i = 0; i < 7; i++) {
                 const fret: number = IOHelper.readInt32LE(this.data);
-                if (i < beat.voice.bar.staff.tuning.length) {
+                if (i < bar.staff.tuning.length) {
                     chord.strings.push(fret);
                 }
             }
@@ -1172,7 +1152,7 @@ export class Gp3To5Importer extends ScoreImporter {
                     chord.firstFret = IOHelper.readInt32LE(this.data);
                     for (let i = 0; i < 7; i++) {
                         const fret: number = IOHelper.readInt32LE(this.data);
-                        if (i < beat.voice.bar.staff.tuning.length) {
+                        if (i < bar.staff.tuning.length) {
                             chord.strings.push(fret);
                         }
                     }
@@ -1196,7 +1176,7 @@ export class Gp3To5Importer extends ScoreImporter {
                     chord.firstFret = IOHelper.readInt32LE(this.data);
                     for (let i = 0; i < 6; i++) {
                         const fret: number = IOHelper.readInt32LE(this.data);
-                        if (i < beat.voice.bar.staff.tuning.length) {
+                        if (i < bar.staff.tuning.length) {
                             chord.strings.push(fret);
                         }
                     }
@@ -1214,20 +1194,20 @@ export class Gp3To5Importer extends ScoreImporter {
                 if (chord.firstFret > 0) {
                     for (let i = 0; i < strings; i++) {
                         const fret: number = IOHelper.readInt32LE(this.data);
-                        if (i < beat.voice.bar.staff.tuning.length) {
+                        if (i < bar.staff.tuning.length) {
                             chord.strings.push(fret);
                         }
                     }
                 }
             }
         }
-        if (chord.name) {
+        if (voice !== null && chord.name) {
             beat.chordId = chordId;
-            beat.voice.bar.staff.addChord(beat.chordId, chord);
+            bar.staff.addChord(beat.chordId, chord);
         }
     }
 
-    public readBeatEffects(beat: Beat): HarmonicType {
+    private _readBeatEffects(voice: Voice | null, beat: Beat): HarmonicType {
         const flags: number = this.data.readByte();
         let flags2: number = 0;
         if (this._versionNumber >= 400) {
@@ -1271,7 +1251,7 @@ export class Gp3To5Importer extends ScoreImporter {
             this.data.skip(4);
         }
         if ((flags2 & 0x04) !== 0) {
-            this.readTremoloBarEffect(beat);
+            this._readTremoloBarEffect(voice, beat);
         }
         if ((flags & 0x40) !== 0) {
             let strokeUp: number = 0;
@@ -1317,7 +1297,7 @@ export class Gp3To5Importer extends ScoreImporter {
         return HarmonicType.None;
     }
 
-    public readTremoloBarEffect(beat: Beat): void {
+    private _readTremoloBarEffect(voice: Voice | null, beat: Beat): void {
         this.data.readByte(); // type
 
         IOHelper.readInt32LE(this.data); // value
@@ -1333,7 +1313,9 @@ export class Gp3To5Importer extends ScoreImporter {
 
                 GpBinaryHelpers.gpReadBool(this.data); // vibrato
 
-                beat.addWhammyBarPoint(point);
+                if (voice !== null) {
+                    beat.addWhammyBarPoint(point);
+                }
             }
         }
     }
@@ -1398,7 +1380,7 @@ export class Gp3To5Importer extends ScoreImporter {
         this.data.skip(4); //IOHelper.readInt32LE(this.data);
     }
 
-    public readMixTableChange(beat: Beat): void {
+    private _readMixTableChange(bar: Bar, voice: Voice | null, beat: Beat): void {
         const tableChange: MixTableChange = new MixTableChange();
         tableChange.instrument = IOHelper.readSInt8(this.data);
         // NOTE: The UI shows a Midi Bank selection, but this information is not stored in the file
@@ -1475,6 +1457,9 @@ export class Gp3To5Importer extends ScoreImporter {
                 this.settings.importer.maxDecodingBufferSize
             );
         }
+        if (voice === null) {
+            return;
+        }
         if (tableChange.volume >= 0) {
             const volumeAutomation: Automation = new Automation();
             volumeAutomation.isLinear = true;
@@ -1490,10 +1475,10 @@ export class Gp3To5Importer extends ScoreImporter {
             beat.automations.push(balanceAutomation);
         }
         // the program of a drum track is no drum kit in Guitar Pro
-        if (tableChange.instrument >= 0 && !beat.voice.bar.staff.isPercussion) {
-            if (beat.index === 0 && beat.voice.bar.index === 0) {
+        if (tableChange.instrument >= 0 && !bar.staff.isPercussion) {
+            if (beat.index === 0 && bar.index === 0) {
                 // Guitar Pro plays a change on the first beat from the start: it is the starting sound
-                beat.voice.bar.staff.track.playbackInfo.program = tableChange.instrument;
+                bar.staff.track.playbackInfo.program = tableChange.instrument;
             } else {
                 const instrumentAutomation: Automation = new Automation();
                 instrumentAutomation.isLinear = true;
@@ -1510,20 +1495,20 @@ export class Gp3To5Importer extends ScoreImporter {
             beat.automations.push(tempoAutomation);
 
             if (
-                !beat.voice.bar.masterBar.tempoAutomations.some(
+                !bar.masterBar.tempoAutomations.some(
                     a => a.ratioPosition === tempoAutomation.ratioPosition && a.value === tempoAutomation.value
                 )
             ) {
-                beat.voice.bar.masterBar.tempoAutomations.push(tempoAutomation);
+                bar.masterBar.tempoAutomations.push(tempoAutomation);
             }
         }
     }
 
     /**
      * Reads a note and adds it to the beat. Notes stored without a fret are read but not added,
-     * as Guitar Pro does not show them.
+     * as Guitar Pro does not show them. Without voice the note is read detached and nothing is added.
      */
-    public readNote(track: Track, bar: Bar, voice: Voice, beat: Beat, stringIndex: number): Note | null {
+    private _readNote(bar: Bar, voice: Voice | null, beat: Beat, stringIndex: number): Note | null {
         const newNote: Note = new Note();
         newNote.string = bar.staff.tuning.length - stringIndex;
         const flags: number = this.data.readByte();
@@ -1548,7 +1533,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
         if ((flags & 0x10) !== 0) {
             const dynamicNumber: number = IOHelper.readSInt8(this.data);
-            newNote.dynamics = this.toDynamicValue(dynamicNumber);
+            newNote.dynamics = this._toDynamicValue(dynamicNumber);
             beat.dynamics = newNote.dynamics;
         }
         const hasFret = (flags & 0x20) !== 0;
@@ -1567,9 +1552,14 @@ export class Gp3To5Importer extends ScoreImporter {
             const flags2: number = this.data.readByte();
             swapAccidentals = (flags2 & 0x02) !== 0;
         }
-        beat.addNote(newNote);
+        if (voice !== null) {
+            beat.addNote(newNote);
+        }
         if ((flags & 0x08) !== 0) {
-            this.readNoteEffects(track, voice, beat, newNote);
+            this._readNoteEffects(bar, voice, beat, newNote);
+        }
+        if (voice === null) {
+            return null;
         }
         if (!hasFret) {
             beat.removeNote(newNote);
@@ -1597,7 +1587,7 @@ export class Gp3To5Importer extends ScoreImporter {
         return newNote;
     }
 
-    public toDynamicValue(value: number): DynamicValue {
+    private _toDynamicValue(value: number): DynamicValue {
         switch (value) {
             case 1:
                 return DynamicValue.PPP;
@@ -1620,33 +1610,33 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readNoteEffects(_track: Track, voice: Voice, beat: Beat, note: Note): void {
+    private _readNoteEffects(bar: Bar, voice: Voice | null, beat: Beat, note: Note): void {
         const flags: number = this.data.readByte();
         let flags2: number = 0;
         if (this._versionNumber >= 400) {
             flags2 = this.data.readByte();
         }
         if ((flags & 0x01) !== 0) {
-            this.readBend(note);
+            this._readBend(note);
         }
         if ((flags & 0x10) !== 0) {
-            this.readGrace(voice, beat, note);
+            this._readGrace(bar, voice, beat, note);
         }
         if ((flags2 & 0x04) !== 0) {
-            this.readTremoloPicking(beat);
+            this._readTremoloPicking(beat);
         }
         if ((flags2 & 0x08) !== 0) {
-            this.readSlide(note);
+            this._readSlide(note);
         } else if (this._versionNumber < 400) {
             if ((flags & 0x04) !== 0) {
                 note.slideOutType = SlideOutType.Shift;
             }
         }
         if ((flags2 & 0x10) !== 0) {
-            this.readArtificialHarmonic(note);
+            this._readArtificialHarmonic(note);
         }
         if ((flags2 & 0x20) !== 0) {
-            this.readTrill(note);
+            this._readTrill(note);
         }
         note.isLetRing = (flags & 0x08) !== 0;
         note.isHammerPullOrigin = (flags & 0x02) !== 0;
@@ -1659,7 +1649,7 @@ export class Gp3To5Importer extends ScoreImporter {
 
     private static readonly _bendStep: number = 25;
 
-    public readBend(note: Note): void {
+    private _readBend(note: Note): void {
         this.data.readByte(); // type
 
         IOHelper.readInt32LE(this.data); // value
@@ -1710,17 +1700,11 @@ export class Gp3To5Importer extends ScoreImporter {
      * Reads the grace note of a note. The grace notes of the notes of one beat form one grace chord before the beat,
      * as Guitar Pro reads them; its first grace note defines duration, dynamics and grace type of the chord.
      */
-    public readGrace(voice: Voice, beat: Beat, note: Note): void {
-        const previous = beat.index > 0 ? voice.beats[beat.index - 1] : null;
-        const isNewChord = previous === null || previous.graceType === GraceType.None;
-        const graceBeat: Beat = isNewChord ? new Beat() : previous!;
+    private _readGrace(bar: Bar, voice: Voice | null, beat: Beat, note: Note): void {
         const graceNote: Note = new Note();
         graceNote.string = note.string;
-        this._readFret(voice.bar.staff, graceNote);
-        if (voice.bar.staff.isPercussion) {
-            Gp3To5Importer._fretToPercussionArticulation(voice.bar.staff, graceNote);
-        }
-        const dynamics = this.toDynamicValue(IOHelper.readSInt8(this.data));
+        this._readFret(bar.staff, graceNote);
+        const dynamics = this._toDynamicValue(IOHelper.readSInt8(this.data));
         const transition: number = IOHelper.readSInt8(this.data);
         switch (transition) {
             case 0:
@@ -1747,6 +1731,16 @@ export class Gp3To5Importer extends ScoreImporter {
             }
             graceType = (flags & 0x02) !== 0 ? GraceType.OnBeat : GraceType.BeforeBeat;
         }
+        if (voice === null) {
+            return;
+        }
+        if (bar.staff.isPercussion) {
+            Gp3To5Importer._fretToPercussionArticulation(bar.staff, graceNote);
+        }
+
+        const previous = beat.index > 0 ? voice.beats[beat.index - 1] : null;
+        const isNewChord = previous === null || previous.graceType === GraceType.None;
+        const graceBeat: Beat = isNewChord ? new Beat() : previous!;
         if (isNewChord) {
             graceBeat.duration = Duration.ThirtySecond;
             graceBeat.dynamics = dynamics;
@@ -1756,13 +1750,13 @@ export class Gp3To5Importer extends ScoreImporter {
         graceBeat.addNote(graceNote);
     }
 
-    public readTremoloPicking(beat: Beat): void {
+    private _readTremoloPicking(beat: Beat): void {
         const effect = new TremoloPickingEffect();
         beat.tremoloPicking = effect;
         effect.marks = this.data.readByte();
     }
 
-    public readSlide(note: Note): void {
+    private _readSlide(note: Note): void {
         if (this._versionNumber >= 500) {
             const type: number = IOHelper.readSInt8(this.data);
             if ((type & 1) !== 0) {
@@ -1804,7 +1798,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readArtificialHarmonic(note: Note): void {
+    private _readArtificialHarmonic(note: Note): void {
         const type: number = this.data.readByte();
         if (this._versionNumber >= 500) {
             switch (type) {
@@ -1886,7 +1880,7 @@ export class Gp3To5Importer extends ScoreImporter {
         }
     }
 
-    public readTrill(note: Note): void {
+    private _readTrill(note: Note): void {
         note.trillValue = this.data.readByte() + note.stringTuning;
         switch (this.data.readByte()) {
             case 1:
