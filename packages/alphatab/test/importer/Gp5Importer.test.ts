@@ -208,6 +208,70 @@ describe('Gp5ImporterTest', () => {
         expect(emptyVoice.beats[0].duration).toBe(Duration.Quarter);
     });
 
+    it('empty-voice-tuplet', async () => {
+        // the website's Rhythm.gp5 with a triplet on the empty beat of the empty second voice in bar 1,
+        // Guitar Pro 5 copies the rhythm of the previous beat to new empty beats
+        const score = (
+            await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/empty-voice-tuplet.gp5')
+        ).readScore();
+        expect(score.masterBars.length).toBe(4);
+        const bars = score.tracks[0].staves[0].bars;
+        for (const bar of bars) {
+            expect(bar.voices.length).toBe(1);
+        }
+        expect(bars[0].voices[0].beats.length).toBe(9);
+        expect(bars[1].voices[0].beats[0].notes[0].fret).toBe(1);
+    });
+
+    it('empty-voice-mixtable', async () => {
+        // 4 bars in 1/4 with a tempo change in bar 2, voice 2 filled like TuxGuitar does:
+        // one empty beat which carries the mix table of the tempo change, voice 1 carries it too
+        const score = (
+            await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/empty-voice-mixtable.gp5')
+        ).readScore();
+        expect(score.masterBars.length).toBe(4);
+        expect(score.masterBars[1].tempoAutomations.length).toBe(1);
+        expect(score.masterBars[1].tempoAutomations[0].value).toBe(90);
+        const bars = score.tracks[0].staves[0].bars;
+        for (let i = 0; i < bars.length; i++) {
+            expect(bars[i].voices.length).toBe(1);
+            expect(bars[i].voices[0].beats[0].notes[0].fret).toBe(i + 1);
+        }
+    });
+
+    it('empty-voice-content', async () => {
+        // the empty beat of voice 2 in bar 1 carries a chord, text, a whammy bar, a mix table with tempo 60
+        // and instrument 30, and a note with a grace note. Guitar Pro never writes content on empty beats.
+        const score = (
+            await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/empty-voice-content.gp5')
+        ).readScore();
+        expect(score.masterBars.length).toBe(2);
+        expect(score.masterBars[0].tempoAutomations.some(a => a.value === 60)).toBe(false);
+        const track = score.tracks[0];
+        expect(track.playbackInfo.program).toBe(25);
+        const staff = track.staves[0];
+        expect(staff.chords).toBe(null);
+        for (let i = 0; i < staff.bars.length; i++) {
+            expect(staff.bars[i].voices.length).toBe(1);
+            const frets = staff.bars[i].voices[0].beats.map(b => b.notes[0].fret);
+            expect(frets).toEqual([i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 4]);
+        }
+    });
+
+    it('empty-voice-multiple-beats', async () => {
+        // 2 bars in 4/4, voice 2 filled like TuxGuitar does: one empty quarter per time signature numerator
+        const score = (
+            await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/empty-voice-multiple-beats.gp5')
+        ).readScore();
+        const bars = score.tracks[0].staves[0].bars;
+        expect(bars.length).toBe(2);
+        for (let i = 0; i < bars.length; i++) {
+            expect(bars[i].voices.length).toBe(1);
+            const frets = bars[i].voices[0].beats.map(b => b.notes[0].fret);
+            expect(frets).toEqual([i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 4]);
+        }
+    });
+
     it('strings', async () => {
         const reader = await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/strings.gp5');
         const score: Score = reader.readScore();
