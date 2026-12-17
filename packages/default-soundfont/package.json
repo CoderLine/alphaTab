@@ -14,9 +14,9 @@
         "@coderline/alphasynth": "^1.10.0"
     },
     "devDependencies": {
-        "@biomejs/biome": "^2.6.3",
-        "@types/node": "^26.6.5",
-        "tsx": "^4.23.15",
+        "@biomejs/biome": "^2.6.11",
+        "@types/node": "^26.6.12",
+        "tsx": "^4.23.16",
         "typescript": "7.1.1-rc",
         "vitest": "^5.0.5"
     }
