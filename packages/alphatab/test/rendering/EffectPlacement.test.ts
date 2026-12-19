@@ -69,6 +69,31 @@ describe('EffectPlacementTests', () => {
         }
     }
 
+    it('directions-target-occupies-bar-start', async () => {
+        // the segno paints at the bar start, the beat text near the bar end: neither stacks above the other
+        const renderer = await render(':4 C4 C4 C4 C4 | \\jump Segno C4 C4 C4{txt "words"} C4');
+        const r = firstStaff(renderer).barRenderers[1];
+        const directions = band(r, 'EffectDirections', true)!;
+        const text = band(r, 'EffectText', true)!;
+        const range: EffectBandXRange = { xStart: 0, xEnd: 0 };
+        expect(directions.computeLocalXRange(range)).toBe(true);
+        expect(range.xStart).toBe(0);
+        expect(range.xEnd).toBeLessThan(r.width / 4);
+        expect(directions.placedMagnitude).toBeLessThan(text.placedMagnitude + text.height);
+    });
+
+    it('directions-jump-occupies-bar-end', async () => {
+        const renderer = await render(':4 C4 C4 C4 C4 | \\jump DaCapo C4{txt "words"} C4 C4 C4');
+        const r = firstStaff(renderer).barRenderers[1];
+        const directions = band(r, 'EffectDirections', true)!;
+        const text = band(r, 'EffectText', true)!;
+        const range: EffectBandXRange = { xStart: 0, xEnd: 0 };
+        expect(directions.computeLocalXRange(range)).toBe(true);
+        expect(range.xStart).toBeGreaterThan((r.width * 3) / 4);
+        expect(range.xEnd).toBe(r.width);
+        expect(directions.placedMagnitude).toBeLessThan(text.placedMagnitude + text.height);
+    });
+
     it('beat-text-above-tied-bend-slur', async () => {
         // the bend is tied to the next note, its slur runs to the tie destination
         const renderer = await render(`
@@ -464,7 +489,6 @@ describe('EffectPlacementTests', () => {
             expect(xs[0]).toBeGreaterThan(glyphs[0].x);
             expect(xs[0]).toBeLessThan(glyphs[1].getBoundingBoxLeft());
         });
-
     });
 
     it('slur-labels-not-in-lyrics-row', async () => {

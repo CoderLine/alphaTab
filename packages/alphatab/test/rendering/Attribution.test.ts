@@ -525,24 +525,24 @@ describe('AttributionTests', () => {
     });
 
     it('rests-in-free-space-below-effect', async () => {
-        // the jump text over the whole bar is lifted by the C6 on beat 1; under it, at the end of the bar, the
-        // attribution fits between the notes inside the staff and the text
-        const run = await render(`:4 C4 D4 E4 F4 | \\jump DaCapoAlFine C6 E4 E4 E4 ${filler}`, (s, _score) => {
+        // the alternate ending bracket over the whole bar is lifted by the C6 on beat 1; under it, at the end of the
+        // bar, the attribution fits between the notes inside the staff and the bracket
+        const run = await render(`:4 C4 D4 E4 F4 | \\ae 1 C6 E4 E4 E4 ${filler}`, (s, _score) => {
             s.display.barsPerRow = 2;
         });
         const owner = run.expectSingleMark();
         const gap = AttributionTestRun.gap(owner);
-        let jump: EffectBand | null = null;
+        let ending: EffectBand | null = null;
         for (const b of owner.topEffects.bands) {
             if (!b.isEmpty && b.info.sizingMode === EffectBarGlyphSizing.FullBar) {
-                jump = b;
+                ending = b;
             }
         }
-        expect(jump).toBeTruthy();
+        expect(ending).toBeTruthy();
         const markBottom = AttributionTestRun.markBottom(owner);
         // only the tip of the bar line (the staff line thickness) is under it
         expect(markBottom).toBeCloseTo(owner.smuflMetrics.staffLineThickness + gap, 5);
-        expect(markBottom + owner.attribution!.height + gap).toBeLessThanOrEqual(jump!.placedMagnitude + 0.01);
+        expect(markBottom + owner.attribution!.height + gap).toBeLessThanOrEqual(ending!.placedMagnitude + 0.01);
     });
 
     it('no-extra-height-below-higher-content', async () => {
@@ -843,6 +843,17 @@ describe('AttributionPlacementTests', () => {
         expect(owner.staff!.isFirstInSystem).toBe(true);
         expect(owner.attribution!.y).toBeLessThan(0);
         expect(run.renderer.layout!.systems[0].attributionHeight).toBeGreaterThan(owner.smuflMetrics.oneStaffSpace);
+    });
+
+    it('automatic-end-above-beside-bar-start-directions', async () => {
+        // the segno of the last bar and the text in it leave the end of the bar free
+        const run = await render(`:4 C4 D4 E4 F4 | \\jump Segno C4 C4 C4{txt "words"} C4 ${filler}`, (s, _score) => {
+            atEnd(s, AttributionSide.Automatic);
+        });
+        const owner = run.singleOwner();
+        expect(owner.index).toBe(1);
+        expect(owner.attribution!.y).toBeLessThan(0);
+        expect(run.renderer.layout!.systems[0].attributionHeight).toBe(0);
     });
 
     const twoTracks = `
