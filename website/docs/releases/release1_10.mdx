@@ -206,7 +206,7 @@ Hammer-ons, pull-offs, legato slides and shift slides connect the notes the file
 `}</AlphaTab>
 
 #### render: cue-sized beats
-https://github.com/CoderLine/alphaTab/issues/3157
+https://github.com/CoderLine/alphaTab/pull/3159
 
 The new [`Beat.size`](/docs/reference/types/model/beat/#size) decides how large a beat is drawn, independent of whether it is a grace beat. [`BeatSize.Cue`](/docs/reference/types/model/beatsize) draws noteheads, stems, flags, beams, accidentals, rests, dots, tab numbers and numbered digits at cue size, `BeatSize.Full` draws a grace beat at full size, and `BeatSize.Auto` (default) keeps grace beats small and all other beats at full size. The spacing still follows the rhythm, so a cue-sized beat takes the same space as a full-size beat of the same duration. Beats of different size are not beamed together. alphaTex writes the size as the beat property `size cue` or `size full`, and the MusicXML importer reads it from `<type size>` and from `<cue/>` notes. Details: [Cue notes](/docs/features/render/coverage-special-notes#cue-notes).
 
@@ -396,7 +396,7 @@ A track starts with the instrument of its playback information, [`playbackInfo.p
 * TablEdit: a patch change back to bank 0 changes the bank, a patch that keeps the bank in effect adds no bank change.
 
 #### playback: silent notes and staff roles
-https://github.com/CoderLine/alphaTab/issues/3157
+https://github.com/CoderLine/alphaTab/pull/3159
 
 A note with a [`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) of 0 is shown but not played. The new [`Staff.role`](/docs/reference/types/model/staff/#role) holds a [`StaffRole`](/docs/reference/types/model/staffrole): `Regular` (default), `Alternate`, `Cue`, `Ossia` or `Editorial`. Only regular staves are played; the role does not change how the staff is displayed. Silent notes and the notes of staves with another role generate no MIDI events, and the cursor still follows their beats. A tied note or the target of a legato slide is played or silent like the note that starts its sound.
 
@@ -611,9 +611,9 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * packages: the `AlphaTab` NuGet package and the `alphaTab` AAR ship the licence of the Bravura font they contain, `Bravura-OFL.txt`, and its `Bravura-FONTLOG.txt`, as the npm package does. In the NuGet package they are in `font/` next to a `THIRD-PARTY-NOTICES.txt`, in the AAR they are assets next to `Bravura.otf`, and the POM of `alphaTab` lists the font licence. Before, both packages contained the font without its licence.
 * platform: in Visual Studio, Rider and Android Studio, the API documentation of the .NET and Kotlin libraries names the types and members its descriptions refer to, and links to them where they exist on the platform. Before, these references were missing, which left gaps in the text such as "within a  which can be styled via " ([#3135](https://github.com/CoderLine/alphaTab/issues/3135))
 * render: numbered staves draw slurs. Slurs of notes and the legato of Guitar Pro beats are drawn above the digits, once per pair of chords above their top digits, with both ends at the same height, as the Chinese standard for numbered notation (GB/T 46845-2025) prescribes. Ties, slurs, hammer-ons and slides on numbered staves keep a gap to the digit and pass above its octave dots. Before, slurs were only drawn on standard notation, and ties and arcs touched the digits or their octave dots ([#3145](https://github.com/CoderLine/alphaTab/pull/3145), [#3139](https://github.com/CoderLine/alphaTab/issues/3139))
-* importer: MusicXML files from Songsterr show their TAB staves. These files write every guitar and bass part as a notation staff and a TAB staff, with the clef and staff details of the TAB staff after a `<backup>` to the measure start, and the notes of the TAB staff as `<cue/>` notes. Attributes after a `<backup>` to the measure start (clef, staff details, key, time, transpose) now apply to the measure, and the cue notes are loaded and not played. Before, alphaTab showed the TAB staff as an empty treble staff ([#3157](https://github.com/CoderLine/alphaTab/issues/3157))
-* importer: a MusicXML `<backup>` before the first note of a measure moves the position back, so a leading `<forward>` and `<backup>` pair no longer shifts the notes after it ([#3157](https://github.com/CoderLine/alphaTab/issues/3157))
-* importer: a MusicXML `clef-octave-change` of 2 is a 15ma clef. Before, alphaTab read it as 15mb ([#3157](https://github.com/CoderLine/alphaTab/issues/3157))
+* importer: MusicXML files from Songsterr show their TAB staves. These files write every guitar and bass part as a notation staff and a TAB staff, with the clef and staff details of the TAB staff after a `<backup>` to the measure start, and the notes of the TAB staff as `<cue/>` notes. Attributes after a `<backup>` to the measure start (clef, staff details, key, time, transpose) now apply to the measure, and the cue notes are loaded and not played. Before, alphaTab showed the TAB staff as an empty treble staff ([#3159](https://github.com/CoderLine/alphaTab/pull/3159))
+* importer: a MusicXML `<backup>` before the first note of a measure moves the position back, so a leading `<forward>` and `<backup>` pair no longer shifts the notes after it ([#3159](https://github.com/CoderLine/alphaTab/pull/3159))
+* importer: a MusicXML `clef-octave-change` of 2 is a 15ma clef. Before, alphaTab read it as 15mb ([#3159](https://github.com/CoderLine/alphaTab/pull/3159))
 
 ### Upgrade Notes
 
@@ -645,7 +645,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * SVG renderings take the size of text from the real font, so text and the layout around it, including the system breaks, can change slightly. On .NET and Kotlin, SVG text in a font that alphaSkia does not know is measured with alphaSkia's default face, as before. Node.js without alphaSkia measures as before.
 * On web pages, `letter-spacing`, `word-spacing`, `font-kerning`, `text-transform`, `text-rendering`, `font-feature-settings` and `font-variation-settings` of the page no longer apply to the SVG text of the score, so the displayed text matches the measurement. The SVG text is kerned with `font-kerning: normal`.
 * The html5 engine kerns text with the canvas setting `fontKerning: 'normal'`, like the text of the page. Text in fonts whose kerning the canvas default handled differently, for example Liberation Sans (Arial on many Linux systems), can become slightly narrower.
-* MusicXML `<cue/>` notes are shown, at cue size unless `<type size>` sets another size, and grace notes with `<type size="full">` are drawn at full size. Earlier versions dropped cue notes and drew every grace note small ([#3157](https://github.com/CoderLine/alphaTab/issues/3157)).
+* MusicXML `<cue/>` notes are shown, at cue size unless `<type size>` sets another size, and grace notes with `<type size="full">` are drawn at full size. Earlier versions dropped cue notes and drew every grace note small ([#3159](https://github.com/CoderLine/alphaTab/pull/3159)).
 
 #### Lyrics
 
@@ -759,7 +759,7 @@ The deprecated APIs still work, `NAudioSynthOutput` on the new engine. The depre
 * WinForms: the control draws the score, the cursors and the selection itself and no longer contains child controls. `Settings` is no longer serialized by the designer; existing designer code still compiles.
 * .NET and Android: the default SoundFont is `default.sf3` instead of `sonivox.sf2`, so songs sound different, and the first note after loading a song waits until its instruments are decoded, see [above](#player-generaluser-gs-as-the-default-soundfont). To keep the 1.9 sound, load your own copy of `sonivox.sf2`, for example from the npm package, with [`loadSoundFont`](/docs/reference/api/loadsoundfont).
 * In browsers, alphaTab waits until the styles and weights of the text fonts it uses are loaded before the first render, not only the regular face: after the regular face has loaded, it waits up to 3 seconds for the bold and italic faces. With the SVG engine in the background worker, the first render also waits until alphaTab has collected the font files for the worker, for at most about 3 seconds.
-* MusicXML staves whose `<staff-type>` is `alternate`, `cue`, `ossia` or `editorial` are no longer played, and `<cue/>` notes are loaded as silent notes ([`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) 0). Set [`Staff.role`](/docs/reference/types/model/staff/#role) to `StaffRole.Regular` or `playbackVelocity` to `null` after loading and generate the MIDI again with [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) to play them ([#3157](https://github.com/CoderLine/alphaTab/issues/3157)).
+* MusicXML staves whose `<staff-type>` is `alternate`, `cue`, `ossia` or `editorial` are no longer played, and `<cue/>` notes are loaded as silent notes ([`playbackVelocity`](/docs/reference/types/model/note/#playbackvelocity) 0). Set [`Staff.role`](/docs/reference/types/model/staff/#role) to `StaffRole.Regular` or `playbackVelocity` to `null` after loading and generate the MIDI again with [`loadMidiForScore`](/docs/reference/api/loadmidiforscore) to play them ([#3159](https://github.com/CoderLine/alphaTab/pull/3159)).
 
 #### Package changes
 
