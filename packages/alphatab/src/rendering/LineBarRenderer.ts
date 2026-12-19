@@ -158,6 +158,10 @@ export abstract class LineBarRenderer extends BarRendererBase {
         return Math.max(0, -this.getLineY(0));
     }
 
+    public override get staffBottomClearance(): number {
+        return this.drawnLineCount === 0 ? 0 : Math.max(0, this.getLineY(this.drawnLineCount - 1) - this.height);
+    }
+
     protected abstract get flagsSubElement(): BeatSubElement;
     protected abstract get beamsSubElement(): BeatSubElement;
     protected abstract get tupletSubElement(): BeatSubElement;

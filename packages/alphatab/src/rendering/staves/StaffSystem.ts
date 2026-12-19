@@ -1256,8 +1256,15 @@ export class StaffSystem {
         }
     }
 
+    /**
+     * The height the attribution adds to this system beyond what its staves reserve, set while the staves are
+     * finalized. The layout takes it from the bottom page margin, so the score keeps its height.
+     */
+    public attributionHeight: number = 0;
+
     public finalizeSystem(): void {
         Profiler.begin('layout.finalizeSystem');
+        this.attributionHeight = 0;
         const settings = this.layout.renderer.settings;
         if (this.index === 0) {
             this.topPadding = settings.display.firstSystemPaddingTop;

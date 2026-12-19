@@ -1,3 +1,4 @@
+import { AttributionPosition } from '@coderline/alphatab/DisplaySettings';
 import { Environment } from '@coderline/alphatab/Environment';
 import type { EventEmitterOfT } from '@coderline/alphatab/EventEmitter';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
@@ -18,6 +19,7 @@ import { type EffectBandInfo, EffectBandMode } from '@coderline/alphatab/renderi
 import type { EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
 import type { ActiveEffectBand } from '@coderline/alphatab/rendering/EffectBandContainer';
 import { EffectSystemPlacement } from '@coderline/alphatab/rendering/EffectSystemPlacement';
+import { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
 import { ChordDiagramContainerGlyph } from '@coderline/alphatab/rendering/glyphs/ChordDiagramContainerGlyph';
 import { TextGlyph } from '@coderline/alphatab/rendering/glyphs/TextGlyph';
 import { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
@@ -82,17 +84,62 @@ export abstract class ScoreLayout {
 
     public readonly effectPlacement: EffectSystemPlacement;
 
-    private _showAttribution: boolean = true;
+    /**
+     * The attribution of this layout pass, or `null` when the song is rendered without one. Created at the start of
+     * every layout and resize pass.
+     */
+    public attribution: AttributionGlyph | null = null;
+
+    /**
+     * Whether the attribution sits at the end of the first system rather than at its first bar.
+     */
+    public attributionAtSystemEnd: boolean = false;
+
+    /**
+     * Whether the systems of this layout end within the layout width. The horizontal layout has one system without
+     * an end that a reader sees.
+     */
+    protected get systemsHaveEnds(): boolean {
+        return true;
+    }
+
+    /**
+     * The bottom page padding left after the attribution took the height it adds to the first system, so the score
+     * keeps its height.
+     */
+    protected get pagePaddingBottomBesideAttribution(): number {
+        const padding = this.pagePadding![3];
+        const systems = this.systems;
+        return systems.length > 0 ? Math.max(0, padding - systems[0].attributionHeight) : padding;
+    }
 
     /**
      * The index of the bar renderer within each staff of `system` that carries the attribution, or -1.
-     * Whether the attribution is shown at all is decided at the start of every layout and resize pass.
      */
     public attributionRendererIndex(system: StaffSystem): number {
-        return this._showAttribution ? this.getAttributionRendererIndex(system) : -1;
+        if (this.attribution === null || system.index !== 0 || system.masterBarsRenderers.length === 0) {
+            return -1;
+        }
+        return this.attributionAtSystemEnd ? system.masterBarsRenderers.length - 1 : 0;
     }
 
-    protected abstract getAttributionRendererIndex(system: StaffSystem): number;
+    private _prepareAttribution(): void {
+        if (!this._resolveShowAttribution()) {
+            this.attribution = null;
+            return;
+        }
+        const display = this.renderer.settings.display;
+        this.attributionAtSystemEnd =
+            display.attributionPosition === AttributionPosition.FirstSystemEnd && this.systemsHaveEnds;
+        this.attribution = new AttributionGlyph(
+            display.attributionLabel,
+            display.resources.elementFonts.get(NotationElement.BarNumber)!,
+            display.resources.staffLineColor,
+            this.attributionAtSystemEnd,
+            this.renderer.canvas!,
+            this.renderer.textMeasures
+        );
+    }
 
     /**
      * Songs up to this many bars are rendered without attribution, unless more than `_attributionFreeTrackCount`
@@ -233,7 +280,7 @@ export abstract class ScoreLayout {
 
     public resize(): void {
         this.renderer.textMeasures.beginLayout();
-        this._showAttribution = this._resolveShowAttribution();
+        this._prepareAttribution();
         this._lazyPartials.clear();
         this.slurRegistry.clear();
         this._compressedBars.clear();
@@ -248,7 +295,7 @@ export abstract class ScoreLayout {
 
     public layoutAndRender(renderHints?: RenderHints): void {
         this.renderer.textMeasures.beginLayout();
-        this._showAttribution = this._resolveShowAttribution();
+        this._prepareAttribution();
         this.slurRegistry.clear();
         this._compressedBars.clear();
         this.lyricsRows.clear();

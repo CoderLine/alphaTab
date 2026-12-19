@@ -64,7 +64,7 @@ export class EffectBand extends Glyph {
 
     /**
      * Renderer-local x-range cache. The base snapshot is the union of glyph
-     * paint extents (and `[0, renderer.width)` for FullBar); the live fields
+     * paint extents (and `[0, renderer.width)` for FullBar, unless {@link EffectInfo.placesOverGlyphExtent}); the live fields
      * start equal to the base and are widened by {@link publishSpanRange}
      * when a {@link GroupedEffectGlyph} publishes its cross-renderer span.
      * {@link clearPublishedSpans} resets live to base.
@@ -151,7 +151,7 @@ export class EffectBand extends Glyph {
         let min = 0;
         let max = 0;
         let found = false;
-        if (this.info.sizingMode === EffectBarGlyphSizing.FullBar) {
+        if (this.info.sizingMode === EffectBarGlyphSizing.FullBar && this.info.placesOverGlyphExtent !== true) {
             min = 0;
             max = this.renderer.width;
             found = true;

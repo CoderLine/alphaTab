@@ -14,6 +14,8 @@ import { DisplaySettings } from '@coderline/alphatab/DisplaySettings';
 import { DisplaySettingsSerializer } from '@coderline/alphatab/generated/DisplaySettingsSerializer';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { RenderingResources } from '@coderline/alphatab/RenderingResources';
+import { AttributionPosition } from '@coderline/alphatab/DisplaySettings';
+import { AttributionSide } from '@coderline/alphatab/DisplaySettings';
 import { EngravingStemInfo } from '@coderline/alphatab/EngravingSettings';
 import { EngravingStemInfoSerializer } from '@coderline/alphatab/generated/EngravingStemInfoSerializer';
 import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
@@ -728,6 +730,12 @@ export class SerializerFill {
         obj.effectBandPaddingBottom = 7.25;
         obj.trackStaffPaddingBetween = 7.25;
         obj.lyricLinesPaddingBetween = 7.25;
+        obj.attributionPosition = SerializerFill.otherEnumValue(
+            AttributionPosition,
+            obj.attributionPosition
+        ) as AttributionPosition;
+        obj.attributionSide = SerializerFill.otherEnumValue(AttributionSide, obj.attributionSide) as AttributionSide;
+        obj.attributionLabel = 'x ä€𝄞';
     }
     public static fillEngravingStemInfo(obj: EngravingStemInfo, depth: number = 0): void {
         if (depth > 8) {

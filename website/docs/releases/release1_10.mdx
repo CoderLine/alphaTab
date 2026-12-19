@@ -238,6 +238,24 @@ https://github.com/CoderLine/alphaTab/issues/3126
 
 The bounds lookup page now describes bar bounds as the staff body of a bar and explains where the beats of a bar start. Details: [Staff kinds and staff lines](/docs/features/interact/bounds-lookup#staff-kinds-and-staff-lines) and [Where the beats of a bar start](/docs/features/interact/bounds-lookup#where-the-beats-of-a-bar-start).
 
+#### render: attribution position, side and label
+https://github.com/CoderLine/alphaTab/issues/3160
+
+The attribution is the official alphaTab logo, "♪ αlphαTab", in a semibold cut. Three new settings place it and add a label; none of them hides it.
+
+* [`display.attributionPosition`](/docs/reference/settings/display/attributionposition) places it at the end of the first system (`AttributionPosition.FirstSystemEnd`, default) or at the clef, key and time signature of the first bar (`FirstBar`). The horizontal layout has no end of the first system and uses the first bar.
+* [`display.attributionSide`](/docs/reference/settings/display/attributionside) puts it `Above` or `Below` the system. The default, `AttributionSide.Automatic`, keeps the position's own side, above at the system end and below at the first bar, while the attribution adds at most one staff space of height there; otherwise it takes the other side when that side has room without adding height. It never goes below a system with several staves when another system follows.
+* [`display.attributionLabel`](/docs/reference/settings/display/attributionlabel) shows a text such as `rendered by` in front of the logo, in the bar number font and the staff line color. A line break at the end puts the logo on its own line below the label. The label is cut to 40 characters, and control and text-direction characters are removed.
+
+The attribution uses free space the score already reserves, also below effects that notes elsewhere pushed up. The height it adds to the first system is taken from the bottom page padding. Details: [Position and label](/docs/attribution#position-and-label).
+
+<AlphaTab tex={true} player={false} settings={{ display: { attributionPosition: 'firstBar', attributionSide: 'below', attributionLabel: 'rendered by' } }}>{`
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4 |
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
+`}</AlphaTab>
+
 ### Player
 
 #### player: a new synthesizer
@@ -552,6 +570,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 * render: an alphaTab instance created while the music font of another instance is still loading renders once the music font is ready. Before, it could render earlier, and with the `html5` engine it drew the music symbols with a fallback font until the next render. A destroyed instance no longer receives the notification that the font has loaded ([#3115](https://github.com/CoderLine/alphaTab/pull/3115))
 * render: a tab staff with a single string shows its string line, the TAB clef, the fret numbers and the bar lines, like a tab with more strings. Before, the staff was drawn empty below the tuning. A tab staff whose string lines span clearly less than the TAB clef or the time signature it shows is now as high as these, with the string lines centred, and its bar lines span this height; with the default music font this applies to tabs with one or two strings. Tabs with more strings are unchanged ([#3134](https://github.com/CoderLine/alphaTab/issues/3134))
 * render: with [`core.includeNoteBounds`](/docs/reference/settings/core/includenotebounds), the note bounds of a single number on a numbered staff and of a slash on a slash staff cover the number or the slash, so a click on it raises [`noteMouseDown`](/docs/reference/api/notemousedown) and the other note mouse events, like on standard notation. Before, these bounds had a height of zero, so only [`beatMouseDown`](/docs/reference/api/beatmousedown) was raised, and on numbered staves they also covered the augmentation dots ([#3141](https://github.com/CoderLine/alphaTab/issues/3141))
+* render: directions take room only where they are drawn: a segno or coda at the start of the bar, jump texts such as D.C. al Fine or To Coda at its end. Text and marks in the rest of the bar no longer push them up, and other marks there no longer stack above an empty space, so scores with directions often get a little shorter ([#3160](https://github.com/CoderLine/alphaTab/issues/3160))
 * render: augmentation dots in the rhythm of tabs sit above the beams or at the tip of the flag instead of being covered by them, like in Guitar Pro ([#3073](https://github.com/CoderLine/alphaTab/pull/3073), [#3065](https://github.com/CoderLine/alphaTab/issues/3065))
 * player: with sync points, [`playerPositionChanged`](/docs/reference/api/playerpositionchanged) reports a new tempo from the tick of the tempo change on, and its `modifiedTempo` no longer keeps an outdated value. A seek lands on the requested tick instead of one tick after it.
 * player: [`playBeat`](/docs/reference/api/playbeat) and [`playNote`](/docs/reference/api/playnote) play notes of transposed tracks at the pitch the song plays them with. Before, the track transposition (the staff transposition or [`notation.transpositionPitches`](/docs/reference/settings/notation/transpositionpitches)) was applied twice, so a track transposed by 3 semitones previewed 3 semitones too high.
@@ -619,6 +638,7 @@ Web sizes are measured on the files, compressed with gzip at level 9 and Brotli 
 
 #### Visual changes
 
+* The attribution shows the official alphaTab logo, "♪ αlphαTab" in a semibold cut, instead of "♪ alphaTab.net". It stays above the end of the first system; only in single-staff scores where it would add more than one staff space of height there and fits below for free does it move below the staff. In the horizontal layout it sits at the first bar, usually below the staff, instead of above the end of the first group of bars. It no longer makes the first system taller where it fits, so many scores become a few pixels shorter. Height it still adds is taken from the bottom page padding, so the score keeps its height unless the padding is smaller. See [Attribution](/docs/attribution#built-in).
 * Notes inside and after septuplets, nonuplets and similar tuplets are placed on their exact rhythmic position, so their spacing changes slightly. Eighths after such a tuplet that start on a beat are beamed together again, as in MuseScore and Guitar Pro.
 * Hammer-ons, pull-offs and slides connect only to the note on the same string on the next beat when the file names no other target; in the SongBook notation mode hammer-ons and pull-offs connect as before. Marks that connected further before now end in a short arc or a short falling line after their note, as in Guitar Pro, see [Which notes connect](/docs/features/render/coverage-effects-articulations#slide-targets).
 * Low octave dots on numbered staves sit below the duration lines instead of between digit and lines, as in printed jiǎnpǔ.

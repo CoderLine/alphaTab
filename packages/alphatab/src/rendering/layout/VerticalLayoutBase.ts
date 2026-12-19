@@ -56,10 +56,6 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
         return this._systems;
     }
 
-    protected override getAttributionRendererIndex(system: StaffSystem): number {
-        return system.index === 0 ? system.masterBarsRenderers.length - 1 : -1;
-    }
-
     private _reuseViewPort: boolean = false;
 
     private _preSystemPartialIds: string[] = [];
@@ -93,7 +89,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
 
         y = this.layoutAndRenderBottomScoreInfo(y);
 
-        this.height = (y + this.pagePadding![3]) * this.renderer.settings.display.scale;
+        this.height = (y + this.pagePaddingBottomBesideAttribution) * this.renderer.settings.display.scale;
     }
 
     protected override registerPartial(args: RenderFinishedEventArgs, callback: (canvas: ICanvas) => void): void {
@@ -179,7 +175,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
 
         y = this.layoutAndRenderBottomScoreInfo(y);
 
-        this.height = (y + this.pagePadding![3]) * this.renderer.settings.display.scale;
+        this.height = (y + this.pagePaddingBottomBesideAttribution) * this.renderer.settings.display.scale;
 
         return true;
     }
@@ -205,7 +201,7 @@ export abstract class VerticalLayoutBase extends ScoreLayout {
 
         y = this.layoutAndRenderBottomScoreInfo(y);
 
-        this.height = (y + this.pagePadding![3]) * this.renderer.settings.display.scale;
+        this.height = (y + this.pagePaddingBottomBesideAttribution) * this.renderer.settings.display.scale;
     }
 
     private _layoutAndRenderTunings(y: number, totalHeight: number = -1): number {

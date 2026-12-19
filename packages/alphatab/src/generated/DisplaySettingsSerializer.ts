@@ -11,6 +11,8 @@ import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
 import { StaveProfile } from '@coderline/alphatab/StaveProfile';
 import { RenderingResourcesSerializer } from '@coderline/alphatab/generated/RenderingResourcesSerializer';
 import { SystemsLayoutMode } from '@coderline/alphatab/DisplaySettings';
+import { AttributionPosition } from '@coderline/alphatab/DisplaySettings';
+import { AttributionSide } from '@coderline/alphatab/DisplaySettings';
 import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
@@ -49,7 +51,10 @@ export class DisplaySettingsSerializer {
         'effectbandpaddingbottom',
         'trackstaffpaddingbetween',
         'lyriclinespaddingbetween',
-        'systemslayoutmode'
+        'systemslayoutmode',
+        'attributionposition',
+        'attributionside',
+        'attributionlabel'
     ]);
     public static read(obj: DisplaySettings, reader: IObjectReader): void {
         reader.readRecord(DisplaySettingsSerializer._fields, (id, k, rr) =>
@@ -161,6 +166,18 @@ export class DisplaySettingsSerializer {
             case 32:
                 obj.systemsLayoutMode = JsonHelper.parseEnum<SystemsLayoutMode>(r.readValue(), SystemsLayoutMode)!;
                 return true;
+            case 33:
+                obj.attributionPosition = JsonHelper.parseEnum<AttributionPosition>(
+                    r.readValue(),
+                    AttributionPosition
+                )!;
+                return true;
+            case 34:
+                obj.attributionSide = JsonHelper.parseEnum<AttributionSide>(r.readValue(), AttributionSide)!;
+                return true;
+            case 35:
+                obj.attributionLabel = r.readString();
+                return true;
         }
         return false;
     }
@@ -227,6 +244,9 @@ export class DisplaySettingsSerializer {
         w.numberField(30, obj.trackStaffPaddingBetween);
         w.numberField(31, obj.lyricLinesPaddingBetween);
         w.numberField(32, obj.systemsLayoutMode as number);
+        w.numberField(33, obj.attributionPosition as number);
+        w.numberField(34, obj.attributionSide as number);
+        w.stringField(35, obj.attributionLabel);
         w.endObject();
     }
 }

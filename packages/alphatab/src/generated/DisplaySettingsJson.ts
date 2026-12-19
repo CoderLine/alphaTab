@@ -7,12 +7,15 @@ import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { StaveProfile } from '@coderline/alphatab/StaveProfile';
 import { RenderingResourcesJson } from '@coderline/alphatab/generated/RenderingResourcesJson';
 import { SystemsLayoutMode } from '@coderline/alphatab/DisplaySettings';
+import { AttributionPosition } from '@coderline/alphatab/DisplaySettings';
+import { AttributionSide } from '@coderline/alphatab/DisplaySettings';
 /**
  * The display settings control how the general layout and display of alphaTab is done.
  * @remarks
- * The "♪ alphaTab.net" attribution in the rendered score is not configurable here. It must stay visible in the
- * rendered output; removing, hiding, covering or cropping it requires permission from the alphaTab maintainers, see
- * [Attribution](https://alphatab.net/docs/attribution).
+ * The alphaTab logo in the rendered score (the attribution) cannot be turned off. Its position and an optional label are
+ * configurable ({@link attributionPosition}, {@link attributionSide}, {@link attributionLabel}). It must stay visible
+ * in the rendered output; removing, hiding, covering or cropping it requires permission from the alphaTab
+ * maintainers, see [Attribution](https://alphatab.net/docs/attribution).
  * @json
  * @json_declaration
  * @public
@@ -458,4 +461,38 @@ export interface DisplaySettingsJson {
      * @deprecated Use the {@link LayoutMode.Parchment} to display a music sheet respecting the systems layout.
      */
     systemsLayoutMode?: SystemsLayoutMode | keyof typeof SystemsLayoutMode | Lowercase<keyof typeof SystemsLayoutMode>;
+    /**
+     * Where in the first system the attribution, the alphaTab logo, is placed.
+     * @since 1.10.0
+     * @category Display
+     * @defaultValue `AttributionPosition.FirstSystemEnd`
+     * @remarks
+     * The attribution is always placed in the first system, see [Attribution](https://alphatab.net/docs/attribution).
+     * It uses space the score reserves anyway (clefs, bar numbers, notes reaching out of the staff). Height it adds to
+     * the first system beyond that is taken from the bottom {@link padding}, so the score keeps its height.
+     */
+    attributionPosition?:
+        | AttributionPosition
+        | keyof typeof AttributionPosition
+        | Lowercase<keyof typeof AttributionPosition>;
+    /**
+     * On which side of the first system the attribution, the alphaTab logo, is placed.
+     * @since 1.10.0
+     * @category Display
+     * @defaultValue `AttributionSide.Automatic`
+     */
+    attributionSide?: AttributionSide | keyof typeof AttributionSide | Lowercase<keyof typeof AttributionSide>;
+    /**
+     * A text shown in front of the attribution, the alphaTab logo, for example `rendered by`.
+     * @since 1.10.0
+     * @category Display
+     * @defaultValue `""`
+     * @remarks
+     * The label uses the bar number font and the staff line color. A larger font enlarges the logo with it; a
+     * smaller one does not shrink it. A line break at the end puts the logo on its own line below the label.
+     *
+     * The label is cleaned before it is shown: control and text-direction characters are removed, whitespace runs
+     * become one space, other line breaks become spaces, and the text is cut to 40 characters.
+     */
+    attributionLabel?: string;
 }

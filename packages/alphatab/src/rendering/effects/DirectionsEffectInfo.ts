@@ -14,6 +14,7 @@ export const directionsEffectInfo: EffectInfo = {
     notationElement: NotationElement.EffectDirections,
     hideOnMultiTrack: true,
     sizingMode: EffectBarGlyphSizing.FullBar,
+    placesOverGlyphExtent: true,
     shouldCreateGlyph: (_renderer: BarRendererBase, beat: Beat): boolean => {
         return (
             beat.voice.index === 0 &&

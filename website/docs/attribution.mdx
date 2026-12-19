@@ -1,6 +1,6 @@
 ---
 title: Attribution
-description: What the "♪ alphaTab.net" attribution in rendered scores is, when it appears, why alphaTab asks for it, and how to agree on an alternative credit.
+description: What the alphaTab logo in rendered scores (the attribution) is, where it appears, how to position it and add a label, why alphaTab asks for it, and how to agree on an alternative credit.
 keywords:
   - alphaTab
   - attribution
@@ -17,12 +17,12 @@ import { AlphaTab } from '@site/src/components/AlphaTab';
 import { BrandAssets } from '@site/src/components/BrandAssets';
 import { MaintainerEmail } from '@site/src/components/MaintainerEmail';
 
-Scores rendered by alphaTab carry a small "♪ alphaTab.net" credit. This page explains why, what we ask of you, and how to agree on a different credit when the default does not fit your app.
+Scores rendered by alphaTab carry a small alphaTab logo as credit. This page explains why, what we ask of you, and how to agree on a different credit when the default does not fit your app.
 
 ## At a glance
 
 - alphaTab is free, also for commercial products. In return, we ask for a visible credit.
-- Rendered scores show a small "♪ alphaTab.net" above the first system. Songs with up to 10 bars and at most 2 rendered tracks show none.
+- Rendered scores show a small alphaTab logo at the end of the first system, above or below it, wherever there is room. You can move it to the first bar, choose the side and put a label like "rendered by" in front of it. Songs with up to 10 bars and at most 2 rendered tracks show none.
 - Keep it visible. Do not hide, cover, crop or remove it without our permission.
 - If it does not fit your app, [ask for an alternative credit](#request). We are open to it.
 - Extra credits in your about page, docs or store listing are always welcome.
@@ -48,11 +48,40 @@ A song with 12 bars shows the attribution at the end of the first system:
 :8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
 `}</AlphaTab>
 
-- **Placement:** above the top staff at the end of the first system. In the horizontal layout, it sits after the first group of bars.
-- **Style:** drawn in the [staff line color](/docs/reference/types/renderingresources/#stafflinecolor), so it follows your theme and dark mode. It scales with [`display.scale`](/docs/reference/settings/display/scale).
-- **Space:** it uses room the score already has, and adds no extra line.
-- **Small scores:** songs with up to 10 bars render without it, unless more than 2 tracks are shown. Exercises, lesson snippets and previews stay clean.
-- **Everywhere:** the same on web, .NET, the JVM and Android, on screen, in print and in rendered images.
+- It sits at the end of the first system, aligned with the end of its last bar, above the top staff. It moves below the staff only in a score with a single staff, when above it would add more than one staff space of height and below it fits without adding any. The horizontal layout has no end of the first system and places it at the first bar, below the lowest staff unless only the space above has room, so it is in the first frame of a video made from the score.
+- It is the [official alphaTab logo](#official-logo) in a semibold cut, so its strokes stay legible at the small size, drawn in one color.
+- It is drawn in the [staff line color](/docs/reference/types/renderingresources/#stafflinecolor), so it follows your theme and dark mode. It scales with [`display.scale`](/docs/reference/settings/display/scale).
+- It uses room the score already reserves for clefs, bar numbers and notes reaching out of the staff, including free space below effects that notes elsewhere in the system pushed up. When it needs more, for example when the lowest staff is tablature with nothing below it, the first system grows by that amount and the bottom [page padding](/docs/reference/settings/display/padding) shrinks by the same amount. The score keeps its height unless the padding is smaller than the added height.
+- Songs with up to 10 bars render without it, unless more than 2 tracks are shown. Exercises, lesson snippets and previews stay clean.
+- It looks the same on web, .NET, the JVM and Android, on screen, in print and in rendered images.
+
+### Position and label {#position-and-label}
+
+Three settings change where the attribution sits and what it says. None of them can hide, shrink or recolor it.
+
+- [`display.attributionPosition`](/docs/reference/settings/display/attributionposition): `FirstSystemEnd` (default) or `FirstBar`, below or above the clef, key and time signature of the first bar. The horizontal layout has no end of the first system and uses the first bar.
+- [`display.attributionSide`](/docs/reference/settings/display/attributionside): `Automatic` (default), `Above` or `Below`. `Automatic` keeps the position's own side, above at the system end and below at the first bar, while the attribution adds at most one staff space of height there; otherwise it takes the other side when that side has room without adding height. It never goes below a system with several staves when another system follows, where it would sit in the middle of the music.
+- [`display.attributionLabel`](/docs/reference/settings/display/attributionlabel): a text in front of the logo, for example `rendered by` or `powered by`. It uses the [bar number font](/docs/reference/types/renderingresources/#elementfonts) and the staff line color; a larger font enlarges the logo with it. End the label with a line break to put the logo on its own line below it. Other line breaks become spaces, and control and text-direction characters are removed. Up to 40 characters are shown; a longer label ends with "…".
+
+At the first bar, below the system:
+
+<AlphaTab tex={true} player={false} settings={{ display: { attributionPosition: 'firstBar', attributionSide: 'below' } }}>{`
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4 |
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
+`}</AlphaTab>
+
+With a label, for example for videos made from a horizontal score:
+
+<AlphaTab tex={true} player={false} settings={{ display: { layoutMode: 'horizontal', attributionSide: 'below', attributionLabel: 'rendered by' } }}>{`
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4 |
+:8 C4 D4 E4 F4 G4 A4 B4 C5 | C5 B4 A4 G4 F4 E4 D4 C4 | :4 E4 G4 C5 E5 | :2 (C4 E4 G4) (C5 E5 G5) |
+:8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
+`}</AlphaTab>
+
+### Small scores {#small-scores}
 
 A song with 4 bars renders without it:
 
@@ -78,11 +107,11 @@ The default does not fit every app, and we are open to alternatives. Many projec
 
 A credit qualifies when it is:
 
-- **visible where people use alphaTab:** next to the score, in the player controls, in the status bar, or on the screen that shows the music
-- **there while people use it:** not only on a one-time onboarding screen
-- **recognizable:** the alphaTab name or logo, readable at its size
-- **linked:** to [alphatab.net](https://www.alphatab.net), where your platform allows links
-- **proportional:** the more central alphaTab is to your app, the more prominent the credit
+- visible where people use alphaTab: next to the score, in the player controls, in the status bar, or on the screen that shows the music
+- there while people use it: not only on a one-time onboarding screen
+- recognizable: the alphaTab name or logo, readable at its size
+- linked: to [alphatab.net](https://www.alphatab.net), where your platform allows links
+- proportional: the more central alphaTab is to your app, the more prominent the credit
 
 An entry in an about dialog, a credits screen or a license list does not qualify on its own. Nobody opens those, and the credit would not reach anyone.
 
@@ -94,7 +123,7 @@ Credits we have agreed on with projects include:
 
 The [showcase](/showcase) lists projects built with alphaTab and how they present it.
 
-Each agreement is made for one project. Permission you received earlier stays valid. If the placement introduced in 1.9 does not work with your arrangement, get in touch and we find a solution together.
+Each agreement is made for one project. Permission you received earlier stays valid. If the built-in placement does not work with your arrangement and the [position settings](#position-and-label) do not help, get in touch and we find a solution together.
 
 ### Request an alternative {#request}
 
@@ -228,7 +257,7 @@ Yes. The same rules apply to commercial, non-commercial and open-source projects
 
 ### I already have permission for a different credit. Does it still count?
 
-Yes. If the placement introduced in 1.9 conflicts with your arrangement, [get in touch](#request).
+Yes. If the built-in placement conflicts with your arrangement, try the [position settings](#position-and-label) or [get in touch](#request).
 
 ### My app renders many short snippets
 
