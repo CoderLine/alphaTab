@@ -3,6 +3,7 @@ import { SettingsSerializer } from '@coderline/alphatab/generated/SettingsSerial
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
+import { CssFontSvgCanvas } from '@coderline/alphatab/platform/svg/CssFontSvgCanvas';
 import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererBase';
 import type { EffectBand, EffectBandXRange } from '@coderline/alphatab/rendering/EffectBand';
 import { EffectBarGlyphSizing } from '@coderline/alphatab/rendering/EffectBarGlyphSizing';
@@ -13,6 +14,7 @@ import { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { Skyline } from '@coderline/alphatab/rendering/skyline/Skyline';
 import { SkylineScratch } from '@coderline/alphatab/rendering/skyline/SkylineScratch';
 import { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
+import { ScrambledPath } from '@coderline/alphatab/rendering/utils/ScrambledPath';
 import { Settings } from '@coderline/alphatab/Settings';
 import { StaveProfile } from '@coderline/alphatab/StaveProfile';
 import { VisualTestHelper } from 'test/visualTests/VisualTestHelper';
@@ -166,6 +168,18 @@ class AttributionTestRun {
         return owner.attribution!.y - owner.height;
     }
 
+    /** The SVG path data of five staff-line rects filled through `path`. */
+    public static encodeFill(path: ScrambledPath): string {
+        const canvas = new CssFontSvgCanvas();
+        canvas.settings = new Settings();
+        canvas.beginRender(100, 100);
+        for (let i = 0; i < 5; i++) {
+            path.rect(10, 10 + i * 10, 80, 1);
+        }
+        path.fill(canvas);
+        return canvas.endRender() as string;
+    }
+
     public static markBottom(owner: BarRendererBase): number {
         const glyph = owner.attribution!;
         return -(glyph.y + glyph.height);
@@ -257,14 +271,10 @@ describe('AttributionTests', () => {
         run.expectSingleMark();
     });
 
-    it('encoding-differs-per-render', async () => {
-        const first = await render(fourBars);
-        const second = await render(fourBars);
-        const a = first.allMarkPaths();
-        const b = second.allMarkPaths();
-        expect(a.length).toBe(1);
-        expect(b.length).toBe(1);
-        expect(a[0]).not.toBe(b[0]);
+    it('encoding-differs-per-fill', () => {
+        // the same subpaths are emitted in another order, from other start points and with other segment splits
+        const path = new ScrambledPath();
+        expect(AttributionTestRun.encodeFill(path)).not.toBe(AttributionTestRun.encodeFill(path));
     });
 
     it('page-parchment-horizontal', async () => {

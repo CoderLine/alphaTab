@@ -4,6 +4,7 @@ import type { Font } from '@coderline/alphatab/model/Font';
 import type { MeasuredText } from '@coderline/alphatab/platform/ICanvas';
 import type { ITextMeasurer } from '@coderline/alphatab/platform/ITextMeasurer';
 import { FontSizes } from '@coderline/alphatab/platform/svg/FontSizes';
+import { ScrambledPath } from '@coderline/alphatab/rendering/utils/ScrambledPath';
 import { TestPlatform } from 'test/TestPlatform';
 import { beforeEach, expect } from 'vitest';
 import {
@@ -54,6 +55,18 @@ class FallbackTextMeasurer implements ITextMeasurer {
 }
 
 Environment.textMeasurer = new FallbackTextMeasurer();
+
+/**
+ * Draws the scrambling of every staff line path from a Park-Miller generator started at the same seed for each
+ * path, so a score renders the same pixels in every run and in any test order. Released builds keep random numbers.
+ */
+const scrambleSeeds = new WeakMap<ScrambledPath, number>();
+(ScrambledPath.prototype as unknown as { _random(): number })._random = function (this: ScrambledPath): number {
+    const modulus = 2147483647;
+    const next = ((scrambleSeeds.get(this) ?? 1) * 48271) % modulus;
+    scrambleSeeds.set(this, next);
+    return (next - 1) / (modulus - 1);
+};
 
 beforeEach(() => {
     const fullName = expect.getState().currentTestName ?? '';
