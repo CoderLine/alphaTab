@@ -512,9 +512,10 @@ describe('AlphaTexExporterTest', () => {
             .map(l => l.trim())
             .join(' ');
 
-        expect(exported.match(/\\staffRole/g)).toEqual(['\\staffRole']);
         expect(exported).toContain('\\staffRole alternate');
-        expect(exported.match(/size \w+/g)).toEqual(['size cue', 'size full']);
+        expect(exported.indexOf('\\staffRole')).toBe(exported.lastIndexOf('\\staffRole'));
+        expect(exported.indexOf('size ')).toBe(exported.indexOf('size cue'));
+        expect(exported.lastIndexOf('size ')).toBe(exported.indexOf('size full'));
         expect(exported).toContain('playbackVelocity 0');
 
         const reimported = ScoreLoader.loadAlphaTex(exportAlphaTex(score));

@@ -2300,7 +2300,8 @@ describe('MusicXmlImporterTests', () => {
   </part>
 </score-partwise>`;
             const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
-            const [notation, tab] = score.tracks[0].staves;
+            const notation = score.tracks[0].staves[0];
+            const tab = score.tracks[0].staves[1];
 
             expect(notation.showStandardNotation).toBe(true);
             expect(notation.showTablature).toBe(false);
@@ -2410,10 +2411,8 @@ describe('MusicXmlImporterTests', () => {
                 '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef>'
             );
             const bars = score.tracks[0].staves.map(s => s.bars[0]);
-            expect(bars.map(b => [b.clef, b.keySignature])).toEqual([
-                [Clef.G2, KeySignature.C],
-                [Clef.F4, KeySignature.Eb]
-            ]);
+            expect(bars.map(b => b.clef)).toEqual([Clef.G2, Clef.F4]);
+            expect(bars.map(b => b.keySignature)).toEqual([KeySignature.C, KeySignature.Eb]);
         });
 
         it('clef-octave-change', () => {
@@ -2430,7 +2429,8 @@ describe('MusicXmlImporterTests', () => {
 
         it('cue-tab-staff', async () => {
             const score = await MusicXmlImporterTestHelper.testReferenceFile('test-data/musicxml4/cue-tab-staff.xml');
-            const [notation, tab] = score.tracks[0].staves;
+            const notation = score.tracks[0].staves[0];
+            const tab = score.tracks[0].staves[1];
             expect(notation.showTablature).toBe(false);
             expect(tab.showTablature).toBe(true);
             expect(tab.showStandardNotation).toBe(false);

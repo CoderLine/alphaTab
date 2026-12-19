@@ -547,10 +547,8 @@ describe('MusicXmlImporterTestSuiteTests', () => {
             'test-data/musicxml-testsuite/43c-MultiStaff-DifferentKeysAfterBackup.xml'
         );
         const bars = score.tracks[0].staves.map(s => s.bars[0]);
-        expect(bars.map(b => [b.clef, b.keySignature])).toEqual([
-            [Clef.G2, KeySignature.C],
-            [Clef.F4, KeySignature.D]
-        ]);
+        expect(bars.map(b => b.clef)).toEqual([Clef.G2, Clef.F4]);
+        expect(bars.map(b => b.keySignature)).toEqual([KeySignature.C, KeySignature.D]);
     });
 
     it('43d-MultiStaff-StaffChange', async () => {

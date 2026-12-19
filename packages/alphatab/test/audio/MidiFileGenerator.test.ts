@@ -323,7 +323,7 @@ describe('MidiFileGeneratorTest', () => {
             events.filter(e => e instanceof FlatNoteEvent).map(e => e as FlatNoteEvent);
         const restTicks = (events: FlatMidiEvent[]) => events.filter(e => e instanceof FlatRestEvent).map(e => e.tick);
         const keys = (events: FlatMidiEvent[]) => noteEvents(events).map(e => e.key);
-        const bends = (events: FlatMidiEvent[]) => events.filter(e => e instanceof FlatBendEvent);
+        const bends = (events: FlatMidiEvent[]): FlatMidiEvent[] => events.filter(e => e instanceof FlatBendEvent);
 
         it('generates no note and keeps the beat in the tick lookup', () => {
             const score = parseTex(':4 0.6 1.6{playbackVelocity 0} 2.6 3.6');
