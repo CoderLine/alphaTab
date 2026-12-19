@@ -38,6 +38,7 @@ import { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 import type { PositionChangedEventArgs } from '@coderline/alphatab/synth/PositionChangedEventArgs';
 import { SynthPlayerFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 import {
+    FlatBendEvent,
     FlatControlChangeEvent,
     type FlatMidiEvent,
     FlatMidiEventGenerator,
@@ -309,6 +310,126 @@ describe('MidiFileGeneratorTest', () => {
             127,
             1
         ]);
+    });
+
+    describe('silent-notes', () => {
+        const generate = (tex: string) => {
+            const handler = new FlatMidiEventGenerator();
+            new MidiFileGenerator(parseTex(tex), null, handler).generate();
+            return handler.midiEvents;
+        };
+        const describeEvents = (events: FlatMidiEvent[]) => events.map(e => e.toString());
+        const noteEvents = (events: FlatMidiEvent[]) =>
+            events.filter(e => e instanceof FlatNoteEvent).map(e => e as FlatNoteEvent);
+        const restTicks = (events: FlatMidiEvent[]) => events.filter(e => e instanceof FlatRestEvent).map(e => e.tick);
+        const keys = (events: FlatMidiEvent[]) => noteEvents(events).map(e => e.key);
+        const bends = (events: FlatMidiEvent[]) => events.filter(e => e instanceof FlatBendEvent);
+
+        it('generates no note and keeps the beat in the tick lookup', () => {
+            const score = parseTex(':4 0.6 1.6{playbackVelocity 0} 2.6 3.6');
+            const handler = new FlatMidiEventGenerator();
+            const generator = new MidiFileGenerator(score, null, handler);
+            generator.generate();
+            expect(keys(handler.midiEvents)).toEqual([40, 42, 43]);
+            expect(restTicks(handler.midiEvents)).toEqual([MidiUtils.QuarterTime]);
+            const silentBeat = score.tracks[0].staves[0].bars[0].voices[0].beats[1];
+            const lookup = generator.tickLookup.findBeat(new Set<number>([0]), MidiUtils.QuarterTime);
+            expect(lookup).toBeTruthy();
+            expect(lookup!.beat).toBe(silentBeat);
+            expect(lookup!.tickDuration).toBe(MidiUtils.QuarterTime);
+        });
+
+        it('plays a beat without audible notes as a rest', () => {
+            const events = generate(
+                ':4 (0.6{playbackVelocity 0} 0.5{playbackVelocity 0}){v f} 0.6 (0.6{playbackVelocity 0}){tb (0 4)} 0.6'
+            );
+            expect(keys(events)).toEqual([40, 40]);
+            expect(restTicks(events)).toEqual([0, MidiUtils.QuarterTime * 2]);
+            expect(describeEvents(events)).toEqual(describeEvents(generate(':4 r 0.6 r 0.6')));
+        });
+
+        it('plays the audible notes of a chord', () => {
+            const events = generate(':4 (0.6 2.5{playbackVelocity 0} 2.4) r r r');
+            expect(keys(events)).toEqual([40, 52]);
+            expect(restTicks(events)).toEqual([
+                MidiUtils.QuarterTime,
+                MidiUtils.QuarterTime * 2,
+                MidiUtils.QuarterTime * 3
+            ]);
+        });
+
+        it('plays the whammy with the first audible note', () => {
+            const expected = bends(generate(':4 (0.5 0.4){tb (0 4)} r r r'));
+            expect(expected.length).toBeGreaterThan(0);
+            assertEvents(bends(generate(':4 (0.6{playbackVelocity 0} 0.5 0.4){tb (0 4)} r r r')), expected);
+        });
+
+        it('keeps let ring through a silent note on the same string', () => {
+            const firstLength = (tex: string) => noteEvents(generate(tex))[0].length;
+            expect(firstLength(':4 0.6{lr} (0.6{playbackVelocity 0} 0.4) r r')).toBe(MidiUtils.QuarterTime * 2);
+            expect(firstLength(':4 0.6{lr} (0.6 0.4) r r')).toBe(MidiUtils.QuarterTime);
+            // a beat without audible notes ends the let ring like a rest
+            expect(firstLength(':4 0.6{lr} 0.4{playbackVelocity 0} 0.3 r')).toBe(MidiUtils.QuarterTime);
+        });
+
+        it('spreads a brush over the audible notes', () => {
+            const brushTicks = (tex: string) => {
+                const ticks = noteEvents(generate(tex)).map(e => e.tick);
+                ticks.sort((a, b) => a - b);
+                return ticks;
+            };
+            const expected = brushTicks(':4 (0.6 0.5){bd 120} r r r');
+            expect(expected).toEqual([0, 120]);
+            expect(brushTicks(':4 (0.6 0.5 0.4{playbackVelocity 0}){bd 120} r r r')).toEqual(expected);
+        });
+
+        it('extends an audible tie origin through silent tie destinations', () => {
+            const audible = generate(':2 0.6{v} 0.6{t playbackVelocity 0}');
+            expect(describeEvents(audible)).toEqual(describeEvents(generate(':2 0.6{v} 0.6{t}')));
+            expect(noteEvents(audible).map(e => [e.tick, e.length] as number[])).toEqual([
+                [0, MidiUtils.QuarterTime * 4]
+            ]);
+
+            const silent = generate(':2 0.6{playbackVelocity 0 v} 0.6{t}');
+            expect(silent.filter(e => e instanceof FlatNoteEvent || e instanceof FlatNoteBendEvent).length).toBe(0);
+        });
+
+        it('generates no note for a single silent note or beat', () => {
+            const score = parseTex(':4 (0.6{playbackVelocity 0} 0.5{playbackVelocity 0}) 0.6');
+            const beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0];
+
+            const singleNote = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, singleNote).generateSingleNote(beat.notes[0]);
+            expect(
+                singleNote.midiEvents.filter(e => e instanceof FlatNoteEvent || e instanceof FlatNoteBendEvent).length
+            ).toBe(0);
+
+            const singleBeat = new FlatMidiEventGenerator();
+            new MidiFileGenerator(score, null, singleBeat).generateSingleBeat(beat);
+            expect(noteEvents(singleBeat.midiEvents).length).toBe(0);
+            expect(restTicks(singleBeat.midiEvents)).toEqual([0]);
+        });
+
+        it('plays only the regular staff of a track', () => {
+            const events = generate(`
+                \\track "Guitar"
+                    \\staff {score} 3.3.4 5.3 7.3 8.3
+                    \\staff {tabs} \\staffRole alternate 0.1.4 0.1 0.1 0.1
+            `);
+            expect(keys(events)).toEqual([58, 60, 62, 63]);
+        });
+
+        it('plays no notes of a staff with a non-regular role', () => {
+            for (const role of ['alternate', 'cue', 'ossia', 'editorial']) {
+                const events = generate(`
+                    \\track "Guitar"
+                        \\staff {tabs} 3.3.4 r r r
+                        \\staff {tabs} \\staffRole ${role} :4 0.1{v} ().4{ds} 0.1{lr} (0.1 0.2){tb (0 4) bd 120}
+                `);
+                expect(keys(events), role).toEqual([58]);
+                expect(bends(events).length, role).toBe(0);
+            }
+        });
     });
 
     it('releases a tied note before ending the MIDI track', () => {

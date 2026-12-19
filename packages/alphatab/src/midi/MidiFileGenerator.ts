@@ -26,6 +26,7 @@ import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
@@ -242,9 +243,12 @@ export class MidiFileGenerator {
 
     private _earliestBeatAttack(beat: Beat, beatStart: number): number {
         let earliestTick = beatStart;
-        if (beat.notes.some(note => note.playbackStartOffset < 0)) {
+        if (beat.notes.some(note => note.playbackStartOffset < 0 && MidiFileGenerator._isAudible(note))) {
             const brushInfo = this._getBrushInfo(beat);
             for (const note of beat.notes) {
+                if (!MidiFileGenerator._isAudible(note)) {
+                    continue;
+                }
                 const brushOffset = !beat.hasRasgueado ? MidiFileGenerator._noteBrushOffset(note, brushInfo) : 0;
                 earliestTick = Math.min(earliestTick, MidiFileGenerator._noteAttack(note, beatStart + brushOffset));
             }
@@ -260,6 +264,24 @@ export class MidiFileGenerator {
         return note.playbackStartOffset === 0 || MidiFileGenerator._continuesSound(note)
             ? start
             : Math.round(start + note.playbackStartOffset);
+    }
+
+    /**
+     * Whether the note makes a sound. Notes continuing an earlier sound follow the note which started it.
+     */
+    private static _isAudible(note: Note): boolean {
+        if (note.beat.voice.bar.staff.role !== StaffRole.Regular) {
+            return false;
+        }
+        let soundStart: Note = note;
+        while (MidiFileGenerator._continuesSound(soundStart)) {
+            const origin = soundStart.isTieDestination ? soundStart.tieOrigin : soundStart.slideOrigin;
+            if (!origin) {
+                break;
+            }
+            soundStart = origin;
+        }
+        return soundStart.playbackVelocity !== 0;
     }
 
     /**
@@ -871,15 +893,20 @@ export class MidiFileGenerator {
         for (const automation of beat.automations) {
             this._generateNonTempoAutomation(beat, automation, barStartTick);
         }
+        const isAudible =
+            !beat.isRest &&
+            (beat.deadSlapped
+                ? beat.voice.bar.staff.role === StaffRole.Regular
+                : beat.notes.some(n => MidiFileGenerator._isAudible(n)));
         const voiceKey = MidiFileGenerator._voiceKey(beat);
-        if (!beat.isRest && this._fadedVoices.has(voiceKey)) {
+        if (isAudible && this._fadedVoices.has(voiceKey)) {
             this._fadedVoices.delete(voiceKey);
             // a fading beat sets the expression with its own ramp
             if (beat.fade === FadeType.None) {
                 this._addExpression(track, barStartTick + beatStart, MidiFileGenerator._fullExpression);
             }
         }
-        if (beat.isRest) {
+        if (!isAudible) {
             this._handler.addRest(track.index, barStartTick + beatStart, track.playbackInfo.primaryChannel);
         } else if (beat.deadSlapped) {
             this._generateDeadSlap(beat, barStartTick + beatStart);
@@ -896,6 +923,10 @@ export class MidiFileGenerator {
                     rasgueadoInfo
                 );
             }
+        }
+
+        if (!isAudible) {
+            return;
         }
 
         if (beat.fade !== FadeType.None) {
@@ -1095,6 +1126,9 @@ export class MidiFileGenerator {
         brushInfo: Int32Array,
         rasgueadoInfo: RasgueadoInfo | null
     ): void {
+        if (!MidiFileGenerator._isAudible(note)) {
+            return;
+        }
         const track: Track = note.beat.voice.bar.staff.track;
         const staff: Staff = note.beat.voice.bar.staff;
         let noteKey: number = note.calculateRealValue(this.applyTranspositionPitches, true);
@@ -1171,7 +1205,7 @@ export class MidiFileGenerator {
         // All String Bending/Variation effects
         if (note.hasBend) {
             this._generateBend(note, noteStart, noteDuration, noteKey, channel, tempoOnBeatStart);
-        } else if (note.beat.hasWhammyBar && note.index === 0) {
+        } else if (note.beat.hasWhammyBar && note.beat.notes.find(n => MidiFileGenerator._isAudible(n)) === note) {
             this._generateWhammy(note.beat, noteStart, noteDuration, channel, tempoOnBeatStart);
         } else if (note.slideInType !== SlideInType.None || note.slideOutType !== SlideOutType.None) {
             this._generateSlide(note, noteStart, noteDuration, noteKey, channel, tempoOnBeatStart);
@@ -1373,17 +1407,18 @@ export class MidiFileGenerator {
 
         if (note.isLetRing && this._settings.notation.notationMode === NotationMode.GuitarPro) {
             // LetRing ends when:
-            // - rest
+            // - rest (or a beat without audible notes)
+            // - an audible note on the same string
             let lastLetRingBeat: Beat = note.beat;
             let letRingEnd: number = 0;
             const maxDuration: number = note.beat.voice.bar.masterBar.calculateDuration();
             while (lastLetRingBeat.nextBeat) {
                 const next: Beat = lastLetRingBeat.nextBeat;
-                if (next.isRest) {
+                if (next.isRest || (!next.deadSlapped && !next.notes.some(n => MidiFileGenerator._isAudible(n)))) {
                     break;
                 }
-                // note on the same string
-                if (note.isStringed && next.hasNoteOnString(note.string)) {
+                const noteOnString = note.isStringed ? next.getNoteOnString(note.string) : null;
+                if (noteOnString && MidiFileGenerator._isAudible(noteOnString)) {
                     break;
                 }
                 lastLetRingBeat = lastLetRingBeat.nextBeat;
@@ -2396,7 +2431,7 @@ export class MidiFileGenerator {
         let stringUsed: number = 0;
         let stringCount: number = 0;
         for (const n of beat.notes) {
-            if (n.isTieDestination) {
+            if (n.isTieDestination || !MidiFileGenerator._isAudible(n)) {
                 continue;
             }
             stringUsed |= 0x01 << (n.string - 1);
@@ -2439,7 +2474,7 @@ export class MidiFileGenerator {
             let stringUsed: number = 0;
             let stringCount: number = 0;
             for (const n of beat.notes) {
-                if (n.isTieDestination) {
+                if (n.isTieDestination || !MidiFileGenerator._isAudible(n)) {
                     continue;
                 }
                 stringUsed |= 0x01 << (n.string - 1);
