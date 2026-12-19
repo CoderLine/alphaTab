@@ -48,20 +48,20 @@ A song with 12 bars shows the attribution at the end of the first system:
 :8 G5 F5 E5 D5 C5 B4 A4 G4 | :1 C4
 `}</AlphaTab>
 
-- **Placement:** at the end of the first system, aligned with the end of its last bar: above the top staff when there is room, otherwise below the lowest staff. The horizontal layout has no end of the first system and places it below the first bar, so it is in the first frame of a video made from the score.
-- **Logo:** the [official alphaTab logo](#official-logo) in a semibold cut, so its strokes stay legible at the small size, drawn in one color.
-- **Style:** drawn in the [staff line color](/docs/reference/types/renderingresources/#stafflinecolor), so it follows your theme and dark mode. It scales with [`display.scale`](/docs/reference/settings/display/scale).
-- **Space:** it uses room the score already reserves: around the clef and next to notes reaching out of the staff. When it needs more, for example when the lowest staff is tablature with nothing below it, the first system grows by that amount and the bottom [page padding](/docs/reference/settings/display/padding) shrinks by the same amount, so the score keeps its height.
-- **Small scores:** songs with up to 10 bars render without it, unless more than 2 tracks are shown. Exercises, lesson snippets and previews stay clean.
-- **Everywhere:** the same on web, .NET, the JVM and Android, on screen, in print and in rendered images.
+- It sits at the end of the first system, aligned with the end of its last bar: above the top staff when there is room, otherwise below the lowest staff. The horizontal layout has no end of the first system and places it at the first bar, below the lowest staff unless only the space above has room, so it is in the first frame of a video made from the score.
+- It is the [official alphaTab logo](#official-logo) in a semibold cut, so its strokes stay legible at the small size, drawn in one color.
+- It is drawn in the [staff line color](/docs/reference/types/renderingresources/#stafflinecolor), so it follows your theme and dark mode. It scales with [`display.scale`](/docs/reference/settings/display/scale).
+- It uses room the score already reserves for clefs, bar numbers and notes reaching out of the staff, including free space below effects that notes elsewhere in the system pushed up. When it needs more, for example when the lowest staff is tablature with nothing below it, the first system grows by that amount and the bottom [page padding](/docs/reference/settings/display/padding) shrinks by the same amount. The score keeps its height unless the padding is smaller than the added height.
+- Songs with up to 10 bars render without it, unless more than 2 tracks are shown. Exercises, lesson snippets and previews stay clean.
+- It looks the same on web, .NET, the JVM and Android, on screen, in print and in rendered images.
 
 ### Position and label {#position-and-label}
 
 Three settings change where the attribution sits and what it says. None of them can hide, shrink or recolor it.
 
 - [`display.attributionPosition`](/docs/reference/settings/display/attributionposition): `FirstSystemEnd` (default) or `FirstBar`, below or above the clef, key and time signature of the first bar. The horizontal layout has no end of the first system and uses the first bar.
-- [`display.attributionSide`](/docs/reference/settings/display/attributionside): `Automatic` (default), `Above` or `Below`. `Automatic` picks the side that has room without adding height: above at the system end and below at the first bar, otherwise the other side.
-- [`display.attributionLabel`](/docs/reference/settings/display/attributionlabel): a text in front of the logo, for example `rendered by` or `powered by`. It uses the [bar number font](/docs/reference/types/renderingresources/#elementfonts); a larger font enlarges the logo with it. End the label with a line break to put the logo on its own line below it. Up to 40 characters are shown.
+- [`display.attributionSide`](/docs/reference/settings/display/attributionside): `Automatic` (default), `Above` or `Below`. `Automatic` picks the side that has room without adding height: above at the system end and below at the first bar, otherwise the other side, and below when neither has room.
+- [`display.attributionLabel`](/docs/reference/settings/display/attributionlabel): a text in front of the logo, for example `rendered by` or `powered by`. It uses the [bar number font](/docs/reference/types/renderingresources/#elementfonts) and the staff line color; a larger font enlarges the logo with it. End the label with a line break to put the logo on its own line below it. Other line breaks become spaces, and control and text-direction characters are removed. Up to 40 characters are shown; a longer label ends with "…".
 
 At the first bar, below the system:
 
@@ -107,11 +107,11 @@ The default does not fit every app, and we are open to alternatives. Many projec
 
 A credit qualifies when it is:
 
-- **visible where people use alphaTab:** next to the score, in the player controls, in the status bar, or on the screen that shows the music
-- **there while people use it:** not only on a one-time onboarding screen
-- **recognizable:** the alphaTab name or logo, readable at its size
-- **linked:** to [alphatab.net](https://www.alphatab.net), where your platform allows links
-- **proportional:** the more central alphaTab is to your app, the more prominent the credit
+- visible where people use alphaTab: next to the score, in the player controls, in the status bar, or on the screen that shows the music
+- there while people use it: not only on a one-time onboarding screen
+- recognizable: the alphaTab name or logo, readable at its size
+- linked: to [alphatab.net](https://www.alphatab.net), where your platform allows links
+- proportional: the more central alphaTab is to your app, the more prominent the credit
 
 An entry in an about dialog, a credits screen or a license list does not qualify on its own. Nobody opens those, and the credit would not reach anyone.
 
