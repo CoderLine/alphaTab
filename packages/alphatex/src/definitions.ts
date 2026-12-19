@@ -80,6 +80,7 @@ import { fo } from '@coderline/alphatab-alphatex//properties/beat/fo';
 import { glpf } from '@coderline/alphatab-alphatex//properties/beat/glpf';
 import { glpt } from '@coderline/alphatab-alphatex//properties/beat/glpt';
 import { gr } from '@coderline/alphatab-alphatex//properties/beat/gr';
+import { size } from '@coderline/alphatab-alphatex/properties/beat/size';
 import { instrument } from '@coderline/alphatab-alphatex//properties/beat/instrument';
 import { legatoOrigin } from '@coderline/alphatab-alphatex//properties/beat/legatoOrigin';
 import { beatLyrics } from '@coderline/alphatab-alphatex//properties/beat/lyrics';
@@ -171,6 +172,7 @@ import { restDisplayPitch } from '@coderline/alphatab-alphatex/properties/beat/r
 import { barNumber } from '@coderline/alphatab-alphatex/metadata/bar/barNumber';
 import { defaultStaffDisplay } from '@coderline/alphatab-alphatex/metadata/score/defaultStaffDisplay';
 import { staffDisplay } from '@coderline/alphatab-alphatex/metadata/staff/staffDisplay';
+import { staffRole } from '@coderline/alphatab-alphatex/metadata/staff/staffRole';
 import { barDisplay } from '@coderline/alphatab-alphatex/metadata/bar/barDisplay';
 
 export const structuralMetaData = metadata(track, staff, voice);
@@ -221,7 +223,8 @@ export const staffMetaData = metadata(
     displayTranspose,
     transpose,
     instrumentMeta,
-    staffDisplay
+    staffDisplay,
+    staffRole
 );
 
 export const barMetaData = metadata(
@@ -303,6 +306,7 @@ export const beatProperties = properties(
     ad,
     ch,
     gr,
+    size,
     dy,
     beatTempo,
     volume,

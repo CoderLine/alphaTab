@@ -68,6 +68,7 @@ import { Fermata } from '@coderline/alphatab/model/Fermata';
 import { Fingers } from '@coderline/alphatab/model/Fingers';
 import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { KeySignatureType } from '@coderline/alphatab/model/KeySignatureType';
 import { Lyrics } from '@coderline/alphatab/model/Lyrics';
@@ -93,6 +94,7 @@ import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { Staff } from '@coderline/alphatab/model/Staff';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import {
     NumberedNoteMode,
     type NumberedStaffConfig,
@@ -575,6 +577,18 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 return ApplyNodeResult.Applied;
             case 'transpose':
                 staff.transpositionPitch = (metaData.arguments!.arguments[0] as AlphaTexNumberLiteral).value * -1;
+                return ApplyNodeResult.Applied;
+            case 'staffrole':
+                const staffRole = AlphaTex1LanguageHandler._parseEnumValue(
+                    importer,
+                    metaData.arguments!,
+                    'staff role',
+                    AlphaTex1EnumMappings.staffRole
+                );
+                if (staffRole === undefined) {
+                    return ApplyNodeResult.NotAppliedSemanticError;
+                }
+                staff.role = staffRole!;
                 return ApplyNodeResult.Applied;
             default:
                 return ApplyNodeResult.NotAppliedUnrecognizedMarker;
@@ -2085,6 +2099,18 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     beat.graceType = GraceType.BeforeBeat;
                 }
                 return ApplyNodeResult.Applied;
+            case 'size':
+                const beatSize = AlphaTex1LanguageHandler._parseEnumValue(
+                    importer,
+                    p.arguments!,
+                    'beat size',
+                    AlphaTex1EnumMappings.beatSize
+                );
+                if (beatSize === undefined) {
+                    return ApplyNodeResult.NotAppliedSemanticError;
+                }
+                beat.size = beatSize!;
+                return ApplyNodeResult.Applied;
             case 'dy':
                 const dyn = AlphaTex1LanguageHandler._parseEnumValue(
                     importer,
@@ -2442,7 +2468,7 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                 const value = argument.value;
                 if (
                     !Number.isFinite(value) ||
-                    (tag === 'playbackvelocity' && (value < 1 || value > 127 || value !== Math.floor(value))) ||
+                    (tag === 'playbackvelocity' && (value < 0 || value > 127 || value !== Math.floor(value))) ||
                     (tag === 'durationpercent' && value <= 0)
                 ) {
                     importer.addSemanticDiagnostic({
@@ -3426,6 +3452,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
             nodes.push(Atnf.numberMeta('displaytranspose', -staff.displayTranspositionPitch));
         }
 
+        if (staff.role !== StaffRole.Regular) {
+            nodes.push(Atnf.identMeta('staffRole', AlphaTex1EnumMappings.staffRoleReversed.get(staff.role)!));
+        }
+
         if (staff.chords != null) {
             for (const [_, chord] of staff.chords!) {
                 nodes.push(AlphaTex1LanguageHandler._buildChordNode(chord));
@@ -4119,6 +4149,10 @@ export class AlphaTex1LanguageHandler implements IAlphaTexLanguageImportHandler 
                     ? undefined
                     : Atnf.identValue(AlphaTex1EnumMappings.graceTypeReversed.get(beat.graceType)!)
             );
+        }
+
+        if (beat.size !== BeatSize.Auto) {
+            Atnf.prop(properties, 'size', Atnf.identValue(AlphaTex1EnumMappings.beatSizeReversed.get(beat.size)!));
         }
 
         if (beat.isTremolo) {

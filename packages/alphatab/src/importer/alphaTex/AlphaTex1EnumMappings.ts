@@ -7,6 +7,7 @@ import type {
 } from '@coderline/alphatab/importer/alphaTex/AlphaTexShared';
 import type { BarLineStyle } from '@coderline/alphatab/model/Bar';
 import type { BarreShape } from '@coderline/alphatab/model/BarreShape';
+import type { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import type { BendStyle } from '@coderline/alphatab/model/BendStyle';
 import type { BendType } from '@coderline/alphatab/model/BendType';
 import type { Clef } from '@coderline/alphatab/model/Clef';
@@ -31,6 +32,7 @@ import type {
     TuningDisplayMode
 } from '@coderline/alphatab/model/RenderStylesheet';
 import type { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import type { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import type { TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
 import type { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import type { WhammyType } from '@coderline/alphatab/model/WhammyType';
@@ -73,6 +75,19 @@ export class AlphaTex1EnumMappings {
         ['b', 3]
     ]);
     public static readonly graceTypeReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.graceType);
+    public static readonly beatSize = new Map<string, BeatSize>([
+        ['full', 1],
+        ['cue', 2]
+    ]);
+    public static readonly beatSizeReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.beatSize);
+    public static readonly staffRole = new Map<string, StaffRole>([
+        ['regular', 0],
+        ['alternate', 1],
+        ['cue', 2],
+        ['ossia', 3],
+        ['editorial', 4]
+    ]);
+    public static readonly staffRoleReversed = AlphaTex1EnumMappings._reverse(AlphaTex1EnumMappings.staffRole);
     public static readonly fermataType = new Map<string, FermataType>([
         ['short', 0],
         ['medium', 1],

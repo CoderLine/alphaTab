@@ -7,6 +7,8 @@ export const alphaTexMappedEnumLookup = {
     WhammyType: alphaTab.model.WhammyType,
     BendStyle: alphaTab.model.BendStyle,
     GraceType: alphaTab.model.GraceType,
+    BeatSize: alphaTab.model.BeatSize,
+    StaffRole: alphaTab.model.StaffRole,
     FermataType: alphaTab.model.FermataType,
     AlphaTexAccidentalMode: alphaTab.importer.alphaTex.AlphaTexAccidentalMode,
     AlphaTexVoiceMode: alphaTab.importer.alphaTex.AlphaTexVoiceMode,
@@ -107,6 +109,24 @@ export const alphaTexMappedEnumMapping: {
                 "A bend grace note, a mechanism used in alphaTab for the 'songbook style' bends notes. You will likely not apply this type manually.",
             aliases: ['b']
         }
+    },
+    BeatSize: {
+        Auto: null,
+        Full: { snippet: 'full', shortDescription: 'Full size, also for grace beats' },
+        Cue: { snippet: 'cue', shortDescription: 'Cue size, also for non-grace beats' }
+    },
+    StaffRole: {
+        Regular: { snippet: 'regular', shortDescription: 'A normal staff which is played' },
+        Alternate: {
+            snippet: 'alternate',
+            shortDescription: 'The music of the staff before, displayed differently, not played'
+        },
+        Cue: { snippet: 'cue', shortDescription: 'Music from another part, not played' },
+        Ossia: {
+            snippet: 'ossia',
+            shortDescription: 'Music which can be played instead of the regular staff, not played'
+        },
+        Editorial: { snippet: 'editorial', shortDescription: 'Alternatives from an editor, not played' }
     },
     FermataType: {
         Short: { snippet: 'short', shortDescription: '' },

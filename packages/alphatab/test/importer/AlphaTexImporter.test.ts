@@ -8,6 +8,7 @@ import { UnsupportedFormatError } from '@coderline/alphatab/importer/Unsupported
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
 import { BarreShape } from '@coderline/alphatab/model/BarreShape';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BendStyle } from '@coderline/alphatab/model/BendStyle';
 import { BendType } from '@coderline/alphatab/model/BendType';
@@ -49,6 +50,7 @@ import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
@@ -119,9 +121,17 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('parses and exports silent notes', () => {
+        const score = parseTex(':4 0.6{playbackVelocity 0} 0.6');
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats[0].notes[0].playbackVelocity).toBe(0);
+        expect(beats[1].notes[0].playbackVelocity).toBe(null);
+        testExportRoundtrip(score);
+    });
+
     it('reports invalid playback velocity and duration values', () => {
         const examples: string[] = [
-            '0.6{playbackVelocity 0}',
+            '0.6{playbackVelocity -1}',
             '0.6{playbackVelocity 128}',
             '0.6{durationPercent 0}',
             '0.6{durationPercent -1}'
@@ -381,6 +391,58 @@ describe('AlphaTexImporterTest', () => {
         expect(new RegExp(regexTemplate.replace('{0}', harmonicToString(HarmonicType.Tap))).exec(svg)).toBeTruthy();
         expect(new RegExp(regexTemplate.replace('{0}', harmonicToString(HarmonicType.Pinch))).exec(svg)).toBeTruthy();
         expect(new RegExp(regexTemplate.replace('{0}', harmonicToString(HarmonicType.Semi))).exec(svg)).toBeTruthy();
+    });
+
+    it('beat-size', () => {
+        const score = parseTex(':8 C4 C4{size cue} r{size cue} C4{size full} C4{gr size full} C4{gr} C4');
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats.map(b => b.size)).toEqual([
+            BeatSize.Auto,
+            BeatSize.Cue,
+            BeatSize.Cue,
+            BeatSize.Full,
+            BeatSize.Full,
+            BeatSize.Auto,
+            BeatSize.Auto
+        ]);
+        expect(beats[2].isRest).toBe(true);
+        expect(beats[4].graceType).toBe(GraceType.BeforeBeat);
+        testExportRoundtrip(score);
+    });
+
+    it('beat-size-invalid', () => {
+        const importer = new AlphaTexImporter();
+        importer.initFromString('C4{size small}', new Settings());
+        expect(() => importer.readScore()).toThrow();
+        expect(importer.parserDiagnostics.errors[0].code).toBe(AlphaTexDiagnosticCode.AT219);
+    });
+
+    it('staff-role', () => {
+        const score = parseTex(`
+            \\track "Guitar"
+                \\staff {score} 3.3.4 5.3 7.3 8.3
+                \\staff {tabs} \\staffRole alternate 3.3.4 5.3 7.3 8.3
+            \\track "Cue"
+                \\staff \\staffRole cue C4.4 D4 E4 F4
+                \\staff \\staffRole ossia C4.4 D4 E4 F4
+                \\staff \\staffRole editorial C4.4 D4 E4 F4
+                \\staff \\staffRole regular C4.4 D4 E4 F4
+        `);
+        expect(score.tracks[0].staves.map(s => s.role)).toEqual([StaffRole.Regular, StaffRole.Alternate]);
+        expect(score.tracks[1].staves.map(s => s.role)).toEqual([
+            StaffRole.Cue,
+            StaffRole.Ossia,
+            StaffRole.Editorial,
+            StaffRole.Regular
+        ]);
+        testExportRoundtrip(score);
+    });
+
+    it('staff-role-invalid', () => {
+        const importer = new AlphaTexImporter();
+        importer.initFromString('\\staffRole linked C4', new Settings());
+        expect(() => importer.readScore()).toThrow();
+        expect(importer.parserDiagnostics.errors[0].code).toBe(AlphaTexDiagnosticCode.AT219);
     });
 
     it('grace-issue79', () => {

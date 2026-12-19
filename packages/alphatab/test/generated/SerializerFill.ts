@@ -95,6 +95,7 @@ import { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
 import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEffect';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
@@ -167,6 +168,7 @@ import { SectionSerializer } from '@coderline/alphatab/generated/model/SectionSe
 import { Staff } from '@coderline/alphatab/model/Staff';
 import { StaffSerializer } from '@coderline/alphatab/generated/model/StaffSerializer';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import { ScoreStaffConfigSerializer } from '@coderline/alphatab/generated/model/ScoreStaffConfigSerializer';
 import { TabStaffConfigSerializer } from '@coderline/alphatab/generated/model/TabStaffConfigSerializer';
 import { SlashStaffConfigSerializer } from '@coderline/alphatab/generated/model/SlashStaffConfigSerializer';
@@ -1249,6 +1251,7 @@ export class SerializerFill {
         obj.vibrato = SerializerFill.otherEnumValue(VibratoType, obj.vibrato) as VibratoType;
         obj.chordId = 'x ä€𝄞';
         obj.graceType = SerializerFill.otherEnumValue(GraceType, obj.graceType) as GraceType;
+        obj.size = SerializerFill.otherEnumValue(BeatSize, obj.size) as BeatSize;
         obj.pickStroke = SerializerFill.otherEnumValue(PickStroke, obj.pickStroke) as PickStroke;
         {
             const v0 = new TremoloPickingEffect();
@@ -1707,6 +1710,7 @@ export class SerializerFill {
             obj.lyrics = [];
             obj.lyrics.push(v0);
         }
+        obj.role = SerializerFill.otherEnumValue(StaffRole, obj.role) as StaffRole;
     }
     public static fillScoreStaffConfig(obj: ScoreStaffConfig, depth: number = 0): void {
         if (depth > 8) {

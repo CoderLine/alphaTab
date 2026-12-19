@@ -11,6 +11,7 @@ export {
 } from '@coderline/alphatab/model/Bar';
 export { BarreShape } from '@coderline/alphatab/model/BarreShape';
 export { Beat, BeatBeamingMode, BeatSubElement, BeatStyle } from '@coderline/alphatab/model/Beat';
+export { BeatSize } from '@coderline/alphatab/model/BeatSize';
 export { TremoloPickingEffect, TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
 export { BendPoint } from '@coderline/alphatab/model/BendPoint';
 export { BendStyle } from '@coderline/alphatab/model/BendStyle';
@@ -66,6 +67,7 @@ export { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
 export { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 export { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 export { Staff } from '@coderline/alphatab/model/Staff';
+export { StaffRole } from '@coderline/alphatab/model/StaffRole';
 export { Track, TrackSubElement, TrackStyle } from '@coderline/alphatab/model/Track';
 export { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
 export { Tuning } from '@coderline/alphatab/model/Tuning';
