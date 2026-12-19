@@ -44,8 +44,11 @@ export enum AttributionPosition {
  */
 export enum AttributionSide {
     /**
-     * The side that has room without adding height: below for {@link AttributionPosition.FirstBar}, above for
-     * {@link AttributionPosition.FirstSystemEnd}, otherwise the other side. Below if neither has room.
+     * The position's own side, above for {@link AttributionPosition.FirstSystemEnd} and below for
+     * {@link AttributionPosition.FirstBar}, while the attribution adds at most one staff space of height there;
+     * otherwise the other side when it has room without adding height. Below the system is only used where nothing
+     * but the score's end follows the lowest staff, or the system has a single staff, so the attribution never sits
+     * between the staves of two systems.
      */
     Automatic = 0,
 

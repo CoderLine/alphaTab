@@ -773,12 +773,105 @@ describe('AttributionPlacementTests', () => {
         expect(owner.attribution!.y).toBeLessThan(0);
     });
 
-    it('automatic-neither-side-goes-below', async () => {
+    it('automatic-first-bar-neither-side-stays-below', async () => {
         const run = await render(bareTab, (s, _score) => {
             s.display.attributionSide = AttributionSide.Automatic;
             bare(s);
         });
         run.expectSingleMarkBelow();
+    });
+
+    /** The end of the first system with the given side, two bars per system. */
+    function atEnd(s: Settings, side: AttributionSide): void {
+        s.display.attributionPosition = AttributionPosition.FirstSystemEnd;
+        s.display.attributionSide = side;
+        s.display.barsPerRow = 2;
+    }
+
+    it('automatic-end-stays-above-within-tolerance', async () => {
+        // the low notes of bar 1 reserve room below the whole system; above, the mark needs a little more than
+        // the bar number reserves
+        const tex = `:4 A2 A2 A2 A2 | :1 r ${filler}`;
+        const below = await render(tex, (s, _score) => {
+            atEnd(s, AttributionSide.Below);
+        });
+        expect(AttributionTestRun.markTopBelow(below.singleOwner())).toBeGreaterThan(0);
+        expect(below.renderer.layout!.systems[0].attributionHeight).toBe(0);
+
+        const run = await render(tex, (s, _score) => {
+            atEnd(s, AttributionSide.Automatic);
+        });
+        const owner = run.singleOwner();
+        expect(owner.attribution!.y).toBeLessThan(0);
+        const added = run.renderer.layout!.systems[0].attributionHeight;
+        expect(added).toBeGreaterThan(0);
+        expect(added).toBeLessThanOrEqual(owner.smuflMetrics.oneStaffSpace);
+    });
+
+    it('automatic-end-stays-above-when-below-adds-height', async () => {
+        // bare tab reserves nothing on either side: the mark stays on the natural side and adds height there
+        const run = await render(bareTab, (s, _score) => {
+            bare(s);
+            atEnd(s, AttributionSide.Automatic);
+        });
+        const owner = run.singleOwner();
+        expect(owner.attribution!.y).toBeLessThan(0);
+        expect(run.renderer.layout!.systems[0].attributionHeight).toBeGreaterThan(owner.smuflMetrics.oneStaffSpace);
+    });
+
+    it('automatic-end-multi-staff-stays-above', async () => {
+        // high notes at the end of the top staff, free room below the lowest staff: there the mark would sit
+        // between the first and the second system
+        const tex = `
+            \\track "A"
+            :4 C4 D4 E4 F4 | :16 C6 D6 E6 F6 G6 A6 B6 C7 C7 C7 C7 C7 C7 C7 C7 C7 ${filler}
+            \\track "B"
+            :4 A2 A2 A2 A2 | :1 r ${filler}
+        `;
+        const below = await render(tex, (s, _score) => {
+            atEnd(s, AttributionSide.Below);
+        });
+        const belowOwner = below.singleOwner();
+        expect(belowOwner.bar.staff.track.index).toBe(1);
+        expect(AttributionTestRun.markTopBelow(belowOwner)).toBeGreaterThan(0);
+        expect(below.renderer.layout!.systems[0].attributionHeight).toBe(0);
+
+        const run = await render(tex, (s, _score) => {
+            atEnd(s, AttributionSide.Automatic);
+        });
+        const owner = run.singleOwner();
+        expect(owner.staff!.isFirstInSystem).toBe(true);
+        expect(owner.attribution!.y).toBeLessThan(0);
+        expect(run.renderer.layout!.systems[0].attributionHeight).toBeGreaterThan(owner.smuflMetrics.oneStaffSpace);
+    });
+
+    const twoTracks = `
+        \\track "A"
+        :4 C4 D4 E4 F4 | G4 A4 B4 C5 ${filler}
+        \\track "B"
+        :4 C4 D4 E4 F4 | G4 A4 B4 C5 ${filler}
+    `;
+
+    it('automatic-first-bar-multi-staff-above', async () => {
+        // more systems follow: below the lowest staff the mark would sit between two systems
+        const run = await render(twoTracks, (s, _score) => {
+            s.display.attributionSide = AttributionSide.Automatic;
+            s.display.barsPerRow = 2;
+        });
+        expect(run.renderer.layout!.systems.length).toBeGreaterThan(1);
+        const owner = run.singleOwner();
+        expect(owner.index).toBe(0);
+        expect(owner.staff!.isFirstInSystem).toBe(true);
+        expect(owner.attribution!.y).toBeLessThan(0);
+    });
+
+    it('automatic-first-bar-horizontal-multi-staff-below', async () => {
+        // the horizontal layout has a single system: below its lowest staff is the end of the score
+        const run = await render(twoTracks, (s, _score) => {
+            s.display.attributionSide = AttributionSide.Automatic;
+            s.display.layoutMode = LayoutMode.Horizontal;
+        });
+        expect(run.expectSingleMarkBelow().bar.staff.track.index).toBe(1);
     });
 
     it('added-height-taken-from-page-margin', async () => {

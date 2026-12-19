@@ -476,8 +476,8 @@ export class RenderStaff implements IStaffDisplayContext {
      * at the bar chosen by the layout, after the effect placement so that it never displaces notation. Space the
      * staves reserve anyway is used first; the height it adds beyond that is recorded on the system
      * ({@link StaffSystem.attributionHeight}) and taken from the bottom page margin by the layout.
-     * The side is decided once both staves are known: the first visible staff records whether the mark fits above,
-     * the last one whether it fits below.
+     * Height above can only be added while the first visible staff is finalized, so that staff decides whenever the
+     * mark goes above; the last visible staff decides between below and above where above adds no height.
      */
     private _placeAttribution(placement: EffectSystemPlacement): void {
         for (let i = 0; i < this.barRenderers.length; i++) {
@@ -498,6 +498,8 @@ export class RenderStaff implements IStaffDisplayContext {
 
         const side = layout.renderer.settings.display.attributionSide;
         const natural = layout.attributionAtSystemEnd ? AttributionSide.Above : AttributionSide.Below;
+        // the height the natural side may add before the mark changes sides
+        const tolerance = this.barRenderers[index].smuflMetrics.oneStaffSpace;
         if (isFirst) {
             glyph.placed = false;
             glyph.fitsAbove = false;
@@ -506,9 +508,19 @@ export class RenderStaff implements IStaffDisplayContext {
                 const topStart = RenderStaff._attributionStart(glyph, top, layout.attributionAtSystemEnd);
                 const restAbove = this._attributionRestAbove(placement, glyph, top, topStart);
                 const reservedAbove = Math.max(placement.systemSkyline.upSky.maxHeight(), top.staffTopClearance);
+                const addedAbove = RenderStaff._addedHeight(restAbove + glyph.height, reservedAbove);
                 glyph.restAbove = restAbove;
-                glyph.fitsAbove = restAbove + glyph.height <= reservedAbove + 0.01;
-                if (side === AttributionSide.Above || (natural === AttributionSide.Above && glyph.fitsAbove)) {
+                glyph.fitsAbove = addedAbove === 0;
+                // below the last staff of a system with several staves, the mark would sit between two systems
+                let aboveNow: boolean;
+                if (side === AttributionSide.Above) {
+                    aboveNow = true;
+                } else if (natural === AttributionSide.Above) {
+                    aboveNow = addedAbove <= tolerance || !isLast;
+                } else {
+                    aboveNow = !isLast && !this.system.isLast;
+                }
+                if (aboveNow) {
                     this._commitAttributionAbove(placement, glyph, top, topStart, restAbove, true);
                 }
             }
@@ -524,8 +536,12 @@ export class RenderStaff implements IStaffDisplayContext {
         const gap = r.smuflMetrics.oneStaffSpace * 0.5;
         const rest = RenderStaff.restBeside(downSky, xStart, xStart + glyph.width, floor, gap);
         const reserved = Math.max(downSky.maxHeight(), this.bottomOverflow, floor);
-        const fitsBelow = rest + glyph.height <= reserved + 0.01;
-        if (side === AttributionSide.Automatic && natural === AttributionSide.Below && !fitsBelow && glyph.fitsAbove) {
+        const addedBelow = RenderStaff._addedHeight(rest + glyph.height, reserved);
+        // at the system end only a single staff gets here, when above would add more than the tolerance
+        const above =
+            side === AttributionSide.Automatic &&
+            (natural === AttributionSide.Above ? addedBelow > 0 : addedBelow > tolerance && glyph.fitsAbove);
+        if (above) {
             const first = this.system.firstVisibleStaff!;
             const firstRenderer = first.barRenderers[index];
             this._commitAttributionAbove(
@@ -544,6 +560,11 @@ export class RenderStaff implements IStaffDisplayContext {
         glyph.y = r.height + rest;
         downSky.insert(xStart, xStart + glyph.width, outer, 0);
         this.registerOverflowBottom(Math.ceil(outer));
+    }
+
+    /** The whole pixels a mark reaching `outer` adds to a staff side that reserves `reserved`. */
+    private static _addedHeight(outer: number, reserved: number): number {
+        return Math.max(0, Math.ceil(outer - 0.01) - Math.ceil(reserved - 0.01));
     }
 
     private static _attributionStart(glyph: AttributionGlyph, r: BarRendererBase, atEnd: boolean): number {
