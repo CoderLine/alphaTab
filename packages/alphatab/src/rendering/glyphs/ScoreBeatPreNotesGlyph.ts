@@ -1,9 +1,7 @@
-import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import { AccidentalType } from '@coderline/alphatab/model/AccidentalType';
 import { BeatSubElement } from '@coderline/alphatab/model/Beat';
 import { BendType } from '@coderline/alphatab/model/BendType';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
-import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
@@ -122,40 +120,25 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
         }
 
         if (hasSimpleSlideIn) {
-            this.placeSpacing(
-                this.renderer.smuflMetrics.simpleSlideWidth *
-                    (this.container.beat.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1)
-            );
+            this.placeSpacing(this.renderer.smuflMetrics.simpleSlideWidth * this.container.scale);
         }
 
         this._prebends = preBends;
         if (preBends) {
             this.placeEffect(preBends);
-            this.placeSpacing(
-                this.renderer.smuflMetrics.preNoteEffectPadding *
-                    (this.container.beat.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1)
-            );
+            this.placeSpacing(this.renderer.smuflMetrics.preNoteEffectPadding * this.container.scale);
         }
         if (this.container.beat.brushType !== BrushType.None) {
             this.placeEffect(new ScoreBrushGlyph(this.container.beat));
-            this.placeSpacing(
-                this.renderer.smuflMetrics.preNoteEffectPadding *
-                    (this.container.beat.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1)
-            );
+            this.placeSpacing(this.renderer.smuflMetrics.preNoteEffectPadding * this.container.scale);
         }
         if (fingering) {
             if (!this.isEmpty) {
-                this.placeSpacing(
-                    this.renderer.smuflMetrics.preNoteEffectPadding *
-                        (this.container.beat.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1)
-                );
+                this.placeSpacing(this.renderer.smuflMetrics.preNoteEffectPadding * this.container.scale);
             }
 
             this.placeEffect(fingering);
-            this.placeSpacing(
-                this.renderer.smuflMetrics.preNoteEffectPadding *
-                    (this.container.beat.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1)
-            );
+            this.placeSpacing(this.renderer.smuflMetrics.preNoteEffectPadding * this.container.scale);
         }
 
         if (ghost) {
@@ -173,7 +156,7 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
                 this.placeSpacing(
                     ScoreBeatPreNotesGlyph._initialBeatSpacing * this.renderer.smuflMetrics.oneStaffSpace
                 );
-            }  else{
+            } else {
                 accidentals.applyInitialNotePadding = true;
             }
         }
@@ -181,10 +164,7 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
         if (accidentals) {
             this.accidentals = accidentals;
             this.placeNormal(accidentals);
-            this.placeSpacing(
-                this.renderer.smuflMetrics.preNoteEffectPadding *
-                    (this.container.beat.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1)
-            );
+            this.placeSpacing(this.renderer.smuflMetrics.preNoteEffectPadding * this.container.scale);
         }
     }
 
@@ -196,20 +176,19 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
         const sr: ScoreBarRenderer = this.renderer as ScoreBarRenderer;
         let accidental: AccidentalType = sr.accidentalHelper.applyAccidental(n);
         let noteSteps: number = sr.getNoteSteps(n);
-        const isGrace: boolean = this.container.beat.graceType !== GraceType.None;
         const color = ElementStyleHelper.noteColor(sr.resources, NoteSubElement.StandardNotationAccidentals, n);
-        const graceScale = isGrace ? EngravingSettings.GraceScale : 1;
+        const scale = this.container.scale;
         if (accidental !== AccidentalType.None) {
-            const g = new AccidentalGlyph(0, sr.getScoreY(noteSteps), accidental, graceScale);
+            const g = new AccidentalGlyph(0, sr.getScoreY(noteSteps), accidental, scale);
             g.colorOverride = color;
             g.renderer = this.renderer;
             accidentals = this._addAccidental(accidentals, g);
         }
         if (n.harmonicType !== HarmonicType.None && n.harmonicType !== HarmonicType.Natural) {
             const harmonicFret: number = n.displayValue + n.harmonicPitch;
-            accidental = sr.accidentalHelper.applyAccidentalForValue(n.beat, harmonicFret, isGrace, false);
+            accidental = sr.accidentalHelper.applyAccidentalForValue(n.beat, harmonicFret, false, false);
             noteSteps = sr.accidentalHelper.getNoteStepsForValue(harmonicFret, false);
-            const g = new AccidentalGlyph(0, sr.getScoreY(noteSteps), accidental, graceScale);
+            const g = new AccidentalGlyph(0, sr.getScoreY(noteSteps), accidental, scale);
             g.colorOverride = color;
             g.renderer = this.renderer;
             accidentals = this._addAccidental(accidentals, g);

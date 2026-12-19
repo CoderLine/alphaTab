@@ -4227,6 +4227,7 @@ public final class alphaTab/model/Beat {
 	public final fun getRestDisplayTone ()D
 	public final fun getShowDynamics ()Ljava/lang/Boolean;
 	public final fun getShowTimer ()Z
+	public final fun getSize ()LalphaTab/model/BeatSize;
 	public final fun getSlap ()Z
 	public final fun getSlashed ()Z
 	public final fun getStyle ()LalphaTab/model/BeatStyle;
@@ -4318,6 +4319,7 @@ public final class alphaTab/model/Beat {
 	public final fun setRestDisplayTone (D)V
 	public final fun setShowDynamics (Ljava/lang/Boolean;)V
 	public final fun setShowTimer (Z)V
+	public final fun setSize (LalphaTab/model/BeatSize;)V
 	public final fun setSlap (Z)V
 	public final fun setSlashed (Z)V
 	public final fun setStyle (LalphaTab/model/BeatStyle;)V
@@ -4357,6 +4359,24 @@ public final class alphaTab/model/BeatBeamingMode$Companion : alphaTab/core/IAlp
 	public fun fromValue (D)LalphaTab/model/BeatBeamingMode;
 	public synthetic fun fromValue (D)Ljava/lang/Object;
 	public fun getValues ()[LalphaTab/model/BeatBeamingMode;
+	public synthetic fun getValues ()[Ljava/lang/Object;
+}
+
+public final class alphaTab/model/BeatSize : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
+	public static final field Auto LalphaTab/model/BeatSize;
+	public static final field Companion LalphaTab/model/BeatSize$Companion;
+	public static final field Cue LalphaTab/model/BeatSize;
+	public static final field Full LalphaTab/model/BeatSize;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)LalphaTab/model/BeatSize;
+	public static fun values ()[LalphaTab/model/BeatSize;
+}
+
+public final class alphaTab/model/BeatSize$Companion : alphaTab/core/IAlphaTabEnumCompanion {
+	public fun fromValue (D)LalphaTab/model/BeatSize;
+	public synthetic fun fromValue (D)Ljava/lang/Object;
+	public fun getValues ()[LalphaTab/model/BeatSize;
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 
@@ -6219,6 +6239,7 @@ public final class alphaTab/model/Staff {
 	public final fun getIndex ()D
 	public final fun getLyrics ()LalphaTab/collections/List;
 	public final fun getNumberedConfig ()LalphaTab/model/NumberedStaffConfig;
+	public final fun getRole ()LalphaTab/model/StaffRole;
 	public final fun getScoreConfig ()LalphaTab/model/ScoreStaffConfig;
 	public final fun getShowNumbered ()Z
 	public final fun getShowSlash ()Z
@@ -6243,6 +6264,7 @@ public final class alphaTab/model/Staff {
 	public final fun setLyrics (LalphaTab/collections/List;)V
 	public final fun setNumberedConfig (LalphaTab/model/NumberedStaffConfig;)V
 	public final fun setPercussion (Z)V
+	public final fun setRole (LalphaTab/model/StaffRole;)V
 	public final fun setScoreConfig (LalphaTab/model/ScoreStaffConfig;)V
 	public final fun setShowNumbered (Z)V
 	public final fun setShowSlash (Z)V
@@ -6274,6 +6296,26 @@ public final class alphaTab/model/StaffPlacement$Companion : alphaTab/core/IAlph
 	public fun fromValue (D)LalphaTab/model/StaffPlacement;
 	public synthetic fun fromValue (D)Ljava/lang/Object;
 	public fun getValues ()[LalphaTab/model/StaffPlacement;
+	public synthetic fun getValues ()[Ljava/lang/Object;
+}
+
+public final class alphaTab/model/StaffRole : java/lang/Enum, alphaTab/core/IAlphaTabEnum {
+	public static final field Alternate LalphaTab/model/StaffRole;
+	public static final field Companion LalphaTab/model/StaffRole$Companion;
+	public static final field Cue LalphaTab/model/StaffRole;
+	public static final field Editorial LalphaTab/model/StaffRole;
+	public static final field Ossia LalphaTab/model/StaffRole;
+	public static final field Regular LalphaTab/model/StaffRole;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)LalphaTab/model/StaffRole;
+	public static fun values ()[LalphaTab/model/StaffRole;
+}
+
+public final class alphaTab/model/StaffRole$Companion : alphaTab/core/IAlphaTabEnumCompanion {
+	public fun fromValue (D)LalphaTab/model/StaffRole;
+	public synthetic fun fromValue (D)Ljava/lang/Object;
+	public fun getValues ()[LalphaTab/model/StaffRole;
 	public synthetic fun getValues ()[Ljava/lang/Object;
 }
 

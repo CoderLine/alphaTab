@@ -17,6 +17,7 @@ import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { Automation, AutomationType } from '@coderline/alphatab/model/Automation';
 import { Bar, BarLineStyle } from '@coderline/alphatab/model/Bar';
 import { Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { BendPoint } from '@coderline/alphatab/model/BendPoint';
@@ -51,6 +52,7 @@ import { Section } from '@coderline/alphatab/model/Section';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { SpelledPitch } from '@coderline/alphatab/model/SpelledPitch';
 import { Staff } from '@coderline/alphatab/model/Staff';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import { Track } from '@coderline/alphatab/model/Track';
 import { TremoloPickingEffect, TremoloPickingStyle } from '@coderline/alphatab/model/TremoloPickingEffect';
 import { TripletFeel } from '@coderline/alphatab/model/TripletFeel';
@@ -2248,8 +2250,8 @@ export class MusicXmlImporter extends ScoreImporter {
         let staff: Staff;
         let bar: Bar;
 
-        if (this._lastBeat == null) {
-            // attributes directly at the start of the bar
+        // attributes before the first note (also after a <forward>) or after a <backup> to the bar start
+        if (this._lastBeat === null || this._musicalPosition < 1e-6) {
             for (const c of element.childElements()) {
                 switch (c.localName) {
                     // case 'footnote': Ignored
@@ -2367,7 +2369,9 @@ export class MusicXmlImporter extends ScoreImporter {
         let pitches: SpelledPitch[] | null = null;
         for (const c of element.childElements()) {
             switch (c.localName) {
-                // case 'staff-type': Ignored
+                case 'staff-type':
+                    staff.role = MusicXmlImporter._parseStaffRole(c.innerText);
+                    break;
                 case 'staff-lines':
                     staff.standardNotationLineCount = Number.parseInt(c.innerText, 10);
                     break;
@@ -2387,6 +2391,21 @@ export class MusicXmlImporter extends ScoreImporter {
 
         if (pitches !== null) {
             staff.stringTuning.pitches = pitches;
+        }
+    }
+
+    private static _parseStaffRole(value: string): StaffRole {
+        switch (value) {
+            case 'alternate':
+                return StaffRole.Alternate;
+            case 'cue':
+                return StaffRole.Cue;
+            case 'ossia':
+                return StaffRole.Ossia;
+            case 'editorial':
+                return StaffRole.Editorial;
+            default:
+                return StaffRole.Regular;
         }
     }
 
@@ -2464,7 +2483,7 @@ export class MusicXmlImporter extends ScoreImporter {
                             bar.clefOttava = Ottavia._8va;
                             break;
                         case 2:
-                            bar.clefOttava = Ottavia._15mb;
+                            bar.clefOttava = Ottavia._15ma;
                             break;
                     }
                     break;
@@ -2906,15 +2925,10 @@ export class MusicXmlImporter extends ScoreImporter {
         for (const c of element.childElements()) {
             switch (c.localName) {
                 case 'duration':
-                    const beat = this._lastBeat;
-                    if (beat) {
-                        let musicalPosition = this._musicalPosition;
-                        musicalPosition -= this._musicXmlDivisionsToAlphaTabTicks(Number.parseFloat(c.innerText));
-                        if (musicalPosition < 0) {
-                            musicalPosition = 0;
-                        }
-                        this._musicalPosition = musicalPosition;
-                    }
+                    this._musicalPosition = Math.max(
+                        0,
+                        this._musicalPosition - this._musicXmlDivisionsToAlphaTabTicks(Number.parseFloat(c.innerText))
+                    );
                     break;
                 // case 'footnote': Ignored
                 // case 'level': Ignored
@@ -3030,6 +3044,7 @@ export class MusicXmlImporter extends ScoreImporter {
 
         // Pass 1: identity and placement
         let isChord = false;
+        let isCue = false;
         let note: Note | null = null;
         let isPitched = false;
         let instrumentId: string | null = null;
@@ -3039,11 +3054,8 @@ export class MusicXmlImporter extends ScoreImporter {
         for (const c of element.childElements()) {
             switch (c.localName) {
                 case 'cue':
-                    // not supported
-                    // as they are meant to not be played, we skip them completely
-                    // instead of handling them wrong.
-                    // <cue> is part of the leading group of the note, nothing was created yet.
-                    return;
+                    isCue = true;
+                    break;
                 case 'chord':
                     isChord = true;
                     break;
@@ -3121,7 +3133,9 @@ export class MusicXmlImporter extends ScoreImporter {
         if (note !== null) {
             note.isVisible = element.getAttribute('print-object', 'yes') !== 'no';
             const dynamics = Number.parseFloat(element.getAttribute('dynamics'));
-            if (Number.isFinite(dynamics) && dynamics >= 0) {
+            if (isCue || dynamics === 0) {
+                note.playbackVelocity = 0;
+            } else if (Number.isFinite(dynamics) && dynamics > 0) {
                 // MusicXML expresses note-on velocity as a percentage of forte (90).
                 note.playbackVelocity = Math.max(1, Math.min(127, Math.round((dynamics * 90) / 100)));
             }
@@ -3161,6 +3175,7 @@ export class MusicXmlImporter extends ScoreImporter {
 
         let preferredBeamDirection: BeamDirection | null = null;
         let isMeasureRest = false;
+        let typeSize = '';
 
         for (const c of element.childElements()) {
             switch (c.localName) {
@@ -3209,6 +3224,7 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'voice': handled in pass 1
                 case 'type':
                     beatDuration = this._parseBeatDuration(c);
+                    typeSize = c.getAttribute('size', '');
                     break;
                 case 'dot':
                     dots++;
@@ -3306,6 +3322,8 @@ export class MusicXmlImporter extends ScoreImporter {
                     durationInTicks = MidiUtils.applyDot(durationInTicks, dots === 2);
                 }
             }
+
+            beat.size = MusicXmlImporter._resolveBeatSize(typeSize, isCue, graceType !== GraceType.None);
 
             // duration only after we added it into the tree
             if (graceType !== GraceType.None) {
@@ -3647,6 +3665,28 @@ export class MusicXmlImporter extends ScoreImporter {
                 note.percussionArticulation = track.getOrRegisterPercussionArticulation(knownArticulation);
             }
         }
+    }
+
+    private static _resolveBeatSize(typeSize: string, isCue: boolean, isGrace: boolean): BeatSize {
+        let isCueSize: boolean;
+        switch (typeSize) {
+            case 'full':
+            case 'large':
+                isCueSize = false;
+                break;
+            case 'cue':
+            case 'grace-cue':
+                isCueSize = true;
+                break;
+            default:
+                isCueSize = isCue || isGrace;
+                break;
+        }
+
+        if (isCueSize === isGrace) {
+            return BeatSize.Auto;
+        }
+        return isCueSize ? BeatSize.Cue : BeatSize.Full;
     }
 
     private _parsePlay(element: XmlNode, note: Note | null) {

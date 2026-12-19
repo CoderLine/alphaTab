@@ -1,4 +1,4 @@
-import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
+import type { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
@@ -10,6 +10,8 @@ import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection
 export class FlagGlyph {
     /**
      * Paints the flag symbol of a beat with the given properties.
+     * @param isGrace Whether the beat is a grace beat, which always shows a single flag.
+     * @param scale The factor the flag is drawn at.
      * @returns The width of the flag.
      */
     public static paintFlag(
@@ -19,10 +21,10 @@ export class FlagGlyph {
         y: number,
         duration: Duration,
         direction: BeamDirection,
-        isGrace: boolean
+        isGrace: boolean,
+        scale: number
     ): number {
         const symbol = FlagGlyph.getSymbol(duration, direction, isGrace);
-        const scale = isGrace ? EngravingSettings.GraceScale : 1;
         const width = metrics.glyphWidths.get(symbol)! * scale;
         const height = metrics.glyphHeights.get(symbol)! * scale;
         if (width !== 0 || height !== 0) {

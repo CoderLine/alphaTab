@@ -11,6 +11,7 @@ import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import type { Track } from '@coderline/alphatab/model/Track';
 import { Tuning } from '@coderline/alphatab/model/Tuning';
 import type { Settings } from '@coderline/alphatab/Settings';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 
 /**
  * This class describes a single staff within a track. There are instruments like pianos
@@ -150,6 +151,12 @@ export class Staff {
      * @since 1.10.0
      */
     public lyrics: Lyrics[] | null = null;
+
+    /**
+     * The role of this staff within its track. Only {@link StaffRole.Regular} staves are played.
+     * @since 1.10.0
+     */
+    public role: StaffRole = StaffRole.Regular;
 
     private _filledVoices: Set<number> = new Set<number>([0]);
     private _pendingLyricsBeats: Beat[] | null = null;

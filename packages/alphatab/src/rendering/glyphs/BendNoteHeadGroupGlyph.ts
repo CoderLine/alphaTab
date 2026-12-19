@@ -71,7 +71,7 @@ export class BendNoteHeadGroupGlyph extends ScoreNoteChordGlyphBase {
 
     public addGlyph(noteValue: number, quarterBend: boolean, _color: Color | undefined): void {
         const sr: ScoreBarRenderer = this.renderer as ScoreBarRenderer;
-        const noteHeadGlyph: NoteHeadGlyph = new NoteHeadGlyph(0, 0, Duration.Quarter, true);
+        const noteHeadGlyph: NoteHeadGlyph = new NoteHeadGlyph(0, 0, Duration.Quarter, EngravingSettings.GraceScale);
         const accidental: AccidentalType = sr.accidentalHelper.applyAccidentalForValue(
             this._beat,
             noteValue,

@@ -15,7 +15,7 @@ import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementS
 export class TabNoteChordGlyph extends Glyph {
     private _notes: NoteNumberGlyph[] = [];
     private _deadSlapped: DeadSlappedBeatGlyph | null = null;
-    private _isGrace: boolean;
+    private _isSmall: boolean;
 
     public beat!: Beat;
     public maxStringNote: Note | null = null;
@@ -69,9 +69,12 @@ export class TabNoteChordGlyph extends Glyph {
         return effects;
     }
 
-    public constructor(x: number, y: number, isGrace: boolean) {
+    /**
+     * @param isSmall Whether the fret numbers are drawn in the grace font.
+     */
+    public constructor(x: number, y: number, isSmall: boolean) {
         super(x, y);
-        this._isGrace = isGrace;
+        this._isSmall = isSmall;
     }
 
     public buildBoundingsLookup(writer: IBoundsLookupWriter, cx: number, cy: number) {
@@ -230,7 +233,7 @@ export class TabNoteChordGlyph extends Glyph {
             const res: RenderingResources = this.renderer.resources;
             const oldBaseLine: TextBaseline = canvas.textBaseline;
             canvas.textBaseline = TextBaseline.Middle;
-            canvas.font = this._isGrace ? res.graceFont : res.tablatureFont;
+            canvas.font = this._isSmall ? res.graceFont : res.tablatureFont;
 
             const notes: NoteNumberGlyph[] = this._notes;
             const w: number = this.width;

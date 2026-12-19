@@ -82,7 +82,7 @@ export class NumberedBeatPreNotesGlyph extends BeatGlyphBase {
             0,
             y,
             head.accidentalType,
-            note.beat.graceType !== GraceType.None
+            this.container.scale < 1
                 ? EngravingSettings.GraceScale * EngravingSettings.GraceScale
                 : EngravingSettings.GraceScale
         );
@@ -361,14 +361,15 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
         }
         const bar = renderer.bar;
         const isGrace = beat.graceType !== GraceType.None;
+        const scale = beat.isCueSized ? EngravingSettings.GraceScale : 1;
         if (beat.notes.length === 0) {
-            this.noteHead = NumberedBeatGlyph._createNoteHead(bar, beat, null, isGrace);
+            this.noteHead = NumberedBeatGlyph._createNoteHead(bar, beat, null, scale);
             return;
         }
         if (renderer.isSingleNote) {
             const single = renderer.getSingleNote(beat);
             if (single) {
-                this.noteHead = NumberedBeatGlyph._createNoteHead(bar, beat, single, isGrace);
+                this.noteHead = NumberedBeatGlyph._createNoteHead(bar, beat, single, scale);
             }
             return;
         }
@@ -379,7 +380,7 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
             if (!n.isVisible) {
                 continue;
             }
-            const head = NumberedBeatGlyph._createNoteHead(bar, beat, n, isGrace);
+            const head = NumberedBeatGlyph._createNoteHead(bar, beat, n, scale);
             if (!first) {
                 first = head;
             } else if (!heads) {
@@ -398,9 +399,9 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
     /**
      * Creates the number of the note, or of a rest when no note is given.
      */
-    private static _createNoteHead(bar: Bar, beat: Beat, note: Note | null, isGrace: boolean): NumberedNoteHeadGlyph {
+    private static _createNoteHead(bar: Bar, beat: Beat, note: Note | null, scale: number): NumberedNoteHeadGlyph {
         if (!note) {
-            return new NumberedNoteHeadGlyph(0, 0, '0', isGrace, beat, null, 0, 0);
+            return new NumberedNoteHeadGlyph(0, 0, '0', scale, beat, null, 0, 0);
         }
         const ks = bar.keySignature;
         const kst = bar.keySignatureType;
@@ -416,7 +417,7 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
             0,
             0,
             note.isDead ? 'X' : (degree + 1).toString(),
-            isGrace,
+            scale,
             beat,
             note,
             note.isDead ? 0 : octave,
@@ -506,7 +507,7 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
                         const column = new GlyphGroup(0, 0);
                         column.renderer = this.renderer;
                         for (const head of chord.heads) {
-                            const dot = new AugmentationDotGlyph(0, chord.y + head.y);
+                            const dot = new AugmentationDotGlyph(0, chord.y + head.y, this.container.scale);
                             column.addGlyph(dot);
                             const dots = head.dots;
                             if (dots) {
@@ -517,7 +518,7 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
                         }
                         this.addEffect(column);
                     } else {
-                        const dot = new AugmentationDotGlyph(0, glyphY);
+                        const dot = new AugmentationDotGlyph(0, glyphY, this.container.scale);
                         dot.renderer = this.renderer;
                         this.addEffect(dot);
                     }

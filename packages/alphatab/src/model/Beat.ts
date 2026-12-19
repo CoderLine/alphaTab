@@ -24,6 +24,7 @@ import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
 import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { BeatCloner } from '@coderline/alphatab/generated/model/BeatCloner';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { GraceGroup } from '@coderline/alphatab/model/GraceGroup';
 import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { FadeType } from '@coderline/alphatab/model/FadeType';
@@ -665,6 +666,21 @@ export class Beat {
      * Gets or sets the grace style of this beat.
      */
     public graceType: GraceType = GraceType.None;
+
+    /**
+     * How large the noteheads, stems, flags, beams, rests and dots of this beat are drawn.
+     * The size does not change the spacing, which follows the duration.
+     * @since 1.10.0
+     */
+    public size: BeatSize = BeatSize.Auto;
+
+    /**
+     * Whether the beat is drawn at cue size, with {@link BeatSize.Auto} resolved by the grace type.
+     * @internal
+     */
+    public get isCueSized(): boolean {
+        return this.size === BeatSize.Cue || (this.size === BeatSize.Auto && this.graceType !== GraceType.None);
+    }
 
     /**
      * Gets or sets the grace group this beat belongs to.

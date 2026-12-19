@@ -17,6 +17,8 @@ import { SlashStaffConfigSerializer } from '@coderline/alphatab/generated/model/
 import { NumberedStaffConfigSerializer } from '@coderline/alphatab/generated/model/NumberedStaffConfigSerializer';
 import { Lyrics } from '@coderline/alphatab/model/Lyrics';
 import { LyricsSerializer } from '@coderline/alphatab/generated/model/LyricsSerializer';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
+import { JsonHelper } from '@coderline/alphatab/io/JsonHelper';
 import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 /**
  * @internal
@@ -39,7 +41,8 @@ export class StaffSerializer {
         'numberedconfig',
         'ispercussion',
         'standardnotationlinecount',
-        'lyrics'
+        'lyrics',
+        'role'
     ]);
     public static read(obj: Staff, reader: IObjectReader): void {
         reader.readRecord(StaffSerializer._fields, (id, k, r) => {
@@ -114,6 +117,9 @@ export class StaffSerializer {
                     return true;
                 case 16:
                     StaffSerializer._readLyrics(obj, r);
+                    return true;
+                case 17:
+                    obj.role = JsonHelper.parseEnum<StaffRole>(r.readValue(), StaffRole)!;
                     return true;
             }
             return false;
@@ -199,6 +205,7 @@ export class StaffSerializer {
             }
             w.endArray();
         }
+        w.numberField(17, obj.role as number);
         w.endObject();
     }
 }

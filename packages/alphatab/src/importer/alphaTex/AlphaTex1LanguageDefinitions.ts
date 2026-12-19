@@ -235,7 +235,8 @@ export class AlphaTex1LanguageDefinitions {
         ['displaytranspose', [[[[106], 0]]]],
         ['transpose', [[[[106], 0]]]],
         ['instrument', [[[[106], 0]], [[[107, 100], 0]], [[[100], 0, ['percussion']]]]],
-        ['staffdisplay', [[[[100, 107], 5, ['score', 'tabs', 'slash', 'numbered']]]]]
+        ['staffdisplay', [[[[100, 107], 5, ['score', 'tabs', 'slash', 'numbered']]]]],
+        ['staffrole', [[[[100, 107], 0, ['regular', 'alternate', 'cue', 'ossia', 'editorial']]]]]
     ]);
     public static readonly structuralMetaDataSignatures = AlphaTex1LanguageDefinitions._signatures([
         [
@@ -654,6 +655,7 @@ export class AlphaTex1LanguageDefinitions {
                 ['notes', [[[[100, 107], 0, ['allnotes', 'singlenote']]]]]
             ]
         ],
+        ['staffrole', null],
         ['ts', null],
         ['ro', null],
         ['rc', null],
@@ -817,6 +819,7 @@ export class AlphaTex1LanguageDefinitions {
         ['ad', [[[[106], 1]]]],
         ['ch', [[[[107, 100], 0]]]],
         ['gr', [[[[100, 107], 1, ['onbeat', 'beforebeat', 'bendgrace', 'ob', 'bb', 'b']]]]],
+        ['size', [[[[100, 107], 0, ['full', 'cue']]]]],
         [
             'dy',
             [

@@ -177,6 +177,14 @@ describe('Gp7ExporterTest', () => {
         expect(roundTripped.tracks[0].staves[0].bars[0].voices[0].beats[2].notes[0].playbackVelocityGain).toBe(2.75);
     });
 
+    it('preserves silent notes through Guitar Pro round trips', () => {
+        const original = ScoreLoader.loadAlphaTex(':4 (0.6{playbackVelocity 0} 2.5) 3.6{playbackVelocity 0} r');
+        const roundTripped = prepareImporterWithBytes(exportGp7(original)).readScore();
+        const beats = roundTripped.tracks[0].staves[0].bars[0].voices[0].beats;
+        expect(beats[0].notes.map(n => n.playbackVelocity)).toEqual([0, null]);
+        expect(beats[1].notes[0].playbackVelocity).toBe(0);
+    });
+
     // Note: we just test all our importer and visual tests to cover all features
 
     it('importer', async () => {

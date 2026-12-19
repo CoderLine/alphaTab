@@ -2471,7 +2471,7 @@ export class GpifParser {
                     break;
                 case 'Velocity': {
                     const velocity = GpifParser._parseIntSafe(c.innerText, -1);
-                    if (velocity >= 1 && velocity <= 127) {
+                    if (velocity >= 0 && velocity <= 127) {
                         note.playbackVelocity = velocity;
                     }
                     break;

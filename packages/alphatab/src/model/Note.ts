@@ -635,6 +635,7 @@ export class Note {
      * The MIDI note-on velocity before applying {@link playbackVelocityGain}.
      * Use 1 to 127 for an explicit base velocity, or null to derive it from the dynamics.
      * Articulation and gain adjustments apply to either value.
+     * Use 0 for a note which is not played: it makes no sound, and articulation and gain adjustments do not apply.
      * @since 1.10.0
      */
     public playbackVelocity: number | null = null;

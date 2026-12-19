@@ -3,6 +3,7 @@ import { AlphaTexExporterSettings } from '@coderline/alphatab/exporter/AlphaTexE
 import { AlphaTexErrorWithDiagnostics } from '@coderline/alphatab/importer/AlphaTexImporter';
 import { ScoreLoader } from '@coderline/alphatab/importer/ScoreLoader';
 import { AutomationType } from '@coderline/alphatab/model/Automation';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { StaffPlacement, SystemDisplay } from '@coderline/alphatab/model/ElementDisplay';
 import { NumberedNoteMode } from '@coderline/alphatab/model/StaffConfigs';
@@ -12,6 +13,7 @@ import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
 import { BarNumberDisplay } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SlideOutType } from '@coderline/alphatab/model/SlideOutType';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import { NotationMode, TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import { Settings } from '@coderline/alphatab/Settings';
 import { ComparisonHelpers } from 'test/model/ComparisonHelpers';
@@ -490,6 +492,34 @@ describe('AlphaTexExporterTest', () => {
         const score = ScoreLoader.loadAlphaTex('\\tuning (E4 B3 G3 D3 A2 E2) . 0.6');
         score.tracks[0].staves[0].stringTuning.tunings = [63, 58, 54, 49, 44, 39];
         expect(exportAlphaTex(score)).toContain('\\tuning (Eb4 Bb3 Gb3 Db3 Ab2 Eb2)');
+    });
+
+    it('beat-size-staff-role-silent-notes', () => {
+        const score = ScoreLoader.loadAlphaTex(`
+            \\track
+                \\staff {score} 3.3.4 5.3 7.3 8.3
+                \\staff {tabs} 3.3.4 5.3 7.3 8.3
+        `);
+        const staff = score.tracks[0].staves[1];
+        staff.role = StaffRole.Alternate;
+        const beats = staff.bars[0].voices[0].beats;
+        beats[1].size = BeatSize.Cue;
+        beats[2].size = BeatSize.Full;
+        beats[3].notes[0].playbackVelocity = 0;
+
+        const exported = exportAlphaTex(score)
+            .split('\n')
+            .map(l => l.trim())
+            .join(' ');
+
+        expect(exported).toContain('\\staffRole alternate');
+        expect(exported.indexOf('\\staffRole')).toBe(exported.lastIndexOf('\\staffRole'));
+        expect(exported.indexOf('size ')).toBe(exported.indexOf('size cue'));
+        expect(exported.lastIndexOf('size ')).toBe(exported.indexOf('size full'));
+        expect(exported).toContain('playbackVelocity 0');
+
+        const reimported = ScoreLoader.loadAlphaTex(exportAlphaTex(score));
+        ComparisonHelpers.alphaTexExportRoundtripEqual('beat-size-staff-role-silent-notes', reimported, score);
     });
 
     it('staff-display', () => {
