@@ -678,7 +678,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="attributes" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Attributes before the first note of a measure or after a backup to the measure start apply to the whole measure. Later in the measure only divisions and measure-style apply."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -829,7 +829,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="attributes" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Supported]}
+                        reading={[FeatureStatus.Partial, "1.10.0", "Attributes before the first note of a measure or after a backup to the measure start apply to the whole measure. Later in the measure only divisions and measure-style apply."]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -880,7 +880,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
     <FileFormatFeatureGroup title="note">
         <FileFormatFeatureRow feature="@dynamics"
                 model={[FeatureStatus.Supported]}
-                reading={[FeatureStatus.Supported, "1.10.0", "Converts the percentage of forte to MIDI note-on velocity. A value of 0 maps to MIDI velocity 1."]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Converts the percentage of forte to MIDI note-on velocity. A value of 0 makes the note silent (playback velocity 0)."]}
                 render={[FeatureStatus.Ignored]}
                 audio={[FeatureStatus.Supported, "1.10.0"]}
                 tex={[FeatureStatus.Supported, "1.10.0"]} />
@@ -927,11 +927,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                 audio={[FeatureStatus.Supported]}
                 tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="cue" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Supported, "1.10.0", "Stored as playback velocity 0 and the beat size"]}
+                reading={[FeatureStatus.Supported, "1.10.0", "Cue notes are imported with all their content and are silent. Without type size they are drawn at cue size."]}
+                render={[FeatureStatus.Supported, "1.10.0", "Drawn at cue size unless type size sets full size"]}
+                audio={[FeatureStatus.Supported, "1.10.0", "Not played"]}
+                tex={[FeatureStatus.Supported, "1.10.0", "As playbackVelocity 0 and size cue"]} />
         <FileFormatFeatureRow feature="duration" 
                 model={[FeatureStatus.Supported]}
                 reading={[FeatureStatus.Supported]}
@@ -1149,11 +1149,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
 
     <FileFormatFeatureGroup title="type">
         <FileFormatFeatureRow feature="@size" 
-                model={[FeatureStatus.NotSupported]}
-                reading={[FeatureStatus.NotSupported]}
-                render={[FeatureStatus.NotSupported]}
-                audio={[FeatureStatus.NotSupported]}
-                tex={[FeatureStatus.NotSupported]} />
+                model={[FeatureStatus.Supported, "1.10.0", "Stored as beat size: full or cue"]}
+                reading={[FeatureStatus.Partial, "1.10.0", "full and large draw the beat at full size, cue and grace-cue at cue size. Without the attribute, cue notes and grace notes are cue-sized."]}
+                render={[FeatureStatus.Supported, "1.10.0", "Noteheads, stems, flags, beams, accidentals, rests, dots, tab numbers and numbered digits. The spacing follows the rhythm, not the size."]}
+                audio={[FeatureStatus.Ignored]}
+                tex={[FeatureStatus.Supported, "1.10.0", "As beat property size"]} />
     </FileFormatFeatureGroup>
 
     <FileFormatFeatureGroup title="accidental">
@@ -3522,7 +3522,7 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
                         tex={[FeatureStatus.Supported]} />
         <FileFormatFeatureRow feature="clef-octave-change" 
                         model={[FeatureStatus.Supported]}
-                        reading={[FeatureStatus.Partial, "", "-2 as 15mb, -1 as 8vb, 1 as 8va, 2 as 15mb"]}
+                        reading={[FeatureStatus.Partial, "", "-2 as 15mb, -1 as 8vb, 1 as 8va, 2 as 15ma"]}
                         render={[FeatureStatus.Supported]}
                         audio={[FeatureStatus.Supported]}
                         tex={[FeatureStatus.Supported]} />
@@ -3554,11 +3554,11 @@ import { FileFormatFeatureTable, FileFormatFeatureGroup, FileFormatFeatureRow, F
 
     <FileFormatFeatureGroup title="staff-details">
         <FileFormatFeatureRow feature="staff-type" 
-                        model={[FeatureStatus.Ignored]}
-                        reading={[FeatureStatus.Ignored]}
-                        render={[FeatureStatus.Ignored]}
-                        audio={[FeatureStatus.Ignored]}
-                        tex={[FeatureStatus.Ignored]} />
+                        model={[FeatureStatus.Supported, "1.10.0", "Stored as staff role"]}
+                        reading={[FeatureStatus.Supported, "1.10.0", "regular, alternate, cue, ossia, editorial"]}
+                        render={[FeatureStatus.Ignored, "", "The role does not change the display"]}
+                        audio={[FeatureStatus.Supported, "1.10.0", "Only regular staves are played"]}
+                        tex={[FeatureStatus.Supported, "1.10.0", "As \\staffRole"]} />
         <FileFormatFeatureRow feature="staff-lines" 
                         model={[FeatureStatus.Supported]}
                         reading={[FeatureStatus.Supported]}
