@@ -1,6 +1,6 @@
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import { type Beat, BeatSubElement } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
-import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { NoteSubElement } from '@coderline/alphatab/model/Note';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
@@ -20,7 +20,7 @@ export class SlashNoteHeadGlyph extends NoteHeadGlyphBase {
     public stemX: number = 0;
 
     public constructor(x: number, y: number, beat: Beat) {
-        super(x, y, beat.graceType !== GraceType.None, SlashNoteHeadGlyph.getSymbol(beat.duration));
+        super(x, y, beat.isCueSized ? EngravingSettings.GraceScale : 1, SlashNoteHeadGlyph.getSymbol(beat.duration));
         this.beat = beat;
     }
 

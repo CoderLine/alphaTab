@@ -1,4 +1,5 @@
 import { BeatSubElement } from '@coderline/alphatab/model/Beat';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
@@ -134,8 +135,12 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
         if (!this.container.beat.isRest) {
             //
             // Note numbers
-            const isGrace: boolean =
-                this.renderer.settings.notation.smallGraceTabNotes && this.container.beat.graceType !== GraceType.None;
+            const beat = this.container.beat;
+            const isSmall: boolean =
+                beat.size === BeatSize.Cue ||
+                (beat.size === BeatSize.Auto &&
+                    beat.graceType !== GraceType.None &&
+                    this.renderer.settings.notation.smallGraceTabNotes);
 
             if (this.container.beat.slashed) {
                 const line = Math.floor((this.renderer.bar.staff.tuning.length - 1) / 2);
@@ -147,7 +152,7 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
                 slashNoteHead.beat = this.container.beat;
                 slashNoteHead.renderer = this.renderer;
             } else {
-                const tabNoteNumbers = new TabNoteChordGlyph(0, 0, isGrace);
+                const tabNoteNumbers = new TabNoteChordGlyph(0, 0, isSmall);
                 this.noteNumbers = tabNoteNumbers;
                 tabNoteNumbers.beat = this.container.beat;
                 tabNoteNumbers.renderer = this.renderer;
@@ -186,26 +191,28 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
             //
             if (this.container.beat.dots > 0 && tabRenderer.rhythmMode !== TabRhythmMode.Hidden) {
                 // the dots sit at the tip of a flag, or on top of the beams of the beat like a further beam would
-                const beat = this.container.beat;
                 const smufl = this.renderer.smuflMetrics;
                 const stemEndY = this._getStemEndY(NoteYPosition.BottomWithStem);
                 const dotsBottomY = tabRenderer.hasFlag(beat)
                     ? stemEndY + smufl.stemFlagOffsets.get(beat.duration)!
                     : stemEndY -
-                      tabRenderer.getBeamsHeightForCount(
-                          ModelUtils.getIndex(beat.duration) - 2,
-                          beat.graceType !== GraceType.None
-                      );
+                      tabRenderer.getBeamsHeightForCount(ModelUtils.getIndex(beat.duration) - 2, this.container.scale);
                 const y: number = dotsBottomY + smufl.glyphBottom.get(MusicFontSymbol.AugmentationDot)!;
 
                 for (let i = 0; i < this.container.beat.dots; i++) {
-                    this.addEffect(new AugmentationDotGlyph(0, y));
+                    this.addEffect(new AugmentationDotGlyph(0, y, this.container.scale));
                 }
             }
         } else {
             const line = Math.floor((this.renderer.bar.staff.tuning.length - 1) / 2);
             const y: number = tabRenderer.getLineY(line);
-            const restGlyph = new TabRestGlyph(0, y, tabRenderer.showRests, this.container.beat.duration);
+            const restGlyph = new TabRestGlyph(
+                0,
+                y,
+                tabRenderer.showRests,
+                this.container.beat.duration,
+                this.container.scale
+            );
             this.restGlyph = restGlyph;
             restGlyph.beat = this.container.beat;
             restGlyph.renderer = this.renderer;
@@ -214,7 +221,7 @@ export class TabBeatGlyph extends BeatOnNoteGlyphBase {
             //
             if (this.container.beat.dots > 0 && tabRenderer.showRests) {
                 for (let i = 0; i < this.container.beat.dots; i++) {
-                    this.addEffect(new AugmentationDotGlyph(0, y));
+                    this.addEffect(new AugmentationDotGlyph(0, y, this.container.scale));
                 }
             }
         }

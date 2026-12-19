@@ -675,6 +675,14 @@ export class Beat {
     public size: BeatSize = BeatSize.Auto;
 
     /**
+     * Whether the beat is drawn at cue size, with {@link BeatSize.Auto} resolved by the grace type.
+     * @internal
+     */
+    public get isCueSized(): boolean {
+        return this.size === BeatSize.Cue || (this.size === BeatSize.Auto && this.graceType !== GraceType.None);
+    }
+
+    /**
      * Gets or sets the grace group this beat belongs to.
      * If this beat is not a grace note, it holds the group which belongs to this beat.
      * @json_ignore

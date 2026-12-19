@@ -1,3 +1,4 @@
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { GraceGroup } from '@coderline/alphatab/model/GraceGroup';
 import type { GraceType } from '@coderline/alphatab/model/GraceType';
@@ -73,6 +74,12 @@ export abstract class BeatContainerGlyphBase extends Glyph {
         return false;
     }
     public abstract get onTimeX(): number;
+    /**
+     * The factor by which the noteheads, stems, flags, beams, rests and dots of this beat are drawn.
+     */
+    public get scale(): number {
+        return 1;
+    }
     public abstract get graceType(): GraceType;
     public abstract get graceIndex(): number;
     public abstract get graceGroup(): GraceGroup | null;
@@ -166,6 +173,10 @@ export class BeatContainerGlyph extends BeatContainerGlyphBase {
 
     public override get graceType(): GraceType {
         return this.beat.graceType;
+    }
+
+    public override get scale(): number {
+        return this.beat.isCueSized ? EngravingSettings.GraceScale : 1;
     }
 
     public override get absoluteDisplayStart(): number {

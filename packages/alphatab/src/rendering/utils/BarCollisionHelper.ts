@@ -66,8 +66,7 @@ export class ReservedLayoutArea {
  */
 export class BarCollisionHelper {
     public reservedLayoutAreasByDisplayTime: Map<number, ReservedLayoutArea> | null = null;
-    public restDurationsByDisplayTime: Map<number /*start*/, Map<number /*duration*/, number /*beat id*/>> | null =
-        null;
+    public restDurationsByDisplayTime: Map<number /*start*/, Map<number /*duration*/, Beat>> | null = null;
 
     public getBeatMinMaxY(): number[] {
         let minY = -1000;
@@ -116,18 +115,21 @@ export class BarCollisionHelper {
     public registerRest(beat: Beat) {
         let restDurations = this.restDurationsByDisplayTime;
         if (!restDurations) {
-            restDurations = new Map<number, Map<number, number>>();
+            restDurations = new Map<number, Map<number, Beat>>();
             this.restDurationsByDisplayTime = restDurations;
         }
         if (!restDurations.has(beat.displayStart)) {
-            restDurations.set(beat.displayStart, new Map<number, number>());
+            restDurations.set(beat.displayStart, new Map<number, Beat>());
         }
         if (!restDurations.get(beat.displayStart)!.has(beat.displayDuration)) {
-            restDurations.get(beat.displayStart)!.set(beat.displayDuration, beat.id);
+            restDurations.get(beat.displayStart)!.set(beat.displayDuration, beat);
         }
     }
 
-    public applyRestCollisionOffset(beat: Beat, currentY: number, linesToPixel: number): number {
+    /**
+     * @param scale The scale the rest is drawn at.
+     */
+    public applyRestCollisionOffset(beat: Beat, currentY: number, linesToPixel: number, scale: number): number {
         // for the first voice we do not need collision detection on rests
         // we just place it normally
         if (beat.voice.index > 0) {
@@ -141,7 +143,9 @@ export class BarCollisionHelper {
                 // do check for collisions we need to obtain the range on which the
                 // restglyph is placed
                 // rest glyphs have their ancor
-                const restSizes = BeamingHelper.computeLineHeightsForRest(beat.duration).map(i => i * linesToPixel);
+                const restSizes = BeamingHelper.computeLineHeightsForRest(beat.duration).map(
+                    i => i * linesToPixel * scale
+                );
                 const oldRestTopY = currentY - restSizes[0];
                 const oldRestBottomY = currentY + restSizes[1];
                 let newRestTopY = oldRestTopY;

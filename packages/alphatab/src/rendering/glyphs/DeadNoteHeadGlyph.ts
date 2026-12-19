@@ -5,7 +5,7 @@ import { NoteHeadGlyphBase } from '@coderline/alphatab/rendering/glyphs/NoteHead
  * @internal
  */
 export class DeadNoteHeadGlyph extends NoteHeadGlyphBase {
-    public constructor(x: number, y: number, isGrace: boolean) {
-        super(x, y, isGrace, MusicFontSymbol.NoteheadXOrnate);
+    public constructor(x: number, y: number, scale: number) {
+        super(x, y, scale, MusicFontSymbol.NoteheadXOrnate);
     }
 }

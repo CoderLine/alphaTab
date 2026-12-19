@@ -1,3 +1,4 @@
+import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import type { Bar } from '@coderline/alphatab/model/Bar';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { Duration } from '@coderline/alphatab/model/Duration';
@@ -73,6 +74,10 @@ export class BeamingHelper {
      */
     public beamDirection: BeamDirection = BeamDirection.Up;
     public graceType: GraceType = GraceType.None;
+    /**
+     * The factor by which the stems, flags and beams of the beats are drawn.
+     */
+    public scale: number = 1;
 
     public get isRestBeamHelper(): boolean {
         return this.beats.length === 1 && this.beats[0].isRest;
@@ -189,6 +194,9 @@ export class BeamingHelper {
             if (beat.graceType !== GraceType.None) {
                 this.graceType = beat.graceType;
             }
+            if (this.beats.length === 0 || this.isRestBeamHelper) {
+                this.scale = beat.isCueSized ? EngravingSettings.GraceScale : 1;
+            }
 
             if (!beat.isRest) {
                 if (this.beats.length === 0) {
@@ -269,7 +277,8 @@ export class BeamingHelper {
             b1.graceType === GraceType.BendGrace ||
             b2.graceType === GraceType.BendGrace ||
             b1.deadSlapped ||
-            b2.deadSlapped
+            b2.deadSlapped ||
+            b1.isCueSized !== b2.isCueSized
         ) {
             return false;
         }

@@ -1,4 +1,3 @@
-import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
@@ -27,17 +26,15 @@ export class SlashBeatContainerGlyph extends BeatContainerGlyph {
         const sr = this.renderer as SlashBarRenderer;
         const beat = this.beat;
         const isGrace = beat.graceType !== GraceType.None;
+        const scale = this.scale;
         if (sr.hasFlag(beat)) {
             const direction = sr.getBeatDirection(beat);
-            const scale = isGrace ? EngravingSettings.GraceScale : 1;
             const symbol = FlagGlyph.getSymbol(beat.duration, direction, isGrace);
             const flagWidth = sr.smuflMetrics.glyphWidths.get(symbol)! * scale;
             this._flagStretch = flagWidth;
         } else if (isGrace) {
             // always use flag size as spacing on grace notes
-            const graceSpacing =
-                sr.smuflMetrics.glyphWidths.get(MusicFontSymbol.Flag8thUp)! * EngravingSettings.GraceScale;
-            this._flagStretch = graceSpacing;
+            this._flagStretch = sr.smuflMetrics.glyphWidths.get(MusicFontSymbol.Flag8thUp)! * scale;
         }
 
         super.doLayout();

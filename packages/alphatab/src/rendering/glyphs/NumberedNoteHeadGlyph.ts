@@ -14,7 +14,7 @@ import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementS
  * @internal
  */
 export class NumberedNoteHeadGlyph extends Glyph {
-    private _isGrace: boolean;
+    private _isSmall: boolean;
     private _beat: Beat;
     private _number: string;
     private _octaveDotsY: number = 0;
@@ -59,14 +59,14 @@ export class NumberedNoteHeadGlyph extends Glyph {
         x: number,
         y: number,
         number: string,
-        isGrace: boolean,
+        scale: number,
         beat: Beat,
         note: Note | null,
         octaveDots: number,
         step: number
     ) {
         super(x, y);
-        this._isGrace = isGrace;
+        this._isSmall = scale < 1;
         this._number = number;
         this._beat = beat;
         this.note = note;
@@ -167,7 +167,7 @@ export class NumberedNoteHeadGlyph extends Glyph {
               : undefined;
         try {
             const res = this.renderer.resources;
-            canvas.font = this._isGrace ? res.numberedNotationGraceFont : res.numberedNotationFont;
+            canvas.font = this._isSmall ? res.numberedNotationGraceFont : res.numberedNotationFont;
             const baseline = canvas.textBaseline;
             canvas.textBaseline = TextBaseline.Middle;
             canvas.textAlign = TextAlign.Left;
@@ -194,7 +194,7 @@ export class NumberedNoteHeadGlyph extends Glyph {
 
     public override doLayout(): void {
         const res = this.renderer.resources;
-        const font = this._isGrace ? res.numberedNotationGraceFont : res.numberedNotationFont;
+        const font = this._isSmall ? res.numberedNotationGraceFont : res.numberedNotationFont;
         const c = this.renderer.scoreRenderer.canvas!;
         c.font = font;
         const size = this.renderer.scoreRenderer.textMeasures.measure(c, this._number);

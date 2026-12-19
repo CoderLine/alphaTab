@@ -61,7 +61,7 @@ export class ScoreNoteChordGlyph extends ScoreNoteChordGlyphBase {
     }
 
     public override get scale(): number {
-        return this.beat.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1;
+        return this.beat.isCueSized ? EngravingSettings.GraceScale : 1;
     }
 
     protected override getScoreChordNoteHeadInfo(): ScoreChordNoteHeadInfo {

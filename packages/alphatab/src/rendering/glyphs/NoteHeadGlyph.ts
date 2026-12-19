@@ -1,4 +1,4 @@
-import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
+import type { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import { Duration } from '@coderline/alphatab/model/Duration';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
@@ -20,8 +20,8 @@ export class NoteHeadGlyphBase extends MusicFontGlyph {
      * The note this is the main note head of within its chord, `null` for additional heads (e.g. harmonics).
      */
     public note: Note | null = null;
-    public constructor(x: number, y: number, isGrace: boolean, symbol: MusicFontSymbol) {
-        super(x, y, isGrace ? EngravingSettings.GraceScale : 1, symbol);
+    public constructor(x: number, y: number, scale: number, symbol: MusicFontSymbol) {
+        super(x, y, scale, symbol);
     }
 
     public override paint(cx: number, cy: number, canvas: ICanvas): void {
@@ -84,8 +84,8 @@ export class NoteHeadGlyphBase extends MusicFontGlyph {
  * @internal
  */
 export class NoteHeadGlyph extends NoteHeadGlyphBase {
-    public constructor(x: number, y: number, duration: Duration, isGrace: boolean) {
-        super(x, y, isGrace, NoteHeadGlyph.getSymbol(duration));
+    public constructor(x: number, y: number, duration: Duration, scale: number) {
+        super(x, y, scale, NoteHeadGlyph.getSymbol(duration));
     }
 
     public static getSymbol(duration: Duration): MusicFontSymbol {

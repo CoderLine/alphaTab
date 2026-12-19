@@ -18,10 +18,10 @@ import { BarLineGlyph } from '@coderline/alphatab/rendering/glyphs/BarLineGlyph'
 import { FlagGlyph } from '@coderline/alphatab/rendering/glyphs/FlagGlyph';
 import { RepeatCountGlyph } from '@coderline/alphatab/rendering/glyphs/RepeatCountGlyph';
 import { StartSpacingGlyph } from '@coderline/alphatab/rendering/glyphs/StartSpacingGlyph';
-import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
-import { BeamingHelper, type BeamingHelperDrawInfo } from '@coderline/alphatab/rendering/utils/BeamingHelper';
 import type { HeaderKey } from '@coderline/alphatab/rendering/staves/HeaderProfile';
 import { StaffDisplayResolver } from '@coderline/alphatab/rendering/staves/StaffDisplayResolver';
+import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
+import { BeamingHelper, type BeamingHelperDrawInfo } from '@coderline/alphatab/rendering/utils/BeamingHelper';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 import { ScrambledPath } from '@coderline/alphatab/rendering/utils/ScrambledPath';
 
@@ -670,6 +670,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             }
 
             const isGrace: boolean = beat.graceType !== GraceType.None;
+            const scale = beat.isCueSized ? EngravingSettings.GraceScale : 1;
             //
             // draw line
             //
@@ -706,7 +707,8 @@ export abstract class LineBarRenderer extends BarRendererBase {
                             flagY,
                             beat.duration,
                             direction,
-                            isGrace
+                            isGrace,
+                            scale
                         ) / 2;
                 }
 
@@ -719,7 +721,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
                                 bottomY -
                                 this.smuflMetrics.glyphHeights.get(MusicFontSymbol.GraceNoteSlashStemDown)!) /
                                 2,
-                            EngravingSettings.GraceScale,
+                            scale,
                             MusicFontSymbol.GraceNoteSlashStemDown,
                             true
                         );
@@ -731,7 +733,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
                                 bottomY +
                                 this.smuflMetrics.glyphHeights.get(MusicFontSymbol.GraceNoteSlashStemUp)!) /
                                 2,
-                            EngravingSettings.GraceScale,
+                            scale,
                             MusicFontSymbol.GraceNoteSlashStemUp,
                             true
                         );
@@ -891,8 +893,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
 
     protected paintBar(cx: number, cy: number, canvas: ICanvas, h: BeamingHelper, beamsElement: BeatSubElement): void {
         const direction: BeamDirection = this.getBeamDirection(h);
-        const isGrace: boolean = h.graceType !== GraceType.None;
-        const scaleMod: number = isGrace ? EngravingSettings.GraceScale : 1;
+        const scaleMod: number = h.scale;
         let barSpacing: number = (this.beamSpacing + this.beamThickness) * scaleMod;
         let barSize: number = this.beamThickness * scaleMod;
         if (direction === BeamDirection.Down) {
@@ -1037,8 +1038,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
 
         if (h.graceType === GraceType.BeforeBeat) {
             const beatLineX: number = this.getBeatX(h.beats[0], BeatXPosition.Stem);
-            const flagWidth =
-                this.smuflMetrics.glyphWidths.get(MusicFontSymbol.Flag8thUp)! * EngravingSettings.GraceScale;
+            const flagWidth = this.smuflMetrics.glyphWidths.get(MusicFontSymbol.Flag8thUp)! * scaleMod;
             let slashY: number = (cy + this.y + this.calculateBeamY(h, beatLineX)) | 0;
             slashY += barSize + barSpacing;
 
@@ -1047,7 +1047,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
                     canvas,
                     cx + this.x + beatLineX + flagWidth / 2,
                     slashY,
-                    EngravingSettings.GraceScale,
+                    scaleMod,
                     MusicFontSymbol.GraceNoteSlashStemDown,
                     true
                 );
@@ -1056,7 +1056,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
                     canvas,
                     cx + this.x + beatLineX + flagWidth / 2,
                     slashY,
-                    EngravingSettings.GraceScale,
+                    scaleMod,
                     MusicFontSymbol.GraceNoteSlashStemUp,
                     true
                 );
@@ -1405,12 +1405,11 @@ export abstract class LineBarRenderer extends BarRendererBase {
     /**
      * The vertical space the given number of beams take from the stem end, each beam with the gap to the next one.
      */
-    public getBeamsHeightForCount(barCount: number, isGrace: boolean): number {
+    public getBeamsHeightForCount(barCount: number, scale: number): number {
         if (barCount <= 0) {
             return 0;
         }
-        const scaleMod: number = isGrace ? EngravingSettings.GraceScale : 1;
-        return barCount * (this.beamSpacing + this.beamThickness) * scaleMod;
+        return barCount * (this.beamSpacing + this.beamThickness) * scale;
     }
 
     protected ensureBeamDrawingInfo(h: BeamingHelper, direction: BeamDirection): void {
@@ -1468,7 +1467,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
             const restBeats = h.restBeats;
             if (restBeats && restBeats.length > 0) {
                 // space needed for the bars, rests need to be below them
-                barSpacing = this.getBeamsHeightForCount(barCount, h.graceType !== GraceType.None);
+                barSpacing = this.getBeamsHeightForCount(barCount, h.scale);
             }
 
             if (restBeats) {
@@ -1534,7 +1533,7 @@ export abstract class LineBarRenderer extends BarRendererBase {
     ) {
         let barDrawingShift = 0;
         const isRest = h.isRestBeamHelper;
-        const scale = h.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1;
+        const scale = h.scale;
 
         if (barCount > 2 && !isRest) {
             const beamSpacing = this.beamSpacing * scale;

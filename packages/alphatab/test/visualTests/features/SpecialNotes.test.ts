@@ -1,4 +1,5 @@
 import { describe, it } from 'vitest';
+import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import { VisualTestHelper, VisualTestOptions, VisualTestRun } from 'test/visualTests/VisualTestHelper';
 
 describe('SpecialNotesTests', () => {
@@ -33,6 +34,35 @@ describe('SpecialNotesTests', () => {
         await VisualTestHelper.runVisualTest('special-notes/grace-notes-alignment.gp', undefined, o => {
             o.tracks = [0, 1];
         });
+    });
+
+    it('cue-size', async () => {
+        // bar 1: equal durations take equal space at both sizes; bar 5: full and cue beats are beamed separately
+        await VisualTestHelper.runVisualTestTex(
+            `
+            \\track "Sizes"
+                \\staff {score tabs slash numbered}
+                :8 2.2 3.3 2.2 3.3 2.2 {size cue} 3.3 {size cue} 2.2 {size cue} 3.3 {size cue} |
+                2.2.4 {d} 4.4.8 2.2.4 {d size cue} 4.4.8 {size cue} |
+                (2.2 3.3 4.4).4 (2.2 3.3 4.4).4 {size cue} (1.1 2.2).2 {size cue} |
+                r.4 r.4 {size cue} 2.2.8 2.2.8 {size cue} r.8 {size cue} 2.2.16 {size cue} 2.2.16 {size cue} |
+                :16 2.2 3.3 2.2 {size cue} 3.3 {size cue} 2.2 3.3 2.2 3.3 :2 2.2 |
+                2.2 {gr} 3.3.4 2.2 {gr size full} 3.3.4 2.2 {gr} 2.2 {gr} 3.3.4 {size cue} 2.2 {gr size full} 3.3.4 {size cue}
+            \\track "Voices"
+                \\staff {score tabs slash numbered}
+                \\voice
+                :4 5.2 3.2 5.2 r | r 7.1 r.2
+                \\voice
+                :8 0.4 {size cue} 2.4 {size cue} 3.4 {size cue} 2.4 {size cue} :4 0.5 {size cue} r {size cue} |
+                :4 r 0.5 {size cue} r.2
+            `,
+            'test-data/visual-tests/special-notes/cue-size.png',
+            undefined,
+            o => {
+                o.tracks = [0, 1];
+                o.settings.notation.rhythmMode = TabRhythmMode.ShowWithBeams;
+            }
+        );
     });
 
     it('dead-notes', async () => {

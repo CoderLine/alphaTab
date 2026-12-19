@@ -152,7 +152,7 @@ export class SlashBeatGlyph extends BeatOnNoteGlyphBase {
                     this._alignTremoloPickingGlyph();
                 }
             } else {
-                const restGlyph = new SlashRestGlyph(0, glyphY, this.container.beat.duration);
+                const restGlyph = new SlashRestGlyph(0, glyphY, this.container.beat.duration, this.container.scale);
                 this.restGlyph = restGlyph;
                 restGlyph.beat = this.container.beat;
                 this.addNormal(restGlyph);
@@ -164,7 +164,7 @@ export class SlashBeatGlyph extends BeatOnNoteGlyphBase {
         //
         if (this.container.beat.dots > 0) {
             for (let i = 0; i < this.container.beat.dots; i++) {
-                this.addEffect(new AugmentationDotGlyph(0, glyphY - sr.getLineHeight(0.5)));
+                this.addEffect(new AugmentationDotGlyph(0, glyphY - sr.getLineHeight(0.5), this.container.scale));
             }
         }
 
