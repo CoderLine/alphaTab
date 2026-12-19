@@ -7,13 +7,16 @@ import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { AccentuationType } from '@coderline/alphatab/model/AccentuationType';
 import { SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import { BeatSize } from '@coderline/alphatab/model/BeatSize';
 import { BendType } from '@coderline/alphatab/model/BendType';
+import { Clef } from '@coderline/alphatab/model/Clef';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { Direction } from '@coderline/alphatab/model/Direction';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
 import { Fingers } from '@coderline/alphatab/model/Fingers';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
+import { KeySignature } from '@coderline/alphatab/model/KeySignature';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { Ottavia } from '@coderline/alphatab/model/Ottavia';
 import { PercussionMapper } from '@coderline/alphatab/model/PercussionMapper';
@@ -23,6 +26,7 @@ import { LyricsConnector } from '@coderline/alphatab/model/LyricsConnector';
 import { BarNumberDisplay, LyricsPlacement } from '@coderline/alphatab/model/RenderStylesheet';
 import type { Score } from '@coderline/alphatab/model/Score';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
+import { StaffRole } from '@coderline/alphatab/model/StaffRole';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { Settings } from '@coderline/alphatab/Settings';
@@ -41,7 +45,7 @@ describe('MusicXmlImporterTests', () => {
         <note dynamics="50" attack="12" release="-24">
             <pitch><step>C</step><octave>4</octave></pitch><duration>480</duration><type>quarter</type>
         </note>
-        <note dynamics="0">
+        <note dynamics="1">
             <pitch><step>D</step><octave>4</octave></pitch><duration>480</duration><type>quarter</type>
         </note>
     </measure></part>
@@ -2207,6 +2211,246 @@ describe('MusicXmlImporterTests', () => {
             };
             expect(tempoPosition('')).toBe(0.25);
             expect(tempoPosition(' sound="yes"')).toBe(0.5);
+        });
+    });
+
+    describe('cue-notes-and-staff-details', () => {
+        function load(measures: string[], attributes: string = ''): Score {
+            let xml =
+                '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>P1</part-name></score-part></part-list><part id="P1">';
+            for (let i = 0; i < measures.length; i++) {
+                const first =
+                    i === 0
+                        ? `<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>${attributes}</attributes>`
+                        : '';
+                xml += `<measure number="${i + 1}">${first}${measures[i]}</measure>`;
+            }
+            xml += '</part></score-partwise>';
+            return MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+        }
+
+        // a quarter note with the given leading elements (e.g. <cue/>, <grace/>), <type> attributes and staff
+        function note(
+            leading: string = '',
+            typeAttributes: string = '',
+            staff: number = 0,
+            extra: string = ''
+        ): string {
+            const isGrace = leading.includes('<grace');
+            return (
+                `<note${extra}>${leading}<pitch><step>C</step><octave>4</octave></pitch>` +
+                `${isGrace ? '' : '<duration>1</duration>'}<voice>1</voice><type${typeAttributes}>quarter</type>` +
+                `${staff > 0 ? `<staff>${staff}</staff>` : ''}</note>`
+            );
+        }
+
+        function beats(score: Score, staff: number = 0, bar: number = 0): Beat[] {
+            return score.tracks[0].staves[staff].bars[bar].voices.flatMap(v => v.beats);
+        }
+
+        it('songsterr-tab-staff', () => {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1">
+      <part-name>Electric Bass</part-name>
+      <score-instrument id="P1I1"><instrument-name>Electric Bass</instrument-name></score-instrument>
+      <midi-instrument id="P1I1"><midi-channel>1</midi-channel><midi-program>34</midi-program></midi-instrument>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="0" implicit="yes">
+      <attributes>
+        <divisions>960</divisions>
+        <time number="1"><beats>1</beats><beat-type>8</beat-type></time>
+        <staves>2</staves>
+        <clef number="1"><sign>F</sign><line>4</line><clef-octave-change>-1</clef-octave-change></clef>
+      </attributes>
+      <note><rest/><duration>480</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
+      <backup><duration>480</duration></backup>
+      <attributes>
+        <divisions>960</divisions>
+        <time number="2"><beats>1</beats><beat-type>8</beat-type></time>
+        <clef number="2"><sign>TAB</sign></clef>
+        <staff-details number="2">
+          <staff-lines>4</staff-lines>
+          <staff-tuning line="1"><tuning-step>D</tuning-step><tuning-alter>1</tuning-alter><tuning-octave>1</tuning-octave></staff-tuning>
+          <staff-tuning line="2"><tuning-step>G</tuning-step><tuning-alter>1</tuning-alter><tuning-octave>1</tuning-octave></staff-tuning>
+          <staff-tuning line="3"><tuning-step>C</tuning-step><tuning-alter>1</tuning-alter><tuning-octave>2</tuning-octave></staff-tuning>
+          <staff-tuning line="4"><tuning-step>F</tuning-step><tuning-alter>1</tuning-alter><tuning-octave>2</tuning-octave></staff-tuning>
+        </staff-details>
+      </attributes>
+      <note><cue/><rest/><duration>480</duration><voice>5</voice><type size="full">eighth</type><staff>2</staff></note>
+    </measure>
+    <measure number="1">
+      <attributes>
+        <divisions>960</divisions>
+        <time number="1"><beats>4</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <note><pitch><step>F</step><alter>1</alter><octave>2</octave></pitch><duration>1920</duration><voice>1</voice><type>half</type><staff>1</staff></note>
+      <note><pitch><step>C</step><alter>1</alter><octave>2</octave></pitch><duration>1920</duration><voice>1</voice><type>half</type><staff>1</staff></note>
+      <backup><duration>3840</duration></backup>
+      <attributes>
+        <divisions>960</divisions>
+        <time number="2"><beats>4</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <note><cue/><pitch><step>F</step><alter>1</alter><octave>2</octave></pitch><duration>1920</duration><voice>5</voice><type>half</type><staff>2</staff><notations><technical><string>4</string><fret>0</fret></technical></notations></note>
+      <note><cue/><pitch><step>C</step><alter>1</alter><octave>2</octave></pitch><duration>1920</duration><voice>5</voice><type>half</type><staff>2</staff><notations><technical><string>3</string><fret>0</fret></technical></notations></note>
+    </measure>
+  </part>
+</score-partwise>`;
+            const score = MusicXmlImporterTestHelper.prepareImporterWithBytes(IOHelper.stringToBytes(xml)).readScore();
+            const [notation, tab] = score.tracks[0].staves;
+
+            expect(notation.showStandardNotation).toBe(true);
+            expect(notation.showTablature).toBe(false);
+            expect(notation.tuning).toHaveLength(0);
+            expect(notation.bars[0].clef).toBe(Clef.F4);
+            const notationNotes = beats(score, 0, 1).flatMap(b => b.notes);
+            expect(notationNotes.map(n => [n.realValue, n.playbackVelocity])).toEqual([
+                [42, null],
+                [37, null]
+            ]);
+
+            expect(tab.showStandardNotation).toBe(false);
+            expect(tab.showTablature).toBe(true);
+            expect(tab.standardNotationLineCount).toBe(4);
+            expect(tab.tuning).toEqual([42, 37, 32, 27]);
+            expect(tab.bars[0].clef).toBe(Clef.G2);
+
+            // the cue rest of the pickup measure with <type size="full">
+            const pickup = beats(score, 1, 0);
+            expect(pickup.map(b => [b.isRest, b.size])).toEqual([[true, BeatSize.Auto]]);
+
+            // cue notes without size attribute are cue-sized and silent
+            const tabBeats = beats(score, 1, 1);
+            expect(tabBeats.map(b => b.size)).toEqual([BeatSize.Cue, BeatSize.Cue]);
+            expect(tabBeats.map(b => b.playbackStart)).toEqual([0, 1920]);
+            expect(tabBeats.flatMap(b => b.notes).map(n => [n.string, n.fret, n.playbackVelocity])).toEqual([
+                [1, 0, 0],
+                [2, 0, 0]
+            ]);
+        });
+
+        it('type-size', () => {
+            const score = load([
+                note('', ' size="cue"') +
+                    note('<cue/>') +
+                    note('<cue/>', ' size="full"') +
+                    note('<grace/>') +
+                    note('<grace/><cue/>', ' size="full"') +
+                    note('<grace/><cue/>') +
+                    note('<grace/>', ' size="grace-cue"') +
+                    note('<grace/>', ' size="large"') +
+                    note('', ' size="large"'),
+                '<note><cue/><rest measure="yes"/><duration>4</duration><voice>1</voice></note>'
+            ]);
+            // sizes matching the default of the beat (grace beats small, others full) are stored as Auto
+            expect(beats(score).map(b => b.size)).toEqual([
+                BeatSize.Cue,
+                BeatSize.Cue,
+                BeatSize.Auto,
+                BeatSize.Auto,
+                BeatSize.Full,
+                BeatSize.Auto,
+                BeatSize.Auto,
+                BeatSize.Full,
+                BeatSize.Auto
+            ]);
+            expect(beats(score, 0, 1).map(b => [b.isRest, b.size])).toEqual([[true, BeatSize.Cue]]);
+        });
+
+        it('silent-notes', () => {
+            const score = load([
+                note('', '', 0, ' dynamics="0"') +
+                    note('<cue/>', '', 0, ' dynamics="80"') +
+                    note('', '', 0, ' dynamics="80"') +
+                    note()
+            ]);
+            expect(beats(score).map(b => b.notes[0].playbackVelocity)).toEqual([0, 0, 72, null]);
+        });
+
+        it('staff-type', () => {
+            const roleOf = (staffType: string) =>
+                load([note()], `<staff-details><staff-type>${staffType}</staff-type></staff-details>`).tracks[0]
+                    .staves[0].role;
+            expect(roleOf('regular')).toBe(StaffRole.Regular);
+            expect(roleOf('alternate')).toBe(StaffRole.Alternate);
+            expect(roleOf('cue')).toBe(StaffRole.Cue);
+            expect(roleOf('ossia')).toBe(StaffRole.Ossia);
+            expect(roleOf('editorial')).toBe(StaffRole.Editorial);
+            expect(load([note()]).tracks[0].staves[0].role).toBe(StaffRole.Regular);
+        });
+
+        it('staff-type-linked-staves', () => {
+            // linked notation and tablature staves as written by MuseScore
+            const score = load(
+                [`${note('', '', 1)}<backup><duration>1</duration></backup>${note('', '', 2)}`],
+                '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef>' +
+                    '<clef number="2"><sign>TAB</sign><line>5</line></clef>' +
+                    '<staff-details number="2"><staff-type>alternate</staff-type><staff-lines>6</staff-lines></staff-details>'
+            );
+            expect(score.tracks[0].staves.map(s => s.role)).toEqual([StaffRole.Regular, StaffRole.Alternate]);
+        });
+
+        it('forward-backup-before-notes', () => {
+            const score = load([
+                `<forward><duration>2</duration></forward><backup><duration>2</duration></backup>${note()}`
+            ]);
+            expect(beats(score).map(b => b.playbackStart)).toEqual([0]);
+        });
+
+        it('attributes-after-backup', () => {
+            const score = load(
+                [
+                    `${note('', '', 1)}<backup><duration>1</duration></backup>` +
+                        '<attributes><key number="2"><fifths>-3</fifths></key><clef number="2"><sign>F</sign><line>4</line></clef></attributes>' +
+                        note('', '', 2)
+                ],
+                '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef>'
+            );
+            const bars = score.tracks[0].staves.map(s => s.bars[0]);
+            expect(bars.map(b => [b.clef, b.keySignature])).toEqual([
+                [Clef.G2, KeySignature.C],
+                [Clef.F4, KeySignature.Eb]
+            ]);
+        });
+
+        it('clef-octave-change', () => {
+            const ottavaOf = (change: number) =>
+                load(
+                    [note()],
+                    `<clef><sign>G</sign><line>2</line><clef-octave-change>${change}</clef-octave-change></clef>`
+                ).tracks[0].staves[0].bars[0].clefOttava;
+            expect(ottavaOf(-2)).toBe(Ottavia._15mb);
+            expect(ottavaOf(-1)).toBe(Ottavia._8vb);
+            expect(ottavaOf(1)).toBe(Ottavia._8va);
+            expect(ottavaOf(2)).toBe(Ottavia._15ma);
+        });
+
+        it('cue-tab-staff', async () => {
+            const score = await MusicXmlImporterTestHelper.testReferenceFile('test-data/musicxml4/cue-tab-staff.xml');
+            const [notation, tab] = score.tracks[0].staves;
+            expect(notation.showTablature).toBe(false);
+            expect(tab.showTablature).toBe(true);
+            expect(tab.showStandardNotation).toBe(false);
+            expect(tab.role).toBe(StaffRole.Regular);
+            expect(tab.tuning).toEqual([43, 38, 33, 28]);
+            for (const bar of tab.bars) {
+                for (const beat of bar.voices.flatMap(v => v.beats)) {
+                    for (const n of beat.notes) {
+                        expect(n.playbackVelocity).toBe(0);
+                        expect(n.isStringed).toBe(true);
+                    }
+                }
+            }
+            for (const bar of notation.bars) {
+                for (const beat of bar.voices.flatMap(v => v.beats)) {
+                    for (const n of beat.notes) {
+                        expect(n.playbackVelocity).toBe(null);
+                    }
+                }
+            }
         });
     });
 

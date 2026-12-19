@@ -1,4 +1,6 @@
-import { describe, it } from 'vitest';
+import { Clef } from '@coderline/alphatab/model/Clef';
+import { KeySignature } from '@coderline/alphatab/model/KeySignature';
+import { describe, expect, it } from 'vitest';
 import { MusicXmlImporterTestHelper } from 'test/importer/MusicXmlImporterTestHelper';
 
 describe('MusicXmlImporterTestSuiteTests', () => {
@@ -541,10 +543,14 @@ describe('MusicXmlImporterTestSuiteTests', () => {
     });
 
     it('43c-MultiStaff-DifferentKeysAfterBackup', async () => {
-        await MusicXmlImporterTestHelper.testReferenceFile(
+        const score = await MusicXmlImporterTestHelper.testReferenceFile(
             'test-data/musicxml-testsuite/43c-MultiStaff-DifferentKeysAfterBackup.xml'
         );
-        // not supported
+        const bars = score.tracks[0].staves.map(s => s.bars[0]);
+        expect(bars.map(b => [b.clef, b.keySignature])).toEqual([
+            [Clef.G2, KeySignature.C],
+            [Clef.F4, KeySignature.D]
+        ]);
     });
 
     it('43d-MultiStaff-StaffChange', async () => {
