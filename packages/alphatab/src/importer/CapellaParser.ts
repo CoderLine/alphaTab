@@ -169,7 +169,6 @@ export class CapellaParser {
     private _beamingMode: BeatBeamingMode = BeatBeamingMode.Auto;
     private _galleryObjects!: Map<string, DrawObject>;
 
-    private _voiceCounts!: Map<number /*track*/, number /*count*/>;
     private _isFirstSystem: boolean = true;
     private _initialTempo: number = -1;
     private _syllables: CapellaSyllable[] = [];
@@ -178,7 +177,6 @@ export class CapellaParser {
         this._galleryObjects = new Map<string, DrawObject>();
         this._tieStarts = [];
         this._tieStartIds = new Map<number, boolean>();
-        this._voiceCounts = new Map<number, number>();
         this._slurs = new Map<Beat, SlurDrawObject>();
         this._crescendo = new Map<Beat, WedgeDrawObject>();
         this._isFirstSystem = true;
@@ -588,7 +586,7 @@ export class CapellaParser {
         this._currentVoiceState.currentBarDuration = this._currentBar.masterBar.calculateDuration(false);
         this._currentVoiceState.currentBarComplete = false;
         this._currentVoiceState.currentPosition = 0;
-        this._ensureVoice(staff, voiceIndex);
+        this._ensureVoice(voiceIndex);
     }
 
     private _parseVoice(
@@ -612,7 +610,7 @@ export class CapellaParser {
         } else {
             this._currentVoiceState = this._voiceStates.get(voiceStateKey)!;
             this._currentBar = this._getOrCreateBar(staff, this._currentVoiceState.currentBarIndex);
-            this._ensureVoice(staff, voiceIndex);
+            this._ensureVoice(voiceIndex);
         }
 
         // voice tags always start a new bar
@@ -783,16 +781,9 @@ export class CapellaParser {
         return null;
     }
 
-    private _ensureVoice(staff: Staff, voiceIndex: number) {
+    private _ensureVoice(voiceIndex: number) {
         while (this._currentBar.voices.length < voiceIndex + 1) {
             this._currentBar.addVoice(new Voice());
-        }
-
-        if (
-            !this._voiceCounts.has(staff.track.index) ||
-            this._voiceCounts.get(staff.track.index)! < this._currentBar.voices.length
-        ) {
-            this._voiceCounts.set(staff.track.index, this._currentBar.voices.length);
         }
 
         this._currentVoice = this._currentBar.voices[voiceIndex];
