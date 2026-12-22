@@ -4,6 +4,7 @@ import { Gp7To8Importer } from '@coderline/alphatab/importer/Gp7To8Importer';
 import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { type Beat, BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { BendType } from '@coderline/alphatab/model/BendType';
+import { Clef } from '@coderline/alphatab/model/Clef';
 import { FermataType } from '@coderline/alphatab/model/Fermata';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
@@ -949,6 +950,49 @@ describe('Gp7ImporterTest', () => {
         expect(verse.getConnector(1)).toBe(LyricsConnector.None);
         expect(verse.getSyllable(2)).toBe('e‿f');
         expect(verse.getConnector(2)).toBe(LyricsConnector.Extender);
+    });
+
+    it('reused-bar-and-voice-ids', () => {
+        const source = ScoreLoader.loadAlphaTex(`
+            \\track "T"
+            3.3.4 5.3.4 7.3.4 5.3.4 | \\clef F4 5.2.2 7.2.2 | 0.6.1 | 0.6.1 | 0.6.1
+        `);
+        const doc = new XmlDocument();
+        doc.parse(new GpifWriter().writeXml(source));
+        const root = doc.firstElement!;
+        // the third and fourth measure use the bars of the first two, the fifth has an own bar with the first voice
+        const barsOfMasterBars = root
+            .findChildElement('MasterBars')!
+            .getElementsByTagName('MasterBar')
+            .map(m => m.findChildElement('Bars')!);
+        barsOfMasterBars[2].innerText = barsOfMasterBars[0].innerText;
+        barsOfMasterBars[3].innerText = barsOfMasterBars[1].innerText;
+        const voicesOfBars = root
+            .findChildElement('Bars')!
+            .getElementsByTagName('Bar')
+            .map(b => b.findChildElement('Voices')!);
+        voicesOfBars[4].innerText = voicesOfBars[0].innerText;
+
+        const parser = new GpifParser();
+        parser.parseXml(doc.toFormattedString('', true), new Settings());
+
+        const bars = parser.score.tracks[0].staves[0].bars;
+        expect(bars.map(b => b.voices.length)).toEqual([1, 1, 1, 1, 1]);
+        expect(bars.map(b => b.voices[0].beats.map(x => x.notes[0].fret.toString()).join(' '))).toEqual([
+            '3 5 7 5',
+            '5 7',
+            '3 5 7 5',
+            '5 7',
+            '3 5 7 5'
+        ]);
+        expect(bars[1].clef).toBe(Clef.F4);
+        expect(bars[3].clef).toBe(Clef.F4);
+        expect(new Set<number>(bars.map(b => b.id)).size).toBe(5);
+        for (let i = 0; i < bars.length; i++) {
+            expect(bars[i].index).toBe(i);
+            expect(bars[i].voices[0].bar === bars[i]).toBe(true);
+            expect(bars[i].nextBar === (i < bars.length - 1 ? bars[i + 1] : null)).toBe(true);
+        }
     });
 
     it('track-mixer-roundtrip', () => {

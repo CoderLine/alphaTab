@@ -1134,6 +1134,9 @@ export class Beat {
             this.tupletGroup = currentTupletGroup;
         }
 
+        if (this.automations.length === 0) {
+            return;
+        }
         const barDuration = this.voice.bar.masterBar.calculateDuration(false);
         const validBeatAutomations: Automation[] = [];
         for (const automation of this.automations) {

@@ -168,9 +168,9 @@ export class Track {
      * @since 1.9.0
      */
     public getOrRegisterPercussionArticulation(articulation: InstrumentArticulation): number {
-        const uniqueId = articulation.uniqueId;
         for (let i = 0; i < this.percussionArticulations.length; i++) {
-            if (this.percussionArticulations[i].uniqueId === uniqueId) {
+            const registered = this.percussionArticulations[i];
+            if (registered.id === articulation.id && registered.elementType === articulation.elementType) {
                 return i;
             }
         }

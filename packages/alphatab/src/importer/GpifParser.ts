@@ -1,5 +1,3 @@
-import { BeatCloner } from '@coderline/alphatab/generated/model/BeatCloner';
-import { NoteCloner } from '@coderline/alphatab/generated/model/NoteCloner';
 import { GuitarProLyrics } from '@coderline/alphatab/importer/GuitarProLyrics';
 import { UnsupportedFormatError } from '@coderline/alphatab/importer/UnsupportedFormatError';
 import { Logger } from '@coderline/alphatab/Logger';
@@ -59,18 +57,6 @@ import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection
 import type { Settings } from '@coderline/alphatab/Settings';
 import { XmlDocument } from '@coderline/alphatab/xml/XmlDocument';
 import type { XmlNode } from '@coderline/alphatab/xml/XmlNode';
-
-/**
- * This structure represents a duration within a gpif
- * @internal
- */
-export class GpifRhythm {
-    public id: string = '';
-    public dots: number = 0;
-    public tupletDenominator: number = -1;
-    public tupletNumerator: number = -1;
-    public value: Duration = Duration.Quarter;
-}
 
 /**
  * @internal
@@ -155,16 +141,14 @@ export class GpifParser {
     private _tracksById!: Map<string, Track>;
     private _masterBars!: MasterBar[];
     private _barsOfMasterBar!: Array<string[]>;
-    private _barsById!: Map<string, Bar>;
-    private _voicesOfBar!: Map<string, string[]>;
-    private _voiceById!: Map<string, Voice>;
-    private _beatsOfVoice!: Map<string, string[]>;
-    private _rhythmOfBeat!: Map<string, string>;
-    private _beatById!: Map<string, Beat>;
-    private _rhythmById!: Map<string, GpifRhythm>;
-    private _noteById!: Map<string, Note>;
-    private _notesOfBeat!: Map<string, string[]>;
-    private _tappedNotes!: Set<string>;
+    // Every reference to an ID is an own element of the model, hence the nodes are kept and read per reference.
+    // The readers from the bars down run per reference. They loop by index, as for-of allocates per step until the
+    // JIT compiler has optimized the loop.
+    private _barNodesById!: Map<string, XmlNode>;
+    private _voiceNodesById!: Map<string, XmlNode>;
+    private _beatNodesById!: Map<string, XmlNode>;
+    private _noteNodesById!: Map<string, XmlNode>;
+    private _rhythmNodesById!: Map<string, XmlNode>;
     private _lyricsByTrack!: Map<string, Lyrics[]>;
     private _soundsByTrack!: Map<string, Map<string, GpifSound>>;
     private _hasAnacrusis: boolean = false;
@@ -190,16 +174,11 @@ export class GpifParser {
         this._tracksById = new Map<string, Track>();
         this._masterBars = [];
         this._barsOfMasterBar = [];
-        this._voicesOfBar = new Map<string, string[]>();
-        this._barsById = new Map<string, Bar>();
-        this._voiceById = new Map<string, Voice>();
-        this._beatsOfVoice = new Map<string, string[]>();
-        this._beatById = new Map<string, Beat>();
-        this._rhythmOfBeat = new Map<string, string>();
-        this._rhythmById = new Map<string, GpifRhythm>();
-        this._notesOfBeat = new Map<string, string[]>();
-        this._noteById = new Map<string, Note>();
-        this._tappedNotes = new Set<string>();
+        this._barNodesById = new Map<string, XmlNode>();
+        this._voiceNodesById = new Map<string, XmlNode>();
+        this._beatNodesById = new Map<string, XmlNode>();
+        this._noteNodesById = new Map<string, XmlNode>();
+        this._rhythmNodesById = new Map<string, XmlNode>();
         this._lyricsByTrack = new Map<string, Lyrics[]>();
         this._soundsByTrack = new Map<string, Map<string, GpifSound>>();
 
@@ -266,10 +245,9 @@ export class GpifParser {
 
     private _parseDom(dom: XmlDocument): void {
         const root: XmlNode | null = dom.firstElement;
-        // the XML uses IDs for referring elements within the
-        //  Therefore we do the parsing in 2 steps:
-        // - at first we read all model elements and store them by ID in a lookup table
-        // - after that we need to join up the information.
+        // the XML uses IDs for referring elements within the file. Therefore we do the parsing in 2 steps:
+        // - at first we read the score, master bars and tracks and index the nodes of the other elements by ID
+        // - after that we read the bars with everything below them along the references of the master bars
         if (root && root.localName === 'GPIF') {
             this.score = new Score();
             // parse all children
@@ -301,19 +279,19 @@ export class GpifParser {
                         this._parseMasterBarsNode(n);
                         break;
                     case 'Bars':
-                        this._parseBars(n);
+                        GpifParser._indexById(n, this._barNodesById);
                         break;
                     case 'Voices':
-                        this._parseVoices(n);
+                        GpifParser._indexById(n, this._voiceNodesById);
                         break;
                     case 'Beats':
-                        this._parseBeats(n);
+                        GpifParser._indexById(n, this._beatNodesById);
                         break;
                     case 'Notes':
-                        this._parseNotes(n);
+                        GpifParser._indexById(n, this._noteNodesById);
                         break;
                     case 'Rhythms':
-                        this._parseRhythms(n);
+                        GpifParser._indexById(n, this._rhythmNodesById);
                         break;
                     case 'Assets':
                         this._parseAssets(n);
@@ -448,10 +426,15 @@ export class GpifParser {
             return [];
         }
 
-        return text
-            .split(separator)
-            .map(t => t.trim())
-            .filter(t => t.length > 0);
+        const parts: string[] = [];
+        const rawParts = text.split(separator);
+        for (let i = 0; i < rawParts.length; i++) {
+            const trimmed = rawParts[i].trim();
+            if (trimmed.length > 0) {
+                parts.push(trimmed);
+            }
+        }
+        return parts;
     }
 
     //
@@ -1792,26 +1775,26 @@ export class GpifParser {
         masterBar.addFermata(offset, fermata);
     }
 
-    //
-    // <Bars>...</Bars>
-    //
-    private _parseBars(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Bar':
-                    this._parseBar(c);
-                    break;
-            }
+    private static _indexById(node: XmlNode, nodesById: Map<string, XmlNode>): void {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
+            nodesById.set(c.getAttribute('id'), c);
         }
     }
 
-    private _parseBar(node: XmlNode): void {
+    //
+    // <Bar>...</Bar>
+    //
+    private _parseBar(node: XmlNode, staff: Staff): Bar {
         const bar: Bar = new Bar();
-        const barId: string = node.getAttribute('id');
-        for (const c of node.childElements()) {
+        staff.addBar(bar);
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Voices':
-                    this._voicesOfBar.set(barId, GpifParser._splitSafe(c.innerText));
+                    this._parseVoices(c, bar, staff);
                     break;
                 case 'Clef':
                     switch (c.innerText) {
@@ -1866,58 +1849,67 @@ export class GpifParser {
                     break;
             }
         }
-        this._barsById.set(barId, bar);
+        return bar;
     }
 
-    //
-    // <Voices>...</Voices>
-    //
-    private _parseVoices(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Voice':
-                    this._parseVoice(c);
-                    break;
+    private _parseVoices(node: XmlNode, bar: Bar, staff: Staff): void {
+        let pendingPlaceholders = 0;
+        const voiceIds = GpifParser._splitSafe(node.innerText);
+        for (let i = 0; i < voiceIds.length; i++) {
+            const voiceId = voiceIds[i];
+            if (voiceId === GpifParser._invalidId) {
+                pendingPlaceholders++;
+            } else {
+                while (pendingPlaceholders > 0) {
+                    ModelUtils.appendPlaceholderVoice(bar);
+                    pendingPlaceholders--;
+                }
+                this._parseVoice(this._voiceNodesById.get(voiceId)!, bar, staff);
             }
         }
     }
 
-    private _parseVoice(node: XmlNode): void {
+    //
+    // <Voice>...</Voice>
+    //
+    private _parseVoice(node: XmlNode, bar: Bar, staff: Staff): void {
         const voice: Voice = new Voice();
-        const voiceId: string = node.getAttribute('id');
-        for (const c of node.childElements()) {
+        bar.addVoice(voice);
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Beats':
-                    this._beatsOfVoice.set(voiceId, GpifParser._splitSafe(c.innerText));
-                    break;
-            }
-        }
-        this._voiceById.set(voiceId, voice);
-    }
-
-    //
-    // <Beats>...</Beats>
-    //
-    private _parseBeats(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Beat':
-                    this._parseBeat(c);
+                    const beatIds = GpifParser._splitSafe(c.innerText);
+                    for (let j = 0; j < beatIds.length; j++) {
+                        if (beatIds[j] !== GpifParser._invalidId) {
+                            this._parseBeat(this._beatNodesById.get(beatIds[j])!, voice, staff);
+                        }
+                    }
                     break;
             }
         }
     }
 
-    private _parseBeat(node: XmlNode): void {
+    //
+    // <Beat>...</Beat>
+    //
+    private _parseBeat(node: XmlNode, voice: Voice, staff: Staff): void {
         const beat: Beat = new Beat();
-        const beatId: string = node.getAttribute('id');
-        for (const c of node.childElements()) {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Notes':
-                    this._notesOfBeat.set(beatId, GpifParser._splitSafe(c.innerText));
+                    const noteIds = GpifParser._splitSafe(c.innerText);
+                    for (let j = 0; j < noteIds.length; j++) {
+                        if (noteIds[j] !== GpifParser._invalidId) {
+                            this._parseNote(this._noteNodesById.get(noteIds[j])!, beat, staff);
+                        }
+                    }
                     break;
                 case 'Rhythm':
-                    this._rhythmOfBeat.set(beatId, c.getAttribute('ref'));
+                    this._parseRhythm(this._rhythmNodesById.get(c.getAttribute('ref'))!, beat);
                     break;
                 case 'Fadding':
                     switch (c.innerText) {
@@ -2127,7 +2119,10 @@ export class GpifParser {
                     break;
             }
         }
-        this._beatById.set(beatId, beat);
+        if (staff.isPercussion) {
+            GpifParser._fitPercussionStrings(beat, staff.tuning.length);
+        }
+        voice.addBeat(beat);
     }
 
     private _parseBeatLyrics(node: XmlNode): string[] {
@@ -2260,7 +2255,9 @@ export class GpifParser {
         let whammyMiddleOffset1: number | null = null;
         let whammyMiddleOffset2: number | null = null;
         let whammyDestination: BendPoint | null = null;
-        for (const c of node.childElements()) {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Property':
                     const name: string = c.getAttribute('name');
@@ -2449,25 +2446,16 @@ export class GpifParser {
     }
 
     //
-    // <Notes>...</Notes>
+    // <Note>...</Note>
     //
-    private _parseNotes(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Note':
-                    this._parseNote(c);
-                    break;
-            }
-        }
-    }
-
-    private _parseNote(node: XmlNode): void {
+    private _parseNote(node: XmlNode, beat: Beat, staff: Staff): void {
         const note: Note = new Note();
-        const noteId: string = node.getAttribute('id');
-        for (const c of node.childElements()) {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Properties':
-                    this._parseNoteProperties(c, note, noteId);
+                    this._parseNoteProperties(c, note, beat);
                     break;
                 case 'Velocity': {
                     const velocity = GpifParser._parseIntSafe(c.innerText, -1);
@@ -2601,10 +2589,28 @@ export class GpifParser {
                     break;
             }
         }
-        this._noteById.set(noteId, note);
+        if (staff.isPercussion) {
+            note.fret = Number.NaN;
+        } else {
+            note.percussionArticulation = Number.NaN;
+        }
+        beat.addNote(note);
+        // Normalise `percussionArticulation` to the track-local index.
+        if (staff.isPercussion && note.percussionArticulation >= 0) {
+            const trackArticulations = staff.track.percussionArticulations;
+            let known: InstrumentArticulation | null = null;
+            if (note.percussionArticulation < trackArticulations.length) {
+                known = trackArticulations[note.percussionArticulation];
+            } else {
+                known = PercussionMapper.getArticulationById(note.percussionArticulation);
+            }
+            if (known !== null) {
+                note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(known);
+            }
+        }
     }
 
-    private _parseNoteProperties(node: XmlNode, note: Note, noteId: string): void {
+    private _parseNoteProperties(node: XmlNode, note: Note, beat: Beat): void {
         let isBended: boolean = false;
         let bendOrigin: BendPoint | null = null;
         let bendMiddleValue: number | null = null;
@@ -2616,7 +2622,9 @@ export class GpifParser {
         let element: number = -1;
         let variation: number = -1;
         let hasTransposedPitch = false;
-        for (const c of node.childElements()) {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'Property':
                     const name: string = c.getAttribute('name');
@@ -2639,7 +2647,7 @@ export class GpifParser {
                             variation = GpifParser._parseIntSafe(c.findChildElement('Variation')?.innerText, 0);
                             break;
                         case 'Tapped':
-                            this._tappedNotes.add(noteId);
+                            beat.tap = true;
                             break;
                         case 'HarmonicType':
                             const htype = c.findChildElement('HType');
@@ -2818,38 +2826,29 @@ export class GpifParser {
             note.addBendPoint(bendDestination);
         }
 
-        // Temporary MIDI id; normalised to a track-local index in `_attachNoteToBeat`.
+        // Temporary MIDI id; normalised to a track-local index in `_parseNote`.
         if (element !== -1 && variation !== -1) {
             note.percussionArticulation = PercussionMapper.articulationFromElementVariation(element, variation);
         }
     }
 
     private _parseConcertPitch(node: XmlNode, note: Note) {
-        const pitch = node.findChildElement('Pitch');
-        if (pitch) {
-            for (const c of pitch.childElements()) {
-                switch (c.localName) {
-                    case 'Accidental':
-                        switch (c.innerText) {
-                            case '':
-                                note.accidentalMode = NoteAccidentalMode.ForceNatural;
-                                break;
-                            case 'x':
-                                note.accidentalMode = NoteAccidentalMode.ForceDoubleSharp;
-                                break;
-                            case '#':
-                                note.accidentalMode = NoteAccidentalMode.ForceSharp;
-                                break;
-                            case 'b':
-                                note.accidentalMode = NoteAccidentalMode.ForceFlat;
-                                break;
-                            case 'bb':
-                                note.accidentalMode = NoteAccidentalMode.ForceDoubleFlat;
-                                break;
-                        }
-                        break;
-                }
-            }
+        switch (node.findChildElement('Pitch')?.findChildElement('Accidental')?.innerText) {
+            case '':
+                note.accidentalMode = NoteAccidentalMode.ForceNatural;
+                break;
+            case 'x':
+                note.accidentalMode = NoteAccidentalMode.ForceDoubleSharp;
+                break;
+            case '#':
+                note.accidentalMode = NoteAccidentalMode.ForceSharp;
+                break;
+            case 'b':
+                note.accidentalMode = NoteAccidentalMode.ForceFlat;
+                break;
+            case 'bb':
+                note.accidentalMode = NoteAccidentalMode.ForceDoubleFlat;
+                break;
         }
     }
 
@@ -2861,69 +2860,57 @@ export class GpifParser {
         return gpxOffset * GpifParser._bendPointPositionFactor;
     }
 
-    private _parseRhythms(node: XmlNode): void {
-        for (const c of node.childElements()) {
-            switch (c.localName) {
-                case 'Rhythm':
-                    this._parseRhythm(c);
-                    break;
-            }
-        }
-    }
-
-    private _parseRhythm(node: XmlNode): void {
-        const rhythm: GpifRhythm = new GpifRhythm();
-        const rhythmId: string = node.getAttribute('id');
-        rhythm.id = rhythmId;
-        for (const c of node.childElements()) {
+    private _parseRhythm(node: XmlNode, beat: Beat): void {
+        const elements = node.childElements();
+        for (let i = 0; i < elements.length; i++) {
+            const c = elements[i];
             switch (c.localName) {
                 case 'NoteValue':
                     switch (c.innerText) {
                         case 'Long':
-                            rhythm.value = Duration.QuadrupleWhole;
+                            beat.duration = Duration.QuadrupleWhole;
                             break;
                         case 'DoubleWhole':
-                            rhythm.value = Duration.DoubleWhole;
+                            beat.duration = Duration.DoubleWhole;
                             break;
                         case 'Whole':
-                            rhythm.value = Duration.Whole;
+                            beat.duration = Duration.Whole;
                             break;
                         case 'Half':
-                            rhythm.value = Duration.Half;
+                            beat.duration = Duration.Half;
                             break;
                         case 'Quarter':
-                            rhythm.value = Duration.Quarter;
+                            beat.duration = Duration.Quarter;
                             break;
                         case 'Eighth':
-                            rhythm.value = Duration.Eighth;
+                            beat.duration = Duration.Eighth;
                             break;
                         case '16th':
-                            rhythm.value = Duration.Sixteenth;
+                            beat.duration = Duration.Sixteenth;
                             break;
                         case '32nd':
-                            rhythm.value = Duration.ThirtySecond;
+                            beat.duration = Duration.ThirtySecond;
                             break;
                         case '64th':
-                            rhythm.value = Duration.SixtyFourth;
+                            beat.duration = Duration.SixtyFourth;
                             break;
                         case '128th':
-                            rhythm.value = Duration.OneHundredTwentyEighth;
+                            beat.duration = Duration.OneHundredTwentyEighth;
                             break;
                         case '256th':
-                            rhythm.value = Duration.TwoHundredFiftySixth;
+                            beat.duration = Duration.TwoHundredFiftySixth;
                             break;
                     }
                     break;
                 case 'PrimaryTuplet':
-                    rhythm.tupletNumerator = GpifParser._parseIntSafe(c.getAttribute('num'), -1);
-                    rhythm.tupletDenominator = GpifParser._parseIntSafe(c.getAttribute('den'), -1);
+                    beat.tupletNumerator = GpifParser._parseIntSafe(c.getAttribute('num'), -1);
+                    beat.tupletDenominator = GpifParser._parseIntSafe(c.getAttribute('den'), -1);
                     break;
                 case 'AugmentationDot':
-                    rhythm.dots = GpifParser._parseIntSafe(c.getAttribute('count'), 0);
+                    beat.dots = GpifParser._parseIntSafe(c.getAttribute('count'), 0);
                     break;
             }
         }
-        this._rhythmById.set(rhythmId, rhythm);
     }
 
     private _keyFor(trackId: string, base: [KeySignature, KeySignatureType]): [KeySignature, KeySignatureType] {
@@ -2945,45 +2932,6 @@ export class GpifParser {
         }
     }
 
-    private _attachVoiceToBar(bar: Bar, voiceId: string, staff: Staff): void {
-        const voice: Voice = this._voiceById.get(voiceId)!;
-        bar.addVoice(voice);
-        const beatIds = this._beatsOfVoice.get(voiceId);
-        if (!beatIds) {
-            return;
-        }
-        for (const beatId of beatIds) {
-            if (beatId !== GpifParser._invalidId) {
-                this._attachBeatToVoice(voice, beatId, staff);
-            }
-        }
-    }
-
-    // Beat objects in the parser scratch are shared across bars in gp6, so
-    // every attachment gets a fresh clone before being wired into the model.
-    private _attachBeatToVoice(voice: Voice, beatId: string, staff: Staff): void {
-        const beat: Beat = BeatCloner.clone(this._beatById.get(beatId)!);
-        voice.addBeat(beat);
-        const rhythmId: string = this._rhythmOfBeat.get(beatId)!;
-        const rhythm: GpifRhythm = this._rhythmById.get(rhythmId)!;
-        beat.duration = rhythm.value;
-        beat.dots = rhythm.dots;
-        beat.tupletNumerator = rhythm.tupletNumerator;
-        beat.tupletDenominator = rhythm.tupletDenominator;
-        const noteIds = this._notesOfBeat.get(beatId);
-        if (!noteIds) {
-            return;
-        }
-        for (const noteId of noteIds) {
-            if (noteId !== GpifParser._invalidId) {
-                this._attachNoteToBeat(beat, noteId, staff);
-            }
-        }
-        if (staff.isPercussion) {
-            GpifParser._fitPercussionStrings(beat, staff.tuning.length);
-        }
-    }
-
     /**
      * Moves percussion notes with a string outside of the staff onto a string of the staff:
      * the nearest one if no other note of the beat uses it, otherwise the highest unused one.
@@ -2992,7 +2940,8 @@ export class GpifParser {
         if (stringCount === 0) {
             return;
         }
-        for (const note of beat.notes) {
+        for (let i = 0; i < beat.notes.length; i++) {
+            const note = beat.notes[i];
             if (Number.isNaN(note.string) || (note.string >= 1 && note.string <= stringCount)) {
                 continue;
             }
@@ -3010,32 +2959,6 @@ export class GpifParser {
             }
             note.string = fitted;
             beat.noteStringLookup.set(fitted, note);
-        }
-    }
-
-    private _attachNoteToBeat(beat: Beat, noteId: string, staff: Staff): void {
-        const note = NoteCloner.clone(this._noteById.get(noteId)!);
-        if (staff.isPercussion) {
-            note.fret = Number.NaN;
-        } else {
-            note.percussionArticulation = Number.NaN;
-        }
-        beat.addNote(note);
-        if (this._tappedNotes.has(noteId)) {
-            beat.tap = true;
-        }
-        // Normalise `percussionArticulation` to the track-local index.
-        if (staff.isPercussion && note.percussionArticulation >= 0) {
-            const trackArticulations = staff.track.percussionArticulations;
-            let known: InstrumentArticulation | null = null;
-            if (note.percussionArticulation < trackArticulations.length) {
-                known = trackArticulations[note.percussionArticulation];
-            } else {
-                known = PercussionMapper.getArticulationById(note.percussionArticulation);
-            }
-            if (known !== null) {
-                note.percussionArticulation = staff.track.getOrRegisterPercussionArticulation(known);
-            }
         }
     }
 
@@ -3131,10 +3054,9 @@ export class GpifParser {
                     trackIndex++;
                     continue;
                 }
-                const bar: Bar = this._barsById.get(barId)!;
                 const track: Track = this.score.tracks[trackIndex];
                 const staff: Staff = track.staves[staffIndex];
-                staff.addBar(bar);
+                const bar: Bar = this._parseBar(this._barNodesById.get(barId)!, staff);
 
                 const masterBarIndex = staff.bars.length - 1;
                 if (this._keySignatures.has(masterBarIndex)) {
@@ -3151,21 +3073,6 @@ export class GpifParser {
                     bar.barLineRight = BarLineStyle.LightLight;
                 }
 
-                const voiceIds = this._voicesOfBar.get(barId);
-                if (voiceIds) {
-                    let pendingPlaceholders = 0;
-                    for (const voiceId of voiceIds) {
-                        if (voiceId === GpifParser._invalidId) {
-                            pendingPlaceholders++;
-                        } else {
-                            while (pendingPlaceholders > 0) {
-                                ModelUtils.appendPlaceholderVoice(bar);
-                                pendingPlaceholders--;
-                            }
-                            this._attachVoiceToBar(bar, voiceId, staff);
-                        }
-                    }
-                }
                 this._equalizeVoiceCount(staff, bar, staffVoiceLimits);
                 staffIndex++;
                 if (staffIndex >= track.staves.length) {
