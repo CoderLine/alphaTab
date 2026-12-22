@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { BarLayoutingInfo } from '@coderline/alphatab/rendering/staves/BarLayoutingInfo';
+import { describe, expect, it } from 'vitest';
 
 /**
  * Unit tests pinning the power-law spring formula introduced by the spacing spike.
@@ -306,6 +306,19 @@ describe('BarLayoutingInfoMinimumWidths', () => {
         for (const g of gaps(info, force, 25)) {
             expect(g).toBeCloseTo(5, 8);
         }
+    });
+
+    it('a span rod keeps the on-time positions of its beats apart', () => {
+        const info = new BarLayoutingInfo(Math.SQRT2);
+        for (let i = 0; i < 4; i++) {
+            info.addSpring(i * 120, 120, 0, 0, 2);
+        }
+        info.addSpanRod(120, 360, 50);
+        info.finish();
+        expect(info.minStretchForce).toBeGreaterThan(2 * info.springs.get(0)!.springConstant);
+        const positions = info.buildOnTimePositions(info.minStretchForce);
+        expect(positions[3] - positions[1]).toBeCloseTo(50, 8);
+        expect(positions[1] - positions[0]).toBeCloseTo(25, 8);
     });
 
     it('stretched bars keep the proportional spacing', () => {

@@ -251,36 +251,6 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
         return this._getMainY(requestedPosition);
     }
 
-    /**
-     * The y at which a tie or slur above the given note ends.
-     * @remarks
-     * Above the top number of the beat, the arc keeps clear of the number and its octave dots. A lower
-     * number of a chord has the next number directly above it, so its arc ends at the number itself.
-     */
-    public getNoteArcY(note: Note): number {
-        const chord = this.chord;
-        let head: NumberedNoteHeadGlyph | null = this.noteHead;
-        let offsetY = this.y;
-        if (chord) {
-            head = chord.getHead(note);
-            offsetY += chord.y;
-            if (head && head !== chord.highestHead) {
-                return NumberedBeatGlyph._getHeadY(offsetY, head, NoteYPosition.Top);
-            }
-        }
-        if (!head) {
-            return this.getNoteY(note, NoteYPosition.Top);
-        }
-        const staffSpace = this.renderer.smuflMetrics.oneStaffSpace;
-        return (
-            offsetY +
-            Math.min(
-                head.y - head.height / 2 - NumberedNoteHeadGlyph.arcNumberGap * staffSpace,
-                head.getBoundingBoxTop() - NumberedNoteHeadGlyph.arcDotGap * staffSpace
-            )
-        );
-    }
-
     public override getRestY(requestedPosition: NoteYPosition): number {
         return this._getMainY(requestedPosition);
     }
@@ -427,11 +397,7 @@ export class NumberedBeatGlyph extends BeatOnNoteGlyphBase {
         return head;
     }
 
-    private static _resolveAccidental(
-        keySignature: KeySignature,
-        note: Note,
-        spelling: SpelledPitch
-    ): AccidentalType {
+    private static _resolveAccidental(keySignature: KeySignature, note: Note, spelling: SpelledPitch): AccidentalType {
         if (note.accidentalMode === NoteAccidentalMode.ForceNone) {
             return AccidentalType.None;
         }

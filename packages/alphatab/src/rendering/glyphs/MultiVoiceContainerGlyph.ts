@@ -1,4 +1,5 @@
 import type { Beat } from '@coderline/alphatab/model/Beat';
+import { Duration } from '@coderline/alphatab/model/Duration';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import type { Note } from '@coderline/alphatab/model/Note';
@@ -8,7 +9,10 @@ import { type Voice, VoiceSubElement } from '@coderline/alphatab/model/Voice';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import type { NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
-import type { BeatContainerGlyphBase } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
+import {
+    BeatContainerGlyph,
+    type BeatContainerGlyphBase
+} from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
 import type { BarLayoutingInfo } from '@coderline/alphatab/rendering/staves/BarLayoutingInfo';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
@@ -230,45 +234,91 @@ export class MultiVoiceContainerGlyph extends Glyph {
 
     private _emitBeatContainerSkyline(beatContainer: BeatContainerGlyphBase): void {
         const renderer = this.renderer;
-        const rendererBottom = renderer.height;
         const base = this.x + beatContainer.x;
-        const containerTop = beatContainer.getBoundingBoxTop();
-        const containerBottom = beatContainer.getBoundingBoxBottom();
-        const topOver = !Number.isNaN(containerTop) && containerTop < 0;
-        const botOver = !Number.isNaN(containerBottom) && containerBottom > rendererBottom;
-
-        // Notehead extent (PreNotes..PostNotes), not slot width (which includes spring spacing).
-        if (topOver || botOver) {
-            const xStart = base + beatContainer.getBeatX(BeatXPosition.PreNotes, false);
-            const xEnd = base + beatContainer.getBeatX(BeatXPosition.PostNotes, false);
-            if (xEnd > xStart) {
-                if (topOver) {
-                    renderer.insertSkylineTop(xStart, xEnd, containerTop * -1);
-                }
-                if (botOver) {
-                    renderer.insertSkylineBottom(xStart, xEnd, containerBottom - rendererBottom);
-                }
-            }
+        if (renderer.tracesContent) {
+            this._emitTracedBeat(beatContainer, base);
+            return;
         }
-
+        // Notehead extent (PreNotes..PostNotes), not slot width (which includes spring spacing).
+        renderer.insertSkylineBox(
+            base + beatContainer.getBeatX(BeatXPosition.PreNotes, false),
+            base + beatContainer.getBeatX(BeatXPosition.PostNotes, false),
+            beatContainer.getNotesBoundingBoxTop(),
+            beatContainer.getNotesBoundingBoxBottom()
+        );
         const pending = beatContainer.pendingEffectOverflowsOrNull;
-        if (pending && pending.length > 0) {
-            const pendingXStart = base;
-            const pendingXEnd = base + beatContainer.width;
-            if (pendingXEnd > pendingXStart) {
-                for (const r of pending) {
-                    if (r.minY < 0) {
-                        renderer.insertSkylineTop(pendingXStart, pendingXEnd, r.minY * -1);
-                    }
-                    if (r.maxY > rendererBottom) {
-                        renderer.insertSkylineBottom(pendingXStart, pendingXEnd, r.maxY - rendererBottom);
-                    }
-                }
+        if (pending) {
+            for (let i = 0; i < pending.length; i++) {
+                renderer.insertSkylineBox(base, base + beatContainer.width, pending[i].minY, pending[i].maxY);
             }
         }
 
         beatContainer.emitSkyline(base);
         renderer.emitBeatSkyline(beatContainer);
+    }
+
+    /**
+     * Writes what the beat draws as boxes, left to right, into the skyline and, but for a numbered dash, into the
+     * renderer's {@link BarRendererBase.obstacles}: what stands before the accidentals, the accidentals with the
+     * parentheses opening before them, then the notes or the rest together with the marks stacked on them.
+     */
+    private _emitTracedBeat(beatContainer: BeatContainerGlyphBase, base: number): void {
+        const pre = base + beatContainer.getBeatX(BeatXPosition.PreNotes, false);
+        const accidentals = base + beatContainer.getAccidentalsX();
+        const on = base + beatContainer.getBeatX(BeatXPosition.OnNotes, false);
+        const post = base + beatContainer.getBeatX(BeatXPosition.PostNotes, false);
+        const beat = beatContainer instanceof BeatContainerGlyph ? beatContainer.beat : null;
+        const rest = beat === null || beat.isRest;
+        const notes =
+            (rest || beat!.graceType !== GraceType.None ? 0 : 2) + (rest || beat!.duration < Duration.Half ? 0 : 1);
+        const voice = beat !== null ? beat.voice.index : -1;
+        const index = beat !== null ? beat.index : -1;
+        this._emitTracedBox(
+            pre,
+            accidentals,
+            beatContainer.getPreNotesExtent(true, true),
+            beatContainer.getPreNotesExtent(true, false),
+            voice,
+            0,
+            index
+        );
+        this._emitTracedBox(
+            accidentals,
+            on,
+            beatContainer.getPreNotesExtent(false, true),
+            beatContainer.getPreNotesExtent(false, false),
+            voice,
+            0,
+            index
+        );
+        this._emitTracedBox(
+            on,
+            post,
+            beatContainer.getMarkedOnNotesExtent(true),
+            beatContainer.getMarkedOnNotesExtent(false),
+            voice,
+            notes,
+            index
+        );
+        beatContainer.emitSkyline(base);
+        this.renderer.emitBeatSkyline(beatContainer);
+    }
+
+    /** Writes one box of {@link _emitTracedBeat} into the skyline and, but for `voice` −1, into the obstacles. */
+    private _emitTracedBox(
+        left: number,
+        right: number,
+        top: number,
+        bottom: number,
+        voice: number,
+        kind: number,
+        index: number
+    ): void {
+        const renderer = this.renderer;
+        renderer.insertSkylineBox(left, right, top, bottom);
+        if (voice >= 0) {
+            renderer.addObstacle(left, right, top, bottom, voice, kind, index);
+        }
     }
 
     public registerLayoutingInfo(info: BarLayoutingInfo): void {

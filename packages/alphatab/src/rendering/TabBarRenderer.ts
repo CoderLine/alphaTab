@@ -9,10 +9,12 @@ import { TabRhythmMode } from '@coderline/alphatab/NotationSettings';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { type BarRendererBase, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
+import { CurveLineFit } from '@coderline/alphatab/rendering/bows/Bow';
 import {
     BeatContainerGlyph,
     type BeatContainerGlyphBase
 } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
+import type { NoteNumberGlyph } from '@coderline/alphatab/rendering/glyphs/NoteNumberGlyph';
 import { TabBeatContainerGlyph } from '@coderline/alphatab/rendering/glyphs/TabBeatContainerGlyph';
 import type { TabBeatGlyph } from '@coderline/alphatab/rendering/glyphs/TabBeatGlyph';
 import { TabClefGlyph } from '@coderline/alphatab/rendering/glyphs/TabClefGlyph';
@@ -26,7 +28,6 @@ import type { BeamingHelper } from '@coderline/alphatab/rendering/utils/BeamingH
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 import type { ScrambledPath } from '@coderline/alphatab/rendering/utils/ScrambledPath';
 import { TabFingering } from '@coderline/alphatab/rendering/utils/TabFingering';
-import type { NoteNumberGlyph } from '@coderline/alphatab/rendering/glyphs/NoteNumberGlyph';
 
 /**
  * This BarRenderer renders a bar using guitar tablature notation
@@ -116,6 +117,10 @@ export class TabBarRenderer extends LineBarRenderer {
 
     public override get staffLineBarSubElement(): BarSubElement {
         return BarSubElement.GuitarTabsStaffLine;
+    }
+
+    public override get curveLineFit(): CurveLineFit {
+        return CurveLineFit.Apexes;
     }
 
     public override get lineSpacing(): number {

@@ -456,7 +456,7 @@ export abstract class ScoreNoteChordGlyphBase extends Glyph {
     /**
      * The main note head of the given note, `null` if the note has none in this chord.
      */
-    protected getNoteGlyph(note: Note): NoteHeadGlyphBase | null {
+    public getNoteGlyph(note: Note): NoteHeadGlyphBase | null {
         const infos = this._infos;
         for (let i = 0, j = infos.length; i < j; i++) {
             const n = infos[i].note;

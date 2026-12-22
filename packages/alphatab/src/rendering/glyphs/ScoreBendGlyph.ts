@@ -1,18 +1,15 @@
-import { EngravingSettings } from '@coderline/alphatab/EngravingSettings';
 import type { Beat } from '@coderline/alphatab/model/Beat';
 import type { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BendStyle } from '@coderline/alphatab/model/BendStyle';
 import { BendType } from '@coderline/alphatab/model/BendType';
+import type { Color } from '@coderline/alphatab/model/Color';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
-import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
 import { NotationElement } from '@coderline/alphatab/NotationSettings';
 import type { ICanvas } from '@coderline/alphatab/platform/ICanvas';
 import { NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
-import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
 import { BendNoteHeadGroupGlyph } from '@coderline/alphatab/rendering/glyphs/BendNoteHeadGroupGlyph';
 import { ScoreHelperNotesBaseGlyph } from '@coderline/alphatab/rendering/glyphs/ScoreHelperNotesBaseGlyph';
-import { TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
 import type { ScoreBeatContainerGlyph } from '@coderline/alphatab/rendering/ScoreBeatContainerGlyph';
 import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
@@ -23,23 +20,53 @@ import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementS
  */
 export class ScoreBendGlyph extends ScoreHelperNotesBaseGlyph {
     private _beat: Beat;
-    private _notes: Note[] = [];
-    private _endNoteGlyph: BendNoteHeadGroupGlyph | null = null;
-    private _middleNoteGlyph: BendNoteHeadGroupGlyph | null = null;
-    private _container: ScoreBeatContainerGlyph;
     /** Height of the gradual bend label; the label font is fixed for the lifetime of this glyph. */
     private _gradualLabelHeight = Number.NaN;
 
     public constructor(container: ScoreBeatContainerGlyph) {
-        super(0, 0);
+        super(container);
         this._beat = container.beat;
-        this._container = container;
     }
 
     public override doLayout(): void {
         super.doLayout();
-        this.width = 0;
         this.isMeasured = false;
+    }
+
+    /**
+     * The origin of the held bend chain that `note` ends, when the bend falls back below the pitch the tied notes
+     * hold: `note` then draws the release to a helper note. Otherwise `null`.
+     */
+    public static heldReleaseOrigin(note: Note): Note | null {
+        const origin = note.bendOrigin ?? note.tieOrigin?.bendOrigin ?? null;
+        if (!origin || note.hasBend || note.isTieOrigin) {
+            return null;
+        }
+        return origin.heldBendPoint !== ScoreBendGlyph._lastPoint(origin) ? origin : null;
+    }
+
+    /** The bend `note` draws: its own, or a release for the last note of a held bend chain. */
+    private static _typeOf(note: Note): BendType {
+        return note.hasBend ? note.bendType : BendType.Release;
+    }
+
+    /** Whether bends of `type` lead to a helper head at their last point. */
+    private static _hasEndHead(type: BendType): boolean {
+        switch (type) {
+            case BendType.BendRelease:
+            case BendType.Bend:
+            case BendType.Release:
+            case BendType.PrebendRelease:
+            case BendType.PrebendBend:
+                return true;
+        }
+        return false;
+    }
+
+    /** The last point of the bend `note` draws: for the last note of a held bend chain that of the chain's origin. */
+    private static _lastPoint(note: Note): BendPoint {
+        const points = (ScoreBendGlyph.heldReleaseOrigin(note) ?? note).bendPoints!;
+        return points[points.length - 1];
     }
 
     /** The top of the slurs estimated before the beats are positioned. */
@@ -53,427 +80,159 @@ export class ScoreBendGlyph extends ScoreHelperNotesBaseGlyph {
     }
 
     public doMultiVoiceLayout(): void {
-        this._middleNoteGlyph?.doMultiVoiceLayout();
-        this._endNoteGlyph?.doMultiVoiceLayout();
+        this.middleHeads?.doMultiVoiceLayout();
+        this.endHeads?.doMultiVoiceLayout();
     }
 
+    /**
+     * The height of the slurs on side `expectedDirection` beyond the helper heads, estimated before the beats are
+     * positioned: with the helper heads at twice the width of the beat.
+     */
     private _calculateMaxSlurHeight(expectedDirection: BeamDirection) {
-        const direction = this.getTieDirection(this._beat, this.renderer as ScoreBarRenderer);
+        const r = this.renderer as ScoreBarRenderer;
+        const direction = this.getTieDirection(this._beat, r);
         if (direction !== expectedDirection) {
             return 0;
         }
-
+        const down = direction === BeamDirection.Down;
+        const width: number = this.container.width * 2;
         let maxSlurHeight = 0;
-
-        // this logic is similar to the actual drawing but more lightweight,
-        // until we rework how we handle ties this is a good estimate
-        for (const note of this._notes) {
-            if (note.isTieOrigin) {
+        for (const note of this.notes) {
+            if (note.isTieOrigin || this._graceTarget(note)) {
                 continue;
             }
-
-            // no helper notes created in addbends for these:
-            switch (note.bendType) {
-                case BendType.Custom:
-                case BendType.Prebend:
-                case BendType.Hold:
-                    continue;
-            }
-
-            // at this point in time the beats have not been timely-positioned yet,
-            // hence we cannot rely on their actual position, we can only estimate the size here
-            const parent = this.renderer.getBeatContainer(this._beat)!;
-            const width: number = parent.width * 2;
-
             let endY: number = 0;
-            let endX: number = 0;
-            switch (note.bendType) {
+            let endX: number = width;
+            switch (ScoreBendGlyph._typeOf(note)) {
                 case BendType.Bend:
                 case BendType.PrebendBend:
-                    endY = this._endNoteGlyph!.minStepsNote!.getBoundingBoxTop();
-                    endX = width;
+                    endY = this.endHeads!.minStepsNote!.getBoundingBoxTop();
                     break;
                 case BendType.BendRelease:
-                    endY = this._middleNoteGlyph!.minStepsNote!.getBoundingBoxTop();
+                    endY = this.middleHeads!.minStepsNote!.getBoundingBoxTop();
                     endX = width / 2;
                     break;
                 case BendType.Release:
                 case BendType.PrebendRelease:
-                    endY = this._endNoteGlyph!.maxStepsNote!.getBoundingBoxTop();
-                    endX = width;
+                    endY = this.endHeads!.maxStepsNote!.getBoundingBoxTop();
                     break;
+                default:
+                    continue;
             }
-            const startY = this.renderer.getNoteY(note, NoteYPosition.Top);
-            let slurHeight = Math.abs(
-                TieGlyph.calculateBendSlurTopY(
-                    0,
-                    startY,
-                    endX,
-                    endY,
-                    direction === BeamDirection.Down,
-                    1,
-                    this.renderer.smuflMetrics.tieHeight
-                ) - endY
-            );
-
+            const gap = this.helperHeadEndGap(down);
+            const startY = r.getNoteY(note, NoteYPosition.Top) + gap;
+            let slurHeight = Math.abs(this.bendSlurPeakY(0, startY, endX, endY + gap, down) - endY);
             if (note.bendStyle === BendStyle.Gradual) {
-                const res = this.renderer.resources;
-                const c = this.renderer.scoreRenderer.canvas!;
-                // the font is set on every call so the canvas state does not depend on the cache
-                c.font = res.elementFonts.get(NotationElement.ScoreBendSlur)!;
-                if (Number.isNaN(this._gradualLabelHeight)) {
-                    this._gradualLabelHeight = this.renderer.scoreRenderer.textMeasures.measure(c, 'grad.').height;
-                }
-                slurHeight += this._gradualLabelHeight;
+                slurHeight += this._gradualLabel();
             }
-
-            if (slurHeight > maxSlurHeight) {
-                maxSlurHeight = slurHeight;
-            }
+            maxSlurHeight = Math.max(maxSlurHeight, slurHeight);
         }
         return maxSlurHeight;
     }
 
+    private _gradualLabel(): number {
+        const c = this.renderer.scoreRenderer.canvas!;
+        // the font is set on every call so the canvas state does not depend on the cache
+        c.font = this.renderer.resources.elementFonts.get(NotationElement.ScoreBendSlur)!;
+        if (Number.isNaN(this._gradualLabelHeight)) {
+            this._gradualLabelHeight = this.renderer.scoreRenderer.textMeasures.measure(c, 'grad.').height;
+        }
+        return this._gradualLabelHeight;
+    }
+
     public addBends(note: Note): void {
-        this._notes.push(note);
-        if (note.isTieOrigin) {
+        this.notes.push(note);
+        this.notes.sort((a, b) => b.displayValue - a.displayValue);
+        if (note.isTieOrigin || this._graceTarget(note)) {
             return;
         }
-
         const color = ElementStyleHelper.noteColor(
             this.renderer.resources,
             NoteSubElement.StandardNotationEffects,
             note
         );
-
-        switch (note.bendType) {
-            case BendType.Bend:
-            case BendType.PrebendRelease:
-            case BendType.PrebendBend:
-                {
-                    let endGlyphs = this._endNoteGlyph;
-                    if (!endGlyphs) {
-                        endGlyphs = new BendNoteHeadGroupGlyph(note.beat, false);
-                        endGlyphs.renderer = this.renderer;
-                        this._endNoteGlyph = endGlyphs;
-                        this.addGlyph(endGlyphs);
-                    }
-                    const lastBendPoint: BendPoint = note.bendPoints![note.bendPoints!.length - 1];
-                    endGlyphs.addGlyph(
-                        this._getBendNoteValue(note, lastBendPoint),
-                        lastBendPoint.value % 2 !== 0,
-                        color
-                    );
-                }
-                break;
-            case BendType.Release:
-                {
-                    if (!note.isTieOrigin) {
-                        let endGlyphs = this._endNoteGlyph;
-                        if (!endGlyphs) {
-                            endGlyphs = new BendNoteHeadGroupGlyph(note.beat, false);
-                            endGlyphs.renderer = this.renderer;
-                            this._endNoteGlyph = endGlyphs;
-                            this.addGlyph(endGlyphs);
-                        }
-                        const lastBendPoint: BendPoint = note.bendPoints![note.bendPoints!.length - 1];
-                        endGlyphs.addGlyph(
-                            this._getBendNoteValue(note, lastBendPoint),
-                            lastBendPoint.value % 2 !== 0,
-                            color
-                        );
-                    }
-                }
-                break;
-            case BendType.BendRelease:
-                {
-                    let middleGlyphs = this._middleNoteGlyph;
-                    if (!middleGlyphs) {
-                        middleGlyphs = new BendNoteHeadGroupGlyph(note.beat, false);
-                        this._middleNoteGlyph = middleGlyphs;
-                        middleGlyphs.renderer = this.renderer;
-                        this.addGlyph(middleGlyphs);
-                    }
-                    const middleBendPoint: BendPoint = note.bendPoints![1];
-                    middleGlyphs.addGlyph(
-                        this._getBendNoteValue(note, note.bendPoints![1]),
-                        middleBendPoint.value % 2 !== 0,
-                        color
-                    );
-                    let endGlyphs = this._endNoteGlyph;
-                    if (!endGlyphs) {
-                        endGlyphs = new BendNoteHeadGroupGlyph(note.beat, false);
-                        endGlyphs.renderer = this.renderer;
-                        this._endNoteGlyph = endGlyphs;
-                        this.addGlyph(endGlyphs);
-                    }
-                    const lastBendPoint: BendPoint = note.bendPoints![note.bendPoints!.length - 1];
-                    endGlyphs.addGlyph(
-                        this._getBendNoteValue(note, lastBendPoint),
-                        lastBendPoint.value % 2 !== 0,
-                        color
-                    );
-                }
-                break;
+        const type = ScoreBendGlyph._typeOf(note);
+        if (type === BendType.BendRelease) {
+            this.middleHeads = this._addHelperHead(this.middleHeads, note, note.bendPoints![1], color);
         }
+        if (ScoreBendGlyph._hasEndHead(type)) {
+            this.endHeads = this._addHelperHead(this.endHeads, note, ScoreBendGlyph._lastPoint(note), color);
+        }
+    }
+
+    private _addHelperHead(
+        group: BendNoteHeadGroupGlyph | null,
+        note: Note,
+        point: BendPoint,
+        color: Color | undefined
+    ): BendNoteHeadGroupGlyph {
+        let heads = group;
+        if (!heads) {
+            heads = new BendNoteHeadGroupGlyph(note.beat, false);
+            heads.renderer = this.renderer;
+            this.addGlyph(heads);
+        }
+        heads.addGlyph(ScoreHelperNotesBaseGlyph.bendNoteValue(note, point), point.value % 2 !== 0, color);
+        return heads;
     }
 
     protected override paintOrMeasure(cx: number, cy: number, canvas: ICanvas): void {
-        // Draw note heads
-        const startNoteRenderer: ScoreBarRenderer = this.renderer.scoreRenderer.layout!.getRendererForBar(
-            this.renderer.staff!.staffId,
-            this._beat.voice.bar
-        )! as ScoreBarRenderer;
-        const startX: number =
-            cx + startNoteRenderer.x + startNoteRenderer.getBeatX(this._beat, BeatXPosition.MiddleNotes);
-        let endBeatX: number = cx + startNoteRenderer.x;
-        if (this._beat.isLastOfVoice) {
-            endBeatX += startNoteRenderer.getBeatX(this._beat!, BeatXPosition.EndBeat);
-        } else {
-            endBeatX += startNoteRenderer.getBeatX(this._beat.nextBeat!, BeatXPosition.PreNotes);
-        }
-        endBeatX -= this.renderer.smuflMetrics.postNoteEffectPadding;
-
-        if (this._endNoteGlyph) {
-            const postBeatSize = this._endNoteGlyph.width - this._endNoteGlyph.onTimeX;
-            endBeatX -= postBeatSize;
-        }
-
-        const middleX: number = (startX + endBeatX) / 2;
-        if (this._middleNoteGlyph) {
-            this._middleNoteGlyph.x = middleX - this._middleNoteGlyph.onTimeX;
-            this._middleNoteGlyph.y = cy + startNoteRenderer.y;
-            this.paintOrMeasureHelperNotes(this._middleNoteGlyph, canvas);
-        }
-        if (this._endNoteGlyph) {
-            this._endNoteGlyph.x = endBeatX - this._endNoteGlyph.onTimeX;
-            this._endNoteGlyph.y = cy + startNoteRenderer.y;
-            this.paintOrMeasureHelperNotes(this._endNoteGlyph, canvas);
-        }
-        this._notes.sort((a, b) => {
-            return b.displayValue - a.displayValue;
-        });
-
-        // draw slurs
+        this.placeHeads(cx, cy, canvas);
         if (this.renderer.settings.notation.isNotationElementVisible(NotationElement.ScoreBendSlur)) {
-            this._paintSlurs(cx, cy, canvas, startNoteRenderer, startX, middleX, endBeatX);
+            this._paintSlurs(cx, cy, canvas);
         }
     }
 
-    private _paintSlurs(
-        cx: number,
-        cy: number,
-        canvas: ICanvas,
-        startNoteRenderer: ScoreBarRenderer,
-        startX: number,
-        middleX: number,
-        endBeatX: number
-    ) {
-        const directionBeat: Beat = this._beat.graceType === GraceType.BendGrace ? this._beat.nextBeat! : this._beat;
-        let direction: BeamDirection =
-            this._notes.length === 1 ? this.getTieDirection(directionBeat, startNoteRenderer) : BeamDirection.Up;
-        const noteHeadHeight = this.renderer.smuflMetrics.glyphHeights.get(MusicFontSymbol.NoteheadBlack)!;
+    protected override slurText(index: number): string {
+        return this.notes[index].bendStyle === BendStyle.Gradual ? 'grad.' : '';
+    }
+
+    private _paintSlurs(cx: number, cy: number, canvas: ICanvas) {
+        const r = this.renderer as ScoreBarRenderer;
         canvas.font = this.renderer.resources.elementFonts.get(NotationElement.ScoreBendSlur)!;
-        for (let i = 0; i < this._notes.length; i++) {
-            const note: Note = this._notes[i];
+        for (let i = 0; i < this.notes.length; i++) {
+            const note: Note = this.notes[i];
             using _ = ElementStyleHelper.note(canvas, NoteSubElement.StandardNotationEffects, note);
-            if (i > 0 && i >= ((this._notes.length / 2) | 0)) {
-                direction = BeamDirection.Down;
+            const down = this.curvesDown(i);
+            switch (note.bendType) {
+                case BendType.Prebend:
+                case BendType.PrebendBend:
+                case BendType.PrebendRelease:
+                    this.drawPreSlur(canvas, cx, cy, note, note.bendPoints![0], down, '');
+                    break;
             }
-            let startY: number = cy + startNoteRenderer.y + startNoteRenderer.getNoteY(note, NoteYPosition.Top);
-            let heightOffset: number = noteHeadHeight * EngravingSettings.GraceScale * 0.5;
-            if (direction === BeamDirection.Down) {
-                startY += noteHeadHeight;
+            const text = this.slurText(i);
+            const target = note.isTieOrigin ? null : this._graceTarget(note);
+            if (target) {
+                this.noteEnd(cx, cy, r, note, down, 1);
+                const x = this.endX;
+                const y = this.endY;
+                this.noteEnd(cx, cy, r, target, down, -1);
+                this.drawBendSlur(canvas, x, y, this.endX, this.endY, down, text);
+                continue;
             }
-            const slurText: string = note.bendStyle === BendStyle.Gradual ? 'grad.' : '';
-            if (note.isTieOrigin) {
-                const endNote: Note = note.tieDestination!;
-                const endNoteRenderer: ScoreBarRenderer | null = !endNote
-                    ? null
-                    : (this.renderer.scoreRenderer.layout!.getRendererForBar(
-                          this.renderer.staff!.staffId,
-                          endNote.beat.voice.bar
-                      ) as ScoreBarRenderer);
-                // if we have a line break we draw only a line until the end
-                if (!endNoteRenderer || endNoteRenderer.staff !== startNoteRenderer.staff) {
-                    const endX: number = cx + startNoteRenderer.x + startNoteRenderer.width;
-                    const noteValueToDraw: number = note.tieDestination!.displayValue;
-                    startNoteRenderer.accidentalHelper.applyAccidentalForValue(note.beat, noteValueToDraw, false, true);
-                    const endY: number =
-                        cy +
-                        startNoteRenderer.y +
-                        startNoteRenderer.getScoreY(
-                            startNoteRenderer.accidentalHelper.getNoteStepsForValue(noteValueToDraw, false)
-                        );
-                    if (note.bendType === BendType.Hold || note.bendType === BendType.Prebend) {
-                        this.drawTie(
-                            canvas,
-                            startX,
-                            startY,
-                            endX,
-                            endY,
-                            direction === BeamDirection.Down,
-                            this.renderer.smuflMetrics.tieHeight,
-                            this.renderer.smuflMetrics.slurMidpointThickness
-                        );
-                    } else {
-                        this.drawBendSlur(
-                            canvas,
-                            startX,
-                            startY,
-                            endX,
-                            endY,
-                            direction === BeamDirection.Down,
-                            slurText
-                        );
-                    }
-                } else {
-                    const endX: number =
-                        cx + endNoteRenderer.x + endNoteRenderer.getBeatX(endNote.beat, BeatXPosition.MiddleNotes);
-                    let endY: number = cy + endNoteRenderer.y + endNoteRenderer.getNoteY(endNote, NoteYPosition.Top);
-                    if (direction === BeamDirection.Down) {
-                        endY += noteHeadHeight;
-                    }
-                    if (note.bendType === BendType.Hold || note.bendType === BendType.Prebend) {
-                        this.drawTie(
-                            canvas,
-                            startX,
-                            startY,
-                            endX,
-                            endY,
-                            direction === BeamDirection.Down,
-                            this.renderer.smuflMetrics.tieHeight,
-                            this.renderer.smuflMetrics.slurMidpointThickness
-                        );
-                    } else {
-                        this.drawBendSlur(
-                            canvas,
-                            startX,
-                            startY,
-                            endX,
-                            endY,
-                            direction === BeamDirection.Down,
-                            slurText
-                        );
-                    }
-                }
-                switch (note.bendType) {
-                    case BendType.Prebend:
-                    case BendType.PrebendBend:
-                    case BendType.PrebendRelease:
-                        let preX: number =
-                            cx + startNoteRenderer.x + startNoteRenderer.getBeatX(note.beat, BeatXPosition.PreNotes);
-                        preX += this._container.prebendNoteHeadOffset;
-                        const preY: number =
-                            cy +
-                            startNoteRenderer.y +
-                            startNoteRenderer.getScoreY(
-                                startNoteRenderer.accidentalHelper.getNoteStepsForValue(
-                                    note.displayValue - ((note.bendPoints![0].value / 2) | 0),
-                                    false
-                                )
-                            ) +
-                            heightOffset;
-                        this.drawBendSlur(canvas, preX, preY, startX, startY, direction === BeamDirection.Down);
-                        break;
-                }
-            } else {
-                if (direction === BeamDirection.Up) {
-                    heightOffset = -heightOffset;
-                }
-                let endValue: number = 0;
-                let endY: number = 0;
-                switch (note.bendType) {
-                    case BendType.Bend:
-                        endValue = this._getBendNoteValue(note, note.bendPoints![note.bendPoints!.length - 1]);
-                        endY = this._endNoteGlyph!.getNoteValueY(endValue) + heightOffset;
-                        this.drawBendSlur(
-                            canvas,
-                            startX,
-                            startY,
-                            endBeatX,
-                            endY,
-                            direction === BeamDirection.Down,
-                            slurText
-                        );
-                        break;
-                    case BendType.BendRelease:
-                        const middleValue: number = this._getBendNoteValue(note, note.bendPoints![1]);
-                        const middleY: number = this._middleNoteGlyph!.getNoteValueY(middleValue) + heightOffset;
-                        this.drawBendSlur(
-                            canvas,
-                            startX,
-                            startY,
-                            middleX,
-                            middleY,
-                            direction === BeamDirection.Down,
-                            slurText
-                        );
-                        endValue = this._getBendNoteValue(note, note.bendPoints![note.bendPoints!.length - 1]);
-                        endY = this._endNoteGlyph!.getNoteValueY(endValue) + heightOffset;
-                        this.drawBendSlur(
-                            canvas,
-                            middleX,
-                            middleY,
-                            endBeatX,
-                            endY,
-                            direction === BeamDirection.Down,
-                            slurText
-                        );
-                        break;
-                    case BendType.Release:
-                        if (this.glyphs) {
-                            endValue = this._getBendNoteValue(note, note.bendPoints![note.bendPoints!.length - 1]);
-                            endY = (this.glyphs[0] as BendNoteHeadGroupGlyph).getNoteValueY(endValue) + heightOffset;
-                            this.drawBendSlur(
-                                canvas,
-                                startX,
-                                startY,
-                                endBeatX,
-                                endY,
-                                direction === BeamDirection.Down,
-                                slurText
-                            );
-                        }
-                        break;
-                    case BendType.Prebend:
-                    case BendType.PrebendBend:
-                    case BendType.PrebendRelease:
-                        let preX: number =
-                            cx + startNoteRenderer.x + startNoteRenderer.getBeatX(note.beat, BeatXPosition.PreNotes);
-                        preX += this._container.prebendNoteHeadOffset;
-                        const preY: number =
-                            cy +
-                            startNoteRenderer.y +
-                            startNoteRenderer.getScoreY(
-                                startNoteRenderer.accidentalHelper.getNoteStepsForValue(
-                                    note.displayValue - ((note.bendPoints![0].value / 2) | 0),
-                                    false
-                                )
-                            ) +
-                            heightOffset;
-                        this.drawBendSlur(canvas, preX, preY, startX, startY, direction === BeamDirection.Down);
-                        if (this.glyphs) {
-                            endValue = this._getBendNoteValue(note, note.bendPoints![note.bendPoints!.length - 1]);
-                            endY = (this.glyphs[0] as BendNoteHeadGroupGlyph).getNoteValueY(endValue) + heightOffset;
-                            this.drawBendSlur(
-                                canvas,
-                                startX,
-                                startY,
-                                endBeatX,
-                                endY,
-                                direction === BeamDirection.Down,
-                                slurText
-                            );
-                        }
-                        break;
-                }
-            }
+            const type = ScoreBendGlyph._typeOf(note);
+            const moves = !note.isTieOrigin && ScoreBendGlyph._hasEndHead(type);
+            const middle = moves && type === BendType.BendRelease ? note.bendPoints![1] : null;
+            this.paintCurve(cx, cy, canvas, note, down, text, middle, moves ? ScoreBendGlyph._lastPoint(note) : null);
         }
     }
 
-    private _getBendNoteValue(note: Note, bendPoint: BendPoint): number {
-        // NOTE: bendpoints are in 1/4 tones, but the note values are in 1/2 notes.
-        return note.displayValueWithoutBend + ((bendPoint.value / 2) | 0);
+    /**
+     * The note of the main beat into which a bend on a grace note runs: the note on the same string at the bend's
+     * target pitch. The slur then ends on that note instead of a helper note head.
+     */
+    private _graceTarget(note: Note): Note | null {
+        const next = note.beat.nextBeat;
+        if (note.beat.graceType === GraceType.None || note.bendType !== BendType.Bend || !next) {
+            return null;
+        }
+        const value = ScoreHelperNotesBaseGlyph.bendNoteValue(note, note.bendPoints![note.bendPoints!.length - 1]);
+        for (const n of next.notes) {
+            if (n.string === note.string && n.displayValue === value && next.voice.bar === note.beat.voice.bar) {
+                return n;
+            }
+        }
+        return null;
     }
 }

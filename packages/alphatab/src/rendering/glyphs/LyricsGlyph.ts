@@ -171,9 +171,16 @@ export class LyricsGlyph extends EffectGlyph {
         if (LyricsRows.isElided(syllable)) {
             const scoreRenderer = this.renderer.scoreRenderer;
             const left = held ? this._heldOffset : -this._rows!.syllableWidth(verse, index) / 2;
-            const cps = scoreRenderer.layout!.tiePaintControlPoints;
             const measureCanvas = this._measureCanvas();
-            LyricsRows.fillElided(syllable, measureCanvas, scoreRenderer.textMeasures, canvas, cps, x + left, baseline);
+            LyricsRows.fillElided(
+                syllable,
+                measureCanvas,
+                scoreRenderer.textMeasures,
+                canvas,
+                scoreRenderer.layout!.bows,
+                x + left,
+                baseline
+            );
         } else {
             canvas.textAlign = held ? TextAlign.Left : TextAlign.Center;
             canvas.fillText(syllable, x + (held ? this._heldOffset : 0), baseline);

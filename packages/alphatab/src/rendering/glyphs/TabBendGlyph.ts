@@ -3,6 +3,7 @@ import { BendPoint } from '@coderline/alphatab/model/BendPoint';
 import { BendStyle } from '@coderline/alphatab/model/BendStyle';
 import { BendType } from '@coderline/alphatab/model/BendType';
 import type { Font } from '@coderline/alphatab/model/Font';
+import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import type { Note } from '@coderline/alphatab/model/Note';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
@@ -10,9 +11,9 @@ import { type ICanvas, TextBaseline } from '@coderline/alphatab/platform/ICanvas
 import { type BarRendererBase, NoteXPosition, NoteYPosition } from '@coderline/alphatab/rendering/BarRendererBase';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
 import { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
+import type { ITieGlyph } from '@coderline/alphatab/rendering/glyphs/ITieGlyph';
 import { NoteVibratoGlyph } from '@coderline/alphatab/rendering/glyphs/NoteVibratoGlyph';
 import { TabBendRenderPoint } from '@coderline/alphatab/rendering/glyphs/TabBendRenderPoint';
-import type { ITieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import type { SkylineShape } from '@coderline/alphatab/rendering/skyline/SkylineShape';
 import type { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRenderer';
 
@@ -22,16 +23,12 @@ import type { TabBarRenderer } from '@coderline/alphatab/rendering/TabBarRendere
 export class TabBendGlyph extends Glyph implements ITieGlyph {
     private _notes: Note[] = [];
     private _renderPoints: Map<number, TabBendRenderPoint[]> = new Map();
-    private _preBendMinValue: number = -1;
-    private _bendMiddleMinValue: number = -1;
-    private _bendEndMinValue: number = -1;
-    private _bendEndContinuedMinValue: number = -1;
-    private _releaseMinValue: number = -1;
-    private _releaseContinuedMinValue: number = -1;
+    /** Lowest arrow value per label group (index: the `_labelGroup*` constants), -1 while the group is empty. */
+    private _groupMinValues: number[] = [-1, -1, -1, -1, -1, -1];
     private _maxBendValue: number = -1;
 
     public readonly checkForOverflow = true;
-    public readonly hasSkylineShape = true;
+    public postBeatRoom: number = 0;
     private _bendHeight: number = 0;
     /** Set while {@link collectSkylineShape} runs the paint code: drawing is recorded instead of painted. */
     private _shape: SkylineShape | null = null;
@@ -69,137 +66,84 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         this._notes.push(note);
         const renderPoints: TabBendRenderPoint[] = this._createRenderingPoints(note);
         this._renderPoints.set(note.id, renderPoints);
-        if (this._maxBendValue === -1 || this._maxBendValue < note.maxBendPoint!.value) {
-            this._maxBendValue = note.maxBendPoint!.value;
+        this._maxBendValue = Math.max(this._maxBendValue, note.maxBendPoint!.value);
+        if (TabBendGlyph._hasPreBend(note)) {
+            this._lowerGroupMin(TabBendGlyph._labelGroupPreBend, renderPoints[0].value);
         }
-        // compute arrow end values for common bend types
-        let value: number = 0;
+        if (note.bendType === BendType.BendRelease) {
+            this._lowerGroupMin(TabBendGlyph._labelGroupMiddle, renderPoints[1].value);
+        }
+        const endGroup = TabBendGlyph._endGroup(note);
+        if (endGroup !== -1) {
+            const value = renderPoints[renderPoints.length - 1].value;
+            // a release back to the unbent string does not lower the common release height
+            if (value > 0 || endGroup !== TabBendGlyph._labelGroupRelease) {
+                this._lowerGroupMin(endGroup, value);
+            }
+        }
+    }
+
+    private _lowerGroupMin(group: number, value: number): void {
+        const current = this._groupMinValues[group];
+        if (current === -1 || value < current) {
+            this._groupMinValues[group] = value;
+        }
+    }
+
+    private static _hasPreBend(note: Note): boolean {
+        switch (note.bendType) {
+            case BendType.Prebend:
+            case BendType.PrebendBend:
+            case BendType.PrebendRelease:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * The label group of the arrow ending on the last render point of the note's bend, -1 if the bend type has none.
+     */
+    private static _endGroup(note: Note): number {
         switch (note.bendType) {
             case BendType.Bend:
-                value = renderPoints[1].value;
-                if (note.isTieOrigin) {
-                    if (this._bendEndContinuedMinValue === -1 || value < this._bendEndContinuedMinValue) {
-                        this._bendEndContinuedMinValue = value;
-                    }
-                } else {
-                    if (this._bendEndMinValue === -1 || value < this._bendEndMinValue) {
-                        this._bendEndMinValue = value;
-                    }
-                }
-                break;
-            case BendType.Release:
-                value = renderPoints[1].value;
-                if (note.isTieOrigin) {
-                    if (this._releaseContinuedMinValue === -1 || value < this._releaseContinuedMinValue) {
-                        this._releaseContinuedMinValue = value;
-                    }
-                } else {
-                    if (value > 0 && (this._releaseMinValue === -1 || value < this._releaseMinValue)) {
-                        this._releaseMinValue = value;
-                    }
-                }
-                break;
-            case BendType.BendRelease:
-                value = renderPoints[1].value;
-                if (this._bendMiddleMinValue === -1 || value < this._bendMiddleMinValue) {
-                    this._bendMiddleMinValue = value;
-                }
-                value = renderPoints[2].value;
-                if (note.isTieOrigin) {
-                    if (this._releaseContinuedMinValue === -1 || value < this._releaseContinuedMinValue) {
-                        this._releaseContinuedMinValue = value;
-                    }
-                } else {
-                    if (value > 0 && (this._releaseMinValue === -1 || value < this._releaseMinValue)) {
-                        this._releaseMinValue = value;
-                    }
-                }
-                break;
-            case BendType.Prebend:
-                value = renderPoints[0].value;
-                if (this._preBendMinValue === -1 || value < this._preBendMinValue) {
-                    this._preBendMinValue = value;
-                }
-                break;
             case BendType.PrebendBend:
-                value = renderPoints[0].value;
-                if (this._preBendMinValue === -1 || value < this._preBendMinValue) {
-                    this._preBendMinValue = value;
-                }
-                value = renderPoints[1].value;
-                if (note.isTieOrigin) {
-                    if (this._bendEndContinuedMinValue === -1 || value < this._bendEndContinuedMinValue) {
-                        this._bendEndContinuedMinValue = value;
-                    }
-                } else {
-                    if (this._bendEndMinValue === -1 || value < this._bendEndMinValue) {
-                        this._bendEndMinValue = value;
-                    }
-                }
-                break;
+                return note.isTieOrigin ? TabBendGlyph._labelGroupBendContinued : TabBendGlyph._labelGroupBend;
+            case BendType.Release:
+            case BendType.BendRelease:
             case BendType.PrebendRelease:
-                value = renderPoints[0].value;
-                if (this._preBendMinValue === -1 || value < this._preBendMinValue) {
-                    this._preBendMinValue = value;
-                }
-                value = renderPoints[1].value;
-                if (note.isTieOrigin) {
-                    if (this._releaseContinuedMinValue === -1 || value < this._releaseContinuedMinValue) {
-                        this._releaseContinuedMinValue = value;
-                    }
-                } else {
-                    if (value > 0 && (this._releaseMinValue === -1 || value < this._releaseMinValue)) {
-                        this._releaseMinValue = value;
-                    }
-                }
-                break;
+                return note.isTieOrigin ? TabBendGlyph._labelGroupReleaseContinued : TabBendGlyph._labelGroupRelease;
+            default:
+                return -1;
+        }
+    }
+
+    private static _isReleaseGroup(group: number): boolean {
+        return group === TabBendGlyph._labelGroupRelease || group === TabBendGlyph._labelGroupReleaseContinued;
+    }
+
+    /** Lets the arrows of each label group on this beat point to the group's common (lowest) height. */
+    private _applyGroupLineValues(note: Note): void {
+        const renderPoints = this._renderPoints.get(note.id)!;
+        const mins = this._groupMinValues;
+        if (TabBendGlyph._hasPreBend(note)) {
+            renderPoints[0].lineValue = mins[TabBendGlyph._labelGroupPreBend];
+        }
+        if (note.bendType === BendType.BendRelease) {
+            renderPoints[1].lineValue = mins[TabBendGlyph._labelGroupMiddle];
+        }
+        const endGroup = TabBendGlyph._endGroup(note);
+        if (endGroup !== -1 && mins[endGroup] !== -1) {
+            renderPoints[renderPoints.length - 1].lineValue = mins[endGroup];
         }
     }
 
     public override doLayout(): void {
         super.doLayout();
 
-        let value: number = 0;
         for (const note of this._notes) {
-            const renderPoints: TabBendRenderPoint[] = this._renderPoints.get(note.id)!;
-            switch (note.bendType) {
-                case BendType.Bend:
-                    renderPoints[1].lineValue = note.isTieOrigin
-                        ? this._bendEndContinuedMinValue
-                        : this._bendEndMinValue;
-                    break;
-                case BendType.Release:
-                    value = note.isTieOrigin ? this._releaseContinuedMinValue : this._releaseMinValue;
-                    if (value >= 0) {
-                        renderPoints[1].lineValue = value;
-                    }
-                    break;
-                case BendType.BendRelease:
-                    renderPoints[1].lineValue = this._bendMiddleMinValue;
-                    value = note.isTieOrigin ? this._releaseContinuedMinValue : this._releaseMinValue;
-                    if (value >= 0) {
-                        renderPoints[2].lineValue = value;
-                    }
-                    break;
-                case BendType.Prebend:
-                    renderPoints[0].lineValue = this._preBendMinValue;
-                    break;
-                case BendType.PrebendBend:
-                    renderPoints[0].lineValue = this._preBendMinValue;
-                    renderPoints[1].lineValue = note.isTieOrigin
-                        ? this._bendEndContinuedMinValue
-                        : this._bendEndMinValue;
-                    break;
-                case BendType.PrebendRelease:
-                    renderPoints[0].lineValue = this._preBendMinValue;
-                    value = note.isTieOrigin ? this._releaseContinuedMinValue : this._releaseMinValue;
-                    if (value >= 0) {
-                        renderPoints[1].lineValue = value;
-                    }
-                    break;
-            }
+            this._applyGroupLineValues(note);
         }
-        this.width = 0;
         const tabRenderer = this.renderer as TabBarRenderer;
         this._notes.sort((a, b) => {
             if (a.isStringed) {
@@ -212,17 +156,17 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         const canvas = scoreRenderer.canvas!;
         const measures = scoreRenderer.textMeasures;
         canvas.font = this.renderer.resources.tablatureFont;
+        let gapLabelWidth = 0;
         for (const note of this._notes) {
+            let noteLabelWidth = 0;
             for (const point of this._renderPoints.get(note.id)!) {
-                const label = TabBendGlyph._valueLabel(point.value);
-                point.label = label;
-                if (label.length > 0) {
-                    const size = measures.measure(canvas, label);
-                    point.labelWidth = size.width;
-                    point.labelHeight = size.height;
-                }
+                noteLabelWidth = Math.max(noteLabelWidth, this._measureLabel(point));
             }
+            gapLabelWidth = Math.max(gapLabelWidth, this._gapLabelWidth(note, noteLabelWidth));
         }
+        const graceType = this._notes[0].beat.graceType;
+        const isGrace = graceType === GraceType.OnBeat || graceType === GraceType.BeforeBeat;
+        this.postBeatRoom = isGrace ? gapLabelWidth + 2 * this.renderer.smuflMetrics.postNoteEffectPadding : 0;
         const layout = scoreRenderer.layout!;
         if (layout.tabBendLabelHeight < 0) {
             layout.tabBendLabelHeight = measures.measure(canvas, 'full').height;
@@ -230,6 +174,31 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         const labelHeight = layout.tabBendLabelHeight;
         const labelTop = this._arrangeLabels(labelHeight);
         this._calculateAndRegisterOverflow(labelHeight, labelTop);
+    }
+
+    /**
+     * The width of the widest label of `note` standing between a grace and its main beat, `labelWidth` being that of
+     * all its labels: all stand there when the arrow ends on the main beat, only the prebend label when the arrow
+     * runs on over tied notes.
+     */
+    private _gapLabelWidth(note: Note, labelWidth: number): number {
+        return !note.isTieOrigin || this._endsBendArrow(note.tieDestination!)
+            ? labelWidth
+            : this._renderPoints.get(note.id)![0].labelWidth;
+    }
+
+    /** Sets the label of the point and its measured size (with the current canvas font); returns the label width. */
+    private _measureLabel(point: TabBendRenderPoint): number {
+        const label = TabBendGlyph._valueLabel(point.value);
+        point.label = label;
+        point.labelWidth = 0;
+        if (label.length === 0) {
+            return 0;
+        }
+        const size = this.renderer.scoreRenderer.textMeasures.measure(this.renderer.scoreRenderer.canvas!, label);
+        point.labelWidth = size.width;
+        point.labelHeight = size.height;
+        return size.width;
     }
 
     private _calculateAndRegisterOverflow(labelHeight: number, labelTop: number) {
@@ -241,13 +210,8 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         // account for space
         bendHeight += labelHeight + smufl.tabBendLabelPadding;
 
-        const stackedHeight = smufl.tabBendStaffPadding + labelTop;
-        if (stackedHeight > bendHeight) {
-            bendHeight = stackedHeight;
-        }
-
-        this._bendHeight = bendHeight;
-        this.renderer.registerOverflowTop(bendHeight);
+        this._bendHeight = Math.max(bendHeight, smufl.tabBendStaffPadding + labelTop);
+        this.renderer.registerOverflowTop(this._bendHeight);
     }
 
     /**
@@ -261,149 +225,119 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         if (this._notes.length < 2) {
             return 0;
         }
-
-        const smufl = this.renderer.smuflMetrics;
-        const perValueHeight = smufl.tabBendPerValueHeight;
-        const extendOnTiedNotes = this.renderer.settings.notation.extendBendArrowsOnTiedNotes;
-
-        const points: TabBendRenderPoint[] = [];
-        const groups: number[] = [];
-        const ends: (Beat | null)[] = [];
-        const heights: number[] = [];
-        const values: number[] = [];
-
-        // highest string first (notes are sorted by ascending string): of merged labels the one of the highest
-        // string is shown
-        for (let i = this._notes.length - 1; i >= 0; i--) {
-            const note = this._notes[i];
-            const renderPoints = this._renderPoints.get(note.id)!;
-            const endBeat = TabBendGlyph._bendEndBeat(note, extendOnTiedNotes);
-            let preBend: TabBendRenderPoint | null = null;
-            let middle: TabBendRenderPoint | null = null;
-            let endFrom: TabBendRenderPoint | null = null;
-            let end: TabBendRenderPoint | null = null;
-            let isRelease = false;
-            switch (note.bendType) {
-                case BendType.Bend:
-                    endFrom = renderPoints[0];
-                    end = renderPoints[1];
-                    break;
-                case BendType.Release:
-                    endFrom = renderPoints[0];
-                    end = renderPoints[1];
-                    isRelease = true;
-                    break;
-                case BendType.BendRelease:
-                    middle = renderPoints[1];
-                    endFrom = renderPoints[1];
-                    end = renderPoints[2];
-                    isRelease = true;
-                    break;
-                case BendType.Prebend:
-                    preBend = renderPoints[0];
-                    break;
-                case BendType.PrebendBend:
-                    preBend = renderPoints[0];
-                    endFrom = renderPoints[0];
-                    end = renderPoints[1];
-                    break;
-                case BendType.PrebendRelease:
-                    preBend = renderPoints[0];
-                    endFrom = renderPoints[0];
-                    end = renderPoints[1];
-                    isRelease = true;
-                    break;
-            }
-
-            // the pre-bend arrow is not drawn on tied notes (_paintBendLines)
-            if (preBend && !note.isTieDestination) {
-                points.push(preBend);
-                groups.push(TabBendGlyph._labelGroupPreBend);
-                ends.push(null);
-                heights.push(perValueHeight * preBend.lineValue + smufl.tabBendLabelPadding);
-                values.push(preBend.value);
-            }
-            if (middle) {
-                points.push(middle);
-                groups.push(TabBendGlyph._labelGroupMiddle);
-                ends.push(endBeat);
-                heights.push(perValueHeight * middle.lineValue + smufl.tabBendLabelPadding);
-                values.push(middle.value);
-            }
-            if (end && endFrom && end.value !== 0 && end.value !== endFrom.value) {
-                points.push(end);
-                ends.push(endBeat);
-                values.push(end.value);
-                if (isRelease) {
-                    groups.push(
-                        note.isTieOrigin ? TabBendGlyph._labelGroupReleaseContinued : TabBendGlyph._labelGroupRelease
-                    );
-                    // the label sits on the upper third of the release arrow (_paintBendLineValueText)
-                    const y1 = perValueHeight * endFrom.lineValue;
-                    const y2 = perValueHeight * end.lineValue;
-                    heights.push(y1 - Math.abs(y1 - y2) / 3);
-                } else {
-                    groups.push(
-                        note.isTieOrigin ? TabBendGlyph._labelGroupBendContinued : TabBendGlyph._labelGroupBend
-                    );
-                    heights.push(perValueHeight * end.lineValue + smufl.tabBendLabelPadding);
-                }
-            }
-        }
-
-        const rowHeight = labelHeight + smufl.tabBendLabelPadding;
+        const labels = this._collectLabels();
+        const rowHeight = labelHeight + this.renderer.smuflMetrics.tabBendLabelPadding;
         let labelTop = 0;
         const done: boolean[] = [];
-        for (let i = 0; i < points.length; i++) {
+        for (let i = 0; i < labels.length; i++) {
             done.push(false);
         }
-        for (let i = 0; i < points.length; i++) {
+        for (let i = 0; i < labels.length; i++) {
             if (done[i]) {
                 continue;
             }
-
-            const members: number[] = [i];
-            let baseHeight = heights[i];
-            for (let j = i + 1; j < points.length; j++) {
-                if (!done[j] && groups[j] === groups[i] && ends[j] === ends[i]) {
-                    members.push(j);
+            const members: TabBendLabel[] = [labels[i]];
+            for (let j = i + 1; j < labels.length; j++) {
+                if (!done[j] && labels[j].group === labels[i].group && labels[j].end === labels[i].end) {
+                    members.push(labels[j]);
                     done[j] = true;
-                    if (heights[j] > baseHeight) {
-                        baseHeight = heights[j];
-                    }
                 }
             }
+            labelTop = Math.max(labelTop, TabBendGlyph._stackGroup(members, labelHeight, rowHeight));
+        }
+        return labelTop;
+    }
 
-            const distinctValues: number[] = [];
-            for (const m of members) {
-                if (distinctValues.indexOf(values[m]) === -1) {
-                    distinctValues.push(values[m]);
-                }
+    /**
+     * The grouped labels of the bends on this beat, highest string first (notes are sorted by ascending string): of
+     * merged labels the one of the highest string is shown.
+     */
+    private _collectLabels(): TabBendLabel[] {
+        const smufl = this.renderer.smuflMetrics;
+        const perValueHeight = smufl.tabBendPerValueHeight;
+        const labels: TabBendLabel[] = [];
+        for (let i = this._notes.length - 1; i >= 0; i--) {
+            const note = this._notes[i];
+            const renderPoints = this._renderPoints.get(note.id)!;
+            const endBeat = this._bendEndNote(note).beat;
+            // the pre-bend arrow is not drawn on tied notes (_paintBendLines)
+            if (TabBendGlyph._hasPreBend(note) && !note.isTieDestination) {
+                const preBend = renderPoints[0];
+                labels.push(
+                    new TabBendLabel(
+                        preBend,
+                        TabBendGlyph._labelGroupPreBend,
+                        null,
+                        perValueHeight * preBend.lineValue + smufl.tabBendLabelPadding
+                    )
+                );
             }
-            distinctValues.sort((a, b) => a - b);
+            if (note.bendType === BendType.BendRelease) {
+                const middle = renderPoints[1];
+                labels.push(
+                    new TabBendLabel(
+                        middle,
+                        TabBendGlyph._labelGroupMiddle,
+                        endBeat,
+                        perValueHeight * middle.lineValue + smufl.tabBendLabelPadding
+                    )
+                );
+            }
+            const endGroup = TabBendGlyph._endGroup(note);
+            if (endGroup === -1) {
+                continue;
+            }
+            const end = renderPoints[renderPoints.length - 1];
+            const endFrom = renderPoints[renderPoints.length - 2];
+            if (end.value === 0 || end.value === endFrom.value) {
+                continue;
+            }
+            let height: number;
+            if (TabBendGlyph._isReleaseGroup(endGroup)) {
+                // the label sits on the upper third of the release arrow (_paintBendLineValueText)
+                const y1 = perValueHeight * endFrom.lineValue;
+                const y2 = perValueHeight * end.lineValue;
+                height = y1 - Math.abs(y1 - y2) / 3;
+            } else {
+                height = perValueHeight * end.lineValue + smufl.tabBendLabelPadding;
+            }
+            labels.push(new TabBendLabel(end, endGroup, endBeat, height));
+        }
+        return labels;
+    }
 
-            const shown: number[] = [];
-            for (const m of members) {
-                const point = points[m];
-                const value = values[m];
-                if (shown.indexOf(value) !== -1) {
-                    point.isLabelMerged = true;
-                    point.labelShift = 0;
-                    continue;
-                }
-                shown.push(value);
-                point.isLabelMerged = false;
-                const row = distinctValues.indexOf(value);
-                point.labelShift = baseHeight - heights[m] + row * rowHeight;
-                if (point.labelShift > 0) {
-                    const top = heights[m] + point.labelShift + labelHeight;
-                    if (top > labelTop) {
-                        labelTop = top;
-                    }
-                }
+    /**
+     * Shows each value of the group once and stacks the distinct values on the group's highest label, the lowest
+     * value in the first row.
+     * @returns the top of the highest shifted label (0 if none is shifted).
+     */
+    private static _stackGroup(members: TabBendLabel[], labelHeight: number, rowHeight: number): number {
+        let baseHeight = members[0].height;
+        const distinctValues: number[] = [];
+        for (const m of members) {
+            baseHeight = Math.max(baseHeight, m.height);
+            if (distinctValues.indexOf(m.point.value) === -1) {
+                distinctValues.push(m.point.value);
             }
         }
+        distinctValues.sort((a, b) => a - b);
 
+        let labelTop = 0;
+        const shown: number[] = [];
+        for (const m of members) {
+            const point = m.point;
+            const value = point.value;
+            point.isLabelMerged = shown.indexOf(value) !== -1;
+            if (point.isLabelMerged) {
+                point.labelShift = 0;
+                continue;
+            }
+            shown.push(value);
+            point.labelShift = baseHeight - m.height + distinctValues.indexOf(value) * rowHeight;
+            if (point.labelShift > 0) {
+                labelTop = Math.max(labelTop, m.height + point.labelShift + labelHeight);
+            }
+        }
         return labelTop;
     }
 
@@ -415,17 +349,35 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
     private static readonly _labelGroupReleaseContinued = 5;
 
     /**
-     * The beat on which the bend arrow of the given note ends, following the tie chain like {@link _resolvePaintRange}.
+     * Whether the bend arrow of a note tied into the given note ends on it: the note bends on its own, carries a
+     * vibrato, or bend arrows do not extend over tied notes.
      */
-    private static _bendEndBeat(note: Note, extendOnTiedNotes: boolean): Beat {
+    private _endsBendArrow(note: Note): boolean {
+        return note.hasBend || !this._extendsOnTiedNotes || note.vibrato !== VibratoType.None;
+    }
+
+    private get _extendsOnTiedNotes(): boolean {
+        return this.renderer.settings.notation.extendBendArrowsOnTiedNotes;
+    }
+
+    private _rendererOf(note: Note): BarRendererBase | null {
+        return this.renderer.scoreRenderer.layout!.getRendererForBar(this.renderer.staff!.staffId, note.beat.voice.bar);
+    }
+
+    /** The note on which the bend arrow of the given note ends: along its tie chain, on the staff of this glyph. */
+    private _bendEndNote(note: Note): Note {
         let endNote = note;
         while (endNote.isTieOrigin) {
+            const nextRenderer = this._rendererOf(endNote.tieDestination!);
+            if (!nextRenderer || nextRenderer.staff !== this.renderer.staff) {
+                break;
+            }
             endNote = endNote.tieDestination!;
-            if (endNote.hasBend || !extendOnTiedNotes || endNote.vibrato !== VibratoType.None) {
+            if (this._endsBendArrow(endNote)) {
                 break;
             }
         }
-        return endNote.beat;
+        return endNote;
     }
 
     private _createRenderingPoints(note: Note): TabBendRenderPoint[] {
@@ -490,43 +442,11 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
      */
     private _resolvePaintRange(cx: number, note: Note): void {
         const startNoteRenderer = this.renderer as TabBarRenderer;
-        let endNote = note;
-        let isMultiBeatBend = false;
-        let endNoteRenderer: BarRendererBase | null = null;
-        let endNoteHasBend = false;
-        let endBeat: Beat | null = null;
-        while (endNote.isTieOrigin) {
-            const nextNote = endNote.tieDestination!;
-            endNoteRenderer = this.renderer.scoreRenderer.layout!.getRendererForBar(
-                this.renderer.staff!.staffId,
-                nextNote.beat.voice.bar
-            );
-            if (!endNoteRenderer || startNoteRenderer.staff !== endNoteRenderer.staff) {
-                break;
-            }
-            endNote = nextNote;
-            isMultiBeatBend = true;
-            if (
-                endNote.hasBend ||
-                !this.renderer.settings.notation.extendBendArrowsOnTiedNotes ||
-                endNote.vibrato !== VibratoType.None
-            ) {
-                endNoteHasBend = true;
-                break;
-            }
-        }
-
-        endBeat = endNote.beat;
-        endNoteRenderer = this.renderer.scoreRenderer.layout!.getRendererForBar(
-            this.renderer.staff!.staffId,
-            endBeat.voice.bar
-        ) as TabBarRenderer;
-        if (endBeat.isLastOfVoice && !endNote.hasBend && this.renderer.settings.notation.extendBendArrowsOnTiedNotes) {
-            endBeat = null;
-        }
-
+        const endNote = this._bendEndNote(note);
+        const isMultiBeatBend = endNote !== note;
+        const endBeat = endNote.beat;
+        const endNoteRenderer = this._rendererOf(endNote)!;
         const smufl = startNoteRenderer.smuflMetrics;
-        const tabBendArrowSize = smufl.glyphWidths.get(MusicFontSymbol.ArrowheadBlackDown)!;
 
         let startX = cx + startNoteRenderer.x;
         const renderPoints = this._renderPoints.get(note.id)!;
@@ -536,22 +456,22 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
             startX += startNoteRenderer.getNoteX(note, NoteXPosition.Right);
         }
 
-        let endX: number = 0;
-        if (!endBeat || (endBeat.isLastOfVoice && !endNoteHasBend)) {
-            endX = cx + endNoteRenderer!.x + endNoteRenderer!.postBeatGlyphsStart;
-            endX -= this.renderer.smuflMetrics.postNoteEffectPadding;
-        } else if (endNoteHasBend || !endBeat.nextBeat) {
-            endX = cx + endNoteRenderer!.x + endNoteRenderer!.getBeatX(endBeat, BeatXPosition.MiddleNotes);
+        let endX: number = cx + endNoteRenderer.x;
+        if (endBeat.isLastOfVoice && !(isMultiBeatBend && (endNote.hasBend || !this._extendsOnTiedNotes))) {
+            endX += endNoteRenderer.postBeatGlyphsStart;
+            endX -= smufl.postNoteEffectPadding;
+        } else if ((isMultiBeatBend && this._endsBendArrow(endNote)) || !endBeat.nextBeat) {
+            endX += endNoteRenderer.getBeatX(endBeat, BeatXPosition.MiddleNotes);
         } else if (note.bendType === BendType.Hold) {
-            endX = cx + endNoteRenderer!.x + endNoteRenderer!.getBeatX(endBeat.nextBeat, BeatXPosition.OnNotes);
+            endX += endNoteRenderer.getBeatX(endBeat.nextBeat, BeatXPosition.OnNotes);
         } else {
-            endX = cx + endNoteRenderer!.x + endNoteRenderer!.getBeatX(endBeat.nextBeat, BeatXPosition.PreNotes);
-            endX -= this.renderer.smuflMetrics.postNoteEffectPadding;
+            endX += endNoteRenderer.getBeatX(endBeat.nextBeat, BeatXPosition.PreNotes);
+            endX -= smufl.postNoteEffectPadding;
         }
 
         // we need some pixels for the arrow. otherwise we might draw into the next
         if (!isMultiBeatBend) {
-            endX -= tabBendArrowSize / 2;
+            endX -= smufl.glyphWidths.get(MusicFontSymbol.ArrowheadBlackDown)! / 2;
         }
         this._paintStartX = startX;
         this._paintEndX = endX;
@@ -640,54 +560,49 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         secondPt: TabBendRenderPoint
     ) {
         if (firstPt.value === secondPt.value) {
-            // draw horizontal dashed line
-            // to really have the line ending at the right position
-            // we draw from right to left. it's okay if the space is at the beginning
             if (firstPt.lineValue > 0) {
-                if (this._shape) {
-                    this._shape.addLine(x1, y1, x2, y1, canvas.lineWidth);
-                    return;
-                }
-                let dashX: number = x2;
-                const dashSize: number = this.renderer.smuflMetrics.tabBendDashSize;
-                const end: number = x1 + dashSize;
-                const dashes: number = (dashX - x1) / (dashSize * 2);
-                if (dashes < 1) {
-                    canvas.moveTo(dashX, y1);
-                    canvas.lineTo(x1, y1);
-                } else {
-                    while (dashX > end) {
-                        canvas.moveTo(dashX, y1);
-                        canvas.lineTo(dashX - dashSize, y1);
-                        dashX -= dashSize * 2;
-                    }
-                }
-                canvas.stroke();
+                this._paintHoldLine(canvas, x1, x2, y1);
             }
+        } else if (x2 > x1) {
+            // small offset to have line inside arrow head and not showing in tip
+            const arrowOffset = secondPt.value > firstPt.value ? 3 : -3;
+            if (this._shape) {
+                this._shape.addBendCurve(x1, y1, x2, y2 + arrowOffset, canvas.lineWidth);
+                return;
+            }
+            canvas.moveTo(x1, y1);
+            canvas.bezierCurveTo((x1 + x2) / 2, y1, x2, y1, x2, y2 + arrowOffset);
+            canvas.stroke();
+        } else if (this._shape) {
+            this._shape.addLine(x1, y1, x2, y2, canvas.lineWidth);
         } else {
-            if (x2 > x1) {
-                const isUp = secondPt.value > firstPt.value;
-                // small offset to have line inside arrow head and not showing in tip
-                const arrowOffset = isUp ? 3 : -3;
+            canvas.moveTo(x1, y1);
+            canvas.lineTo(x2, y2);
+            canvas.stroke();
+        }
+    }
 
-                if (this._shape) {
-                    this._shape.addBendCurve(x1, y1, x2, y2 + arrowOffset, canvas.lineWidth);
-                    return;
-                }
-                // draw bezier line from first to second point
-                canvas.moveTo(x1, y1);
-                canvas.bezierCurveTo((x1 + x2) / 2, y1, x2, y1, x2, y2 + arrowOffset);
-                canvas.stroke();
-            } else {
-                if (this._shape) {
-                    this._shape.addLine(x1, y1, x2, y2, canvas.lineWidth);
-                    return;
-                }
-                canvas.moveTo(x1, y1);
-                canvas.lineTo(x2, y2);
-                canvas.stroke();
+    /** A dashed horizontal line, drawn from right to left so that it ends exactly at the right end. */
+    private _paintHoldLine(canvas: ICanvas, x1: number, x2: number, y: number) {
+        if (this._shape) {
+            this._shape.addLine(x1, y, x2, y, canvas.lineWidth);
+            return;
+        }
+        let dashX: number = x2;
+        const dashSize: number = this.renderer.smuflMetrics.tabBendDashSize;
+        const end: number = x1 + dashSize;
+        const dashes: number = (dashX - x1) / (dashSize * 2);
+        if (dashes < 1) {
+            canvas.moveTo(dashX, y);
+            canvas.lineTo(x1, y);
+        } else {
+            while (dashX > end) {
+                canvas.moveTo(dashX, y);
+                canvas.lineTo(dashX - dashSize, y);
+                dashX -= dashSize * 2;
             }
         }
+        canvas.stroke();
     }
 
     private _paintBend(
@@ -831,36 +746,23 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
         return label;
     }
     private _paintBendLineArrow(canvas: ICanvas, x2: number, y2: number, y1: number, arrowSize: number, up: boolean) {
-        if (up) {
-            // shift arrow up in narrow cases
-            if (y2 + arrowSize > y1) {
-                y2 = y1 - arrowSize;
-            }
-            if (this._shape) {
-                this._shape.addBox(x2 - arrowSize * 0.5, y2, x2 + arrowSize * 0.5, y2 + arrowSize);
-                return;
-            }
-            canvas.beginPath();
-            canvas.moveTo(x2, y2);
-            canvas.lineTo(x2 - arrowSize * 0.5, y2 + arrowSize);
-            canvas.lineTo(x2 + arrowSize * 0.5, y2 + arrowSize);
-            canvas.closePath();
-            canvas.fill();
-        } else {
-            if (y2 < y1) {
-                y2 = y1 + arrowSize;
-            }
-            if (this._shape) {
-                this._shape.addBox(x2 - arrowSize * 0.5, y2 - arrowSize, x2 + arrowSize * 0.5, y2);
-                return;
-            }
-            canvas.beginPath();
-            canvas.moveTo(x2, y2);
-            canvas.lineTo(x2 - arrowSize * 0.5, y2 - arrowSize);
-            canvas.lineTo(x2 + arrowSize * 0.5, y2 - arrowSize);
-            canvas.closePath();
-            canvas.fill();
+        // the arrow body lies below the tip of an up arrow and above the tip of a down arrow
+        const direction = up ? 1 : -1;
+        // keep the tip beyond the start of the line in narrow cases
+        if (up ? y2 + arrowSize > y1 : y2 < y1) {
+            y2 = y1 - direction * arrowSize;
         }
+        const baseY = y2 + direction * arrowSize;
+        if (this._shape) {
+            this._shape.addBox(x2 - arrowSize * 0.5, Math.min(y2, baseY), x2 + arrowSize * 0.5, Math.max(y2, baseY));
+            return;
+        }
+        canvas.beginPath();
+        canvas.moveTo(x2, y2);
+        canvas.lineTo(x2 - arrowSize * 0.5, baseY);
+        canvas.lineTo(x2 + arrowSize * 0.5, baseY);
+        canvas.closePath();
+        canvas.fill();
     }
 
     public static getFractionSign(steps: number): string {
@@ -874,5 +776,26 @@ export class TabBendGlyph extends Glyph implements ITieGlyph {
             default:
                 return `${steps}/ 4`;
         }
+    }
+}
+
+/**
+ * A value label of {@link TabBendGlyph} taking part in label merging and stacking.
+ * @internal
+ */
+class TabBendLabel {
+    public readonly point: TabBendRenderPoint;
+    /** One of the label groups of {@link TabBendGlyph}. */
+    public readonly group: number;
+    /** The beat the arrow ends on, null for pre-bends. */
+    public readonly end: Beat | null;
+    /** The height of the label baseline above the bend reference line before stacking. */
+    public readonly height: number;
+
+    public constructor(point: TabBendRenderPoint, group: number, end: Beat | null, height: number) {
+        this.point = point;
+        this.group = group;
+        this.end = end;
+        this.height = height;
     }
 }

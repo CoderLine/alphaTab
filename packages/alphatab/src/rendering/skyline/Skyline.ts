@@ -1,8 +1,11 @@
 import { SkylineScratch } from '@coderline/alphatab/rendering/skyline/SkylineScratch';
 
 /**
- * Piecewise-constant step-function skyline used as a placement oracle.
- * Heights are non-negative magnitudes measured outward from a reference edge.
+ * Piecewise-constant step-function skyline used as a placement oracle: how far ink reaches at each x on one side
+ * of a staff. Heights are magnitudes measured outward from the staff edge; a negative height is ink that stays
+ * inside the staff, and a segment holding nothing has the height {@link Skyline.none}. The placement queries
+ * ({@link placeAbove}, {@link placeBelow}, {@link maxHeightInRange}, {@link maxHeight}) never return less than 0,
+ * the staff edge; the segment accessors return the raw heights.
  * @internal
  */
 export class Skyline {
@@ -15,12 +18,18 @@ export class Skyline {
 
     /**
      * Segment `k` covers `[_xStarts[k], _xStarts[k + 1])` with height
-     * `_heights[k]`; entry `_count - 1` is a sentinel at `xMax` with height 0.
+     * `_heights[k]`; entry `_count - 1` is a sentinel at `xMax` with height {@link Skyline.none}.
      * Entries at and beyond `_count` are unused capacity.
      */
     private _xStarts: number[];
     private _heights: number[];
     private _count: number = 0;
+
+    /** The height of a segment that holds nothing, below every height that can be written. */
+    public static readonly none: number = -1e9;
+
+    /** Lower than every segment height, {@link none} included: the height before the first segment. */
+    private static readonly _beforeFirst: number = -2e9;
 
     public constructor(xMin: number, xMax: number, scratch: SkylineScratch) {
         this.xMin = xMin;
@@ -69,16 +78,19 @@ export class Skyline {
         return this._maxHeightInRange(xStart, xEnd) + pad;
     }
 
+    /** Raises `[xStart, xEnd)` to `outerEdgeHeight` when it lies outside the staff (> 0); other heights are dropped. */
     public insert(xStart: number, xEnd: number, outerEdgeHeight: number, _pad: number): void {
-        this._raiseRange(xStart, xEnd, outerEdgeHeight);
+        if (outerEdgeHeight > 0) {
+            this._raiseRange(xStart, xEnd, outerEdgeHeight);
+        }
     }
 
-    public union(other: Skyline): void {
+        public union(other: Skyline): void {
         for (let k = 0; k < other._count - 1; k = k + 1) {
             const segStart: number = other._xStarts[k];
             const segEnd: number = other._xStarts[k + 1];
             const h: number = other._heights[k];
-            if (h > 0) {
+            if (h > Skyline.none) {
                 this._raiseRange(segStart, segEnd, h);
             }
         }
@@ -90,7 +102,7 @@ export class Skyline {
      * the range `[xs + dx, xe + dx)`). Clamps to `[xMin, xMax]`.
      *
      * Pair-merge implementation: walks both segment lists in lockstep over the
-     * range where `other` has positive heights and emits the result into the
+     * range where `other` has non-empty segments and emits the result into the
      * scratch buffers in O(window + segments of `this` after it) time before
      * splicing it back. Each emitted segment's height is `max(thisH, otherH)`
      * for that span; adjacent equal-height pieces are coalesced so the result
@@ -103,16 +115,16 @@ export class Skyline {
         const xMin: number = this.xMin;
         const xMax: number = this.xMax;
 
-        // The window covered by positive-height segments of other.
+        // The window covered by non-empty segments of other.
         let first: number = 0;
-        while (first < oLast && oHs[first] <= 0) {
+        while (first < oLast && oHs[first] <= Skyline.none) {
             first = first + 1;
         }
         if (first === oLast) {
             return;
         }
         let last: number = oLast - 1;
-        while (oHs[last] <= 0) {
+        while (oHs[last] <= Skyline.none) {
             last = last - 1;
         }
         let lo: number = oXs[first] + dx;
@@ -140,7 +152,7 @@ export class Skyline {
         scratch.heights = nHs;
         let n: number = 0;
 
-        const firstKept: number = this._segmentIndexAt(lo);
+        const firstKept: number = this.segmentIndexAt(lo);
         let i: number = firstKept; // current segment index in this (active over [tXs[i], tXs[i+1]))
         let j: number = first; // current segment index in other
 
@@ -151,8 +163,8 @@ export class Skyline {
 
         let x: number = lo;
         while (x < hi) {
-            const thisH: number = i < tLast ? tHs[i] : 0;
-            let otherH: number = 0;
+            const thisH: number = i < tLast ? tHs[i] : Skyline.none;
+            let otherH: number = Skyline.none;
             if (j < oLast) {
                 const oStart: number = oXs[j] + dx;
                 if (x >= oStart) {
@@ -230,19 +242,19 @@ export class Skyline {
         const xMin: number = this.xMin;
         const xMax: number = this.xMax;
 
-        // The window covered by positive-height segments of the inputs; streams
-        // without positive heights inside [xMin, xMax) are treated as absent.
+        // The window covered by non-empty segments of the inputs; streams
+        // without non-empty segments inside [xMin, xMax) are treated as absent.
         let lo: number = xMax;
         let hi: number = xMin;
 
         let ja: number = 0;
-        while (ja < aLast && aHs[ja] <= 0) {
+        while (ja < aLast && aHs[ja] <= Skyline.none) {
             ja = ja + 1;
         }
         let aActive: boolean = false;
         if (ja < aLast) {
             let last: number = aLast - 1;
-            while (aHs[last] <= 0) {
+            while (aHs[last] <= Skyline.none) {
                 last = last - 1;
             }
             const start: number = aXs[ja] + dx1 > xMin ? aXs[ja] + dx1 : xMin;
@@ -259,13 +271,13 @@ export class Skyline {
         }
 
         let jb: number = 0;
-        while (jb < bLast && bHs[jb] <= 0) {
+        while (jb < bLast && bHs[jb] <= Skyline.none) {
             jb = jb + 1;
         }
         let bActive: boolean = false;
         if (jb < bLast) {
             let last: number = bLast - 1;
-            while (bHs[last] <= 0) {
+            while (bHs[last] <= Skyline.none) {
                 last = last - 1;
             }
             const start: number = bXs[jb] + dx2 > xMin ? bXs[jb] + dx2 : xMin;
@@ -282,13 +294,13 @@ export class Skyline {
         }
 
         let jc: number = 0;
-        while (jc < cLast && cHs[jc] <= 0) {
+        while (jc < cLast && cHs[jc] <= Skyline.none) {
             jc = jc + 1;
         }
         let cActive: boolean = false;
         if (jc < cLast) {
             let last: number = cLast - 1;
-            while (cHs[last] <= 0) {
+            while (cHs[last] <= Skyline.none) {
                 last = last - 1;
             }
             const start: number = cXs[jc] + dx3 > xMin ? cXs[jc] + dx3 : xMin;
@@ -321,7 +333,7 @@ export class Skyline {
         scratch.heights = nHs;
         let n: number = 0;
 
-        const firstKept: number = this._segmentIndexAt(lo);
+        const firstKept: number = this.segmentIndexAt(lo);
         let i: number = firstKept;
 
         // Skip leading segments that end at or before lo.
@@ -343,7 +355,7 @@ export class Skyline {
 
         let x: number = lo;
         while (x < hi) {
-            const thisH: number = i < tLast ? tHs[i] : 0;
+            const thisH: number = i < tLast ? tHs[i] : Skyline.none;
             let h: number = thisH;
 
             if (aActive && ja < aLast) {
@@ -498,19 +510,19 @@ export class Skyline {
 
     private _initBaseline(): void {
         this._xStarts[0] = this.xMin;
-        this._heights[0] = 0;
+        this._heights[0] = Skyline.none;
         this._xStarts[1] = this.xMax;
-        this._heights[1] = 0;
+        this._heights[1] = Skyline.none;
         this._count = 2;
     }
 
     /** The index of the non-sentinel segment containing `x` (`xMin <= x < xMax`). */
-    private _segmentIndexAt(x: number): number {
+    public segmentIndexAt(x: number): number {
         const xs: number[] = this._xStarts;
         let lo: number = 0;
         let hi: number = this._count - 2;
         while (lo < hi) {
-            const mid: number = Math.floor((lo + hi + 1) / 2);
+            const mid: number = (lo + hi + 1) >> 1;
             if (xs[mid] <= x) {
                 lo = mid;
             } else {
@@ -559,7 +571,7 @@ export class Skyline {
             }
         }
         nXs[n] = this.xMax;
-        nHs[n] = 0;
+        nHs[n] = Skyline.none;
         n = n + 1;
 
         // the segments starting before lo stay, coalesced with the first merged piece
@@ -591,7 +603,7 @@ export class Skyline {
         let first: number = 0;
         let upper: number = last - 1;
         while (first < upper) {
-            const mid: number = Math.floor((first + upper + 1) / 2);
+            const mid: number = (first + upper + 1) >> 1;
             if (xs[mid] <= lo) {
                 first = mid;
             } else {
@@ -614,92 +626,146 @@ export class Skyline {
     private _raiseRange(xStart: number, xEnd: number, newHeight: number): void {
         const lo: number = xStart > this.xMin ? xStart : this.xMin;
         const hi: number = xEnd < this.xMax ? xEnd : this.xMax;
-        if (lo >= hi || newHeight <= 0) {
+        if (lo >= hi || !(newHeight > Skyline.none)) {
             return;
         }
-        // Split at `lo`, capturing the index of the first segment in the
-        // raised range. Splitting at `hi` then may shift `hi` indices but
-        // never the `lo` index, so it is safe to keep `loIdx` afterwards.
-        const loIdx: number = this._splitAt(lo);
-        const hiIdx: number = this._splitAt(hi);
         const xs: number[] = this._xStarts;
         const hs: number[] = this._heights;
         const count: number = this._count;
-        // Raise heights over the half-open index range [loIdx, hiIdx).
-        for (let i = loIdx; i < hiIdx; i = i + 1) {
-            if (hs[i] < newHeight) {
-                hs[i] = newHeight;
+        const last: number = count - 1;
+        // content arrives mostly from left to right: a range in the empty end of the skyline is appended
+        const tail: number = last - 1;
+        if (lo >= xs[tail] && hs[tail] <= Skyline.none) {
+            this._append(tail, lo, hi, newHeight);
+            return;
+        }
+        const first: number = this.segmentIndexAt(lo);
+        // a range already at least as high everywhere keeps the skyline as it is
+        let lower: number = first;
+        while (lower < last && xs[lower] < hi && hs[lower] >= newHeight) {
+            lower = lower + 1;
+        }
+        if (lower === last || xs[lower] >= hi) {
+            return;
+        }
+        // the segments from `first` to before `end` overlap the range, the sentinel ends it at the latest
+        let end: number = lower + 1;
+        while (xs[end] < hi) {
+            end = end + 1;
+        }
+        const scratch: SkylineScratch = this._scratch;
+        const nXs: number[] = SkylineScratch.ensureCapacity(scratch.xStarts, 0, end - first + 2);
+        const nHs: number[] = SkylineScratch.ensureCapacity(scratch.heights, 0, end - first + 2);
+        scratch.xStarts = nXs;
+        scratch.heights = nHs;
+        // the raised window, coalesced with the segment before it, the part before lo and from hi on keeping
+        // their heights
+        let n: number = this._windowStart(first, lo);
+        let height: number = this._windowHeight(first, n);
+        for (let k = first; k < end; k = k + 1) {
+            const raised: number = Math.max(hs[k], newHeight);
+            if (raised !== height) {
+                nXs[n] = Math.max(xs[k], lo);
+                nHs[n] = raised;
+                n = n + 1;
+                height = raised;
             }
         }
-        // Merge equal-height neighbours inside the touched window only: new
-        // adjacencies can only appear at the boundary with the left neighbour
-        // (loIdx-1 / loIdx), inside the raised range, or at the boundary with
-        // the right neighbour (hiIdx-1 / hiIdx). Segments outside this window
-        // were already in canonical form. The sentinel is never merged away.
-        const mergeLo: number = loIdx > 0 ? loIdx - 1 : 0;
-        let mergeHi: number = hiIdx + 1;
-        if (mergeHi > count - 2) {
-            mergeHi = count - 2;
+        this._replaceWindow(first, hi, end, n);
+    }
+
+    /** Raises `[lo, hi)` to `height` inside the empty last segment `tail`. */
+    private _append(tail: number, lo: number, hi: number, height: number): void {
+        const count: number = this._count;
+        const xs: number[] = SkylineScratch.ensureCapacity(this._xStarts, count, count + 2);
+        const hs: number[] = SkylineScratch.ensureCapacity(this._heights, count, count + 2);
+        this._xStarts = xs;
+        this._heights = hs;
+        let n: number = lo > xs[tail] ? tail + 1 : tail;
+        // a range starting at the empty segment's start continues the segment before it when that has the height
+        if (n === 0 || hs[n - 1] !== height) {
+            xs[n] = lo;
+            hs[n] = height;
+            n = n + 1;
         }
-        let kept: number = mergeLo;
-        for (let k = mergeLo + 1; k <= mergeHi; k = k + 1) {
-            if (hs[k] !== hs[kept]) {
-                kept = kept + 1;
-                xs[kept] = xs[k];
-                hs[kept] = hs[k];
-            }
+        if (hi < this.xMax) {
+            xs[n] = hi;
+            hs[n] = Skyline.none;
+            n = n + 1;
         }
-        const removed: number = mergeHi - kept;
-        if (removed > 0) {
-            for (let k = mergeHi + 1; k < count; k = k + 1) {
-                xs[k - removed] = xs[k];
-                hs[k - removed] = hs[k];
-            }
-            this._count = count - removed;
-        }
+        xs[n] = this.xMax;
+        hs[n] = Skyline.none;
+        this._count = n + 1;
     }
 
     /**
-     * Splits the skyline at `x` so that some segment afterwards has
-     * `xStart === x`. Returns the index of that segment. If `x <= xMin`
-     * the baseline (index 0) is returned. If `x >= xMax` the sentinel
-     * index (`_count - 1`) is returned.
+     * Writes the part of segment `first` before `lo` as the first window piece into the scratch buffers.
+     * @returns The number of pieces written.
      */
-    private _splitAt(x: number): number {
-        if (x <= this.xMin) {
-            return 0;
+    private _windowStart(first: number, lo: number): number {
+        if (this._xStarts[first] < lo) {
+            this._scratch.xStarts[0] = this._xStarts[first];
+            this._scratch.heights[0] = this._heights[first];
+            return 1;
         }
+        return 0;
+    }
+
+    /**
+     * The height of the last of the `n` window pieces in the scratch buffers, else of the segment before `first`
+     * ({@link _beforeFirst} when there is none).
+     */
+    private _windowHeight(first: number, n: number): number {
+        if (n > 0) {
+            return this._scratch.heights[n - 1];
+        }
+        return first > 0 ? this._heights[first - 1] : Skyline._beforeFirst;
+    }
+
+    /**
+     * Replaces the segments `first` to before `end` with the `windowCount` pieces in the scratch buffers, which
+     * start at segment `first`'s start (or continue the segment before it) and end at `hi`. The part of segment
+     * `end - 1` from `hi` on and the segments from `end` on stay, coalesced with the last piece.
+     */
+    private _replaceWindow(first: number, hi: number, end: number, windowCount: number): void {
+        const xs: number[] = this._xStarts;
+        const hs: number[] = this._heights;
+        const nXs: number[] = this._scratch.xStarts;
+        const nHs: number[] = this._scratch.heights;
         const count: number = this._count;
-        if (x >= this.xMax) {
-            return count - 1;
+        const last: number = count - 1;
+        let n: number = windowCount;
+        let height: number = this._windowHeight(first, n);
+        if (hi < xs[end] && hs[end - 1] !== height) {
+            nXs[n] = hi;
+            nHs[n] = hs[end - 1];
+            n = n + 1;
+            height = hs[end - 1];
         }
-        // Binary search for the largest index k with xStarts[k] <= x.
-        // Segments are sorted strictly increasing by xStart.
-        let lo: number = 0;
-        let hi: number = count - 1;
-        while (lo < hi) {
-            const mid: number = Math.floor((lo + hi + 1) / 2);
-            if (this._xStarts[mid] <= x) {
-                lo = mid;
-            } else {
-                hi = mid - 1;
+        // the segment from hi on merges into the window when it has its height; the sentinel stays
+        const tail: number = end < last && hs[end] === height ? end + 1 : end;
+        const grown: number = count + n - (tail - first);
+        let txs: number[] = xs;
+        let ths: number[] = hs;
+        if (grown > count) {
+            txs = SkylineScratch.ensureCapacity(xs, count, grown);
+            ths = SkylineScratch.ensureCapacity(hs, count, grown);
+            this._xStarts = txs;
+            this._heights = ths;
+            for (let k = count - 1; k >= tail; k = k - 1) {
+                txs[k + grown - count] = txs[k];
+                ths[k + grown - count] = ths[k];
+            }
+        } else if (grown < count) {
+            for (let k = tail; k < count; k = k + 1) {
+                txs[k + grown - count] = txs[k];
+                ths[k + grown - count] = ths[k];
             }
         }
-        // Now xStarts[lo] <= x < xStarts[lo+1].
-        if (this._xStarts[lo] === x) {
-            return lo;
+        for (let k = 0; k < n; k = k + 1) {
+            txs[first + k] = nXs[k];
+            ths[first + k] = nHs[k];
         }
-        const xs: number[] = SkylineScratch.ensureCapacity(this._xStarts, count, count + 1);
-        const hs: number[] = SkylineScratch.ensureCapacity(this._heights, count, count + 1);
-        this._xStarts = xs;
-        this._heights = hs;
-        for (let k = count; k > lo + 1; k = k - 1) {
-            xs[k] = xs[k - 1];
-            hs[k] = hs[k - 1];
-        }
-        xs[lo + 1] = x;
-        hs[lo + 1] = hs[lo];
-        this._count = count + 1;
-        return lo + 1;
+        this._count = grown;
     }
 }

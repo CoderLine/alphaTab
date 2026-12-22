@@ -14,6 +14,11 @@ import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementS
  * @internal
  */
 export class NumberedNoteHeadGlyph extends Glyph {
+    /** The gap between a number and a tie or arc above it, in staff spaces. */
+    public static readonly arcNumberGap: number = 0.6;
+    /** The gap between the high octave dots of a number and a tie or arc above them, in staff spaces. */
+    public static readonly arcDotGap: number = 0.4;
+
     private _isSmall: boolean;
     private _beat: Beat;
     private _number: string;
@@ -91,16 +96,6 @@ export class NumberedNoteHeadGlyph extends Glyph {
             }
         }
     }
-
-    /**
-     * The gap in staff spaces between a number and the end of a tie or slur above it.
-     */
-    public static readonly arcNumberGap: number = 0.6;
-
-    /**
-     * The gap in staff spaces between the octave dots above a number and the end of a tie or slur above it.
-     */
-    public static readonly arcDotGap: number = 0.4;
 
     /**
      * The distance from the vertical center of a number to the top of the number or its octave dots above.

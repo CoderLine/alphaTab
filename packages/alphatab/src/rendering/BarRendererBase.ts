@@ -5,9 +5,9 @@ import type { Note } from '@coderline/alphatab/model/Note';
 import { SimileMark } from '@coderline/alphatab/model/SimileMark';
 import { type Voice, VoiceSubElement } from '@coderline/alphatab/model/Voice';
 import { CanvasHelper, type ICanvas } from '@coderline/alphatab/platform/ICanvas';
-import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IBoundsLookupWriter';
 import type { RenderingResources } from '@coderline/alphatab/RenderingResources';
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
+import type { Bow } from '@coderline/alphatab/rendering/bows/Bow';
 import { EffectBandContainer } from '@coderline/alphatab/rendering/EffectBandContainer';
 import type { AttributionGlyph } from '@coderline/alphatab/rendering/glyphs/AttributionGlyph';
 import {
@@ -17,20 +17,21 @@ import {
 } from '@coderline/alphatab/rendering/glyphs/BeatContainerGlyph';
 import type { Glyph } from '@coderline/alphatab/rendering/glyphs/Glyph';
 import { GlyphGroup } from '@coderline/alphatab/rendering/glyphs/GlyphGroup';
+import type { ITieGlyph } from '@coderline/alphatab/rendering/glyphs/ITieGlyph';
 import { LeftToRightLayoutingGlyphGroup } from '@coderline/alphatab/rendering/glyphs/LeftToRightLayoutingGlyphGroup';
-import { type HeaderKey, HeaderProfile } from '@coderline/alphatab/rendering/staves/HeaderProfile';
 import { MultiVoiceContainerGlyph } from '@coderline/alphatab/rendering/glyphs/MultiVoiceContainerGlyph';
-import { ContinuationTieGlyph, type ITieGlyph, type TieGlyph } from '@coderline/alphatab/rendering/glyphs/TieGlyph';
 import { MultiBarRestBeatContainerGlyph } from '@coderline/alphatab/rendering/MultiBarRestBeatContainerGlyph';
 import { OverlayRodPolicy } from '@coderline/alphatab/rendering/OverlayRodPolicy';
 import type { ScoreRenderer } from '@coderline/alphatab/rendering/ScoreRenderer';
 import { BarLocalSkyline, StaffSide } from '@coderline/alphatab/rendering/skyline/BarLocalSkyline';
 import { SkylineShape } from '@coderline/alphatab/rendering/skyline/SkylineShape';
 import type { BarLayoutingInfo } from '@coderline/alphatab/rendering/staves/BarLayoutingInfo';
+import { type HeaderKey, HeaderProfile } from '@coderline/alphatab/rendering/staves/HeaderProfile';
 import type { RenderStaff } from '@coderline/alphatab/rendering/staves/RenderStaff';
 import { BarHelpers } from '@coderline/alphatab/rendering/utils/BarHelpers';
 import type { BeamingHelper } from '@coderline/alphatab/rendering/utils/BeamingHelper';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
+import type { IBoundsLookupWriter } from '@coderline/alphatab/rendering/utils/IBoundsLookupWriter';
 import type { Settings } from '@coderline/alphatab/Settings';
 
 /**
@@ -98,12 +99,10 @@ export class BarRendererBase {
     private _preBeatGlyphs = new LeftToRightLayoutingGlyphGroup();
     private _headerProfile: HeaderProfile | null = null;
     private _headerInFirstSystem: boolean = false;
-    protected readonly voiceContainer = new MultiVoiceContainerGlyph();
+    public readonly voiceContainer = new MultiVoiceContainerGlyph();
     private readonly _postBeatGlyphs = new LeftToRightLayoutingGlyphGroup();
 
     private _ties: ITieGlyph[] | null = null;
-
-    private _multiSystemSlurs?: ContinuationTieGlyph[];
 
     /** Ties whose start beat lives on this renderer. */
     public get ties(): ITieGlyph[] {
@@ -115,9 +114,78 @@ export class BarRendererBase {
         return ties;
     }
 
-    /** Multi-system slur continuations attached to this renderer. Only populated on renderer 0 of a staff. */
-    public get multiSystemSlurs(): ContinuationTieGlyph[] | undefined {
-        return this._multiSystemSlurs;
+    private _bowGroups: Bow[][] | null = null;
+
+    /** The bow lists of the beats of this renderer, one per beat with bows, `null` without one. */
+    public get bowGroupsOrNull(): Bow[][] | null {
+        return this._bowGroups;
+    }
+
+    /** Lists the bows of one beat: `bows` stays owned and ordered by the beat. */
+    public registerBows(bows: Bow[]): void {
+        let groups = this._bowGroups;
+        if (groups === null) {
+            groups = [];
+            this._bowGroups = groups;
+        }
+        groups.push(bows);
+    }
+
+    /**
+     * The largest bar index at which a slur starting before the rendered bars and registered on this bar ends, -1
+     * without one. The horizontal layout keeps the bars up to it in one partial.
+     */
+    public hangingSlurReach: number = -1;
+    /**
+     * The largest bar index at which a curve starting on this bar ends, -1 without one. The horizontal layout closes
+     * no partial before it.
+     */
+    public curveReach: number = -1;
+    /**
+     * Whether the slurs of the notation clear what the beats between their ends draw, and the skyline takes the beats
+     * part by part (what stands before the accidentals, the accidentals, the notes with the marks on them).
+     */
+    public get tracesContent(): boolean {
+        return false;
+    }
+
+    /**
+     * What the beats and tuplets of a bar of a tracing notation ({@link tracesContent}) draw, as the boxes slurs
+     * clear, written while the bar is scaled to its width: seven numbers per box, the bar-local x range, the
+     * renderer-local top and bottom (NaN on a side the box does not reach), the voice index, the kind and the beat's
+     * index in its voice. The kind is 0, plus 2 for the notes of a beat that is neither a rest nor a grace beat, plus
+     * 1 for the notes of a beat with a stem, whose tip slurs read from the beam where they need it.
+     */
+    public obstacles: Float64Array = new Float64Array(0);
+    /** The numbers of {@link obstacles} in use. */
+    public obstacleCount: number = 0;
+
+    /** Appends a box to {@link obstacles}. */
+    public addObstacle(
+        left: number,
+        right: number,
+        top: number,
+        bottom: number,
+        voice: number,
+        kind: number,
+        beat: number
+    ): void {
+        let i = this.obstacleCount;
+        let o = this.obstacles;
+        if (o.length < i + 7) {
+            const grown = new Float64Array(Math.max(i + 7, o.length * 2, 112));
+            grown.set(o.subarray(0, i));
+            this.obstacles = grown;
+            o = grown;
+        }
+        o[i++] = left;
+        o[i++] = right;
+        o[i++] = top;
+        o[i++] = bottom;
+        o[i++] = voice;
+        o[i++] = kind;
+        o[i++] = beat;
+        this.obstacleCount = i;
     }
 
     public topEffects: EffectBandContainer;
@@ -280,6 +348,9 @@ export class BarRendererBase {
         this._preBeatLocalSkyline?.reset();
         this._postBeatLocalSkyline?.reset();
         this._ties = null;
+        this._bowGroups = null;
+        this.curveReach = -1;
+        this.hangingSlurReach = -1;
         this.beatEffectsMinY = Number.NaN;
         this.beatEffectsMaxY = Number.NaN;
     }
@@ -398,23 +469,6 @@ export class BarRendererBase {
         return false;
     }
 
-    /** Post-{@link scaleToWidth} only: also inserts into the bar-local skyline. */
-    public registerOverflowRangeTop(xStart: number, xEnd: number, topHeight: number): boolean {
-        const changed = this.registerOverflowTop(topHeight);
-        if (topHeight > 0 && xEnd > xStart) {
-            this.barLocalSkyline.insertPlaced(StaffSide.Top, xStart, xEnd, topHeight, 0);
-        }
-        return changed;
-    }
-
-    public registerOverflowRangeBottom(xStart: number, xEnd: number, bottomHeight: number): boolean {
-        const changed = this.registerOverflowBottom(bottomHeight);
-        if (bottomHeight > 0 && xEnd > xStart) {
-            this.barLocalSkyline.insertPlaced(StaffSide.Bottom, xStart, xEnd, bottomHeight, 0);
-        }
-        return changed;
-    }
-
     /** Emit a top-skyline segment into {@link barLocalSkyline}. */
     public insertSkylineTop(xStart: number, xEnd: number, topHeight: number): void {
         if (topHeight > 0 && xEnd > xStart) {
@@ -426,6 +480,19 @@ export class BarRendererBase {
     public insertSkylineBottom(xStart: number, xEnd: number, bottomHeight: number): void {
         if (bottomHeight > 0 && xEnd > xStart) {
             this.barLocalSkyline.insertPlaced(StaffSide.Bottom, xStart, xEnd, bottomHeight, 0);
+        }
+    }
+
+    /**
+     * Writes the renderer-local outer edges `top` and `bottom` between the x into the skyline; NaN writes nothing on
+     * that side.
+     */
+    public insertSkylineBox(xStart: number, xEnd: number, top: number, bottom: number): void {
+        if (!Number.isNaN(top)) {
+            this.insertSkylineTop(xStart, xEnd, -top);
+        }
+        if (!Number.isNaN(bottom)) {
+            this.insertSkylineBottom(xStart, xEnd, bottom - this.height);
         }
     }
 
@@ -474,6 +541,7 @@ export class BarRendererBase {
         // Re-emit scale-dependent segments. pre/postBeatLocalSkyline are
         // owned by calculateOverflows and untouched here.
         this._barLocalSkyline?.reset();
+        this.obstacleCount = 0;
 
         // Spring-X about to be re-laid-out, so cached BeamingHelperDrawInfo is stale.
         for (const v of this.helpers.beamHelpers) {
@@ -656,7 +724,6 @@ export class BarRendererBase {
 
     public afterReverted() {
         this.staff = undefined;
-        this.registerMultiSystemSlurs(null);
         this.isFinalized = false;
     }
 
@@ -706,28 +773,6 @@ export class BarRendererBase {
 
     public isFinalized: boolean = false;
 
-    public registerMultiSystemSlurs(startedTies: TieGlyph[] | null) {
-        if (startedTies === null) {
-            this._multiSystemSlurs = undefined;
-            return;
-        }
-
-        let ties: ContinuationTieGlyph[] | undefined = undefined;
-        for (const g of startedTies) {
-            const continuation = new ContinuationTieGlyph(g);
-            continuation.renderer = this;
-            continuation.tieDirection = g.tieDirection;
-
-            if (!ties) {
-                ties = [continuation];
-            } else {
-                ties.push(continuation);
-            }
-        }
-
-        this._multiSystemSlurs = ties;
-    }
-
     /** Republish each effect band's cross-renderer chain spans. */
     public finalizeEffectBandSpans(): void {
         this.topEffects.finalizeChainSpans();
@@ -735,52 +780,33 @@ export class BarRendererBase {
     }
 
     public finalizeOwnedTies(): void {
-        if (this._ties) {
-            this._emitTies(this._ties);
+        const ties = this._ties;
+        if (!ties) {
+            return;
         }
-        if (this._multiSystemSlurs) {
-            this._emitTies(this._multiSystemSlurs);
-        }
-    }
-
-    private _emitTies(ties: Iterable<ITieGlyph>): void {
         for (const t of ties) {
-            const tie = t as unknown as Glyph;
-            tie.doLayout();
-
+            (t as unknown as Glyph).doLayout();
             if (!t.checkForOverflow) {
                 continue;
             }
-
-            const tieTop = t.getBoundingBoxTop();
-            const tieBottom = t.getBoundingBoxBottom();
-            const tieTopOverflow = tieTop < 0 ? -tieTop : 0;
-
-            if (t.hasSkylineShape) {
-                this._emitTieShape(t, tieTopOverflow, tieBottom - this.height);
-                continue;
-            }
-
-            const tieLeftStaff = t.getBoundingBoxLeft();
-            const tieRightStaff = t.getBoundingBoxRight();
-            this._insertTieSkyline(this.index + 1, tieLeftStaff, tieTop, tieRightStaff, tieBottom);
-
-            const xStart = Math.max(this.x, tieLeftStaff) - this.x;
-            const xEnd = Math.min(this.x + this.width, tieRightStaff) - this.x;
-            if (xEnd <= xStart) {
-                continue;
-            }
-            const tieBottomOverflow = tieBottom - this.height;
-            if (tieTopOverflow > 0) {
-                this.registerOverflowRangeTop(xStart, xEnd, tieTopOverflow);
-            }
-            if (tieBottomOverflow > 0) {
-                this.registerOverflowRangeBottom(xStart, xEnd, tieBottomOverflow);
-            }
+            const top = t.getBoundingBoxTop();
+            this._emitTieShape(t, top < 0 ? -top : 0, t.getBoundingBoxBottom() - this.height);
         }
     }
 
-    private _tieShape: SkylineShape | null = null;
+    private _shape: SkylineShape | null = null;
+
+    /** The renderer's scratch shape, emptied; valid until its next use. */
+    protected emptyShape(): SkylineShape {
+        let shape = this._shape;
+        if (shape === null) {
+            shape = new SkylineShape();
+            this._shape = shape;
+        } else {
+            shape.clear();
+        }
+        return shape;
+    }
 
     /**
      * The overflow of the tie is registered as a whole on this renderer, the skyline gets the drawn shape
@@ -794,13 +820,7 @@ export class BarRendererBase {
             this.registerOverflowBottom(bottomOverflow);
         }
 
-        let shape = this._tieShape;
-        if (shape === null) {
-            shape = new SkylineShape();
-            this._tieShape = shape;
-        } else {
-            shape.clear();
-        }
+        const shape = this.emptyShape();
         t.collectSkylineShape(shape);
         for (let k = 0; k < shape.count; k++) {
             this._insertTieSkyline(this.index, shape.xStart(k), shape.top(k), shape.xEnd(k), shape.bottom(k));
@@ -1152,23 +1172,20 @@ export class BarRendererBase {
         this.voiceContainer.paint(cx + this.x, cy + this.y, canvas);
         canvas.color = this.resources.mainGlyphColor;
         this._postBeatGlyphs.paint(cx + this.x, cy + this.y, canvas);
-
-        this._paintMultiSystemSlurs(cx, cy, canvas);
+        if (this.index === 0) {
+            this._paintPassingBows(cx, cy + this.y, canvas);
+        }
     }
 
-    private _paintMultiSystemSlurs(cx: number, cy: number, canvas: ICanvas) {
-        const multiSystemSlurs = this._multiSystemSlurs;
-        if (!multiSystemSlurs) {
-            return;
-        }
-
-        for (const slur of multiSystemSlurs) {
-            const previousColor = ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, slur.voice, true);
-            try {
-                slur.paint(cx, cy, canvas);
-            } finally {
-                ElementStyleHelper.restore(canvas, previousColor);
-            }
+    /** Paints the pieces of the bows passing the staff's system, in their start beat's voice colours. */
+    private _paintPassingBows(cx: number, cy: number, canvas: ICanvas): void {
+        const staff = this.staff!;
+        const bows = staff.passingBows;
+        for (let i = 0; i < bows.length; i++) {
+            const bow = bows[i];
+            const color = ElementStyleHelper.applyVoice(canvas, VoiceSubElement.Glyphs, bow.startBeat.voice, true);
+            bow.pieces[staff.system.index - bow.startSystem].paint(cx, cy, canvas);
+            ElementStyleHelper.restore(canvas, color);
         }
     }
 
@@ -1251,12 +1268,52 @@ export class BarRendererBase {
         // filled in subclasses
     }
 
+    /** The renderer-local x of the right edge of this bar's own header glyphs, the header start without any. */
+    public get headerRight(): number {
+        const group = this._preBeatGlyphs;
+        const profile = this._headerProfile;
+        let right = 0;
+        if (profile !== null) {
+            const info = this.layoutingInfo;
+            const glyphs = profile.glyphs;
+            for (let i = 0; i < glyphs.length; i++) {
+                right = Math.max(right, profile.glyphX(glyphs[i], info) + glyphs[i].right);
+            }
+        }
+        return group.x + right;
+    }
+
     public get beatGlyphsStart(): number {
         return this.voiceContainer.x;
     }
 
     public get postBeatGlyphsStart(): number {
         return this._postBeatGlyphs.x;
+    }
+
+    /**
+     * The staff-relative x at which a bow continued from the previous system starts when this is the first bar of
+     * its system: 1 staff space after the header, but not after the first beat.
+     */
+    public get bowBreakStartX(): number {
+        const beat = this.getBeatX(this.bar.voices[0].beats[0], BeatXPosition.PreNotes);
+        return this.x + Math.min(this.headerRight + this.smuflMetrics.oneStaffSpace, beat);
+    }
+
+    /**
+     * The staff-relative x at which a bow continued on the next system ends when this is the last bar of its system:
+     * 0.25 staff spaces before the post-beat glyphs.
+     */
+    public get bowBreakEndX(): number {
+        return this.x + this.postBeatGlyphsStart - 0.25 * this.smuflMetrics.oneStaffSpace;
+    }
+
+    /**
+     * How far each end of a bow piece from `x1` to `x2` that hangs at a system break moves outward, so that the
+     * piece spans at least the beat content padding.
+     */
+    public bowBreakGrow(x1: number, x2: number): number {
+        return Math.max(0, this.smuflMetrics.beatContentPadding - (x2 - x1)) / 2;
     }
 
     public getBeatX(

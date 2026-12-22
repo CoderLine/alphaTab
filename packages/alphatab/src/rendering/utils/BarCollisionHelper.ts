@@ -127,9 +127,19 @@ export class BarCollisionHelper {
     }
 
     /**
+     * The vertical offset that moves the rest of a secondary voice clear of the slots reserved at its time, in whole
+     * stave spaces towards the side of its voice (Behind Bars pp. 36-37: upper-part rests above, lower-part rests
+     * below), and reserves the moved rest. 0 if the rest is free or belongs to the first voice.
      * @param scale The scale the rest is drawn at.
+     * @param up whether the rest moves above the reserved slots, the stem side of its voice.
      */
-    public applyRestCollisionOffset(beat: Beat, currentY: number, linesToPixel: number, scale: number): number {
+    public applyRestCollisionOffset(
+        beat: Beat,
+        currentY: number,
+        linesToPixel: number,
+        scale: number,
+        up: boolean
+    ): number {
         // for the first voice we do not need collision detection on rests
         // we just place it normally
         if (beat.voice.index > 0) {
@@ -148,7 +158,6 @@ export class BarCollisionHelper {
                 );
                 const oldRestTopY = currentY - restSizes[0];
                 const oldRestBottomY = currentY + restSizes[1];
-                let newRestTopY = oldRestTopY;
 
                 const reservedSlots = reservedAreas.get(beat.displayStart)!;
                 const slots = reservedSlots.slots;
@@ -166,30 +175,15 @@ export class BarCollisionHelper {
                 }
 
                 if (hasCollision) {
-                    // second voice above, the others below
-                    if (beat.voice.index === 1) {
-                        // move rest above top position
-                        // TODO: rest must align with note lines
-                        newRestTopY = reservedSlots.topY - restSizes[1] - restSizes[0];
-                    } else {
-                        // move rest above top position
-                        // TODO: rest must align with note lines
-                        newRestTopY = reservedSlots.bottomY;
-                    }
-
-                    const newRestBottomY = newRestTopY + restSizes[0] + restSizes[1];
-
-                    // moving always happens in full stave spaces
+                    const restHeight = restSizes[0] + restSizes[1];
+                    const distance = up
+                        ? oldRestTopY - (reservedSlots.topY - restHeight)
+                        : reservedSlots.bottomY - oldRestTopY;
+                    // whole stave spaces keep the rest on its lines and spaces
                     const staveSpace = linesToPixel * 2;
-                    const distanceInLines = Math.ceil(Math.abs(newRestTopY - oldRestTopY) / staveSpace);
-
-                    // register new min/max offsets
-                    reservedSlots.addSlot(newRestTopY, newRestBottomY);
-
-                    if (newRestTopY < oldRestTopY) {
-                        return distanceInLines * -staveSpace;
-                    }
-                    return distanceInLines * staveSpace;
+                    const offset = Math.ceil(Math.max(0, distance) / staveSpace) * staveSpace * (up ? -1 : 1);
+                    reservedSlots.addSlot(oldRestTopY + offset, oldRestBottomY + offset);
+                    return offset;
                 }
             }
         }

@@ -8,7 +8,6 @@ import type { BarRendererBase } from '@coderline/alphatab/rendering/BarRendererB
 import { BeatXPosition } from '@coderline/alphatab/rendering/BeatXPosition';
 import { EffectGlyph } from '@coderline/alphatab/rendering/glyphs/EffectGlyph';
 import { TabBendGlyph } from '@coderline/alphatab/rendering/glyphs/TabBendGlyph';
-import type { LineBarRenderer } from '@coderline/alphatab/rendering/LineBarRenderer';
 import { ElementStyleHelper } from '@coderline/alphatab/rendering/utils/ElementStyleHelper';
 
 /**
@@ -42,28 +41,45 @@ export class TabWhammyBarGlyph extends EffectGlyph {
         if (this._isSimpleDip) {
             return this.renderer.getBeatX(this._beat, BeatXPosition.PostNotes, true);
         }
-        const nextBeat = this._beat.nextBeat;
-        if (nextBeat) {
-            const nextRenderer = this.renderer.scoreRenderer.layout!.getRendererForBar(
-                this.renderer.staff!.staffId,
-                nextBeat.voice.bar
-            );
-            if (nextRenderer && nextRenderer.staff === this.renderer.staff) {
-                const sameRenderer = nextRenderer === this.renderer;
-                if (sameRenderer || nextBeat.hasWhammyBar) {
-                    const endXPositionType: BeatXPosition =
-                        nextBeat.hasWhammyBar &&
-                        (this.renderer.settings.notation.notationMode !== NotationMode.SongBook ||
-                            nextBeat.whammyBarType !== WhammyType.Dip)
-                            ? BeatXPosition.MiddleNotes
-                            : BeatXPosition.PreNotes;
-                    return nextRenderer.x - this.renderer.x + nextRenderer.getBeatX(nextBeat, endXPositionType, true);
-                }
-            }
+        const endRenderer = this._endRenderer();
+        if (endRenderer) {
+            const nextBeat = this._beat.nextBeat!;
+            return endRenderer.x - this.renderer.x + endRenderer.getBeatX(nextBeat, this._endPosition(nextBeat), true);
         }
         return (
             this.renderer.getBeatX(this._beat, BeatXPosition.EndBeat) - this.renderer.smuflMetrics.postNoteEffectPadding
         );
+    }
+
+    /**
+     * The renderer of the next beat when the line runs to that beat (next beat in the same bar, or a whammy of its
+     * own on the same staff); null when it ends at the end of this beat.
+     */
+    private _endRenderer(): BarRendererBase | null {
+        const nextBeat = this._beat.nextBeat;
+        if (!nextBeat) {
+            return null;
+        }
+        const nextRenderer = this.renderer.scoreRenderer.layout!.getRendererForBar(
+            this.renderer.staff!.staffId,
+            nextBeat.voice.bar
+        );
+        if (
+            !nextRenderer ||
+            nextRenderer.staff !== this.renderer.staff ||
+            (nextRenderer !== this.renderer && !nextBeat.hasWhammyBar)
+        ) {
+            return null;
+        }
+        return nextRenderer;
+    }
+
+    private _endPosition(nextBeat: Beat): BeatXPosition {
+        return nextBeat.hasWhammyBar &&
+            (this.renderer.settings.notation.notationMode !== NotationMode.SongBook ||
+                nextBeat.whammyBarType !== WhammyType.Dip)
+            ? BeatXPosition.MiddleNotes
+            : BeatXPosition.PreNotes;
     }
 
     private _createRenderingPoints(beat: Beat): BendPoint[] {
@@ -164,29 +180,6 @@ export class TabWhammyBarGlyph extends EffectGlyph {
         using _ = ElementStyleHelper.beat(canvas, BeatSubElement.StandardNotationEffects, this._beat);
 
         const startNoteRenderer: BarRendererBase = this.renderer;
-        let endBeat: Beat | null = this._beat.nextBeat;
-        let endNoteRenderer: LineBarRenderer | null = null;
-        let endXPositionType: BeatXPosition = BeatXPosition.PreNotes;
-        if (endBeat) {
-            endNoteRenderer = this.renderer.scoreRenderer.layout!.getRendererForBar(
-                this.renderer.staff!.staffId,
-                endBeat.voice.bar
-            ) as LineBarRenderer | null;
-            if (!endNoteRenderer || endNoteRenderer.staff !== startNoteRenderer.staff) {
-                endBeat = null;
-                endNoteRenderer = null;
-            } else if (endNoteRenderer !== startNoteRenderer && !endBeat.hasWhammyBar) {
-                endBeat = null;
-                endNoteRenderer = null;
-            } else {
-                endXPositionType =
-                    endBeat.hasWhammyBar &&
-                    (startNoteRenderer.settings.notation.notationMode !== NotationMode.SongBook ||
-                        endBeat.whammyBarType !== WhammyType.Dip)
-                        ? BeatXPosition.MiddleNotes
-                        : BeatXPosition.PreNotes;
-            }
-        }
         let startX: number = 0;
         let endX: number = 0;
         if (this._isSimpleDip) {
@@ -194,12 +187,14 @@ export class TabWhammyBarGlyph extends EffectGlyph {
             endX = cx + startNoteRenderer.getBeatX(this._beat, BeatXPosition.PostNotes, true);
         } else {
             startX = cx + startNoteRenderer.getBeatX(this._beat, BeatXPosition.MiddleNotes, true);
-            if (endNoteRenderer) {
+            const endRenderer = this._endRenderer();
+            if (endRenderer) {
+                const nextBeat = this._beat.nextBeat!;
                 endX =
                     cx -
                     startNoteRenderer.x +
-                    endNoteRenderer.x +
-                    endNoteRenderer.getBeatX(endBeat!, endXPositionType, true);
+                    endRenderer.x +
+                    endRenderer.getBeatX(nextBeat, this._endPosition(nextBeat), true);
             } else {
                 endX =
                     cx +
@@ -253,46 +248,21 @@ export class TabWhammyBarGlyph extends EffectGlyph {
         const y1: number = cy - this._getOffset(firstPt.value);
         const y2: number = cy - this._getOffset(secondPt.value);
         if (firstPt.offset === secondPt.offset) {
-            const dashSize: number = this.renderer.smuflMetrics.tabWhammyDashSize;
-            const dashes: number = Math.abs(y2 - y1) / (dashSize * 2);
-            if (dashes < 1) {
-                canvas.moveTo(x1, y1);
-                canvas.lineTo(x2, y2);
-            } else {
-                const dashEndY: number = Math.max(y1, y2);
-                let dashStartY: number = Math.min(y1, y2);
-                while (dashEndY > dashStartY) {
-                    canvas.moveTo(x1, dashStartY);
-                    canvas.lineTo(x1, dashStartY + dashSize);
-                    dashStartY += dashSize * 2;
-                }
-            }
-            canvas.stroke();
+            this._paintVerticalDashes(canvas, x1, y1, x2, y2);
         } else if (firstPt.value === secondPt.value) {
-            const dashSize: number = this.renderer.smuflMetrics.tabWhammyDashSize;
-            const dashes: number = Math.abs(x2 - x1) / (dashSize * 2);
-            if (dashes < 1) {
-                canvas.moveTo(x1, y1);
-                canvas.lineTo(x2, y2);
-            } else {
-                let dashEndX: number = Math.max(x1, x2);
-                const dashStartX: number = Math.min(x1, x2);
-                while (dashEndX > dashStartX) {
-                    canvas.moveTo(dashEndX, y1);
-                    canvas.lineTo(dashEndX - dashSize, y1);
-                    dashEndX -= dashSize * 2;
-                }
-            }
-            canvas.stroke();
+            this._paintHorizontalDashes(canvas, x1, y1, x2, y2);
         } else {
             canvas.moveTo(x1, y1);
             canvas.lineTo(x2, y2);
         }
 
         const textOffset = this.renderer.smuflMetrics.tabWhammyTextPadding;
+        const zerosVisible = this.renderer.settings.notation.isNotationElementVisible(
+            NotationElement.ZerosOnDiveWhammys
+        );
 
         if (isFirst && !this._beat.isContinuedWhammy && !this._isSimpleDip) {
-            if (this.renderer.settings.notation.isNotationElementVisible(NotationElement.ZerosOnDiveWhammys)) {
+            if (zerosVisible) {
                 canvas.fillText('0', x1, y1 - textOffset);
             }
             if (slurText) {
@@ -300,36 +270,62 @@ export class TabWhammyBarGlyph extends EffectGlyph {
             }
         }
 
-        let dV: number = Math.abs(secondPt.value);
-        if (
-            (dV !== 0 ||
-                (this.renderer.settings.notation.isNotationElementVisible(NotationElement.ZerosOnDiveWhammys) &&
-                    !this._isSimpleDip)) &&
-            firstPt.value !== secondPt.value
-        ) {
-            let s: string = '';
-            if (secondPt.value < 0) {
-                s += '-';
-            }
-            if (dV >= 4) {
-                const steps: number = (dV / 4) | 0;
-                s += steps;
-                // Quaters
-                dV -= steps * 4;
-            } else if (dV === 0) {
-                s += '0';
-            }
-            if (dV > 0) {
-                s += TabBendGlyph.getFractionSign(dV);
-            }
-            let y: number = 0;
-            if (this._isSimpleDip) {
-                y = Math.min(y1, y2);
-            } else {
-                y = firstPt.offset === secondPt.offset ? Math.min(y1, y2) : y2;
-            }
-            const x: number = x2;
-            canvas.fillText(s, x, y - textOffset);
+        if ((secondPt.value !== 0 || (zerosVisible && !this._isSimpleDip)) && firstPt.value !== secondPt.value) {
+            const y = this._isSimpleDip || firstPt.offset === secondPt.offset ? Math.min(y1, y2) : y2;
+            canvas.fillText(TabWhammyBarGlyph._valueLabel(secondPt.value), x2, y - textOffset);
         }
+    }
+
+    private _paintVerticalDashes(canvas: ICanvas, x1: number, y1: number, x2: number, y2: number): void {
+        const dashSize: number = this.renderer.smuflMetrics.tabWhammyDashSize;
+        const dashes: number = Math.abs(y2 - y1) / (dashSize * 2);
+        if (dashes < 1) {
+            canvas.moveTo(x1, y1);
+            canvas.lineTo(x2, y2);
+        } else {
+            const dashEndY: number = Math.max(y1, y2);
+            let dashStartY: number = Math.min(y1, y2);
+            while (dashEndY > dashStartY) {
+                canvas.moveTo(x1, dashStartY);
+                canvas.lineTo(x1, dashStartY + dashSize);
+                dashStartY += dashSize * 2;
+            }
+        }
+        canvas.stroke();
+    }
+
+    private _paintHorizontalDashes(canvas: ICanvas, x1: number, y1: number, x2: number, y2: number): void {
+        const dashSize: number = this.renderer.smuflMetrics.tabWhammyDashSize;
+        const dashes: number = Math.abs(x2 - x1) / (dashSize * 2);
+        if (dashes < 1) {
+            canvas.moveTo(x1, y1);
+            canvas.lineTo(x2, y2);
+        } else {
+            let dashEndX: number = Math.max(x1, x2);
+            const dashStartX: number = Math.min(x1, x2);
+            while (dashEndX > dashStartX) {
+                canvas.moveTo(dashEndX, y1);
+                canvas.lineTo(dashEndX - dashSize, y1);
+                dashEndX -= dashSize * 2;
+            }
+        }
+        canvas.stroke();
+    }
+
+    /** The label of a whammy value in quarter tones: sign, full steps and quarter steps; "0" for no pitch change. */
+    private static _valueLabel(value: number): string {
+        let quarters: number = Math.abs(value);
+        let label: string = value < 0 ? '-' : '';
+        if (quarters >= 4) {
+            const steps: number = (quarters / 4) | 0;
+            label += steps;
+            quarters -= steps * 4;
+        } else if (quarters === 0) {
+            label += '0';
+        }
+        if (quarters > 0) {
+            label += TabBendGlyph.getFractionSign(quarters);
+        }
+        return label;
     }
 }
