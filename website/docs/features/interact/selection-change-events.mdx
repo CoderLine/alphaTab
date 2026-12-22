@@ -13,7 +13,7 @@ keywords:
 
 import { SelectionHandleDemo } from '@site/src/components/SelectionHandleDemo';
 
-Sync a right-side properties inspector to the selected range. Move drag handles that ride the edges of the highlight. Show a "5 bars selected" pill above the range while the user drags. Every time the highlight overlay changes — from a user drag, from a programmatic `highlightPlaybackRange` call, from a clear — alphaTab fires `playbackRangeHighlightChanged` with the current start and end beats plus the pixel rectangles being painted. The demo below wires drag handles to this event; the event log on the side shows the payload each fire delivers.
+Sync a right-side properties inspector to the selected range. Move drag handles that ride the edges of the highlight. Show a "5 bars selected" pill above the range while the user drags. Every time the highlight overlay changes — from a user drag, from a programmatic `highlightPlaybackRange` call, from a new playback range, from a render that moves it — alphaTab fires `playbackRangeHighlightChanged` with the current start and end beats plus the pixel rectangles being painted. The demo below wires drag handles to this event; the event log on the side shows the payload each fire delivers.
 
 <SelectionHandleDemo showEventLog>{`
 \\title "Canon"
@@ -27,9 +27,9 @@ Sync a right-side properties inspector to the selected range. Move drag handles 
 
 ## The event payload
 
-The handler receives a `PlaybackHighlightChangeEventArgs` object. Every field is optional — an empty object arrives when the selection was cleared or the render has not settled yet.
+The handler receives a `PlaybackHighlightChangeEventArgs` object. Every field is optional — an empty object arrives when the highlight disappears.
 
-- **`startBeat`** — the `Beat` where the selection starts. `undefined` when there is no selection.
+- **`startBeat`** — the `Beat` where the highlight starts. `undefined` when nothing is highlighted.
 - **`startBeatBounds`** — the `BeatBounds` for that beat, ready to position a marker.
 - **`endBeat`** — the `Beat` where the selection ends.
 - **`endBeatBounds`** — the `BeatBounds` for the end beat.
