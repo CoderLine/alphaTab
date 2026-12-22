@@ -187,6 +187,13 @@ export class EngravingSettings {
     public repeatEndingLineThickness = 0;
 
     /**
+     * The thickness of a slur at its ends, measured across the curve.
+     * @smufl 1.4
+     * @since 1.10.0
+     */
+    public slurEndpointThickness = 0;
+
+    /**
      * The thickness of the mid-point of a slur (i.e. its thickest point)
      * @smufl 1.4
      */
@@ -223,7 +230,14 @@ export class EngravingSettings {
     public thinThickBarlineSeparation = 0;
 
     /**
-     * The thickness of the mid-point of a tie
+     * The thickness of a tie at its ends, measured across the curve.
+     * @smufl 1.4
+     * @since 1.10.0
+     */
+    public tieEndpointThickness = 0;
+
+    /**
+     * The thickness of the mid-point of a tie. Ties shorter than 4 staff spaces are thinner in the middle.
      * @smufl 1.4
      */
     public tieMidpointThickness = 0;
@@ -332,7 +346,7 @@ export class EngravingSettings {
         this.pedalLineThickness = smufl.engravingDefaults.pedalLineThickness * this.oneStaffSpace;
         this.repeatBarlineDotSeparation = smufl.engravingDefaults.repeatBarlineDotSeparation * this.oneStaffSpace;
         this.repeatEndingLineThickness = smufl.engravingDefaults.repeatEndingLineThickness * this.oneStaffSpace;
-        // unused slurEndpointThickness
+        this.slurEndpointThickness = smufl.engravingDefaults.slurEndpointThickness * this.oneStaffSpace;
         this.slurMidpointThickness = smufl.engravingDefaults.slurMidpointThickness * this.oneStaffSpace;
         this.staffLineThickness = smufl.engravingDefaults.staffLineThickness * this.oneStaffSpace;
         this.stemThickness = smufl.engravingDefaults.stemThickness * this.oneStaffSpace;
@@ -347,7 +361,7 @@ export class EngravingSettings {
             this.thinThickBarlineSeparation = smufl.engravingDefaults.barlineSeparation * this.oneStaffSpace;
         }
 
-        // unused tieEndpointThickness
+        this.tieEndpointThickness = smufl.engravingDefaults.tieEndpointThickness * this.oneStaffSpace;
         this.tieMidpointThickness = smufl.engravingDefaults.tieMidpointThickness * this.oneStaffSpace;
         this.tupletBracketThickness = smufl.engravingDefaults.tupletBracketThickness * this.oneStaffSpace;
 
@@ -628,7 +642,8 @@ export class EngravingSettings {
     public sustainPedalLinePadding = 0;
 
     /**
-     * The height of ties.
+     * The height of the straight slurs drawn for bends and tied bends, and the space numbered notation keeps above
+     * the numbers for ties and slurs.
      */
     public tieHeight = 0;
 

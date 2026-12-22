@@ -29,12 +29,14 @@ export class EngravingSettingsCloner {
         clone.pedalLineThickness = original.pedalLineThickness;
         clone.repeatBarlineDotSeparation = original.repeatBarlineDotSeparation;
         clone.repeatEndingLineThickness = original.repeatEndingLineThickness;
+        clone.slurEndpointThickness = original.slurEndpointThickness;
         clone.slurMidpointThickness = original.slurMidpointThickness;
         clone.staffLineThickness = original.staffLineThickness;
         clone.stemThickness = original.stemThickness;
         clone.thickBarlineThickness = original.thickBarlineThickness;
         clone.thinBarlineThickness = original.thinBarlineThickness;
         clone.thinThickBarlineSeparation = original.thinThickBarlineSeparation;
+        clone.tieEndpointThickness = original.tieEndpointThickness;
         clone.tieMidpointThickness = original.tieMidpointThickness;
         clone.tupletBracketThickness = original.tupletBracketThickness;
         clone.stemUp = new Map(original.stemUp);

@@ -91,6 +91,7 @@ import { Beat } from '@coderline/alphatab/model/Beat';
 import { BeatSerializer } from '@coderline/alphatab/generated/model/BeatSerializer';
 import { Note } from '@coderline/alphatab/model/Note';
 import { BendStyle } from '@coderline/alphatab/model/BendStyle';
+import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { FadeType } from '@coderline/alphatab/model/FadeType';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
 import { WhammyType } from '@coderline/alphatab/model/WhammyType';
@@ -103,7 +104,6 @@ import { TremoloPickingEffect } from '@coderline/alphatab/model/TremoloPickingEf
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { GolpeType } from '@coderline/alphatab/model/GolpeType';
 import { DynamicValue } from '@coderline/alphatab/model/DynamicValue';
-import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 import { BeatBeamingMode } from '@coderline/alphatab/model/Beat';
 import { WahPedal } from '@coderline/alphatab/model/WahPedal';
 import { BarreShape } from '@coderline/alphatab/model/BarreShape';
@@ -661,6 +661,7 @@ export class SerializerFill {
         ['CoreSettings', ['tracks']],
         ['DisplaySettings', ['staveprofile', 'effectstaffpaddingtop', 'effectstaffpaddingbottom', 'systemslayoutmode']],
         ['ExporterSettings', ['indent', 'comments']],
+        ['NotationSettings', ['slurheight']],
         ['PlayerSettings', ['enableplayer', 'positionupdateintervalinmilliseconds']],
         ['Settings', ['exporter']],
         ['Bar', ['barnumberdisplay']],
@@ -768,12 +769,14 @@ export class SerializerFill {
         obj.pedalLineThickness = 7.25;
         obj.repeatBarlineDotSeparation = 7.25;
         obj.repeatEndingLineThickness = 7.25;
+        obj.slurEndpointThickness = 7.25;
         obj.slurMidpointThickness = 7.25;
         obj.staffLineThickness = 7.25;
         obj.stemThickness = 7.25;
         obj.thickBarlineThickness = 7.25;
         obj.thinBarlineThickness = 7.25;
         obj.thinThickBarlineSeparation = 7.25;
+        obj.tieEndpointThickness = 7.25;
         obj.tieMidpointThickness = 7.25;
         obj.tupletBracketThickness = 7.25;
         {
@@ -906,7 +909,6 @@ export class SerializerFill {
         obj.smallGraceTabNotes = !obj.smallGraceTabNotes;
         obj.extendBendArrowsOnTiedNotes = !obj.extendBendArrowsOnTiedNotes;
         obj.extendLineEffectsToBeatEnd = !obj.extendLineEffectsToBeatEnd;
-        obj.slurHeight = 7.25;
     }
     public static fillVibratoPlaybackSettings(obj: VibratoPlaybackSettings, depth: number = 0): void {
         if (depth > 8) {
@@ -1227,6 +1229,7 @@ export class SerializerFill {
         obj.whammyStyle = SerializerFill.otherEnumValue(BendStyle, obj.whammyStyle) as BendStyle;
         obj.ottava = SerializerFill.otherEnumValue(Ottavia, obj.ottava) as Ottavia;
         obj.isLegatoOrigin = !obj.isLegatoOrigin;
+        obj.legatoDirection = SerializerFill.otherEnumValue(BeamDirection, obj.legatoDirection) as BeamDirection;
         obj.duration = SerializerFill.otherEnumValue(Duration, obj.duration) as Duration;
         {
             const v0 = new Automation();
@@ -1454,6 +1457,7 @@ export class SerializerFill {
         obj.isLeftHandTapped = !obj.isLeftHandTapped;
         obj.isHammerPullOrigin = !obj.isHammerPullOrigin;
         obj.isSlurDestination = !obj.isSlurDestination;
+        obj.slurDirection = SerializerFill.otherEnumValue(BeamDirection, obj.slurDirection) as BeamDirection;
         obj.harmonicType = SerializerFill.otherEnumValue(HarmonicType, obj.harmonicType) as HarmonicType;
         obj.harmonicValue = 7.25;
         obj.isGhost = !obj.isGhost;
@@ -1465,6 +1469,7 @@ export class SerializerFill {
         obj.slideOutType = SerializerFill.otherEnumValue(SlideOutType, obj.slideOutType) as SlideOutType;
         obj.vibrato = SerializerFill.otherEnumValue(VibratoType, obj.vibrato) as VibratoType;
         obj.isTieDestination = !obj.isTieDestination;
+        obj.tieDirection = SerializerFill.otherEnumValue(BeamDirection, obj.tieDirection) as BeamDirection;
         obj.leftHandFinger = SerializerFill.otherEnumValue(Fingers, obj.leftHandFinger) as Fingers;
         obj.rightHandFinger = SerializerFill.otherEnumValue(Fingers, obj.rightHandFinger) as Fingers;
         obj.trillValue = 7.25;

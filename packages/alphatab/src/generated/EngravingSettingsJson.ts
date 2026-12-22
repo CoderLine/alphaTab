@@ -127,6 +127,12 @@ export interface EngravingSettingsJson {
      */
     repeatEndingLineThickness?: number;
     /**
+     * The thickness of a slur at its ends, measured across the curve.
+     * @smufl 1.4
+     * @since 1.10.0
+     */
+    slurEndpointThickness?: number;
+    /**
      * The thickness of the mid-point of a slur (i.e. its thickest point)
      * @smufl 1.4
      */
@@ -157,7 +163,13 @@ export interface EngravingSettingsJson {
      */
     thinThickBarlineSeparation?: number;
     /**
-     * The thickness of the mid-point of a tie
+     * The thickness of a tie at its ends, measured across the curve.
+     * @smufl 1.4
+     * @since 1.10.0
+     */
+    tieEndpointThickness?: number;
+    /**
+     * The thickness of the mid-point of a tie. Ties shorter than 4 staff spaces are thinner in the middle.
      * @smufl 1.4
      */
     tieMidpointThickness?: number;
@@ -282,7 +294,8 @@ export interface EngravingSettingsJson {
      */
     sustainPedalLinePadding?: number;
     /**
-     * The height of ties.
+     * The height of the straight slurs drawn for bends and tied bends, and the space numbered notation keeps above
+     * the numbers for ties and slurs.
      */
     tieHeight?: number;
     /**
