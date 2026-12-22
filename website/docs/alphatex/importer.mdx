@@ -303,7 +303,7 @@ From here, the AST is yours to walk however your tooling needs.
 
 Editors that show the alphaTex source next to the rendered score need to know which part of the source each element of the score comes from. Set `recordSourceNodes` before reading the score and the importer records these links in its `state`:
 
-* `beatNodes` maps every beat to the beat node it was read from. Beats repeated with a multiplier like `C4 * 4` map to the node they repeat. The placeholder beat of a bar without beats maps to the bar node.
+* `beatNodes` maps every beat to the beat node it was read from. Beats repeated with a multiplier like `C4 * 4` map to the node they repeat. The placeholder beat of a bar without beats in the first voice maps to the bar node.
 * `noteNodes` maps every note to its note node.
 * `voiceNodes` maps every voice to the bar node that holds its content.
 

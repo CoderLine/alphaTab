@@ -286,6 +286,10 @@ export class Bar {
 
     /**
      * Gets or sets the list of voices contained in this bar.
+     * @remarks
+     * In a finished score the first voice always has a beat, which is empty if nothing is written there. The bars
+     * of a staff can have different numbers of voices: imported bars only contain the voices up to the last used one.
+     * An unused voice before a used one has no beats.
      * @json_add addVoice
      */
     public voices: Voice[] = [];

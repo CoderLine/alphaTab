@@ -72,7 +72,19 @@ api.scoreLoaded.on((score) => {
 Two shortcuts collapse the six-level loop:
 
 - **`score.tracks[i].staves[j].bars[k]`** is index-addressable at every level. Reach for a specific bar directly when you know its position.
-- **The `beat.previousBeat` / `beat.nextBeat` chain** walks beats across voice, bar, and staff boundaries after the score has been finished. Use it for anything that needs to look at the beat that follows or precedes across bar lines.
+- **The `beat.previousBeat` / `beat.nextBeat` chain** walks the beats of one voice across bar lines after the score has been finished. It does not change to another voice or staff. It ends (`null`) where the next or previous bar does not have the voice.
+
+Bars only contain the voices that are used, so `bar.voices[1]` can be missing in some bars of a staff. Check `bar.voices.length`, or loop over `bar.voices`. The first voice always has at least one beat. To follow a second voice through the whole song, also across bars in which it pauses, loop over the bars:
+
+```js
+for (const bar of staff.bars) {
+  if (bar.voices.length > 1) {
+    for (const beat of bar.voices[1].beats) {
+      // ...
+    }
+  }
+}
+```
 
 For read-only analysis, a plain nested `for` loop is the clearest form and reads the whole score once. Do not build a generator or async iterator — the model is fully materialized in memory.
 

@@ -222,7 +222,8 @@ export class Beat {
     public index: number = 0;
 
     /**
-     * Gets or sets the previous beat within the whole song.
+     * Gets or sets the previous beat of the same voice, across bar lines. It is null at the start of the song and
+     * where the previous bar does not have the voice or the voice has no beats there.
      * @json_ignore
      * @clone_ignore
      */
@@ -250,7 +251,8 @@ export class Beat {
     }
 
     /**
-     * Gets or sets the next beat within the whole song.
+     * Gets or sets the next beat of the same voice, across bar lines. It is null at the end of the song and
+     * where the next bar does not have the voice or the voice has no beats there.
      * @json_ignore
      * @clone_ignore
      */

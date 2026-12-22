@@ -30,7 +30,7 @@ Every score built from scratch follows the same tree:
 - `Track` — one per instrument. Holds `staves`.
 - `Staff` — one per independently written part of the instrument, such as each hand of a piano. Holds `bars` and tuning. One staff can render as several notation views: `showStandardNotation`, `showTablature`, `showSlash` and `showNumbered` choose them, so a guitar staff appears as standard notation and tablature with the same notes (see [Model staff vs visual staff](/docs/how-alphatab-works#model-staff-vs-visual-staff)).
 - `Bar` — one per masterBar, added to `Staff.bars`. Holds `voices` and clef.
-- `Voice` — one per polyphonic voice within a bar. Holds `beats`. A voice may have no beats, and bars may have different numbers of voices: a second voice only in the bars that need it is fine.
+- `Voice` — one per polyphonic voice within a bar. Holds `beats`. Add a second voice only to the bars that need it, see [Voices and empty bars](#voices-and-empty-bars).
 - `Beat` — one per rhythmic event. Holds `notes` (or is a rest) and carries `duration` and `dots`.
 - `Note` — one pitched note. Carries `string` + `fret` for tab, or `octave` + `tone` for pitched non-tab staves.
 
@@ -103,6 +103,25 @@ api.renderScore(score);
 ## Post-construction finalization
 
 Calling `score.finish(settings)` derives ties, resolves tuplet durations, computes measure end positions, and links repeat groups. Until finish runs, fields like `Note.realValue`, resolved `Beat.duration`, and master-bar tick positions are unset. Run it explicitly before you hand the score to `renderScore()` — the sample above does this via `score.finish(api.settings)`.
+
+### Voices and empty bars {#voices-and-empty-bars}
+
+The bars of a staff can have different numbers of voices. No padding with rests or empty voices is needed.
+
+- The first voice of a bar always has a beat after `score.finish(settings)`. If you add no voice to a bar, or no beat to its first voice, `finish` adds one empty beat (`beat.isEmpty` is `true`). So `bar.voices[0].beats[0]` always exists in a finished score.
+- Further voices exist only where you add them. `finish` neither adds nor removes them.
+- To use the third voice of a bar without the second, add a second voice without beats. It only keeps the index.
+
+An editor that writes into an empty bar of a finished score removes the empty beat first. Otherwise the empty beat stays in front of the new beats and takes up a quarter note:
+
+```js
+const voice = bar.voices[0];
+if (voice.beats.length === 1 && voice.beats[0].isEmpty) {
+  voice.beats = [];
+}
+voice.addBeat(newBeat);
+score.finish(api.settings);
+```
 
 For scores serialized to JSON, run `finish` first so the JSON snapshot carries the finalized model.
 
