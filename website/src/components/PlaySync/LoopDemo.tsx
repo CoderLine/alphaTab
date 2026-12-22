@@ -105,7 +105,7 @@ const LoopControls: React.FC = () => {
     const endBeat = e.endBeat;
     if (!startBeat || !endBeat || !api?.tickCache) { return; }
     const startTick = api.tickCache.getBeatStart(startBeat);
-    const endTick = api.tickCache.getBeatStart(endBeat);
+    const endTick = api.tickCache.getBeatStart(endBeat) + endBeat.playbackDuration;
     const startBarIndex = startBeat.voice.bar.index;
     const endBarIndex = endBeat.voice.bar.index;
     setRange({

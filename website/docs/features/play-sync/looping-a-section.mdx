@@ -32,7 +32,7 @@ While the synthesizer drives the time, the loop is seamless: in `EnabledSynthesi
 
 ## Converting bars to ticks
 
-`playbackRange` is tick-based, but users think in bars. The `tickCache` on the API exposes the tick position of any beat, so grabbing the first beat of the start bar and the last beat of the end bar gives you the range.
+`playbackRange` is tick-based, but users think in bars. The `tickCache` on the API exposes the tick position of any beat, so the start of the first beat in the start bar and the end of the last beat in the end bar give you the range.
 
 ## Show it in code
 
@@ -55,7 +55,7 @@ api.playerReady.on(() => {
 
   api.playbackRange = {
     startTick: api.tickCache.getBeatStart(startBeat),
-    endTick: api.tickCache.getBeatStart(endBeat),
+    endTick: api.tickCache.getBeatStart(endBeat) + endBeat.playbackDuration,
   };
   api.isLooping = true;
   api.play();
