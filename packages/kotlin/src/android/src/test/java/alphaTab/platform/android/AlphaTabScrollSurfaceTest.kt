@@ -10,6 +10,7 @@ import alphaTab.platform.hosted.IRenderImageAdapter
 import alphaTab.platform.shim.PlatformBinding
 import alphaTab.platform.svg.CssFontSvgCanvas
 import alphaTab.rendering.RenderFinishedEventArgs
+import alphaTab.rendering.utils.Bounds
 import android.app.Activity
 import android.os.Looper
 import android.view.ViewGroup
@@ -185,6 +186,34 @@ class AlphaTabScrollSurfaceTest {
         assertEquals(100.0, scroll.scrollTop, 0.5)
         uiFacade.scrollToX(scroll, 10.0, 0.0)
         assertEquals("the score fits the width", 0, view.scrollX)
+    }
+
+    @Test
+    fun renderingAgainKeepsTheScrollOffset() {
+        api.tex(tex)
+        val view = show(800, 300)
+        view.scrollTo(0, 300)
+        idle()
+        assertTrue(view.canScrollVertically(1))
+
+        api.render()
+        idle()
+        idleThrottle()
+        assertEquals(300, view.scrollY)
+    }
+
+    @Test
+    fun theLastPartIsFullyVisibleAtTheEndOfTheScore() {
+        api.tex(tex)
+        val view = show(800, 300)
+        api.surface.scrollToY(100000.0, 0.0)
+        idle()
+        assertTrue(view.scrollY > 0)
+        assertFalse(view.canScrollVertically(1))
+
+        val last = model.boundsInto(model.count - 1, Bounds())
+        assertTrue(last.y >= view.scrollY)
+        assertTrue(last.y + last.h <= view.scrollY + view.height)
     }
 
     @Test

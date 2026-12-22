@@ -1,3 +1,4 @@
+import { RenderSurfaceChange } from '@coderline/alphatab/platform/hosted/RenderSurfaceModel';
 import { Bounds } from '@coderline/alphatab/rendering/utils/Bounds';
 import { RecordingHighlightListener, SurfaceFixture } from 'test/platform/hosted/HostedFakes';
 import { describe, expect, it } from 'vitest';
@@ -146,6 +147,43 @@ describe('RenderSurfaceModelTests', () => {
         model.setOverflow(0, true);
         expect(model.contentWidth).toBe(400);
         expect(model.contentHeight).toBe(1000);
+    });
+
+    it('the-size-only-grows-while-a-layout-runs', () => {
+        const f = new SurfaceFixture(0, 0);
+        const model = f.surface.renderSurface;
+        const sizes: string[] = [];
+        model.addChangeListener(change => {
+            if (change === RenderSurfaceChange.ContentSize) {
+                sizes.push(`${model.contentWidth}x${model.contentHeight}`);
+            }
+        });
+        const layOut = (session: number, width: number, heights: number[], finalHeight: number) => {
+            sizes.splice(0, sizes.length);
+            model.beginLayout(session);
+            for (const height of heights) {
+                const partial = SurfaceFixture.partial(`${session}-${height}`, 0, height - 50);
+                partial.totalWidth = width;
+                partial.totalHeight = height;
+                model.add(partial, session);
+            }
+            model.endLayout(session, width, finalHeight);
+        };
+
+        layOut(1, 200, [50, 100, 150], 160);
+        expect(sizes.join(',')).toBe('200x50,200x100,200x150,200x160');
+
+        // the same score again
+        layOut(2, 200, [50, 100, 150], 160);
+        expect(sizes.join(',')).toBe('');
+
+        // narrower and higher
+        layOut(3, 100, [50, 100, 150, 200], 210);
+        expect(sizes.join(',')).toBe('200x200,100x210');
+
+        // wider and shorter
+        layOut(4, 300, [50, 100], 110);
+        expect(sizes.join(',')).toBe('300x210,300x110');
     });
 
     it('clear-drops-placeholders-and-reports-each-index', () => {

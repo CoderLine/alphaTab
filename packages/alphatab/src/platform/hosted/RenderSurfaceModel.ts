@@ -365,7 +365,8 @@ export class RenderSurfaceModel {
     }
 
     /**
-     * Adds the next placeholder of the layout (`partialLayoutFinished`).
+     * Adds the next placeholder of the layout (`partialLayoutFinished`). The total size only grows until
+     * {@link endLayout}, so hosts keep the scroll offset they limit to the content.
      */
     public add(result: RenderFinishedEventArgs, sessionId: number): void {
         if (this._isDestroyed || sessionId !== this._sessionId) {
@@ -396,7 +397,10 @@ export class RenderSurfaceModel {
             this._dropImage(index, p);
         }
         this._notify(RenderSurfaceChange.Added, index);
-        this._setTotalSize(result.totalWidth, result.totalHeight);
+        this._setTotalSize(
+            Math.max(this._totalWidth, result.totalWidth),
+            Math.max(this._totalHeight, result.totalHeight)
+        );
     }
 
     /**
