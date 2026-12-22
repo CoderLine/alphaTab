@@ -1718,6 +1718,15 @@ describe('AlphaTexImporterTest', () => {
         testExportRoundtrip(score);
     });
 
+    it('multi-voice-after-empty-bar-with-metadata', () => {
+        const score = parseTex('\\voice C4 | C4 \\voice C4 | \\scale 0.5 \\voice C4 D4 | \\scale 0.7 C4');
+        const bars = score.tracks[0].staves[0].bars;
+
+        expect(bars[0].voices[2].beats.length).toBe(2);
+        expect(bars[1].voices[2].beats.length).toBe(1);
+        expect(bars.map(b => b.displayScale)).toEqual([1, 0.7]);
+    });
+
     it('multi-voice-simple-skip-initial', () => {
         const score = parseTex(`
             c4 d4 e4 f4 | c4 d4 e4 f4

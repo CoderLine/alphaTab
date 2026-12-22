@@ -1160,6 +1160,7 @@ export class AlphaTexImporter extends ScoreImporter implements IAlphaTexImporter
                         break;
                     case ApplyStructuralMetaDataResult.AppliedNewVoice:
                         hadNewVoice = true;
+                        bar.reset();
                         break;
                 }
 

@@ -444,6 +444,25 @@ describe('AlphaTexExporterTest', () => {
         ComparisonHelpers.alphaTexExportRoundtripEqual('dynamics-after-empty-bar', reimported, score);
     });
 
+    it('voices-ending-with-an-empty-bar', async () => {
+        for (const name of ['BrahWiMeSample', 'DebuMandSample']) {
+            const expected = (await loadScore(`musicxml-samples/${name}.xml`))!;
+            const actual = ScoreLoader.loadAlphaTex(exportAlphaTex(expected));
+            for (const track of expected.tracks) {
+                for (const staff of track.staves) {
+                    for (const bar of staff.bars) {
+                        const actualVoices = actual.tracks[track.index].staves[staff.index].bars[bar.index].voices;
+                        for (const voice of bar.voices) {
+                            if (!voice.isEmpty) {
+                                expect(actualVoices[voice.index].beats.length).toBe(voice.beats.length);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    });
+
     it('gp6-to-alphaTex', async () => {
         await testRoundTripEqual(`conversion/full-song.gpx`);
     });

@@ -4258,7 +4258,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 3,
+                      "id" => 2,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4297,7 +4297,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 4,
+                      "id" => 3,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4317,7 +4317,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 5,
+                      "id" => 4,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4330,7 +4330,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 2,
+                      "id" => 5,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4428,7 +4428,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 4,
+                      "id" => 2,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4467,7 +4467,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 5,
+                      "id" => 4,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4480,7 +4480,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 6,
+                      "id" => 5,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4500,7 +4500,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 7,
+                      "id" => 6,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4513,7 +4513,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 8,
+                      "id" => 7,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
@@ -4526,7 +4526,7 @@ Map {
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
-                      "id" => 2,
+                      "id" => 8,
                       "isempty" => true,
                       "displayduration" => 960,
                       "playbackduration" => 960,
