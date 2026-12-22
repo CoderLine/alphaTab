@@ -17,6 +17,7 @@ import { SlurSegmentKind } from '@coderline/alphatab/model/SlurSegmentKind';
 import { StaccatoType } from '@coderline/alphatab/model/StaccatoType';
 import type { Staff } from '@coderline/alphatab/model/Staff';
 import { VibratoType } from '@coderline/alphatab/model/VibratoType';
+import { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { Lazy } from '@coderline/alphatab/util/Lazy';
@@ -30,6 +31,7 @@ import { ElementStyle } from '@coderline/alphatab/model/ElementStyle';
 import type { IObjectReader } from '@coderline/alphatab/io/IObjectReader';
 import type { IObjectWriter } from '@coderline/alphatab/io/IObjectWriter';
 import type { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
+import type { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection';
 
 /**
  * @internal
@@ -438,6 +440,12 @@ export class Note {
      */
     public slurDestination: Note | null = null;
 
+    /**
+     * The direction of the slur starting at this note, or null to decide it automatically.
+     * @since 1.10.0
+     */
+    public slurDirection: BeamDirection | null = null;
+
     public get isHarmonic(): boolean {
         return this.harmonicType !== HarmonicType.None;
     }
@@ -560,6 +568,12 @@ export class Note {
      * Gets or sets whether this note is ends a tied note.
      */
     public isTieDestination: boolean = false;
+
+    /**
+     * The direction of the tie ending at this note, or null to decide it automatically.
+     * @since 1.10.0
+     */
+    public tieDirection: BeamDirection | null = null;
 
     public get isTieOrigin(): boolean {
         return this.tieDestination !== null;
@@ -826,12 +840,10 @@ export class Note {
             return Math.floor(this.bendPoints![0].value / 2);
         }
         if (this.bendOrigin) {
-            return Math.floor(this.bendOrigin.bendPoints![this.bendOrigin.bendPoints!.length - 1].value / 2);
+            return Math.floor(this.bendOrigin.heldBendPoint.value / 2);
         }
         if (this.isTieDestination && this.tieOrigin!.bendOrigin) {
-            return Math.floor(
-                this.tieOrigin!.bendOrigin.bendPoints![this.tieOrigin!.bendOrigin.bendPoints!.length - 1].value / 2
-            );
+            return Math.floor(this.tieOrigin!.bendOrigin.heldBendPoint.value / 2);
         }
         if (this.beat.hasWhammyBar) {
             return Math.floor(this.beat.whammyBarPoints![0].value / 2);
@@ -842,6 +854,54 @@ export class Note {
             );
         }
         return 0;
+    }
+
+    /**
+     * The point of this note's bend whose pitch the notes tied from it show: the peak of a bend that rises to it and
+     * falls back below it (the release is shown after the last tied note), otherwise the last point.
+     * @internal
+     */
+    public get heldBendPoint(): BendPoint {
+        const points = this.bendPoints!;
+        const last = points[points.length - 1];
+        const peak = this.maxBendPoint;
+        return peak !== null && peak !== points[0] && peak.value > last.value ? peak : last;
+    }
+
+    /**
+     * Whether the pitch moves across the tie from this note to its {@link tieDestination}: a bend slur instead of a
+     * tie leads into the destination. Valid after the score is finished.
+     *
+     * `true` when this note is a tie origin and
+     * - it has a bend of any type but {@link BendType.Hold} and {@link BendType.Prebend} (this includes the
+     *   {@link BendType.Bend} and {@link BendType.Release} that SongBook mode splits a tied bend-release into), or
+     * - its beat has a {@link WhammyType.Dip}, or a dive ({@link WhammyType.Dive}, {@link WhammyType.PrediveDive},
+     *   {@link WhammyType.Custom}) that is part of a whammy chain: the beat continues the previous beat's whammy
+     *   ({@link Beat.isContinuedWhammy}) or the destination's beat has a whammy bar.
+     *
+     * `false` when this note is no tie origin or holds its pitch into the destination: no bend or a held one
+     * ({@link BendType.Hold}, {@link BendType.Prebend}), and no whammy, a held one ({@link WhammyType.Hold},
+     * {@link WhammyType.Predive}) or a dive that ends on this beat.
+     * @internal
+     */
+    public get pitchChangesIntoTie(): boolean {
+        if (!this.isTieOrigin) {
+            return false;
+        }
+        if (this.hasBend && this.bendType !== BendType.Hold && this.bendType !== BendType.Prebend) {
+            return true;
+        }
+        const beat = this.beat;
+        switch (beat.hasWhammyBar ? beat.whammyBarType : WhammyType.None) {
+            case WhammyType.None:
+            case WhammyType.Hold:
+            case WhammyType.Predive:
+                return false;
+            case WhammyType.Dip:
+                return true;
+            default:
+                return beat.isContinuedWhammy || this.tieDestination!.beat.hasWhammyBar;
+        }
     }
 
     public get displayValue(): number {
@@ -893,7 +953,7 @@ export class Note {
             return this.bendPoints![0].value % 2 !== 0;
         }
         if (this.bendOrigin) {
-            return this.bendOrigin.bendPoints![this.bendOrigin.bendPoints!.length - 1].value % 2 !== 0;
+            return this.bendOrigin.heldBendPoint.value % 2 !== 0;
         }
         if (this.beat.hasWhammyBar) {
             return this.beat.whammyBarPoints![0].value % 2 !== 0;
@@ -1425,9 +1485,7 @@ export class Note {
                 this.fret = tieOrigin.fret;
                 this.octave = tieOrigin.octave;
                 this.tone = tieOrigin.tone;
-                if (tieOrigin.hasBend) {
-                    this.bendOrigin = this.tieOrigin;
-                }
+                this.bendOrigin = tieOrigin.hasBend ? tieOrigin : null;
             }
         }
     }

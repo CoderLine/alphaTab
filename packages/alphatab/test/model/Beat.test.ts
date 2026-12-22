@@ -171,4 +171,35 @@ describe('BeatTests', () => {
         expect(voice.beats.map(b => b.graceType)).toEqual([GraceType.BendGrace, GraceType.None]);
         expect(voice.beats.map(b => b.showDynamics)).toEqual([true, false]);
     });
+
+    it('songbook-bend-tied-into-next-bar-is-not-split', () => {
+        const settings = new Settings();
+        settings.setSongBookModeSettings();
+        const score = ScoreLoader.loadAlphaTex(':2 r.2 5.4{b (0 4)}.2 | -.4{b release (4 0)}.2 r.2', settings);
+        const bars = score.tracks[0].staves[0].bars;
+
+        const bent = bars[0].voices[0].beats[1];
+        expect(bars[0].voices[0].beats.length).toBe(2);
+        expect(bent.graceType).toBe(GraceType.None);
+        expect(bent.notes[0].tieDestination).toBe(bars[1].voices[0].beats[0].notes[0]);
+        expect(bars[1].voices[0].beats[0].notes[0].bendOrigin).toBe(bent.notes[0]);
+    });
+
+    it('songbook-continued-bend-ties-through-grace-to-target-pitch', () => {
+        const settings = new Settings();
+        settings.setSongBookModeSettings();
+        const score = ScoreLoader.loadAlphaTex(':2 15.1{b (0 2)}.4 -.1{b (2 4)}.4 r.4 r.4', settings);
+        const beats = score.tracks[0].staves[0].bars[0].voices[0].beats;
+
+        expect(beats.map(b => b.graceType).slice(0, 3)).toEqual([GraceType.None, GraceType.BendGrace, GraceType.None]);
+        const first = beats[0].notes[0];
+        const grace = beats[1].notes[0];
+        const clone = beats[2].notes[0];
+        expect(first.tieDestination).toBe(grace);
+        expect(grace.tieOrigin).toBe(first);
+        expect(grace.tieDestination).toBe(clone);
+        expect(clone.tieOrigin).toBe(grace);
+        expect(clone.bendOrigin).toBe(grace);
+        expect(clone.displayValue).toBe(first.displayValue + 2);
+    });
 });

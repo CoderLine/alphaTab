@@ -23,6 +23,7 @@ export class BeatCloner {
         clone.whammyStyle = original.whammyStyle;
         clone.ottava = original.ottava;
         clone.isLegatoOrigin = original.isLegatoOrigin;
+        clone.legatoDirection = original.legatoDirection;
         clone.duration = original.duration;
         clone.isLetRing = original.isLetRing;
         clone.isPalmMute = original.isPalmMute;

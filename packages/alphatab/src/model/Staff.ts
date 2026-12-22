@@ -179,6 +179,10 @@ export class Staff {
             this.showTablature = false;
         }
 
+        // ties into later bars must be linked before a beat is finished (e.g. the SongBook bend conversion)
+        for (const bar of this.bars) {
+            bar.chain(sharedDataBag);
+        }
         for (let i = 0, j = this.bars.length; i < j; i++) {
             this.bars[i].finish(settings, sharedDataBag);
             for (const v of this.bars[i].filledVoices) {

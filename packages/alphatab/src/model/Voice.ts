@@ -125,7 +125,7 @@ export class Voice {
         }
     }
 
-    private _chain(beat: Beat, sharedDataBag: Map<string, unknown> | null = null): void {
+    private _chainBeat(beat: Beat, sharedDataBag: Map<string, unknown> | null = null): void {
         if (!this.bar) {
             return;
         }
@@ -176,22 +176,20 @@ export class Voice {
         return null;
     }
 
-    public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
+    /**
+     * Links the beats and notes of this voice to their neighbours (incl. ties from earlier bars) and groups the
+     * grace beats. Runs for every bar of a staff before any bar is finished, so finishing a beat sees the ties
+     * into later bars.
+     * @internal
+     */
+    public chain(sharedDataBag: Map<string, unknown> | null = null): void {
         this._isEmpty = true;
         this._isRestOnly = true;
-        this._beatLookup = new Map<number, Beat>();
         let currentGraceGroup: GraceGroup | null = null;
-        // the exact positions of the beats are counted in 1/tickResolution ticks, a resolution in which
-        // every tuplet member of this voice has a whole length. Display ticks keep the exact position,
-        // playback ticks round it to whole MIDI ticks.
-        let tickResolution: number = 1;
         for (let index = 0; index < this.beats.length; index++) {
             const beat: Beat = this.beats[index];
             beat.index = index;
-            this._chain(beat, sharedDataBag);
-            if (beat.tupletNumerator > 0) {
-                tickResolution = Voice._leastCommonMultiple(tickResolution, beat.tupletNumerator);
-            }
+            this._chainBeat(beat, sharedDataBag);
             if (beat.graceType === GraceType.None) {
                 beat.graceGroup = currentGraceGroup;
                 if (currentGraceGroup) {
@@ -209,6 +207,22 @@ export class Voice {
             }
             if (!beat.isRest) {
                 this._isRestOnly = false;
+            }
+        }
+    }
+
+    /**
+     * Finishes the beats of this voice; {@link chain} must have run for all bars of the staff before.
+     */
+    public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
+        this._beatLookup = new Map<number, Beat>();
+        // the exact positions of the beats are counted in 1/tickResolution ticks, a resolution in which
+        // every tuplet member of this voice has a whole length. Display ticks keep the exact position,
+        // playback ticks round it to whole MIDI ticks.
+        let tickResolution: number = 1;
+        for (const beat of this.beats) {
+            if (beat.tupletNumerator > 0) {
+                tickResolution = Voice._leastCommonMultiple(tickResolution, beat.tupletNumerator);
             }
         }
 

@@ -543,6 +543,16 @@ export class Bar {
         this.voices.push(voice);
     }
 
+    /**
+     * Links the beats and notes of all voices, see {@link Voice.chain}.
+     * @internal
+     */
+    public chain(sharedDataBag: Map<string, unknown> | null = null): void {
+        for (const voice of this.voices) {
+            voice.chain(sharedDataBag);
+        }
+    }
+
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
         this._filledVoices.clear();
         this._filledVoices.add(0);

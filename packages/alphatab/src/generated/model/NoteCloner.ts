@@ -32,6 +32,7 @@ export class NoteCloner {
         clone.isLeftHandTapped = original.isLeftHandTapped;
         clone.isHammerPullOrigin = original.isHammerPullOrigin;
         clone.isSlurDestination = original.isSlurDestination;
+        clone.slurDirection = original.slurDirection;
         clone.harmonicType = original.harmonicType;
         clone.harmonicValue = original.harmonicValue;
         clone.isGhost = original.isGhost;
@@ -43,6 +44,7 @@ export class NoteCloner {
         clone.slideOutType = original.slideOutType;
         clone.vibrato = original.vibrato;
         clone.isTieDestination = original.isTieDestination;
+        clone.tieDirection = original.tieDirection;
         clone.leftHandFinger = original.leftHandFinger;
         clone.rightHandFinger = original.rightHandFinger;
         clone.trillValue = original.trillValue;
