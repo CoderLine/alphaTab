@@ -230,6 +230,12 @@ export class CapellaParser {
                     endBeat = endBeat.voice.beats[endBeat.index + 1];
                 } else if (endBeat.voice.bar.index + 1 < endBeat.voice.bar.staff.bars.length) {
                     const nextBar = endBeat.voice.bar.staff.bars[endBeat.voice.bar.index + 1];
+                    if (
+                        endBeat.voice.index >= nextBar.voices.length ||
+                        nextBar.voices[endBeat.voice.index].beats.length === 0
+                    ) {
+                        break;
+                    }
                     endBeat = nextBar.voices[endBeat.voice.index].beats[0];
                 } else {
                     break;

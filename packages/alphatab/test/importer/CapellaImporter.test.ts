@@ -14,7 +14,7 @@ describe('CapellaImporterTests', () => {
         return staff.bars.map(b => b.voices[0].beats.map(beat => (beat.isRest ? -1 : beat.notes[0].realValue)));
     }
 
-    function capXml(noteObjects: string): Score {
+    function capXml(voices: string[]): Score {
         const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <score xmlns="http://www.capella.de/CapXML/3.0">
   <info/>
@@ -27,7 +27,7 @@ describe('CapellaImporterTests', () => {
     <system>
       <staves>
         <staff layout="Voice" defaultTime="4/4">
-          <voices><voice><noteObjects>${noteObjects}</noteObjects></voice></voices>
+          <voices>${voices.map(v => `<voice><noteObjects>${v}</noteObjects></voice>`).join('')}</voices>
         </staff>
       </staves>
     </system>
@@ -82,7 +82,8 @@ describe('CapellaImporterTests', () => {
     });
 
     it('whole-notes-and-rests', () => {
-        const score = capXml(`
+        const score = capXml([
+            `
             <chord><duration base="1/1"/><heads><head pitch="C5"/></heads></chord>
             <barline type="single"/>
             <rest><duration base="1/1"/></rest>
@@ -91,7 +92,8 @@ describe('CapellaImporterTests', () => {
             <barline type="single"/>
             <chord><duration base="1/2"/><heads><head pitch="E5"/></heads></chord>
             <rest><duration base="1/2"/></rest>
-            <barline type="end"/>`);
+            <barline type="end"/>`
+        ]);
 
         const staff = score.tracks[0].staves[0];
         expect(score.masterBars.length).toBe(4);
@@ -100,5 +102,20 @@ describe('CapellaImporterTests', () => {
         expect(staff.bars[2].voices[0].beats[0].isFullBarRest).toBe(true);
         expect(staff.bars[0].voices[0].beats[0].isFullBarRest).toBe(false);
         expect(score.masterBars.map(m => m.isAnacrusis)).toEqual([false, false, false, false]);
+    });
+
+    it('slur-at-end-of-second-voice', () => {
+        const slur = '<drawObjects><drawObj><basic noteRange="1"/><slur/></drawObj></drawObjects>';
+        const note = (pitch: string, content: string) =>
+            `<chord><duration base="1/2"/><heads><head pitch="${pitch}"/></heads>${content}</chord>`;
+        const score = capXml([
+            `${note('C5', '')}${note('D5', slur)}<barline type="single"/>${note('E5', '')}${note('F5', '')}`,
+            `${note('C4', '')}${note('D4', slur)}`
+        ]);
+
+        const bars = score.tracks[0].staves[0].bars;
+        expect(bars[0].voices[0].beats.map(b => b.isLegatoOrigin)).toEqual([false, true]);
+        expect(bars[0].voices[1].beats.map(b => b.isLegatoOrigin)).toEqual([false, true]);
+        expect(bars[1].voices.length).toBe(1);
     });
 });
