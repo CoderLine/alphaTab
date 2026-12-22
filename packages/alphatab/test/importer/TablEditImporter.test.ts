@@ -1060,7 +1060,7 @@ describe('TablEditImporterTest', () => {
     it('voices', async () => {
         const score = await load('voices');
         const bars = score.tracks[0].staves[0].bars;
-        expect(bars.every(b => b.voices.length === 4)).toBe(true);
+        expect(bars.map(b => b.voices.length)).toEqual([3, 4, 1, 3]);
 
         // per lane the automatic, upper and lower voice
         const automatic = (bar: number) => beats(score, bar, 0);
@@ -1083,7 +1083,6 @@ describe('TablEditImporterTest', () => {
         expect(lower(0).map(b => single(b).fret)).toEqual([3, 2]);
         expect(lower(0).every(b => b.preferredBeamDirection === BeamDirection.Down)).toBe(true);
         expect(bars[0].voices[0].isEmpty).toBe(true);
-        expect(bars[0].voices[3].isEmpty).toBe(true);
 
         // bar 2: automatic voices from different lengths at one position
         expect(automatic(1).map(b => b.duration)).toEqual([

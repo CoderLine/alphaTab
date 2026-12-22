@@ -200,12 +200,11 @@ describe('Gp5ImporterTest', () => {
         expect(emptyBar.beats[0].duration).toBe(Duration.Quarter);
         expect(emptyBar.beats[0].dots).toBe(0);
 
-        // the file stores a sixteenth on the empty beat of the empty second voice
+        // the second voice is used in other bars
         const nightwish = (await GpImporterTestHelper.prepareImporterWithFile('guitarpro5/nightwish.gp5')).readScore();
-        const emptyVoice = nightwish.tracks[10].staves[0].bars[53].voices[1];
-        expect(emptyVoice.isEmpty).toBe(true);
-        expect(emptyVoice.beats.length).toBe(1);
-        expect(emptyVoice.beats[0].duration).toBe(Duration.Quarter);
+        const staff = nightwish.tracks[10].staves[0];
+        expect(staff.filledVoices.has(1)).toBe(true);
+        expect(staff.bars[53].voices.length).toBe(1);
     });
 
     it('empty-voice-tuplet', async () => {

@@ -652,6 +652,23 @@ export class ModelUtils {
     }
 
     /**
+     * Removes the voices after the last one with content. An unused voice before it only loses its beats, so the
+     * later voices keep their index.
+     */
+    private static _removeUnusedVoices(bar: Bar): void {
+        for (let i = bar.voices.length - 1; i > 0; i--) {
+            const voice = bar.voices[i];
+            if (!voice.beats.some(b => !b.isEmpty || b.notes.length > 0)) {
+                if (i === bar.voices.length - 1) {
+                    bar.voices.pop();
+                } else {
+                    voice.beats = [];
+                }
+            }
+        }
+    }
+
+    /**
      * Performs some general consolidations of inconsistencies on the given score like
      * missing bars, beats, duplicated midi channels etc
      */
@@ -667,9 +684,7 @@ export class ModelUtils {
             tempoAutomation.value = score.tempo;
             master.tempoAutomations.push(tempoAutomation);
 
-            const bar: Bar = new Bar();
-            score.tracks[0].staves[0].addBar(bar);
-            ModelUtils.appendPlaceholderVoice(bar);
+            score.tracks[0].staves[0].addBar(new Bar());
             return;
         }
 
@@ -697,17 +712,11 @@ export class ModelUtils {
             }
 
             for (const staff of track.staves) {
-                // fill empty beats
                 for (const b of staff.bars) {
-                    for (const v of b.voices) {
-                        if (v.beats.length === 0) {
-                            ModelUtils._addPlaceholderBeat(v);
-                        }
-                    }
+                    ModelUtils._removeUnusedVoices(b);
                 }
 
                 // fill missing bars
-                const voiceCount = staff.bars.length === 0 ? 1 : staff.bars[0].voices.length;
                 while (staff.bars.length < score.masterBars.length) {
                     const bar: Bar = new Bar();
                     staff.addBar(bar);
@@ -717,10 +726,6 @@ export class ModelUtils {
                         bar.clefOttava = previousBar.clefOttava;
                         bar.keySignature = bar.previousBar!.keySignature;
                         bar.keySignatureType = bar.previousBar!.keySignatureType;
-                    }
-
-                    for (let i = 0; i < voiceCount; i++) {
-                        ModelUtils.appendPlaceholderVoice(bar);
                     }
                 }
             }

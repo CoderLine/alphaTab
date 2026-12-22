@@ -863,8 +863,7 @@ export class GpifParser {
             if (before) {
                 return before;
             }
-            const bar = track.staves[0].bars[barIndex];
-            return bar.voices.length > 0 && bar.voices[0].beats.length > 0 ? bar.voices[0].beats[0] : null;
+            return track.staves[0].bars[barIndex].voices[0].beats[0];
         }
 
         if (atOrAfter.playbackStart > tick && atOrAfter.graceGroup && atOrAfter.graceGroup.beats.length > 0) {
@@ -1853,18 +1852,13 @@ export class GpifParser {
     }
 
     private _parseVoices(node: XmlNode, bar: Bar, staff: Staff): void {
-        let pendingPlaceholders = 0;
         const voiceIds = GpifParser._splitSafe(node.innerText);
         for (let i = 0; i < voiceIds.length; i++) {
-            const voiceId = voiceIds[i];
-            if (voiceId === GpifParser._invalidId) {
-                pendingPlaceholders++;
-            } else {
-                while (pendingPlaceholders > 0) {
-                    ModelUtils.appendPlaceholderVoice(bar);
-                    pendingPlaceholders--;
+            if (voiceIds[i] !== GpifParser._invalidId) {
+                while (bar.voices.length < i) {
+                    bar.addVoice(new Voice());
                 }
-                this._parseVoice(this._voiceNodesById.get(voiceId)!, bar, staff);
+                this._parseVoice(this._voiceNodesById.get(voiceIds[i])!, bar, staff);
             }
         }
     }
@@ -2920,18 +2914,6 @@ export class GpifParser {
         return [ModelUtils.transposeKey(base[0], this._transposeKeySignaturePerTrack.get(trackId)!), base[1]];
     }
 
-    private _equalizeVoiceCount(staff: Staff, bar: Bar, staffVoiceLimits: Map<Staff, number>): void {
-        const previousMax = staffVoiceLimits.get(staff) ?? 0;
-        const target = Math.max(previousMax, bar.voices.length, 1);
-        if (target > previousMax) {
-            staffVoiceLimits.set(staff, target);
-            ModelUtils.backfillStaffVoices(staff, target);
-        }
-        while (bar.voices.length < target) {
-            ModelUtils.appendPlaceholderVoice(bar);
-        }
-    }
-
     /**
      * Moves percussion notes with a string outside of the staff onto a string of the staff:
      * the nearest one if no other note of the beat uses it, otherwise the highest unused one.
@@ -3032,8 +3014,6 @@ export class GpifParser {
             trackIndexToTrackId.push(trackId);
         }
 
-        const staffVoiceLimits = new Map<Staff, number>();
-
         // process all masterbars
         let keySignature: [KeySignature, KeySignatureType];
 
@@ -3073,7 +3053,6 @@ export class GpifParser {
                     bar.barLineRight = BarLineStyle.LightLight;
                 }
 
-                this._equalizeVoiceCount(staff, bar, staffVoiceLimits);
                 staffIndex++;
                 if (staffIndex >= track.staves.length) {
                     trackIndex++;
