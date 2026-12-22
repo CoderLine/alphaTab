@@ -266,8 +266,8 @@ export class SynthPlayerAdapter implements IAlphaSynth {
      * {@link positionChanged} and {@link playbackRangeChanged} is called at once with
      * the current state (not a seek), position and playback range (only when a range
      * is set).
-     * @param outputs Creates the silent output an audio export of a player with a media renders on;
-     * required with `backingTrackOutput`.
+     * @param outputs Creates the {@link output} of a player without media, and the silent output an
+     * audio export of a player with a media renders on; required with `backingTrackOutput`.
      */
     public constructor(
         synthOutput: ISynthRendererOutput,
@@ -301,6 +301,8 @@ export class SynthPlayerAdapter implements IAlphaSynth {
         this._outputs = outputs;
         if (backingTrackOutput) {
             this._output = backingTrackOutput;
+        } else if (outputs && synthOutput instanceof TimelinePlayerOutput) {
+            this._output = outputs.createOutputView(synthOutput);
         } else {
             this._output = new SynthPlayerOutputView(synthOutput);
         }

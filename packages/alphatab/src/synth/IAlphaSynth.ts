@@ -160,9 +160,11 @@ export interface IAlphaSynth {
      * @remarks
      * For a player following a backing track or an external media it is the media output: an
      * `IAudioElementBackingTrackSynthOutput` (web backing track) or an `IExternalMediaSynthOutput`
-     * (external media, whose `handler` and `updatePosition` connect the media). The players of alphaTab
-     * synthesize on a worker or thread of their own: their output never receives synthesized audio. Only an
-     * {@link AlphaSynth} constructed with an own {@link ISynthOutput} pushes its samples into it.
+     * (external media, whose `handler` and `updatePosition` connect the media). For a synthesizer player in the
+     * browser it is an `IWebAudioSynthOutput`, whose `context` and `destination` allow effects and own sounds.
+     * The players of alphaTab synthesize on a worker or thread of their own: their output reports the samples
+     * played, but never receives synthesized audio. Only an {@link AlphaSynth} constructed with an own
+     * {@link ISynthOutput} pushes its samples into it.
      */
     readonly output: ISynthOutput;
 

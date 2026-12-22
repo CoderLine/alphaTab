@@ -150,6 +150,11 @@ internal sealed class ManagedSynthPlayerOutputFactory : ISynthPlayerOutputFactor
             new ManagedThreadSynthOutput(sampleRate, SilentBufferTimeMilliseconds, _postToMain), null);
     }
 
+    public ISynthOutput CreateOutputView(TimelinePlayerOutput host)
+    {
+        return new SynthPlayerOutputView(host);
+    }
+
     public IPlayerClock CreateClock()
     {
         return new ManagedPlayerClock(_postToMain);

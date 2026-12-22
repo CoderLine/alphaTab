@@ -2,6 +2,7 @@
 
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import type { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import { WebAudioOutput, WebOutputMode } from '@coderline/alphasynth/webaudio/WebAudioOutput';
 import { WebPlayerClock } from '@coderline/alphasynth/webaudio/WebPlayerClock';
 import type {
@@ -11,7 +12,9 @@ import type {
 import { Logger } from '@coderline/alphatab/Logger';
 import { PlayerOutputMode } from '@coderline/alphatab/PlayerSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
-import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import type { IWebAudioSynthOutput } from '@coderline/alphatab/synth/IWebAudioSynthOutput';
+import { type ISynthPlayerOutput, SynthPlayerOutputView } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import type { IPlayerClock, ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
@@ -73,6 +76,40 @@ export class WebSilentSynthOutput implements ISynthPlayerOutput {
 }
 
 /**
+ * The output of a synthesizer player in the browser. The `WebAudioOutput` behind it exists while
+ * the synthesizer is enabled.
+ * @target web
+ * @internal
+ */
+export class WebAudioSynthOutputView extends SynthPlayerOutputView implements IWebAudioSynthOutput {
+    private readonly _host: TimelinePlayerOutput;
+
+    public constructor(host: TimelinePlayerOutput) {
+        super(host);
+        this._host = host;
+    }
+
+    private get _audio(): WebAudioOutput | null {
+        return this._host.renderer as WebAudioOutput | null;
+    }
+
+    public get context(): AudioContext | null {
+        return this._audio?.shareContext() ?? null;
+    }
+
+    public get destination(): AudioNode | null {
+        return this._audio?.destination ?? null;
+    }
+
+    public set destination(value: AudioNode | null) {
+        const audio = this._audio;
+        if (audio !== null) {
+            audio.destination = value;
+        }
+    }
+}
+
+/**
  * The browser outputs of the alphasynth player: a `WebAudioOutput` on alphaTab's
  * synthesis worker and audio worklet, or a worker without audio output.
  * @target web
@@ -122,6 +159,10 @@ export class WebSynthOutputFactory implements ISynthPlayerOutputFactory {
 
     public createSilentOutput(sampleRate: number): ISynthPlayerOutput {
         return new WebSilentSynthOutput(this._createWorker(this._settings), sampleRate);
+    }
+
+    public createOutputView(host: TimelinePlayerOutput): ISynthOutput {
+        return new WebAudioSynthOutputView(host);
     }
 
     public createClock(): IPlayerClock {

@@ -8,6 +8,7 @@ import { ExternalMediaSynthOutput } from '@coderline/alphatab/synth/ExternalMedi
 import type { IAlphaSynth } from '@coderline/alphatab/synth/IAlphaSynth';
 import type { IAudioExporterWorker } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
+import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
 import { type ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
 
@@ -35,6 +36,11 @@ export interface ISynthPlayerOutputFactory {
      * the synthesis thread but need no audio device.
      */
     createSilentOutput(sampleRate: number): ISynthPlayerOutput;
+
+    /**
+     * What `IAlphaSynth.output` returns for a player on `host` without media.
+     */
+    createOutputView(host: TimelinePlayerOutput): ISynthOutput;
 
     /**
      * A clock for one player, ticking on the calling thread: it moves a player following a media
@@ -71,7 +77,7 @@ export class SynthPlayerFactory {
             },
             true
         );
-        return new SynthPlayerAdapter(host, null, settings.player.bufferTimeInMilliseconds);
+        return new SynthPlayerAdapter(host, null, settings.player.bufferTimeInMilliseconds, false, outputs);
     }
 
     /**

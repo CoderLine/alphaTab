@@ -3,8 +3,10 @@ import type { ISynthAudioSink } from '@coderline/alphasynth/player/ISynthAudioSi
 import type { SynthOutputDevice } from '@coderline/alphasynth/player/SynthOutputDevice';
 import { SynthWorkerHandler, type SynthWorkerOutput } from '@coderline/alphasynth/player/SynthWorkerHandler';
 import type { AlphaSynthWorkerMessage } from '@coderline/alphasynth/player/SynthWorkerProtocol';
+import type { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import type { Settings } from '@coderline/alphatab/Settings';
-import type { ISynthPlayerOutput } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import type { ISynthOutput } from '@coderline/alphatab/synth/ISynthOutput';
+import { type ISynthPlayerOutput, SynthPlayerOutputView } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import type { IPlayerClock, ISynthPlayerOutputFactory } from '@coderline/alphatab/synth/player/SynthPlayerFactory';
 
 /**
@@ -449,6 +451,10 @@ export class InProcessSynthOutputFactory implements ISynthPlayerOutputFactory {
 
     public createSilentOutput(_sampleRate: number): ISynthPlayerOutput {
         return this._create();
+    }
+
+    public createOutputView(host: TimelinePlayerOutput): ISynthOutput {
+        return new SynthPlayerOutputView(host);
     }
 
     /** The most recently created output. */

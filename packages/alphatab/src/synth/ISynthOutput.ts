@@ -27,14 +27,16 @@ export interface ISynthOutputDevice {
  * @remarks
  * For synthesized playback the synthesizer renders and plays the audio through its own audio output:
  * `IAlphaSynth.output` of a synthesizer forwards only {@link sampleRate}, {@link activate}, {@link destroy}
- * and the output device selection to it, and {@link ready} fires right away. For backing tracks and external
+ * and the output device selection to it. Its {@link ready} fires right away, and its {@link samplesPlayed} fires
+ * while the device plays the song. In the browser it is an `IWebAudioSynthOutput`, which gives access to the
+ * audio context and to the node the sound goes to. For backing tracks and external
  * media (`IBackingTrackSynthOutput`) the player drives the output through {@link ISynthOutput.open}, {@link play},
  * {@link pause}, {@link destroy} and the output device selection, plus the members of `IBackingTrackSynthOutput`.
  *
  * The push members {@link addSamples}, {@link resetSamples}, {@link sampleRequest} and {@link samplesPlayed}
- * are not used for playback: alphaTab never calls the methods and does not listen to the events.
- * Custom outputs can implement the methods empty and never fire the events. Only the deprecated `AlphaSynth`
- * plays through them.
+ * do not carry the audio of alphaTab's players: they never call the methods and do not listen to the events.
+ * Custom outputs can implement the methods empty and never fire the events. Only an `AlphaSynth` created with
+ * its constructor plays through them.
  * @public
  */
 export interface ISynthOutput {
@@ -87,7 +89,12 @@ export interface ISynthOutput {
     readonly ready: IEventEmitter;
 
     /**
-     * Fired when a certain number of samples have been played. alphaTab's players do not listen to this event, only the deprecated `AlphaSynth` does.
+     * Fired when the device has played audio, with the number of samples per channel played since the last event.
+     * The output of a synthesizer fires it about every 50 milliseconds while the song or its count-in plays;
+     * playback without a loaded SoundFont and one-time playback do not fire it. For the playback position use
+     * `IAlphaSynth.positionChanged`, which follows the audio the user hears.
+     * alphaTab's players do not listen to the event of a custom output, only an `AlphaSynth` created with its
+     * constructor does.
      */
     readonly samplesPlayed: IEventEmitterOfT<number>;
 

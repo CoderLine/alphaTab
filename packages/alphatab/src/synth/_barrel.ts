@@ -18,6 +18,7 @@ export {
 } from '@coderline/alphatab/synth/IAudioExporter';
 export type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
 export type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
+export type { IWebAudioSynthOutput } from '@coderline/alphatab/synth/IWebAudioSynthOutput';
 export { MidiEventsPlayedEventArgs } from '@coderline/alphatab/synth/MidiEventsPlayedEventArgs';
 export { PlaybackRange } from '@coderline/alphatab/synth/PlaybackRange';
 export { PlaybackRangeChangedEventArgs } from '@coderline/alphatab/synth/PlaybackRangeChangedEventArgs';

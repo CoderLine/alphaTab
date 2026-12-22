@@ -1,5 +1,6 @@
 import { AudioExporterCore } from '@coderline/alphasynth/player/AudioExporterCore';
 import type { MediaLineFollower } from '@coderline/alphasynth/player/MediaLineFollower';
+import type { TimelinePlayerOutput } from '@coderline/alphasynth/player/TimelinePlayerOutput';
 import {
     EventEmitter,
     EventEmitterOfT,
@@ -18,9 +19,13 @@ import { Settings } from '@coderline/alphatab/Settings';
 import type { BackingTrackSyncPoint } from '@coderline/alphatab/synth/IAlphaSynth';
 import { AudioExportOptions } from '@coderline/alphatab/synth/IAudioExporter';
 import type { IBackingTrackSynthOutput } from '@coderline/alphatab/synth/IBackingTrackSynthOutput';
-import type { ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
+import type { ISynthOutput, ISynthOutputDevice } from '@coderline/alphatab/synth/ISynthOutput';
 import { SynthMidiConverter } from '@coderline/alphatab/synth/player/SynthMidiConverter';
-import type { ISynthPlayerOutput, SynthPlayerAdapter } from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
+import {
+    type ISynthPlayerOutput,
+    type SynthPlayerAdapter,
+    SynthPlayerOutputView
+} from '@coderline/alphatab/synth/player/SynthPlayerAdapter';
 import { SynthPlayerAudioExporter } from '@coderline/alphatab/synth/player/SynthPlayerAudioExporter';
 import {
     type IPlayerClock,
@@ -682,6 +687,10 @@ class MixedExactOutputFactory implements ISynthPlayerOutputFactory {
 
     public createSilentOutput(_sampleRate: number): ISynthPlayerOutput {
         return this._create();
+    }
+
+    public createOutputView(host: TimelinePlayerOutput): ISynthOutput {
+        return new SynthPlayerOutputView(host);
     }
 
     private _create(): InProcessSynthOutput {

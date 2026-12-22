@@ -7,11 +7,14 @@ import alphaTab.alphaSynth.platform.NanoTimeSynthClock
 import alphaTab.alphaSynth.platform.SpscAudioSink
 import alphaTab.alphaSynth.player.AlphaSynthWorkerMessage
 import alphaTab.alphaSynth.player.SynthOutputDevice
+import alphaTab.alphaSynth.player.TimelinePlayerOutput
 import alphaTab.core.ecmaScript.ArrayBuffer
+import alphaTab.synth.ISynthOutput
 import alphaTab.synth.ISynthOutputDevice
 import alphaTab.synth.player.IPlayerClock
 import alphaTab.synth.player.ISynthPlayerOutput
 import alphaTab.synth.player.ISynthPlayerOutputFactory
+import alphaTab.synth.player.SynthPlayerOutputView
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -142,6 +145,8 @@ internal class JavaSynthPlayerOutputFactory(
 
     override fun createSilentOutput(sampleRate: Double): ISynthPlayerOutput =
         JavaSynthPlayerOutput(JavaThreadSynthOutput(sampleRate, SILENT_BUFFER_TIME_MILLISECONDS, postToMain), null)
+
+    override fun createOutputView(host: TimelinePlayerOutput): ISynthOutput = SynthPlayerOutputView(host)
 
     override fun createClock(): IPlayerClock = JavaPlayerClock(postToMain)
 }

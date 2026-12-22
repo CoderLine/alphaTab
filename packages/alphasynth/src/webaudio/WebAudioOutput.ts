@@ -86,7 +86,12 @@ interface SinkSelectableContext extends AudioContext {
  * suspended shortly after playback stops or pauses (once the pause fade has
  * played) and no one-shot sounds any more, and resumed on play (also a transport
  * play), on a one-shot request or on {@link activate}. Resuming covers every state
- * except `running` and `closed`, including WebKit's `interrupted`.
+ * except `running` and `closed`, including WebKit's `interrupted`. A context handed out through
+ * {@link shareContext} is not suspended any more.
+ *
+ * The node plays into {@link destination}, by default the context's own destination. Every start
+ * of a song or one-shot reads the target again, so a page that redefined `context.destination`
+ * is followed.
  *
  * The worker counts frames when they are handed to the context; the delay
  * from there to the listener, the context's `outputLatency + baseLatency`
@@ -115,6 +120,10 @@ export class WebAudioOutput implements ISynthRendererOutput {
     private _mode: WebOutputMode = WebOutputMode.Auto;
     private _worker: Worker | null = null;
     private _node: AudioNode | null = null;
+    private _destination: AudioNode | null = null;
+    /** What {@link _node} is connected to. */
+    private _target: AudioNode | null = null;
+    private _contextShared: boolean = false;
     private _consumerPort: MessagePort | null = null;
     private _mainConsumer: PortAudioConsumer | null = null;
     private _suspendTimer: ReturnType<typeof setTimeout> | null = null;
@@ -149,6 +158,28 @@ export class WebAudioOutput implements ISynthRendererOutput {
     /** The context audio is played into (null before {@link init}). */
     get context(): AudioContext | null {
         return this._context;
+    }
+
+    /**
+     * The context for code that may play its own sound in it: from the first call on it is no
+     * longer suspended while the output is idle.
+     */
+    shareContext(): AudioContext | null {
+        if (this._context !== null) {
+            this._contextShared = true;
+            this._clearSuspend();
+        }
+        return this._context;
+    }
+
+    /** The node the audio is played into; null for the destination of the context. */
+    get destination(): AudioNode | null {
+        return this._destination;
+    }
+
+    set destination(value: AudioNode | null) {
+        this._connect(value);
+        this._destination = value;
     }
 
     /** The consumer actually in use after {@link init}. */
@@ -228,7 +259,7 @@ export class WebAudioOutput implements ISynthRendererOutput {
             this._mainConsumer = consumer;
             this._node = node;
         }
-        this._node.connect(context.destination);
+        this._connect(this._destination);
         if (typeof context.addEventListener === 'function') {
             context.addEventListener('statechange', () => this._updateLatency());
         }
@@ -262,6 +293,7 @@ export class WebAudioOutput implements ISynthRendererOutput {
             return;
         }
         if (WebAudioOutput._startsPlayback(msg)) {
+            this._connect(this._destination);
             this._resume();
         }
         this._post(msg, transfer);
@@ -511,6 +543,25 @@ export class WebAudioOutput implements ISynthRendererOutput {
         this.onMessage?.({ cmd: 'alphasynth.setOutputLatency', latencyMs: latencyMs });
     }
 
+    /** Connects the node to `destination`, or to the context's own for null. */
+    private _connect(destination: AudioNode | null): void {
+        const node = this._node;
+        if (node === null) {
+            return;
+        }
+        const target = destination ?? this._context!.destination;
+        const previous = this._target;
+        if (target === previous) {
+            return;
+        }
+        // throws for a node of another context, which leaves the previous connection
+        node.connect(target);
+        this._target = target;
+        if (previous !== null) {
+            node.disconnect(previous);
+        }
+    }
+
     private _resume(): void {
         this._clearSuspend();
         const ctx = this._context;
@@ -520,7 +571,7 @@ export class WebAudioOutput implements ISynthRendererOutput {
     }
 
     private _scheduleSuspend(): void {
-        if (!this._ownsContext) {
+        if (!this._ownsContext || this._contextShared) {
             return;
         }
         this._clearSuspend();
