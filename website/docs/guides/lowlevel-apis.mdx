@@ -475,7 +475,7 @@ Call `destroy()` when you no longer need the player; it stops the worker or thre
 
 The player modes for a backing track and for external media work without an API object as well. `playerMode` decides what the player plays:
 
-- `EnabledSynthesizer` and `EnabledAutomatic`: the synthesizer plays the song.
+- `EnabledSynthesizer` and `EnabledAutomatic`: the synthesizer plays the song. On the web, `player.output` is an [`IWebAudioSynthOutput`](/docs/reference/types/synth/iwebaudiosynthoutput), whose `context` and `destination` allow [effects and own sounds](/docs/features/play-sync/web-audio-and-audioworklet#effects-and-own-sounds).
 - `EnabledBackingTrack` and `EnabledBackingTrackWithSynthesizer` (web only): the player follows the backing track of the score that you pass to `loadBackingTrack`, played by an audio element. `player.output` is an [`IAudioElementBackingTrackSynthOutput`](/docs/reference/types/synth/iaudioelementbackingtracksynthoutput). On .NET, Android and the JVM, the factories throw for these two modes.
 - `EnabledExternalMedia` and `EnabledExternalMediaWithSynthesizer`: the player follows a media of your own. `player.output` is an [`IExternalMediaSynthOutput`](/docs/reference/types/synth/iexternalmediasynthoutput): assign your [`IExternalMediaHandler`](/docs/reference/types/synth/iexternalmediahandler) to its `handler` and report the media time through `updatePosition`, as [Video sync](/docs/features/play-sync/video-sync) shows.
 
