@@ -2991,7 +2991,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3010,7 +3010,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 4,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3029,7 +3029,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 6,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3061,7 +3061,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 8,
+                  "id" => 4,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3097,7 +3097,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 5,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3129,7 +3129,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 6,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3148,7 +3148,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 5,
+                  "id" => 7,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3167,7 +3167,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 7,
+                  "id" => 8,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3297,7 +3297,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 3,
+                  "id" => 1,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3316,7 +3316,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 6,
+                  "id" => 2,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3352,7 +3352,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 1,
+                  "id" => 3,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3390,7 +3390,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 7,
+                  "id" => 5,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3428,7 +3428,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 2,
+                  "id" => 6,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",
@@ -3447,7 +3447,7 @@ Map {
               "voices" => [
                 Map {
                   "__kind" => "Voice",
-                  "id" => 5,
+                  "id" => 7,
                   "beats" => [
                     Map {
                       "__kind" => "Beat",

@@ -4,7 +4,7 @@ import {
     type MusicXmlSpanPlacement
 } from '@coderline/alphatab/importer/MusicXmlSpans';
 import { type Bar, SustainPedalMarker, SustainPedalMarkerType } from '@coderline/alphatab/model/Bar';
-import { Beat } from '@coderline/alphatab/model/Beat';
+import type { Beat } from '@coderline/alphatab/model/Beat';
 import { CrescendoType } from '@coderline/alphatab/model/CrescendoType';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import type { MasterBar } from '@coderline/alphatab/model/MasterBar';
@@ -342,18 +342,13 @@ export class MusicXmlSpanApplier {
             const endBar =
                 span.end === null ? staff.bars.length : Math.min(span.end!.position.barIndex, staff.bars.length);
             for (let barIndex = startBar; barIndex < endBar; barIndex++) {
+                // the repeated content is played from the repeated bar
                 const bar = staff.bars[barIndex];
                 if (span.kind === MusicXmlSpanKind.SimileSimple) {
                     bar.simileMark = SimileMark.Simple;
                 } else {
                     bar.simileMark =
                         (barIndex - startBar) % 2 === 0 ? SimileMark.FirstOfDouble : SimileMark.SecondOfDouble;
-                }
-                // the repeated content is played from the repeated bar
-                for (const voice of bar.voices) {
-                    const emptyBeat = new Beat();
-                    emptyBeat.isEmpty = true;
-                    voice.addBeat(emptyBeat);
                 }
             }
         }
