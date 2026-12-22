@@ -20,7 +20,6 @@ import { VibratoType } from '@coderline/alphatab/model/VibratoType';
 import { WhammyType } from '@coderline/alphatab/model/WhammyType';
 import { NotationMode } from '@coderline/alphatab/NotationSettings';
 import type { Settings } from '@coderline/alphatab/Settings';
-import { Lazy } from '@coderline/alphatab/util/Lazy';
 import { Logger } from '@coderline/alphatab/Logger';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
 import { PickStroke } from '@coderline/alphatab/model/PickStroke';
@@ -984,7 +983,6 @@ export class Note {
     }
 
     public finish(settings: Settings, sharedDataBag: Map<string, unknown> | null = null): void {
-        const nextNoteOnLine: Lazy<Note | null> = new Lazy<Note | null>(() => Note.nextNoteOnSameLine(this));
         const isSongBook: boolean = settings && settings.notation.notationMode === NotationMode.SongBook;
 
         // connect ties
@@ -995,12 +993,13 @@ export class Note {
                 this.isLetRing = true;
             }
         }
+        const nextNoteOnLine = this.isLetRing || this.isPalmMute ? Note.nextNoteOnSameLine(this) : null;
         // connect letring
         if (this.isLetRing) {
-            if (!nextNoteOnLine.value || !nextNoteOnLine.value.isLetRing) {
+            if (!nextNoteOnLine || !nextNoteOnLine.isLetRing) {
                 this.letRingDestination = this;
             } else {
-                this.letRingDestination = nextNoteOnLine.value;
+                this.letRingDestination = nextNoteOnLine;
             }
             if (isSongBook && this.isTieDestination && !this.tieOrigin!.hasBend) {
                 this.isVisible = false;
@@ -1008,10 +1007,10 @@ export class Note {
         }
         // connect palmmute
         if (this.isPalmMute) {
-            if (!nextNoteOnLine.value || !nextNoteOnLine.value.isPalmMute) {
+            if (!nextNoteOnLine || !nextNoteOnLine.isPalmMute) {
                 this.palmMuteDestination = this;
             } else {
-                this.palmMuteDestination = nextNoteOnLine.value;
+                this.palmMuteDestination = nextNoteOnLine;
             }
         }
         // set hammeron/pulloffs
